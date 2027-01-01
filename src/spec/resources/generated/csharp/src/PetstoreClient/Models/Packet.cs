@@ -12,13 +12,30 @@ using System.Text.Json.Serialization;
 
 namespace PetstoreClient.Models;
 
-public record Packet : Parcel
+public record Packet : Parcel, global::System.Text.Json.Serialization.IJsonOnDeserialized
 {
     [JsonPropertyName("kind")]
     public string Kind { get; init; } = "packet";
 
     [JsonPropertyName("weightKg")]
     public double? WeightKg { get; init; }
+
+    /// <summary>
+    /// Runs after a payload is decoded into this model. A required property
+    /// that arrived as an explicit null is refused here, with a
+    /// <see cref="global::System.Text.Json.JsonException"/>. Nothing is checked when a
+    /// model is constructed in code: the check belongs to decoding only.
+    /// </summary>
+    void global::System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
+    {
+        if (this.Kind is null)
+        {
+            throw global::PetstoreClient.DecodePath.Refuse(
+                "kind",
+                "Required property 'kind' on Packet was null"
+            );
+        }
+    }
 
     /// <summary>Value-equality based on all declared fields.</summary>
     public virtual bool Equals(Packet? other)

@@ -37,7 +37,6 @@ const outcome: CallOutcome = {
 };
 
 describe("chain", () => {
-  // bhv: hooks020
   test("chained hooks start in order finish their observers in reverse and skip a no op hook", () => {
     const order: string[] = [];
     const named = (name: string): CallHook => ({
@@ -65,7 +64,6 @@ describe("chain", () => {
     ]);
   });
 
-  // bhv: hooks025
   test("a later hook that refuses the call finishes the observers already started and the caller gets its error", () => {
     const order: string[] = [];
     const told: CallOutcome[] = [];
@@ -100,7 +98,6 @@ describe("chain", () => {
     expect(told[0]!.duration.total("milliseconds")).toBe(0);
   });
 
-  // bhv: hooks024
   test("a hook sees the headers as edited by the hooks before it", () => {
     const first: CallHook = {
       start: (_info, headers) => void (headers["X-Step"] = "one"),
@@ -115,8 +112,7 @@ describe("chain", () => {
     expect(seen).toBe("one");
   });
 
-  // bhv: langnode035
-  test("a failing observer does not stop the other observers", () => {
+  test("a failing observer does not stop the other observers from finishing", () => {
     const finished: string[] = [];
     const failing: CallHook = {
       start: () => ({
@@ -136,16 +132,29 @@ describe("chain", () => {
     expect(finished).toEqual(["recorded"]);
   });
 
-  // bhv: langnode036
-  test("an error thrown by start propagates unchanged", () => {
-    const failure = new Error("refused");
-    const refusing: CallHook = {
-      start: () => {
-        throw failure;
-      },
-    };
+  test("a chain of call hooks is itself a call hook", () => {
+    const hook: CallHook = chain({ start: () => undefined });
+    expect(typeof hook.start).toBe("function");
+  });
 
-    expect(() => chain(refusing).start(info, {})).toThrow(failure);
+  test("a call hook chain refuses a null hook list", () => {
+    /* The hooks are a rest parameter, so a null list can only arrive as a spread: the spread itself refuses it. */
+    expect(() => chain(...(null as unknown as CallHook[]))).toThrow(TypeError);
+  });
+
+  test("a call hook chain returns no observer when no hook returns one", () => {
+    const log: string[] = [];
+    const hook = chain({ start: () => void log.push("start a") });
+
+    expect(hook.start(info, {})).toBeUndefined();
+    expect(log).toEqual(["start a"]);
+  });
+
+  test("a chain of no hooks does nothing", () => {
+    const headers: Record<string, string> = { Accept: "application/json" };
+    const observer = chain().start(info, headers);
+    expect(() => observer?.finish(outcome)).not.toThrow();
+    expect(headers).toEqual({ Accept: "application/json" });
   });
 });
 
@@ -199,7 +208,6 @@ describe("createLoggingCallHook", () => {
     return records;
   };
 
-  // bhv: logging001
   test("the logging hook writes one debug record with the agreed fields", () => {
     expect(
       logged().map(([level, fields]) => [level, Object.keys(fields).join(",")]),
@@ -211,12 +219,10 @@ describe("createLoggingCallHook", () => {
     ]);
   });
 
-  // bhv: logging002
   test("no record of the logging hook holds a query string a header value or a credential", () => {
     expect(JSON.stringify(logged())).not.toContain("hidden-value");
   });
 
-  // bhv: logging003
   test("the logging hook writes one warning record for a retry", () => {
     const { logger, records } = recordingLogger();
 
@@ -234,5 +240,44 @@ describe("createLoggingCallHook", () => {
       "warn",
       { "retry.reason": "rate_limit", "retry.attempt": 1, "retry.delay": 0.5 },
     ]);
+  });
+});
+
+describe("call information and outcome", () => {
+  test("the call information and the outcome given to a call hook cannot be changed", () => {
+    const clock = new FakeClock();
+    const callInfo: CallInfo = {
+      operationId: "getItem",
+      method: "GET",
+      urlTemplate: "/items/{id}",
+      url: "https://api.example.com/items/7",
+      serverAddress: "api.example.com",
+      clock,
+      tags: ["items"],
+    };
+    const callOutcome: CallOutcome = {
+      statusCode: 200,
+      headers: new ResponseHeaders(),
+      error: null,
+      duration: Temporal.Duration.from({ milliseconds: 250 }),
+    };
+    // The writes sit in a function that is never called: the types reject them at compile time.
+    const overwrite = (info: CallInfo, outcomeToChange: CallOutcome): void => {
+      // @ts-expect-error operationId is readonly
+      info.operationId = "other";
+      // @ts-expect-error statusCode is readonly
+      outcomeToChange.statusCode = 500;
+    };
+    expect(typeof overwrite).toBe("function");
+    expect(callInfo.operationId).toBe("getItem");
+    expect(callInfo.method).toBe("GET");
+    expect(callInfo.urlTemplate).toBe("/items/{id}");
+    expect(callInfo.url).toBe("https://api.example.com/items/7");
+    expect(callInfo.serverAddress).toBe("api.example.com");
+    expect(callInfo.clock).toBe(clock);
+    expect(callOutcome.statusCode).toBe(200);
+    expect(callOutcome.headers?.names()).toEqual([]);
+    expect(callOutcome.error).toBeNull();
+    expect(callOutcome.duration.milliseconds).toBe(250);
   });
 });

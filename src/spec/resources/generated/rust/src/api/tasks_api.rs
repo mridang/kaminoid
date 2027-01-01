@@ -78,6 +78,12 @@ impl TasksApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -96,6 +102,8 @@ impl TasksApi {
     /// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     pub async fn get_current_task(
         &self,
         options: Option<&GetCurrentTaskOptions>,
@@ -121,6 +129,8 @@ impl TasksApi {
     /// The get_current_task operation, with its status code, headers and body.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     pub async fn get_current_task_with_http_info(
         &self,
         options: Option<&GetCurrentTaskOptions>,
@@ -138,6 +148,8 @@ impl TasksApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     pub async fn get_current_task_as_request(
         &self,
         options: Option<&GetCurrentTaskOptions>,
@@ -151,6 +163,8 @@ impl TasksApi {
     /// as a stream.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     pub async fn get_current_task_with_streaming_response(
         &self,
         options: Option<&GetCurrentTaskOptions>,
@@ -228,6 +242,8 @@ pub trait TasksApiTrait {
     /// The `get_current_task` operation.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     fn get_current_task(
         &self,
         options: Option<&GetCurrentTaskOptions>,
@@ -235,6 +251,8 @@ pub trait TasksApiTrait {
     /// The `get_current_task` operation with its status code, headers and body.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     fn get_current_task_with_http_info(
         &self,
         options: Option<&GetCurrentTaskOptions>,
@@ -242,6 +260,8 @@ pub trait TasksApiTrait {
     /// The request of the `get_current_task` operation, built and not sent.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     fn get_current_task_as_request(
         &self,
         options: Option<&GetCurrentTaskOptions>,
@@ -249,6 +269,8 @@ pub trait TasksApiTrait {
     /// The `get_current_task` operation with its body unread and undecoded.
     ///
     /// - Tags: tasks
+    ///
+    /// `GET /tasks/current`
     fn get_current_task_with_streaming_response(
         &self,
         options: Option<&GetCurrentTaskOptions>,

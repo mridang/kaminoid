@@ -77,12 +77,12 @@ class CatalogEntry {
         'Cannot serialize CatalogEntry: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is TrackEntry || v is EpisodeEntry || false)) {
       throw SerializationException(
-        'Cannot serialize CatalogEntry: ${v.runtimeType} is not a variant of CatalogEntry',
+        'CatalogEntry holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {
@@ -94,7 +94,7 @@ class CatalogEntry {
   factory CatalogEntry.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw SerializationException(
-        'Data does not match any oneOf schemas for CatalogEntry',
+        'Expected a JSON object for CatalogEntry, got ${jsonTypeName(json)}',
       );
     }
     final disc = json['type'];

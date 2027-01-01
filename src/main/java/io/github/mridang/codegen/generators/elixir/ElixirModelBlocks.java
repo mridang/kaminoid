@@ -326,6 +326,10 @@ public final class ElixirModelBlocks {
         return view().requiredValueFields();
     }
 
+    public List<Field> exRequiredDefaultedFields() {
+        return view().requiredDefaultedFields();
+    }
+
     public List<Field> exRequiredNullableFields() {
         return view().requiredNullableFields();
     }
@@ -368,6 +372,8 @@ public final class ElixirModelBlocks {
             put(row, "wireLiteral", field.wireLiteral());
             row.put("runtimeType", String.valueOf(field.runtimeType()));
             row.put("comma", last ? "" : ",");
+            row.put("nullable", field.nullable());
+            row.put("union", last ? ", ..." : " |");
             row.put("structComma", !last || view().openProperties() ? "," : "");
             row.put("exDeprecations", OptionalBlock.of(field.deprecated()
                     ? "**Deprecated field** `" + field.name() + "` — this property is deprecated." : null));

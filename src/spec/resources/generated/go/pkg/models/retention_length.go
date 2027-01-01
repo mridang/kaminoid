@@ -75,7 +75,7 @@ func (o RetentionLength) MarshalJSON() ([]byte, error) {
 	case string:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of RetentionLength", o.value)
+	return nil, fmt.Errorf("RetentionLength holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

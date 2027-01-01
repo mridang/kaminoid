@@ -87,7 +87,8 @@ docs: install
 		'' \
 		'   modules' \
 		> .out/docs-src/index.rst
-	sphinx-apidoc -o .out/docs-src petstore_client -f
+	# The three helper modules are internal (see their module docstrings): leave them out.
+	sphinx-apidoc -o .out/docs-src petstore_client -f petstore_client/header_selector.py petstore_client/value_serializer.py petstore_client/event_stream.py
 	# The top-level package __init__ is a pure re-export facade: every public
 	# class is also defined in (and canonical to) a submodule. Documenting the
 	# facade's members too registers each object twice, which makes Sphinx

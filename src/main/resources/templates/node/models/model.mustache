@@ -855,6 +855,13 @@ export class {{classname}}{{{vendorExtensions.nodeView.extendsClause}}} {
 {{/fieldRows}}
     }
 {{/vendorExtensions.nodeView.requiredChecks}}
+{{! A required property with a default takes it when its key is absent, which the
+    constructor has done; an explicit null is a value the schema does not allow. }}
+{{#vendorExtensions.nodeView.defaultedRequired}}
+    if (this.{{name}} === null) {
+      throw missingField(this.{{name}}, '{{{wireLiteral}}}', '{{name}} is required');
+    }
+{{/vendorExtensions.nodeView.defaultedRequired}}
 {{! Gap S: strict primitive type checks. class-transformer is
     lenient and silently passes string-for-int / number-for-bool
     through. ObjectSerializer runs this method on the plainToInstance
@@ -987,7 +994,7 @@ export class {{classname}}{{{vendorExtensions.nodeView.extendsClause}}} {
 {{#vendorExtensions.nodeView.timeBlocks}}
     /**
      * 4.8 — `format: time`. Accept a string (parsed via
-     * parsePlainTime, which throws RangeError on bad input) or
+     * parsePlainTime, which refuses any other text) or
      * an already-constructed PlainTime instance. The @Transform decorator
      * normally handles the string case but bypasses ObjectSerializer when
      * callers construct models by hand.

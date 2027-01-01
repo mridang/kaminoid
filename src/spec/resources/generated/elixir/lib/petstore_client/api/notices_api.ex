@@ -191,6 +191,7 @@ defmodule PetstoreClient.Api.NoticesApi do
     * `{:ok, NoticeAcknowledgement}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /notices/acknowledgement`
   """
   @spec acknowledge_notice(
           t(),
@@ -245,6 +246,8 @@ defmodule PetstoreClient.Api.NoticesApi do
   Acknowledge a notice, with its status code, headers and body.
 
   - Tags: notices
+
+  `POST /notices/acknowledgement`
   """
   @spec acknowledge_notice_with_http_info(
           t(),
@@ -422,6 +425,7 @@ defmodule PetstoreClient.Api.NoticesApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `PUT /notices/attachment`
   """
   @spec attach_notice_image(
           t(),
@@ -462,6 +466,8 @@ defmodule PetstoreClient.Api.NoticesApi do
   Attach an image to the notice board, with its status code, headers and body.
 
   - Tags: notices
+
+  `PUT /notices/attachment`
   """
   @spec attach_notice_image_with_http_info(
           t(),

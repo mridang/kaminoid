@@ -43,6 +43,8 @@ impl<'de> serde::Deserialize<'de> for CatalogEntry {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
+        crate::object_serializer::require_object(&value, "CatalogEntry")
+            .map_err(D::Error::custom)?;
         let found = value.get("type").and_then(|v| v.as_str());
         let discriminator = found.ok_or_else(|| {
             D::Error::custom("Missing discriminator property 'type' in CatalogEntry".to_string())

@@ -9,7 +9,7 @@
 
 import { LetterRoute } from "./letter-route.js";
 import { Expose, Transform } from "class-transformer";
-import { invalidField, readAt } from "../decode-path.js";
+import { invalidField, missingField, readAt } from "../decode-path.js";
 import { checkTuple, decodeIntegerField } from "../object-serializer.js";
 
 export class Letter {
@@ -93,6 +93,9 @@ export class Letter {
    * @throws TypeError when the decoded value breaks the schema
    */
   __validate(): void {
+    if (this.kind === null) {
+      throw missingField(this.kind, "kind", "kind is required");
+    }
     if (this.kind != null && typeof this.kind !== "string") {
       throw invalidField(
         ["kind"],

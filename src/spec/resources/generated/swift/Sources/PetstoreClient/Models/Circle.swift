@@ -74,3 +74,5 @@ public struct Circle: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.radius), forKey: .radius)
   }
 }
+
+extension Circle: JSONObjectModel {}

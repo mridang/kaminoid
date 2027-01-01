@@ -122,7 +122,7 @@ class AdoptionResult(
     internal object Serializer : kotlinx.serialization.KSerializer<AdoptionResult> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("AdoptionResult") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         override fun serialize(
@@ -137,7 +137,7 @@ class AdoptionResult(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "AdoptionResult has no actualInstance to serialize",
+                        "AdoptionResult holds a value that is not one of its variants",
                     )
             // Dispatch on the concrete variant type and encode it as its own bare
             // object; the discriminator property lives on the variant itself.
@@ -155,7 +155,7 @@ class AdoptionResult(
                             .encodeVariant(jsonEncoder.json, RejectedAdoption.serializer(), instance),
                     )
                 else -> throw kotlinx.serialization.SerializationException(
-                    "Unsupported AdoptionResult variant: ${instance::class.simpleName}",
+                    "AdoptionResult holds a value that is not one of its variants",
                 )
             }
         }
@@ -170,7 +170,9 @@ class AdoptionResult(
             val obj =
                 element as? kotlinx.serialization.json.JsonObject
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for AdoptionResult but found ${element::class.simpleName}",
+                        "Expected a JSON object for AdoptionResult, got " +
+                            com.example.petstore.ObjectSerializer
+                                .jsonTypeOf(element),
                     )
             val discriminator =
                 (

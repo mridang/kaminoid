@@ -55,3 +55,5 @@ public struct DefaultedUnionHolder: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.mode), forKey: .mode)
   }
 }
+
+extension DefaultedUnionHolder: JSONObjectModel {}

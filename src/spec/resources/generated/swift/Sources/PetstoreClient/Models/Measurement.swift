@@ -55,3 +55,5 @@ public struct Measurement: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.value), forKey: .value)
   }
 }
+
+extension Measurement: JSONObjectModel {}

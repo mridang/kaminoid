@@ -72,20 +72,19 @@ class EnumFlags {
 
   /// Creates a [EnumFlags] from a JSON map.
   factory EnumFlags.fromJson(Map<String, dynamic> json) {
-    /* DIVERGENCE #10 — a REQUIRED, non-nullable field must be present and
-       non-null on the wire. An absent key reads as null in Dart, so this
-       single guard covers both the missing and explicitly-null cases. We
-       raise the SDK's own SerializationException (not an incidental cast/TypeError)
-       so callers see a uniform, catchable wire-shape failure. */
-    if (json['flag'] == null) {
+    /* A required property with a default takes the default when its key is
+       absent; an explicit null is still rejected. */
+    if (json.containsKey('flag') && json['flag'] == null) {
       throw missingField(json, 'flag', 'EnumFlags');
     }
     try {
       return EnumFlags(
-        flag: decodeAt(
-          'flag',
-          () => EnumFlagsFlagEnum.fromJson(json['flag'] as bool),
-        ),
+        flag: json.containsKey('flag')
+            ? decodeAt(
+                'flag',
+                () => EnumFlagsFlagEnum.fromJson(json['flag'] as bool),
+              )
+            : EnumFlagsFlagEnum.true_,
         ratio: decodeAt(
           'ratio',
           () => json['ratio'] != null

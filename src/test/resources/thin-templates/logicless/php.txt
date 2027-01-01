@@ -16,6 +16,7 @@ template php/api/operation_doc_info_tail.mustache
 template php/api/operation_doc_method_tail.mustache
 template php/api/operation_doc_options.mustache
 template php/api/operation_doc_param.mustache
+template php/api/operation_doc_route.mustache
 template php/api/operation_doc_see.mustache
 template php/api/operation_doc_summary.mustache
 template php/api/operation_doc_throws.mustache
@@ -360,6 +361,7 @@ loop phpDocs.repositoryUrl
 loop phpDocs.schemeCredentialLines
 loop phpDocs.schemeDescriptions
 loop phpDocs.schemeParams
+loop phpDocs.servers
 loop phpDocs.sseOperations
 loop phpDocs.sseSignature
 loop phpDocs.unreadVariableItems
@@ -478,6 +480,7 @@ loop vendorExtensions.phpView.allowEmptyRequiredOptions
 loop vendorExtensions.phpView.allowReserved
 loop vendorExtensions.phpView.authenticatedNotes
 loop vendorExtensions.phpView.anonymousNotes
+loop vendorExtensions.phpView.convertedBodies
 loop vendorExtensions.phpView.rawBodies
 loop vendorExtensions.phpView.bodies
 loop vendorExtensions.phpView.bodiless
@@ -560,6 +563,8 @@ loop voids
 loop wires
 loop writeOnlys
 loop writtenNullTables
+loop requiredDefaultTables
+loop phpSupport.requiredBodies
 loop fileMediaTypes
 loop errorMessageFields
 loop markedErrorSchemas

@@ -22,7 +22,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoimplicit017
   test("a client id with a control character is refused when the implicit authenticator is built", () => {
     expect(
       () =>
@@ -39,45 +38,41 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: auth049
-  test("the implicit flow builds an exact authorize URL with response type token and scopes separated by %20", () => {
-    const url = authenticator.buildAuthorizationUrl();
+  test("the implicit flow builds an exact authorize URL with response type token and percent encoded scopes", () => {
+    const url = authenticator.buildAuthorizationUrl("a b");
     expect(url).toContain("response_type=token");
     expect(url).toContain("scope=read%20write");
     expect(url).not.toContain("scope=read+write");
+    expect(url).toBe(
+      "https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=a%20b",
+    );
   });
 
-  // bhv: authoauthtwoimplicit003
   test("builds authorization url with response type token", () => {
     const url = authenticator.buildAuthorizationUrl();
     expect(url).toContain("https://auth.example.com/authorize?");
     expect(url).toContain("response_type=token");
   });
 
-  // bhv: authoauthtwoimplicit002
   test("builds authorization url with client id", () => {
     const url = authenticator.buildAuthorizationUrl();
     expect(url).toContain("client_id=my-client-id");
   });
 
-  // bhv: authoauthtwoimplicit004
   test("builds authorization url with scopes", () => {
     const url = authenticator.buildAuthorizationUrl();
     expect(url).toContain("scope=read%20write");
   });
 
-  // bhv: authoauthtwoauthcode007
-  test("builds authorization url with state", () => {
+  test("the authorization url carries the state value", () => {
     const url = authenticator.buildAuthorizationUrl("my-state");
     expect(url).toContain("state=my-state");
   });
 
-  // bhv: authoauthtwoauthcode018
   test("omits an empty state from the authorization url", () => {
     expect(authenticator.buildAuthorizationUrl("")).not.toContain("state=");
   });
 
-  // bhv: authoauthtwoimplicit016
   test("an implicit access token may contain a tab", () => {
     authenticator.setAccessToken("tok\ten");
 
@@ -86,7 +81,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoimplicit013
   test("an empty access token is refused", () => {
     authenticator.setAccessToken("");
 
@@ -95,7 +89,35 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoimplicit007
+  test("replacing the access token while others read headers is race free and each read sees one token", async () => {
+    // Node runs one thread, so the readers and the writer interleave at each await.
+    const first = `token-${"a".repeat(40)}`;
+    const second = `token-${"b".repeat(40)}`;
+    authenticator.setAccessToken(first);
+    const readers = Array.from({ length: 4 }, async () => {
+      const seen: string[] = [];
+      for (let i = 0; i < 200; i++) {
+        seen.push(authenticator.getAuthHeaders()["Authorization"]!);
+        await Promise.resolve();
+      }
+      return seen;
+    });
+    const writer = (async () => {
+      for (let i = 0; i < 500; i++) {
+        authenticator.setAccessToken(i % 2 === 0 ? second : first);
+        await Promise.resolve();
+      }
+    })();
+    await writer;
+    const seen = (await Promise.all(readers)).flat();
+    expect(
+      seen.filter(
+        (header) =>
+          header !== `Bearer ${first}` && header !== `Bearer ${second}`,
+      ),
+    ).toEqual([]);
+  });
+
   test("get auth headers returns bearer after set access token", () => {
     authenticator.setAccessToken("implicit-tok");
 
@@ -104,7 +126,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Bearer implicit-tok");
   });
 
-  // bhv: authoauthtwoauthcode004
   test("the implicit authorization URL percent encodes reserved punctuation and keeps tilde", () => {
     const auth = new OAuth2ImplicitAuthenticator(
       "https://api.example.com",
@@ -118,8 +139,7 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: langnode091
-  test("set access token rejects a token containing a forbidden character", () => {
+  test("an access token with a character outside printable ASCII is refused when it is set", () => {
     for (const [, token] of [
       ["CR/LF", "abc\r\nInjected: yes"],
       ["LF", "abc\ndef"],
@@ -137,14 +157,12 @@ describe("OAuth2ImplicitAuthenticator", () => {
     }
   });
 
-  // bhv: authoauthtwoimplicit014
   test("rejects a non ASCII access token with the RFC 7230 message", () => {
     expect(() => authenticator.setAccessToken("tök")).toThrow(
       "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
     );
   });
 
-  // bhv: authoauthtwoimplicit012
   test("a request fails when the access token is not set", () => {
     let caught: unknown;
     try {
@@ -158,13 +176,11 @@ describe("OAuth2ImplicitAuthenticator", () => {
     );
   });
 
-  // bhv: authoauthtwoauthcode014
-  test("get host returns configured host", () => {
+  test("the authenticator reports the host it was configured with", () => {
     expect(authenticator.getHost()).toBe("https://api.example.com");
   });
 
-  // bhv: authbasic006
-  it("the implicit authenticator hides its secrets when printed", () => {
+  it("the string form of the implicit scheme masks the access token", () => {
     authenticator.setAccessToken("implicit-tok");
     expect(util.inspect(authenticator)).not.toContain("implicit-tok");
     expect(JSON.stringify(authenticator)).not.toContain("implicit-tok");
@@ -172,7 +188,6 @@ describe("OAuth2ImplicitAuthenticator", () => {
     expect(JSON.stringify(authenticator)).toContain("***");
   });
 
-  // bhv: authoauthtwoauthcode025
   test("the redacted repr shows the non secret fields", () => {
     expect(util.inspect(authenticator)).toBe(
       "OAuth2ImplicitAuthenticator(host=https://api.example.com, clientId=my-client-id, authorizationUrl=https://auth.example.com/authorize, scopes=[read, write], accessToken=null)",

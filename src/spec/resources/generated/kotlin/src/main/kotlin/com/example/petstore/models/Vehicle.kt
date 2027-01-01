@@ -34,7 +34,7 @@ sealed interface Vehicle {
     object Serializer : kotlinx.serialization.KSerializer<Vehicle> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("Vehicle") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         override fun serialize(
@@ -70,7 +70,9 @@ sealed interface Vehicle {
             val obj =
                 element as? kotlinx.serialization.json.JsonObject
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for Vehicle but found ${element::class.simpleName}",
+                        "Expected a JSON object for Vehicle, got " +
+                            com.example.petstore.ObjectSerializer
+                                .jsonTypeOf(element),
                     )
             val discriminator =
                 (

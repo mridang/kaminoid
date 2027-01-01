@@ -93,6 +93,8 @@ public class TasksApi extends BaseApi implements TasksApiInterface {
    *
    * <p>Tags: tasks
    *
+   * <p>GET /tasks/current
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -117,6 +119,8 @@ public class TasksApi extends BaseApi implements TasksApiInterface {
    * Calls getCurrentTask.
    *
    * <p>Tags: tasks
+   *
+   * <p>GET /tasks/current
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -143,6 +147,8 @@ public class TasksApi extends BaseApi implements TasksApiInterface {
    *
    * <p>Tags: tasks
    *
+   * <p>GET /tasks/current
+   *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
    * @return {@code Task}
@@ -166,6 +172,8 @@ public class TasksApi extends BaseApi implements TasksApiInterface {
    * Calls getCurrentTask, with its status code, headers and body.
    *
    * <p>Tags: tasks
+   *
+   * <p>GET /tasks/current
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.

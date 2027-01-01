@@ -93,6 +93,9 @@ export class TextEntry {
         throw missingField(this.text, "text", "text is required");
       }
     }
+    if (this.type === null) {
+      throw missingField(this.type, "type", "type is required");
+    }
     if (this.text != null && typeof this.text !== "string") {
       throw invalidField(
         ["text"],

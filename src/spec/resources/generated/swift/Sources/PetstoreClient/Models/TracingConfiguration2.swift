@@ -64,3 +64,5 @@ public struct TracingConfiguration2: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.teamKey), forKey: .teamKey)
   }
 }
+
+extension TracingConfiguration2: JSONObjectModel {}

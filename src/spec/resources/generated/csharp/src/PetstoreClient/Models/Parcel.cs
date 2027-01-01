@@ -43,7 +43,10 @@ public abstract record Parcel
             {
                 return global::PetstoreClient.DecodePath.Read<Letter>(raw, options);
             }
-            if (doc.RootElement.TryGetProperty("kind", out JsonElement disc))
+            if (
+                doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("kind", out JsonElement disc)
+            )
             {
                 if (disc.ValueKind == JsonValueKind.Null)
                 {

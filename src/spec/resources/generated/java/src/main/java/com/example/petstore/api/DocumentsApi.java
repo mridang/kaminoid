@@ -93,6 +93,8 @@ public class DocumentsApi extends BaseApi implements DocumentsApiInterface {
    *
    * <p>Tags: documents
    *
+   * <p>GET /search/documents
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -117,6 +119,8 @@ public class DocumentsApi extends BaseApi implements DocumentsApiInterface {
    * Calls searchDocuments.
    *
    * <p>Tags: documents
+   *
+   * <p>GET /search/documents
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -143,6 +147,8 @@ public class DocumentsApi extends BaseApi implements DocumentsApiInterface {
    *
    * <p>Tags: documents
    *
+   * <p>GET /search/documents
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code DocumentShapes}
@@ -166,6 +172,8 @@ public class DocumentsApi extends BaseApi implements DocumentsApiInterface {
    * Calls searchDocuments, with its status code, headers and body.
    *
    * <p>Tags: documents
+   *
+   * <p>GET /search/documents
    *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.

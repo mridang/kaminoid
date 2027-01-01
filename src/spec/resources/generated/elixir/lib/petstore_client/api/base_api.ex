@@ -300,6 +300,14 @@ defmodule PetstoreClient.Api.BaseApi do
     |> Map.put(name, value)
   end
 
+  # Sets the headers of one layer over those of the earlier ones. Of two spellings of one name in the layer the
+  # one that sorts last wins, because a map has no order of its own above 32 keys.
+  defp put_headers(headers, layer) do
+    layer
+    |> Enum.sort_by(fn {name, _value} -> to_string(name) end)
+    |> Enum.reduce(headers, fn {name, value}, acc -> put_header(acc, to_string(name), value) end)
+  end
+
   @doc false
   # The settings of one page of a cursor, offset or page number list: a `request_url` is the first
   # page only, so every later page goes to the documented URL.
@@ -535,7 +543,8 @@ defmodule PetstoreClient.Api.BaseApi do
 
   # The query of a `request` call as the list of `{name, value}` pairs that is sent, in order: a
   # map is sent in the order of its keys. A value is a string, a number, a boolean or a list of
-  # those (the name repeats); a nil value is left out.
+  # those (the name repeats); a nil value is left out. An object, or an object or a list inside a
+  # list, is refused with the `SerializationException` of a nested parameter value (D47).
   defp request_query(nil), do: []
 
   defp request_query(query) when is_map(query) and not is_struct(query) do
@@ -562,13 +571,18 @@ defmodule PetstoreClient.Api.BaseApi do
   defp request_query_value(_name, nil), do: nil
 
   defp request_query_value(name, values) when is_list(values) do
+    :ok = PetstoreClient.ValueSerializer.refuse_nested_query!(name, values)
+
     case Enum.reject(values, &is_nil/1) do
       [] -> nil
       sent -> Enum.map(sent, &request_query_scalar(name, &1))
     end
   end
 
-  defp request_query_value(name, value), do: request_query_scalar(name, value)
+  defp request_query_value(name, value) do
+    :ok = PetstoreClient.ValueSerializer.refuse_nested_query!(name, value)
+    request_query_scalar(name, value)
+  end
 
   defp request_query_scalar(name, value) do
     if is_binary(value) or is_number(value) or is_boolean(value) do
@@ -952,6 +966,10 @@ defmodule PetstoreClient.Api.BaseApi do
          {auth, call},
          hook
        ) do
+    # The default query parameters are checked before a credential is asked for, so a value that a
+    # query cannot carry is refused before a token request too.
+    _checked = request_query(Map.get(state.config, :default_query_params))
+
     header_params = with_idempotency_key(header_params, state, method, call)
 
     # Three-state auth resolution (see @no_auth). The sentinel suppresses the
@@ -1182,8 +1200,9 @@ defmodule PetstoreClient.Api.BaseApi do
         do: Map.put(headers, "Content-Type", selected["Content-Type"]),
         else: headers
 
-    headers = Map.merge(headers, without_omitted(state.config.default_headers, call))
-    headers = Map.merge(headers, header_params)
+    # A header of a later layer replaces the one of an earlier layer whatever the case of its name.
+    headers = put_headers(headers, without_omitted(state.config.default_headers, call))
+    headers = put_headers(headers, header_params)
 
     headers =
       case auth_credentials(step.credentials, :auth_headers, auth_context(state, call)) do
@@ -1195,18 +1214,11 @@ defmodule PetstoreClient.Api.BaseApi do
           # The credential as the authenticator produced it: a hook may replace a
           # header, which says nothing about the token a 401 refused.
           Process.put({__MODULE__, :credential}, auth_headers)
-
-          Enum.reduce(auth_headers, headers, fn {name, value}, acc ->
-            put_header(acc, to_string(name), value)
-          end)
+          put_headers(headers, auth_headers)
       end
 
     # A header of the caller replaces the one of the authenticator (D21).
-    headers =
-      Enum.reduce(call_headers(call), headers, fn {name, value}, acc ->
-        put_header(acc, name, value)
-      end)
-
+    headers = put_headers(headers, call_headers(call))
     headers = with_attempt_number(headers, state, call, step.attempt)
 
     headers =
@@ -1277,9 +1289,16 @@ defmodule PetstoreClient.Api.BaseApi do
 
     headers =
       cond do
-        is_nil(serialized_body) -> Map.delete(headers, "Content-Type")
-        is_nil(body) -> json_content_type(headers, call)
-        true -> headers
+        is_nil(serialized_body) ->
+          Map.reject(headers, fn {name, _} ->
+            String.downcase(to_string(name)) == "content-type"
+          end)
+
+        is_nil(body) ->
+          json_content_type(headers, call)
+
+        true ->
+          headers
       end
 
     {url, headers, serialized_body}
@@ -1386,10 +1405,7 @@ defmodule PetstoreClient.Api.BaseApi do
 
         if mode == :replay do
           fresh = auth_credentials(effective_auth, :auth_headers, context) || %{}
-
-          Enum.reduce(fresh, rebuilt, fn {name, value}, acc ->
-            put_header(acc, to_string(name), value)
-          end)
+          put_headers(rebuilt, fresh)
         else
           rebuilt
         end
@@ -1418,9 +1434,7 @@ defmodule PetstoreClient.Api.BaseApi do
     headers
     |> Enum.reject(fn {name, _value} -> String.downcase(to_string(name)) in removed_lower end)
     |> Map.new()
-    |> then(fn kept ->
-      Enum.reduce(set, kept, fn {name, value}, acc -> put_header(acc, to_string(name), value) end)
-    end)
+    |> put_headers(set)
   end
 
   # Tells the observer of the hook, when it takes `retry`, that an attempt failed
@@ -2065,7 +2079,8 @@ defmodule PetstoreClient.Api.BaseApi do
   defp transport_options(%{
          __struct__: _,
          transport_options: %PetstoreClient.TransportOptions{} = options
-       }), do: options
+       }),
+       do: options
 
   defp transport_options(_api_client), do: nil
 
@@ -2414,7 +2429,9 @@ defmodule PetstoreClient.Api.BaseApi do
             v -> v |> String.split(";") |> List.first() |> String.trim()
           end
 
-        # When Content-Type is absent (nil) treat it as JSON.
+        # An empty Content-Type names no type, so it is read like an absent one, as JSON.
+        resp_content_type = if resp_content_type == "", do: nil, else: resp_content_type
+
         is_json =
           is_nil(resp_content_type) or
             PetstoreClient.HeaderSelector.json_mime?(resp_content_type)
@@ -2448,6 +2465,11 @@ defmodule PetstoreClient.Api.BaseApi do
             # the quoted literal is never base64-decoded directly.
             PetstoreClient.ObjectSerializer.deserialize(response.body, return_type)
 
+          return_type == "binary()" and text_content_type?(resp_content_type) ->
+            # A text body that is not JSON is the bytes of its text, also when the text
+            # is valid base64.
+            response.body
+
           return_type == "binary()" and not by_status ->
             # Binary operations declare `return_type = "binary()"`. The
             # transport base64-encodes non-text response bodies into the
@@ -2475,7 +2497,7 @@ defmodule PetstoreClient.Api.BaseApi do
             # A non-JSON success body on an operation that returns a model, a
             # list or any other non-text type cannot be decoded; returning the
             # raw string as that type would be type confusion.
-            # The error names the operation, never the HTTP verb (errors054).
+            # The error names the operation, never the HTTP verb.
             operation = if operation_id == "", do: "", else: " for #{operation_id}"
 
             bare = resp_content_type |> String.split(";", parts: 2) |> hd() |> String.trim()
@@ -2524,10 +2546,9 @@ defmodule PetstoreClient.Api.BaseApi do
 
   # Text content types reach the caller as the body text; every other one is a binary
   # type whose body the transport carries as base64.
-  defp text_content_type?(content_type) do
-    String.starts_with?(content_type, "text/") or String.ends_with?(content_type, "xml") or
-      String.contains?(content_type, "javascript")
-  end
+  # The rule is the transport's, so the two always agree on which bodies are base64.
+  defp text_content_type?(content_type),
+    do: PetstoreClient.DefaultApiClient.text_content_type?(content_type)
 
   # An operation with several 2xx responses carries one type per status: the one
   # the response arrived with, else the union itself (a 2xx no row names).
@@ -2575,7 +2596,7 @@ defmodule PetstoreClient.Api.BaseApi do
   # "ApiClient has not been injected". It is handed the client's transport
   # here, like the client-level authenticator is.
   defp inject_api_client(%{__struct__: mod} = auth, api_client) when is_map(api_client) do
-    if function_exported?(mod, :set_api_client, 2) do
+    if Code.ensure_loaded?(mod) and function_exported?(mod, :set_api_client, 2) do
       mod.set_api_client(auth, api_client)
     else
       auth
@@ -2605,6 +2626,10 @@ defmodule PetstoreClient.Api.BaseApi do
        when is_map(effective_auth) and is_atom(callback) do
     case effective_auth do
       %{__struct__: mod} ->
+        # `function_exported?/3` is false for a module that is not loaded yet, and
+        # building a struct map does not load it.
+        _ = Code.ensure_loaded(mod)
+
         # Real authenticators are behaviour structs: the credential providers
         # are CALLBACK FUNCTIONS on the module, dispatched via the struct's
         # module (guarded so a struct that doesn't implement the callback
@@ -2785,8 +2810,6 @@ defmodule PetstoreClient.Api.BaseApi do
 
   defp serialize_body(body, "image/" <> _), do: body
 
-  defp serialize_body(body, "text/plain"), do: to_string(body)
-
   # application/x-www-form-urlencoded: canonical form serialization (identical
   # across every SDK). Array fields emit one repeated key per element
   # (exploded, e.g. tags=a&tags=b - never tags=a,b or tags[]=); null/absent
@@ -2800,7 +2823,13 @@ defmodule PetstoreClient.Api.BaseApi do
     |> Enum.join("&")
   end
 
-  defp serialize_body(body, _content_type), do: PetstoreClient.ObjectSerializer.serialize(body)
+  # A text type is known by its media type alone, whatever its casing and parameters. The shared
+  # stringify writes a date, a duration and a decimal in their canonical form.
+  defp serialize_body(body, content_type) do
+    if text_body?(body, media_type(content_type)),
+      do: PetstoreClient.ObjectSerializer.stringify(body),
+      else: PetstoreClient.ObjectSerializer.serialize(body)
+  end
 
   # A raw body is merged into the top level of the JSON of the body after its documented
   # properties; with no body it is the whole body.
@@ -2808,6 +2837,34 @@ defmodule PetstoreClient.Api.BaseApi do
 
   defp serialize_body(body, _content_type, raw_body),
     do: PetstoreClient.ObjectSerializer.serialize_with_extras(body, raw_body)
+
+  # `text/plain; charset=utf-8` and `Text/Plain` are both `text/plain`.
+  defp media_type(content_type) do
+    content_type
+    |> to_string()
+    |> String.split(";", parts: 2)
+    |> hd()
+    |> String.trim()
+    |> String.downcase()
+  end
+
+  # An object or a list has no text of its own, so under a text type such as `text/json` it stays JSON.
+  defp text_body?(_body, "text/plain"), do: true
+
+  defp text_body?(%struct{}, "text/" <> _),
+    do:
+      struct in [
+        DateTime,
+        NaiveDateTime,
+        Date,
+        Time,
+        Duration,
+        Decimal,
+        PetstoreClient.SecretString
+      ]
+
+  defp text_body?(body, "text/" <> _), do: not is_map(body) and not is_list(body)
+  defp text_body?(_body, _media_type), do: false
 
   # The content type of a body made of a raw body alone is JSON, unless the caller set one.
   defp json_content_type(headers, call) do
@@ -2848,11 +2905,11 @@ defmodule PetstoreClient.Api.BaseApi do
   defp form_pairs(_key, {:exploded_object, pairs}, encode) do
     pairs
     |> Enum.reject(fn {_name, val} -> is_nil(val) end)
-    |> Enum.map(fn {name, val} -> "#{URI.encode_www_form(to_string(name))}=#{encode.(val)}" end)
+    |> Enum.map(fn {name, val} -> "#{form_component(to_string(name))}=#{encode.(val)}" end)
   end
 
   defp form_pairs(key, values, encode) when is_list(values) do
-    encoded_key = URI.encode_www_form(to_string(key))
+    encoded_key = form_component(to_string(key))
 
     values
     |> Enum.reject(&is_nil/1)
@@ -2860,13 +2917,28 @@ defmodule PetstoreClient.Api.BaseApi do
   end
 
   defp form_pairs(key, value, encode) do
-    ["#{URI.encode_www_form(to_string(key))}=#{encode.(value)}"]
+    ["#{form_component(to_string(key))}=#{encode.(value)}"]
   end
 
-  defp form_value(value), do: URI.encode_www_form(form_text(value))
+  defp form_value(value), do: value |> form_text() |> form_component()
 
   defp allow_reserved_form_value(value) do
-    PetstoreClient.ValueSerializer.encode_query_allowing_reserved(form_text(value))
+    value
+    |> form_text()
+    |> check_form_text!()
+    |> PetstoreClient.ValueSerializer.encode_query_allowing_reserved()
+  end
+
+  defp form_component(text), do: text |> check_form_text!() |> URI.encode_www_form()
+
+  # Text that is not UTF-8, such as a lone surrogate, has no form encoding.
+  defp check_form_text!(text) do
+    if String.valid?(text),
+      do: text,
+      else:
+        raise(PetstoreClient.Errors.SerializationException,
+          message: "Failed to serialize the form body: a field is not valid UTF-8 text"
+        )
   end
 
   # A model, map or nested list is written as compact JSON, the default
@@ -2929,7 +3001,7 @@ defmodule PetstoreClient.Auth.AllOfAuthenticator do
   end
 
   defp auth_headers_of(%{__struct__: mod} = part, context) do
-    if function_exported?(mod, :auth_headers, 2),
+    if Code.ensure_loaded?(mod) and function_exported?(mod, :auth_headers, 2),
       do: mod.auth_headers(part, context),
       else: call(part, :auth_headers)
   end
@@ -2963,7 +3035,9 @@ defmodule PetstoreClient.Auth.AllOfAuthenticator do
 
   @doc false
   def call(%{__struct__: mod} = part, callback) do
-    if function_exported?(mod, callback, 1), do: apply(mod, callback, [part]), else: nil
+    if Code.ensure_loaded?(mod) and function_exported?(mod, callback, 1),
+      do: apply(mod, callback, [part]),
+      else: nil
   end
 
   def call(part, callback), do: Map.get(part, callback)
@@ -3020,7 +3094,7 @@ defmodule PetstoreClient.Auth.AllOfTokenAuthenticator do
   end
 
   defp each_part(%{__struct__: mod} = part, function, args) do
-    if function_exported?(mod, function, length(args) + 1) do
+    if Code.ensure_loaded?(mod) and function_exported?(mod, function, length(args) + 1) do
       result = apply(mod, function, [part | args])
       if function == :set_api_client, do: result, else: part
     else

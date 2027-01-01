@@ -55,3 +55,5 @@ public struct NotImplemented: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.reason), forKey: .reason)
   }
 }
+
+extension NotImplemented: JSONObjectModel {}

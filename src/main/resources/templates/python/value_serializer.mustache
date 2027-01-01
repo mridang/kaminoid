@@ -1,5 +1,7 @@
 {{>api_info}}
 
+"""Internal, not part of the public API."""
+
 import datetime
 import re
 import uuid
@@ -95,7 +97,9 @@ class EncodedPart:
 
 
 class ValueSerializer:
-    """Serializes parameter values for HTTP requests based on their location and format.
+    """Internal, not part of the public API.
+
+    Serializes parameter values for HTTP requests based on their location and format.
 
     Converts values into their string representations suitable for HTTP request
     paths, query strings, and headers. Handles null values, collections with various
@@ -124,6 +128,7 @@ class ValueSerializer:
         location: str,
         schema_type: str,
         collection_format: Optional[str] = None,
+        param_name: str = '',
     ) -> Union[str, List[str], None]:
         """Serialize a value for inclusion in an HTTP request.
 
@@ -133,9 +138,13 @@ class ValueSerializer:
             schema_type: The OpenAPI schema type of the parameter.
             collection_format: For array parameters, how to format the collection
                 ('multi', 'csv', 'ssv', 'tsv', 'pipes'). Defaults to 'csv'.
+            param_name: The parameter name, for the error message, which calls it ``value`` when it is not known.
 
         Returns:
             The serialized string, a list of strings (for 'multi' format), or None.
+
+        Raises:
+            SerializationException: If a list holds an object or a list.
         """
         if isinstance(value, (set, frozenset, tuple)):
             value = list(value)
@@ -149,6 +158,7 @@ class ValueSerializer:
             return ''
 
         if isinstance(value, list):
+            value = cls._scalar_items(param_name, value)
             if location == 'path':
                 # Each item is encoded on its own, so a comma inside an item
                 # stays literal data while the list separator stays a comma.
@@ -483,6 +493,7 @@ class ValueSerializer:
         Raises:
             ValueError: If an item, key or value holds a character outside
                 the RFC 6265 cookie-octet set.
+            SerializationException: If a list holds an object or a list.
         """
         if value is None:
             return ''
@@ -513,7 +524,7 @@ class ValueSerializer:
                 return '; '.join(f'{key}={text}' for key, text in pairs)
             return f'{name}=' + ','.join(part for pair in pairs for part in pair)
         if isinstance(value, list):
-            items = [checked(ObjectSerializer.stringify(item)) for item in value]
+            items = [checked(ObjectSerializer.stringify(item)) for item in cls._scalar_items(name, value)]
             if not items:
                 return ''
             if explode:
@@ -590,7 +601,7 @@ class ValueSerializer:
         value = cls._narrow_to_date(value, schema_type)
 
         if style is None or style == '':
-            return cls.serialize(value, location, schema_type, collection_format)
+            return cls.serialize(value, location, schema_type, collection_format, param_name)
 
         if value is None:
             if location == 'query':
@@ -599,6 +610,8 @@ class ValueSerializer:
 
         if isinstance(value, (BaseModel, dict)):
             return cls._serialize_object(param_name, value, location, style, explode)
+        if isinstance(value, list):
+            value = cls._scalar_items(param_name, value)
 
         # For path styles, percent-encode each individual item BEFORE applying
         # the structural separators (";", "=", ".", ",") that the style defines.
@@ -663,7 +676,7 @@ class ValueSerializer:
                 return encoded_scalar
             return ObjectSerializer.stringify(value)
 
-        return cls.serialize(value, location, schema_type, collection_format)
+        return cls.serialize(value, location, schema_type, collection_format, param_name)
 
     @classmethod
     def _serialize_object(
@@ -810,14 +823,71 @@ class ValueSerializer:
         return result
 
     @staticmethod
-    def _refuse_nested_value(param_name: str, key: Any, item: Any) -> None:
+    def is_nested(value: Any) -> bool:
+        """Whether a value is an object or a list, which has no text of its own."""
+        return isinstance(value, (BaseModel, Mapping, list, tuple, set, frozenset))
+
+    @classmethod
+    def untyped_query_value(cls, name: str, value: Any) -> Any:
+        """The value of a query parameter no specification describes, without the ``None`` items of a list.
+
+        Args:
+            name: The parameter name, for the error message.
+            value: The value a caller gave ``request`` or the default query parameters.
+
+        Returns:
+            The value, any collection of them as a list.
+
+        Raises:
+            SerializationException: If the value is an object, or a list that holds an object or a
+                list. An object is named by its first key and an item by its index.
+        """
+        if isinstance(value, BaseModel):
+            value = getattr(value, 'actual_instance', value)
+        if isinstance(value, (list, tuple, set, frozenset)):
+            return [item for item in cls._scalar_items(name, list(value)) if item is not None]
+        if isinstance(value, BaseModel):
+            cls._refuse_nested_value(name, next(iter(value.model_dump(by_alias=True, exclude_none=True)), ''), value)
+        elif isinstance(value, Mapping):
+            cls._refuse_nested_value(name, min(map(str, value), default=''), value)
+        return value
+
+    @classmethod
+    def dates_of_body(cls, body: Any) -> Any:
+        """A request body whose schema is a ``format: date``, or a list or map of them, as calendar dates.
+
+        A ``datetime`` is a ``date`` too, so one given for a date would be written with its time.
+        """
+        if isinstance(body, datetime.datetime):
+            return body.date()
+        if isinstance(body, Mapping):
+            return {key: cls.dates_of_body(value) for key, value in body.items()}
+        if isinstance(body, (list, tuple)):
+            return [cls.dates_of_body(item) for item in body]
+        if isinstance(body, (set, frozenset)):
+            return {cls.dates_of_body(item) for item in body}
+        return body
+
+    @classmethod
+    def _scalar_items(cls, param_name: str, items: List[Any]) -> List[Any]:
+        """The items of a list parameter, a union item as the value it holds.
+
+        No style can write an object or a list inside a list, so either is refused with its index (D47).
+        """
+        scalars = [getattr(item, 'actual_instance', item) if isinstance(item, BaseModel) else item for item in items]
+        for index, item in enumerate(scalars):
+            cls._refuse_nested_value(param_name, index, item)
+        return scalars
+
+    @classmethod
+    def _refuse_nested_value(cls, param_name: str, key: Any, item: Any) -> None:
         """Refuse a property whose value is itself an object or an array (D47).
 
         No style can write one, so ``stringify`` would write its Python repr.
         """
-        if isinstance(item, (BaseModel, dict, list, tuple, set, frozenset)):
+        if cls.is_nested(item):
             raise SerializationException(
-                f"Parameter '{param_name}' has a nested value under '{key}', "
+                f"Parameter '{param_name or 'value'}' has a nested value under '{key}', "
                 'which cannot be written in this style'
             )
 

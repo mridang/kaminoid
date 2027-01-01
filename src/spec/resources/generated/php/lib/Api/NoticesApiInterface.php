@@ -35,6 +35,8 @@ interface NoticesApiInterface
      *
      * Response 200 example: Example
      * {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}
+     *
+     * POST /notices/acknowledgement
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AcknowledgeNoticeOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -46,6 +48,8 @@ interface NoticesApiInterface
     /**
      * Acknowledge a notice, with its status code, headers and body.
      * Tags: notices
+     *
+     * POST /notices/acknowledgement
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AcknowledgeNoticeOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -81,6 +85,8 @@ interface NoticesApiInterface
     /**
      * Attach an image to the notice board
      * Tags: notices
+     *
+     * PUT /notices/attachment
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AttachNoticeImageOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -94,6 +100,8 @@ interface NoticesApiInterface
     /**
      * Attach an image to the notice board, with its status code, headers and body.
      * Tags: notices
+     *
+     * PUT /notices/attachment
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param AttachNoticeImageOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import org.openapitools.codegen.CodegenProperty;
 
 /**
@@ -16,6 +17,8 @@ import org.openapitools.codegen.CodegenProperty;
  * list of booleans has one item when its text is printed and none otherwise.
  */
 public final class RustFieldView {
+
+    private static final Pattern WHOLE_NUMBER = Pattern.compile("-?\\d+");
 
     private final CodegenProperty property;
     private final DocText docText;
@@ -71,6 +74,28 @@ public final class RustFieldView {
 
     private boolean serdeDefault() {
         return !field().holdsDiscriminator() && !field().required() && defaulted();
+    }
+
+    /** True for a required property that is not nullable and has a default, which a missing key takes (D59). */
+    public boolean requiredSerdeDefault() {
+        return requiredSerdeDefault(field());
+    }
+
+    static boolean requiredSerdeDefault(DecidedModel.Field field) {
+        return field.required() && !field.nullable() && !field.holdsDiscriminator()
+                && OptionalBlock.isSet(field.defaultText());
+    }
+
+    /** The default of a required property. A whole number of a float gets the decimal point Rust asks for. */
+    public String requiredDefaultText() {
+        return requiredDefaultText(field());
+    }
+
+    static String requiredDefaultText(DecidedModel.Field field) {
+        final String text = RustTexts.text(field.defaultText());
+        final boolean isWholeFloat = List.of("f32", "f64").contains(RustTexts.text(field.typeText()))
+                && WHOLE_NUMBER.matcher(text).matches();
+        return isWholeFloat ? text + ".0" : text;
     }
 
     public boolean enumSerdeDefault() {
@@ -239,7 +264,8 @@ public final class RustFieldView {
 
     /** The serde options after the rename of a required field: codec, sorted adapters and UUID reader. */
     public String requiredValueSerdeTail() {
-        return coded("serde")
+        return (requiredSerdeDefault() ? ", default = \"default_" + field().fieldBareName() + "\"" : "")
+                + coded("serde")
                 + (sortedSet() ? SORTED_SET_SERIALIZE : "")
                 + (sortedListSet() ? SORTED_SET_SERIALIZE : "")
                 + (sortedMap() ? SORTED_MAP_SERIALIZE : "")

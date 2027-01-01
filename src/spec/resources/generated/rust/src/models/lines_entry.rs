@@ -41,10 +41,16 @@ impl<'de> serde::Deserialize<'de> for LinesEntryTypeEnum {
     }
 }
 
+/// Serde default for the required `r#type` field: a payload that leaves out
+/// `type` takes the default of the schema. An explicit `null` is refused.
+fn default_type() -> LinesEntryTypeEnum {
+    LinesEntryTypeEnum::Entry
+}
+
 /// LinesEntry is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct LinesEntry {
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default = "default_type")]
     pub r#type: LinesEntryTypeEnum,
     #[serde(rename = "lines")]
     pub lines: Vec<String>,

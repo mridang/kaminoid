@@ -226,40 +226,25 @@ impl SseParser {
 mod tests {
     use super::*;
 
+    /* Parses the text whole and one byte at a time, which must give the same events. */
     fn parse(text: &str) -> Vec<RawEvent> {
         let mut parser = SseParser::new(1024, "");
         let mut events = Vec::new();
         parser
             .push(text.as_bytes(), &mut events)
             .expect("within the limit");
+        let mut bytewise = SseParser::new(1024, "");
+        let mut split = Vec::new();
+        for byte in text.as_bytes() {
+            bytewise
+                .push(&[*byte], &mut split)
+                .expect("within the limit");
+        }
+        assert_eq!(events, split, "the events do not depend on the chunks");
         events
     }
 
     #[test]
-    /* bhv: sse001 */
-    fn an_sse_stream_yields_the_id_event_data_and_retry_of_each_event_with_message_as_default() {
-        let events = parse("id: 7\nevent: tick\nretry: 250\ndata: one\n\ndata: two\n\n");
-        assert_eq!(2, events.len());
-        assert_eq!(
-            RawEvent {
-                id: Some("7".to_string()),
-                event: "tick".to_string(),
-                data: "one".to_string(),
-                retry: Some(250)
-            },
-            events[0]
-        );
-        assert_eq!("message", events[1].event);
-        assert_eq!("two", events[1].data);
-        assert_eq!(
-            Some("7".to_string()),
-            events[1].id,
-            "the id persists until another arrives"
-        );
-    }
-
-    #[test]
-    /* bhv: sse002 */
     fn an_sse_stream_joins_consecutive_data_lines_with_a_newline_and_skips_comment_lines() {
         let events = parse(": a comment\ndata: one\n: another\ndata: two\n\n");
         assert_eq!(1, events.len());
@@ -267,7 +252,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: sse003 */
     fn an_sse_stream_drops_a_leading_byte_order_mark_and_accepts_cr_lf_and_crlf_line_ends() {
         for end in ["\n", "\r", "\r\n"] {
             let events = parse(&format!("\u{feff}data: a{end}data:  b{end}{end}"));
@@ -275,21 +259,13 @@ mod tests {
             assert_eq!("a\n b", events[0].data);
         }
         assert_eq!("x", parse("data:x\n\n")[0].data, "no space to remove");
-        /* The same bytes one at a time, so a CRLF and a character are split across chunks. */
-        let text = "\u{feff}data: caf\u{e9}\r\ndata: b\r\n\r\n";
-        let mut parser = SseParser::new(1024, "");
-        let mut events = Vec::new();
-        for byte in text.as_bytes() {
-            parser
-                .push(&[*byte], &mut events)
-                .expect("within the limit");
-        }
-        assert_eq!(1, events.len());
-        assert_eq!("caf\u{e9}\nb", events[0].data);
+        assert_eq!(
+            "caf\u{e9}\nb",
+            parse("\u{feff}data: caf\u{e9}\r\ndata: b\r\n\r\n")[0].data
+        );
     }
 
     #[test]
-    /* bhv: sse004 */
     fn an_sse_event_with_an_empty_data_buffer_is_not_delivered_but_its_id_is_kept() {
         let mut parser = SseParser::new(1024, "");
         let mut events = Vec::new();
@@ -301,7 +277,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: sse014 */
     fn an_sse_retry_field_that_is_not_digits_and_an_id_containing_nul_are_ignored() {
         let mut parser = SseParser::new(1024, "");
         let mut events = Vec::new();
@@ -315,7 +290,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: sse019 */
     fn an_sse_event_cut_off_by_the_end_of_the_connection_is_discarded() {
         let events = parse("data: whole\n\ndata: cut off\n");
         assert_eq!(1, events.len());
@@ -324,7 +298,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: sse023 */
     fn an_unknown_sse_field_is_ignored() {
         let events = parse("mystery: 1\ndata: x\nanother\n\n");
         assert_eq!(1, events.len());

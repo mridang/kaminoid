@@ -81,12 +81,12 @@ class PetTreatUpdate {
         'Cannot serialize PetTreatUpdate: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is int || false)) {
       throw SerializationException(
-        'Cannot serialize PetTreatUpdate: ${v.runtimeType} is not a variant of PetTreatUpdate',
+        'PetTreatUpdate holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 

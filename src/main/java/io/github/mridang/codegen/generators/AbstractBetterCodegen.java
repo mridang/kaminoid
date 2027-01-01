@@ -225,6 +225,30 @@ public abstract class AbstractBetterCodegen extends DefaultCodegen {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(AbstractBetterCodegen.class);
 
+    /**
+     * The one test name of each empty-variable case of a scheme authenticator, by case name, so
+     * the twelve generated suites call one behaviour by one name.
+     */
+    private static final Map<String, String> EMPTY_VARIABLE_TEST_NAMES = Map.ofEntries(
+            Map.entry("petStoreBasic", "a scheme authenticator fails at construction naming its variable when it is empty"),
+            Map.entry("adminBasic", "an empty environment variable for the admin basic scheme counts as unset and fails naming it"),
+            Map.entry("apiKeyHeader", "the api key header scheme treats an empty variable as unset and names it"),
+            Map.entry("apiKeyQuery", "an empty environment variable for the api key query scheme counts as unset"),
+            Map.entry("sessionCookie", "an empty session cookie variable counts as unset and fails naming it"),
+            Map.entry("ssoAuth", "an empty sso auth credential variable makes construction fail and the error names it"),
+            Map.entry("petStoreBearer", "every bearer scheme counts an empty environment variable as unset and fails naming it"),
+            Map.entry("secondBearer", "an empty environment variable for a second bearer scheme counts as unset and fails naming it"),
+            Map.entry("internalApiKey", "the internal api key scheme treats an empty variable as unset and names it"),
+            Map.entry("clientCredentials", "an empty environment variable for the client credentials scheme counts as unset and fails naming it"),
+            Map.entry("password", "an empty password scheme variable counts as unset and fails naming it"),
+            Map.entry("authorizationCode", "an empty authorization code environment variable counts as unset and fails naming it"),
+            Map.entry("implicit", "every implicit scheme counts an empty environment variable as unset and fails naming it"));
+
+    /** The test name of the empty-variable case with this case name, or empty for none. */
+    public static String emptyVariableTestName(final String caseName) {
+        return EMPTY_VARIABLE_TEST_NAMES.getOrDefault(caseName, "");
+    }
+
     /** The literal kind of an enum kind: the raw type a descriptor declares is keyed by it. */
     private static Literal.Kind literalKind(final EnumValueKind kind, final boolean isLong) {
         switch (kind) {
@@ -1962,7 +1986,7 @@ public abstract class AbstractBetterCodegen extends DefaultCodegen {
 
     /**
      * Whether {@code spec} is the first scheme to take {@code claim}, for output that only one
-     * scheme of a client carries (a test with a catalogue id, say). An additional OAuth2 flow of a
+     * scheme of a client carries (a test with a case name, say). An additional OAuth2 flow of a
      * scheme (#91) never takes one: its scheme's primary authenticator already does.
      */
     protected boolean claimFirstScheme(String claim, SchemeAuthSpec spec) {

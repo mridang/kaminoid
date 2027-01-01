@@ -46,6 +46,8 @@ class DocumentsApi :
      *
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return DocumentShapes
      * @throws ApiException if fails to make API call
@@ -76,6 +78,8 @@ class DocumentsApi :
      * The searchDocuments operation, with its status code, headers and body.
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchDocuments",
@@ -96,6 +100,8 @@ class DocumentsApi :
      * Builds the request of [searchDocuments] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchDocuments",
@@ -143,6 +149,8 @@ class DocumentsApi :
      * Same as [searchDocuments] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      */
     @com.example.petstore.OperationDetails(
         operationId = "searchDocuments",

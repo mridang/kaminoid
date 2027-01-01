@@ -189,7 +189,7 @@ impl OAuth2AuthorizationCodeAuthenticator {
     /// characters (`&`, `=`, `#`, space, etc.).
     pub fn build_authorization_url(&self, state: &str) -> String {
         let mut params = vec![
-            format!("response_type=code"),
+            "response_type=code".to_string(),
             format!("client_id={}", url_query_encode(&self.client_id)),
             format!("redirect_uri={}", url_query_encode(&self.redirect_uri)),
         ];

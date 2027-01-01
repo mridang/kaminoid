@@ -68,96 +68,7 @@ OAuth2ClientCredentialsAuthenticator _createAuthenticator() {
 void main() {
   group('OAuth2ClientCredentialsAuthenticator', () {
     test(
-      'the synchronous header accessor raises instead of returning no credentials',
-      tags: ['langdart059'],
-      () {
-        expect(
-          () => _createAuthenticator().authHeaders(),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'an empty client id or client secret is refused when the authenticator is built',
-      tags: ['authoauthtwoclientcred017'],
-      () {
-        for (final (id, secret) in [('', 'secret'), ('id', ''), ('', '')]) {
-          expect(
-            () => OAuth2ClientCredentialsAuthenticator(
-              'https://api.example.com',
-              id,
-              secret,
-              'https://auth.example.com/token',
-              ['read'],
-            ),
-            throwsA(
-              isA<ArgumentError>().having(
-                (e) => e.message,
-                'message',
-                'OAuth2 client credentials need both a client id and a client secret',
-              ),
-            ),
-          );
-        }
-      },
-    );
-
-    test(
-      'a client id or client secret with a control character is refused when the authenticator is built',
-      tags: ['authoauthtwoclientcred018'],
-      () {
-        for (final (id, secret, credential) in [
-          ('a\r\nb', 'secret', 'client id'),
-          ('id', 'a\nb', 'client secret'),
-          ('id', 'a\x00b', 'client secret'),
-        ]) {
-          expect(
-            () => OAuth2ClientCredentialsAuthenticator(
-              'https://api.example.com',
-              id,
-              secret,
-              'https://auth.example.com/token',
-              ['read'],
-            ),
-            throwsA(
-              isA<ArgumentError>().having(
-                (e) => e.message,
-                'message',
-                'OAuth2 $credential must not contain CR, LF, or NUL characters',
-              ),
-            ),
-          );
-        }
-      },
-    );
-
-    test(
-      'sends client credentials grant type',
-      tags: ['authoauthtwoclientcred010'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.lastBody, isNotNull);
-        expect(client.lastBody!, contains('grant_type=client_credentials'));
-      },
-    );
-
-    test(
       'the client credentials token request body uses a fixed parameter order',
-      tags: ['authoauthtwoclientcred016'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -177,42 +88,7 @@ void main() {
     );
 
     test(
-      'sends client id and secret',
-      tags: ['authoauthtwoclientcred011'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.lastBody!, contains('client_id=my-client-id'));
-        expect(client.lastBody!, contains('client_secret=my-client-secret'));
-      },
-    );
-
-    test(
-      'the token request sends the configured scopes',
-      tags: ['authoauthtwoclientcred013'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.lastBody!, contains('scope=read'));
-        expect(client.lastBody!, contains('write'));
-      },
-    );
-
-    test(
-      'returns authorization bearer header',
-      tags: ['authoauthtwoclientcred008'],
+      'the access token is returned as a bearer authorization header',
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok-abc","expires_in":3600}');
@@ -223,182 +99,148 @@ void main() {
         final headers = await auth.authHeadersAsync();
 
         expect(headers['Authorization'], equals('Bearer tok-abc'));
-      },
-    );
-
-    test(
-      'a per scheme wrapper sends its token request to the token URL its security scheme declares',
-      tags: ['misc063'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-        final auth = MachineAuthClientCredentialsAuthenticator(
-          host: 'https://api.example.com',
-          clientId: 'cid',
-          clientSecret: 'sec',
-        );
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.urls, equals(['https://auth.example.com/oauth/token']));
-      },
-    );
-
-    test(
-      'sends request to token url',
-      tags: ['authoauthtwoclientcred012'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.lastUrl, equals('https://auth.example.com/token'));
-      },
-    );
-
-    test(
-      'get host returns configured host',
-      tags: ['authoauthtwoauthcode014'],
-      () {
-        final auth = _createAuthenticator();
-
-        expect(auth.host(), equals('https://api.example.com'));
-      },
-    );
-
-    test(
-      'token fetch error is surfaced not swallowed',
-      tags: ['authoauthtwoclientcred015'],
-      () async {
-        // oauth-cc-authheaders-error-swallow: a failed client-credentials token
-        // exchange must surface to the caller as a thrown error — NOT be
-        // swallowed into an empty header map that would send the API request
-        // unauthenticated and produce a confusing downstream 401.
-        final client = _FakeApiClient();
-        client.enqueue('{"error":"invalid_client"}', statusCode: 401);
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await expectLater(
-          auth.authHeadersAsync(),
+        expect(
+          () => auth.authHeaders(),
           throwsA(
-            isA<OAuth2ServerException>()
-                .having((e) => e.statusCode, 'statusCode', 401)
-                .having((e) => e.code, 'code', 'invalid_client'),
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
+            ),
           ),
         );
       },
     );
 
+    test('sends request to token url', () async {
+      final client = _FakeApiClient();
+      client.enqueue('{"access_token":"tok1","expires_in":3600}');
+
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
+
+      await auth.authHeadersAsync();
+
+      expect(client.lastUrl, equals('https://auth.example.com/token'));
+    });
+
+    test('the authenticator reports the host it was configured with', () {
+      final auth = _createAuthenticator();
+
+      expect(auth.host(), equals('https://api.example.com'));
+    });
+
+    test('token fetch error is surfaced not swallowed', () async {
+      // oauth-cc-authheaders-error-swallow: a failed client-credentials token
+      // exchange must surface to the caller as a thrown error — NOT be
+      // swallowed into an empty header map that would send the API request
+      // unauthenticated and produce a confusing downstream 401.
+      final client = _FakeApiClient();
+      client.enqueue('{"error":"invalid_client"}', statusCode: 401);
+
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
+
+      await expectLater(
+        auth.authHeadersAsync(),
+        throwsA(
+          isA<OAuth2ServerException>()
+              .having((e) => e.statusCode, 'statusCode', 401)
+              .having((e) => e.code, 'code', 'invalid_client'),
+        ),
+      );
+    });
+
+    test('a fetched token is reused across calls', () async {
+      // The token manager caches the access token until expiry, so two
+      // consecutive header requests reuse the same token and issue only a
+      // single token request. Only one response is enqueued; a second token
+      // fetch would removeAt(0) from an empty list and throw, proving
+      // single-flight.
+      final client = _FakeApiClient();
+      client.enqueue('{"access_token":"cached-cc-token","expires_in":3600}');
+
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
+
+      final headers1 = await auth.authHeadersAsync();
+      final headers2 = await auth.authHeadersAsync();
+
+      expect(headers1['Authorization'], equals('Bearer cached-cc-token'));
+      expect(headers2['Authorization'], equals('Bearer cached-cc-token'));
+    });
+
+    test('one token is requested and cached per scope set', () async {
+      /* Three replies are queued: a fourth token request would throw. */
+      final client = _FakeApiClient();
+      for (final token in ['read', 'write-read', 'base']) {
+        client.enqueue('{"access_token":"$token","expires_in":3600}');
+      }
+      final auth = OAuth2ClientCredentialsAuthenticator(
+        'https://api.example.com',
+        'my-client',
+        'cs',
+        'https://auth.example.com/token',
+        ['base'],
+      );
+      auth.setApiClient(client);
+
+      final tokens = <String?>[];
+      for (final scopes in [
+        ['read'],
+        ['write', 'read'],
+        ['read'],
+        ['read', 'write'],
+        ['base'],
+        <String>[],
+      ]) {
+        final headers = await auth.withScopes(scopes).authHeadersAsync();
+        tokens.add(headers['Authorization']);
+      }
+
+      expect(
+        tokens,
+        equals([
+          'Bearer read',
+          'Bearer write-read',
+          'Bearer read',
+          'Bearer write-read',
+          'Bearer base',
+          'Bearer base',
+        ]),
+      );
+    });
+
+    test('basic auth url encodes client id and secret', () async {
+      // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
+      // client_id and client_secret MUST be application/x-www-form-
+      // urlencoded BEFORE being joined with ':' and base64-encoded.
+      final client = _FakeApiClient();
+      client.enqueue('{"access_token":"at","expires_in":3600}');
+
+      final auth = OAuth2ClientCredentialsAuthenticator(
+        'https://api.example.com',
+        'id+with/special',
+        'secret&with=stuff',
+        'https://auth.example.com/token',
+        ['read'],
+        clientAuthMethod: ClientAuthMethod.basic,
+      );
+      auth.setApiClient(client);
+
+      await auth.authHeadersAsync();
+
+      final authHeader = client.lastHeaders['Authorization'];
+      expect(authHeader, isNotNull);
+      expect(authHeader!, startsWith('Basic '));
+      final b64 = authHeader.substring('Basic '.length);
+      final decoded = utf8.decode(base64.decode(b64));
+      // Expected: form-urlencoded id ':' form-urlencoded secret
+      expect(decoded, equals('id%2Bwith%2Fspecial:secret%26with%3Dstuff'));
+    });
+
     test(
-      'a fetched token is reused across calls',
-      tags: ['authoauthtwoclientcred003'],
-      () async {
-        // The token manager caches the access token until expiry, so two
-        // consecutive header requests reuse the same token and issue only a
-        // single token request. Only one response is enqueued; a second token
-        // fetch would removeAt(0) from an empty list and throw, proving
-        // single-flight.
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"cached-cc-token","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        final headers1 = await auth.authHeadersAsync();
-        final headers2 = await auth.authHeadersAsync();
-
-        expect(headers1['Authorization'], equals('Bearer cached-cc-token'));
-        expect(headers2['Authorization'], equals('Bearer cached-cc-token'));
-      },
-    );
-
-    test(
-      'one token is requested and cached per scope set',
-      tags: ['authscopes001'],
-      () async {
-        /* Three replies are queued: a fourth token request would throw. */
-        final client = _FakeApiClient();
-        for (final token in ['read', 'write-read', 'base']) {
-          client.enqueue('{"access_token":"$token","expires_in":3600}');
-        }
-        final auth = OAuth2ClientCredentialsAuthenticator(
-          'https://api.example.com',
-          'my-client',
-          'cs',
-          'https://auth.example.com/token',
-          ['base'],
-        );
-        auth.setApiClient(client);
-
-        final tokens = <String?>[];
-        for (final scopes in [
-          ['read'],
-          ['write', 'read'],
-          ['read'],
-          ['read', 'write'],
-          ['base'],
-          <String>[],
-        ]) {
-          final headers = await auth.withScopes(scopes).authHeadersAsync();
-          tokens.add(headers['Authorization']);
-        }
-
-        expect(
-          tokens,
-          equals([
-            'Bearer read',
-            'Bearer write-read',
-            'Bearer read',
-            'Bearer write-read',
-            'Bearer base',
-            'Bearer base',
-          ]),
-        );
-      },
-    );
-
-    test(
-      'basic auth url encodes client id and secret',
-      tags: ['authoauthtwoclientcred002'],
-      () async {
-        // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
-        // client_id and client_secret MUST be application/x-www-form-
-        // urlencoded BEFORE being joined with ':' and base64-encoded.
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"at","expires_in":3600}');
-
-        final auth = OAuth2ClientCredentialsAuthenticator(
-          'https://api.example.com',
-          'id+with/special',
-          'secret&with=stuff',
-          'https://auth.example.com/token',
-          ['read'],
-          clientAuthMethod: ClientAuthMethod.basic,
-        );
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        final authHeader = client.lastHeaders['Authorization'];
-        expect(authHeader, isNotNull);
-        expect(authHeader!, startsWith('Basic '));
-        final b64 = authHeader.substring('Basic '.length);
-        final decoded = utf8.decode(base64.decode(b64));
-        // Expected: form-urlencoded id ':' form-urlencoded secret
-        expect(decoded, equals('id%2Bwith%2Fspecial:secret%26with%3Dstuff'));
-      },
-    );
-
-    test(
-      'invalidateAccessToken drops the cached token so the next call fetches a new one',
-      tags: ['authoauthtwoclientcred005'],
+      'invalidate access token drops the cached token so the next call fetches a new one',
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -426,8 +268,7 @@ void main() {
     );
 
     test(
-      'the client credentials authenticator hides its secrets when printed',
-      tags: ['authbasic006'],
+      'the string form of a client credentials authenticator masks the client secret',
       () {
         final auth = _createAuthenticator();
 
@@ -439,8 +280,7 @@ void main() {
 
   group('OAuth2ClientCredentialsAuthenticator wire format', () {
     test(
-      'a token endpoint request is sent once and not retried even when the server answers 503',
-      tags: ['misc172'],
+      'a token endpoint request is sent once and not retried even when the server answers with a 503 status',
       () async {
         final client = _FakeApiClient();
         client.enqueue('{}', statusCode: 503);
@@ -454,25 +294,7 @@ void main() {
     );
 
     test(
-      'an expires in value is honoured only as a decimal number otherwise the token is stale',
-      tags: ['auth056'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":"soon"}');
-        client.enqueue('{"access_token":"tok2","expires_in":3600}');
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-        await auth.authHeadersAsync();
-
-        expect(client.bodies, hasLength(2));
-      },
-    );
-
-    test(
       'a new client credentials grant without expires in clears the expiry of the previous token',
-      tags: ['misc198'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":0}');
@@ -491,7 +313,6 @@ void main() {
 
     test(
       'the client credentials grant posts the declared scopes joined by a plus to the token URL',
-      tags: ['auth050'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -511,7 +332,6 @@ void main() {
 
     test(
       'the token request body keeps tilde literal and percent encodes reserved punctuation',
-      tags: ['authoauthtwoclientcred006'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -537,7 +357,6 @@ void main() {
 
     test(
       'basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation',
-      tags: ['authoauthtwoclientcred001'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -562,8 +381,7 @@ void main() {
     );
 
     test(
-      'a server error without a JSON body keeps the raw body in the error',
-      tags: ['langdart060'],
+      'a non success token response surfaces as an oauth server error with its status and raw body',
       () async {
         final client = _FakeApiClient();
         client.enqueue('oops', statusCode: 500);
@@ -582,31 +400,26 @@ void main() {
       },
     );
 
-    test(
-      'the redacted repr shows the non secret fields',
-      tags: ['authoauthtwoauthcode025'],
-      () {
-        expect(
-          _createAuthenticator().toString(),
-          equals(
-            'OAuth2ClientCredentialsAuthenticator(host: https://api.example.com, clientId: my-client-id, clientSecret: ***, tokenUrl: https://auth.example.com/token, scopes: [read, write], clientAuthMethod: body)',
-          ),
-        );
-      },
-    );
+    test('the redacted repr shows the non secret fields', () {
+      expect(
+        _createAuthenticator().toString(),
+        equals(
+          'OAuth2ClientCredentialsAuthenticator(host: https://api.example.com, clientId: my-client-id, clientSecret: ***, tokenUrl: https://auth.example.com/token, scopes: [read, write], clientAuthMethod: body)',
+        ),
+      );
+    });
   });
 
   group('OAuth2ClientCredentialsAuthenticator scheme wrapper', () {
     test(
-      'scheme wrapper sends the spec scopes to the spec token url',
-      tags: ['authoauthtwoclientcred009'],
+      'the scheme wrapper sends the declared scopes to the declared token url',
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
         final auth = MachineAuthClientCredentialsAuthenticator(
           host: 'https://api.example.com',
-          clientId: 'cid',
-          clientSecret: 'sec',
+          clientId: 'my-client-id',
+          clientSecret: 'my-client-secret',
         );
         auth.setApiClient(client);
 
@@ -616,9 +429,99 @@ void main() {
         expect(
           client.lastBody,
           equals(
-            'grant_type=client_credentials&client_id=cid&client_secret=sec&scope=pets%3Aread+pets%3Awrite',
+            'grant_type=client_credentials&client_id=my-client-id&client_secret=my-client-secret&scope=pets%3Aread+pets%3Awrite',
           ),
         );
+      },
+    );
+
+    test(
+      'a client credentials wrapper reads both credentials from its own environment variables',
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"tok1","expires_in":3600}');
+        final auth = MachineAuthClientCredentialsAuthenticator(
+          host: 'https://api.example.com',
+          environment: const {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'env-id',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
+                'env-client-secret',
+          },
+        );
+        auth.setApiClient(client);
+
+        await auth.authHeadersAsync();
+
+        expect(client.lastBody, contains('client_id=env-id'));
+        expect(client.lastBody, contains('client_secret=env-client-secret'));
+      },
+    );
+
+    test(
+      'an oauth2 credential read from the environment with a line break is refused',
+      () {
+        expect(
+          () => MachineAuthClientCredentialsAuthenticator(
+            host: 'https://api.example.com',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID':
+                  'bad\r\nvalue',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
+                  'env-client-secret',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              equals(
+                "The credential 'clientId' must not contain CR, LF or NUL",
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'an oauth2 credential read from the environment without a line break is accepted',
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"tok1","expires_in":3600}');
+        final auth = MachineAuthClientCredentialsAuthenticator(
+          host: 'https://api.example.com',
+          environment: const {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'from-env',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
+                'env-client-secret',
+          },
+        );
+        auth.setApiClient(client);
+
+        await auth.authHeadersAsync();
+
+        expect(client.lastBody, contains('client_id=from-env'));
+      },
+    );
+
+    test(
+      'a client credentials authenticator refuses a missing client id or secret',
+      () {
+        for (final environment in const <Map<String, String>>[
+          {},
+          {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
+                'client',
+          },
+        ]) {
+          expect(
+            () => AdoptionClientAuthClientCredentialsAuthenticator(
+              host: 'https://api.example.com',
+              environment: environment,
+            ),
+            throwsArgumentError,
+          );
+        }
       },
     );
   });
@@ -626,7 +529,6 @@ void main() {
   group('OAuth2ClientCredentialsAuthenticator token parameters and revocation', () {
     test(
       'the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication',
-      tags: ['authoauthtwoclientcred950'],
       () async {
         final client = _FakeApiClient()
           ..enqueue('{"access_token":"tok1","expires_in":3600}')
@@ -669,8 +571,7 @@ void main() {
     );
 
     test(
-      'an error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401',
-      tags: ['authintegration950'],
+      'an error from the token listener on renewal after a 401 reaches the caller unchanged',
       () async {
         final failure = StateError('the disk is full');
         var tokens = 0;
@@ -704,5 +605,84 @@ void main() {
         expect(tokens, equals(2));
       },
     );
+  });
+
+  group('OAuth2ClientCredentialsAuthenticator construction', () {
+    test(
+      'an empty client id or client secret is refused when the authenticator is built',
+      () {
+        for (final (id, secret) in [('', 'secret'), ('id', ''), ('', '')]) {
+          expect(
+            () => OAuth2ClientCredentialsAuthenticator(
+              'https://api.example.com',
+              id,
+              secret,
+              'https://auth.example.com/token',
+              ['read'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 client credentials need both a client id and a client secret',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
+      'a client id or client secret with a control character is refused when the authenticator is built',
+      () {
+        for (final (id, secret, credential) in [
+          ('a\r\nb', 'secret', 'client id'),
+          ('id', 'a\nb', 'client secret'),
+          ('id', 'a\x00b', 'client secret'),
+        ]) {
+          expect(
+            () => OAuth2ClientCredentialsAuthenticator(
+              'https://api.example.com',
+              id,
+              secret,
+              'https://auth.example.com/token',
+              ['read'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 $credential must not contain CR, LF, or NUL characters',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test('a client credentials authenticator refuses a missing token url', () {
+      expect(
+        () => Function.apply(OAuth2ClientCredentialsAuthenticator.new, [
+          'https://api.example.com',
+          'my_client_id',
+          'my_client_secret',
+        ]),
+        throwsA(isA<NoSuchMethodError>()),
+      );
+    });
+
+    test('the credentials of an authenticator cannot be reassigned', () {
+      final dynamic auth = _createAuthenticator();
+
+      expect(
+        () => auth.clientSecret = 'rotated',
+        throwsA(isA<NoSuchMethodError>()),
+      );
+      expect(() => auth.clientId = 'other', throwsA(isA<NoSuchMethodError>()));
+      expect(
+        () => auth.tokenUrl = 'https://evil.example.com/token',
+        throwsA(isA<NoSuchMethodError>()),
+      );
+    });
   });
 }

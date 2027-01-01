@@ -90,11 +90,11 @@ func (o ReadingShape) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case []string, map[string]string:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of ReadingShape", instance)
+			return nil, fmt.Errorf("ReadingShape holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of ReadingShape", nil)
+		return nil, fmt.Errorf("ReadingShape holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }

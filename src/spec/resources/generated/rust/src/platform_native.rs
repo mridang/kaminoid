@@ -136,21 +136,6 @@ pub(crate) fn build_http_client(opts: &TransportOptions) -> Client {
     builder.build().expect("failed to build HTTP client")
 }
 
-/// Reads a decoder to its end, or only its first `max_output` bytes when a cap
-/// is given, so the decoder stops there instead of inflating the whole body.
-fn read_decoded(
-    mut decoder: impl std::io::Read,
-    max_output: Option<u64>,
-) -> std::io::Result<Vec<u8>> {
-    use std::io::Read;
-    let mut decoded = Vec::new();
-    match max_output {
-        Some(cap) => decoder.take(cap).read_to_end(&mut decoded)?,
-        None => decoder.read_to_end(&mut decoded)?,
-    };
-    Ok(decoded)
-}
-
 /// Attaches the chunks of a request body to a request. A known length is sent
 /// as a `Content-Length`; an unknown one is sent chunked.
 pub(crate) async fn attach_chunks(
@@ -169,6 +154,22 @@ pub(crate) async fn attach_chunks(
 /// Sends a request and waits for the response headers.
 pub(crate) async fn send(builder: reqwest::RequestBuilder) -> Result<Response, reqwest::Error> {
     builder.send().await
+}
+
+/// Whether the HTTP client followed a redirect on its own, so that the response
+/// answers another URL than the one the SDK sent. reqwest drops the user
+/// information and the fragment of a URL, so neither is compared.
+pub(crate) fn followed_redirect(sent: &reqwest::Url, response: &Response) -> bool {
+    fn target(url: &reqwest::Url) -> (&str, Option<&str>, Option<u16>, &str, Option<&str>) {
+        (
+            url.scheme(),
+            url.host_str(),
+            url.port_or_known_default(),
+            url.path(),
+            url.query(),
+        )
+    }
+    target(sent) != target(response.url())
 }
 
 /// Reads the whole body of a response.
@@ -214,135 +215,222 @@ fn file_chunks(file: tokio::fs::File) -> impl Stream<Item = std::io::Result<Byte
     })
 }
 
+/// The compressed bytes a decoder reads. A decoder that asks for more than has arrived is told
+/// to wait (`WouldBlock`) while more can come, and gets an end of file once the body is complete.
+struct Compressed<'a> {
+    arrived: std::io::Cursor<std::borrow::Cow<'a, [u8]>>,
+    complete: bool,
+    /// Whether the decoder asked for bytes after the last one of a complete body.
+    read_past_end: bool,
+    /// What is left of the bytes that the format puts first in every body.
+    signature: &'static [u8],
+    /// Whether the body starts with other bytes than its format does.
+    foreign: bool,
+}
+
+impl<'a> Compressed<'a> {
+    fn new(bytes: &'a [u8], complete: bool) -> Self {
+        Self {
+            arrived: std::io::Cursor::new(bytes.into()),
+            complete,
+            read_past_end: false,
+            signature: &[],
+            foreign: false,
+        }
+    }
+
+    /// Adds the next piece of the body. The pieces before it have been read.
+    fn arrive(&mut self, piece: &[u8]) {
+        self.arrived = std::io::Cursor::new(piece.to_vec().into());
+    }
+}
+
+impl std::io::Read for Compressed<'_> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.arrived.read(buffer)?;
+        if read == 0 && !buffer.is_empty() {
+            if !self.complete {
+                return Err(std::io::ErrorKind::WouldBlock.into());
+            }
+            self.read_past_end = true;
+        }
+        for byte in &buffer[..read] {
+            let Some((expected, rest)) = self.signature.split_first() else {
+                break;
+            };
+            self.foreign |= byte != expected;
+            self.signature = rest;
+        }
+        Ok(read)
+    }
+}
+
+/// A built-in codec that reads its input from [`Compressed`].
+trait BodyDecoder<'a>: std::io::Read + Send {
+    fn compressed(&mut self) -> &mut Compressed<'a>;
+}
+
+#[cfg(feature = "gzip")]
+impl<'a> BodyDecoder<'a> for flate2::read::MultiGzDecoder<Compressed<'a>> {
+    fn compressed(&mut self) -> &mut Compressed<'a> {
+        self.get_mut()
+    }
+}
+
+#[cfg(feature = "gzip")]
+impl<'a> BodyDecoder<'a> for flate2::read::ZlibDecoder<Compressed<'a>> {
+    fn compressed(&mut self) -> &mut Compressed<'a> {
+        self.get_mut()
+    }
+}
+
+#[cfg(feature = "brotli")]
+impl<'a> BodyDecoder<'a> for brotli::Decompressor<Compressed<'a>> {
+    fn compressed(&mut self) -> &mut Compressed<'a> {
+        self.get_mut()
+    }
+}
+
+#[cfg(feature = "zstd")]
+impl<'a> BodyDecoder<'a>
+    for zstd::stream::read::Decoder<'static, std::io::BufReader<Compressed<'a>>>
+{
+    fn compressed(&mut self) -> &mut Compressed<'a> {
+        self.get_mut().get_mut()
+    }
+}
+
+/// The built-in codec for an encoding in lower case, `None` when there is none.
+fn body_decoder<'a>(
+    token: &str,
+    body: Compressed<'a>,
+) -> Option<std::io::Result<Box<dyn BodyDecoder<'a> + 'a>>> {
+    match token {
+        #[cfg(feature = "gzip")]
+        "gzip" | "x-gzip" => {
+            /* flate2 waits for the whole header before it looks at these two bytes. */
+            let body = Compressed {
+                signature: &[0x1F, 0x8B],
+                ..body
+            };
+            Some(Ok(Box::new(flate2::read::MultiGzDecoder::new(body))))
+        }
+        #[cfg(feature = "gzip")]
+        "deflate" => Some(Ok(Box::new(flate2::read::ZlibDecoder::new(body)))),
+        #[cfg(feature = "brotli")]
+        "br" => Some(Ok(Box::new(brotli::Decompressor::new(body, 4096)))),
+        #[cfg(feature = "zstd")]
+        "zstd" => Some(
+            zstd::stream::read::Decoder::new(body)
+                .map(|decoder| Box::new(decoder) as Box<dyn BodyDecoder<'a> + 'a>),
+        ),
+        _ => {
+            drop(body);
+            None
+        }
+    }
+}
+
+/// Reads what the decoder can decode now into `decoded`, or only the first bytes of it when a
+/// cap is given. A body that stops inside its compressed data is an `UnexpectedEof`, which no
+/// other failure is.
+fn read_decoded<'a>(
+    decoder: &mut (dyn BodyDecoder<'a> + 'a),
+    max_output: Option<u64>,
+    decoded: &mut Vec<u8>,
+) -> std::io::Result<()> {
+    use std::io::Read as _;
+    let read = match max_output {
+        Some(cap) => (&mut *decoder).take(cap).read_to_end(decoded),
+        None => decoder.read_to_end(decoded),
+    };
+    match read {
+        Ok(_) => Ok(()),
+        Err(error) if decoder.compressed().read_past_end => {
+            let kind = if decoder.compressed().foreign {
+                std::io::ErrorKind::InvalidData
+            } else {
+                std::io::ErrorKind::UnexpectedEof
+            };
+            Err(std::io::Error::new(kind, error))
+        }
+        Err(error) => Err(error),
+    }
+}
+
 /// Decodes a fully read body with a built-in codec. `None` means `token` is not
 /// a built-in codec; `Some(Ok(None))` would mean the body was already decoded,
-/// which only the web build says.
+/// which only the web build says. An `UnexpectedEof` says that the body stops
+/// inside its compressed data.
 pub(crate) fn decode_buffered(
     token: &str,
     raw: &[u8],
     max_output: Option<u64>,
 ) -> Option<std::io::Result<Option<Vec<u8>>>> {
-    let decode = buffered_decoder(token)?;
-    Some(decode(raw, max_output).map(Some))
-}
-
-/// Decodes a whole body, or only its first bytes when a cap is given.
-type BufferedDecoder = fn(&[u8], Option<u64>) -> std::io::Result<Vec<u8>>;
-
-fn buffered_decoder(token: &str) -> Option<BufferedDecoder> {
-    match token {
-        #[cfg(feature = "gzip")]
-        "gzip" | "x-gzip" => {
-            Some(|raw, cap| read_decoded(flate2::read::MultiGzDecoder::new(raw), cap))
-        }
-        #[cfg(feature = "gzip")]
-        "deflate" => Some(|raw, cap| read_decoded(flate2::read::ZlibDecoder::new(raw), cap)),
-        #[cfg(feature = "brotli")]
-        "br" => Some(|raw, cap| read_decoded(brotli::Decompressor::new(raw, 4096), cap)),
-        #[cfg(feature = "zstd")]
-        "zstd" => Some(|raw, cap| match cap {
-            Some(_) => read_decoded(zstd::stream::read::Decoder::with_buffer(raw)?, cap),
-            None => zstd::stream::decode_all(raw),
-        }),
-        _ => None,
-    }
-}
-
-/// A codec that takes the compressed body in pieces and writes what each piece
-/// decodes to into a buffer.
-trait PieceDecoder: std::io::Write + Send {
-    /// What was decoded and not handed out yet.
-    fn decoded(&mut self) -> &mut Vec<u8>;
-
-    /// Checks that the body is complete.
-    fn end(&mut self) -> std::io::Result<()>;
-}
-
-#[cfg(feature = "gzip")]
-impl PieceDecoder for flate2::write::MultiGzDecoder<Vec<u8>> {
-    fn decoded(&mut self) -> &mut Vec<u8> {
-        self.get_mut()
-    }
-
-    fn end(&mut self) -> std::io::Result<()> {
-        self.try_finish()
-    }
-}
-
-#[cfg(feature = "gzip")]
-impl PieceDecoder for flate2::write::ZlibDecoder<Vec<u8>> {
-    fn decoded(&mut self) -> &mut Vec<u8> {
-        self.get_mut()
-    }
-
-    fn end(&mut self) -> std::io::Result<()> {
-        self.try_finish()
-    }
-}
-
-#[cfg(feature = "brotli")]
-impl PieceDecoder for brotli::DecompressorWriter<Vec<u8>> {
-    fn decoded(&mut self) -> &mut Vec<u8> {
-        self.get_mut()
-    }
-
-    fn end(&mut self) -> std::io::Result<()> {
-        std::io::Write::flush(self)
-    }
-}
-
-#[cfg(feature = "zstd")]
-impl PieceDecoder for zstd::stream::write::Decoder<'static, Vec<u8>> {
-    fn decoded(&mut self) -> &mut Vec<u8> {
-        self.get_mut()
-    }
-
-    fn end(&mut self) -> std::io::Result<()> {
-        std::io::Write::flush(self)
-    }
+    let decoder = body_decoder(token, Compressed::new(raw, true))?;
+    Some(decoder.and_then(|mut decoder| {
+        let mut decoded = Vec::new();
+        read_decoded(decoder.as_mut(), max_output, &mut decoded)?;
+        Ok(Some(decoded))
+    }))
 }
 
 /// A decoder that takes the compressed body in pieces and hands out what each
 /// piece decodes to, so a stream is decoded as it arrives.
-pub(crate) struct StreamDecoder(Box<dyn PieceDecoder>);
+pub(crate) struct StreamDecoder {
+    decoder: Box<dyn BodyDecoder<'static>>,
+    /// Whether any byte of the body has arrived: a body with none holds no compressed data.
+    started: bool,
+    /// Whether the compressed data has ended; what follows it is not read.
+    ended: bool,
+}
 
 impl StreamDecoder {
     /// The decoder for a `Content-Encoding` value: `None` when the body is not
     /// encoded, an error naming an encoding the client cannot decode.
     pub(crate) fn for_encoding(encoding: &str) -> Result<Option<Self>, String> {
-        match encoding.trim().to_ascii_lowercase().as_str() {
-            #[cfg(feature = "gzip")]
-            "gzip" | "x-gzip" => Ok(Some(Self(Box::new(flate2::write::MultiGzDecoder::new(
-                Vec::new(),
-            ))))),
-            #[cfg(feature = "gzip")]
-            "deflate" => Ok(Some(Self(Box::new(flate2::write::ZlibDecoder::new(
-                Vec::new(),
-            ))))),
-            #[cfg(feature = "brotli")]
-            "br" => Ok(Some(Self(Box::new(brotli::DecompressorWriter::new(
-                Vec::new(),
-                4096,
-            ))))),
-            #[cfg(feature = "zstd")]
-            "zstd" => zstd::stream::write::Decoder::new(Vec::new())
-                .map(|decoder| Some(Self(Box::new(decoder))))
-                .map_err(|e| e.to_string()),
-            "" | "identity" => Ok(None),
-            other => Err(format!("Unsupported Content-Encoding '{other}'")),
+        let token = encoding.trim().to_ascii_lowercase();
+        if token.is_empty() || token == "identity" {
+            return Ok(None);
+        }
+        match body_decoder(&token, Compressed::new(&[], false)) {
+            Some(Ok(decoder)) => Ok(Some(Self {
+                decoder,
+                started: false,
+                ended: false,
+            })),
+            Some(Err(failure)) => Err(failure.to_string()),
+            None => Err(format!("Unsupported Content-Encoding '{token}'")),
         }
     }
 
     /// Feeds a piece of the compressed body and returns what it decoded to.
     pub(crate) fn push(&mut self, chunk: &[u8]) -> std::io::Result<Vec<u8>> {
-        self.0.write_all(chunk)?;
-        self.0.flush()?;
-        Ok(std::mem::take(self.0.decoded()))
+        if self.ended || chunk.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.started = true;
+        self.decoder.compressed().arrive(chunk);
+        self.drain()
     }
 
-    /// Ends the body and returns what is left to hand out.
+    /// Ends the body and returns what is left to hand out. An `UnexpectedEof`
+    /// says that the body stopped inside its compressed data.
     pub(crate) fn finish(mut self) -> std::io::Result<Vec<u8>> {
-        self.0.end()?;
-        Ok(std::mem::take(self.0.decoded()))
+        if self.ended || !self.started {
+            return Ok(Vec::new());
+        }
+        self.decoder.compressed().complete = true;
+        self.drain()
+    }
+
+    fn drain(&mut self) -> std::io::Result<Vec<u8>> {
+        let mut decoded = Vec::new();
+        match read_decoded(self.decoder.as_mut(), None, &mut decoded) {
+            Ok(()) => self.ended = true,
+            Err(waiting) if waiting.kind() == std::io::ErrorKind::WouldBlock => {}
+            Err(failure) => return Err(failure),
+        }
+        Ok(decoded)
     }
 }

@@ -53,7 +53,7 @@ public final class PkceAuthImplicitAuthenticator extends OAuth2ImplicitAuthentic
   }
 
   /* A credential comes from the caller first, then from its environment variable (empty counts as
-   * unset); an explicit empty value is refused and never replaced by the environment (auth023);
+   * unset); an explicit empty value is refused and never replaced by the environment;
    * a credential found nowhere is refused. */
   private static String resolveCredential(
       @Nullable String explicit, String field, String envName, Map<String, String> environment) {
@@ -66,6 +66,12 @@ public final class PkceAuthImplicitAuthenticator extends OAuth2ImplicitAuthentic
     }
     String fromEnvironment = environment.get(envName);
     if (fromEnvironment != null && !fromEnvironment.isEmpty()) {
+      if (fromEnvironment.chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
+        throw new IllegalArgumentException(
+            "The '"
+                + field
+                + "' credential of the 'pkceAuth' security scheme must not contain CR, LF or NUL");
+      }
       return fromEnvironment;
     }
     throw new IllegalArgumentException(

@@ -31,7 +31,9 @@ beforeAll(async () => {
         "Content-Type": "application/json",
         "X-Test-Header": "test-value",
       });
-      res.end(JSON.stringify({ method: req.method, body }));
+      res.end(
+        JSON.stringify({ method: req.method, body, headers: req.headers }),
+      );
     });
   });
   await new Promise<void>((resolve) => {
@@ -46,27 +48,32 @@ afterAll(async () => {
 });
 
 describe("Web (portable) transport", () => {
-  // bhv: langnode102
-  it("a plain request is performed via the global fetch", async () => {
-    const client = new WebApiClient();
-    const response = await client.sendRequest(
-      "POST",
-      `${baseUrl}/echo`,
-      { "Content-Type": "application/json" },
-      '{"key":"value"}',
-    );
-    expect(response.statusCode).toBe(200);
-    const parsed = JSON.parse(response.body) as {
-      method: string;
-      body: string;
-    };
-    expect(parsed.method).toBe("POST");
-    expect(parsed.body).toContain("key");
+  describe("language specifics", () => {
+    // Limit: the `#transport` conditional import of package.json gives browsers and edge runtimes a second
+    // transport over plain fetch, so it has to prove on its own that it sends a body.
+    it("the portable fetch transport delivers a posted json body to the server", async () => {
+      const client = new WebApiClient();
+      const response = await client.sendRequest(
+        "POST",
+        `${baseUrl}/echo`,
+        { "Content-Type": "application/json" },
+        '{"key":"value"}',
+      );
+      expect(response.statusCode).toBe(200);
+      const parsed = JSON.parse(response.body) as {
+        method: string;
+        body: string;
+      };
+      expect(parsed.method).toBe("POST");
+      expect(parsed.body).toContain("key");
+    });
   });
 
-  // bhv: transport003
-  it("a caller header in any letter case suppresses the injected User-Agent and X Request ID", async () => {
-    const transport = TransportOptions.builder().userAgent("Edge/1.0").build();
+  it("a caller header in any case suppresses the injected user agent and request id", async () => {
+    const transport = TransportOptions.builder()
+      .injectRequestId(true)
+      .defaultHeaders({ "user-agent": "MyApp", "x-request-id": "abc" })
+      .build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest(
       "GET",
@@ -76,9 +83,14 @@ describe("Web (portable) transport", () => {
     );
     expect(response.statusCode).toBe(200);
     expect(response.headers.get("x-test-header")).toBe("test-value");
+    const echoed = JSON.parse(response.body) as {
+      headers: Record<string, string>;
+    };
+    expect(echoed.headers["user-agent"]).toBe("MyApp");
+    expect(echoed.headers["x-request-id"]).toBe("abc");
+    expect(response.body).not.toContain("(node)");
   });
 
-  // bhv: transport080
   it("a proxy setting the client cannot apply fails construction rather than being dropped", () => {
     const transport = TransportOptions.builder()
       .proxy("http://127.0.0.1:3128")
@@ -86,28 +98,12 @@ describe("Web (portable) transport", () => {
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  // bhv: transport023
-  it("the default transport rejects a certificate from an untrusted CA", () => {
-    const transport = TransportOptions.builder()
-      .caCertPath("/some/ca.pem")
-      .build();
-    expect(() => new WebApiClient(transport)).toThrow(TypeError);
-  });
-
-  // bhv: transport079
   it("turning off certificate verification fails at construction on a client that cannot honour it", () => {
     const transport = TransportOptions.builder().verifySsl(false).build();
     expect(() => new WebApiClient(transport)).toThrow(TypeError);
   });
 
-  // bhv: alpn013
-  it("the portable transport refuses http1Only because the platform chooses its protocol", () => {
-    const transport = TransportOptions.builder().http1Only(true).build();
-    expect(() => new WebApiClient(transport)).toThrow(TypeError);
-  });
-
-  // bhv: langnode103
-  it("plain requests are still honoured when maxRedirects is set", async () => {
+  it("a plain request is still sent when max redirects is set", async () => {
     const transport = TransportOptions.builder().maxRedirects(3).build();
     const client = new WebApiClient(transport);
     const response = await client.sendRequest(

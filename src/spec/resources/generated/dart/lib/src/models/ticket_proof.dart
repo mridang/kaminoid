@@ -64,7 +64,7 @@ class TicketProof {
   factory TicketProof.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw SerializationException(
-        'Data does not match any oneOf schemas for TicketProof',
+        'Expected a JSON object for TicketProof, got ${jsonTypeName(json)}',
       );
     }
     final disc = json['method'];

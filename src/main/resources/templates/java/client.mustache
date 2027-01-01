@@ -264,7 +264,7 @@ public final class {{clientClassName}} implements {{clientInterfaceName}} {
      *     of the client only when its scheme, host and port are those of the base URL or of one of
      *     the {@code credentialOrigins} of the options
      * @param query   query values by name: a string, number or boolean, or a list of them (the key
-     *     repeats); a {@code null} value is left out; {@code null} for none
+     *     repeats); a {@code null} value is left out, and an object or a nested list is refused; {@code null} for none
      * @param headers request headers, which win over the default headers, or {@code null}
      * @param body    any JSON value, sent as {@code application/json} unless {@code headers} names
      *     its own content type, or {@code null} to send no body
@@ -272,6 +272,7 @@ public final class {{clientClassName}} implements {{clientInterfaceName}} {
      * @return the status code, the headers, the raw body and, when the answer is JSON and not empty,
      *     the decoded JSON as maps, lists, strings, numbers, booleans and {@code null}
      * @throws IllegalArgumentException if the method or the path is not accepted
+     * @throws {{invokerPackage}}.errors.SerializationException if the query holds an object or a nested list
      * @throws {{invokerPackage}}.errors.ApiException if the call fails
      */
     public ApiResult<Object> request(

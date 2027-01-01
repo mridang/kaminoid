@@ -165,6 +165,7 @@ defmodule {{moduleName}}.{{clientClassName}} do
 
   defp inject_api_client(authenticator, api_client) do
     if is_map(authenticator) and Map.has_key?(authenticator, :__struct__) and
+         Code.ensure_loaded?(authenticator.__struct__) and
          function_exported?(authenticator.__struct__, :set_api_client, 2) do
       authenticator.__struct__.set_api_client(authenticator, api_client)
     else

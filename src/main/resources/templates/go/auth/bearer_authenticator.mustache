@@ -83,11 +83,11 @@ func NewBearerAuthenticatorWithProvider(host string, provider TokenProvider) (*B
 
 // validateBearerToken rejects a token that would not be sent as intended.
 func validateBearerToken(token string) error {
-	// An empty or whitespace-only token would produce the literal
-	// `Authorization: Bearer ` header and silently send the request
-	// unauthenticated. Reject it, matching the api-key authenticator's own
-	// empty guard.
-	// Blank means empty or ASCII whitespace only (space, \t, \n, \r, \f, \v).
+	/* An empty or whitespace-only token would produce the literal
+	 * `Authorization: Bearer ` header and silently send the request
+	 * unauthenticated. Reject it, matching the api-key authenticator's own
+	 * empty guard.
+	 * Blank means empty or ASCII whitespace only (space, \t, \n, \r, \f, \v). */
 	if strings.Trim(token, " \t\n\r\f\v") == "" {
 		return &invalidBearerTokenError{"bearer token must not be empty"}
 	}
@@ -135,9 +135,9 @@ func (a *BearerAuthenticator) AuthHeadersOrErrorContext(ctx context.Context) (ma
 		}
 		token = provided
 	}
-	// Dedupe "Bearer " prefix (case-insensitive ASCII): tokens read from
-	// env files are commonly stored already-prefixed; emitting
-	// "Bearer Bearer xyz" would otherwise silently break auth.
+	/* Dedupe "Bearer " prefix (case-insensitive ASCII): tokens read from
+	 * env files are commonly stored already-prefixed; emitting
+	 * "Bearer Bearer xyz" would otherwise silently break auth. */
 	value := token
 	if len(value) >= 7 && strings.EqualFold(value[:7], "Bearer ") {
 		value = value[7:]

@@ -238,48 +238,48 @@ Exact names:
 - Errors that carry a request path never include the query, so a cursor or a `Link` URL query is not leaked (existing rule "Errors say which request failed").
 - A paged operation that is also streamed (see the streaming page) is excluded: progenitor refuses to paginate an operation with a streamed body for the same reason [S27].
 
-## 6. Test ids and open questions
+## 6. Tests and open questions
 
-### 6.1 Catalogue ids
+### 6.1 Behaviours to test
 
-Format `areaNNN | promise` (see `src/spec/resources/test-catalogue.txt`). The area is new, `pagination`, separate from the `streaming` and `sse` areas of the streaming design. Every id needs a test in all twelve languages or an entry in `test-catalogue-exceptions.txt` with a reason. The ids are proposed here and are added to `src/spec/resources/test-catalogue.txt` with the implementation, not before.
+Every behaviour needs a test with the same name in all twelve languages.
 
 ```
-pagination001 | A paged operation reads no page until the first item or page is requested
-pagination002 | A token-cursor operation yields every item of every page in order and sends the next page's cursor
-pagination003 | The next request is sent only when the consumer asks for more items
-pagination004 | An offset-and-limit operation advances the offset by the items received and ends on an empty page
-pagination005 | A page-number operation starts at the supplied page and increments it
-pagination006 | An id-cursor operation ends when has_more is false
-pagination007 | A Link-header operation follows rel=next and ends when it is absent
-pagination008 | A Link next URL on another origin is refused and no credentials are sent to it
-pagination009 | An empty page with a next cursor continues and an absent, null or empty cursor ends
-pagination010 | Pages yields one page per response with its items, status, headers, decoded body and next cursor
-pagination011 | The cursor passed to the paged method is the starting position and the first request sends it
-pagination012 | Resuming with the next cursor of a page continues with the following page
-pagination013 | Every other parameter, including the page size, is repeated unchanged on each page request
-pagination014 | A cursor equal to the one just sent, or an offset that did not advance, raises a PaginationException instead of looping
-pagination015 | An error on a later page is raised after the earlier pages' items were delivered and ends iteration
-pagination016 | A 503 on the second page is retried under the retry rules and iteration continues
-pagination017 | The per-call timeout, headers and retry count apply to each page request
-pagination018 | Stopping early sends no further request and leaves nothing to close
-pagination019 | Cancelling mid-iteration aborts the in-flight page request and is not reported as a timeout
-pagination020 | Iterating a second time starts again from the starting position
-pagination021 | An unknown enum value on a later page fails with the serialization error
-pagination022 | A refreshed credential is used for the next page
-pagination023 | An error from a Link-driven page request carries the path without the query
-pagination024 | An operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method
-pagination025 | A paged method has the same parameters in the same order as the base method and the base method is unchanged
-pagination026 | The generator option overrides inference and can switch an operation or the whole feature off
-pagination027 | Headers and options given to the paged method are sent on every page request
-pagination028 | The cursor for the next page is taken from the accepted response, never from a retried attempt
-pagination029 | A next URL in the body is followed and a next URL on another origin is refused (ships with tier 5)
-pagination030 | A vendor extension on an operation is read as a hint, and the override option wins over it
-pagination031 | The repeated-cursor failure is a PaginationException and is not a network error or an API error
-pagination032 | An operation that is streamed is never also given a paged method
+A paged operation reads no page until the first item or page is requested
+A token-cursor operation yields every item of every page in order and sends the next page's cursor
+The next request is sent only when the consumer asks for more items
+An offset-and-limit operation advances the offset by the items received and ends on an empty page
+A page-number operation starts at the supplied page and increments it
+An id-cursor operation ends when has_more is false
+A Link-header operation follows rel=next and ends when it is absent
+A Link next URL on another origin is refused and no credentials are sent to it
+An empty page with a next cursor continues and an absent, null or empty cursor ends
+Pages yields one page per response with its items, status, headers, decoded body and next cursor
+The cursor passed to the paged method is the starting position and the first request sends it
+Resuming with the next cursor of a page continues with the following page
+Every other parameter, including the page size, is repeated unchanged on each page request
+A cursor equal to the one just sent, or an offset that did not advance, raises a PaginationException instead of looping
+An error on a later page is raised after the earlier pages' items were delivered and ends iteration
+A 503 on the second page is retried under the retry rules and iteration continues
+The per-call timeout, headers and retry count apply to each page request
+Stopping early sends no further request and leaves nothing to close
+Cancelling mid-iteration aborts the in-flight page request and is not reported as a timeout
+Iterating a second time starts again from the starting position
+An unknown enum value on a later page fails with the serialization error
+A refreshed credential is used for the next page
+An error from a Link-driven page request carries the path without the query
+An operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method
+A paged method has the same parameters in the same order as the base method and the base method is unchanged
+The generator option overrides inference and can switch an operation or the whole feature off
+Headers and options given to the paged method are sent on every page request
+The cursor for the next page is taken from the accepted response, never from a retried attempt
+A next URL in the body is followed and a next URL on another origin is refused (ships with tier 5)
+A vendor extension on an operation is read as a hint, and the override option wins over it
+The repeated-cursor failure is a PaginationException and is not a network error or an API error
+An operation that is streamed is never also given a paged method
 ```
 
-Unit tests for the detector (names, the tiers, ambiguity) belong in the Java test of the detector class, mirroring its source file, per the root test-layout rule. Spec-level behaviour (the 32 ids above; `pagination008`, `023` and `029` ship with tiers 3 and 5) lives in the existing generated test templates, not in new files.
+Unit tests for the detector (names, the tiers, ambiguity) belong in the Java test of the detector class, mirroring its source file, per the root test-layout rule. Spec-level behaviour (the 32 behaviours above; some ship with tiers 3 and 5) lives in the existing generated test templates, not in new files.
 
 
 ### 6.2 Open items
@@ -375,12 +375,12 @@ Added at the owner's request. Same source rules as above: tags V1 to V14 are in 
 1. Nobody infers freely. Stainless, Speakeasy, Fern, liblab and APIMatic all require a declaration (extension or config); Kiota relies on a typed `nextLink` property; the only default-by-name case is Stainless's `list_` rule, and that comes from a secondary source. My section 4 inference is therefore more adventurous than any vendor. Consequence for the recommendation: ship tiers 1 and 3 first (Q7), keep the override option mandatory, and make Q8 sharper: the five vendor extensions (`x-stainless-pagination-property`, `x-speakeasy-pagination`, `x-fern-pagination`, `x-liblab-pagination`, `x-pagination` from APIMatic, plus `x-ms-pageable` and `x-dropshot-pagination`) are what real specs carry, so reading them in the Java generator (never in templates) into the same internal model would cover most specs that are already annotated. Note that APIMatic's `x-pagination` is the same name F1100 mentions, with different semantics.
 2. Both views are universal. APIMatic, liblab, Fern and Azure give items and pages; Speakeasy's `next()` and Kiota's callback are page-driven. This confirms option C. No vendor makes the existing method return a page except Stainless and Fern, which design their SDK that way from the start, so for us (additive, F1100) a separate method stays right.
 3. A callback with `return false` to stop (Kiota, Octokit `done()`, Stripe `autoPagingEach`) is the vendor-world pattern for early stop in languages without a lazy sequence. Our shape needs no callback, because every one of our twelve languages has a lazy sequence or an `each` with `break`; I left callbacks out (option E stays "not primary").
-4. Kiota's two warnings become requirements: (a) repeat the per-call headers and options on every page request (added as pagination027); (b) the next cursor comes from the response that was accepted, never from a discarded retry attempt (pagination028). Our retry loop discards failed responses before the page is built, so (b) is satisfied by construction but must be tested.
+4. Kiota's two warnings become requirements: (a) repeat the per-call headers and options on every page request (added in 6.1); (b) the next cursor comes from the response that was accepted, never from a discarded retry attempt. Our retry loop discards failed responses before the page is built, so (b) is satisfied by construction but must be tested.
 5. Stainless's id cursor silently ends when the last item has no `id` (V2 source). This is the failure the issue forbids ("never guess"), so Tier 2 requires an explicit `last_id` or `next_cursor` property and otherwise leaves the operation manual (already in section 4.2).
-6. Coverage: liblab ships pagination in three language families out of nine, which shows the cost of per-language divergence. This project's twelve-language parity rule is the differentiator, and the catalogue ids in 6.1 are how it is enforced.
+6. Coverage: liblab ships pagination in three language families out of nine, which shows the cost of per-language divergence. This project's twelve-language parity rule is the differentiator, and the tests in 6.1 are how it is enforced.
 7. Konfig and Postman could not be benchmarked; I did not use them.
 
-The two catalogue ids this section produced (headers and options on every page, cursor from the accepted response) are `pagination027` and `pagination028` in 6.1.
+The two behaviours this section produced (headers and options on every page, cursor from the accepted response) are in 6.1.
 
 ### 9.3 Vendor sources
 

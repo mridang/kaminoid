@@ -45,12 +45,9 @@ class LinesEntry {
 
   /// Creates a [LinesEntry] from a JSON map.
   factory LinesEntry.fromJson(Map<String, dynamic> json) {
-    /* DIVERGENCE #10 — a REQUIRED, non-nullable field must be present and
-       non-null on the wire. An absent key reads as null in Dart, so this
-       single guard covers both the missing and explicitly-null cases. We
-       raise the SDK's own SerializationException (not an incidental cast/TypeError)
-       so callers see a uniform, catchable wire-shape failure. */
-    if (json['type'] == null) {
+    /* A required property with a default takes the default when its key is
+       absent; an explicit null is still rejected. */
+    if (json.containsKey('type') && json['type'] == null) {
       throw missingField(json, 'type', 'LinesEntry');
     }
     /* DIVERGENCE #10 — a REQUIRED, non-nullable field must be present and
@@ -63,10 +60,12 @@ class LinesEntry {
     }
     try {
       return LinesEntry(
-        type: decodeAt(
-          'type',
-          () => LinesEntryTypeEnum.fromJson(json['type'] as String),
-        ),
+        type: json.containsKey('type')
+            ? decodeAt(
+                'type',
+                () => LinesEntryTypeEnum.fromJson(json['type'] as String),
+              )
+            : LinesEntryTypeEnum.entry,
         lines: decodeAt(
           'lines',
           () => deserializeArray(

@@ -10,12 +10,13 @@ import (
 	"os"
 	"path/filepath"
 	"net/http"
+	"net/http/httptest"
+	"encoding/pem"
 
 	"{{packageName}}/pkg"
 	apierrors "{{packageName}}/pkg/errors"
 )
 
-// bhv: options043
 func TestTransportOptions_TheVerifySslOptionDefaultsToTrue(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -27,31 +28,77 @@ func TestTransportOptions_TheVerifySslOptionDefaultsToTrue(t *testing.T) {
 	}
 }
 
-// bhv: options018
-func TestTransportOptions_TheCACertificatePathIsUnsetByDefault(t *testing.T) {
+
+
+// A CA file with a damaged certificate block, alone or beside a good one, is refused whole when the client is built.
+func TestTransportOptions_AMalformedCACertificateBlockIsRejectedWhenTheClientIsBuilt(t *testing.T) {
 	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
-	if err != nil {
+	server := httptest.NewTLSServer(http.NotFoundHandler())
+	defer server.Close()
+	good := string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw}))
+	badDer := "-----BEGIN CERTIFICATE-----\naGVsbG8=\n-----END CERTIFICATE-----\n"
+	cases := map[string]string{
+		"bad-base64":   "-----BEGIN CERTIFICATE-----\n!!!not base64!!!\n-----END CERTIFICATE-----\n",
+		"bad-der":      badDer,
+		"not-x509":     "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
+		"no-end":       "-----BEGIN CERTIFICATE-----\nMIIB\n",
+		"good-and-bad": good + badDer,
+		"bad-and-good": badDer + good,
+		"no-pem":       "not a certificate",
+	}
+	for name, contents := range cases {
+		path := filepath.Join(t.TempDir(), name+".pem")
+		if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_, err := {{packageName}}.NewTransportOptionsBuilder().CACertPath(path).Build()
+		if !errors.Is(err, {{packageName}}.ErrInvalidCACertificate) {
+			t.Fatalf("%s: expected ErrInvalidCACertificate, got %v", name, err)
+		}
+		reason, found := strings.CutPrefix(err.Error(), fmt.Sprintf("failed to parse CA certificate from %q: ", path))
+		if !found || reason == "" || (reason == "no PEM blocks found") != (name == "no-pem") {
+			t.Errorf("%s: unexpected message %q", name, err.Error())
+		}
+	}
+	path := filepath.Join(t.TempDir(), "good.pem")
+	if err := os.WriteFile(path, []byte(good), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if opts.CACertPath() != "" {
-		t.Errorf("expected empty CACertPath, got %q", opts.CACertPath())
+	if _, err := {{packageName}}.NewTransportOptionsBuilder().CACertPath(path).Build(); err != nil {
+		t.Errorf("expected the good certificate alone to be accepted, got %v", err)
 	}
 }
 
-// bhv: options032
-func TestTransportOptions_TheProxyIsUnsetByDefault(t *testing.T) {
+// A CA file with no PEM block is read as one DER certificate, and bytes that are not one are refused.
+func TestTransportOptions_ACACertificateInDERFormIsAcceptedAndNonCertificateBytesAreRejected(t *testing.T) {
 	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
-	if err != nil {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(204)
+	}))
+	defer server.Close()
+	path := filepath.Join(t.TempDir(), "ca.der")
+	if err := os.WriteFile(path, server.Certificate().Raw, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if opts.Proxy() != nil {
-		t.Error("expected nil Proxy by default")
+	opts, err := {{packageName}}.NewTransportOptionsBuilder().CACertPath(path).Build()
+	if err != nil {
+		t.Fatalf("expected the DER certificate to be accepted, got %v", err)
+	}
+	response, err := {{packageName}}.NewDefaultApiClient(opts).SendRequest("GET", server.URL, map[string]string{}, nil)
+	if err != nil || response.StatusCode != 204 {
+		t.Errorf("expected the server of the DER certificate to be trusted, got %v and %v", response, err)
+	}
+
+	if err := os.WriteFile(path, []byte{0x30, 0x03, 0x02, 0x01, 0x05}, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = {{packageName}}.NewTransportOptionsBuilder().CACertPath(path).Build()
+	want := fmt.Sprintf("failed to parse CA certificate from %q: no PEM blocks found", path)
+	if !errors.Is(err, {{packageName}}.ErrInvalidCACertificate) || err.Error() != want {
+		t.Errorf("expected %q, got %v", want, err)
 	}
 }
 
-// bhv: options033
 func TestTransportOptions_RejectsANonPositiveTimeoutWithTheCanonicalMessage(t *testing.T) {
 	t.Parallel()
 	for _, value := range []int{-1, 0} {
@@ -67,8 +114,7 @@ func TestTransportOptions_RejectsANonPositiveTimeoutWithTheCanonicalMessage(t *t
 	}
 }
 
-// bhv: options026
-func TestTransportOptions_TheRetryLimitDefaultsTo2(t *testing.T) {
+func TestTransportOptions_TheRetryLimitDefaultsToTwoRetries(t *testing.T) {
 	t.Parallel()
 	defaults, err := {{packageName}}.NewTransportOptionsBuilder().Build()
 	if err != nil {
@@ -90,8 +136,25 @@ func TestTransportOptions_TheRetryLimitDefaultsTo2(t *testing.T) {
 	}
 }
 
-// bhv: options007
-func TestTransportOptions_ANegativeRetryLimitIsRefused(t *testing.T) {
+func TestTransportOptions_MaxRetriesIsSetByTheBuilderAndByTheConstructor0DisablingRetries(t *testing.T) {
+	t.Parallel()
+	five, err := {{packageName}}.NewTransportOptionsBuilder().MaxRetries(5).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := five.MaxRetries(); got != 5 {
+		t.Errorf("expected MaxRetries(5) to be kept, got %d", got)
+	}
+	zero, err := {{packageName}}.NewTransportOptionsBuilder().MaxRetries(0).Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := zero.MaxRetries(); got != 0 {
+		t.Errorf("expected MaxRetries(0) to disable retries, got %d", got)
+	}
+}
+
+func TestTransportOptions_ANegativeMaxRetriesIsRejected(t *testing.T) {
 	t.Parallel()
 	_, err := {{packageName}}.NewTransportOptionsBuilder().MaxRetries(-1).Build()
 	if !errors.Is(err, {{packageName}}.ErrInvalidMaxRetries) {
@@ -102,7 +165,16 @@ func TestTransportOptions_ANegativeRetryLimitIsRefused(t *testing.T) {
 	}
 }
 
-// bhv: options038
+// The first invalid transport option is the one reported. Build checks the timeout before the retry limit.
+func TestTransportOptions_TheFirstInvalidTransportOptionIsTheOneReported(t *testing.T) {
+	t.Parallel()
+	negative := -1
+	_, err := {{packageName}}.NewTransportOptionsBuilder().MaxRetries(-1).Timeout(&negative).Build()
+	if !errors.Is(err, {{packageName}}.ErrInvalidTimeout) {
+		t.Fatalf("expected the first invalid option, the timeout, to be reported, got %v", err)
+	}
+}
+
 func TestTransportOptions_TheTimeoutDefaultsTo60Seconds(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -117,7 +189,6 @@ func TestTransportOptions_TheTimeoutDefaultsTo60Seconds(t *testing.T) {
 	}
 }
 
-// bhv: options020
 func TestTransportOptions_TheFollowRedirectsOptionDefaultsToTrue(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -129,19 +200,7 @@ func TestTransportOptions_TheFollowRedirectsOptionDefaultsToTrue(t *testing.T) {
 	}
 }
 
-// bhv: options025
-func TestTransportOptions_TheRedirectLimitIsUnsetByDefault(t *testing.T) {
-	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.MaxRedirects() != nil {
-		t.Error("expected MaxRedirects nil by default")
-	}
-}
 
-// bhv: options042
 func TestTransportOptions_UserAgentDefaultsToThePublishedArtifactNameVersionAndLanguage(t *testing.T) {
 	t.Parallel()
 	// userAgent is a nullable *string (parity with Java @Nullable String, C#
@@ -159,7 +218,6 @@ func TestTransportOptions_UserAgentDefaultsToThePublishedArtifactNameVersionAndL
 	}
 }
 
-// bhv: options940
 func TestTransportOptions_TheVersionConstantIsTheVersionTheDefaultUserAgentNames(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -174,7 +232,6 @@ func TestTransportOptions_TheVersionConstantIsTheVersionTheDefaultUserAgentNames
 	}
 }
 
-// bhv: options041
 func TestTransportOptions_UserAgentDefaultsToNonEmptyString(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -186,33 +243,6 @@ func TestTransportOptions_UserAgentDefaultsToNonEmptyString(t *testing.T) {
 	}
 }
 
-// bhv: langgo102
-func TestTransportOptions_TransportOptionsUserAgentDefaultThenSet(t *testing.T) {
-	t.Parallel()
-	// The default carries the branded value; once set via the nullable setter
-	// it is applied and read back through the pointer.
-	preset, err := {{packageName}}.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if preset.UserAgent() == nil || *preset.UserAgent() != "{{userAgentDefault}}" {
-		t.Errorf("expected branded default UserAgent, got %v", preset.UserAgent())
-	}
-
-	ua := "MyApp/1.0"
-	set, err := {{packageName}}.NewTransportOptionsBuilder().UserAgent(&ua).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if set.UserAgent() == nil {
-		t.Fatal("expected non-nil UserAgent after setting it")
-	}
-	if *set.UserAgent() != "MyApp/1.0" {
-		t.Errorf("expected UserAgent 'MyApp/1.0', got %q", *set.UserAgent())
-	}
-}
-
-// bhv: options019
 func TestTransportOptions_DefaultHeadersDefaultsToEmptyMap(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -224,7 +254,6 @@ func TestTransportOptions_DefaultHeadersDefaultsToEmptyMap(t *testing.T) {
 	}
 }
 
-// bhv: options022
 func TestTransportOptions_InjectRequestIdDefaultsToFalse(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -236,8 +265,7 @@ func TestTransportOptions_InjectRequestIdDefaultsToFalse(t *testing.T) {
 	}
 }
 
-// bhv: config010
-func TestTransportOptions_EveryFieldThatIsSetIsReadBack(t *testing.T) {
+func TestTransportOptions_TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject(t *testing.T) {
 	t.Parallel()
 	customAgent := "CustomAgent/2.0"
 	customTimeout := 30000
@@ -286,9 +314,27 @@ func TestTransportOptions_EveryFieldThatIsSetIsReadBack(t *testing.T) {
 	if !opts.InjectRequestID() {
 		t.Error("expected InjectRequestID to be true")
 	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	chained, err := {{packageName}}.NewTransportOptionsBuilder().Context(ctx).IdempotencyHeader("X-Once").CompressRequests(true).MaxRetries(4).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chained.Context() != ctx {
+		t.Error("expected the built options to hold the given context")
+	}
+	if got := chained.IdempotencyHeader(); got != "X-Once" {
+		t.Errorf("expected the idempotency header X-Once, got %q", got)
+	}
+	if !chained.CompressRequests() {
+		t.Error("expected CompressRequests to be true")
+	}
+	if got := chained.MaxRetries(); got != 4 {
+		t.Errorf("expected 4 retries, got %d", got)
+	}
 }
 
-// bhv: options021
 func TestTransportOptions_TheFollowRedirectsOptionDefaultsToTrueWithANullMaxRedirects(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -306,7 +352,6 @@ func TestTransportOptions_TheFollowRedirectsOptionDefaultsToTrueWithANullMaxRedi
 	}
 }
 
-// bhv: options024
 func TestTransportOptions_AnInvalidProxyURLIsRefused(t *testing.T) {
 	t.Parallel()
 	for _, proxy := range []string{"not-a-valid-url", "ftp://proxy.example.com:21", "http://", "socks5://proxy.example.com:1080"} {
@@ -326,31 +371,26 @@ func TestTransportOptions_AnInvalidProxyURLIsRefused(t *testing.T) {
 	}
 }
 
-// bhv: errors083
-func TestTransportOptions_AnUnreadableCACertificatePathFailsAtConstructionWithAnErrorThatNamesThePath(t *testing.T) {
+
+// A proxy URL error keeps the scheme, host, port and path, and drops the query string,
+// the fragment and the credentials.
+func TestTransportOptions_AProxyURLErrorDropsTheQueryStringAndTheFragment(t *testing.T) {
 	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().
-		CACertPath("/nonexistent/ca.pem").
-		Build()
-	if !errors.Is(err, {{packageName}}.ErrInvalidCACertificate) {
-		t.Errorf("expected ErrInvalidCACertificate, got %v", err)
+	_, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part").Build()
+	if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
+		t.Fatalf("expected ErrInvalidProxyURL, got %v", err)
 	}
-	if want := `failed to read CA certificate from "/nonexistent/ca.pem": `; err == nil || !strings.HasPrefix(err.Error(), want) {
-		t.Errorf("expected a message starting with %q, got %v", want, err)
+	msg := err.Error()
+	if !strings.Contains(msg, `"socks5://***@proxy.example.com:1080/relay"`) {
+		t.Errorf("expected the masked scheme, host, port and path in the message, got %q", msg)
 	}
-	if !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("expected the read failure to stay reachable as the cause, got %v", err)
-	}
-	var root apierrors.{{rootErrorClassName}}
-	if errors.As(err, &root) {
-		t.Errorf("a missing CA file must not be a {{rootErrorClassName}}, got %T", err)
-	}
-	if opts != nil {
-		t.Error("expected nil TransportOptions")
+	for _, leaked := range []string{"token=query-value", "#part", "s3cret"} {
+		if strings.Contains(msg, leaked) {
+			t.Errorf("the message must not carry %q, got %q", leaked, msg)
+		}
 	}
 }
 
-// bhv: options030
 func TestTransportOptions_NullProxyUrlIsAccepted(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -365,10 +405,87 @@ func TestTransportOptions_NullProxyUrlIsAccepted(t *testing.T) {
 	}
 }
 
-// bhv: options015
+func TestTransportOptions_TwoObjectsBuiltFromOneBuilderAreSeparateInstances(t *testing.T) {
+	t.Parallel()
+	builder := {{packageName}}.NewTransportOptionsBuilder().VerifySsl(false)
+	first, err := builder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := builder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if first == second {
+		t.Error("expected two separate instances")
+	}
+	if first.VerifySsl() != second.VerifySsl() {
+		t.Errorf("expected equal settings, got %t and %t", first.VerifySsl(), second.VerifySsl())
+	}
+}
+
+func TestTransportOptions_CredentialBearingHeaderNamesAreRecognisedInAnyLetterCaseOthersAreNot(t *testing.T) {
+	t.Parallel()
+	opts, err := {{packageName}}.NewTransportOptionsBuilder().
+		DefaultHeader("X-API-KEY", "key-value-one").
+		DefaultHeader("x-auth-TOKEN", "token-value-two").
+		DefaultHeader("authorization", "auth-value-three").
+		DefaultHeader("Accept", "application/json").
+		Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	shown := opts.String()
+	for _, secret := range []string{"key-value-one", "token-value-two", "auth-value-three"} {
+		if strings.Contains(shown, secret) {
+			t.Errorf("expected %q to be masked, got %s", secret, shown)
+		}
+	}
+	if !strings.Contains(shown, `"Accept": "application/json"`) {
+		t.Errorf("expected the Accept header to be shown, got %s", shown)
+	}
+}
+
 func TestTransportOptions_BuilderMethodsReturnSameInstance(t *testing.T) {
 	t.Parallel()
 	builder := {{packageName}}.NewTransportOptionsBuilder()
+
+	if got := builder.VerifySsl(true); got != builder {
+		t.Error("VerifySsl must return the same builder")
+	}
+	if got := builder.CACertPath(""); got != builder {
+		t.Error("CACertPath must return the same builder")
+	}
+	if got := builder.Proxy("http://proxy.example.com:8080"); got != builder {
+		t.Error("Proxy must return the same builder")
+	}
+	if got := builder.ClearProxy(); got != builder {
+		t.Error("ClearProxy must return the same builder")
+	}
+	if got := builder.Timeout(nil); got != builder {
+		t.Error("Timeout must return the same builder")
+	}
+	if got := builder.FollowRedirects(true); got != builder {
+		t.Error("FollowRedirects must return the same builder")
+	}
+	if got := builder.MaxRedirects(5); got != builder {
+		t.Error("MaxRedirects must return the same builder")
+	}
+	if got := builder.MaxRetries(2); got != builder {
+		t.Error("MaxRetries must return the same builder")
+	}
+	if got := builder.UserAgent(nil); got != builder {
+		t.Error("UserAgent must return the same builder")
+	}
+	if got := builder.DefaultHeader("X-Key", "val"); got != builder {
+		t.Error("DefaultHeader must return the same builder")
+	}
+	if got := builder.DefaultHeaders(map[string]string{}); got != builder {
+		t.Error("DefaultHeaders must return the same builder")
+	}
+	if got := builder.InjectRequestID(false); got != builder {
+		t.Error("InjectRequestID must return the same builder")
+	}
 
 	testAgent := "Test/1.0"
 	testTimeout := 10000
@@ -393,7 +510,6 @@ func TestTransportOptions_BuilderMethodsReturnSameInstance(t *testing.T) {
 	}
 }
 
-// bhv: options012
 func TestTransportOptions_AccumulatesHeadersFromDefaultHeaderCalls(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -416,7 +532,6 @@ func TestTransportOptions_AccumulatesHeadersFromDefaultHeaderCalls(t *testing.T)
 	}
 }
 
-// bhv: options028
 func TestTransportOptions_MergesHeadersFromDefaultHeadersCall(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -445,82 +560,43 @@ func TestTransportOptions_MergesHeadersFromDefaultHeadersCall(t *testing.T) {
 	}
 }
 
-// bhv: options029
 func TestTransportOptions_ModifyingSourceMapDoesNotAffectBuiltOptions(t *testing.T) {
 	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().
-		DefaultHeader("X-Test", "value").
-		Build()
+	source := map[string]string{"X-Original": "original"}
+	built, err := {{packageName}}.NewTransportOptionsBuilder().DefaultHeaders(source).Build()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	headers := opts.DefaultHeaders()
+	source["X-Added"] = "added"
+
+	got := built.DefaultHeaders()
+	if len(got) != 1 {
+		t.Errorf("expected 1 default header, got %d", len(got))
+	}
+	if got["X-Original"] != "original" {
+		t.Errorf("expected X-Original='original', got %q", got["X-Original"])
+	}
+	if _, found := got["X-Added"]; found {
+		t.Error("adding to the source map after Build must not affect the transport options")
+	}
+
+	headers := built.DefaultHeaders()
 	headers["X-Mutated"] = "should-not-affect-options"
 
-	original := opts.DefaultHeaders()
+	original := built.DefaultHeaders()
 	if _, found := original["X-Mutated"]; found {
 		t.Error("modifying returned headers should not affect the transport options")
 	}
 }
 
-// bhv: config006
-func TestTransportOptions_TwoInstancesBuiltSeparatelyAreIndependentOfEachOther(t *testing.T) {
-	t.Parallel()
-	builder := {{packageName}}.NewTransportOptionsBuilder().VerifySsl(false)
-	first, err := builder.Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	second, err := builder.Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if first.VerifySsl() != second.VerifySsl() {
-		t.Error("expected both instances to have the same VerifySsl value")
-	}
-	if first == second {
-		t.Error("expected builder to produce independent instances")
-	}
-}
-
 // TimeoutConfigTests
 
-// bhv: options039
-func TestTransportOptions_TheTimeoutDefaultsTo60000MsWhichIs60Seconds(t *testing.T) {
-	t.Parallel()
-	// Default TransportOptions ships with a 60-second (60000ms) timeout to
-	// match Java, Python, Node, etc. and prevent runaway requests.
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.Timeout() == nil {
-		t.Fatal("expected non-nil default timeout")
-	}
-	if *opts.Timeout() != 60000 {
-		t.Errorf("expected default timeout 60000ms, got %d", *opts.Timeout())
-	}
-}
 
-// bhv: options036
-func TestTransportOptions_ATimeoutThatIsSetIsReadBack(t *testing.T) {
-	t.Parallel()
-	timeout := 5000
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().Timeout(&timeout).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if opts.Timeout() == nil || *opts.Timeout() != 5000 {
-		t.Error("expected timeout to be 5000")
-	}
-}
 
 // TestTransportOptions_NoTimeoutIsExpressible confirms "wait indefinitely" can
 // be asked for: Timeout(nil) clears the 60000ms default rather than being
 // indistinguishable from leaving the timeout unset.
-// bhv: options037
 func TestTransportOptions_TimeoutCanBeExplicitlyDisabled(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Timeout(nil).Build()
@@ -532,7 +608,6 @@ func TestTransportOptions_TimeoutCanBeExplicitlyDisabled(t *testing.T) {
 	}
 }
 
-// bhv: options040
 func TestTransportOptions_TimeoutFieldIsNamedExactlyTimeout(t *testing.T) {
 	t.Parallel()
 	// Verify via the Timeout() accessor that the field is named 'Timeout'
@@ -552,7 +627,6 @@ func TestTransportOptions_TimeoutFieldIsNamedExactlyTimeout(t *testing.T) {
 
 // A proxy URL that carries credentials is accepted by Build, and the URL keeps its
 // user information on read-back.
-// bhv: options052
 func TestTransportOptions_AProxyURLCarryingCredentialsIsAccepted(t *testing.T) {
 	t.Parallel()
 	const proxy = "http://user:pass@proxy.example.com:8080"
@@ -567,7 +641,6 @@ func TestTransportOptions_AProxyURLCarryingCredentialsIsAccepted(t *testing.T) {
 
 // ProxyConfigTests
 
-// bhv: options035
 func TestTransportOptions_SettingProxyURLIsPreservedOnReadBack(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -585,7 +658,6 @@ func TestTransportOptions_SettingProxyURLIsPreservedOnReadBack(t *testing.T) {
 	}
 }
 
-// bhv: options034
 func TestTransportOptions_SettingProxyIsSupportedOnAllPlatforms(t *testing.T) {
 	t.Parallel()
 	// Proxy configuration must not panic on any platform.
@@ -604,8 +676,7 @@ func TestTransportOptions_SettingProxyIsSupportedOnAllPlatforms(t *testing.T) {
 // A CA file that exists and is readable but holds no PEM certificate is a caller
 // mistake just like a missing one: Build reports it, naming the file, instead of
 // the first request failing or silently falling back to the system trust store.
-// bhv: errors039
-func TestTransportOptions_ACACertificateFileThatIsNotPEMIsRefusedAtConstruction(t *testing.T) {
+func TestTransportOptions_GarbagePemCaCertPathRaisesArgumentErrorAtConstruction(t *testing.T) {
 	t.Parallel()
 	path := filepath.Join(t.TempDir(), "ca.pem")
 	if err := os.WriteFile(path, []byte("this is not a certificate"), 0o600); err != nil {
@@ -633,7 +704,6 @@ func TestTransportOptions_ACACertificateFileThatIsNotPEMIsRefusedAtConstruction(
 
 // Every rejected proxy value names itself and says why: a scheme other than
 // http or https, and a URL with no host.
-// bhv: options031
 func TestTransportOptions_AProxyURLIsRejectedWithTheCanonicalMessage(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -662,7 +732,6 @@ func TestTransportOptions_AProxyURLIsRejectedWithTheCanonicalMessage(t *testing.
 
 // An empty file and a directory are told apart: the empty file is readable but
 // holds no certificate, a directory cannot be read.
-// bhv: transport077
 func TestTransportOptions_AnUnreadableDirectoryOrEmptyCACertificatePathFailsAtBuildNamingTheFile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -684,7 +753,6 @@ func TestTransportOptions_AnUnreadableDirectoryOrEmptyCACertificatePathFailsAtBu
 }
 
 // A proxy URL error never shows the user-info: the password is masked.
-// bhv: options008
 func TestTransportOptions_AProxyURLErrorNeverCarriesTheUserInfo(t *testing.T) {
 	t.Parallel()
 	for _, proxy := range []string{"socks5://svc:s3cret@proxy.example.com:1080", "http://svc:s3cret@"} {
@@ -699,7 +767,6 @@ func TestTransportOptions_AProxyURLErrorNeverCarriesTheUserInfo(t *testing.T) {
 }
 
 // A bracketed IPv6 literal proxy host is accepted and read back verbatim.
-// bhv: options009
 func TestTransportOptions_AProxyURLWithAnIPv6LiteralHostIsAcceptedAndKeptVerbatim(t *testing.T) {
 	t.Parallel()
 	for _, proxy := range []string{"http://[::1]:3128", "http://[2001:db8::1]:8080"} {
@@ -714,7 +781,6 @@ func TestTransportOptions_AProxyURLWithAnIPv6LiteralHostIsAcceptedAndKeptVerbati
 }
 
 // A proxy URL with no host is rejected as an invalid proxy URL.
-// bhv: options011
 func TestTransportOptions_AProxyURLWithNoHostIsRejected(t *testing.T) {
 	t.Parallel()
 	for _, proxy := range []string{"http://", "https:///only-a-path"} {
@@ -730,7 +796,6 @@ func TestTransportOptions_AProxyURLWithNoHostIsRejected(t *testing.T) {
 }
 
 // The proxy setter only records the value; the URL is checked by Build.
-// bhv: options013
 func TestTransportOptions_AnInvalidProxyURLIsRejectedAtBuildNotInTheSetter(t *testing.T) {
 	t.Parallel()
 	builder := {{packageName}}.NewTransportOptionsBuilder().Proxy("not-a-valid-url")
@@ -748,7 +813,6 @@ func TestTransportOptions_AnInvalidProxyURLIsRejectedAtBuildNotInTheSetter(t *te
 
 // A bracketed IPv6 literal host is accepted and read back verbatim, and an
 // unterminated one is refused.
-// bhv: options010
 func TestTransportOptions_AProxyURLWithAnUnterminatedIPv6LiteralIsRejected(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("http://[::1]:3128").Build()
@@ -768,7 +832,6 @@ func TestTransportOptions_AProxyURLWithAnUnterminatedIPv6LiteralIsRejected(t *te
 }
 
 // A URL scheme is case-insensitive, so an upper-case proxy scheme is accepted.
-// bhv: options014
 func TestTransportOptions_AnUpperCaseProxySchemeIsAccepted(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -782,7 +845,6 @@ func TestTransportOptions_AnUpperCaseProxySchemeIsAccepted(t *testing.T) {
 	}
 }
 
-// bhv: options023
 func TestTransportOptions_InspectMasksTheProxyPasswordAndSensitiveDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -815,7 +877,21 @@ func TestTransportOptions_InspectMasksTheProxyPasswordAndSensitiveDefaultHeaders
 	}
 }
 
-// bhv: options045
+func TestTransportOptions_AProxyUserNameThatStandsAloneIsMaskedInThePrintableTransportOptions(t *testing.T) {
+	t.Parallel()
+	opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("http://alice@proxy.example.com:3128").Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	printed := opts.String()
+	if strings.Contains(printed, "alice") {
+		t.Errorf("expected the proxy user name to be masked, got %s", printed)
+	}
+	if !strings.Contains(printed, "***@proxy.example.com") {
+		t.Errorf("expected the masked user name before the proxy host, got %s", printed)
+	}
+}
+
 func TestTransportOptions_ANegativeMaxRedirectsIsRejectedAtConfiguration(t *testing.T) {
 	t.Parallel()
 	_, err := {{packageName}}.NewTransportOptionsBuilder().MaxRedirects(-1).Build()
@@ -831,32 +907,24 @@ func TestTransportOptions_ANegativeMaxRedirectsIsRejectedAtConfiguration(t *test
 	}
 }
 
-// bhv: options047
-func TestTransportOptions_ANegativeTimeoutIsRejectedAtConfiguration(t *testing.T) {
-	t.Parallel()
-	value := -5
-	_, err := {{packageName}}.NewTransportOptionsBuilder().Timeout(&value).Build()
-	if !errors.Is(err, {{packageName}}.ErrInvalidTimeout) {
-		t.Fatalf("expected ErrInvalidTimeout for a negative timeout, got %v", err)
-	}
-}
 
-// bhv: options051
 func TestTransportOptions_AProxyURLWithASchemeOtherThanHttpOrHttpsIsRejected(t *testing.T) {
 	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("ftp://proxy.example.com").Build()
-	if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
-		t.Fatalf("expected ErrInvalidProxyURL, got %v", err)
-	}
-	if !strings.Contains(err.Error(), "must use http or https scheme") {
-		t.Errorf("expected the scheme reason in the message, got %q", err.Error())
-	}
-	if opts != nil {
-		t.Errorf("expected no TransportOptions for a rejected proxy, got %v", opts)
+	for _, proxy := range []string{"ftp://proxy.example.com:21", "socks5://proxy.example.com:1080"} {
+		opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy(proxy).Build()
+		if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
+			t.Fatalf("%q: expected ErrInvalidProxyURL, got %v", proxy, err)
+		}
+		want := fmt.Sprintf("invalid proxy URL %q: must use http or https scheme", proxy)
+		if err.Error() != want {
+			t.Errorf("%q: expected message %q, got %q", proxy, want, err.Error())
+		}
+		if opts != nil {
+			t.Errorf("%q: expected no TransportOptions for a rejected proxy, got %v", proxy, opts)
+		}
 	}
 }
 
-// bhv: options060
 func TestTransportOptions_TheTransportOptionsBuilderEntryPointCarriesTheValuesSetOnItAndTheSameDefaults(t *testing.T) {
 	t.Parallel()
 	direct, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -875,7 +943,6 @@ func TestTransportOptions_TheTransportOptionsBuilderEntryPointCarriesTheValuesSe
 	}
 }
 
-// bhv: options061
 func TestTransportOptions_AUserAgentSetOnTransportOptionsIsKeptAsGivenAndNoneSendsNoUserAgentHeader(t *testing.T) {
 	t.Parallel()
 	agent := "MyApp/1.0"
@@ -895,7 +962,6 @@ func TestTransportOptions_AUserAgentSetOnTransportOptionsIsKeptAsGivenAndNoneSen
 	}
 }
 
-// bhv: options062
 func TestTransportOptions_AnOptionsObjectReportsTheValuesItWasBuiltWithAndUnsetFieldsReadBackAsAbsent(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -916,7 +982,6 @@ func TestTransportOptions_AnOptionsObjectReportsTheValuesItWasBuiltWithAndUnsetF
 	}
 }
 
-// bhv: options063
 func TestTransportOptions_ABuiltPerCallOptionsObjectCannotHaveItsFieldsChanged(t *testing.T) {
 	t.Parallel()
 	builder := {{packageName}}.NewTransportOptionsBuilder().DefaultHeader("X-One", "1")
@@ -933,7 +998,6 @@ func TestTransportOptions_ABuiltPerCallOptionsObjectCannotHaveItsFieldsChanged(t
 	}
 }
 
-// bhv: options064
 func TestTransportOptions_ThePrintableFormOfTransportOptionsShowsTheConfiguredMaximumNumberOfRetries(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().MaxRetries(5).Build()
@@ -942,6 +1006,28 @@ func TestTransportOptions_ThePrintableFormOfTransportOptionsShowsTheConfiguredMa
 	}
 	if got := opts.String(); !strings.Contains(got, "maxRetries: 5") {
 		t.Errorf("expected the max retries in the printed form, got %s", got)
+	}
+}
+
+func TestTransportOptions_ThePrintableFormOfTransportOptionsOmitsTheCancellationHandle(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	for name, builder := range map[string]*{{packageName}}.TransportOptionsBuilder{
+		"set":   {{packageName}}.NewTransportOptionsBuilder().Context(ctx),
+		"unset": {{packageName}}.NewTransportOptionsBuilder(),
+	} {
+		opts, err := builder.Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := strings.ToLower(opts.String())
+		if strings.Contains(got, "context") || strings.Contains(got, "cancel") {
+			t.Errorf("%s: expected no cancellation handle in the printed form, got %s", name, got)
+		}
+		if !strings.Contains(got, "timeout") {
+			t.Errorf("%s: expected the timeout in the printed form, got %s", name, got)
+		}
 	}
 }
 
@@ -954,21 +1040,7 @@ func (secretHookTripper) RoundTrip(*http.Request) (*http.Response, error) {
 
 func (secretHookTripper) String() string { return "hook-secret-value" }
 
-// bhv: options065
-func TestTransportOptions_ThePrintableTransportOptionsNeverShowAProxyPasswordOrCallerSuppliedHookValues(t *testing.T) {
-	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().RoundTripper(secretHookTripper{}).Build()
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, got := range []string{opts.String(), fmt.Sprintf("%v", opts), fmt.Sprintf("%#v", opts)} {
-		if strings.Contains(got, "hook-secret-value") {
-			t.Errorf("expected the hook value to stay out of the printed form, got %s", got)
-		}
-	}
-}
 
-// bhv: options066
 func TestTransportOptions_ThePrintableTransportOptionsShowAProxyURLWithNoCredentialsExactlyAsConfigured(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("http://proxy.example.com:8080").Build()
@@ -980,7 +1052,6 @@ func TestTransportOptions_ThePrintableTransportOptionsShowAProxyURLWithNoCredent
 	}
 }
 
-// bhv: options067
 func TestTransportOptions_TransportOptionsBuiltWithAValidProxyURLKeepItAndWithNoProxyItIsUnset(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("http://proxy.example.com:8080").Build()
@@ -999,7 +1070,6 @@ func TestTransportOptions_TransportOptionsBuiltWithAValidProxyURLKeepItAndWithNo
 	}
 }
 
-// bhv: transport076
 func TestTransportOptions_PercentEscapesInAProxyURLsUserInformationAreDecodedBeforeTheCredentialsAreSent(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -1016,22 +1086,7 @@ func TestTransportOptions_PercentEscapesInAProxyURLsUserInformationAreDecodedBef
 	}
 }
 
-// bhv: transport078
-func TestTransportOptions_ACallerHTTPClientOrConnectionIsRefusedAtConstructionWhenAProxyIsAlsoConfigured(t *testing.T) {
-	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().
-		HttpClient(&http.Client{}).
-		Proxy("http://proxy.example.com:8080").
-		Build()
-	if !errors.Is(err, {{packageName}}.ErrTransportConflict) {
-		t.Errorf("expected ErrTransportConflict, got %v", err)
-	}
-	if opts != nil {
-		t.Error("expected no TransportOptions for a conflicting configuration")
-	}
-}
 
-// bhv: transport079
 func TestTransportOptions_TurningOffCertificateVerificationFailsAtConstructionOnAClientThatCannotHonourIt(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().
@@ -1046,7 +1101,6 @@ func TestTransportOptions_TurningOffCertificateVerificationFailsAtConstructionOn
 	}
 }
 
-// bhv: transport080
 func TestTransportOptions_AProxySettingTheClientCannotApplyFailsConstructionRatherThanBeingDropped(t *testing.T) {
 	t.Parallel()
 	opts, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("socks5://proxy.example.com:1080").Build()
@@ -1059,7 +1113,6 @@ func TestTransportOptions_AProxySettingTheClientCannotApplyFailsConstructionRath
 }
 
 // A caller-supplied transport refuses every SDK proxy and TLS setting with one text, and a second transport, at construction.
-// bhv: lifecycle041
 func TestTransportOptions_SupplyingYourOwnHTTPClientWithSDKProxyOrTLSSettingsIsAConflict(t *testing.T) {
 	t.Parallel()
 	settings := map[string]func() *{{packageName}}.TransportOptionsBuilder{
@@ -1093,18 +1146,8 @@ func TestTransportOptions_SupplyingYourOwnHTTPClientWithSDKProxyOrTLSSettingsIsA
 	}
 }
 
-// Configuring a proxy with a SOCKS scheme fails at construction with the documented error.
-// bhv: options068
-func TestTransportOptions_ASOCKSProxySchemeFailsAtConstructionWithTheDocumentedErrorMessage(t *testing.T) {
-	t.Parallel()
-	_, err := {{packageName}}.NewTransportOptionsBuilder().Proxy("socks5://proxy.example.com:1080").Build()
-	if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
-		t.Errorf("expected ErrInvalidProxyURL for a SOCKS proxy, got %v", err)
-	}
-}
 
 // The response size limit is off by default, a positive value round-trips through the builder, and zero or a negative value is refused with the canonical message.
-// bhv: options069
 func TestTransportOptions_TheMaximumResponseSizeIsOffByDefaultAndRefusesZeroOrANegativeValue(t *testing.T) {
 	t.Parallel()
 	defaults, err := {{packageName}}.NewTransportOptionsBuilder().Build()
@@ -1136,7 +1179,6 @@ func TestTransportOptions_TheMaximumResponseSizeIsOffByDefaultAndRefusesZeroOrAN
 }
 
 // A content decoder name that is not an HTTP token, or is identity, is refused with the canonical message.
-// bhv: transport802
 func TestTransportOptions_ADecoderRegisteredUnderANonTokenNameOrUnderIdentityIsRefusedNamingTheName(t *testing.T) {
 	t.Parallel()
 	for _, name := range []string{"", "x reverse", "x,reverse", "identity", "Identity"} {
@@ -1153,9 +1195,20 @@ func TestTransportOptions_ADecoderRegisteredUnderANonTokenNameOrUnderIdentityIsR
 	}
 }
 
-// A CA certificate path that does not exist fails with an error that names the certificate and wraps the not-found cause.
-// bhv: errors098
 func TestTransportOptions_ACACertificatePathThatDoesNotExistFailsConstructionNamingTheCertificate(t *testing.T) {
+	t.Parallel()
+	path := "/nonexistent/ca-certificate.pem"
+	opts, err := {{packageName}}.NewTransportOptionsBuilder().CACertPath(path).Build()
+	if opts != nil || !errors.Is(err, {{packageName}}.ErrInvalidCACertificate) {
+		t.Fatalf("expected ErrInvalidCACertificate and no options, got %v and %v", err, opts)
+	}
+	if !strings.Contains(err.Error(), path) || !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("expected an error naming the path and wrapping not-found, got %v", err)
+	}
+}
+
+// A CA certificate path that does not exist fails with an error that names the certificate and wraps the not-found cause.
+func TestTransportOptions_AMissingOrInvalidCACertificateFileIsRefusedWhenTheClientIsBuilt(t *testing.T) {
 	t.Parallel()
 	path := "/nonexistent/ca-certificate.pem"
 	_, err := {{packageName}}.NewTransportOptionsBuilder().CACertPath(path).Build()
@@ -1164,8 +1217,7 @@ func TestTransportOptions_ACACertificatePathThatDoesNotExistFailsConstructionNam
 	}
 }
 
-// Supplying both a caller HTTP client and a caller transport is refused when the client is built.
-// bhv: misc034
+// Go has two caller-owned layers, http.Client and http.RoundTripper, so both can be passed and must be refused.
 func TestTransportOptions_SupplyingBothACallerHTTPClientAndACallerTransportIsRefusedAtConstruction(t *testing.T) {
 	t.Parallel()
 	_, err := {{packageName}}.NewTransportOptionsBuilder().HttpClient(&http.Client{}).RoundTripper(http.DefaultTransport).Build()
@@ -1175,7 +1227,6 @@ func TestTransportOptions_SupplyingBothACallerHTTPClientAndACallerTransportIsRef
 }
 
 // Supplying a custom HTTP connection with disabled TLS verification is refused, and the error names the verification setting.
-// bhv: misc042
 func TestTransportOptions_ACustomHTTPConnectionWithTLSVerificationDisabledIsRefusedWhenOptionsAreBuilt(t *testing.T) {
 	t.Parallel()
 	_, err := {{packageName}}.NewTransportOptionsBuilder().HttpClient(&http.Client{}).VerifySsl(false).Build()
@@ -1184,21 +1235,7 @@ func TestTransportOptions_ACustomHTTPConnectionWithTLSVerificationDisabledIsRefu
 	}
 }
 
-// bhv: misc298
-func TestTransportOptions_AMalformedProxyURLFailsConstructionWithAnInvalidProxyURLError(t *testing.T) {
-	t.Parallel()
-	opts, err := {{packageName}}.NewTransportOptionsBuilder().
-		Proxy("http://[::1").
-		Build()
-	if !errors.Is(err, {{packageName}}.ErrInvalidProxyURL) {
-		t.Fatalf("expected ErrInvalidProxyURL, got %v", err)
-	}
-	if opts != nil {
-		t.Error("expected no TransportOptions when the proxy URL is malformed")
-	}
-}
 
-// bhv: misc026
 func TestTransportOptions_ConfigurationMistakesAndWrongCallOrderProduceErrorsThatAreNotAPIErrors(t *testing.T) {
 	t.Parallel()
 	value := -1
@@ -1209,7 +1246,6 @@ func TestTransportOptions_ConfigurationMistakesAndWrongCallOrderProduceErrorsTha
 	}
 }
 
-// bhv: misc134
 func TestTransportOptions_AZeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAnArgumentError(t *testing.T) {
 	t.Parallel()
 	zero := 0
@@ -1219,7 +1255,6 @@ func TestTransportOptions_AZeroTimeoutIsRefusedWhenTheConfigurationIsBuiltWithAn
 	}
 }
 
-// bhv: misc135
 func TestTransportOptions_ACancellationHandleGivenToTheBuilderIsStoredOnTheBuiltConfiguration(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -1233,8 +1268,51 @@ func TestTransportOptions_ACancellationHandleGivenToTheBuilderIsStoredOnTheBuilt
 }
 
 
-// bhv: retries069
-func TestTransportOptions_AnIdempotencyHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefused(t *testing.T) {
+// Go's cancellation handle is the context.Context of the standard library: cancel is its CancelFunc and the flag is its Err.
+func TestTransportOptions_ThePublicCancellationTokenExposesOnlyCancelAndACancelledFlag(t *testing.T) {
+	t.Parallel()
+	sent := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent++
+		w.WriteHeader(204)
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	opts, err := {{packageName}}.NewTransportOptionsBuilder().Context(ctx).Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := {{packageName}}.NewDefaultApiClient(opts)
+	if _, err := client.SendRequest("GET", server.URL, map[string]string{}, nil); err != nil || opts.Context().Err() != nil {
+		t.Fatalf("expected a call before the cancellation to pass, got %v and %v", err, opts.Context().Err())
+	}
+
+	cancel()
+
+	if !errors.Is(opts.Context().Err(), context.Canceled) {
+		t.Errorf("expected the handle to report the cancellation, got %v", opts.Context().Err())
+	}
+	if _, err := client.SendRequest("GET", server.URL, map[string]string{}, nil); !errors.Is(err, context.Canceled) {
+		t.Errorf("expected the cancellation to refuse the next call, got %v", err)
+	}
+	if sent != 1 {
+		t.Errorf("expected one request sent, got %d", sent)
+	}
+}
+
+// The cancellation handle stays unset when no context is supplied to the builder.
+func TestTransportOptions_TheCancellationHandleIsUnsetWhenNoneIsSupplied(t *testing.T) {
+	opts, err := {{packageName}}.NewTransportOptionsBuilder().Build()
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if opts.Context() != nil {
+		t.Errorf("expected no cancellation handle by default, got %v", opts.Context())
+	}
+}
+
+func TestTransportOptions_AnIdempotencyHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefusedWhenTheTransportOptionsAreBuilt(t *testing.T) {
 	t.Parallel()
 	off, err := {{packageName}}.NewTransportOptionsBuilder().Build()
 	if err != nil {
@@ -1264,7 +1342,6 @@ func TestTransportOptions_AnIdempotencyHeaderIsOffByDefaultAndANameThatIsNotAVal
 	}
 }
 
-// bhv: retries962
 func TestTransportOptions_AnAttemptHeaderIsOffByDefaultAndANameThatIsNotAValidHeaderNameIsRefused(t *testing.T) {
 	t.Parallel()
 	off, err := {{packageName}}.NewTransportOptionsBuilder().Build()

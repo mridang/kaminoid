@@ -68,20 +68,20 @@ import {
 import { injectTraceContext } from "../trace-context-util.js";
 
 /**
- * The query values by name without the absent ones: a null value, or a null item of a list.
+ * The query values by name as text, without the absent ones: a null value, or a null item of a list.
  *
  * @param query the values by name
  * @returns a copy that holds only what is sent
+ * @throws SerializationException if a value is an object, or a list with an item that is an object or a list
  */
 export function presentQuery(
   query: Readonly<Record<string, unknown>>,
 ): Record<string, unknown> {
   const present: Record<string, unknown> = {};
   for (const [name, value] of Object.entries(query)) {
-    if (Array.isArray(value)) {
-      present[name] = value.filter((item) => item != null);
-    } else if (value != null) {
-      present[name] = value;
+    const written = ValueSerializer.queryValue(name, value);
+    if (written !== undefined) {
+      present[name] = written;
     }
   }
   return present;
@@ -906,6 +906,8 @@ export abstract class BaseApi {
     const { method, path, accepts, contentType, auth, requestOptions } = call;
     let { body } = call;
     const queryParams: Record<string, unknown> = { ...call.queryParams };
+    /* The default query parameters are checked here too, before a token request. */
+    const defaultQuery = presentQuery(this.config.defaultQueryParams);
     BaseApi.checkCallLimits(requestOptions);
     this.checkRawBody(body, contentType, call.rawBody, requestOptions?.rawBody);
     /* The opt-in constraint check runs before anything is built or sent, so a
@@ -986,7 +988,7 @@ export abstract class BaseApi {
       /* A Link page URL already has a query; an authentication query joins it. */
       url += (url.includes("?") ? "&" : "?") + encodedQuery;
     }
-    url = this.withDefaultQuery(url, requestOptions?.rawQuery);
+    url = BaseApi.withDefaultQuery(url, requestOptions?.rawQuery, defaultQuery);
     url = BaseApi.appendRawQuery(url, requestOptions?.rawQuery);
 
     const isMultipart = contentType === "multipart/form-data";
@@ -998,11 +1000,16 @@ export abstract class BaseApi {
     /* Header names are case-insensitive: a later layer replaces an earlier
      * one of the same name whatever its case, so one value is sent. */
     const overlay = (layer: Record<string, string>): void => {
-      const names = new Set(Object.keys(layer).map((key) => key.toLowerCase()));
-      for (const key of Object.keys(headers)) {
-        if (names.has(key.toLowerCase())) delete headers[key];
+      /* Two spellings of one name in a layer: the entries are taken in ascending
+       * code-unit order, and each one replaces every spelling already held, so
+       * the last sorted spelling is the one sent (one header, the same in every SDK). */
+      for (const key of Object.keys(layer).sort()) {
+        const lower = key.toLowerCase();
+        for (const held of Object.keys(headers)) {
+          if (held.toLowerCase() === lower) delete headers[held];
+        }
+        headers[key] = layer[key]!;
       }
-      Object.assign(headers, layer);
     };
     const omitted = requestOptions?.omitHeaders;
     overlay(
@@ -1072,7 +1079,7 @@ export abstract class BaseApi {
       }
     }
     /* A deadline spent while the credential was being obtained is a timeout: the
-     * request never reaches the transport (misc030). */
+     * request never reaches the transport. */
     if (
       typeof callTimeout === "number" &&
       this.clockOf().monotonic() - callStart >= callTimeout
@@ -1372,12 +1379,14 @@ export abstract class BaseApi {
         if (opened.statusCode < 200 || opened.statusCode >= 300) {
           /* The error body is read up to a bound and the connection closed, so a
            * failing call never hands out a stream. */
-          this.throwApiException(
-            await opened.readBounded(BaseApi.STREAM_ERROR_BODY_LIMIT),
-            method,
-            url,
-            errorSchemas,
+          const errorBody = await opened.readBounded(
+            BaseApi.STREAM_ERROR_BODY_LIMIT,
           );
+          /* A caller that cancels during the read gets the cancellation, not the status error. */
+          if (signal?.aborted) {
+            throw signal.reason;
+          }
+          this.throwApiException(errorBody, method, url, errorSchemas);
         }
         const data = new ByteStream(
           opened.statusCode,
@@ -2367,12 +2376,15 @@ export abstract class BaseApi {
    *
    * @param url the request URL with its encoded query
    * @param rawQuery the per-call raw query, already validated
+   * @param defaultQuery the default query parameters, as {@link presentQuery} returns them
    * @returns the URL with the missing defaults appended
    */
-  private withDefaultQuery(url: string, rawQuery: string | undefined): string {
-    const defaults = Object.entries(
-      presentQuery(this.config.defaultQueryParams),
-    );
+  private static withDefaultQuery(
+    url: string,
+    rawQuery: string | undefined,
+    defaultQuery: Readonly<Record<string, unknown>>,
+  ): string {
+    const defaults = Object.entries(defaultQuery);
     if (defaults.length === 0) {
       return url;
     }
@@ -2594,8 +2606,9 @@ export abstract class BaseApi {
    * Serialize the request body based on content type.
    *
    * For multipart/form-data and binary content types (image/* or
-   * application/octet-stream), the body is passed through as-is.
-   * All other content types are JSON-serialized.
+   * application/octet-stream), the body is passed through as-is. A scalar
+   * body of any text type is sent as its text. All other content types are
+   * JSON-serialized.
    *
    * @param body the request body object
    * @param contentType the Content-Type header value
@@ -2655,8 +2668,21 @@ export abstract class BaseApi {
       }
       return body as Uint8Array;
     }
-    if (contentType === "text/plain") {
-      return String(body);
+    if (/^\s*text\//i.test(contentType)) {
+      /* The shared stringify writes a date, a duration and a number in their canonical form.
+       * An object or a list has no text form, so it stays JSON below. */
+      const scalar: unknown =
+        typeof body === "object" && "actualInstance" in body
+          ? (body as { actualInstance: unknown }).actualInstance
+          : body;
+      if (
+        typeof scalar !== "object" ||
+        scalar === null ||
+        scalar instanceof Uint8Array ||
+        isScalarObject(scalar)
+      ) {
+        return ObjectSerializer.stringify(scalar);
+      }
     }
     if (contentType === "application/x-www-form-urlencoded") {
       /* Build the urlencoded body field-by-field so the wire bytes match
@@ -2670,11 +2696,13 @@ export abstract class BaseApi {
        *     canonical application/x-www-form-urlencoded form;
        *   - the unreserved set is `A-Za-z0-9-._~`: URLSearchParams keeps `*`
        *     literal and escapes `~`, so both are flipped after serializing;
-       *   - a lone surrogate throws URIError, as the query encoder does,
-       *     instead of URLSearchParams silently replacing it with U+FFFD. */
+       *   - a lone surrogate throws SerializationException instead of
+       *     URLSearchParams silently replacing it with U+FFFD. */
       const wellFormed = (text: string): string => {
         if (!text.isWellFormed()) {
-          throw new URIError("URI malformed");
+          throw new SerializationException(
+            "A form field is not valid Unicode: it has a lone surrogate",
+          );
         }
         return text;
       };

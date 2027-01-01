@@ -12,7 +12,6 @@ import asyncio
 import contextlib
 import importlib.util
 import ssl
-import zlib
 from typing import (
     Any,
     AsyncIterator,
@@ -42,16 +41,21 @@ from {{packageName}}.api_stream_response import ApiStreamResponse
 from {{packageName}}.clock import Clock, SystemClock
 from {{packageName}}.default_api_client import (
     _CLOSED_MESSAGE,
+    _DECODED_CHUNK,
     _WATCHDOG_TICK_SECONDS,
     DefaultApiClient,
-    _brotli,
+    _BodyDecoder,
+    _CutOffBody,
+    _Deadline,
+    _der_certificate,
     _Drain,
     _Exchange,
     _has_header,
+    _proxy_address,
     _response_headers,
     _Steps,
+    _timed_out,
     _too_large,
-    _zstandard,
 )
 from {{packageName}}.errors import (
     ApiException,
@@ -64,9 +68,6 @@ from {{packageName}}.transport_options import TransportOptions
 _T = TypeVar('_T')
 
 _CANCELLED_MESSAGE = 'The call was cancelled'
-
-_DECODED_CHUNK = 65536
-"""The most decoded bytes a streamed body holds back at a time."""
 
 _INLINE_BODY = 65536
 """The largest body decoded on the event loop; a larger one is decoded on a worker thread."""
@@ -117,50 +118,6 @@ def _failure(error: Exception) -> NetworkException:
     failure = NetworkException(message=str(error) or type(error).__name__)
     failure.__cause__ = cause or error
     return failure
-
-
-class _Decoder:
-    """Decodes a streamed body piece by piece, so what it holds stays small whatever the ratio."""
-
-    def __init__(self, encoding: str) -> None:
-        self._encoding = encoding
-        self._codec: Any = None
-        self._started = False
-
-    def decode(self, data: bytes) -> Iterator[bytes]:
-        """The decoded bytes of the next piece of the body."""
-        if self._encoding in ('', 'identity'):
-            yield data
-        elif self._encoding == 'br' and _brotli is not None:
-            self._codec = self._codec or _brotli.Decompressor()
-            yield self._codec.process(data)
-        elif self._encoding == 'zstd' and _zstandard is not None:
-            while data:
-                if self._codec is None or self._codec.eof:
-                    self._codec = _zstandard.ZstdDecompressor().decompressobj()
-                yield self._codec.decompress(data)
-                data = self._codec.unused_data if self._codec.eof else b''
-        else:
-            yield from self._inflate(data)
-
-    def _inflate(self, data: bytes) -> Iterator[bytes]:
-        deflate = self._encoding == 'deflate'
-        while data:
-            if self._codec is None or self._codec.eof:
-                if self._codec is not None and (deflate or not data.strip(b'\x00')):
-                    return
-                # wbits 31 reads a gzip member, 15 a zlib stream and -15 a bare deflate stream.
-                self._codec = zlib.decompressobj(15 if deflate else 31)
-            try:
-                decoded = self._codec.decompress(data, _DECODED_CHUNK)
-            except zlib.error:
-                if not deflate or self._started:
-                    raise
-                self._codec = zlib.decompressobj(-15)
-                decoded = self._codec.decompress(data, _DECODED_CHUNK)
-            self._started = True
-            yield decoded
-            data = self._codec.unused_data if self._codec.eof else self._codec.unconsumed_tail
 
 
 class _Pool:
@@ -247,11 +204,13 @@ class _HttpxStreamBody:
         self._unbind: Callable[[], None] = lambda: None
 
     async def _decode(self) -> AsyncIterator[bytes]:
-        decoder = _Decoder(self._encoding)
+        decoder = _BodyDecoder(self._encoding)
         async for chunk in self._response.chunks():
             for decoded in decoder.decode(chunk):
                 if decoded:
                     yield decoded
+        for decoded in decoder.finish():
+            yield decoded
 
     def read(self, size: int = -1) -> bytes:
         """:meth:`_read_async` for a worker thread, while the event loop of the call runs.
@@ -336,7 +295,7 @@ class _HttpxStreamBody:
         return True
 
     def _read_failure(self, error: BaseException) -> Exception:
-        if isinstance(error, (httpx2.TransportError, OSError)):
+        if isinstance(error, (httpx2.TransportError, OSError, _CutOffBody)):
             return StreamException(message=str(error) or type(error).__name__)
         # The body arrived but its Content-Encoding is corrupt: a response problem with the real
         # status, as for a buffered call, never a lost connection.
@@ -417,7 +376,12 @@ class HttpxApiClient(DefaultApiClient):
             context.check_hostname = False
             context.verify_mode = ssl.CERT_NONE
         elif options.ca_cert_path:
-            context.load_verify_locations(cafile=options.ca_cert_path)
+            with open(options.ca_cert_path, 'rb') as handle:
+                der = _der_certificate(handle.read())
+            if der is None:
+                context.load_verify_locations(cafile=options.ca_cert_path)
+            else:
+                context.load_verify_locations(cadata=der)
         else:
             context.load_default_certs()
         return context
@@ -426,9 +390,8 @@ class HttpxApiClient(DefaultApiClient):
         proxy: Optional[httpx2.Proxy] = None
         if self._transport_options.proxy:
             parts = urlsplit(self._transport_options.proxy)
-            host = parts.netloc.rpartition('@')[2]
             proxy = httpx2.Proxy(
-                f'{parts.scheme}://{host}',
+                f'{parts.scheme}://{_proxy_address(self._transport_options.proxy)}',
                 auth=(unquote(parts.username), unquote(parts.password or ''))
                 if parts.username is not None
                 else None,
@@ -501,6 +464,34 @@ class HttpxApiClient(DefaultApiClient):
             response: _Response = done.value
             return response
 
+    async def _before(self, work: Coroutine[Any, Any, _T], deadline: Optional[float]) -> _T:
+        """Await ``work``, which must end before ``deadline``, an instant of the client's clock.
+
+        With the system clock the event loop is the timer. An injected clock is looked at every
+        tick of real time, so a test that moves a fake clock ends the wait at once; what was left
+        of the budget at the start stays as the limit in real time for a clock that never moves.
+
+        Raises:
+            NetworkTimeoutException: If the deadline passes first; the work is cancelled.
+        """
+        if deadline is None:
+            return await work
+        loop = asyncio.get_running_loop()
+        injected = not isinstance(self._clock, SystemClock)
+        stop_at = loop.time() + deadline - self._clock.monotonic()
+        task = asyncio.ensure_future(work)
+        try:
+            while not task.done():
+                left = min(stop_at - loop.time(), deadline - self._clock.monotonic())
+                if left <= 0:
+                    raise _timed_out(self._timeout_ms(deadline))
+                await asyncio.wait({task}, timeout=min(left, _WATCHDOG_TICK_SECONDS) if injected else left)
+            return task.result()
+        finally:
+            if not task.done():
+                task.cancel()
+                await asyncio.wait({task})
+
     async def _perform_async(self, step: Union[_Exchange, _Drain]) -> Optional[_Response]:
         if isinstance(step, _Drain):
             await self._read_body(step.response, step.deadline)
@@ -517,14 +508,8 @@ class HttpxApiClient(DefaultApiClient):
         pool = self._acquire()
         answered = False
         try:
-            response = await asyncio.wait_for(
-                pool.transport.handle_async_request(request), step.timeout
-            )
+            response = await self._before(pool.transport.handle_async_request(request), step.deadline)
             answered = True
-        except (asyncio.TimeoutError, TimeoutError) as error:
-            raise NetworkTimeoutException(
-                message='Request timed out: the timeout budget was used up before the response arrived'
-            ) from error
         except httpx2.TransportError as error:
             raise _failure(error)
         finally:
@@ -578,18 +563,10 @@ class HttpxApiClient(DefaultApiClient):
                 total += len(chunk)
                 if limit is not None and total > limit:
                     raise _too_large(response, limit)
-                if deadline is not None and self._clock.monotonic() >= deadline:
-                    raise asyncio.TimeoutError
                 chunks.append(chunk)
 
         try:
-            await asyncio.wait_for(
-                read(), None if deadline is None else max(deadline - self._clock.monotonic(), 0.0)
-            )
-        except (asyncio.TimeoutError, TimeoutError) as error:
-            raise NetworkTimeoutException(
-                message='Request timed out: the timeout budget was used up while the response body was read'
-            ) from error
+            await self._before(read(), deadline)
         except httpx2.TransportError as error:
             raise _failure(error)
         finally:
@@ -633,7 +610,8 @@ class HttpxApiClient(DefaultApiClient):
         omit_default_headers: Sequence[str] = (),
     ) -> ApiHttpResponse:
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = self._clock.monotonic() + self._transport_options.timeout / 1000.0
+            timeout = self._transport_options.timeout
+            deadline = _Deadline(self._clock.monotonic() + timeout / 1000.0, timeout)
 
         async def send() -> ApiHttpResponse:
             response = await self._run_steps(

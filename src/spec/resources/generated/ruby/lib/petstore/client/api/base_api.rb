@@ -41,6 +41,8 @@ module Petstore::Client
       # Generated operation methods pass NO_AUTH for security:[] operations
       # and the result of {#scheme_authenticator} for the others. Callers never
       # construct or see this value.
+      #
+      # @api private
       NO_AUTH = ::Object.new.freeze
 
       # The most of an error body a stream call reads before it raises the error.
@@ -57,9 +59,10 @@ module Petstore::Client
       # default headers it leaves out, the body with the per-call raw body merged
       # in, and the name of the header that carries the attempt number. +credentials+
       # are those whose headers the next send carries, which a challenge callback may
-      # replace, and +challenged+ is set when there is such a callback.
+      # replace, and +challenged+ is set when there is such a callback. +retry_url+
+      # gives the URL of a retry, and is nil when no credential is part of the URL.
       PreparedCall = Struct.new(:url, :headers, :auth, :own_headers, :omitted, :merged_body, :attempt_header,
-                                :credentials, :challenged)
+                                :credentials, :challenged, :retry_url)
 
       # The authenticator of a call whose challenge callback is set, and the state it
       # was sent in: the +configured+ authenticator of the call, which may be the
@@ -212,7 +215,11 @@ module Petstore::Client
         end
         # The number of the attempt under way. It starts again at 1 in the replay after a 401.
         attempt = 1
-        request_headers = authenticated_headers(attempt_headers(call, attempt), call, method)
+        # The credentials may have to wait for a token request or a discovery of
+        # another call, so this call can be cancelled while it waits.
+        request_headers = ::Petstore::Client::CancellationToken.guard(option_of(request_options, :cancellation_token)) do
+          authenticated_headers(attempt_headers(call, attempt), call, method)
+        end
         # The hook starts once per call, right after the trace context is in the
         # headers, and may edit them. Every retry and replay is a fresh request
         # whose headers are rebuilt, so what the hook changed is kept as a delta
@@ -252,6 +259,7 @@ module Petstore::Client
           call_options = transport_call_options(request_options)
           call_options = call_options.merge(max_retries: max_retries) unless max_retries.nil?
           call_options = remaining_deadline(call_options, started_at)
+          call_options = call_options.merge(retry_url: call.retry_url) if call.retry_url
           call_options = call_options.merge(idle_timeout: idle_timeout) if stream && !idle_timeout.nil?
           # The retry notification is optional: an observer without it is told nothing.
           call_options = call_options.merge(on_retry: observer.method(:retry)) if observer.respond_to?(:retry)
@@ -292,7 +300,9 @@ module Petstore::Client
             # and a failed re-authentication leaves the 401 as is.
             drop_refused_token(renewable_auth, sent_headers, hook_delta)
             renewed = begin
-              fresh_headers.call(true)
+              ::Petstore::Client::CancellationToken.guard(option_of(request_options, :cancellation_token)) do
+                fresh_headers.call(true)
+              end
             rescue ::Petstore::Client::Errors::OpenAPIException
               nil
             rescue StandardError
@@ -545,6 +555,7 @@ module Petstore::Client
       # @return [ApiResult] the status, headers and raw body of the response; its data is the
       #   decoded JSON when the response is JSON and not empty, else nil
       # @raise [ArgumentError] if the method or the path is not valid, before anything is sent
+      # @raise [Errors::SerializationException] if a query value is an object or a nested list, before anything is sent
       # @raise [Errors::ApiException] if the server answers with a non-2xx status
       def request(method, path, query = nil, headers = nil, body = nil, options = nil)
         verb = method.to_s.upcase
@@ -619,11 +630,11 @@ module Petstore::Client
         # before they are read.
         challenged = challenged_call(effective_auth)
         effective_auth = current_credentials(effective_auth) if challenged
-        effective_auth&.query_params&.each { |k, v| query_params[k] = v }
-
-        query_string = build_query_string(query_params)
-        url = "#{url}#{url.include?('?') ? '&' : '?'}#{query_string}" unless query_string.empty?
-        url = append_raw_query(with_default_query(url, raw_query), raw_query)
+        auth_query = effective_auth&.query_params || {}
+        target = url
+        url = url_with_query(target, query_params, auth_query, raw_query)
+        # A credential in the query is asked again for every retry, as one in a header is.
+        retry_url = -> { url_with_query(target, query_params, effective_auth.query_params, raw_query) } unless auth_query.empty?
 
         is_multipart = content_type == 'multipart/form-data'
         selected = @header_selector.select_headers(accepts, content_type || '', is_multipart)
@@ -641,7 +652,15 @@ module Petstore::Client
         merge_call_headers(headers, call_headers) if call_headers
         add_idempotency_key(headers, method, omitted)
         PreparedCall.new(url, headers, effective_auth, call_headers || {}, omitted, merged_body,
-                         attempt_header_for(headers, omitted), effective_auth, challenged)
+                         attempt_header_for(headers, omitted), effective_auth, challenged, retry_url)
+      end
+
+      # +url+ with the whole query of a call: its own parameters, those of the
+      # credential, which replace one of the same name, the defaults and the raw query.
+      def url_with_query(url, query_params, auth_query, raw_query)
+        query_string = build_query_string(query_params.merge(auth_query))
+        url = "#{url}#{url.include?('?') ? '&' : '?'}#{query_string}" unless query_string.empty?
+        append_raw_query(with_default_query(url, raw_query), raw_query)
       end
 
       # The headers every attempt is built from, with the number of this attempt
@@ -667,7 +686,7 @@ module Petstore::Client
       # the caller set a +Content-Encoding+.
       def encode_body(call, request_headers, body, content_type, raw_body)
         serialized_body = call.merged_body || serialize_body(body, content_type, raw_body: raw_body)
-        request_headers.delete('Content-Type') if serialized_body.nil?
+        request_headers.delete_if { |name, _| name.casecmp?('Content-Type') } if serialized_body.nil?
         client = @api_client
         return [serialized_body, nil] unless serialized_body.is_a?(String) && !serialized_body.empty? &&
                                              client.is_a?(::Petstore::Client::DefaultApiClient) &&
@@ -789,7 +808,8 @@ module Petstore::Client
       end
 
       # The query of a +request+ call as the Hash the pipeline encodes: a string,
-      # number or boolean value, or a list of those; a +nil+ value is left out.
+      # number or boolean value, or a list of those; a +nil+ value is left out and
+      # an object or a nested list is refused.
       def request_query(query)
         return {} if query.nil?
         raise ArgumentError, 'Invalid query: must be a Hash of String names to values' unless query.is_a?(Hash)
@@ -799,6 +819,7 @@ module Petstore::Client
         query.each do |name, value|
           next if value.nil?
 
+          ::Petstore::Client::ValueSerializer.refuse_query_object(name.to_s, value)
           items = value.is_a?(Array) ? value.compact : [value]
           valid = items.all? { |item| item.is_a?(String) || item.is_a?(Numeric) || item == true || item == false }
           raise ArgumentError, "Invalid query value for '#{name}': must be a string, number, boolean or a list of those" unless valid
@@ -1132,9 +1153,10 @@ module Petstore::Client
           StringIO.new(raw_bytes)
         elsif !resp_content_type || @header_selector.json_mime?(resp_content_type)
           ::Petstore::Client::ObjectSerializer.deserialize(response.body, decode_type)
-        elsif decode_type == 'ByteArray' && !text_response_content_type?(resp_content_type)
-          # The transport carries a binary body as base64 text; a byte result is the bytes.
-          response.body.unpack1('m0')
+        elsif decode_type == 'ByteArray'
+          # A text body is its own bytes, never a base64 decode; the transport
+          # carries a binary body as base64 text, and a byte result is its bytes.
+          text_response_content_type?(resp_content_type) ? response.body.b : response.body.unpack1('m0')
         elsif decode_type == 'String'
           # The transport base64-encodes a binary content type as its carrier;
           # a string result is the decoded body, never that carrier text.
@@ -1273,7 +1295,9 @@ module Petstore::Client
       def merge_call_headers(headers, extra)
         raise ArgumentError, 'Invalid headers: must be a Hash of String names to String values' unless extra.is_a?(Hash) && extra.all? { |name, value| name.is_a?(String) && value.is_a?(String) }
 
-        extra.each { |name, value| replace_header(headers, name, value) }
+        # Entries are taken in ascending order of their names, so two spellings of
+        # one name always send the same header whatever the order of the caller.
+        extra.sort_by { |name, _value| name }.each { |name, value| replace_header(headers, name, value) }
       end
 
       # Sets one header in place of those of the same name in any casing.
@@ -1282,9 +1306,9 @@ module Petstore::Client
         headers[name] = value
       end
 
-      # The path of +url+ without its scheme, host and query string.
+      # The path of +url+ without its scheme, host, query string and fragment.
       def request_path_of(url)
-        path = url.split('?', 2).first.to_s.sub(%r{\A[A-Za-z][A-Za-z0-9+.-]*://[^/]*}, '')
+        path = url.split(/[?#]/, 2).first.to_s.sub(%r{\A[A-Za-z][A-Za-z0-9+.-]*://[^/]*}, '')
         path.empty? ? '/' : path
       end
 
@@ -1353,8 +1377,11 @@ module Petstore::Client
           # ships a multipart/form-data body.
           body = binary_part_from_form_body(body) if body.is_a?(Hash)
           body.respond_to?(:read) ? body.read : body
-        elsif content_type == 'text/plain'
-          body.to_s
+        elsif text_type?(content_type) && !::Petstore::Client::ValueSerializer.nested?(body)
+          # The canonical text a parameter has: a time, a duration or a decimal
+          # has no usable #to_s, and a NaN or an infinity is refused. An object
+          # or a list has no text of its own and is written as JSON.
+          ::Petstore::Client::ObjectSerializer.stringify(body)
         elsif content_type == 'application/x-www-form-urlencoded'
           # Omit nil-valued fields entirely rather than emitting a valueless
           # `key=` pair, matching the query builder and the other SDKs. Each
@@ -1373,7 +1400,10 @@ module Petstore::Client
             items.compact.map do |item|
               # A model, map or nested array is written as compact JSON, the
               # default contentType of the specification for such a value.
-              text = if item.is_a?(Hash) || item.is_a?(Struct) || item.is_a?(Array) || item.respond_to?(:to_hash)
+              # Bytes (a binary string) are written as standard base64 text, as a binary body is.
+              text = if item.is_a?(String) && item.encoding == Encoding::BINARY
+                       [item].pack('m0')
+                     elsif item.is_a?(Hash) || item.is_a?(Struct) || item.is_a?(Array) || item.respond_to?(:to_hash)
                        ::Petstore::Client::ObjectSerializer.serialize(item)
                      else
                        ::Petstore::Client::ObjectSerializer.stringify(item)
@@ -1387,7 +1417,13 @@ module Petstore::Client
           # encode_www_form_component keeps '*' literal and escapes '~' to %7E;
           # the other SDKs (and the OAuth2 token body) keep '~' and escape '*'.
           pairs.map do |key, text, reserved|
-            encoded = reserved ? ::Petstore::Client::ValueSerializer.encode_query_allowing_reserved(text) : encode_form_component(text)
+            encoded = if reserved
+                        raise ::Petstore::Client::Errors::SerializationException, 'A form field holds text that is not valid UTF-8' unless text.valid_encoding?
+
+                        ::Petstore::Client::ValueSerializer.encode_query_allowing_reserved(text)
+                      else
+                        encode_form_component(text)
+                      end
             "#{encode_form_component(key)}=#{encoded}"
           end.join('&')
         else
@@ -1395,9 +1431,17 @@ module Petstore::Client
         end
       end
 
+      # Whether +content_type+ is a +text/*+ type, whatever its casing and parameters.
+      def text_type?(content_type)
+        content_type.to_s.lstrip.downcase.start_with?('text/')
+      end
+
       # Percent-encode one form-urlencoded key or value as URI.encode_www_form
       # does, keeping '~' literal and escaping '*'.
       def encode_form_component(text)
+        # Refuses text, such as the bytes of a lone surrogate, that has no UTF-8 form.
+        raise ::Petstore::Client::Errors::SerializationException, 'A form field holds text that is not valid UTF-8' unless text.valid_encoding?
+
         URI.encode_www_form_component(text).gsub('%7E', '~').gsub('*', '%2A')
       end
 

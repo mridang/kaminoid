@@ -55,3 +55,5 @@ public struct DossierHighlight: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.subject), forKey: .subject)
   }
 }
+
+extension DossierHighlight: JSONObjectModel {}

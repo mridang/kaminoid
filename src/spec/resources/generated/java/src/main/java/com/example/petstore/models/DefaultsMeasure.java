@@ -103,8 +103,7 @@ public class DefaultsMeasure {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "DefaultsMeasure holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "DefaultsMeasure holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

@@ -23,6 +23,7 @@ defmodule PetstoreClient.BodySource do
   after a 5xx, a 429 or a network error and for a 307 or 308 redirect. A single use body is never
   retried, so the original error is returned unchanged, and a 307 or 308 is refused with
   `Refusing to replay a streamed request body`; it is never buffered to make a replay possible.
+  A second read of a single use body raises a `RuntimeError`.
   The SDK never closes an IO device you pass to `once/2`; a file it opens itself is closed by the
   SDK. A 401 that refreshes the token follows the same rule.
 
@@ -188,7 +189,7 @@ defmodule PetstoreClient.BodySource do
 
   def validate!(other) do
     raise ArgumentError,
-          "A raw binary request body must be a #{inspect(__MODULE__)}; use BodySource.of/1 for bytes " <>
+          "A raw binary request body or a multipart file part must be a #{inspect(__MODULE__)}; use BodySource.of/1 for bytes " <>
             "(got: #{inspect(other, limit: 3, printable_limit: 16)})"
   end
 
@@ -277,16 +278,15 @@ defmodule PetstoreClient.BodySource do
     raise ArgumentError, "a streamed request body can be read in memory only when it is sent"
   end
 
-  # A single use body can be opened once: the second open raises instead of reading a source that
-  # is already read, which for an IO device would send an empty body.
+  # A single use body can be opened once, and every copy of it shares the flag: the second open
+  # raises instead of reading a source that is already read, which for an IO device would send an
+  # empty body.
   defp claim!(%__MODULE__{consumed: consumed}) do
-    case :atomics.compare_exchange(consumed, 1, 0, 1) do
-      :ok ->
-        :ok
-
-      _already ->
-        raise ArgumentError, "A single use request body was already sent and cannot be sent again"
+    if :atomics.exchange(consumed, 1, 1) == 1 do
+      raise RuntimeError, "A single use request body can be sent only once"
     end
+
+    :ok
   end
 
   defp device_stream(device) do

@@ -331,7 +331,7 @@ var authenticator = new OAuth2ClientCredentialsAuthenticator(
 
 ## Servers
 
-If the OpenAPI spec defines multiple servers, the generated `Servers` class exposes each as a `ServerConfiguration` constant (e.g., `Servers.SERVER_0`, `Servers.SERVER_1`, ...) plus a `Servers.ALL` list. A server the spec gives a name is also found by that name with `Servers.byName("name")`, which fails with `IllegalArgumentException` when no server has the name. Pass the desired server's URL to the client:
+If the OpenAPI spec defines multiple servers, the generated `Servers` class exposes each as a `ServerConfiguration` constant (e.g., `Servers.SERVER_0`, `Servers.SERVER_1`, `Servers.SERVER_2`, ...) plus a `Servers.ALL` list. A server the spec gives a name is also found by that name with `Servers.byName("name")`, which fails with `IllegalArgumentException` when no server has the name. Pass the desired server's URL to the client:
 
 ```java statements
 import com.example.petstore.Client;
@@ -477,6 +477,7 @@ Every error the SDK raises derives from `OpenAPIException` (unchecked). Catch it
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```java file
 import com.example.petstore.Client;
@@ -502,7 +503,7 @@ class ErrorHandling {
         } catch (ApiException e) {
             System.out.println("API error: " + e.getMessage());
         } catch (OpenAPIException e) {
-            System.out.println("SDK error (serialization or OAuth2): " + e.getMessage());
+            System.out.println("SDK error: " + e.getMessage());
         }
     }
 }

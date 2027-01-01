@@ -31,6 +31,8 @@ interface TasksApiInterface
     /**
      *
      * Tags: tasks
+     *
+     * GET /tasks/current
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetCurrentTaskOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -41,6 +43,8 @@ interface TasksApiInterface
     /**
      * The getCurrentTask operation, with its status code, headers and body.
      * Tags: tasks
+     *
+     * GET /tasks/current
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetCurrentTaskOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

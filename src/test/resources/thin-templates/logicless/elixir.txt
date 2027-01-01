@@ -241,6 +241,7 @@ loop exNullables
 loop exPlainTypes
 loop exPrefixes
 loop exReadOnlys
+loop exRequiredDefaultedFields
 loop exRequiredNullableFields
 loop exRequiredValueFields
 loop exSecretFields
@@ -279,6 +280,7 @@ loop vendorExtensions.ex.exOpExposedExtensions
 loop vendorExtensions.ex.exOpResponseSummaryDocs
 loop vendorExtensions.ex.externalDocs
 loop vendorExtensions.ex.fixedContentTypes
+loop vendorExtensions.ex.formattedBodies
 loop vendorExtensions.ex.guards
 loop vendorExtensions.ex.mediaRanges
 loop vendorExtensions.ex.modelBodies

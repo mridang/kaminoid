@@ -608,8 +608,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: clock001 */
-    fn the_observer_is_told_how_long_the_call_took_on_the_client_clock() {
+    fn a_call_hook_is_told_the_duration_measured_on_the_injected_clock() {
         let (clock, dyn_clock) = fake_clock();
         let seen = Arc::new(Mutex::new(None));
         let hook: Arc<dyn CallHook> = Arc::new(SlowStart {
@@ -626,6 +625,15 @@ mod tests {
 
         assert_eq!(Some(TimeDelta::milliseconds(250)), *seen.lock().unwrap());
 
+        /* A call that waits two seconds for a retry, as the client's retry path does, reports two seconds. */
+        let retried_seen = Arc::new(Mutex::new(None));
+        let retried_hook: Arc<dyn CallHook> = Arc::new(Timed(retried_seen.clone()));
+        let mut retried_scope = CallScope::new();
+        retried_scope.begin(Some(&retried_hook), &mut HashMap::new(), &dyn_clock, info);
+        clock.advance(Duration::from_secs(2));
+        retried_scope.finish(&result);
+        assert_eq!(Some(TimeDelta::seconds(2)), *retried_seen.lock().unwrap());
+
         let dropped_seen = Arc::new(Mutex::new(None));
         let dropped_hook: Arc<dyn CallHook> = Arc::new(Timed(dropped_seen.clone()));
         let mut dropped_scope = CallScope::new();
@@ -641,7 +649,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: hooks020 */
     fn chained_hooks_start_in_order_finish_their_observers_in_reverse_and_skip_a_no_op_hook() {
         let events = Arc::new(Mutex::new(Vec::new()));
         let chained = chain(vec![hook("a", &events), hook("b", &events)]);
@@ -679,7 +686,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: hooks025 */
     fn a_later_hook_that_refuses_the_call_finishes_the_observers_already_started_and_the_caller_gets_its_error(
     ) {
         let events = Arc::new(Mutex::new(Vec::new()));
@@ -720,7 +726,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: hooks024 */
     fn a_hook_sees_the_headers_as_edited_by_the_hooks_before_it() {
         struct Setter;
         impl CallHook for Setter {
@@ -753,8 +758,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust085 */
-    fn a_panic_in_one_observers_finish_does_not_stop_the_other_observers_from_finishing() {
+    fn a_failing_observer_does_not_stop_the_other_observers_from_finishing() {
         struct Panicking;
         impl CallObserver for Panicking {
             fn finish(self: Box<Self>, _outcome: &CallOutcome<'_>) {
@@ -780,5 +784,49 @@ mod tests {
         observer.finish(&outcome());
 
         assert_eq!(vec!["start a", "finish a"], *events.lock().unwrap());
+    }
+
+    #[test]
+    fn a_chain_of_call_hooks_is_itself_a_call_hook() {
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let chained: Arc<dyn CallHook> = chain(vec![chain(vec![hook("a", &events)])]);
+
+        chained
+            .start(&info(), &mut HashMap::new())
+            .expect("an observer")
+            .finish(&outcome());
+
+        assert_eq!(vec!["start a", "finish a"], *events.lock().unwrap());
+    }
+
+    /// Whether the compiler takes a `T` where the chain wants its list of hooks.
+    struct HookList<T>(std::marker::PhantomData<T>);
+
+    trait RefusedList {
+        const ACCEPTED: bool = false;
+    }
+
+    impl<T> RefusedList for HookList<T> {}
+
+    impl<T: Into<Vec<Arc<dyn CallHook>>>> HookList<T> {
+        const ACCEPTED: bool = true;
+    }
+
+    /// The chain takes a list only, so the compiler refuses an absent one.
+    #[test]
+    fn a_call_hook_chain_refuses_a_null_hook_list() {
+        let _: fn(Vec<Arc<dyn CallHook>>) -> Arc<dyn CallHook> = chain;
+        let accepted = [
+            HookList::<Vec<Arc<dyn CallHook>>>::ACCEPTED,
+            HookList::<Option<Vec<Arc<dyn CallHook>>>>::ACCEPTED,
+        ];
+        assert_eq!([true, false], accepted);
+    }
+
+    #[test]
+    fn a_chain_of_no_hooks_does_nothing() {
+        assert!(chain(Vec::new())
+            .start(&info(), &mut HashMap::new())
+            .is_none());
     }
 }

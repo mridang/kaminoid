@@ -41,6 +41,8 @@ module Petstore::Client
       # @return [Result]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::UnexpectedFailureException] on HTTP default with a UnexpectedFailure body
+      #
+      # <tt>GET /fallbacks/{fallbackId}</tt>
       def get_fallback(fallback_id, options = nil)
         result = get_fallback_with_http_info(fallback_id, options)
         # This operation declares a non-void return type. When the server
@@ -165,6 +167,8 @@ module Petstore::Client
       # @return [Result]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::MemberNotFoundException] on HTTP 404 with a MemberNotFound body
+      #
+      # <tt>GET /members/{memberId}</tt>
       def get_member(member_id, options = nil)
         result = get_member_with_http_info(member_id, options)
         # This operation declares a non-void return type. When the server
@@ -289,6 +293,8 @@ module Petstore::Client
       # @return [Result]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::ProjectNotFoundException] on HTTP 404 with a ProjectNotFound body
+      #
+      # <tt>GET /projects/{projectId}</tt>
       def get_project(project_id, options = nil)
         result = get_project_with_http_info(project_id, options)
         # This operation declares a non-void return type. When the server
@@ -413,6 +419,8 @@ module Petstore::Client
       # @return [Result]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::RejectedRequestException] on HTTP 4XX with a RejectedRequest body
+      #
+      # <tt>GET /ranges/{rangeId}</tt>
       def get_range(range_id, options = nil)
         result = get_range_with_http_info(range_id, options)
         # This operation declares a non-void return type. When the server
@@ -537,6 +545,8 @@ module Petstore::Client
       # @return [Result]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::UpstreamFailureException] on HTTP 5XX with a UpstreamFailure body
+      #
+      # <tt>GET /upstreams/{upstreamId}</tt>
       def get_upstream(upstream_id, options = nil)
         result = get_upstream_with_http_info(upstream_id, options)
         # This operation declares a non-void return type. When the server
@@ -662,6 +672,8 @@ module Petstore::Client
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::StateConflictException] on HTTP 409 with a StateConflict body
       # @raise [::Petstore::Client::Errors::StateConflictException] on HTTP 423 with a StateConflict body
+      #
+      # <tt>PUT /locks/{lockId}</tt>
       def take_lock(lock_id, options = nil)
         result = take_lock_with_http_info(lock_id, options)
         # This operation declares a non-void return type. When the server

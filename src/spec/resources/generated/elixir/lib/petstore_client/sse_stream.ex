@@ -256,10 +256,13 @@ defmodule PetstoreClient.SseStream do
   end
 
   defp pull(state, stream) do
+    # Only called once the queue is empty, so every event read so far is delivered and the
+    # id-only events after the last of them count now.
+    put(stream, {:last_id, EventStream.last_event_id(state.parser)})
+
     case read_chunk(state) do
       {:chunk, chunk, cont} ->
         {parser, events} = EventStream.parse(state.parser, chunk)
-        put(stream, {:last_id, EventStream.last_event_id(parser)})
         consecutive = if events == [], do: state.consecutive, else: 0
 
         next(
@@ -308,6 +311,9 @@ defmodule PetstoreClient.SseStream do
         {:halt, state}
 
       true ->
+        # The id of the stream is the id of the last event it delivered, not the id the parser
+        # has reached: one chunk can hold several events with different ids.
+        put(stream, {:last_id, event.id || ""})
         :atomics.add(stream.counters, 1, 1)
         {[to_event(event, config.decoder)], state}
     end

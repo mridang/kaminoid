@@ -88,6 +88,8 @@ export class DocumentsApi extends BaseApi implements DocumentsApiInterface {
 
   /**
    * Tags: documents
+   *
+   * `GET /search/documents`
    * @param options The query, header, form and cookie parameters.
    * @param options.contentTypes The content types to match. (optional)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -121,6 +123,8 @@ export class DocumentsApi extends BaseApi implements DocumentsApiInterface {
   /**
    * The searchDocuments operation, with its status code, headers and body.
    * Tags: documents
+   *
+   * `GET /search/documents`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */

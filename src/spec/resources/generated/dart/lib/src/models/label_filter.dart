@@ -77,12 +77,12 @@ class LabelFilter {
         'Cannot serialize LabelFilter: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is LabelMatch || v is LabelNot || false)) {
       throw SerializationException(
-        'Cannot serialize LabelFilter: ${v.runtimeType} is not a variant of LabelFilter',
+        'LabelFilter holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {

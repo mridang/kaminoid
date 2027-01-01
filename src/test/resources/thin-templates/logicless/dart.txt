@@ -5,6 +5,7 @@ template dart/abstract_api_client.mustache
 template dart/analysis_options.mustache
 template dart/api/api.mustache
 template dart/api/operation_doc_examples.mustache
+template dart/api/operation_doc_route.mustache
 template dart/api/operation_doc_throws.mustache
 template dart/api/operation_pages.mustache
 template dart/api/operation_pages_interface.mustache
@@ -58,7 +59,6 @@ template dart/client.mustache
 template dart/clock.mustache
 template dart/configuration.mustache
 template dart/constraint_validator.mustache
-template dart/dart_test.mustache
 template dart/default_api_client.mustache
 template dart/default_api_client_io.mustache
 template dart/default_api_client_web.mustache
@@ -192,7 +192,6 @@ loop dartApiKeyAuth
 loop dartApiKeyHeaderTests
 loop dartApis
 loop dartAuthFields
-loop dartAuthSchemeTests
 loop dartAuthorizationCode
 loop dartAuthors
 loop dartBasicAuth
@@ -510,3 +509,15 @@ loop security
 loop requirements
 loop scopes
 loop extensions
+loop dartModelChecks
+loop filledReads
+loop decimalValues
+loop requiredDefaults
+loop timeValues
+loop nullKeepers
+loop untypedValues
+loop view.objects
+loop view.oneOfs
+loop view.alternativeOfs
+loop view.valueOneOfs
+loop view.valueAnyOfs

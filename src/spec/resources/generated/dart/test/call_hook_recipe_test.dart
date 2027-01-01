@@ -143,7 +143,6 @@ void main() {
   group('OpenTelemetryCallHook recipe', () {
     test(
       'the span is named with the spec operation id and has kind client',
-      tags: ['telemetry001'],
       () async {
         final setup = _Setup();
 
@@ -156,8 +155,7 @@ void main() {
     );
 
     test(
-      'a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset',
-      tags: ['telemetry002'],
+      'a 2xx response sets method url server and status attributes with span status unset',
       () async {
         final setup = _Setup();
 
@@ -177,8 +175,7 @@ void main() {
     );
 
     test(
-      'a 4xx or 5xx response sets the error type to the status code and marks the span as an error',
-      tags: ['telemetry003'],
+      'a 4xx or 5xx status becomes the error type and marks the span failed',
       () async {
         final setup = _Setup(status: 404);
 
@@ -194,7 +191,6 @@ void main() {
 
     test(
       'the error type is timeout network error serialization error cancelled or OTHER as matched',
-      tags: ['telemetry004'],
       () {
         final setup = _Setup();
         final errors = <Object, String>{
@@ -218,29 +214,57 @@ void main() {
       },
     );
 
+    /* The opentelemetry package has no working metrics API, so the recipe hands the count and the
+       duration to functions, and the caller names the instruments. */
     test(
-      'a call with no response sets no status code on the span',
-      tags: ['telemetry005'],
-      () {
-        final setup = _Setup();
+      'metric instruments carry a name and a unit but no description',
+      () async {
+        final setup = _Setup(status: 503, maxRetries: 0);
 
-        setup.finishWith(
-          CallOutcome(
-            statusCode: 0,
-            headers: null,
-            error: const NetworkException(message: 'refused'),
-          ),
+        await expectLater(
+          setup.call(),
+          throwsA(isA<ServiceUnavailableException>()),
         );
 
-        final span = setup.exporter.spans.single;
-        expect(span.attributes.get('http.response.status_code'), isNull);
-        expect(span.status.code, equals(otel.StatusCode.error));
+        expect(setup.exporter.spans.single.status.description, isEmpty);
+        expect(setup.counts, hasLength(1));
+        expect(setup.durations, hasLength(1));
+        const attributes = {
+          'http.request.method',
+          'url.template',
+          'server.address',
+          'http.response.status_code',
+          'error.type',
+        };
+        expect(
+          setup.counts.single.map((a) => a.key).toSet(),
+          equals(attributes),
+        );
+        expect(
+          setup.durations.single.$2.map((a) => a.key).toSet(),
+          equals(attributes),
+        );
       },
     );
 
+    test('a call with no response sets no status code on the span', () {
+      final setup = _Setup();
+
+      setup.finishWith(
+        CallOutcome(
+          statusCode: 0,
+          headers: null,
+          error: const NetworkException(message: 'refused'),
+        ),
+      );
+
+      final span = setup.exporter.spans.single;
+      expect(span.attributes.get('http.response.status_code'), isNull);
+      expect(span.status.code, equals(otel.StatusCode.error));
+    });
+
     test(
       'the span is a child of the callers active span and the traceparent names it as parent',
-      tags: ['telemetry006'],
       () async {
         final setup = _Setup();
         final parent = setup.tracer.startSpan('caller');
@@ -276,7 +300,6 @@ void main() {
 
     test(
       'a call retried by the transport records one span and one count',
-      tags: ['telemetry007'],
       () async {
         final setup = _Setup(statuses: [503, 503, 200]);
 
@@ -290,7 +313,6 @@ void main() {
 
     test(
       'the request count is incremented once per call with the same attributes as the span',
-      tags: ['telemetry008'],
       () async {
         final setup = _Setup();
 
@@ -322,7 +344,6 @@ void main() {
 
     test(
       'the duration histogram records one value in seconds per call with the spans attributes',
-      tags: ['telemetry009'],
       () async {
         final setup = _Setup();
 
@@ -363,8 +384,21 @@ void main() {
     );
 
     test(
+      'the duration histogram records the outcome duration in seconds',
+      () async {
+        final setup = _Setup(
+          clock: FakeClock(),
+          answerAfter: const Duration(milliseconds: 1500),
+        );
+
+        await setup.call();
+
+        expect(setup.durations.single.$1, equals(1.5));
+      },
+    );
+
+    test(
       'the instrumentation scope is named after the published package and carries the SDK version',
-      tags: ['telemetry010'],
       () async {
         final setup = _Setup();
 
@@ -378,7 +412,6 @@ void main() {
 
     test(
       'a provider handed to the adapter is used instead of the global one',
-      tags: ['telemetry011'],
       () async {
         final setup = _Setup();
 
@@ -392,8 +425,7 @@ void main() {
     );
 
     test(
-      'a propagator handed to the adapter writes the trace headers instead of the global one',
-      tags: ['telemetry040'],
+      'a propagator handed to the adapter writes trace headers instead of the global one',
       () {
         final setup = _Setup();
         final hook = OpenTelemetryCallHook(
@@ -426,8 +458,39 @@ void main() {
     );
 
     test(
+      'the adapter writes trace headers through the globally installed propagator',
+      () {
+        /* The package takes one global propagator for the life of the test run, so only this test registers one. */
+        otel.registerGlobalTextMapPropagator(_MarkerPropagator());
+        final setup = _Setup();
+        final hook = OpenTelemetryCallHook(tracerProvider: setup.provider);
+        final headers = <String, String>{};
+
+        hook
+            .start(
+              CallInfo.of(
+                operationId: 'listItems',
+                method: 'GET',
+                urlTemplate: '/items/{id}',
+                target: 'https://api.example.com/items/7',
+                clock: const SystemClock(),
+              ),
+              headers,
+            )!
+            .finish(CallOutcome(statusCode: 200, headers: null, error: null));
+
+        expect(
+          headers,
+          equals({
+            'x-marker': setup.exporter.spans.single.spanContext.spanId
+                .toString(),
+          }),
+        );
+      },
+    );
+
+    test(
       'with no provider configured the adapter does nothing and the call is unchanged',
-      tags: ['telemetry012'],
       () async {
         final sent = <Map<String, String>>[];
         final api = _Api(
@@ -450,25 +513,20 @@ void main() {
       },
     );
 
-    test(
-      'the span ends exactly once, also when the call fails',
-      tags: ['telemetry013'],
-      () async {
-        final setup = _Setup(status: 500, maxRetries: 0);
+    test('the span ends exactly once, also when the call fails', () async {
+      final setup = _Setup(status: 500, maxRetries: 0);
 
-        await expectLater(
-          setup.call(),
-          throwsA(isA<InternalServerErrorException>()),
-        );
+      await expectLater(
+        setup.call(),
+        throwsA(isA<InternalServerErrorException>()),
+      );
 
-        expect(setup.exporter.spans, hasLength(1));
-        expect(setup.exporter.spans.single.endTime, isNotNull);
-      },
-    );
+      expect(setup.exporter.spans, hasLength(1));
+      expect(setup.exporter.spans.single.endTime, isNotNull);
+    });
 
     test(
       'no attribute carries a query string a header value or a credential',
-      tags: ['telemetry014'],
       () async {
         final setup = _Setup();
 

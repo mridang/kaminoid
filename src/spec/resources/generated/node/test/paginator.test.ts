@@ -27,6 +27,7 @@ import { Pet, PetCatalogPage } from "../src/models/index.js";
 import { Paginator } from "../src/paginator.js";
 import type { Page } from "../src/paginator.js";
 import { ResponseHeaders } from "../src/response-headers.js";
+import { nextLink, parseLinkHeader } from "../src/link-header.js";
 import { TransportOptions } from "../src/transport-options.js";
 
 class TestAuthenticator implements Authenticator {
@@ -280,7 +281,6 @@ describe("Paginator", () => {
     return server;
   };
 
-  // bhv: pagination001
   test("a paged operation reads no page until the first item or page is requested", async () => {
     const server = await catalogServer(2, 2);
 
@@ -296,7 +296,6 @@ describe("Paginator", () => {
     await pages.return(undefined);
   });
 
-  // bhv: pagination002
   test("a token cursor operation yields every item of every page in order sending each next cursor", async () => {
     const server = await catalogServer(3, 2);
 
@@ -312,7 +311,6 @@ describe("Paginator", () => {
     expect(paramsSeen(server, "cursor")).toEqual([undefined, "c1", "c2"]);
   });
 
-  // bhv: pagination003
   test("the next request is sent only when the consumer asks for more items", async () => {
     const server = await catalogServer(3, 2);
 
@@ -325,7 +323,6 @@ describe("Paginator", () => {
     await items.return(undefined);
   });
 
-  // bhv: pagination004
   test("an offset and limit operation advances the offset by the items received and ends on an empty page", async () => {
     const server = await offsetServer();
 
@@ -340,7 +337,6 @@ describe("Paginator", () => {
     expect(paramsSeen(server, "offset")).toEqual([undefined, "2", "4", "5"]);
   });
 
-  // bhv: pagination005
   test("a page number operation starts at the supplied page and increments it", async () => {
     const server = await pageNumberServer();
 
@@ -355,7 +351,6 @@ describe("Paginator", () => {
     expect(paramsSeen(server, "page")).toEqual([undefined, "2", "3", "4"]);
   });
 
-  // bhv: pagination006
   test("an id cursor operation ends when has more is false", async () => {
     const server = await afterServer();
 
@@ -375,7 +370,6 @@ describe("Paginator", () => {
     expect(server.seen).toHaveLength(3);
   });
 
-  // bhv: pagination007
   test("a Link header operation follows rel next and ends when it is absent", async () => {
     const server = await sameOriginFeed(3);
 
@@ -389,7 +383,6 @@ describe("Paginator", () => {
     expect(server.seen[2]!.path).toBe("/pet/feed");
   });
 
-  // bhv: pagination008
   test("a Link next URL on another origin is refused and no credentials are sent to it", async () => {
     const elsewhere = await start(() => replyOk(`[${petJson("stolen")}]`));
     const origin = await start(() =>
@@ -416,7 +409,6 @@ describe("Paginator", () => {
     expect(origin.seen).toHaveLength(1);
   });
 
-  // bhv: pagination009
   test("an empty page with a next cursor continues and an absent null or empty cursor ends iteration", async () => {
     for (const end of ["", ',"next_cursor":null', ',"next_cursor":""']) {
       const server = await start((request) =>
@@ -434,7 +426,6 @@ describe("Paginator", () => {
     }
   });
 
-  // bhv: pagination010
   test("pages yield one page per response with its items status headers body and next cursor", async () => {
     const server = await start((request) => {
       const page = pageOf(request);
@@ -460,7 +451,6 @@ describe("Paginator", () => {
     expect(Object.keys(pages[0]!)).toEqual(["items", "nextCursor", "result"]);
   });
 
-  // bhv: pagination011
   test("the cursor passed to the paged method is the starting position and the first request sends it", async () => {
     const server = await catalogServer(3, 1);
 
@@ -471,7 +461,6 @@ describe("Paginator", () => {
     expect(server.seen[0]!.query["cursor"]).toBe("c1");
   });
 
-  // bhv: pagination012
   test("resuming with the next cursor of a page continues with the following page", async () => {
     const server = await catalogServer(3, 1);
     const api = petApi(server);
@@ -488,7 +477,6 @@ describe("Paginator", () => {
     ).toEqual(["p1-0", "p2-0"]);
   });
 
-  // bhv: pagination013
   test("every other parameter including the page size is repeated unchanged on each page request", async () => {
     const server = await catalogServer(3, 1);
 
@@ -507,7 +495,6 @@ describe("Paginator", () => {
     expect(paramsSeen(server, "cursor")).toEqual([undefined, "c1", "c2"]);
   });
 
-  // bhv: pagination014
   test("a repeated cursor or an offset that does not advance raises a pagination error not a loop", async () => {
     const server = await start((_request, number) =>
       replyOk(`{"items":[${petJson(`p${number}`)}],"next_cursor":"c1"}`),
@@ -524,7 +511,6 @@ describe("Paginator", () => {
     expect((await items.next()).done).toBe(true);
   });
 
-  // bhv: pagination015
   test("an error on a later page is raised after the earlier items are delivered and ends iteration", async () => {
     const server = await start((request) =>
       request.query["cursor"] === undefined
@@ -543,8 +529,7 @@ describe("Paginator", () => {
     expect(server.seen).toHaveLength(2);
   });
 
-  // bhv: pagination016
-  test("a 503 on the second page is retried under the retry rules and iteration continues", async () => {
+  test("a 503 on the second page is retried and iteration continues", async () => {
     const server = await start((request, number) =>
       number === 2
         ? replyStatus(503)
@@ -559,7 +544,6 @@ describe("Paginator", () => {
     expect(paramsSeen(server, "cursor")).toEqual([undefined, "c1", "c1"]);
   });
 
-  // bhv: pagination017
   test("the per call timeout headers and retry count apply to each page request", async () => {
     const flaky = await start((request, number) =>
       number % 2 === 1
@@ -591,7 +575,6 @@ describe("Paginator", () => {
     await expect(items.next()).rejects.toBeInstanceOf(NetworkTimeoutException);
   });
 
-  // bhv: pagination018
   test("stopping early sends no further request and leaves nothing to close", async () => {
     const server = await catalogServer(3, 2);
 
@@ -616,7 +599,6 @@ describe("Paginator", () => {
     ).toBe("undefined");
   });
 
-  // bhv: pagination019
   test("cancelling mid iteration aborts the in flight page request and is not a timeout", async () => {
     const server = await start((request) =>
       request.query["cursor"] === undefined
@@ -648,7 +630,6 @@ describe("Paginator", () => {
     expect((failure as Error).name).toBe("AbortError");
   });
 
-  // bhv: pagination020
   test("iterating a second time starts again from the starting position", async () => {
     const server = await catalogServer(2, 2);
     const paginator = petApi(server).listPetCatalogPages();
@@ -666,7 +647,6 @@ describe("Paginator", () => {
     ]);
   });
 
-  // bhv: pagination021
   test("a page that does not decode fails with a serialization error after the earlier items", async () => {
     const server = await start((_request, number) =>
       number === 1
@@ -682,7 +662,6 @@ describe("Paginator", () => {
     expect((await items.next()).done).toBe(true);
   });
 
-  // bhv: pagination022
   test("a refreshed credential is used for the next page", async () => {
     const server = await catalogServer(3, 1);
     let issued = 0;
@@ -697,7 +676,6 @@ describe("Paginator", () => {
     ).toEqual(["Bearer token-1", "Bearer token-2", "Bearer token-3"]);
   });
 
-  // bhv: pagination023
   test("an error from a Link driven page request carries the path without the query", async () => {
     const server = await start((request) =>
       request.query["page"] !== undefined
@@ -722,8 +700,7 @@ describe("Paginator", () => {
       .filter((name) => name.endsWith("Pages"))
       .sort();
 
-  // bhv: pagination024
-  test("an operation with ambiguous cursors several arrays or a non GET method gets no paged method", async () => {
+  test("an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method", async () => {
     const api = petApi(await catalogServer(1, 1));
 
     expect(pagedMethods(api)).toEqual([
@@ -740,7 +717,6 @@ describe("Paginator", () => {
     expect(typeof api.listPetMatches).toBe("function");
   });
 
-  // bhv: pagination025
   test("a paged method has the same parameters in the same order as the base method", async () => {
     const server = await catalogServer(1, 1);
     const api = petApi(server);
@@ -756,7 +732,6 @@ describe("Paginator", () => {
     expect(await api.listPetCatalog()).toBeInstanceOf(PetCatalogPage);
   });
 
-  // bhv: pagination026
   test("the generator option overrides inference and can switch an operation or the feature off", async () => {
     const api = petApi(await catalogServer(1, 1));
     const names = Object.getOwnPropertyNames(Object.getPrototypeOf(api));
@@ -766,7 +741,6 @@ describe("Paginator", () => {
     expect(names).toContain("listPetArchive");
   });
 
-  // bhv: pagination027
   test("headers and options given to the paged method are sent on every page request", async () => {
     const server = await sameOriginFeed(3);
 
@@ -784,7 +758,6 @@ describe("Paginator", () => {
     expect(server.seen[0]!.query["limit"]).toBe("1");
   });
 
-  // bhv: pagination028
   test("the next pages cursor comes from the accepted response never from a retried attempt", async () => {
     const server = await start((request, number) =>
       number === 1
@@ -807,7 +780,6 @@ describe("Paginator", () => {
     expect(paramsSeen(server, "cursor")).toEqual([undefined, undefined, "c1"]);
   });
 
-  // bhv: pagination033
   test("a Link header on several lines is read whole and a rel next on the second line is followed", async () => {
     const asked: Array<string | undefined> = [];
     const pages = Paginator.ofLink<string, string[]>(
@@ -836,7 +808,6 @@ describe("Paginator", () => {
     expect(asked).toEqual([undefined, "http://localhost/items?page=2"]);
   });
 
-  // bhv: pagination034
   test("an empty or blank next URL in the body ends the list after one request", async () => {
     for (const next of ["", "  "]) {
       let requests = 0;
@@ -864,7 +835,6 @@ describe("Paginator", () => {
     }
   });
 
-  // bhv: pagination035
   test("white space around a next link is trimmed, line breaks included", async () => {
     const asked: Array<string | undefined> = [];
     const pages = Paginator.ofNextUrl<string, string[]>(
@@ -891,8 +861,7 @@ describe("Paginator", () => {
     expect(asked).toEqual([undefined, "http://localhost/items?page=2"]);
   });
 
-  // bhv: pagination036
-  test("the first rel parameter of a link names its relations even when it is empty", async () => {
+  test("the first rel parameter of a link counts even when it is empty", async () => {
     for (const [parameters, sent] of [
       ['rel=""; rel="next"', 1],
       ['rel="next"; rel=""', 2],
@@ -907,7 +876,6 @@ describe("Paginator", () => {
     }
   });
 
-  // bhv: pagination029
   test("a next URL in the body is followed and a next URL on another origin is refused", async () => {
     const server = await nextUrlServer(3);
 
@@ -943,7 +911,6 @@ describe("Paginator", () => {
     expect(elsewhere.seen).toHaveLength(0);
   });
 
-  // bhv: pagination030
   test("a vendor extension on an operation is read as a hint and the override option wins over it", async () => {
     const api = petApi(await catalogServer(1, 1));
 
@@ -952,7 +919,6 @@ describe("Paginator", () => {
     );
   });
 
-  // bhv: pagination031
   test("a repeated cursor failure is a pagination error and is not a network error or an API error", async () => {
     expect(Object.getPrototypeOf(PaginationException.prototype)).toBe(
       OpenAPIException.prototype,
@@ -971,7 +937,6 @@ describe("Paginator", () => {
     expect(failure).not.toBeInstanceOf(NetworkException);
   });
 
-  // bhv: pagination032
   test("an operation that is streamed is never also given a paged method", async () => {
     const store = new StoreApi(
       undefined,
@@ -986,8 +951,7 @@ describe("Paginator", () => {
     expect(typeof store.exportOrdersStream).toBe("function");
   });
 
-  // bhv: pagination960
-  test("a requestUrl is the first page only and the next pages are found as the document says", async () => {
+  test("a request url on a pages method is the first page only, and the next pages are requested as the document says", async () => {
     const server = await catalogServer(3, 1);
     const catalog = petApi(server).listPetCatalogPages(undefined, {
       requestUrl: `${server.url}/saved/list?cursor=c1`,
@@ -1010,5 +974,41 @@ describe("Paginator", () => {
       "/saved/feed",
       "/pet/next",
     ]);
+  });
+
+  test("the text form of a page shows its item count and status and never its items or body", async () => {
+    const server = await catalogServer(1, 3);
+    const pages: Array<Page<Pet, string>> = [];
+    for await (const page of petApi(server).listPetCatalogPages().pages()) {
+      pages.push(page);
+    }
+    const text = String(pages[0]);
+    expect(text).toContain("items=3");
+    expect(text).toContain("statusCode=200");
+    expect(text).not.toContain("p0-0");
+    expect(text).not.toContain("photoUrls");
+    expect(util.inspect(pages[0])).not.toContain("p0-1");
+  });
+
+  test("the first rel parameter of a link decides its relation types even when it is empty", () => {
+    expect(
+      nextLink('<https://api.example.com/items?page=2>; rel=""; rel="next"'),
+    ).toBeNull();
+    expect(
+      nextLink(
+        '<https://api.example.com/items?page=2>; rel="prev"; rel="next"',
+      ),
+    ).toBeNull();
+    expect(
+      nextLink('<https://api.example.com/items?page=2>; rel="prev\tnext"'),
+    ).toBe("https://api.example.com/items?page=2");
+  });
+
+  test("the relations of a link are split on any white space", () => {
+    const [link] = parseLinkHeader(
+      '<https://api.example.com/pets?page=2>; rel="next\tlast   prev"',
+    );
+    expect(link!.target).toBe("https://api.example.com/pets?page=2");
+    expect(link!.relations).toEqual(["next", "last", "prev"]);
   });
 });

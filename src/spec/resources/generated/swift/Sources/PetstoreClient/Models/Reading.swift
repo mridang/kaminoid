@@ -78,3 +78,5 @@ public struct Reading: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.nothing), forKey: .nothing)
   }
 }
+
+extension Reading: JSONObjectModel {}

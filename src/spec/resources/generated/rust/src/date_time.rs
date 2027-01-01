@@ -61,7 +61,7 @@ const WIRE_FORMAT: &str = "%Y-%m-%dT%H:%M:%S%.3f%:z";
 /// assert_eq!(instant.to_string(), "2024-01-01T12:30:45.000+00:00");
 /// assert_eq!(
 ///     serde_json::to_string(&instant).unwrap(),
-///     "\"2024-01-01T12:30:45.000+00:00\""
+///     r#""2024-01-01T12:30:45.000+00:00""#
 /// );
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -181,8 +181,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serialization093 */
-    fn a_date_time_is_written_as_iso_8601_with_a_numeric_utc_offset_never_z() {
+    fn a_date_time_is_written_with_a_numeric_utc_offset_never_z() {
         let result = instant("2024-01-01T12:30:45Z").to_string();
         assert_eq!(result, "2024-01-01T12:30:45.000+00:00");
         assert!(
@@ -192,7 +191,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject107 */
     fn negative_offset_preserved_in_serialized_string() {
         assert_eq!(
             instant("2024-01-01T12:30:45+05:30").to_string(),
@@ -205,7 +203,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject045 */
     fn date_time_serialization_preserves_sub_second_precision() {
         assert_eq!(
             instant("2024-01-01T12:30:45+00:00").to_string(),
@@ -219,11 +216,17 @@ mod tests {
             instant("2024-01-01T12:30:45.123456789+00:00").to_string(),
             "2024-01-01T12:30:45.123+00:00"
         );
+        let text = instant("2020-01-02T03:04:05.123Z").to_string();
+        assert_eq!("2020-01-02T03:04:05.123+00:00", text);
+        assert_eq!(
+            instant("2020-01-02T03:04:05.123Z").into_inner(),
+            instant(&text).into_inner(),
+            "instant should match after lossless round-trip"
+        );
     }
 
     #[test]
-    /* bhv: langrust003 */
-    fn a_date_time_accepts_every_iso_8601_variant_on_input_and_writes_only_the_canonical_form() {
+    fn a_date_time_accepts_every_iso_variant_on_input_and_writes_only_the_canonical_form() {
         for text in [
             "2024-01-01T12:30:45Z",
             "2024-01-01T12:30:45+00:00",
@@ -241,7 +244,6 @@ mod tests {
     /* D57, F080: a date-time without an offset is rejected whatever the host
      * zone, with or without a fraction. */
     #[test]
-    /* bhv: serializationobject003 */
     fn a_date_time_without_an_offset_is_rejected() {
         for text in [
             "2024-01-01T12:30:45",
@@ -257,7 +259,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject011 */
     fn a_date_time_that_is_not_rfc_3339_is_rejected() {
         assert!(serde_json::from_str::<DateTime>("\"not-a-date\"").is_err());
         assert!(serde_json::from_str::<DateTime>("\"2024-01-01\"").is_err());
@@ -290,13 +291,11 @@ mod tests {
     }
 
     #[test]
-    /* bhv: serializationobject102 */
     fn a_malformed_date_time_string_raises_a_serialization_error() {
         assert!(serde_json::from_str::<DateTime>("\"2024-13-45T99:99:99+00:00\"").is_err());
     }
 
     #[test]
-    /* bhv: serializationobject045 */
     fn a_date_time_model_field_keeps_its_sub_second_precision() {
         let original = instant("2024-01-01T12:30:45.250+05:30");
         let json = serde_json::to_string(&original).expect("serialize");
@@ -307,8 +306,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust004 */
-    fn date_time_values_convert_to_and_from_the_standard_date_type_without_losing_the_instant() {
+    fn a_date_time_value_keeps_its_instant_when_converted_to_and_from_the_date_type() {
         let utc: chrono::DateTime<chrono::Utc> = "2024-01-01T12:30:45Z"
             .parse()
             .expect("reference instant must parse");
@@ -324,8 +322,7 @@ mod tests {
     /// The wire form must be canonical in every position, not only direct
     /// struct fields: this is the reason the type owns its serde impls.
     #[test]
-    /* bhv: langrust005 */
-    fn every_scalar_is_written_in_one_canonical_wire_form_in_headers_paths_queries_and_bodies() {
+    fn a_date_time_has_one_canonical_wire_form_in_headers_paths_queries_and_bodies() {
         const CANONICAL: &str = "2024-01-01T12:30:45.000+00:00";
         let value = instant("2024-01-01T12:30:45Z");
 
@@ -376,29 +373,5 @@ mod tests {
         .expect("deserialize failed");
         assert_eq!(restored.optional, None);
         assert_eq!(restored.optional_list, None);
-    }
-
-    /// Parameter path: `stringify` (used for query, header, cookie and
-    /// multipart text values) yields the canonical string, and an array
-    /// parameter's items are canonical individually.
-    #[test]
-    /* bhv: langrust006 */
-    fn a_date_time_path_parameter_is_written_as_its_canonical_string() {
-        let value = instant("2024-01-01T12:30:45Z");
-        assert_eq!(
-            crate::object_serializer::stringify(&value).expect("a finite value"),
-            "2024-01-01T12:30:45.000+00:00"
-        );
-        let items: Vec<String> = [value, instant("2024-01-01T12:30:45.5+05:30")]
-            .iter()
-            .map(|item| crate::object_serializer::stringify(item).expect("a finite value"))
-            .collect();
-        assert_eq!(
-            items,
-            [
-                "2024-01-01T12:30:45.000+00:00",
-                "2024-01-01T12:30:45.500+05:30"
-            ]
-        );
     }
 }

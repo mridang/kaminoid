@@ -108,6 +108,13 @@ final class OAuth2TokenManager
      */
     private int $generation = 0;
 
+    /**
+     * @var int Counts the sessions {@see exchange()} gave. The answer of a token request that another
+     *     fiber sent before the exchange ended is not kept, so it cannot replace the new session, and a
+     *     revocation sent before it does not drop the new session.
+     */
+    private int $exchanges = 0;
+
     /** @var bool Whether the manager has been stopped. */
     private bool $stopped = false;
 
@@ -273,12 +280,13 @@ final class OAuth2TokenManager
     private function revoke(string $revocationUrl, #[\SensitiveParameter] array $params, #[\SensitiveParameter] array $extraHeaders): void
     {
         $generation = $this->generation;
+        $exchanges = $this->exchanges;
         $token = $this->refreshToken ?? $this->accessToken;
         if ($token !== null) {
             $hint = $this->refreshToken !== null ? 'refresh_token' : 'access_token';
             $this->postForm($revocationUrl, $params + ['token' => $token, 'token_type_hint' => $hint], $extraHeaders);
         }
-        if ($generation === $this->generation) {
+        if ($generation === $this->generation && $exchanges === $this->exchanges) {
             $this->accessToken = null;
             $this->refreshToken = null;
             $this->tokenExpiry = null;
@@ -366,8 +374,9 @@ final class OAuth2TokenManager
             return $this->accessToken;
         }
         $generation = $this->generation;
+        $exchanges = $this->exchanges;
         $session = $this->requestToken($tokenUrl, $params, $extraHeaders, $refreshUrl);
-        if ($generation === $this->generation) {
+        if ($generation === $this->generation && $exchanges === $this->exchanges) {
             $this->keep($session, $this->refreshToken);
             $this->notifyListener();
         }
@@ -457,6 +466,7 @@ final class OAuth2TokenManager
         if ($generation === $this->generation) {
             $this->keep($session, null);
             $this->exchanged = true;
+            $this->exchanges++;
             $this->notifyListener();
         }
 

@@ -164,7 +164,7 @@ class ConfigurationBuilder {
   /// also calls [baseUrl] after this method, the explicit base URL wins.
   /// Variables not present in [variables] use their default values.
   ConfigurationBuilder server(ServerConfiguration server, [Map<String, String>? variables]) {
-    _baseUrl = server.url(variables);
+    _baseUrl = server.url(variables ?? const {});
     return this;
   }
 

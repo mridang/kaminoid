@@ -8,7 +8,7 @@ namespace PetstoreClient.Api.Options;
 /// </summary>
 public sealed class SearchPetsByOwnerOptions
 {
-    /// <summary>The owner of the pets to search for; a manager is written `\"the boss\"` in the records.</summary>
+    /// <summary>The owner of the pets to search for; a manager is written `"the boss"` in the records.</summary>
     /// <example>Example: Ada</example>
     public required string Owner { get; init; }
 

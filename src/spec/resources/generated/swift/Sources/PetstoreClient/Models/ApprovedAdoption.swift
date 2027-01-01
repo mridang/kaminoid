@@ -74,3 +74,5 @@ public struct ApprovedAdoption: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.approvedAt), forKey: .approvedAt)
   }
 }
+
+extension ApprovedAdoption: JSONObjectModel {}

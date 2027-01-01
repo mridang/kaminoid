@@ -79,7 +79,7 @@ func (o Parcel) MarshalJSON() ([]byte, error) {
 	case Letter, Packet:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of Parcel", o.value)
+	return nil, fmt.Errorf("Parcel holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

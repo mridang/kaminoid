@@ -69,3 +69,5 @@ public struct DossierOrigin: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.system), forKey: .system)
   }
 }
+
+extension DossierOrigin: JSONObjectModel {}

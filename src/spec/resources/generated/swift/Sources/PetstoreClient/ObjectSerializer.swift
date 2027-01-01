@@ -9,6 +9,10 @@
 
 import Foundation
 
+/// A generated model that is written as a JSON object: an object model, or a union read by its discriminator. A
+/// document of another JSON type is refused for it before the decoder runs.
+internal protocol JSONObjectModel {}
+
 /// Handles JSON serialization and deserialization for API requests and responses.
 ///
 /// All serde operations in the generated client route through this class.
@@ -191,7 +195,24 @@ internal enum ObjectSerializer {
         var text = String.UnicodeScalarView()
         while j < scalars.count, scalars[j] != "\"" {
           if scalars[j] == "\\", j + 1 < scalars.count {
-            text.append(scalars[j + 1])
+            /* A JSON escape is decoded, so the key equals the one the decoder reads. */
+            let escaped = scalars[j + 1]
+            switch escaped {
+            case "n": text.append("\n")
+            case "r": text.append("\r")
+            case "t": text.append("\t")
+            case "b": text.append("\u{8}")
+            case "f": text.append("\u{c}")
+            case "u" where j + 5 < scalars.count:
+              let hex = String(String.UnicodeScalarView(scalars[(j + 2)...(j + 5)]))
+              if let code = UInt32(hex, radix: 16), let scalar = Unicode.Scalar(code) {
+                text.append(scalar)
+                j += 4
+              } else {
+                text.append(escaped)
+              }
+            default: text.append(escaped)
+            }
             j += 2
           } else {
             text.append(scalars[j])
@@ -237,7 +258,11 @@ internal enum ObjectSerializer {
   private static func encodeOrdered<T: Encodable>(_ object: T) throws -> Data {
     let mark = newOrderMark()
     let numberMark = newOrderMark()
-    let data = try $decimalMark.withValue(numberMark) { try makeEncoder(mark: mark).encode(object) }
+    let data = try $decimalMark.withValue(numberMark) {
+      let encoder = makeEncoder(mark: mark)
+      return WireFormValue<T>.isNeeded
+        ? try encoder.encode(WireFormValue(object)) : try encoder.encode(object)
+    }
     return removeDecimalMarks(removeOrderMarks(data, mark: mark), mark: numberMark)
   }
 
@@ -298,6 +323,20 @@ internal enum ObjectSerializer {
     _ data: Data, as type: T.Type, at codingPath: [any CodingKey]
   ) throws -> T {
     return try placing(under: codingPath) { try decodeFromData(data, as: type) }
+  }
+
+  /// Writes the variant a union holds in its wire form, the counterpart of ``decodeVariant(_:as:at:)``.
+  /// The `Codable` form of a duration or a date is not the one of the wire, and neither is a byte value
+  /// that is not written through a container, which applies the base64 strategy of the encoder.
+  static func encodeVariant(_ value: any Encodable, to encoder: Encoder) throws {
+    if let form = type(of: value) as? any WireFormed.Type, form.hasWireForm {
+      return try form.encodeWireForm(value, to: encoder)
+    }
+    if let bytes = value as? Data {
+      var container = encoder.singleValueContainer()
+      return try container.encode(bytes)
+    }
+    try value.encode(to: encoder)
   }
 
   /// Reads the discriminator of the union at `codingPath`. One that is missing
@@ -376,7 +415,9 @@ internal enum ObjectSerializer {
       /* JSONSerialization traps, rather than throws, on a value it cannot write
          (a URL, a bare scalar), which would end the process. */
       guard JSONSerialization.isValidJSONObject(marked) else {
-        throw SerializationException(message: "Failed to serialize object to JSON")
+        throw SerializationException(
+          message: "Failed to serialize object to JSON",
+          cause: SerializationException(message: "a value in it has no JSON form"))
       }
       let data = removeDecimalMarks(
         try JSONSerialization.data(
@@ -402,6 +443,9 @@ internal enum ObjectSerializer {
   /// written as a bare JSON number with every digit it holds.
   private static func markingDecimals(_ value: Any, mark numberMark: String) -> Any {
     switch value {
+    case let decimal as ExactDecimal where decimal.decimalValue.isNaN:
+      /* No JSON form: the caller's check of the marked value refuses it. */
+      return Double.nan
     case let decimal as ExactDecimal:
       return numberMark + decimal.description
     case let dictionary as [String: Any]:
@@ -493,6 +537,13 @@ internal enum ObjectSerializer {
     let bytes = [UInt8](stripped)
     var parser = JsonShapeParser(bytes: bytes)
     let shape = parser.parseDocument()
+    if type is any JSONObjectModel.Type, let shape, isWellFormed(shape, bytes: bytes),
+      let found = jsonTypeName(of: shape, bytes: bytes)
+    {
+      throw SerializationException(
+        message: "Failed to deserialize JSON",
+        cause: SerializationException(message: "Expected a JSON object for \(type), got \(found)"))
+    }
     let longKeys: Set<String> = shape.map { longNumberKeys(in: $0, bytes: bytes) } ?? []
     let source = shape.map { NumberSource(shape: $0, bytes: bytes) }
     var payload = stripped
@@ -555,6 +606,20 @@ internal enum ObjectSerializer {
       }
     }
     return " (at \(text))"
+  }
+
+  /// The JSON type of a document that is not an object, or nil for an object. A null has been answered before.
+  private static func jsonTypeName(of shape: JsonShape, bytes: [UInt8]) -> String? {
+    switch shape {
+    case .object:
+      return nil
+    case .array:
+      return "array"
+    case .number:
+      return "number"
+    case .scalar(let range):
+      return bytes[range.lowerBound] == 0x22 ? "string" : "boolean"
+    }
   }
 
   /// Whether every literal of a parsed document is JSON, which the shape parser does not check.
@@ -915,6 +980,12 @@ internal enum ObjectSerializer {
           message: "Non-finite double value '\(double)' is not permitted by RFC 8259")
       }
       return "\(double)"
+    case let decimal as ExactDecimal where decimal.decimalValue.isNaN:
+      throw SerializationException(
+        message: "Non-finite decimal value 'NaN' is not permitted by RFC 8259")
+    case let decimal as Decimal where decimal.isNaN:
+      throw SerializationException(
+        message: "Non-finite decimal value 'NaN' is not permitted by RFC 8259")
     case let rawString as any RawRepresentable where rawString.rawValue is String:
       /* Named ($ref) enums are `enum X: String`; emit the declared wire
        * value (`rawValue`) rather than the Swift case name. Without this
@@ -948,12 +1019,12 @@ internal enum ObjectSerializer {
     case let duration as Duration:
       /* `format: duration` parameters are the protobuf-JSON form; without
        * this branch `Duration.description` would yield `3600.0 seconds`. */
-      return (try? formatProtobufDuration(duration)) ?? "\(duration)"
+      return try formatProtobufDuration(duration)
     case let components as DateComponents:
       /* `format: date` and `format: time` values are DateComponents (D215):
        * a calendar date is written as yyyy-MM-dd and a time of day as
        * HH:mm:ss, with .SSS only for a non-zero millisecond part. */
-      return (try? formatCivil(components)) ?? ""
+      return try formatCivil(components)
     case let desc as CustomStringConvertible:
       return desc.description
     default:
@@ -1352,6 +1423,9 @@ extension ObjectSerializer {
   /// does not fit its type as a failure of the whole document, so a failure
   /// with no path is read again, value by value, to find the place it has.
   fileprivate static func decodePlaced<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+    if WireFormValue<T>.isNeeded {
+      return try decodePlaced(WireFormValue<T>.self, from: data).value
+    }
     do {
       return try decoder.decode(type, from: data)
     } catch let error as DecodingError where codingPath(of: error)?.isEmpty == true {
@@ -1363,6 +1437,151 @@ extension ObjectSerializer {
       }
       throw moving(error, to: place)
     }
+  }
+}
+
+/// A type whose own `Codable` form is not the form of the wire: a duration, a
+/// calendar date or time of day and a UUID, and a list, a set or a map of one.
+/// A model converts such a property itself; a value of one of these types that is
+/// a whole body is written and read through this protocol.
+internal protocol WireFormed {
+  /// Whether the wire form differs, which a container answers for its items.
+  static var hasWireForm: Bool { get }
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws
+  static func decodeWireForm(from decoder: Decoder) throws -> Any
+}
+
+/// A `T` that is written and read in its wire form.
+private struct WireFormValue<T>: Codable {
+  let value: T
+
+  private static var form: (any WireFormed.Type)? { T.self as? any WireFormed.Type }
+  static var isNeeded: Bool { form?.hasWireForm == true }
+
+  init(_ value: T) {
+    self.value = value
+  }
+
+  init(from decoder: Decoder) throws {
+    guard let value = try Self.form?.decodeWireForm(from: decoder) as? T else {
+      throw DecodingError.dataCorrupted(
+        DecodingError.Context(
+          codingPath: decoder.codingPath, debugDescription: "Not a value of \(T.self)"))
+    }
+    self.value = value
+  }
+
+  func encode(to encoder: Encoder) throws {
+    try Self.form?.encodeWireForm(value, to: encoder)
+  }
+
+  /// The JSON string at the decoder, converted; a text that is refused names its place.
+  static func text(from decoder: Decoder, _ convert: (String) throws -> T) throws -> T {
+    let text = try decoder.singleValueContainer().decode(String.self)
+    do {
+      return try convert(text)
+    } catch let error as SerializationException {
+      throw error.at(decoder.codingPath)
+    }
+  }
+}
+
+extension Duration: WireFormed {
+  static var hasWireForm: Bool { true }
+
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(try ObjectSerializer.stringify(value))
+  }
+
+  static func decodeWireForm(from decoder: Decoder) throws -> Any {
+    return try WireFormValue<Duration>.text(from: decoder, ObjectSerializer.decodeDuration)
+  }
+}
+
+extension DateComponents: WireFormed {
+  static var hasWireForm: Bool { true }
+
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(try ObjectSerializer.stringify(value))
+  }
+
+  static func decodeWireForm(from decoder: Decoder) throws -> Any {
+    return try WireFormValue<DateComponents>.text(from: decoder) { text in
+      /* A time of day has colons and a calendar date has none. */
+      try text.contains(":") ? ObjectSerializer.decodeTime(text) : ObjectSerializer.decodeDate(text)
+    }
+  }
+}
+
+extension UUID: WireFormed {
+  static var hasWireForm: Bool { true }
+
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    try container.encode(try ObjectSerializer.stringify(value))
+  }
+
+  static func decodeWireForm(from decoder: Decoder) throws -> Any {
+    return try UUID(from: decoder)
+  }
+}
+
+extension Optional: WireFormed {
+  static var hasWireForm: Bool { WireFormValue<Wrapped>.isNeeded }
+
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws {
+    guard let wrapped = value as? Wrapped else {
+      var container = encoder.singleValueContainer()
+      return try container.encodeNil()
+    }
+    try WireFormValue(wrapped).encode(to: encoder)
+  }
+
+  static func decodeWireForm(from decoder: Decoder) throws -> Any {
+    let isNull = try decoder.singleValueContainer().decodeNil()
+    return (isNull ? nil : try WireFormValue<Wrapped>(from: decoder).value) as Wrapped? as Any
+  }
+}
+
+extension Array: WireFormed {
+  static var hasWireForm: Bool { WireFormValue<Element>.isNeeded }
+
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws {
+    try (value as? [Element])?.map { WireFormValue($0) }.encode(to: encoder)
+  }
+
+  static func decodeWireForm(from decoder: Decoder) throws -> Any {
+    return try [WireFormValue<Element>](from: decoder).map { $0.value }
+  }
+}
+
+extension Set: WireFormed {
+  static var hasWireForm: Bool { WireFormValue<Element>.isNeeded }
+
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws {
+    /* In the order of their texts, so the same set always gives the same bytes. */
+    let items = try (value as? Set<Element>)?.map {
+      (text: try ObjectSerializer.stringify($0), item: $0)
+    }
+    try items?.sorted { $0.text < $1.text }.map { WireFormValue($0.item) }.encode(to: encoder)
+  }
+
+  static func decodeWireForm(from decoder: Decoder) throws -> Any {
+    return Set(try [WireFormValue<Element>](from: decoder).map { $0.value })
+  }
+}
+
+extension Dictionary: WireFormed where Key == String {
+  static var hasWireForm: Bool { WireFormValue<Value>.isNeeded }
+
+  static func encodeWireForm(_ value: Any, to encoder: Encoder) throws {
+    try (value as? [String: Value])?.mapValues { WireFormValue($0) }.encode(to: encoder)
+  }
+
+  static func decodeWireForm(from decoder: Decoder) throws -> Any {
+    return try [String: WireFormValue<Value>](from: decoder).mapValues { $0.value }
   }
 }
 

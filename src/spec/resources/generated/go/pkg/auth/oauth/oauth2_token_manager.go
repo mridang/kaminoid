@@ -742,8 +742,8 @@ func (m *OAuth2TokenManager) fetchToken(ctx context.Context, tokenURL string, pa
 			margin := min(expirySafetyMargin, time.Duration((expiresIn+1)/2)*time.Second)
 			response.expiry = tokenLife{setAt: now, ttl: lifetime - margin}
 		} else {
-			// Unparseable or non-positive expires_in: mark the token as
-			// immediately stale so the next call refetches.
+			/* Unparseable or non-positive expires_in: mark the token as
+			 * immediately stale so the next call refetches. */
 			response.expiry = tokenLife{setAt: now}
 		}
 	}
@@ -802,17 +802,17 @@ func parseSeconds(raw json.RawMessage) (int64, bool) {
 	if len(raw) == 0 || string(raw) == "null" {
 		return 0, false
 	}
-	// Try integer first.
+	/* Try integer first. */
 	var asInt int64
 	if err := json.Unmarshal(raw, &asInt); err == nil {
 		return max(0, min(asInt, maxExpiresInSeconds)), asInt >= 0
 	}
-	// Try float (handles 3600.5, and 1e20 which no int64 holds).
+	/* Try float (handles 3600.5, and 1e20 which no int64 holds). */
 	var asFloat float64
 	if err := json.Unmarshal(raw, &asFloat); err == nil {
 		return clampExpiresIn(asFloat), asFloat >= 0
 	}
-	// Try string (handles "3600").
+	/* Try string (handles "3600"). */
 	var asStr string
 	if err := json.Unmarshal(raw, &asStr); err == nil {
 		/* Only a plain decimal (digits, optional fraction) after trimming ASCII

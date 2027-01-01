@@ -80,6 +80,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      */
     private const string STREAMING_ENCODINGS = 'gzip, deflate';
 
+    /** The message of the network error for a body that stops inside its compressed data. */
+    private const string ENDED_EARLY = 'The compressed response body ended early';
+
     /** The upper-case methods that never get an idempotency key, because they are safe to repeat. */
     private const array SAFE_METHODS = [
         'GET',
@@ -129,6 +132,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
 
     /** The end of the time budget of the call that was sent last, or null without a timeout. */
     private ?float $lastBudgetEnd = null;
+
+    /** The timeout in milliseconds of the call that was sent last, or null when it is disabled. */
+    private ?int $lastTimeoutMs = null;
 
     /** The retries the call that was sent last has not used. */
     private int $lastRetriesLeft = 0;
@@ -270,6 +276,23 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     }
 
     /**
+     * The error of a call that used up its timeout: the text names the timeout and carries no detail of
+     * the platform, which is the previous exception. A time limit of the platform itself, met by a call
+     * without a timeout, keeps the text of the platform.
+     *
+     * @internal Not part of the public API.
+     */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    protected function timedOut(string $detail, ?\Throwable $cause, string $method, string $url): NetworkTimeoutException
+    {
+        $message = $this->lastTimeoutMs === null
+            ? 'API Request timed out: ' . $detail
+            : "Request timed out after $this->lastTimeoutMs ms";
+
+        return new NetworkTimeoutException($message, $cause, $method, $url);
+    }
+
+    /**
      * Perform a single HTTP exchange with NO automatic redirect following.
      *
      * Implementations build their transport's wire request from the given
@@ -356,7 +379,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $body,
                 $noRedirect,
                 $timeoutMs,
-                fn (string $m, string $u, array $h, mixed $b): RawHttpResponse => $this->execute($m, $u, $h, $b)
+                fn (string $m, string $u, array $h, mixed $b): RawHttpResponse => $this->withClientCancellation(
+                    fn (): RawHttpResponse => $this->execute($m, $u, $h, $b)
+                )
             );
             $responseBody = $response->body;
             /* Gap BE+BF: response header keys are normalised to lowercase so
@@ -373,10 +398,14 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $decoded = $limit === null
                     ? $this->decompressBody($responseBody, $contentEncoding)
                     : $this->decompressWithin($responseBody, $contentEncoding, $limit);
+            } catch (\UnderflowException $e) {
+                /* A body that stops inside its compressed data never arrived in full, like any other
+                 * truncated one. */
+                throw new NetworkException($e->getMessage(), $e, $method, self::withoutQuery($url));
             } catch (\RuntimeException $e) {
-                /* A corrupt or truncated compressed body is not a transport
-                 * failure: a response did arrive, so it is an ApiException
-                 * carrying the real status, never a NetworkException. */
+                /* A corrupt compressed body is not a transport failure: a response
+                 * did arrive, so it is an ApiException carrying the real status,
+                 * never a NetworkException. */
                 throw new ApiException(
                     $response->statusCode,
                     "Failed to decompress $contentEncoding response body: {$e->getMessage()}",
@@ -449,6 +478,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         /* A cancelled call sends nothing more: every attempt, the 401 replay and a token request
          * the authenticator makes for the call are refused here, whatever the transport. */
         CancellationScope::throwIfCancelled(CancellationScope::current());
+        CancellationScope::throwIfCancelled($this->transportOptions->cancellationToken);
 
         /* A malformed request URL is a caller mistake, not a network failure:
          * refuse it before any header is merged or the transport is touched. */
@@ -463,7 +493,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $mergedHeaders = $noDefaultHeaders
             ? $headers
             /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            : $this->mergeHeaders(self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders), $headers);
+            : $this->mergeHeaders($this->mergeHeaders([], self::withoutHeaders($this->transportOptions->defaultHeaders, $omitDefaultHeaders)), $headers);
         /* Field names are case-insensitive (RFC 9110 section 5.1): a caller's
          * user-agent or x-request-id in any casing wins and is left as written. */
         $presentHeaders = array_change_key_case($mergedHeaders, CASE_LOWER);
@@ -545,6 +575,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     private function armDeadline(): ?int
     {
         $timeoutMs = $this->callTimeoutMs ?? $this->transportOptions->timeout;
+        $this->lastTimeoutMs = $timeoutMs;
         $this->deadline = $timeoutMs === null
             ? null
             : $this->monotonic() + $timeoutMs / 1000.0;
@@ -555,6 +586,23 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         }
 
         return $timeoutMs;
+    }
+
+    /**
+     * Runs $send so that the client-level cancellation ends it too. An operation binds that token
+     * around its whole call; a request made straight through this transport has nothing else to bind it.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $send
+     *
+     * @return T what $send returned
+     */
+    private function withClientCancellation(\Closure $send): mixed
+    {
+        $token = $this->transportOptions->cancellationToken;
+
+        return $token instanceof \PetstoreClient\CancellationToken ? CancellationScope::run($token, $send) : $send();
     }
 
     /**
@@ -606,7 +654,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $currentHeaders = $mergedHeaders;
                 while ($hops < $maxRedirects && self::isRedirectStatus($response->statusCode)) {
                     $location = $response->headers['location'][0] ?? null;
-                    if ($location === null) {
+                    if ($location === null || trim($location) === '') {
                         break;
                     }
                     $nextUrl = self::resolveUrl($url, $location);
@@ -669,7 +717,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     }
                     $isDowngrade = $prevScheme === 'https' && $nextScheme === 'http';
                     $hasBody = !$this->isEmptyBody($currentBody);
-                    /* misc124: a 301 or 302 downgrade is refused with a body too,
+                    /* A 301 or 302 downgrade is refused with a body too,
                      * even though the follow-up would drop it. 303 is still followed. */
                     if ($isDowngrade && $hasBody && (!$dropBody || $statusCode === 301 || $statusCode === 302)) {
                         /* Gap 3.3 / T-D2: raise instead of silently returning
@@ -717,10 +765,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     $currentBody = $redirectBody;
                     $currentHeaders = $redirectHeaders;
                     if ($this->remainingTimeout() === 0.0) {
-                        throw new NetworkTimeoutException(
-                            "API Request timed out: the $timeoutMs ms timeout "
-                            . "was spent before following the redirect to $nextUrl"
-                        );
+                        throw $this->timedOut('', null, $method, $url);
                     }
                     $response = $execute($nextMethod, $nextUrl, $redirectHeaders, $redirectBody);
                     $hops++;
@@ -734,6 +779,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     $hops >= $maxRedirects
                     && self::isRedirectStatus($response->statusCode)
                     && isset($response->headers['location'][0])
+                    && trim($response->headers['location'][0]) !== ''
                     && self::resolveUrl($url, $response->headers['location'][0]) !== null
                 ) {
                     throw new ApiException(
@@ -784,6 +830,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      *                                                    server answers 415 and the body goes out as it is
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry asked before each retry that is still possible;
      *                                                    its answer replaces the rule of the SDK (D1101)
+     * @param (\Closure(): string)|null $urlOfAttempt gives the URL of each attempt once $headers ran for it;
+     *                                                    null sends every attempt to $url
      *
      * @return ApiHttpResponse the response of the last attempt
      *
@@ -800,6 +848,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         array $omitDefaultHeaders = [],
         bool &$compress = false,
         ?\Closure $shouldRetry = null,
+        ?\Closure $urlOfAttempt = null,
     ): ApiHttpResponse {
         if (is_array($body)) {
             /* Encoded once, so every attempt sends the same parts behind the same boundary. */
@@ -817,7 +866,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $maxRetries ?? $this->transportOptions->maxRetries,
                 fn (array $attemptHeaders, mixed $attemptBody): ApiHttpResponse => $this->sendRequest(
                     $method,
-                    $url,
+                    $urlOfAttempt instanceof \Closure ? $urlOfAttempt() : $url,
                     $attemptHeaders,
                     $attemptBody,
                     omitDefaultHeaders: $omitDefaultHeaders
@@ -929,6 +978,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @param bool $compress true to send a string body gzipped, as in {@see sendWithRetries()}
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry asked before each retry that is still possible;
      *                                                    its answer replaces the rule of the SDK (D1101)
+     * @param (\Closure(): string)|null $urlOfAttempt gives the URL of each attempt once $headers ran for it;
+     *                                                    null sends every attempt to $url
      *
      * @throws ApiException if the request fails before the headers arrive
      */
@@ -944,6 +995,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         array $omitDefaultHeaders = [],
         bool &$compress = false,
         ?\Closure $shouldRetry = null,
+        ?\Closure $urlOfAttempt = null,
     ): ByteStream {
         if (is_array($body) || $body instanceof OrderedParts) {
             [$boundary, $body] = $this->multipartSource($body);
@@ -961,7 +1013,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $maxRetries ?? $this->transportOptions->maxRetries,
                 fn (array $attemptHeaders, mixed $attemptBody): ByteStream => $this->openStream(
                     $method,
-                    $url,
+                    $urlOfAttempt instanceof \Closure ? $urlOfAttempt() : $url,
                     $attemptHeaders,
                     $attemptBody,
                     $idle === null || $idle === 0 ? null : $idle / 1000.0,
@@ -1013,12 +1065,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                 $body,
                 false,
                 $timeoutMs,
-                fn (string $m, string $u, array $h, mixed $b): RawStreamResponse => $this->executeStreaming(
-                    $m,
-                    $u,
-                    $h,
-                    $b,
-                    $idleSeconds
+                fn (string $m, string $u, array $h, mixed $b): RawStreamResponse => $this->withClientCancellation(
+                    fn (): RawStreamResponse => $this->executeStreaming($m, $u, $h, $b, $idleSeconds)
                 )
             );
         } finally {
@@ -1071,8 +1119,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         }
         $path = self::withoutQuery($url);
         $wire = 0;
+        $pending = '';
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
-        $pull = function () use ($raw, &$wire, $declared, $inflater, $encoding, $status, $headers, $method, $path): ?string {
+        $pull = function () use ($raw, &$wire, $declared, &$inflater, &$pending, $encoding, $status, $headers, $method, $path): ?string {
             $chunk = ($raw->pull)();
             if ($chunk === null) {
                 if ($declared !== null && $wire < $declared) {
@@ -1083,9 +1132,10 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                         $path
                     );
                 }
+                /* A pending byte is the first of the two that open another gzip member. */
                 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-                if ($inflater instanceof \InflateContext && $wire > 0 && inflate_get_status($inflater) !== ZLIB_STREAM_END) {
-                    throw new StreamException('The compressed response body ended early', null, $method, $path);
+                if ($inflater instanceof \InflateContext && $wire > 0 && ($pending !== '' || inflate_get_status($inflater) !== ZLIB_STREAM_END)) {
+                    throw new StreamException(self::ENDED_EARLY, null, $method, $path);
                 }
 
                 return null;
@@ -1094,23 +1144,62 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             if (!$inflater instanceof \InflateContext) {
                 return $chunk;
             }
-            $decoded = @inflate_add($inflater, $chunk, ZLIB_SYNC_FLUSH);
-            if ($decoded === false) {
-                /* A response did arrive, so a corrupt body is an ApiException carrying the real
-                 * status, never a network error, as for a buffered call. */
-                throw new ApiException(
-                    $status,
-                    "Failed to decompress $encoding response body: the $encoding stream is corrupt",
-                    $headers,
-                    null,
-                    null,
-                    new \RuntimeException("the $encoding stream is corrupt"),
-                    $method,
-                    $path
-                );
+            /* A gzip body may hold several members (RFC 1952 section 2.2): the bytes after the end of one
+             * start the next on a fresh inflater. A chunk may end between two members or inside the two
+             * bytes that open one, so those bytes are looked at when the next chunk is here. */
+            $multiMember = in_array($encoding, ['gzip', 'x-gzip'], true);
+            $output = '';
+            $input = $chunk;
+            while (true) {
+                if ($multiMember && inflate_get_status($inflater) === ZLIB_STREAM_END) {
+                    $input = $pending . $input;
+                    $pending = '';
+                    if ($input === '' || $input === "\x1f") {
+                        $pending = $input;
+                        break;
+                    }
+                    if (!str_starts_with($input, "\x1f\x8b")) {
+                        break;
+                    }
+                    $next = inflate_init(ZLIB_ENCODING_GZIP);
+                    if ($next === false) {
+                        throw new ApiException(
+                            $status,
+                            "Failed to decompress $encoding response body: the $encoding decoder could not be started",
+                            $headers,
+                            null,
+                            null,
+                            null,
+                            $method,
+                            $path
+                        );
+                    }
+                    $inflater = $next;
+                }
+                $readBefore = inflate_get_read_len($inflater);
+                $decoded = @inflate_add($inflater, $input, ZLIB_SYNC_FLUSH);
+                if ($decoded === false) {
+                    /* A response did arrive, so a corrupt body is an ApiException carrying the real
+                     * status, never a network error, as for a buffered call. */
+                    throw new ApiException(
+                        $status,
+                        "Failed to decompress $encoding response body: the $encoding stream is corrupt",
+                        $headers,
+                        null,
+                        null,
+                        new \RuntimeException("the $encoding stream is corrupt"),
+                        $method,
+                        $path
+                    );
+                }
+                $output .= $decoded;
+                if (!$multiMember || inflate_get_status($inflater) !== ZLIB_STREAM_END) {
+                    break;
+                }
+                $input = substr($input, inflate_get_read_len($inflater) - $readBefore);
             }
 
-            return $decoded;
+            return $output;
         };
         $stream = new ByteStream($status, $headers, $pull, static function () use ($raw): void {
             $raw->close();
@@ -1186,8 +1275,29 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         /* A call admitted before close() finishes, including its retries. */
         $this->inCall = true;
         try {
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            return $this->attemptLoop($method, $headers, $body, $timeout, $retries, $send, $observer, $compress, $shouldRetry);
+            return $this->withClientCancellation(function () use (
+                $method,
+                $headers,
+                $body,
+                $timeout,
+                $retries,
+                $send,
+                $observer,
+                &$compress,
+                $shouldRetry,
+            ): ApiHttpResponse|ByteStream {
+                return $this->attemptLoop(
+                    $method,
+                    $headers,
+                    $body,
+                    $timeout,
+                    $retries,
+                    $send,
+                    $observer,
+                    $compress,
+                    $shouldRetry
+                );
+            });
         } finally {
             $this->inCall = false;
         }
@@ -1225,11 +1335,30 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         $this->lastRetriesLeft = $maxRetries;
         /* The body is compressed once, so every attempt sends the same bytes. */
         $gzipped = null;
+        $response = null;
+        $failure = null;
         while (true) {
             $this->retryDeadline = $budgetEnd;
             $compressed = null;
             try {
                 $attemptHeaders = $headers($attempt + 1);
+            } catch (\Throwable $thrown) {
+                $this->retryDeadline = null;
+                /* When the SDK fails to obtain the headers of a retry, the failure that asked for it
+                 * is the answer; any other error is the caller's own and is thrown unchanged. */
+                if ($attempt > 0 && $thrown instanceof \PetstoreClient\Errors\OpenAPIException) {
+                    break;
+                }
+                if ($response instanceof ByteStream) {
+                    $response->close();
+                }
+                throw $thrown;
+            }
+            /* The stream that asked for a retry is closed unread once its retry can be sent. */
+            if ($response instanceof ByteStream) {
+                $response->close();
+            }
+            try {
                 if ($compress) {
                     $compressed = self::compressed($attemptHeaders, $body, $gzipped);
                 }
@@ -1245,9 +1374,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                  * so the timeout is raised on the first attempt. */
                 throw $e;
             } catch (NetworkException $e) {
-                /* misc161: a dropped connection is retried only for idempotent
+                /* A dropped connection is retried only for idempotent
                  * methods, since the request may already have reached the server.
-                 * misc170: a TLS or certificate failure is never retried.
+                 * A TLS or certificate failure is never retried.
                  * D1101: the caller's decision may retry any other dropped connection. */
                 $byDefault = $this->isIdempotentMethod($method);
                 if ((!$byDefault && !$shouldRetry instanceof \Closure) || $this->isTlsFailure($e)) {
@@ -1304,14 +1433,17 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
                     break;
                 }
             }
-            /* A retried streaming response is closed unread before the wait. */
-            if ($response instanceof ByteStream) {
-                $response->close();
+            try {
+                if ($observer instanceof RetryObserver) {
+                    $this->notifyRetry($observer, $retry);
+                }
+                $this->pause($delay);
+            } catch (\Throwable $thrown) {
+                if ($response instanceof ByteStream) {
+                    $response->close();
+                }
+                throw $thrown;
             }
-            if ($observer instanceof RetryObserver) {
-                $this->notifyRetry($observer, $retry);
-            }
-            $this->pause($delay);
             $attempt++;
             $this->lastBudgetEnd = $budgetEnd;
             $this->lastRetriesLeft = $maxRetries - $attempt;
@@ -1319,6 +1451,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         if ($failure instanceof \PetstoreClient\Errors\NetworkException) {
             throw $failure;
         }
+
+        \assert($response !== null);
 
         return $response;
     }
@@ -1365,15 +1499,17 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     {
         $budgetEnd = $this->lastBudgetEnd;
         $retriesLeft = $this->lastRetriesLeft;
+        $timeoutMs = $this->lastTimeoutMs;
 
-        return function (string $method, string $url, float $leftOut) use ($budgetEnd, $retriesLeft): array {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        return function (string $method, string $url, float $leftOut) use ($budgetEnd, $retriesLeft, $timeoutMs): array {
             if ($budgetEnd === null) {
                 return [null, $retriesLeft];
             }
             $left = (int) floor(($budgetEnd + $leftOut - $this->monotonic()) * 1000);
             if ($left <= 0) {
                 throw new NetworkTimeoutException(
-                    'API Request timed out: the timeout of the call was spent before the replay after a 401',
+                    "Request timed out after $timeoutMs ms",
                     null,
                     $method,
                     $url
@@ -1698,7 +1834,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             }
         }
         if (!$known) {
-            return $body;
+            return $this->replaceInvalidBytes($body);
         }
 
         $previous = mb_substitute_character();
@@ -1966,6 +2102,9 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      */
     private function mergeHeaders(array $base, array $overrides): array
     {
+        /* A set may hold one name in two spellings. The set is read in ascending ordinal order of its names,
+         * so the spelling that sorts last wins, whatever order the caller used. */
+        ksort($overrides, SORT_STRING);
         foreach ($overrides as $name => $value) {
             foreach (array_keys($base) as $existing) {
                 if (strcasecmp((string) $existing, (string) $name) === 0) {
@@ -2065,6 +2204,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @param string $body     the raw response body
      * @param string $encoding the Content-Encoding header value
      * @return string the decompressed body
+     * @throws \UnderflowException when the body stops inside its compressed data
+     * @throws \RuntimeException   when the body is corrupt or the coding is not supported
      */
     protected function decompressBody(string $body, string $encoding): string
     {
@@ -2080,15 +2221,24 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             /* The @ keeps zlib's E_WARNING for a corrupt body from escaping
              * (an error handler could turn it into an \ErrorException); the
              * false return is what signals the failure. */
-            'gzip', 'x-gzip' => $this->decoded(@gzdecode($body), 'gzip'),
-            'deflate' => $this->decoded(@gzuncompress($body), 'deflate'),
+            /* decompressWithin reads every gzip member (RFC 1952 section 2.2); gzdecode stops at the first. */
+            'gzip', 'x-gzip', 'deflate' => $this->decompressWithin($body, $encoding, PHP_INT_MAX) ?? '',
             'br' => function_exists('brotli_uncompress')
-                ? $this->decoded(@brotli_uncompress($body), 'br')
+                ? $this->decodedBrotli($body)
                 : throw new \RuntimeException(
                     'Received a br-encoded response but the br extension is unavailable'
                 ),
             'zstd' => function_exists('zstd_uncompress')
-                ? $this->decoded(@zstd_uncompress($body), 'zstd')
+                ? implode('', array_map(
+                    static function (string $frame): string {
+                        /* Only the false return signals a corrupt stream; "" and "0" are good bodies. */
+                        $decoded = @zstd_uncompress($frame);
+
+                        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                        return $decoded === false ? throw new \RuntimeException('the zstd stream is corrupt') : $decoded;
+                    },
+                    $this->zstdFrames($body)
+                ))
                 : throw new \RuntimeException(
                     'Received a zstd-encoded response but the zstd extension is unavailable'
                 ),
@@ -2144,7 +2294,10 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         try {
             return $decoder($body);
         } catch (\Exception $e) {
-            throw $e instanceof \RuntimeException ? $e : new \RuntimeException($e->getMessage(), 0, $e);
+            /* An \UnderflowException means a truncated body to the caller, which only a built-in codec tells. */
+            throw $e instanceof \RuntimeException && !$e instanceof \UnderflowException
+                ? $e
+                : new \RuntimeException($e->getMessage(), 0, $e);
         }
     }
 
@@ -2172,7 +2325,8 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @param string $encoding the Content-Encoding header value
      * @param int    $limit    the most decoded bytes allowed
      * @return string|null the decompressed body, or null when it passed the limit
-     * @throws \RuntimeException when the body is corrupt or the coding is not supported
+     * @throws \UnderflowException when the body stops inside its compressed data
+     * @throws \RuntimeException   when the body is corrupt or the coding is not supported
      */
     protected function decompressWithin(string $body, string $encoding, int $limit): ?string
     {
@@ -2195,21 +2349,33 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             }
 
             /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            return $this->decodeIncrementally($body, $limit, 'br', static fn (string $piece, bool $last): string|false => @brotli_uncompress_add(
+            $bounded = $this->decodeIncrementally($body, $limit, 'br', static fn (string $piece, bool $last): string|false => @brotli_uncompress_add(
                 $brotli,
                 $piece,
                 $last ? BROTLI_FINISH : BROTLI_PROCESS
             ));
+
+            /* The incremental decoder does not tell that the body stopped too early, and the whole one
+             * does. The output is known to be within the limit here. */
+            return $bounded === null ? null : $this->decodedBrotli($body);
         }
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         if ($body !== '' && $coding === 'zstd' && function_exists('zstd_uncompress_init') && function_exists('zstd_uncompress_add')) {
-            $zstd = @zstd_uncompress_init();
-            if ($zstd === false) {
-                throw new \RuntimeException('the zstd decoder could not be started');
+            $content = '';
+            foreach ($this->zstdFrames($body) as $frame) {
+                $zstd = @zstd_uncompress_init();
+                if ($zstd === false) {
+                    throw new \RuntimeException('the zstd decoder could not be started');
+                }
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                $piece = $this->decodeIncrementally($frame, $limit - strlen($content), 'zstd', static fn (string $piece, bool $last): string|false => @zstd_uncompress_add($zstd, $piece));
+                if ($piece === null) {
+                    return null;
+                }
+                $content .= $piece;
             }
 
-            /* phpcs:ignore Generic.Files.LineLength.TooLong */
-            return $this->decodeIncrementally($body, $limit, 'zstd', static fn (string $piece, bool $last): string|false => @zstd_uncompress_add($zstd, $piece));
+            return $content;
         }
         if ($body === '' || $window === null) {
             $decoded = $this->decompressBody($body, $encoding);
@@ -2217,28 +2383,109 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
             return strlen($decoded) > $limit ? null : $decoded;
         }
         $codec = $coding === 'deflate' ? 'deflate' : 'gzip';
-        $context = @inflate_init($window);
-        if ($context === false) {
-            throw new \RuntimeException("the $codec decoder could not be started");
-        }
         $decoded = '';
         $length = strlen($body);
-        for ($offset = 0; $offset < $length; $offset += 256) {
-            $last = $offset + 256 >= $length;
-            $piece = @inflate_add($context, substr($body, $offset, 256), $last ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
-            if ($piece === false) {
-                throw new \RuntimeException("the $codec stream is corrupt or truncated");
+        $offset = 0;
+        while (true) {
+            $context = @inflate_init($window);
+            if ($context === false) {
+                throw new \RuntimeException("the $codec decoder could not be started");
             }
-            if (strlen($decoded) + strlen($piece) > $limit) {
-                return null;
+            $memberStart = $offset;
+            for (; $offset < $length; $offset += 256) {
+                $last = $offset + 256 >= $length;
+                $piece = @inflate_add($context, substr($body, $offset, 256), $last ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
+                if ($piece === false) {
+                    throw new \RuntimeException("the $codec stream is corrupt");
+                }
+                if (strlen($decoded) + strlen($piece) > $limit) {
+                    return null;
+                }
+                $decoded .= $piece;
+                if (inflate_get_status($context) === ZLIB_STREAM_END) {
+                    break;
+                }
             }
-            $decoded .= $piece;
+            if (inflate_get_status($context) !== ZLIB_STREAM_END) {
+                throw new \UnderflowException(self::ENDED_EARLY);
+            }
+            /* RFC 1952 section 2.2: a gzip body may hold several members, each read to its own end,
+             * and PHP's inflater stops at the first one; the next member starts where it ended. */
+            $offset = $memberStart + inflate_get_read_len($context);
+            $next = $codec === 'gzip' ? substr($body, $offset, 2) : '';
+            if ($next === "\x1f") {
+                throw new \UnderflowException(self::ENDED_EARLY);
+            }
+            if ($next !== "\x1f\x8b") {
+                return $decoded;
+            }
         }
-        if (inflate_get_status($context) !== ZLIB_STREAM_END) {
-            throw new \RuntimeException("the $codec stream is corrupt or truncated");
+    }
+
+    /**
+     * Splits a zstd body into its frames (RFC 8878 section 3.1). ext-zstd decodes one frame at a time and
+     * does not tell that a frame stopped too early, so the ends are read here from the block headers. A
+     * skippable frame holds no content and is left out, and what follows the last frame and does not start
+     * another is ignored, as after the last member of a gzip body.
+     *
+     * @return list<string>
+     *
+     * @throws \UnderflowException when the body stops inside a frame
+     * @throws \RuntimeException   when the body does not start with a frame
+     */
+    private function zstdFrames(string $body): array
+    {
+        $length = strlen($body);
+        $number = static function (int $at, int $size) use ($body, $length): int {
+            if ($at + $size > $length) {
+                throw new \UnderflowException(self::ENDED_EARLY);
+            }
+            $value = 0;
+            for ($i = $size - 1; $i >= 0; $i--) {
+                $value = ($value << 8) | ord($body[$at + $i]);
+            }
+
+            return $value;
+        };
+        $frames = [];
+        $start = 0;
+        while ($start < $length) {
+            /* One to three bytes that open a frame, or a skippable one, are a frame that was cut. */
+            if (preg_match('/\A(?:\x28(?:\xB5\x2F?)?|[\x50-\x5F](?:\x2A\x4D?)?)\z/', substr($body, $start, 4)) === 1) {
+                throw new \UnderflowException(self::ENDED_EARLY);
+            }
+            $magic = $start + 4 <= $length ? $number($start, 4) : 0;
+            $end = $start + 4;
+            if (($magic & 0xFFFFFFF0) === 0x184D2A50) {
+                $end += 4 + $number($end, 4);
+            } elseif ($magic === 0xFD2FB528) {
+                $descriptor = $number($end, 1);
+                $singleSegment = ($descriptor >> 5) & 1;
+                /* The window, the dictionary id and the content size are each of a size the descriptor tells. */
+                $end += 1 + (1 - $singleSegment)
+                    + [0, 1, 2, 4][$descriptor & 3]
+                    + [$singleSegment, 2, 4, 8][$descriptor >> 6];
+                do {
+                    $block = $number($end, 3);
+                    /* A block of type 1 is one byte repeated, whatever size it names. */
+                    $end += 3 + ((($block >> 1) & 3) === 1 ? 1 : $block >> 3);
+                } while (($block & 1) === 0);
+                $end += ($descriptor >> 2) & 1 ? 4 : 0;
+            } elseif ($start === 0) {
+                throw new \RuntimeException('the zstd stream is corrupt');
+            } else {
+                break;
+            }
+            if ($end > $length) {
+                throw new \UnderflowException(self::ENDED_EARLY);
+            }
+            if ($magic === 0xFD2FB528) {
+                $frames[] = substr($body, $start, $end - $start);
+            }
+            $start = $end;
         }
 
-        return $decoded;
+        return $frames;
     }
 
     /**
@@ -2250,7 +2497,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
      * @param string                              $codec the coding name, for the error
      * @param \Closure(string, bool): (string|false) $add   feeds one slice to the decoder, true for the last
      * @return string|null the decompressed body, or null when it passed the limit
-     * @throws \RuntimeException when the body is corrupt or truncated
+     * @throws \RuntimeException when the body is corrupt
      */
     private function decodeIncrementally(
         string $body,
@@ -2264,7 +2511,7 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
         for ($offset = 0; $offset < $length; $offset += 16) {
             $piece = $add(substr($body, $offset, 16), $offset + 16 >= $length);
             if ($piece === false) {
-                throw new \RuntimeException("the $codec stream is corrupt or truncated");
+                throw new \RuntimeException("the $codec stream is corrupt");
             }
             if (strlen($decoded) + strlen($piece) > $limit) {
                 return null;
@@ -2276,17 +2523,24 @@ abstract class AbstractApiClient implements ApiClient, StreamingApiClient
     }
 
     /**
-     * Returns a decoded body, or fails when the decoder reported failure.
+     * Decodes a whole br body. ext-brotli reports a truncated and a corrupt one alike, but its
+     * incremental decoder refuses only the corrupt one.
      *
-     * Only the false return signals a corrupt stream: a valid stream that
-     * decodes to an empty string or to "0" is falsy but is a good body.
-     *
-     * @throws \RuntimeException when the decoder returned false
+     * @throws \UnderflowException when the body stops inside its compressed data
+     * @throws \RuntimeException   when the body is corrupt
      */
-    private function decoded(string|false $decoded, string $codec): string
+    private function decodedBrotli(string $body): string
     {
+        $decoded = @brotli_uncompress($body);
+        if ($decoded === false && function_exists('brotli_uncompress_init')) {
+            $brotli = @brotli_uncompress_init();
+            if ($brotli !== false && @brotli_uncompress_add($brotli, $body, BROTLI_PROCESS) !== false) {
+                throw new \UnderflowException(self::ENDED_EARLY);
+            }
+        }
+
         if ($decoded === false) {
-            throw new \RuntimeException("the $codec stream is corrupt or truncated");
+            throw new \RuntimeException('the br stream is corrupt');
         }
 
         return $decoded;

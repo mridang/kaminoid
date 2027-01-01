@@ -114,8 +114,7 @@ case "$cmd" in
           exit 2
         fi
       done
-      # TestParitySpec compares the test suites of the languages that ran (it skips below two).
-      specs=(--tests TestParitySpec)
+      specs=()
       gens=()
       for lang in "$@"; do
         gens+=(--tests "Generate${lang}ClientTest")

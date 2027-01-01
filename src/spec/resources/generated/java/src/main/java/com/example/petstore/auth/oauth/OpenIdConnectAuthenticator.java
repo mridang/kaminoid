@@ -162,7 +162,17 @@ public class OpenIdConnectAuthenticator extends BaseAuthenticator
   }
 
   private OAuth2AuthorizationCodeAuthenticator getDelegate() {
-    lock.lock();
+    /* A caller waiting for the lock leaves when its thread is interrupted, which is how Java
+     * cancels a call, so the wait is interruptible. */
+    try {
+      lock.lockInterruptibly();
+    } catch (InterruptedException interrupted) {
+      Thread.currentThread().interrupt();
+      java.util.concurrent.CancellationException cancelled =
+          new java.util.concurrent.CancellationException("The call was cancelled");
+      cancelled.initCause(interrupted);
+      throw cancelled;
+    }
     try {
       if (delegate != null && clock.instant().isBefore(discoveryExpiry)) {
         return delegate;

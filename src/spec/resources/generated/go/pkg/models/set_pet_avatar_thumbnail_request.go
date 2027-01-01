@@ -79,7 +79,7 @@ func (o SetPetAvatarThumbnailRequest) MarshalJSON() ([]byte, error) {
 	case []byte, [][]byte:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of SetPetAvatarThumbnailRequest", o.value)
+	return nil, fmt.Errorf("SetPetAvatarThumbnailRequest holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

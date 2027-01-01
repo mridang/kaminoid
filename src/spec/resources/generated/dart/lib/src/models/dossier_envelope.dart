@@ -97,9 +97,9 @@ class DossierEnvelope {
       );
     }
     for (final v in _values) {
-      if (v is! Map && !(v is DossierLetter || v is DossierParcel || false)) {
+      if (!(v is DossierLetter || v is DossierParcel || false)) {
         throw SerializationException(
-          'Cannot serialize DossierEnvelope: ${v.runtimeType} is not a variant of DossierEnvelope',
+          'DossierEnvelope holds a value that is not one of its variants',
         );
       }
     }

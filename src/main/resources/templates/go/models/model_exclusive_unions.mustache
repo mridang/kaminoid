@@ -49,7 +49,7 @@ func (o {{classname}}) MarshalJSON() ([]byte, error) {
 	case {{#vendorExtensions.go.variantTypes}}{{{type}}}{{separator}}{{/vendorExtensions.go.variantTypes}}:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of {{classname}}", o.value)
+	return nil, fmt.Errorf("{{classname}} holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.
@@ -89,6 +89,11 @@ func (o *{{classname}}) UnmarshalJSON(data []byte) error {
 {{/vendorExtensions.go.when.strictDiscriminators}}
 {{/vendorExtensions.go.discriminatedLines}}
 {{#vendorExtensions.go.oneOfTryLines}}
+{{#vendorExtensions.go.objectChecks}}
+	if kind := jsonKindName(data); kind != "" {
+		return notAnObjectError{model: "{{classname}}", kind: kind}
+	}
+{{/vendorExtensions.go.objectChecks}}
 	/* Try each oneOf type in schema declaration order: composedSchemas.oneOf keeps it,
 	 * whereas the bare oneOf set is alphabetical. */
 {{#vendorExtensions.go.variants}}

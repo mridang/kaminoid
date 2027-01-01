@@ -55,6 +55,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
      * @param adoption  (required)
      * @return Adoption
@@ -99,6 +101,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAdoption",
@@ -131,6 +135,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAdoption",
@@ -193,6 +199,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     @com.example.petstore.OperationDetails(
         operationId = "createAdoption",
@@ -224,6 +232,8 @@ class AdoptionsApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return List<Pet>
      * @throws ApiException if fails to make API call
@@ -280,6 +290,8 @@ class AdoptionsApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
@@ -324,6 +336,8 @@ class AdoptionsApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     @com.example.petstore.OperationDetails(
@@ -413,6 +427,8 @@ class AdoptionsApi :
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     @com.example.petstore.OperationDetails(
@@ -451,6 +467,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      * Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.
      * @param adoptionId  (required)
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -497,6 +515,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getAdoption",
@@ -529,6 +549,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getAdoption",
@@ -608,6 +630,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getAdoption",
@@ -637,6 +661,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      * @param adoptionId  (required)
      * @param body  (required)
      * @throws ApiException if fails to make API call
@@ -683,6 +709,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadAdoptionContract",
@@ -722,6 +750,8 @@ class AdoptionsApi :
      *
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      */
     @com.example.petstore.OperationDetails(
         operationId = "uploadAdoptionContract",

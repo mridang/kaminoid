@@ -93,12 +93,8 @@ public struct {{modelName}}: Codable, @unchecked Sendable {
             return
         }
 {{/variants}}
-        throw DecodingError.dataCorrupted(
-            DecodingError.Context(
-                codingPath: decoder.codingPath,
-                debugDescription: "Data does not match any oneOf schemas for {{modelName}}"
-            )
-        )
+        throw SerializationException(message: "Data does not match any oneOf schemas for {{modelName}}")
+            .at(decoder.codingPath)
 {{/unmappedUnionBlocks}}
     }
 
@@ -117,7 +113,7 @@ public struct {{modelName}}: Codable, @unchecked Sendable {
         case let byteArrays as [Data]:
             try container.encode(byteArrays)
         case let encodable as Encodable:
-            try encodable.encode(to: encoder)
+            try ObjectSerializer.encodeVariant(encodable, to: encoder)
         default:
             throw EncodingError.invalidValue(
                 self,
@@ -170,3 +166,7 @@ extension {{modelName}}: Hashable {
         hasher.combine(canonicalJson)
     }
 }
+{{#mappings}}
+
+extension {{modelName}}: JSONObjectModel {}
+{{/mappings}}

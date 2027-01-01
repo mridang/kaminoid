@@ -33,6 +33,8 @@ interface ProblemsApiInterface {
      * The `getFallback` operation.
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      */
     suspend fun getFallback(
         fallbackId: String,
@@ -43,6 +45,8 @@ interface ProblemsApiInterface {
      * The `getFallback` operation with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      */
     suspend fun getFallbackWithHttpInfo(
         fallbackId: String,
@@ -53,6 +57,8 @@ interface ProblemsApiInterface {
      * The request that `getFallback` would send first, built and not sent.
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      */
     suspend fun getFallbackAsRequest(
         fallbackId: String,
@@ -63,6 +69,8 @@ interface ProblemsApiInterface {
      * The `getFallback` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      */
     suspend fun getFallbackWithStreamingResponse(
         fallbackId: String,
@@ -73,6 +81,8 @@ interface ProblemsApiInterface {
      * The `getMember` operation.
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      */
     suspend fun getMember(
         memberId: String,
@@ -83,6 +93,8 @@ interface ProblemsApiInterface {
      * The `getMember` operation with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      */
     suspend fun getMemberWithHttpInfo(
         memberId: String,
@@ -93,6 +105,8 @@ interface ProblemsApiInterface {
      * The request that `getMember` would send first, built and not sent.
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      */
     suspend fun getMemberAsRequest(
         memberId: String,
@@ -103,6 +117,8 @@ interface ProblemsApiInterface {
      * The `getMember` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      */
     suspend fun getMemberWithStreamingResponse(
         memberId: String,
@@ -113,6 +129,8 @@ interface ProblemsApiInterface {
      * The `getProject` operation.
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      */
     suspend fun getProject(
         projectId: String,
@@ -123,6 +141,8 @@ interface ProblemsApiInterface {
      * The `getProject` operation with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      */
     suspend fun getProjectWithHttpInfo(
         projectId: String,
@@ -133,6 +153,8 @@ interface ProblemsApiInterface {
      * The request that `getProject` would send first, built and not sent.
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      */
     suspend fun getProjectAsRequest(
         projectId: String,
@@ -143,6 +165,8 @@ interface ProblemsApiInterface {
      * The `getProject` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      */
     suspend fun getProjectWithStreamingResponse(
         projectId: String,
@@ -153,6 +177,8 @@ interface ProblemsApiInterface {
      * The `getRange` operation.
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      */
     suspend fun getRange(
         rangeId: String,
@@ -163,6 +189,8 @@ interface ProblemsApiInterface {
      * The `getRange` operation with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      */
     suspend fun getRangeWithHttpInfo(
         rangeId: String,
@@ -173,6 +201,8 @@ interface ProblemsApiInterface {
      * The request that `getRange` would send first, built and not sent.
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      */
     suspend fun getRangeAsRequest(
         rangeId: String,
@@ -183,6 +213,8 @@ interface ProblemsApiInterface {
      * The `getRange` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      */
     suspend fun getRangeWithStreamingResponse(
         rangeId: String,
@@ -193,6 +225,8 @@ interface ProblemsApiInterface {
      * The `getUpstream` operation.
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      */
     suspend fun getUpstream(
         upstreamId: String,
@@ -203,6 +237,8 @@ interface ProblemsApiInterface {
      * The `getUpstream` operation with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      */
     suspend fun getUpstreamWithHttpInfo(
         upstreamId: String,
@@ -213,6 +249,8 @@ interface ProblemsApiInterface {
      * The request that `getUpstream` would send first, built and not sent.
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      */
     suspend fun getUpstreamAsRequest(
         upstreamId: String,
@@ -223,6 +261,8 @@ interface ProblemsApiInterface {
      * The `getUpstream` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      */
     suspend fun getUpstreamWithStreamingResponse(
         upstreamId: String,
@@ -233,6 +273,8 @@ interface ProblemsApiInterface {
      * The `takeLock` operation.
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      */
     suspend fun takeLock(
         lockId: String,
@@ -243,6 +285,8 @@ interface ProblemsApiInterface {
      * The `takeLock` operation with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      */
     suspend fun takeLockWithHttpInfo(
         lockId: String,
@@ -253,6 +297,8 @@ interface ProblemsApiInterface {
      * The request that `takeLock` would send first, built and not sent.
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      */
     suspend fun takeLockAsRequest(
         lockId: String,
@@ -263,6 +309,8 @@ interface ProblemsApiInterface {
      * The `takeLock` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      */
     suspend fun takeLockWithStreamingResponse(
         lockId: String,

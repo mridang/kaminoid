@@ -121,7 +121,7 @@ class Parcel(
     internal object Serializer : kotlinx.serialization.KSerializer<Parcel> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("Parcel") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         override fun serialize(
@@ -136,7 +136,7 @@ class Parcel(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Parcel has no actualInstance to serialize",
+                        "Parcel holds a value that is not one of its variants",
                     )
             // Dispatch on the concrete variant type and encode it as its own bare
             // object; the discriminator property lives on the variant itself.
@@ -154,7 +154,7 @@ class Parcel(
                             .encodeVariant(jsonEncoder.json, Packet.serializer(), instance),
                     )
                 else -> throw kotlinx.serialization.SerializationException(
-                    "Unsupported Parcel variant: ${instance::class.simpleName}",
+                    "Parcel holds a value that is not one of its variants",
                 )
             }
         }
@@ -169,7 +169,9 @@ class Parcel(
             val obj =
                 element as? kotlinx.serialization.json.JsonObject
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for Parcel but found ${element::class.simpleName}",
+                        "Expected a JSON object for Parcel, got " +
+                            com.example.petstore.ObjectSerializer
+                                .jsonTypeOf(element),
                     )
             val discriminator =
                 (

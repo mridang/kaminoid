@@ -189,7 +189,6 @@ import Testing
 
   // MARK: - Tests
 
-  // bhv: authoauthtwotokenmgr014
   @Test("extracts access token from response")
   func testExtractsAccessTokenFromResponse() async throws {
     let client = MockApiClient()
@@ -206,7 +205,6 @@ import Testing
     #expect(token == "tok123")
   }
 
-  // bhv: misc185
   @Test(
     "stopping a token manager twice is a no op and a later token request fails with a typed error")
   func testStoppingATokenManagerTwiceIsANoOpAndALaterTokenRequestFailsWithATypedError() async throws
@@ -230,9 +228,8 @@ import Testing
     #expect(client.requests.isEmpty)
   }
 
-  // bhv: authoauthtwotokenmgr028
   @Test("the token manager stores the refresh token from a token response")
-  func testTheRefreshTokenFromTheTokenResponseIsStored() async throws {
+  func testTheTokenManagerStoresTheRefreshTokenFromATokenResponse() async throws {
     let client = MockApiClient()
     client.responses.append(
       makeResponse(
@@ -249,7 +246,6 @@ import Testing
     #expect(manager.refreshToken == "ref1")
   }
 
-  // bhv: authoauthtwotokenmgr025
   @Test("returns cached token when not expired")
   func testReturnsCachedTokenWhenNotExpired() async throws {
     let client = MockApiClient()
@@ -270,44 +266,29 @@ import Testing
 
   /* The token request is a form post that asks for JSON, and it is never
      replayed across a redirect. */
-  // bhv: authoauthtwotokenmgr035
   @Test("token request is a form post accepting json")
   func testTokenRequestIsAFormPostAcceptingJson() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
+    let grants: [[String: String]] = [
+      ["grant_type": "authorization_code", "code": "abc"],
+      ["grant_type": "client_credentials"],
+      ["grant_type": "password", "username": "user", "password": "pass"],
+    ]
+    for params in grants {
+      let client = MockApiClient()
+      client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
+      let manager = OAuth2TokenManager()
+      manager.setApiClient(client)
 
-    _ = try await manager.getAccessToken(
-      tokenURL: "https://auth.example.com/token", params: ["grant_type": "client_credentials"])
+      _ = try await manager.getAccessToken(
+        tokenURL: "https://auth.example.com/token", params: params)
 
-    #expect(client.lastMethod == "POST")
-    #expect(client.lastHeaders["Content-Type"] == "application/x-www-form-urlencoded")
-    #expect(client.lastHeaders["Accept"] == "application/json")
-    #expect(client.lastNoRedirect)
+      #expect(client.lastMethod == "POST")
+      #expect(client.lastHeaders["Content-Type"] == "application/x-www-form-urlencoded")
+      #expect(client.lastHeaders["Accept"] == "application/json")
+      #expect(client.lastNoRedirect)
+    }
   }
 
-  // bhv: authoauthtwotokenmgr021
-  @Test("an expired token is fetched again on the next call")
-  func testAnExpiredTokenIsFetchedAgainOnTheNextCall() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":0}"))
-    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-
-    let params = ["grant_type": "client_credentials"]
-    let tokenURL = "https://auth.example.com/token"
-
-    let first = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    let second = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-
-    #expect(first == "tok1")
-    #expect(second == "tok2")
-  }
-
-  // bhv: authoauthtwotokenmgr026
   @Test("set access token bypasses endpoint")
   func testSetAccessTokenBypassesEndpoint() async throws {
     let manager = OAuth2TokenManager()
@@ -321,7 +302,6 @@ import Testing
     #expect(token == "manual-token")
   }
 
-  // bhv: authoauthtwotokenmgr018
   @Test("invalidate access token forces refetch")
   func testInvalidateAccessTokenForcesRefetch() async throws {
     let client = MockApiClient()
@@ -342,9 +322,8 @@ import Testing
     #expect(second == "tok2")
   }
 
-  // bhv: authoauthtwotokenmgr030
-  @Test("raises when no api client injected")
-  func testThrowsWhenNoApiClientInjected() async {
+  @Test("a call without an injected api client raises an error")
+  func testACallWithoutAnInjectedApiClientRaisesAnError() async {
     let manager = OAuth2TokenManager()
 
     do {
@@ -364,7 +343,6 @@ import Testing
   /* Token endpoint: a 2xx body that is not JSON is an OAuth2TokenException, a
    * non-2xx answer an OAuth2ServerException, and a transport failure passes
    * through as the NetworkException / NetworkTimeoutException it already is. */
-  // bhv: authoauthtwotokenmgr037
   @Test("a transport failure during the token request surfaces as a network error")
   func testATransportFailureDuringTheTokenRequestSurfacesAsANetworkError() async {
     let params = ["grant_type": "client_credentials"]
@@ -406,7 +384,6 @@ import Testing
 
   // MARK: - Concurrent refresh coalescing (single-flight)
 
-  // bhv: authoauthtwotokenmgr027
   @Test("single flight refresh coalesces concurrent callers")
   func testSingleFlightRefreshCoalescesConcurrentCallers() async throws {
     /* 10 concurrent callers on a freshly invalidated manager must result in
@@ -442,7 +419,6 @@ import Testing
       "expected exactly 1 token-endpoint call for 10 concurrent callers, got \(client.callCount)")
   }
 
-  // bhv: authoauthtwotokenmgr048
   @Test("an exchange waits for a refresh in flight and its session is kept")
   func testAnExchangeWaitsForARefreshInFlightAndItsSessionIsKept() async throws {
     let client = HeldApiClient()
@@ -468,9 +444,25 @@ import Testing
     #expect(client.callCount == 2)
   }
 
-  // bhv: langswift093
-  @Test("a call that waited for a failed exchange asks for its own token")
-  func testACallThatWaitedForAFailedExchangeAsksForItsOwnToken() async throws {
+  @Test("dropping a refused token never holds up other calls during a token request")
+  func testDroppingARefusedTokenNeverHoldsUpOtherCallsDuringATokenRequest() async throws {
+    let client = HeldApiClient()
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+
+    async let running = manager.getAccessToken(
+      tokenURL: "https://auth.example.com/token", params: ["grant_type": "client_credentials"])
+    try await client.waitForCalls(1)
+    /* The token request is answered only after the drop has returned, so a drop that waited for it would hang. */
+    manager.invalidateRefusedToken("refused")
+    try await client.answer("{\"access_token\":\"renewed\"}")
+
+    #expect(try await running == "renewed")
+    #expect(client.callCount == 1)
+  }
+
+  @Test("a call that waited for a failed exchange with no session fetches its own token")
+  func testACallThatWaitedForAFailedExchangeWithNoSessionFetchesItsOwnToken() async throws {
     let client = HeldApiClient()
     let manager = OAuth2TokenManager()
     manager.setApiClient(client)
@@ -494,7 +486,78 @@ import Testing
     #expect(try await call == "own-token")
   }
 
-  // bhv: authoauthtwotokenmgr049
+  /* A call that waits behind a failed exchange is served the session that was kept before it, and sends no request. */
+  @Test("a call that waited for a failed exchange is served the kept session")
+  func testACallThatWaitedForAFailedExchangeIsServedTheKeptSession() async throws {
+    let client = HeldApiClient()
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let tokenURL = "https://auth.example.com/token"
+
+    async let first: Void = manager.exchange(
+      tokenURL: tokenURL, params: ["grant_type": "authorization_code", "code": "one"])
+    try await client.waitForCalls(1)
+    try await client.answer(
+      "{\"access_token\":\"a1\",\"refresh_token\":\"r1\",\"expires_in\":3600}")
+    try await first
+
+    async let login: Void = manager.exchange(
+      tokenURL: tokenURL, params: ["grant_type": "authorization_code", "code": "bad"])
+    try await client.waitForCalls(2)
+    async let call = manager.getAccessToken(
+      tokenURL: tokenURL, params: ["grant_type": "authorization_code"])
+    try await _Concurrency.Task.sleep(nanoseconds: 100_000_000)
+    #expect(client.callCount == 2, "the call must wait for the exchange")
+
+    try await client.answer("{\"error\":\"invalid_grant\"}", statusCode: 400)
+    do {
+      try await login
+      Issue.record("the exchange must fail")
+    } catch is OAuth2ServerException {
+    }
+    #expect(try await call == "a1")
+    #expect(client.callCount == 2, "the waiting call sends no request")
+  }
+
+  /* A call that waits for the token request of another call stops when its own task is cancelled, and the token
+     request goes on for the first call. */
+  @Test("a call cancelled while it waits for a token raises the cancellation error")
+  func testACallCancelledWhileItWaitsForATokenRaisesTheCancellationError() async throws {
+    let server = try RawServer { connection, _, head in
+      _ = connection.readUpload(head: head)
+      connection.server.awaitRelease()
+      connection.head(200, "Content-Type: application/json")
+      connection.send(#"{"access_token":"tok","token_type":"bearer","expires_in":3600}"#)
+    }
+    defer { server.stop() }
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(
+      try DefaultApiClient(transportOptions: try TransportOptionsBuilder().maxRetries(0).build()))
+    let tokenURL = server.url("/token")
+    let grant = ["grant_type": "client_credentials"]
+
+    let first = _Concurrency.Task {
+      try await manager.getAccessToken(tokenURL: tokenURL, params: grant)
+    }
+    while server.hits < 1 {
+      try await _Concurrency.Task.sleep(for: .milliseconds(10))
+    }
+    let second = _Concurrency.Task {
+      try await manager.getAccessToken(tokenURL: tokenURL, params: grant)
+    }
+    try await _Concurrency.Task.sleep(for: .milliseconds(200))
+    let started = Date()
+    second.cancel()
+    let outcome = await second.result
+    #expect(Date().timeIntervalSince(started) < 5, "the waiting call did not wait for the endpoint")
+    #expect(!server.isReleased)
+    #expect(throws: CancellationError.self) { _ = try outcome.get() }
+
+    server.release()
+    #expect(try await first.value == "tok")
+    #expect(server.hits == 1)
+  }
+
   @Test("only the refused token is dropped and a newer one is kept")
   func testOnlyTheRefusedTokenIsDroppedAndANewerOneIsKept() async throws {
     let client = MockApiClient()
@@ -516,14 +579,13 @@ import Testing
     #expect(served == ["tok1", "tok1", "tok2", "tok2"])
   }
 
-  // bhv: authoauthtwotokenmgr013
   @Test("a token with a very short expires_in is not refetched on every call")
-  func testExpiresInShortLivedTokenDoesNotStorm() async throws {
-    /* A token that is stale the moment it arrives (expires_in 0) must
+  func testATokenWithAVeryShortExpiresInIsNotRefetchedOnEveryCall() async throws {
+    /* A token shorter lived than the refresh margin (expires_in 10) must
      * still produce exactly ONE network call from a single
      * getAccessToken call. */
     let client = CountingMockApiClient(
-      responseBody: "{\"access_token\":\"short\",\"expires_in\":0}",
+      responseBody: "{\"access_token\":\"short\",\"expires_in\":10}",
       delayNanos: 0
     )
 
@@ -539,7 +601,6 @@ import Testing
     #expect(client.callCount == 1)
   }
 
-  // bhv: authoauthtwotokenmgr039
   @Test("token without expires in is cached indefinitely")
   func testTokenWithoutExpiresInIsCachedIndefinitely() async throws {
     /* Regression: when the token response omits expires_in, the token must
@@ -570,44 +631,37 @@ import Testing
     )
   }
 
-  // bhv: authoauthtwotokenmgr010
-  @Test("expires in long lived token applies full buffer")
-  func testExpiresInLongLivedTokenAppliesFullBuffer() async throws {
-    /* A long-lived token is cached; the second call is served from the cache. */
-    let client = CountingMockApiClient(
-      responseBody: "{\"access_token\":\"long\",\"expires_in\":3600}",
-      delayNanos: 0
-    )
-
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-
-    let params = ["grant_type": "client_credentials"]
-    let tokenURL = "https://auth.example.com/token"
-
-    let first = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-    let second = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
-
-    #expect(first == "long")
-    #expect(second == "long")
-    #expect(client.callCount == 1)
-  }
-
   /* One margin of min(60 s, half of expires_in rounded up) is taken off the
    * lifetime when the token is stored and none when it is read, so a 1 s
    * token is never reused, a 60 s token is reused for 30 s and a 3600 s
    * token for 3540 s. */
-  @Test(arguments: [(1, 0.0), (30, 15.0), (60, 30.0), (90, 45.0), (120, 60.0), (3600, 3540.0)])
-  // bhv: authoauthtwotokenmgr007
-  func testExpiresInAppliesOneMarginCappedAtHalfTheLifetime(expiresIn: Int, reusableFor: Double) {
+  @Test(arguments: [
+    (0, 0.0), (1, 0.0), (30, 15.0), (60, 30.0), (90, 45.0), (120, 60.0), (3600, 3540.0),
+  ])
+  func testExpiresInAppliesOneMarginCappedAtHalfTheLifetime(expiresIn: Int, reusableFor: Double)
+    async throws
+  {
     let now: TimeInterval = 1_000_000
     let expiry = OAuth2TokenManager.expiry(for: expiresIn, now: now)
     #expect(expiry - now == reusableFor)
+
+    /* A token that is reusable for part of its life is cached; a 0 or 1 second token is never reused. */
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"edge1\",\"expires_in\":\(expiresIn)}"))
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"edge2\",\"expires_in\":\(expiresIn)}"))
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let params = ["grant_type": "client_credentials"]
+    let tokenURL = "https://auth.example.com/token"
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+    _ = try await manager.getAccessToken(tokenURL: tokenURL, params: params)
+    #expect(client.requests.count == (reusableFor > 0 ? 1 : 2))
   }
 
   /* F1054: expiry is read off a clock that a wall-clock change does not
    * move: it never runs backwards and it ticks in real time. */
-  // bhv: langswift051
   @Test("the expiry clock never goes backwards between two reads")
   func testTheExpiryClockNeverGoesBackwardsBetweenTwoReads() async throws {
     let first = MonotonicClock.now()
@@ -617,17 +671,19 @@ import Testing
     #expect(second - first < 5)
   }
 
-  // bhv: langswift052
-  @Test("a token response with a zero or negative lifetime is stale immediately")
-  func testATokenResponseWithAZeroOrNegativeLifetimeIsStaleImmediately() {
-    let now: TimeInterval = 1_000_000
-    #expect(OAuth2TokenManager.expiry(for: 0, now: now) == now)
-    #expect(OAuth2TokenManager.expiry(for: -5, now: now) == now)
+  /* A Swift clock has two readings: now() is the wall clock itself, and uptime() is the one that never steps back. */
+  @Test("the default clock stays near the wall clock and never steps back")
+  func testTheDefaultClockStaysNearTheWallClockAndNeverStepsBack() throws {
+    let clock = try TransportOptionsBuilder().build().clock
+    let first = clock.uptime()
+    let second = clock.uptime()
+
+    #expect(second >= first)
+    #expect(abs(clock.now().timeIntervalSince(Date())) < 1)
   }
 
   /// An injected clock decides when a cached token expires: a 60 s token is served from the cache
   /// for 30 s (its margin is half its lifetime), then fetched again.
-  // bhv: authoauthtwotokenmgr800
   @Test("an injected clock decides when a cached token expires")
   func testAnInjectedClockDecidesWhenACachedTokenExpires() async throws {
     let clock = FakeTokenClock()
@@ -657,7 +713,6 @@ import Testing
       client.callCount == 2, "the token expired after 30 s, got \(client.callCount) token requests")
   }
 
-  // bhv: authoauthtwotokenmgr960
   @Test("a cached token expires by elapsed time, so a step of the wall clock changes nothing")
   func testACachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() async throws {
     let clock = FakeTokenClock()
@@ -684,7 +739,6 @@ import Testing
     #expect(client.callCount == 2)
   }
 
-  // bhv: authoauthtwotokenmgr004
   @Test("a token with a 60 second lifetime is reused and not fetched on every call")
   func testATokenWithA60SecondLifetimeIsReusedAndNotFetchedOnEveryCall() async throws {
     let client = CountingMockApiClient(
@@ -703,7 +757,6 @@ import Testing
       client.callCount == 1, "a 90 s token must be reused, got \(client.callCount) token requests")
   }
 
-  // bhv: authoauthtwotokenmgr012
   @Test("expires in of zero is stale at once")
   func testExpiresInOfZeroIsStaleAtOnce() async throws {
     let client = MockApiClient()
@@ -725,7 +778,6 @@ import Testing
 
   /* A refresh response without expires_in clears the lapsed expiry, so the
    * refreshed token is cached and the following call sends no request. */
-  // bhv: authoauthtwotokenmgr003
   @Test("a refresh response without expires in clears the stale expiry")
   func testARefreshResponseWithoutExpiresInClearsTheStaleExpiry() async throws {
     let client = MockApiClient()
@@ -770,7 +822,6 @@ import Testing
   /* The refresh grant sends the cached refresh token and carries over only
    * the client credentials: the authorization code is single-use and must
    * not travel with it. */
-  // bhv: authoauthtwotokenmgr022
   @Test("refresh grant carries the refresh token and the client credentials only")
   func testRefreshGrantCarriesTheRefreshTokenAndTheClientCredentialsOnly() async throws {
     let client = MockApiClient()
@@ -799,7 +850,6 @@ import Testing
 
   /* A refresh the server rejects is not fatal: the original grant is run
    * again, and the call only fails if that fails too. */
-  // bhv: authoauthtwotokenmgr016
   @Test("failed refresh falls back to the original grant")
   func testFailedRefreshFallsBackToTheOriginalGrant() async throws {
     let client = MockApiClient()
@@ -820,7 +870,6 @@ import Testing
     #expect(formFields(client.requests[2].body) == authorizationCodeGrant)
   }
 
-  // bhv: auth057
   @Test("a rejected unreachable or malformed refresh falls back to the original grant")
   func testARejectedUnreachableOrMalformedRefreshFallsBackToTheOriginalGrant() async throws {
     let client = MockApiClient()
@@ -839,7 +888,6 @@ import Testing
     #expect(formFields(client.requests[2].body)["grant_type"] == "authorization_code")
   }
 
-  // bhv: auth026
   @Test("when refresh and the fallback grant both fail the caller gets the fallback grants error")
   func testWhenRefreshAndTheFallbackGrantBothFailTheCallerGetsTheFallbackGrantsError() async throws
   {
@@ -863,7 +911,6 @@ import Testing
   /* Both the field names and the values are percent-encoded: only
    * letters, digits and - . _ ~ stay literal, a space becomes +, and the
    * characters * ! ' ( ) are encoded too. */
-  // bhv: auth017
   @Test("a form token request writes a space as plus and encodes other reserved punctuation")
   func testAFormTokenRequestWritesASpaceAsPlusAndEncodesOtherReservedPunctuation() async throws {
     let client = MockApiClient()
@@ -886,9 +933,8 @@ import Testing
       ])
   }
 
-  // bhv: langswift053
-  @Test("a token request body encodes non ASCII form values as UTF-8")
-  func testATokenRequestBodyEncodesNonASCIIFormValuesAsUTF8() async throws {
+  @Test("a token request body encodes non ascii form values in the utf 8 character set")
+  func testATokenRequestBodyEncodesNonAsciiFormValuesInTheUtf8CharacterSet() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok\",\"expires_in\":3600}"))
     let manager = OAuth2TokenManager()
@@ -901,11 +947,11 @@ import Testing
   }
 
   /* The three forms of the token-endpoint failure message. */
-  // bhv: errors046
   @Test(
     "an OAuth2 server exception message takes one of three forms by which fields the response carries"
   )
-  func testOauth2ServerExceptionMessageHasThreeForms() async {
+  func testAnOauth2ServerExceptionMessageTakesOneOfThreeFormsByWhichFieldsTheResponseCarries() async
+  {
     let cases: [(body: String, message: String)] = [
       ("upstream down", "upstream down"),
       (
@@ -930,7 +976,6 @@ import Testing
     }
   }
 
-  // bhv: authoauthtwotokenmgr024
   @Test("refresh token empty string preserves existing")
   func testRefreshTokenEmptyStringPreservesExisting() async throws {
     // Gap A3 (RFC 6749 §6): an empty refresh_token in a refresh response
@@ -962,7 +1007,6 @@ import Testing
   }
 
   /* A refresh_token that is not a JSON string is ignored, so the stored one is kept. */
-  // bhv: authoauthtwotokenmgr017
   @Test("ignores non string refresh token")
   func testIgnoresNonStringRefreshToken() async throws {
     let client = MockApiClient()
@@ -988,7 +1032,6 @@ import Testing
   }
 
   /* A refresh_token of any non-string JSON type (boolean, array) is ignored, so the stored one is kept. */
-  // bhv: authoauthtwotokenmgr020
   @Test("non string refresh token is ignored")
   func testNonStringRefreshTokenIsIgnored() async throws {
     let client = MockApiClient()
@@ -1019,7 +1062,6 @@ import Testing
     #expect(manager.refreshToken == "old_refresh")
   }
 
-  // bhv: authoauthtwotokenmgr009
   @Test("expires in as json string is accepted")
   func testExpiresInAsJsonStringIsAccepted() async throws {
     // D1: RFC 6749 §5.1 — providers like Salesforce send expires_in as a
@@ -1043,7 +1085,6 @@ import Testing
   }
 
   /* A padded decimal expires_in is a lifetime: the trailing newline is trimmed and the token is cached. */
-  // bhv: authoauthtwotokenmgr045
   @Test("a padded decimal expires in string is accepted as a lifetime")
   func testAPaddedDecimalExpiresInStringIsAcceptedAsALifetime() async throws {
     let client = MockApiClient()
@@ -1065,7 +1106,6 @@ import Testing
   /* A quoted expires_in is read as plain decimal digits, so a hex string is
      not a lifetime (0x1000 would otherwise be 4096 seconds and cached) and
      trailing newlines are trimmed like any other whitespace. */
-  // bhv: authoauthtwotokenmgr046
   @Test("an expires in string outside the plain decimal grammar leaves the token stale")
   func testAnExpiresInStringOutsideThePlainDecimalGrammarLeavesTheTokenStale() async throws {
     let hex = MockApiClient()
@@ -1095,7 +1135,6 @@ import Testing
       "a trailing newline is trimmed, so the token is cached")
   }
 
-  // bhv: authoauthtwotokenmgr008
   @Test("expires in as float is floored")
   func testExpiresInAsFloatIsFloored() async throws {
     // D1: some providers send expires_in as a JSON float (e.g. 3600.5).
@@ -1130,39 +1169,29 @@ import Testing
     ("\"Infinity\"", 0),
     ("3600", 3600),
   ])
-  // bhv: authoauthtwotokenmgr005
-  func testAnExpiresInBeyondOneYearIsClampedToOneYear(literal: String, seconds: Int) throws {
+  func testAnExpiresInBeyondOneYearIsClampedToOneYear(literal: String, seconds: Int) async throws {
     let json =
       try JSONSerialization.jsonObject(with: Data("{\"expires_in\":\(literal)}".utf8))
       as? [String: Any]
     #expect(OAuth2TokenManager.parseExpiresIn(json?["expires_in"]) == seconds)
+
+    /* A clamped lifetime is cached; a non-numeric one stays stale and is fetched again. */
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"huge\",\"expires_in\":\(literal)}"))
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"huge\",\"expires_in\":\(literal)}"))
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let params = ["grant_type": "client_credentials"]
+    let tokenURL = "https://auth.example.com/token"
+    #expect(try await manager.getAccessToken(tokenURL: tokenURL, params: params) == "huge")
+    #expect(try await manager.getAccessToken(tokenURL: tokenURL, params: params) == "huge")
+    #expect(client.requests.count == (seconds == 0 ? 2 : 1))
   }
 
-  /* A negative lifetime or interval reads as zero, and a string with a bare trailing point is not a number. */
-  @Test(arguments: [
-    ("-1", 0),
-    ("-9223372036854775808", 0),
-    ("-1e30", 0),
-    ("-0.5", 0),
-    ("\"-1\"", 0),
-    ("\"3600.\"", 0),
-    ("\".5\"", 0),
-    ("\"3600.5\"", 3600),
-    ("3600", 3600),
-  ])
-  // bhv: langswift105
-  func testANegativeLifetimeReadsAsZeroAndAStringWithABareTrailingPointIsNotANumber(
-    literal: String, seconds: Int
-  ) throws {
-    let json =
-      try JSONSerialization.jsonObject(with: Data("{\"expires_in\":\(literal)}".utf8))
-      as? [String: Any]
-    #expect(OAuth2TokenManager.parseExpiresIn(json?["expires_in"]) == seconds)
-  }
-
-  // bhv: langswift054
-  @Test("a token with a huge lifetime is cached rather than refetched")
-  func testATokenWithAHugeLifetimeIsCachedRatherThanRefetched() async throws {
+  @Test("an oversized lifetime is clamped rather than overflowing")
+  func testAnOversizedLifetimeIsClampedRatherThanOverflowing() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"huge1\",\"expires_in\":1e20}"))
     client.responses.append(makeResponse(body: "{\"access_token\":\"huge2\",\"expires_in\":3600}"))
@@ -1180,7 +1209,6 @@ import Testing
 
   /* A token whose lifetime is not a finite number, including one that overflows, is not cached. */
   @Test(arguments: ["Infinity", "-Infinity", "NaN", "1e400"])
-  // bhv: misc059
   func testATokenWhoseLifetimeIsNotAFiniteNumberIsNotCachedSoTheNextCallFetchesOne(raw: String)
     async throws
   {
@@ -1196,7 +1224,6 @@ import Testing
     #expect(try await manager.getAccessToken(tokenURL: tokenURL, params: params) == "second")
   }
 
-  // bhv: authoauthtwotokenmgr011
   @Test("a token response with a negative lifetime is not cached")
   func testATokenResponseWithANegativeLifetimeIsNotCached() async throws {
     // D1: a negative expires_in (e.g. -1) must mark the token as
@@ -1216,13 +1243,32 @@ import Testing
 
     #expect(first == "neg1")
     #expect(second == "neg2")
+
+    /* A negative lifetime reads as zero, and a string with a bare trailing point is not a number. */
+    let readings: [(literal: String, seconds: Int)] = [
+      ("-1", 0),
+      ("-9223372036854775808", 0),
+      ("-1e30", 0),
+      ("-0.5", 0),
+      ("\"-1\"", 0),
+      ("\"3600.\"", 0),
+      ("\".5\"", 0),
+      ("\"3600.5\"", 3600),
+      ("\"x1\"", 0),
+      ("3600", 3600),
+    ]
+    for (literal, seconds) in readings {
+      let json =
+        try JSONSerialization.jsonObject(with: Data("{\"expires_in\":\(literal)}".utf8))
+        as? [String: Any]
+      #expect(OAuth2TokenManager.parseExpiresIn(json?["expires_in"]) == seconds, "\(literal)")
+    }
   }
 
   /// Gap 3.2: the token POST MUST be marked noRedirect so the
   /// transport refuses to silently replay the credential-bearing
   /// body to a 307/308 Location target. The mock asserts that the
   /// flag arrives at the ApiClient.
-  // bhv: authoauthtwotokenmgr034
   @Test("token post requests no redirect from transport")
   func testTokenPostRequestsNoRedirectFromTransport() async throws {
     let client = MockApiClient()
@@ -1248,7 +1294,6 @@ import Testing
   /// POST to the redirect target. Like any non-2xx answer, the refusal is an
   /// OAuth2ServerException carrying that status.
   @Test(arguments: [301, 302, 303, 307, 308])
-  // bhv: authoauthtwotokenmgr033
   func testTokenEndpointRedirectIsRejected(status: Int) async {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "", statusCode: status))
@@ -1265,7 +1310,6 @@ import Testing
     #expect(error?.statusCode == status)
   }
 
-  // bhv: authoauthtwotokenmgr031
   @Test("a failed token request raises an error")
   func testAFailedTokenRequestRaisesAnError() async {
     let client = MockApiClient()
@@ -1287,7 +1331,6 @@ import Testing
 
   /// A 2xx response whose body omits access_token must surface as the typed
   /// OAuth2TokenException.missingAccessToken, not silently cache an empty token.
-  // bhv: authoauthtwotokenmgr036
   @Test("a token response without an access token raises the typed token error")
   func testATokenResponseWithoutAnAccessTokenRaisesTheTypedTokenError() async {
     let client = MockApiClient()
@@ -1321,7 +1364,6 @@ import Testing
     ("{\"access_token\":5}", "access_token"),
     ("[1,2]", "JSON object"),
   ])
-  // bhv: misc069
   func testATokenResponseWithAnEmptyOrNonStringAccessTokenOrANonObjectBodyIsRefused(
     body: String, names: String
   ) async {
@@ -1343,7 +1385,6 @@ import Testing
 
   /// A 2xx response whose body is not a token JSON object must surface as
   /// OAuth2TokenException.invalidResponse, not a foreign DecodingError.
-  // bhv: authoauthtwotokenmgr001
   @Test("a 2xx token response that is not JSON raises the OAuth2 token error")
   func testA2xxTokenResponseThatIsNotJSONRaisesTheOAuth2TokenError() async {
     let client = MockApiClient()
@@ -1371,9 +1412,8 @@ import Testing
   }
 
   /* A 2xx token body that is not JSON is not echoed into the error message. */
-  // bhv: authoauthtwotokenmgr041
-  @Test("a 2xx token response that is not a JSON object is refused and its body is not echoed")
-  func testA2xxTokenResponseThatIsNotAJSONObjectIsRefusedAndItsBodyIsNotEchoed() async {
+  @Test("a 2xx token response not holding a json object is refused without echoing it")
+  func testA2xxTokenResponseNotHoldingAJsonObjectIsRefusedWithoutEchoingIt() async {
     let secret = ["sec", "ret-token-41"].joined()
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "access_token=\(secret)&token_type=bearer"))
@@ -1400,7 +1440,6 @@ import Testing
     ("{\"access_token\":42}", "Token response missing or empty access_token field"),
     ("{}", "Token response missing or empty access_token field"),
   ])
-  // bhv: authoauthtwotokenmgr040
   func testUnusableTokenResponseHasTheCanonicalMessageAndNoCause(body: String, message: String)
     async
   {
@@ -1419,7 +1458,6 @@ import Testing
 
   /* F1053: a cancelled caller stops waiting for a shared refresh at once;
      the refresh goes on for the others and its token is cached. */
-  // bhv: auth013
   @Test("cancelling a call stops the token request it started")
   func testCancellingACallStopsTheTokenRequestItStarted() async throws {
     let client = CountingMockApiClient(
@@ -1445,7 +1483,6 @@ import Testing
   }
 
   /* A refresh the transport cancels is rethrown to the caller, and the original grant is not run as a fallback. */
-  // bhv: auth027
   @Test("a cancelled token refresh is rethrown and the original grant is not run as a fallback")
   func testACancelledTokenRefreshIsRethrownAndTheOriginalGrantIsNotRunAsAFallback() async throws {
     let client = MockApiClient()
@@ -1466,7 +1503,6 @@ import Testing
   }
 
   /* A malformed optional field is dropped, a valid error code is kept, and a non-string error is not taken as a code. */
-  // bhv: errors082
   @Test("a token error keeps a valid error code when its optional fields are malformed")
   func testATokenErrorKeepsAValidErrorCodeWhenItsOptionalFieldsAreMalformed() async throws {
     let client = MockApiClient()
@@ -1504,7 +1540,6 @@ import Testing
   /* F863: a token_type other than Bearer (any case) is refused; an absent or
      null one is accepted. */
   @Test(arguments: ["DPoP", "mac", "N_A", "\"\"", "7"])
-  // bhv: authoauthtwotokenmgr038
   func testTokenTypeOtherThanBearerIsRefusedWithoutEchoingIt(tokenType: String) async {
     let client = MockApiClient()
     let quoted = tokenType.hasPrefix("\"") || Int(tokenType) != nil ? tokenType : "\"\(tokenType)\""
@@ -1523,7 +1558,6 @@ import Testing
   @Test(arguments: [
     "\"token_type\":\"bearer\"", "\"token_type\":\"BEARER\"", "\"token_type\":null", "\"x\":1",
   ])
-  // bhv: authoauthtwotokenmgr002
   func testABearerOrAbsentTokenTypeIsAccepted(field: String) async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"t\",\(field)}"))
@@ -1538,7 +1572,6 @@ import Testing
 
   /// RFC 6749 §5.2: a 4xx response with a JSON error object must surface as a
   /// typed OAuth2ServerException carrying code/description/uri.
-  // bhv: authoauthtwotokenmgr042
   @Test("a token server error shows the words of the server as its message")
   func testATokenServerErrorShowsTheWordsOfTheServerAsItsMessage() async {
     let client = MockApiClient()
@@ -1563,7 +1596,6 @@ import Testing
     }
   }
 
-  // bhv: authoauthtwotokenmgr032
   @Test("token endpoint error response parsed to typed error")
   func testTokenEndpointErrorResponseParsedToTypedError() async {
     let client = MockApiClient()
@@ -1594,7 +1626,6 @@ import Testing
   }
 
   /* A non-2xx answer with no OAuth2 error code carries the raw body. */
-  // bhv: authoauthtwotokenmgr047
   @Test("an OAuth2 server error without an error code takes its message from the raw body")
   func testAnOAuth2ServerErrorWithoutAnErrorCodeTakesItsMessageFromTheRawBody() async {
     let client = MockApiClient()
@@ -1656,7 +1687,6 @@ import Testing
     }
   }
 
-  // bhv: authoauthtwotokenmgr019
   @Test("invalidate access token triggers single refetch under concurrency")
   func testInvalidateAccessTokenTriggersSingleRefetchUnderConcurrency() async throws {
     /* After invalidation, 10 concurrent callers must coalesce into exactly
@@ -1698,7 +1728,6 @@ import Testing
 
   /* A stored refresh token is redeemed at refreshURL; the fallback grant
    * goes to tokenURL. */
-  // bhv: authoauthtwotokenmgr029
   @Test("the refresh grant goes to the refresh url")
   func testTheRefreshGrantGoesToTheRefreshUrl() async throws {
     let client = MockApiClient()
@@ -1722,7 +1751,6 @@ import Testing
 
   /* Params that already are a refresh grant are posted exactly once: no
    * internal refresh attempt and no duplicate fallback. */
-  // bhv: authoauthtwotokenmgr023
   @Test("refresh grant in the params is posted exactly once")
   func testRefreshGrantInTheParamsIsPostedExactlyOnce() async throws {
     let client = MockApiClient()
@@ -1747,7 +1775,6 @@ import Testing
 
   /* The token body is emitted in the fixed cross-SDK key order, then any
    * other key sorted. */
-  // bhv: authoauthtwotokenmgr043
   @Test("the token request body is serialised with its parameters in one fixed key order")
   func testTheTokenRequestBodyIsSerialisedWithItsParametersInOneFixedKeyOrder() async throws {
     let client = MockApiClient()
@@ -1770,7 +1797,6 @@ import Testing
   }
 
   /* exchange posts its params even while a cached token is still valid. */
-  // bhv: authoauthtwotokenmgr006
   @Test("exchange bypasses the cached token and the refresh token")
   func testExchangeBypassesTheCachedTokenAndTheRefreshToken() async throws {
     let client = MockApiClient()
@@ -1790,7 +1816,6 @@ import Testing
   }
 
   /* exchange never redeems the stored refresh token. */
-  // bhv: auth053
   @Test("exchanging a code discards any refresh token previously held")
   func testExchangingACodeDiscardsAnyRefreshTokenPreviouslyHeld() async throws {
     let client = MockApiClient()
@@ -1809,7 +1834,6 @@ import Testing
   }
 
   /* A failed exchange restores the previous session and rethrows. */
-  // bhv: authoauthtwotokenmgr015
   @Test("failed exchange restores the previous session")
   func testFailedExchangeRestoresThePreviousSession() async throws {
     let client = MockApiClient()
@@ -1831,10 +1855,10 @@ import Testing
     #expect(manager.refreshToken == "ref1")
     #expect(client.requests.count == 2)
   }
+
   // MARK: - Behaviour catalogue: invalidation before any exchange
 
   /* Invalidating the access token before any exchange raises nothing and sends no request. */
-  // bhv: auth002
   @Test("invalidating the token before any exchange raises nothing and sends no request")
   func testInvalidatingTheTokenBeforeAnyExchangeRaisesNothingAndSendsNoRequest() {
     let client = MockApiClient()
@@ -1844,27 +1868,12 @@ import Testing
     #expect(client.requests.isEmpty)
   }
 
-  /* A token error whose body is not JSON keeps the status and the raw body, with no error code. */
-  // bhv: misc018
-  @Test("a token endpoint error with a non JSON body keeps its status and the raw body text")
-  func testATokenEndpointErrorWithANonJSONBodyKeepsItsStatusAndTheRawBodyText() async throws {
-    let client = MockApiClient()
-    client.responses.append(makeResponse(body: "plain text failure", statusCode: 400))
-    let manager = OAuth2TokenManager()
-    manager.setApiClient(client)
-    let error = await #expect(throws: OAuth2ServerException.self) {
-      _ = try await manager.getAccessToken(
-        tokenURL: "https://auth.example.com/token", params: authorizationCodeGrant)
-    }
-    #expect(error?.statusCode == 400)
-    #expect(error?.code == nil)
-    #expect(error?.errorDescription?.contains("plain text failure") == true)
-  }
   /* The token parameters a caller sets are sent with every token request, refreshes included, after the fields of the grant, and never replace one of them. */
-  // bhv: authoauthtwotokenmgr950
   @Test(
-    "the token parameters are sent with every token request and never replace a field of the grant")
-  func testTheTokenParametersAreSentWithEveryTokenRequestAndNeverReplaceAFieldOfTheGrant()
+    "token parameters set by the caller are sent after the grant fields on each token and refresh request and do not replace grant fields"
+  )
+  func
+    testTokenParametersSetByTheCallerAreSentAfterTheGrantFieldsOnEachTokenAndRefreshRequestAndDoNotReplaceGrantFields()
     async throws
   {
     let client = MockApiClient()
@@ -1889,9 +1898,13 @@ import Testing
   }
 
   /* The token listener is given every token that a grant or a refresh obtains, with its refresh token and expiry, and is not told of a cached token. */
-  // bhv: authoauthtwotokenmgr951
-  @Test("the token listener is given every token a grant or a refresh obtains and no cached one")
-  func testTheTokenListenerIsGivenEveryTokenAGrantOrARefreshObtainsAndNoCachedOne() async throws {
+  @Test(
+    "the token listener is given each token a grant or a refresh obtains with its refresh token and expiry, and no cached token"
+  )
+  func
+    testTheTokenListenerIsGivenEachTokenAGrantOrARefreshObtainsWithItsRefreshTokenAndExpiryAndNoCachedToken()
+    async throws
+  {
     let clock = FakeTokenClock()
     let start = clock.now()
     let client = MockApiClient()
@@ -1921,9 +1934,12 @@ import Testing
   }
 
   /* A restored token is used without a token request until it expires, and its refresh token then obtains the next one. */
-  // bhv: authoauthtwotokenmgr952
-  @Test("a restored token is used until it expires and its refresh token then obtains the next one")
-  func testARestoredTokenIsUsedUntilItExpiresAndItsRefreshTokenThenObtainsTheNextOne() async throws
+  @Test(
+    "a restored token is used with no token request until it expires, then its refresh token obtains the next token"
+  )
+  func
+    testARestoredTokenIsUsedWithNoTokenRequestUntilItExpiresThenItsRefreshTokenObtainsTheNextToken()
+    async throws
   {
     let clock = FakeTokenClock()
     let client = MockApiClient()
@@ -1947,10 +1963,9 @@ import Testing
     #expect(client.requests.map(\.body) == ["grant_type=refresh_token&refresh_token=saved-refresh"])
   }
 
-  /* An error of the token listener fails the call and keeps the token, and the original grant is not run again. */
-  // bhv: authoauthtwotokenmgr953
-  @Test("an error of the token listener fails the call and keeps the token")
-  func testAnErrorOfTheTokenListenerFailsTheCallAndKeepsTheToken() async throws {
+  /* A token listener error fails the call and keeps the obtained token, and the original grant is not run again. */
+  @Test("a token listener error fails the call and the obtained token is kept")
+  func testATokenListenerErrorFailsTheCallAndTheObtainedTokenIsKept() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
     let manager = OAuth2TokenManager()
@@ -1968,31 +1983,39 @@ import Testing
       try await manager.getAccessToken(tokenURL: "https://auth.example.com/token", params: grant)
         == "tok2")
     #expect(client.requests.count == 1)
+  }
 
-    /* A call that waited for the same request uses the token instead of the error. */
+  /* A call that waited for the same request uses the token instead of the error. */
+  @Test("a call that joined a token request gets its token when the listener fails")
+  func testACallThatJoinedATokenRequestGetsItsTokenWhenTheListenerFails() async throws {
+    struct DiskFullError: Error, LocalizedError {
+      var errorDescription: String? { "the disk is full" }
+    }
+    let grant = ["grant_type": "client_credentials"]
     let held = HeldApiClient()
     let shared = OAuth2TokenManager()
     shared.setApiClient(held)
-    shared.setTokenListener { _ in throw URLError(.cannotWriteToFile) }
+    shared.setTokenListener { _ in throw DiskFullError() }
     async let first = shared.getAccessToken(
       tokenURL: "https://auth.example.com/token", params: grant)
     try await held.waitForCalls(1)
     async let second = shared.getAccessToken(
       tokenURL: "https://auth.example.com/token", params: grant)
     try await _Concurrency.Task.sleep(nanoseconds: 100_000_000)
-    try await held.answer("{\"access_token\":\"shared\"}")
+    try await held.answer("{\"access_token\":\"tok1\",\"expires_in\":3600}")
     do {
       _ = try await first
       Issue.record("the call that started the request must fail")
-    } catch is URLError {
+    } catch let error as DiskFullError {
+      #expect(error.errorDescription == "the disk is full")
     }
-    #expect(try await second == "shared")
+    #expect(try await second == "tok1")
+    #expect(held.callCount == 1)
   }
 
   /* A revocation with no URL uses the one set on the authenticator, and an argument wins over it. */
-  // bhv: authoauthtwotokenmgr958
   @Test(
-    "a revocation with no URL uses the one set on the authenticator and an argument wins over it")
+    "a revocation with no URL uses the one set on the authenticator, and an argument wins over it")
   func testARevocationWithNoURLUsesTheOneSetOnTheAuthenticatorAndAnArgumentWinsOverIt() async throws
   {
     let client = MockApiClient()
@@ -2014,7 +2037,6 @@ import Testing
   }
 
   /* A revocation with no URL at all is refused before anything is sent and the token is kept. */
-  // bhv: authoauthtwotokenmgr959
   @Test("a revocation with no URL at all is refused before anything is sent and the token is kept")
   func testARevocationWithNoURLAtAllIsRefusedBeforeAnythingIsSentAndTheTokenIsKept() async throws {
     let client = MockApiClient()
@@ -2036,7 +2058,6 @@ import Testing
   }
 
   /* The authenticator of a scheme that declares x-revocation-url revokes there without an argument. */
-  // bhv: authscheme701
   @Test(
     "the authenticator of a scheme that declares x-revocation-url revokes there without an argument"
   )
@@ -2057,9 +2078,13 @@ import Testing
   }
 
   /* Revoking posts the refresh token, or the access token when no refresh token is held, with the client authentication and forgets the session, and a refused revocation keeps it. */
-  // bhv: authoauthtwotokenmgr954
-  @Test("revoking posts the refresh token or the access token and forgets the session")
-  func testRevokingPostsTheRefreshTokenOrTheAccessTokenAndForgetsTheSession() async throws {
+  @Test(
+    "revoking posts the refresh token, or the access token when none is held, and forgets the session, while a refused revocation keeps it"
+  )
+  func
+    testRevokingPostsTheRefreshTokenOrTheAccessTokenWhenNoneIsHeldAndForgetsTheSessionWhileARefusedRevocationKeepsIt()
+    async throws
+  {
     let client = MockApiClient()
     client.responses.append(
       makeResponse(body: "{\"error\":\"temporarily_unavailable\"}", statusCode: 503))
@@ -2093,9 +2118,13 @@ import Testing
   }
 
   /* A scope set shares the token parameters and the listener of its manager, and its token is saved, restored and revoked with its scopes. */
-  // bhv: authoauthtwotokenmgr955
-  @Test("a scope set shares the token parameters and the listener and is restored and revoked")
-  func testAScopeSetSharesTheTokenParametersAndTheListenerAndIsRestoredAndRevoked() async throws {
+  @Test(
+    "a scope set passes on the manager's token parameters and listener, saves its token with sorted scopes, and restores and revokes that token"
+  )
+  func
+    testAScopeSetPassesOnTheManagersTokenParametersAndListenerSavesItsTokenWithSortedScopesAndRestoresAndRevokesThatToken()
+    async throws
+  {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\"}"))
     client.responses.append(makeResponse(body: ""))
@@ -2127,9 +2156,13 @@ import Testing
   }
 
   /* A token restored while a token request is in flight is the session that is kept, and the answer of that request does not replace it. */
-  // bhv: authoauthtwotokenmgr956
-  @Test("a token restored while a token request is in flight is the session that is kept")
-  func testATokenRestoredWhileATokenRequestIsInFlightIsTheSessionThatIsKept() async throws {
+  @Test(
+    "a token restored while a token request is in flight is kept, the in-flight call returns its own answer, and that answer does not replace the restored token"
+  )
+  func
+    testATokenRestoredWhileATokenRequestIsInFlightIsKeptTheInFlightCallReturnsItsOwnAnswerAndThatAnswerDoesNotReplaceTheRestoredToken()
+    async throws
+  {
     let client = HeldApiClient()
     let manager = OAuth2TokenManager()
     manager.setApiClient(client)
@@ -2152,7 +2185,6 @@ import Testing
   }
 
   /* A call that waited for a revocation does not refresh with the revoked refresh token. */
-  // bhv: authoauthtwotokenmgr957
   @Test("a call that waited for a revocation does not refresh with the revoked refresh token")
   func testACallThatWaitedForARevocationDoesNotRefreshWithTheRevokedRefreshToken() async throws {
     let client = HeldApiClient()
@@ -2196,6 +2228,13 @@ import Testing
       lock.withLock { _waits }
     }
 
+    /// Whether a wait cancels the task that waits and then returns as if nothing had happened.
+    private let cancelsWaiter: Bool
+
+    init(cancelsWaiter: Bool = false) {
+      self.cancelsWaiter = cancelsWaiter
+    }
+
     func now() -> Date {
       Date(timeIntervalSince1970: lock.withLock { _now })
     }
@@ -2209,6 +2248,9 @@ import Testing
       lock.withLock {
         _waits.append(seconds)
         _now += TimeInterval(seconds)
+      }
+      if cancelsWaiter {
+        withUnsafeCurrentTask { $0?.cancel() }
       }
     }
   }
@@ -2229,7 +2271,6 @@ import Testing
     return auth
   }
 
-  // bhv: authoauthtwodevice951
   @Test("a client id with a control character is refused when the device authenticator is built")
   func testAClientIDWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt() {
     for (id, credential) in [("a\r\nb", "client id")] {
@@ -2245,28 +2286,7 @@ import Testing
     }
   }
 
-  /* A negative or malformed interval is five seconds, and a lifetime of that kind is zero. */
-  // bhv: authoauthtwodevice708
-  @Test("a negative or malformed interval is five seconds and a lifetime of that kind is zero")
-  func testANegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() async throws {
-    for value in ["-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true"] {
-      let client = MockApiClient()
-      client.responses.append(
-        makeResponse(
-          body:
-            "{\"device_code\":\"dev-1\",\"user_code\":\"ABCD-EFGH\",\"verification_uri\":\"https://auth.example.com/activate\",\"expires_in\":\(value),\"interval\":\(value)}"
-        ))
-      let auth = try makeDeviceAuthenticator(client: client, scopes: [])
-
-      let read = try await auth.requestDeviceAuthorization()
-
-      #expect(read.expiresIn == 0, "\(value)")
-      #expect(read.interval == 5, "\(value)")
-    }
-  }
-
   /* The device authorization request is a form POST of the client id and the scopes in declared order, and the answer is read into DeviceAuthorization, with an interval of 5 seconds when the server sends none. */
-  // bhv: authoauthtwodevice700
   @Test("the device authorization request posts the client id and space separated scopes")
   func testTheDeviceAuthorizationRequestPostsTheClientIdAndSpaceSeparatedScopes() async throws {
     let client = MockApiClient()
@@ -2313,9 +2333,8 @@ import Testing
   }
 
   /* An unusable device authorization answer is an OAuth2TokenException with a fixed message, and a non-2xx answer is an OAuth2ServerException. */
-  // bhv: authoauthtwodevice701
-  @Test("unusable device authorization responses are typed")
-  func testUnusableDeviceAuthorizationResponsesAreTyped() async throws {
+  @Test("an unusable device authorization response is a token error")
+  func testAnUnusableDeviceAuthorizationResponseIsATokenError() async throws {
     let cases: [(String, String)] = [
       ("<html>ok</html>", "Device authorization response is not valid JSON"),
       ("[\"a\"]", "Device authorization response is not a JSON object"),
@@ -2350,6 +2369,25 @@ import Testing
       #expect(error == .invalidResponse(message), "\(body)")
       #expect(error?.localizedDescription == message)
     }
+  }
+
+  @Test("a negative or malformed device interval is five seconds and such a lifetime is zero")
+  func testANegativeOrMalformedDeviceIntervalIsFiveSecondsAndSuchALifetimeIsZero() async throws {
+    for value in ["-1", "-0.5", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"soon\"", "true"] {
+      let client = MockApiClient()
+      client.responses.append(
+        makeResponse(
+          body:
+            "{\"device_code\":\"d\",\"user_code\":\"u\",\"verification_uri\":\"v\",\"expires_in\":\(value),\"interval\":\(value)}"
+        ))
+      let read = try await makeDeviceAuthenticator(client: client).requestDeviceAuthorization()
+      #expect(read.interval == 5, "\(value)")
+      #expect(read.expiresIn == 0, "\(value)")
+    }
+  }
+
+  @Test("a non success device authorization answer is a server error")
+  func testANonSuccessDeviceAuthorizationAnswerIsAServerError() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: "{\"error\":\"invalid_client\"}", statusCode: 401))
     let auth = try makeDeviceAuthenticator(client: client)
@@ -2361,7 +2399,6 @@ import Testing
   }
 
   /* Polling posts the device code grant to the token URL and keeps polling while the server answers authorization_pending. */
-  // bhv: authoauthtwodevice702
   @Test("polling posts the device code grant and keeps polling while authorization is pending")
   func testPollingPostsTheDeviceCodeGrantAndKeepsPollingWhileAuthorizationIsPending() async throws {
     let client = MockApiClient()
@@ -2387,7 +2424,6 @@ import Testing
   }
 
   /* A slow_down answer adds five seconds to the polling interval. */
-  // bhv: authoauthtwodevice703
   @Test("a slow down answer adds five seconds to the polling interval")
   func testASlowDownAnswerAddsFiveSecondsToThePollingInterval() async throws {
     let client = MockApiClient()
@@ -2404,9 +2440,8 @@ import Testing
   }
 
   /* Any other token error ends polling with the OAuth2ServerException, and polling past expires_in ends with an OAuth2TokenException. */
-  // bhv: authoauthtwodevice704
-  @Test("polling ends on other errors and on expiry")
-  func testPollingEndsOnOtherErrorsAndOnExpiry() async throws {
+  @Test("a refused grant or other token error ends polling with the oauth2 server error")
+  func testARefusedGrantOrOtherTokenErrorEndsPollingWithTheOauth2ServerError() async throws {
     let denied = MockApiClient()
     denied.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
@@ -2418,7 +2453,10 @@ import Testing
           deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))
     }
     #expect(serverError?.code == "access_denied")
+  }
 
+  @Test("polling past expires in ends with the oauth2 token error")
+  func testPollingPastExpiresInEndsWithTheOauth2TokenError() async throws {
     let client = MockApiClient()
     client.responses.append(
       makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
@@ -2436,7 +2474,6 @@ import Testing
   }
 
   /* Before a token is obtained the authenticator refuses to authenticate; after it, the bearer header carries the polled access token. */
-  // bhv: authoauthtwodevice705
   @Test("before polling completes the authenticator refuses and afterwards sends the token")
   func testBeforePollingCompletesTheAuthenticatorRefusesAndAfterwardsSendsTheToken() async throws {
     let client = MockApiClient()
@@ -2458,7 +2495,6 @@ import Testing
   }
 
   /* An expired token with no refresh token to renew it fails locally: no refresh grant is sent. */
-  // bhv: authoauthtwodevice707
   @Test("an expired device token with no refresh token fails locally and sends nothing")
   func testAnExpiredDeviceTokenWithNoRefreshTokenFailsLocallyAndSendsNothing() async throws {
     let client = MockApiClient()
@@ -2479,9 +2515,8 @@ import Testing
   }
 
   /* A restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval. */
-  // bhv: authoauthtwodevice950
-  @Test("a restored token needs no poll and a revoked one needs a new approval")
-  func testARestoredTokenNeedsNoPollAndARevokedOneNeedsANewApproval() async throws {
+  @Test("a restored token authenticates without a poll and a revoked one needs a new approval")
+  func testARestoredTokenAuthenticatesWithoutAPollAndARevokedOneNeedsANewApproval() async throws {
     let client = MockApiClient()
     client.responses.append(makeResponse(body: ""))
     let auth = try makeDeviceAuthenticator(client: client)
@@ -2498,8 +2533,7 @@ import Testing
   }
 
   /* The per-scheme wrapper passes the spec's device authorization URL, token URL and scopes in declared order. */
-  // bhv: authoauthtwodevice706
-  @Test("the generated device scheme wrapper passes the spec UR ls and scopes in declared order")
+  @Test("the generated device scheme wrapper passes the spec urls and scopes in declared order")
   func testTheGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder() async throws {
     let client = MockApiClient()
     client.responses.append(
@@ -2520,5 +2554,129 @@ import Testing
     #expect(client.requests[0].url == "https://auth.example.com/oauth/device")
     #expect(client.requests[0].body == "client_id=device-client&scope=pets%3Aread+pets%3Awrite")
     #expect(client.requests[1].url == "https://auth.example.com/oauth/token")
+  }
+
+  @Test("a bearer token type is accepted in any letter case")
+  func testABearerTokenTypeIsAcceptedInAnyLetterCase() async throws {
+    let client = MockApiClient()
+    client.responses = [
+      ApiHttpResponse(
+        statusCode: 200,
+        body: #"{"access_token":"mixed-case-token","token_type":"BeArEr","expires_in":3600}"#,
+        headers: [:])
+    ]
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+
+    let token = try await manager.getAccessToken(
+      tokenURL: "https://auth.example.com/token", params: ["grant_type": "client_credentials"])
+
+    #expect(token == "mixed-case-token")
+  }
+
+  @Test("a call waiting for a token request leaves when its own cancellation fires")
+  func testACallWaitingForATokenRequestLeavesWhenItsOwnCancellationFires() async throws {
+    let client = HeldApiClient()
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let tokenURL = "https://auth.example.com/token"
+    let grant = ["grant_type": "client_credentials"]
+
+    async let owner = manager.getAccessToken(tokenURL: tokenURL, params: grant)
+    try await client.waitForCalls(1)
+    let waiter = _Concurrency.Task {
+      try await manager.getAccessToken(tokenURL: tokenURL, params: grant)
+    }
+    try await _Concurrency.Task.sleep(nanoseconds: 100_000_000)
+    waiter.cancel()
+
+    let outcome = await waiter.result
+    #expect(throws: CancellationError.self) { try outcome.get() }
+    #expect(client.callCount == 1, "the waiting call must not send a request of its own")
+
+    try await client.answer(#"{"access_token":"owner-token","expires_in":3600}"#)
+    #expect(try await owner == "owner-token")
+  }
+
+  @Test("a call waits as long as the token request in flight takes")
+  func testACallWaitsAsLongAsTheTokenRequestInFlightTakes() async throws {
+    let client = HeldApiClient()
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let tokenURL = "https://auth.example.com/token"
+
+    async let token = manager.getAccessToken(
+      tokenURL: tokenURL, params: ["grant_type": "client_credentials"])
+    try await client.waitForCalls(1)
+    try await _Concurrency.Task.sleep(nanoseconds: 300_000_000)
+    #expect(client.callCount == 1)
+
+    try await client.answer(#"{"access_token":"slow-token","expires_in":3600}"#)
+    #expect(try await token == "slow-token")
+  }
+
+  @Test("an invalidate during a refresh keeps the new token with its expiry")
+  func testAnInvalidateDuringARefreshKeepsTheNewTokenWithItsExpiry() async throws {
+    let client = HeldApiClient()
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let tokenURL = "https://auth.example.com/token"
+    let grant = ["grant_type": "client_credentials"]
+
+    async let refresh = manager.getAccessToken(tokenURL: tokenURL, params: grant)
+    try await client.waitForCalls(1)
+    manager.invalidateAccessToken()
+    try await client.answer(#"{"access_token":"fresh-token","expires_in":3600}"#)
+
+    #expect(try await refresh == "fresh-token")
+    #expect(try await manager.getAccessToken(tokenURL: tokenURL, params: grant) == "fresh-token")
+    #expect(client.callCount == 1, "the new token keeps its expiry, so no second request is sent")
+  }
+
+  @Test("two exchanges at the same time run one after the other")
+  func testTwoExchangesAtTheSameTimeRunOneAfterTheOther() async throws {
+    let client = HeldApiClient()
+    let manager = OAuth2TokenManager()
+    manager.setApiClient(client)
+    let tokenURL = "https://auth.example.com/token"
+
+    async let first: Void = manager.exchange(
+      tokenURL: tokenURL, params: ["grant_type": "authorization_code", "code": "first-code"])
+    try await client.waitForCalls(1)
+    async let second: Void = manager.exchange(
+      tokenURL: tokenURL, params: ["grant_type": "authorization_code", "code": "second-code"])
+    try await _Concurrency.Task.sleep(nanoseconds: 100_000_000)
+    #expect(client.callCount == 1, "the second exchange must wait for the first")
+
+    try await client.answer(#"{"access_token":"first-session","refresh_token":"first-refresh"}"#)
+    try await first
+    try await client.waitForCalls(2)
+    #expect(client.callCount == 2)
+
+    try await client.answer(#"{"access_token":"second-session","refresh_token":"second-refresh"}"#)
+    try await second
+    #expect(manager.refreshToken == "second-refresh")
+  }
+}
+
+extension OAuth2TokenManagerTests {
+  @Test("cancelling a device poll ends the wait with the cancelled error")
+  func testCancellingADevicePollEndsTheWaitWithTheCancelledError() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"error\":\"authorization_pending\"}", statusCode: 400))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"device-token\"}"))
+    let auth = try makeDeviceAuthenticator(
+      client: client, clock: FakeDeviceClock(cancelsWaiter: true))
+    let poll = _Concurrency.Task {
+      try await auth.pollForToken(
+        DeviceAuthorization(
+          deviceCode: "dev-1", userCode: "u", verificationURI: "v", expiresIn: 600, interval: 5))
+    }
+
+    await #expect(throws: CancellationError.self) {
+      try await poll.value
+    }
+    #expect(client.requests.isEmpty)
   }
 }

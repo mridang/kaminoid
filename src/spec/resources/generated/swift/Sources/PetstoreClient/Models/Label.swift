@@ -55,3 +55,5 @@ public struct Label: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.text), forKey: .text)
   }
 }
+
+extension Label: JSONObjectModel {}

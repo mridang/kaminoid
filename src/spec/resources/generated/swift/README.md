@@ -850,12 +850,6 @@ func createAdoptionOrReport(client: Client, adoption: Adoption, options: CreateA
         print("Server error: \(error)")
     } catch let error as ApiException {
         print("API error: \(error)")
-    } catch let error as SerializationException {
-        print("Body could not be encoded or decoded: \(error)")
-    } catch let error as OAuth2ServerException {
-        print("Token request refused with status \(error.statusCode): \(error)")
-    } catch let error as OAuth2TokenException {
-        print("Unusable token response: \(error)")
     } catch let error as OpenAPIException {
         print("SDK error: \(error)")
     }
@@ -971,6 +965,8 @@ The package has no `audit` target, because the toolchain has no audit command of
 - Name: `PetstoreClient`
 - Version: managed via git tags (SwiftPM)
 - License: Apache-2.0
+- Documentation: <https://docs.example.com/petstore>
+- Issues: <https://git.example.com/acme/petstore-client/issues>
 
 The package follows semantic versioning: a patch release only fixes bugs, a minor
 release only adds members, and a major release may change the public API. The

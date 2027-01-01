@@ -302,3 +302,5 @@ public struct Defaults: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.readings), forKey: .readings)
   }
 }
+
+extension Defaults: JSONObjectModel {}

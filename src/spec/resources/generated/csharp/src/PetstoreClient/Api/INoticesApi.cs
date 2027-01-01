@@ -23,6 +23,7 @@ public interface INoticesApi
     /// <summary>
     /// The <c>AcknowledgeNotice</c> operation.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<NoticeAcknowledgement> AcknowledgeNoticeAsync(
         AcknowledgeNoticeOptions? options = null,
@@ -32,6 +33,7 @@ public interface INoticesApi
     /// <summary>
     /// The <c>AcknowledgeNotice</c> operation with its status code, headers and body.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<
         ApiResult<NoticeAcknowledgement>
@@ -43,6 +45,7 @@ public interface INoticesApi
     /// <summary>
     /// The request of the <c>AcknowledgeNotice</c> operation, built and not sent.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AcknowledgeNoticeAsRequestAsync(
         AcknowledgeNoticeOptions? options = null,
@@ -52,6 +55,7 @@ public interface INoticesApi
     /// <summary>
     /// The <c>AcknowledgeNotice</c> operation with its response body unread and undecoded.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ByteStream> AcknowledgeNoticeWithStreamingResponseAsync(
         AcknowledgeNoticeOptions? options = null,
@@ -61,6 +65,7 @@ public interface INoticesApi
     /// <summary>
     /// The <c>AttachNoticeImage</c> operation.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[PUT /notices/attachment]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task AttachNoticeImageAsync(
         BodySource body,
@@ -72,6 +77,7 @@ public interface INoticesApi
     /// <summary>
     /// The <c>AttachNoticeImage</c> operation with its status code, headers and body.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[PUT /notices/attachment]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<ApiResult<object?>> AttachNoticeImageWithHttpInfoAsync(
         BodySource body,
@@ -83,6 +89,7 @@ public interface INoticesApi
     /// <summary>
     /// The request of the <c>AttachNoticeImage</c> operation, built and not sent.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[PUT /notices/attachment]]></para>
     /// </summary>
     global::System.Threading.Tasks.Task<BuiltRequest> AttachNoticeImageAsRequestAsync(
         BodySource body,

@@ -79,7 +79,7 @@ func (o Vehicle) MarshalJSON() ([]byte, error) {
 	case Car, Truck:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of Vehicle", o.value)
+	return nil, fmt.Errorf("Vehicle holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

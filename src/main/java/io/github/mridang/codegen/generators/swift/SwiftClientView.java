@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import org.openapitools.codegen.CodegenModel;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenProperty;
@@ -379,6 +381,125 @@ public final class SwiftClientView {
         return List.of();
     }
 
+    /**
+     * The first operation with a required JSON body: its reference by argument labels, its type and the type of
+     * its body, or none when the document has no such operation.
+     */
+    public List<Map<String, Object>> requiredBodies() {
+        for (final Object group : groups()) {
+            for (final Object row : listOf(((Map<?, ?>) group).get("operation"))) {
+                final CodegenOperation operation = (CodegenOperation) row;
+                if (operation.isDeprecated || operation.bodyParam == null || !operation.bodyParam.required
+                        || operation.bodyParam.isBinary || operation.getHasFormParams()
+                        || !(operation.vendorExtensions.get("swiftView") instanceof SwiftOperationView view)
+                        || !view.calls() || !view.requestContentTypeParameter().isEmpty()) {
+                    continue;
+                }
+                final StringBuilder labels = new StringBuilder();
+                final List<String> types = new ArrayList<>();
+                String bodyType = "";
+                for (final String parameter : view.parameterTexts()) {
+                    final int colon = parameter.indexOf(": ");
+                    labels.append(parameter, 0, colon + 1);
+                    types.add(parameter.substring(colon + 2));
+                    if (parameter.substring(0, colon).equals(operation.bodyParam.paramName)) {
+                        bodyType = types.getLast();
+                    }
+                }
+                return List.of(Map.of(
+                        "property", Objects.toString(((Map<?, ?>) group).get("clientPropertyName"), ""),
+                        "reference", operation.operationId + "(" + labels + ")",
+                        "functionType", "(" + String.join(", ", types) + ") async throws -> "
+                                + (view.returns().isEmpty() ? "Void" : view.returns().getFirst()),
+                        "bodyType", bodyType));
+            }
+        }
+        return List.of();
+    }
+
+    /** The models the round-trip test reads. */
+    private List<SwiftModelView> checkedModels() {
+        final List<SwiftModelView> models = new ArrayList<>();
+        for (final Object row : listOf(data.get("roundTripModels"))) {
+            if (((Map<?, ?>) row).get("model") instanceof CodegenModel model
+                    && model.vendorExtensions.get("swiftModel") instanceof SwiftModelView view) {
+                models.add(view);
+            }
+        }
+        return models;
+    }
+
+    private static String wireNames(SwiftModelView model, Predicate<SwiftFieldView> test) {
+        return model.storedFields().stream()
+                .filter(test)
+                .map(field -> "\"" + field.wireLiteral() + "\"")
+                .collect(Collectors.joining(", "));
+    }
+
+    /**
+     * What the tests read of each object model: its declared wire names, those with a default, of a time of day
+     * and of a written null, and the places that hold any JSON value, each with the argument that sets it.
+     */
+    public List<Map<String, Object>> objectChecks() {
+        final List<Map<String, Object>> rows = new ArrayList<>();
+        for (final SwiftModelView model : checkedModels()) {
+            if (model.objects().isEmpty()) {
+                continue;
+            }
+            final List<Map<String, Object>> holdings = new ArrayList<>();
+            for (final SwiftFieldView field : model.storedFields()) {
+                if (field.freeForm()) {
+                    holdings.add(Map.of("wireLiteral", field.wireLiteral(), "argument", field.name() + ": $1"));
+                }
+            }
+            if (model.untypedExtras()) {
+                holdings.add(Map.of("wireLiteral", "extra", "argument", "additionalProperties: [\"extra\": $1]"));
+            }
+            rows.add(Map.of(
+                    "modelName", model.modelName(),
+                    "declaredNames", wireNames(model, field -> true),
+                    "defaultNames", wireNames(model, SwiftFieldView::requiredDefault),
+                    "timeNames", wireNames(model, SwiftFieldView::timeOfDay),
+                    "nullNames", wireNames(model, SwiftFieldView::nullWritten),
+                    "keepsExtras", String.valueOf(model.untypedExtras()),
+                    "holdings", holdings));
+        }
+        return rows;
+    }
+
+    /** The wire names of the decimal properties of the object models, as string literals. */
+    public String decimalNames() {
+        return checkedModels().stream()
+                .filter(model -> !model.objects().isEmpty())
+                .map(model -> wireNames(model, SwiftFieldView::exactDecimal))
+                .filter(names -> !names.isEmpty())
+                .collect(Collectors.joining(", "));
+    }
+
+    /** The names of the unions that a discriminator mapping decodes. */
+    public List<String> keyedUnionNames() {
+        return checkedModels().stream()
+                .filter(model -> !model.oneOfs().isEmpty() && !model.mappings().isEmpty())
+                .map(SwiftModelView::modelName)
+                .toList();
+    }
+
+    /** The names of the unions of one variant at a time that no discriminator mapping decodes. */
+    public List<String> plainUnionNames() {
+        return checkedModels().stream()
+                .filter(model -> !model.oneOfs().isEmpty() && model.mappings().isEmpty())
+                .map(SwiftModelView::modelName)
+                .toList();
+    }
+
+    /** The names of the unions that keep every variant that matches. */
+    public List<String> inclusiveUnionNames() {
+        return checkedModels().stream()
+                .filter(model -> !model.anyOfs().isEmpty())
+                .map(SwiftModelView::modelName)
+                .toList();
+    }
+
     /** The first model of the document, when there is one. */
     public List<Object> firstModels() {
         final List<?> models = listOf(data.get("models"));
@@ -436,13 +557,12 @@ public final class SwiftClientView {
             wrappers.add(Map.of(
                     "className", Objects.toString(entry.get("className"), ""),
                     "envVars", variables,
+                    "emptyVariableName", Objects.toString(entry.get("emptyVariableName"), ""),
                     "firstEnvVars", variables.isEmpty() ? List.of() : OptionalBlock.of(variables.getFirst()),
                     "metadataUrlTests", OptionalBlock.of(OptionalBlock.isSet(entry.get("metadataUrlTest"))
                             ? literalOf(entry.get("oauth2MetadataUrl"))
                             : null),
-                    "emptyVariableTests", OptionalBlock.of(OptionalBlock.isSet(entry.get("hasEmptyVariableBhv"))
-                            ? entry.get("emptyVariableBhv")
-                            : null)));
+                    "emptyVariableTests", OptionalBlock.when(OptionalBlock.isSet(entry.get("hasEmptyVariableBhv")))));
         }
         return wrappers;
     }

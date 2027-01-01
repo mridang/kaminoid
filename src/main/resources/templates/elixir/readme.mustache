@@ -496,11 +496,15 @@ defmodule ErrorHandling do
           {{moduleName}}.Errors.ServerException.server_error?(e) ->
             IO.puts("Server error: #{e.message}")
 
+          {{moduleName}}.Errors.ApiException.api_error?(e) ->
+            IO.puts("API error: #{e.message}")
+
           {{moduleName}}.Errors.{{rootErrorClassName}}.{{errorPrefixSnake}}_error?(e) ->
             IO.puts("SDK error: #{Exception.message(e)}")
 
+          # What is no SDK error, such as a cancellation, goes on to the caller.
           true ->
-            IO.puts("Error: #{Exception.message(e)}")
+            raise e
         end
     end
   end

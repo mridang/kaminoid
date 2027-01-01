@@ -18,17 +18,11 @@ use OpenTelemetry\SDK\Trace\SpanExporter\InMemoryExporter;
 use OpenTelemetry\SDK\Trace\SpanProcessor\SimpleSpanProcessor;
 use OpenTelemetry\SDK\Trace\TracerProvider;
 
-test('adding trace context does nothing when no tracer is active', function (): void {
-    $headers = [];
-    TraceContextUtil::injectTraceContext($headers);
-    expect($headers)->toBeEmpty();
-})->group('tracing007');
-
 test('empty headers do not cause exception', function (): void {
     $headers = [];
     TraceContextUtil::injectTraceContext($headers);
     expect($headers)->toBeEmpty();
-})->group('tracing003');
+});
 
 /**
  * Test that injectTraceContext does not inject traceparent when OTel is not installed.
@@ -37,31 +31,25 @@ test('does not inject traceparent without OTel', function (): void {
     $headers = [];
     TraceContextUtil::injectTraceContext($headers);
     expect($headers)->not->toHaveKey('traceparent');
-})->group('tracing001');
+});
 
 test('does not inject tracestate without OTel', function (): void {
     $headers = [];
     TraceContextUtil::injectTraceContext($headers);
     expect($headers)->not->toHaveKey('tracestate');
-})->group('tracing002');
+});
 
 test('adding trace context preserves the Authorization header', function (): void {
     $headers = ['Authorization' => 'Bearer token123'];
     TraceContextUtil::injectTraceContext($headers);
     expect($headers['Authorization'])->toEqual('Bearer token123');
-})->group('tracing010');
-
-test('adding trace context preserves the Content-Type header', function (): void {
-    $headers = ['Content-Type' => 'application/json'];
-    TraceContextUtil::injectTraceContext($headers);
-    expect($headers['Content-Type'])->toEqual('application/json');
-})->group('tracing011');
+});
 
 test('preserves X Request ID header', function (): void {
     $headers = ['X-Request-ID' => 'req-12345'];
     TraceContextUtil::injectTraceContext($headers);
     expect($headers['X-Request-ID'])->toEqual('req-12345');
-})->group('tracing012');
+});
 
 test('adding trace context preserves all existing headers', function (): void {
     $headers = [
@@ -74,7 +62,7 @@ test('adding trace context preserves all existing headers', function (): void {
     expect($headers['Authorization'])->toEqual('Bearer token');
     expect($headers['Content-Type'])->toEqual('application/json');
     expect($headers['X-Request-ID'])->toEqual('abc-123');
-})->group('tracing009');
+});
 
 /**
  * Registers an OpenTelemetry SDK with the W3C trace-context propagator and an
@@ -148,7 +136,7 @@ test('injects traceparent when a span is active', function (): void {
         );
         expect($exporter->getSpans())->toHaveCount(1);
     });
-})->group('tracing006');
+});
 
 test('includes tracestate when present on the active span', function (): void {
     withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
@@ -159,7 +147,28 @@ test('includes tracestate when present on the active span', function (): void {
         expect($headers['traceparent'] ?? '')->toStartWith('00-0af7651916cd43dd8448eb211c80319c-');
         expect($headers['tracestate'] ?? null)->toBe('vendor=value');
     });
-})->group('tracing005');
+});
+
+test('replacing the trace propagator while other calls inject trace context is race free', function (): void {
+    // PHP runs one call at a time, so a replacement and an injection alternate instead of overlapping.
+    withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
+        for ($i = 0; $i < 800; $i++) {
+            $scope = Configurator::create()
+                ->withPropagator(\OpenTelemetry\Context\Propagation\NoopTextMapPropagator::getInstance())
+                ->activate();
+            try {
+                $silent = injectTraceUnder($tracerProvider, Context::getRoot());
+            } finally {
+                $scope->detach();
+            }
+            $traced = injectTraceUnder($tracerProvider, Context::getRoot());
+
+            expect($silent)->not->toHaveKey('traceparent');
+            expect($traced['traceparent'] ?? '')->toContain($traced['x-test-trace-id']);
+        }
+        expect($exporter->getSpans())->toHaveCount(1600);
+    });
+});
 
 test('omits tracestate when empty on the active span', function (): void {
     withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
@@ -167,7 +176,7 @@ test('omits tracestate when empty on the active span', function (): void {
         expect($headers)->toHaveKey('traceparent');
         expect($headers)->not->toHaveKey('tracestate');
     });
-})->group('tracing008');
+});
 
 test('formats trace flags correctly on the active span', function (): void {
     withTestTracing(function (InMemoryExporter $exporter, TracerProvider $tracerProvider): void {
@@ -176,7 +185,7 @@ test('formats trace flags correctly on the active span', function (): void {
         expect($sampled['traceparent'] ?? '')->toEndWith('-01');
         expect($unsampled['traceparent'] ?? '')->toEndWith('-00');
     });
-})->group('tracing004');
+});
 
 test('a trace propagator the caller registers injects trace context and keeps existing headers', function (): void {
     $propagator = new class implements TextMapPropagatorInterface {
@@ -210,4 +219,4 @@ test('a trace propagator the caller registers injects trace context and keeps ex
     } finally {
         $scope->detach();
     }
-})->group('misc002');
+});

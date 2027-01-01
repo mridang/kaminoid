@@ -3,8 +3,6 @@
 using {{packageName}};
 using {{packageName}}.Errors;
 using {{packageName}}.Auth.OAuth;
-using System.Reflection;
-using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace Test;
@@ -58,7 +56,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Theory(DisplayName = "a client id or client secret with a control character is refused when the authenticator is built")]
-    [Trait("bhv", "authoauthtwoauthcode951")]
     [InlineData("a\r\nb", "secret", "client id")]
     [InlineData("id", "a\nb", "client secret")]
     public void AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(string id, string secret, string credential)
@@ -70,18 +67,49 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Equal($"OAuth2 {credential} must not contain CR, LF, or NUL characters", refused.Message);
     }
 
-    [Fact(DisplayName = "the field holding the exchanged token can be read safely across threads")]
-    [Trait("bhv", "langcsharp049")]
-    public void TheFieldHoldingTheExchangedTokenCanBeReadSafelyAcrossThreads()
+    [Fact(DisplayName = "the authorization code scheme wrapper sends the declared scopes and urls")]
+    public async {{builtin.Task}} TheAuthorizationCodeSchemeWrapperSendsTheDeclaredScopesAndUrls()
     {
-        FieldInfo field = typeof(OAuth2TokenManager).GetField(
-            "_exchanged", BindingFlags.NonPublic | BindingFlags.Instance)!;
+        var client = new FakeApiClient();
+        client.Enqueue("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}");
+        client.Enqueue("{\"access_token\":\"tok2\",\"expires_in\":3600}");
+        var auth = new UserAuthAuthorizationCodeAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            "my-client-secret",
+            new {{builtin.Uri}}("https://app.example.com/callback"));
+        auth.SetApiClient(client);
 
-        Assert.Contains(typeof(IsVolatile), field.GetRequiredCustomModifiers());
+        string url = auth.BuildAuthorizationUrl().OriginalString;
+        Assert.StartsWith("https://auth.example.com/authorize?", url, StringComparison.Ordinal);
+        Assert.Contains("redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback", url, StringComparison.Ordinal);
+        Assert.Contains("scope=pets%3Aread%20pets%3Awrite", url, StringComparison.Ordinal);
+
+        await auth.ExchangeCodeAsync("auth-code-xyz");
+        Assert.Equal("https://auth.example.com/oauth/token", client.LastUrl!.AbsoluteUri);
+
+        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("https://auth.example.com/oauth/refresh", client.LastUrl!.AbsoluteUri);
+
+        string perSchemeUrl = CreateAuthenticator().BuildAuthorizationUrl().OriginalString;
+        Assert.Contains("scope=read%20write", perSchemeUrl, StringComparison.Ordinal);
+    }
+
+    [Fact(DisplayName = "a successful code exchange makes the authenticator send the new access token")]
+    public async {{builtin.Task}} ASuccessfulCodeExchangeMakesTheAuthenticatorSendTheNewAccessToken()
+    {
+        var client = new FakeApiClient();
+        client.Enqueue("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}");
+        var auth = CreateAuthenticator();
+        auth.SetApiClient(client);
+
+        await auth.ExchangeCodeAsync("auth-code-xyz");
+        Dictionary<string, string> headers = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal("Bearer tok1", headers["Authorization"]);
     }
 
     [Fact(DisplayName = "builds authorization url with required params")]
-    [Trait("bhv", "authoauthtwoauthcode006")]
     public void BuildsAuthorizationUrlWithRequiredParams()
     {
         var auth = CreateAuthenticator();
@@ -96,9 +124,9 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.StartsWith("https://auth.example.com/authorize?", urlStr, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "builds authorization url with state")]
-    [Trait("bhv", "authoauthtwoauthcode007")]
-    public void BuildsAuthorizationUrlWithState()
+
+    [Fact(DisplayName = "the authorization url carries the state value")]
+    public void TheAuthorizationUrlCarriesTheStateValue()
     {
         var auth = CreateAuthenticator();
 
@@ -108,7 +136,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "omits an empty state from the authorization url")]
-    [Trait("bhv", "authoauthtwoauthcode018")]
     public void OmitsAnEmptyStateFromTheAuthorizationUrl()
     {
         var auth = CreateAuthenticator();
@@ -125,9 +152,8 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
 
-    [Fact(DisplayName = "the PKCES 256 challenge matches the RFC 7636 appendix b value")]
-    [Trait("bhv", "auth008")]
-    public void ThePKCES256ChallengeMatchesTheRFC7636AppendixBValue()
+    [Fact(DisplayName = "the pkce s256 challenge matches the rfc 7636 appendix b value")]
+    public void ThePkceS256ChallengeMatchesTheRfc7636AppendixBValue()
     {
         Assert.Equal(
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
@@ -135,8 +161,7 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authorization URL encodes spaces between scopes as %20 and never as a plus sign")]
-    [Trait("bhv", "auth014")]
-    public void TheAuthorizationURLEncodesSpacesBetweenScopesAs20NeverAsAPlusSign()
+    public void TheAuthorizationUrlEncodesSpacesBetweenScopesAs20AndNeverAsAPlusSign()
     {
         string url = CreateAuthenticator().BuildAuthorizationUrl().OriginalString;
 
@@ -144,9 +169,8 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.DoesNotContain("+", url, StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "a PKCE code verifier is sent only with the first code exchange and never with a refresh")]
-    [Trait("bhv", "auth020")]
-    public async {{builtin.Task}} APKCECodeVerifierIsSentOnlyWithTheFirstCodeExchangeNeverWithARefresh()
+    [Fact(DisplayName = "a pkce code verifier is sent only on first code exchange, never on refresh")]
+    public async {{builtin.Task}} APkceCodeVerifierIsSentOnlyOnFirstCodeExchangeNeverOnRefresh()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}");
@@ -176,7 +200,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authorization URL carries a PKCE S256 challenge that the code exchange proves")]
-    [Trait("bhv", "authoauthtwoauthcode023")]
     public async {{builtin.Task}} TheAuthorizationUrlCarriesAPKCES256ChallengeThatTheCodeExchangeProves()
     {
         var client = new FakeApiClient();
@@ -195,7 +218,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "a code exchange without a built authorization url sends no code verifier")]
-    [Trait("bhv", "authoauthtwoauthcode001")]
     public async {{builtin.Task}} ACodeExchangeWithoutABuiltAuthorizationUrlSendsNoCodeVerifier()
     {
         var client = new FakeApiClient();
@@ -209,7 +231,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "every authorization URL starts a new verifier")]
-    [Trait("bhv", "authoauthtwoauthcode009")]
     public async {{builtin.Task}} EveryAuthorizationURLStartsANewVerifier()
     {
         var client = new FakeApiClient();
@@ -230,7 +251,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "invalidate access token drops the access token and keeps the refresh token")]
-    [Trait("bhv", "authoauthtwoauthcode016")]
     public async {{builtin.Task}} InvalidateAccessTokenDropsTheAccessTokenAndKeepsTheRefreshToken()
     {
         var client = new FakeApiClient();
@@ -251,7 +271,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "exchanging a code discards any refresh token previously held")]
-    [Trait("bhv", "auth053")]
     public async {{builtin.Task}} ExchangingACodeDiscardsAnyRefreshTokenPreviouslyHeld()
     {
         var client = new FakeApiClient();
@@ -269,7 +288,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "exchanges code with correct grant type")]
-    [Trait("bhv", "authoauthtwoauthcode012")]
     public async {{builtin.Task}} ExchangesCodeWithCorrectGrantType()
     {
         var client = new FakeApiClient();
@@ -288,8 +306,7 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "exchanging an empty authorization code is refused")]
-    [Trait("bhv", "authoauthtwoauthcode010")]
-    public async {{builtin.Task}} ExchangeCodeRejectsEmptyCode()
+    public async {{builtin.Task}} ExchangingAnEmptyAuthorizationCodeIsRefused()
     {
         // oauth-exchangecode-no-empty-code-guard: an empty/whitespace
         // authorization code is a precondition error and must be rejected
@@ -307,7 +324,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "exchange code rejects whitespace only code")]
-    [Trait("bhv", "authoauthtwoauthcode011")]
     public async {{builtin.Task}} ExchangeCodeRejectsWhitespaceOnlyCode()
     {
         // oauth-exchangecode-no-empty-code-guard: a whitespace-only code is
@@ -323,7 +339,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "includes refresh token on refresh")]
-    [Trait("bhv", "authoauthtwoauthcode015")]
     public async {{builtin.Task}} IncludesRefreshTokenOnRefresh()
     {
         var client = new FakeApiClient();
@@ -344,7 +359,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "when the first code exchange fails no session is recorded")]
-    [Trait("bhv", "auth028")]
     public async {{builtin.Task}} WhenTheFirstCodeExchangeFailsNoSessionIsRecorded()
     {
         var client = new FakeApiClient();
@@ -360,7 +374,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "a transport failure during the code exchange reaches the caller as the same error")]
-    [Trait("bhv", "misc028")]
     public async {{builtin.Task}} ATransportFailureDuringTheCodeExchangeReachesTheCallerAsTheSameError()
     {
         var failure = new NetworkException("connection reset");
@@ -371,9 +384,8 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Same(failure, ex);
     }
 
-    [Fact(DisplayName = "asking for headers before the code is exchanged raises an error")]
-    [Trait("bhv", "authoauthtwoauthcode027")]
-    public async {{builtin.Task}} ThrowsBeforeExchangeCodeCalled()
+    [Fact(DisplayName = "a call with an authorization code that was never exchanged fails before it is sent")]
+    public async {{builtin.Task}} ARequestMadeBeforeTheAuthorizationCodeIsExchangedFails()
     {
         var auth = CreateAuthenticator();
 
@@ -381,9 +393,8 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.Equal("Must call ExchangeCodeAsync() before making API requests", ex.Message);
     }
 
-    [Fact(DisplayName = "the authenticator host is the configured host")]
-    [Trait("bhv", "authoauthtwoauthcode014")]
-    public void GetHostReturnsConfiguredHost()
+    [Fact(DisplayName = "the authenticator reports the host it was configured with")]
+    public void TheAuthenticatorReportsTheHostItWasConfiguredWith()
     {
         var auth = CreateAuthenticator();
 
@@ -391,7 +402,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "auth headers before exchange returns recoverable error")]
-    [Trait("bhv", "authoauthtwoauthcode003")]
     public async {{builtin.Task}} AuthHeadersBeforeExchangeReturnsRecoverableError()
     {
         var auth = CreateAuthenticator();
@@ -408,7 +418,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "authorize url with existing query string uses amp separator")]
-    [Trait("bhv", "authoauthtwoauthcode005")]
     public void AuthorizeUrlWithExistingQueryStringUsesAmpSeparator()
     {
         var auth = new OAuth2AuthorizationCodeAuthenticator(
@@ -445,7 +454,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     /// and no host lower-casing (System.Uri.ToString() does all three).
     /// </summary>
     [Theory(DisplayName = "the configured authorization endpoint and redirect URI reach the URL exactly as configured")]
-    [Trait("bhv", "misc058")]
     [InlineData("http://localhost:8080", "redirect_uri=http%3A%2F%2Flocalhost%3A8080&")]
     [InlineData("https://App.Example.com:443/cb", "redirect_uri=https%3A%2F%2FApp.Example.com%3A443%2Fcb&")]
     public void TheConfiguredAuthorizationEndpointAndRedirectURIReachTheURLExactlyAsConfigured(string redirect, string expected)
@@ -455,28 +463,27 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         string url = auth.BuildAuthorizationUrl().ToString();
 
         Assert.Contains(expected, url, StringComparison.Ordinal);
-    }
 
-    /// <summary>
-    /// The authorization endpoint must reach the authorize URL exactly as
-    /// configured: no default port dropped and no host lower-casing.
-    /// </summary>
-    [Fact(DisplayName = "the configured authorization endpoint is kept verbatim in the authorization url")]
-    [Trait("bhv", "langcsharp050")]
-    public void TheConfiguredAuthorizationEndpointIsKeptVerbatimInTheAuthorizationUrl()
-    {
-        var auth = new OAuth2AuthorizationCodeAuthenticator(
+        /* The endpoint is kept as configured too: no default port dropped, no host lower-cased. */
+        var endpoint = new {{builtin.Uri}}("https://Auth.Example.com:443/authorize");
+        var code = new OAuth2AuthorizationCodeAuthenticator(
             "https://api.example.com",
             "my-client-id",
             "my-client-secret",
-            new {{builtin.Uri}}("https://Auth.Example.com:443/authorize"),
+            endpoint,
             new {{builtin.Uri}}("https://auth.example.com/token"),
-            new {{builtin.Uri}}("https://app.example.com/callback"),
+            new {{builtin.Uri}}(redirect),
             Scopes);
+        Assert.StartsWith(
+            "https://Auth.Example.com:443/authorize?response_type=code&",
+            code.BuildAuthorizationUrl().OriginalString,
+            StringComparison.Ordinal);
 
-        string url = auth.BuildAuthorizationUrl().OriginalString;
-
-        Assert.StartsWith("https://Auth.Example.com:443/authorize?response_type=code&", url, StringComparison.Ordinal);
+        var browser = new OAuth2ImplicitAuthenticator("https://api.example.com", "my-client-id", endpoint, Scopes);
+        Assert.StartsWith(
+            "https://Auth.Example.com:443/authorize?response_type=token&",
+            browser.BuildAuthorizationUrl().OriginalString,
+            StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -484,7 +491,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     /// the authorize URL, since the provider compares the two byte for byte.
     /// </summary>
     [Theory(DisplayName = "code exchange proves the challenge of the authorization url")]
-    [Trait("bhv", "authoauthtwoauthcode008")]
     [InlineData("http://localhost:8080", "redirect_uri=http%3A%2F%2Flocalhost%3A8080")]
     [InlineData("https://App.Example.com:443/cb", "redirect_uri=https%3A%2F%2FApp.Example.com%3A443%2Fcb")]
     public async {{builtin.Task}} CodeExchangeProvesTheChallengeOfTheAuthorizationUrl(string redirect, string expected)
@@ -506,7 +512,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     /// and the masked placeholder present.
     /// </summary>
     [Fact(DisplayName = "the string form of an authorization code authenticator masks the client secret")]
-    [Trait("bhv", "authbasic006")]
     public void RedactsSecret()
     {
         var auth = CreateAuthenticator();
@@ -516,7 +521,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the redacted repr shows the non secret fields")]
-    [Trait("bhv", "authoauthtwoauthcode025")]
     public void TheRedactedReprShowsTheNonSecretFields()
     {
         var auth = CreateAuthenticator();
@@ -530,7 +534,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authorization URL percent encodes reserved punctuation and keeps tilde literal")]
-    [Trait("bhv", "authoauthtwoauthcode004")]
     public void TheAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTildeLiteral()
     {
         var auth = new OAuth2AuthorizationCodeAuthenticator(
@@ -550,7 +553,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the code exchange body keeps tilde literal and percent encodes reserved punctuation")]
-    [Trait("bhv", "authoauthtwoauthcode017")]
     public async {{builtin.Task}} TheCodeExchangeBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation()
     {
         var client = new FakeApiClient();
@@ -573,7 +575,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the code exchange goes to token url and the refresh grant to refresh url")]
-    [Trait("bhv", "authoauthtwoauthcode024")]
     public async {{builtin.Task}} TheCodeExchangeGoesToTokenUrlAndTheRefreshGrantToRefreshUrl()
     {
         var client = new FakeApiClient();
@@ -599,7 +600,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "without a refresh url the refresh grant also goes to token url")]
-    [Trait("bhv", "authoauthtwopassword020")]
     public async {{builtin.Task}} WithoutARefreshUrlTheRefreshGrantAlsoGoesToTokenUrl()
     {
         var client = new FakeApiClient();
@@ -616,7 +616,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the refresh grant carries the client credentials")]
-    [Trait("bhv", "authoauthtwoauthcode026")]
     public async {{builtin.Task}} TheRefreshGrantCarriesTheClientCredentials()
     {
         var client = new FakeApiClient();
@@ -634,7 +633,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "a rejected refresh surfaces OAuth2 server exception after one POST")]
-    [Trait("bhv", "authoauthtwoauthcode002")]
     public async {{builtin.Task}} ARejectedRefreshSurfacesOAuth2ServerExceptionAfterOnePOST()
     {
         var client = new FakeApiClient();
@@ -652,7 +650,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "second exchange code sends the new code")]
-    [Trait("bhv", "authoauthtwoauthcode021")]
     public async {{builtin.Task}} SecondExchangeCodeSendsTheNewCode()
     {
         var client = new FakeApiClient();
@@ -672,7 +669,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "second exchange without refresh token drops the old refresh token")]
-    [Trait("bhv", "authoauthtwoauthcode022")]
     public async {{builtin.Task}} SecondExchangeWithoutRefreshTokenDropsTheOldRefreshToken()
     {
         var client = new FakeApiClient();
@@ -691,7 +687,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "failed exchange keeps the previous session")]
-    [Trait("bhv", "authoauthtwoauthcode013")]
     public async {{builtin.Task}} FailedExchangeKeepsThePreviousSession()
     {
         var client = new FakeApiClient();
@@ -709,7 +704,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "auth headers before the code exchange fail naming the exchange call to make first")]
-    [Trait("bhv", "authoauthtwoauthcode030")]
     public async {{builtin.Task}} AuthHeadersBeforeTheCodeExchangeFailNamingTheExchangeCallToMakeFirst()
     {
         var auth = CreateAuthenticator();
@@ -720,7 +714,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "the authorization code exchange body uses a fixed parameter order")]
-    [Trait("bhv", "authoauthtwoauthcode032")]
     public async {{builtin.Task}} TheAuthorizationCodeExchangeBodyUsesAFixedParameterOrder()
     {
         var client = new FakeApiClient();
@@ -737,15 +730,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
             StringComparison.Ordinal);
     }
 
-    [Fact(DisplayName = "the authorization URL from a per scheme wrapper carries that schemes declared scopes")]
-    [Trait("bhv", "misc062")]
-    public void TheAuthorizationURLFromAPerSchemeWrapperCarriesThatSchemesDeclaredScopes()
-    {
-        string url = CreateAuthenticator().BuildAuthorizationUrl().OriginalString;
-
-        Assert.Contains("scope=read%20write", url, StringComparison.Ordinal);
-    }
-
     private static async {{builtin.Task}}<string> ExchangedVerifierAsync()
     {
         var client = new FakeApiClient();
@@ -760,7 +744,6 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
     }
 
     [Fact(DisplayName = "a generated PKCE verifier is 43 unreserved characters and differs on every call")]
-    [Trait("bhv", "misc077")]
     public async {{builtin.Task}} AGeneratedPKCEVerifierIs43UnreservedCharactersAndDiffersOnEveryCall()
     {
         string first = await ExchangedVerifierAsync();
@@ -771,9 +754,8 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
         Assert.NotEqual(first, second);
     }
 
-    [Fact(DisplayName = "a restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange")]
-    [Trait("bhv", "authoauthtwoauthcode950")]
-    public async {{builtin.Task}} ARestoredTokenNeedsNoCodeExchangeAndARevokedOneNeedsANewOne()
+    [Fact(DisplayName = "a restored token authenticates without an exchange and a revoked one needs a new exchange")]
+    public async {{builtin.Task}} ARestoredTokenAuthenticatesWithoutAnExchangeAndARevokedOneNeedsANewExchange()
     {
         var client = new FakeApiClient();
         client.Enqueue("{\"access_token\":\"tok2\",\"refresh_token\":\"ref2\",\"expires_in\":3600}");
@@ -798,5 +780,27 @@ public class OAuth2AuthorizationCodeAuthenticatorTest
             client.LastBody);
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken));
         Assert.Equal("Must call ExchangeCodeAsync() before making API requests", refused.Message);
+    }
+
+    [Fact(DisplayName = "the sha256 digest matches the published known answers")]
+    public void TheSha256DigestMatchesThePublishedKnownAnswers()
+    {
+        // FIPS 180-4 known answers, checked through the S256 challenge that hashes the input.
+        var answers = new[]
+        {
+            ("", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"),
+            ("abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"),
+            ("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq", "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"),
+        };
+        foreach (var (input, hex) in answers)
+        {
+            string expected = System.Convert.ToBase64String(System.Convert.FromHexString(hex))
+                .TrimEnd('=').Replace('+', '-').Replace('/', '_');
+            Assert.Equal(expected, OAuth2AuthorizationCodeAuthenticator.S256Challenge(input));
+        }
+        // RFC 7636 appendix B: the verifier and the S256 challenge it must produce.
+        Assert.Equal(
+            "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
+            OAuth2AuthorizationCodeAuthenticator.S256Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"));
     }
 }

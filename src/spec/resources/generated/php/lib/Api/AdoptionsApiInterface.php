@@ -36,6 +36,8 @@ interface AdoptionsApiInterface
      * Tags: adoptions, pet
      * Security: adoptionAuth (adoptions:write)
      * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+     *
+     * POST /adoptions
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param CreateAdoptionOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -48,6 +50,8 @@ interface AdoptionsApiInterface
      * Create an adoption request, with its status code, headers and body.
      * Tags: adoptions, pet
      * Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param CreateAdoptionOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -92,6 +96,8 @@ interface AdoptionsApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param FindPetsByStatusOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return \Ds\Vector<\PetstoreClient\Models\Pet>
@@ -111,6 +117,8 @@ interface AdoptionsApiInterface
      * Security: petStoreBasic or petStoreBearer
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param FindPetsByStatusOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -165,6 +173,8 @@ interface AdoptionsApiInterface
      * Tags: adoptions
      * Security: adoptionClientAuth (adoptions:read)
      * Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.
+     *
+     * GET /adoptions/{adoptionId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetAdoptionOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -178,6 +188,8 @@ interface AdoptionsApiInterface
      * Fetch the decision on an adoption, with its status code, headers and body.
      * Tags: adoptions
      * Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetAdoptionOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -221,6 +233,8 @@ interface AdoptionsApiInterface
      * Upload the signed adoption contract
      * Tags: adoptions
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadAdoptionContractOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -234,6 +248,8 @@ interface AdoptionsApiInterface
      * Upload the signed adoption contract, with its status code, headers and body.
      * Tags: adoptions
      * Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param UploadAdoptionContractOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

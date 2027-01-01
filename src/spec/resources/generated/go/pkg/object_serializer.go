@@ -58,11 +58,11 @@ func serialize(object any) ([]byte, error) {
 	if wrapper, ok := object.(oneOfUnwrapper); ok {
 		object = wrapper.GetActualInstance()
 	}
-	// encoding/json escapes '<', '>' and '&' as </>/& by
-	// default (an HTML-safety measure for `<script>` embedding). The other
-	// SDKs emit those bytes literally, so disable HTML escaping to keep the
-	// wire bytes identical across languages. json.Encoder.Encode appends a
-	// trailing newline, which is trimmed to match json.Marshal's output.
+	/* encoding/json escapes '<', '>' and '&' as </>/& by
+	 * default (an HTML-safety measure for `<script>` embedding). The other
+	 * SDKs emit those bytes literally, so disable HTML escaping to keep the
+	 * wire bytes identical across languages. json.Encoder.Encode appends a
+	 * trailing newline, which is trimmed to match json.Marshal's output. */
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
@@ -103,6 +103,15 @@ var (
 // decimalValueType is the reflect type of a decimal.Decimal.
 var decimalValueType = reflect.TypeOf(decimal.Decimal{})
 
+// unwritableInteger is an integer above the signed 64 bit range, the widest an
+// integer schema has. Writing it fails, as in the other SDKs.
+type unwritableInteger uint64
+
+// MarshalJSON refuses the integer.
+func (n unwritableInteger) MarshalJSON() ([]byte, error) {
+	return nil, fmt.Errorf("integer %d is above the signed 64 bit range", uint64(n))
+}
+
 func convertWireScalars(rv reflect.Value) (any, bool) {
 	if !rv.IsValid() {
 		return nil, false
@@ -120,6 +129,11 @@ func convertWireScalars(rv reflect.Value) (any, bool) {
 		return nil, false
 	}
 	switch rv.Kind() {
+	case reflect.Uint, reflect.Uint64, reflect.Uintptr:
+		if rv.Uint() > math.MaxInt64 {
+			return unwritableInteger(rv.Uint()), true
+		}
+		return nil, false
 	case reflect.Interface, reflect.Pointer:
 		if rv.IsNil() {
 			return nil, false
@@ -197,20 +211,32 @@ func unescapeLineSeparators(data []byte) []byte {
 	return out
 }
 
-// isJSONNull reports whether data is exactly the JSON literal null, ignoring
-// surrounding whitespace and a leading UTF-8 byte order mark.
-// looksLikeJSONDocument reports whether body is a JSON document other than a
-// string: an object, an array, a number, a boolean or null. Only a string holds
-// the base64 text of a byte slice; an operation that returns bytes hands over
-// any other JSON document as the bytes that arrived.
-func looksLikeJSONDocument(body string) bool {
-	trimmed := strings.TrimLeft(body, " \t\r\n")
-	if strings.HasPrefix(trimmed, "{") || strings.HasPrefix(trimmed, "[") {
-		return true
+// decodeByteResult returns the bytes of a response body for an operation that
+// returns bytes. Under a JSON Content-Type, or none, a JSON string is strict
+// base64 and any other body is kept as it arrived. Under another text type the
+// bytes are those of the text, and under a binary type the transport carried the
+// body as base64 text, which is decoded.
+func decodeByteResult(body, contentType string) ([]byte, error) {
+	switch {
+	case contentType == "" || newHeaderSelector().isJSONMIME(contentType):
+		/* Only a string holds the base64 text of a byte slice; any other body,
+		 * JSON or not, is handed over as the bytes that arrived (D1063), white
+		 * space and a byte order mark aside. */
+		if trimmed := strings.TrimLeft(strings.TrimPrefix(body, "\uFEFF"), " \t\r\n"); trimmed != "" && trimmed[0] != '"' {
+			return []byte(body), nil
+		}
+		var decoded []byte
+		err := deserialize([]byte(body), &decoded)
+		return decoded, err
+	case isTextContentType(contentType):
+		return []byte(body), nil
+	default:
+		return decodeBinaryResponse(body)
 	}
-	return !strings.HasPrefix(trimmed, "\"") && json.Valid([]byte(trimmed))
 }
 
+// isJSONNull reports whether data is exactly the JSON literal null, ignoring
+// surrounding whitespace and a leading UTF-8 byte order mark.
 func isJSONNull(data []byte) bool {
 	data = bytes.TrimPrefix(data, []byte{0xEF, 0xBB, 0xBF})
 	return string(bytes.TrimSpace(data)) == "null"
@@ -234,10 +260,10 @@ func deserialize(data []byte, target any) error {
 		return nil
 	}
 
-	// RFC 8259 §8.1 forbids a UTF-8 BOM at the start of JSON text, but
-	// Windows-generated payloads often include one and the JSON decoder
-	// rejects it. Strip silently for parity with Java Jackson / C#
-	// System.Text.Json which strip transparently.
+	/* RFC 8259 §8.1 forbids a UTF-8 BOM at the start of JSON text, but
+	 * Windows-generated payloads often include one and the JSON decoder
+	 * rejects it. Strip silently for parity with Java Jackson / C#
+	 * System.Text.Json which strip transparently. */
 	if len(data) >= 3 && data[0] == 0xEF && data[1] == 0xBB && data[2] == 0xBF {
 		data = data[3:]
 	}

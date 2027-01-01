@@ -71,3 +71,5 @@ public struct ReservationReceipt: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.treatment), forKey: .treatment)
   }
 }
+
+extension ReservationReceipt: JSONObjectModel {}

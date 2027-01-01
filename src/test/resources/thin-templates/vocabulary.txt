@@ -12,7 +12,9 @@ collection challenges.cases
 collection defaultAttributes
 collection requirements
 collection vendorExtensions.dartOp.metadataDocBlocks
+collection vendorExtensions.ex.formattedBodies
 collection vendorExtensions.ex.metadataDocBlocks
+collection vendorExtensions.phpView.convertedBodies
 collection vendorExtensions.rubyOp.metadataDocBlocks
 collection security
 collection vendorExtensions.javaOp.metadataDocLines
@@ -102,7 +104,6 @@ collection dartApiKeyAuth
 collection dartApiKeyHeaderTests
 collection dartApis
 collection dartAuthFields
-collection dartAuthSchemeTests
 collection dartAuthorizationCode
 collection dartAuthors
 collection dartBasicAuth
@@ -276,6 +277,18 @@ collection undescribed
 collection undocumented
 collection unkeyed
 collection untypedExtras
+collection dartModelChecks
+collection filledReads
+collection untypedValues
+collection decimalValues
+collection requiredDefaults
+collection timeValues
+collection nullKeepers
+collection view.objects
+collection view.oneOfs
+collection view.alternativeOfs
+collection view.valueOneOfs
+collection view.valueAnyOfs
 collection urls
 collection valueChecks
 collection values
@@ -405,6 +418,12 @@ collection csHomepages
 collection csRepositories
 collection csGitHubRepositories
 collection csTupleTypes
+collection csOpenUnions
+collection csClosedModels
+collection defaulted
+collection csObjectModels
+collection csFirstNullBodies
+collection csLastDecimals
 collection csJsonTypes
 collection propertyNames
 collection csJsonLists
@@ -571,6 +590,7 @@ collection exNullables
 collection exPlainTypes
 collection exPrefixes
 collection exReadOnlys
+collection exRequiredDefaultedFields
 collection exRequiredNullableFields
 collection exRequiredValueFields
 collection exSecretFields
@@ -636,6 +656,8 @@ collection vendorExtensions.go.notesComments
 collection vendorExtensions.go.undeclaredNotes
 collection vendorExtensions.go.rangeSuccesses
 collection vendorExtensions.go.requiredGuards
+collection vendorExtensions.go.requiredBodies
+collection vendorExtensions.go.objectChecks
 collection vendorExtensions.go.responseSummaryComments
 collection vendorExtensions.go.returning
 collection vendorExtensions.go.schemeGroups
@@ -712,6 +734,9 @@ collection goClient.digest
 collection goClient.errorSchemaTests
 collection goClient.firstApiGroups
 collection goClient.roundTripModels
+collection goClient.wireModels
+collection times
+collection plainUnions
 collection plainFailures
 collection authors
 collection firstOperations
@@ -762,13 +787,9 @@ collection goSchemeTests.apiKey
 collection goSchemeTests.basic
 collection goSchemeTests.groups
 collection goSchemeTests.schemes
-collection laterApiKeys
-collection laterBearers
 collection metadataUrls
 collection neitherFirstBasicNorFirstEnv
 collection oauths
-collection unidentifiedFailures
-collection unnamedFailures
 collection bodies
 collection enums
 
@@ -1345,6 +1366,8 @@ collection vendorExtensions.phpModel.enumerations
 collection vendorExtensions.phpModel.tuples
 collection wires
 collection writtenNullTables
+collection requiredDefaultTables
+collection phpSupport.requiredBodies
 collection storedFields
 collection phpSchemaError.families
 collection phpSchemaError.statusRows
@@ -1444,6 +1467,7 @@ collection phpDocs.pagedSignature
 collection phpDocs.repositoryUrl
 collection phpDocs.schemeDescriptions
 collection phpDocs.schemeParams
+collection phpDocs.servers
 collection phpDocs.sseOperations
 collection phpDocs.sseSignature
 # Lists the logicless Rust templates loop over.
@@ -1590,6 +1614,7 @@ collection vendorExtensions.py.tupleSlots
 collection vendorExtensions.py.variants
 collection vendorExtensions.typeImports
 collection pySdk.apiKeyHeaderNames
+collection pySdk.digestImports
 collection pySdk.exampleGroups
 collection pySdk.exampleOperations
 collection pySdk.firstErrorSchemas
@@ -1939,6 +1964,15 @@ collection vendorExtensions.nodeView.parentNames
 collection vendorExtensions.nodeView.passwordTables
 collection vendorExtensions.nodeView.renameTables
 collection vendorExtensions.nodeView.requiredChecks
+collection vendorExtensions.nodeView.defaultedRequired
+collection model.vendorExtensions.nodeView.unionFieldTables
+collection model.vendorExtensions.nodeView.wrapperDiscriminators
+collection unionFieldRows
+collection nodeDecimalKeys
+collection nodeNullBodies
+collection nodeObjectModels
+collection nodeDiscriminatedUnions
+collection nodeOpenUnions
 collection vendorExtensions.nodeView.schemaDocs
 collection vendorExtensions.nodeView.textBlocks
 collection vendorExtensions.nodeView.textItemBlocks
@@ -2030,6 +2064,7 @@ collection vendorExtensions.rubyOp.sseBlocks
 collection vendorExtensions.rubyOp.serverBlocks
 collection vendorExtensions.rubyOp.cookieBlocks
 collection vendorExtensions.rubyOp.formBlocks
+collection vendorExtensions.rubyOp.formattedBodies
 collection vendorExtensions.rubyOp.unionBodies
 flag vendorExtensions.rubyOp.noRangeBlocks
 collection vendorExtensions.rubyOp.rangeBlocks
@@ -2189,6 +2224,7 @@ collection rubyLicenseLines
 collection rubyModelExampleFields
 collection rubyPagedExamples
 collection rubyRepositoryLinks
+collection rubyRequiredBodies
 collection rubySchemeDescriptionBlocks
 collection rubySchemeDescriptions
 collection rubyScopeRows
@@ -2308,6 +2344,12 @@ flag swiftClient.sections.hasOpenIdConnect
 flag swiftClient.sections.hasAnyOAuth2
 flag swiftClient.sections.hasServers
 collection swiftClient.firstOperations
+collection swiftClient.requiredBodies
+collection holdings
+collection swiftClient.objectChecks
+collection swiftClient.keyedUnionNames
+collection swiftClient.plainUnionNames
+collection swiftClient.inclusiveUnionNames
 collection swiftClient.clientSchemes
 collection swiftClient.firstModels
 collection swiftClient.schemeWrappers
@@ -2429,6 +2471,8 @@ collection vendorExtensions.cs.jsonRequiredLines
 collection vendorExtensions.cs.listedMethodNames
 collection vendorExtensions.cs.neverIgnoreLines
 collection vendorExtensions.cs.nullGuardLines
+collection vendorExtensions.cs.openUnions
+collection vendorExtensions.cs.nullBodyLines
 collection vendorExtensions.cs.nullOptionChecks
 collection vendorExtensions.cs.obsoleteLines
 collection vendorExtensions.cs.openPropertyDocLines
@@ -2492,7 +2536,6 @@ collection vendorExtensions.ex.scopeSummaryLines
 collection arrayBody
 collection booleanParser
 collection dateTimeParser
-collection envPreferenceRunLines
 collection go.deprecationLines
 collection go.errVarLines
 collection go.fallibleCommentLines
@@ -2509,9 +2552,7 @@ collection goHeaders.strconvImportLines
 collection goSchemeTests.bearerImportLines
 collection goSchemeTests.oauthImportLines
 collection integerParser
-collection kindPreferenceRunLines
 collection longParser
-collection modeFailureRunLines
 collection numberParser
 collection parsedItemLines
 collection parsedScalarLines
@@ -2551,6 +2592,7 @@ collection vendorExtensions.go.sseUnterminatedLines
 collection vendorExtensions.go.streamInterfaceLines
 
 # Texts, values and blocks the java views decide.
+collection javaFiles.basicEnvironmentSnapshots
 collection javaFiles.challengeImport
 collection javaFiles.digestCredentialTests
 collection javaFiles.closeAssertLines
@@ -2703,6 +2745,12 @@ collection rustClient.closeStatementLines
 collection rustClient.credentialsImportLines
 collection rustClient.credentialsModuleLines
 collection rustClient.credentialsReexportLines
+collection rustClient.declaredOrderRowLines
+collection rustClient.decimalNameLines
+collection rustClient.objectModelRowLines
+collection rustClient.plainUnionRowLines
+collection rustClient.requiredDefaultRowLines
+collection rustClient.timeRowLines
 collection rustClient.deviceAuthorizationDocLines
 collection rustClient.digestAuthDocLines
 collection rustClient.oauthModuleLines

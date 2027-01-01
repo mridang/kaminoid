@@ -12,16 +12,16 @@ package com.example.petstore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class ApiResultTest {
 
   @Test
-  @Tag("results003")
   @DisplayName("exposes status code data raw body and headers")
   void exposesStatusCodeDataRawBodyAndHeaders() {
     ApiResult<String> result =
@@ -39,9 +39,8 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results001")
   @DisplayName("an API result allows null data for an empty response")
-  void allowsNilDataForEmptyResponses() {
+  void anApiResultAllowsNullDataForAnEmptyResponse() {
     // data is @Nullable — void responses carry a null payload but still
     // expose status, raw body, and headers.
     ApiResult<String> result =
@@ -54,10 +53,9 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("langjava082")
   @DisplayName(
-      "the response headers tell whether they are empty and give a copy without one header")
-  void theResponseHeadersTellWhetherTheyAreEmptyAndGiveACopyWithoutOneHeader() {
+      "the response headers say whether they are empty and give a copy without the named headers")
+  void theResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders() {
     ApiHttpResponse.ResponseHeaders headers =
         ApiHttpResponse.ResponseHeaders.of(
             Map.of(
@@ -73,9 +71,8 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results002")
   @DisplayName("an API result exposes the response headers it was built with")
-  void exposesHeaders() {
+  void anApiResultExposesTheResponseHeadersItWasBuiltWith() {
     ApiResult<String> result =
         new ApiResult<>(
             200,
@@ -87,7 +84,6 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results004")
   @DisplayName("an API result exposes the deserialized data")
   void anAPIResultExposesTheDeserializedData() {
     Map<String, Object> data = Map.of("id", 1, "name", "example");
@@ -98,18 +94,36 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results005")
-  @DisplayName("a result exposes the raw response body")
-  void resultExposesTheRawResponseBody() {
-    ApiResult<String> result =
-        new ApiResult<>(
-            200, "payload", "{\"value\":\"payload\"}", ApiHttpResponse.ResponseHeaders.empty());
+  @DisplayName("an API result exposes the deserialized model as its data")
+  void anApiResultExposesTheDeserializedModelAsItsData() {
+    record Payload(int id, String name) {}
 
-    assertEquals("{\"value\":\"payload\"}", result.rawBody());
+    ApiResult<Payload> result =
+        new ApiResult<>(
+            201,
+            new Payload(7, "rex"),
+            "",
+            ApiHttpResponse.ResponseHeaders.of(
+                Map.of("Location", java.util.List.of("/resources/7"))));
+
+    assertEquals(201, result.statusCode());
+    Payload data = java.util.Objects.requireNonNull(result.data());
+    assertEquals(7, data.id());
+    assertEquals("rex", data.name());
+    assertEquals("/resources/7", result.headers().firstValue("Location").orElse(null));
   }
 
   @Test
-  @Tag("results006")
+  @DisplayName("a result built without headers has an empty header collection")
+  void resultBuiltWithoutHeadersHasAnEmptyHeaderCollection() {
+    ApiResult<String> result =
+        new ApiResult<>(200, null, "", ApiHttpResponse.ResponseHeaders.empty());
+
+    assertEquals(ApiHttpResponse.ResponseHeaders.of(Map.of()), result.headers());
+    assertTrue(result.headers().isEmpty());
+  }
+
+  @Test
   @DisplayName("the headers of an API result are a read only copy taken when the result is built")
   void theHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt() {
     // The headers are built from a copy of the lines, so a later change to the
@@ -124,21 +138,55 @@ class ApiResultTest {
   }
 
   @Test
-  @Tag("results007")
-  @DisplayName(
-      "a result returns the payload raw body and response headers together exactly as supplied")
-  void resultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied() {
-    ApiResult<String> result =
-        new ApiResult<>(
-            200,
-            "payload",
-            "{\"a\":1}",
-            ApiHttpResponse.ResponseHeaders.of(
-                Map.of("content-type", java.util.List.of("application/json"))));
+  @DisplayName("the header collection matches names without regard to letter case")
+  void theHeaderCollectionMatchesNamesWithoutRegardToLetterCase() {
+    ApiHttpResponse.ResponseHeaders headers =
+        ApiHttpResponse.ResponseHeaders.of(Map.of("Set-Cookie", List.of("a=1", "b=2")));
+    assertEquals(
+        java.util.Optional.of("a=1"),
+        headers.firstValue("SET-COOKIE"),
+        "the first value is returned whatever the case of the name");
+    assertEquals(List.of("a=1", "b=2"), headers.allValues("set-cookie"));
+    ApiHttpResponse.ResponseHeaders traced =
+        ApiHttpResponse.ResponseHeaders.of(Map.of("X-Trace", List.of("abc")));
+    for (String name : List.of("X-Trace", "x-trace", "X-TRACE")) {
+      assertEquals(java.util.Optional.of("abc"), traced.firstValue(name), name);
+    }
+  }
 
-    assertEquals(200, result.statusCode());
-    assertEquals("payload", result.data());
-    assertEquals("{\"a\":1}", result.rawBody());
+  @Test
+  @DisplayName(
+      "the response headers give the first value of a header whatever the letter case of its name")
+  void theResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName() {
+    ApiHttpResponse.ResponseHeaders headers =
+        ApiHttpResponse.ResponseHeaders.of(
+            Map.of("Content-Type", java.util.List.of("application/json", "text/plain")));
+
+    assertEquals("application/json", headers.firstValue("content-type").orElse(null));
+    assertEquals("application/json", headers.firstValue("CONTENT-TYPE").orElse(null));
+  }
+
+  @Test
+  @DisplayName("an api result cannot be changed after it is built")
+  void anAPIResultCannotBeChangedAfterItIsBuilt() throws NoSuchFieldException {
+    for (java.lang.reflect.RecordComponent component : ApiResult.class.getRecordComponents()) {
+      int modifiers = ApiResult.class.getDeclaredField(component.getName()).getModifiers();
+      assertTrue(java.lang.reflect.Modifier.isFinal(modifiers), component.getName());
+    }
+  }
+
+  @Test
+  @DisplayName("building a result leaves the caller's own header map unchanged")
+  void buildingAResultLeavesTheCallersOwnHeaderMapUnchanged() {
+    Map<String, java.util.List<String>> headers = new java.util.HashMap<>();
+    headers.put("Content-Type", java.util.List.of("application/json"));
+
+    ApiResult<String> result =
+        new ApiResult<>(200, null, "", ApiHttpResponse.ResponseHeaders.of(headers));
+
+    assertEquals(Map.of("Content-Type", java.util.List.of("application/json")), headers);
+    headers.put("X-Added", java.util.List.of("1"));
     assertEquals("application/json", result.headers().firstValue("content-type").orElse(null));
+    assertNull(result.headers().firstValue("x-added").orElse(null));
   }
 }

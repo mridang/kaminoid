@@ -128,22 +128,68 @@ defmodule PetstoreClient.DefaultApiClient do
                 to_string(:file.format_error(reason))
 
       {:ok, contents} ->
-        case :public_key.pem_decode(contents) do
-          [] ->
-            raise ArgumentError,
-                  "failed to parse CA certificate from #{inspect(path)}: " <>
-                    "no PEM blocks found"
+        case ca_certificate_fault(contents) do
+          nil ->
+            :ok
 
-          entries ->
-            if Enum.any?(entries, &match?({:Certificate, _der, :not_encrypted}, &1)) do
-              :ok
-            else
-              raise ArgumentError,
-                    "failed to parse CA certificate from #{inspect(path)}: " <>
-                      "no certificate found"
-            end
+          reason ->
+            raise ArgumentError, "failed to parse CA certificate from #{inspect(path)}: #{reason}"
         end
     end
+  end
+
+  # Why the contents of a CA file are refused, or nil. The marker decides the reason before anything is
+  # parsed, and every CERTIFICATE block must hold an X.509 certificate: one that is skipped would turn up as
+  # a TLS failure at the first request.
+  @spec ca_certificate_fault(binary()) :: String.t() | nil
+  defp ca_certificate_fault(contents) do
+    blocks = length(:binary.matches(contents, "-----BEGIN CERTIFICATE-----"))
+
+    cond do
+      der_certificate?(contents) -> nil
+      :binary.match(contents, "-----BEGIN ") == :nomatch -> "no PEM blocks found"
+      blocks == 0 -> "no X.509 certificate found in a PEM block"
+      true -> certificate_fault(contents, blocks)
+    end
+  end
+
+  # The decoder raises for bad base64 and for a block with no END line. The file can hold a private key too,
+  # so the reason never quotes what was read.
+  defp certificate_fault(contents, blocks) do
+    certificates =
+      for {:Certificate, der, _encryption} <- :public_key.pem_decode(contents), do: der
+
+    cond do
+      length(certificates) != blocks -> "a PEM block cannot be decoded"
+      Enum.all?(certificates, &x509_certificate?/1) -> nil
+      true -> "a CERTIFICATE block does not hold an X.509 certificate"
+    end
+  rescue
+    _ -> "a PEM block cannot be decoded"
+  end
+
+  # Whether a CA file is one certificate in DER form, which has no PEM marker.
+  defp der_certificate?(contents),
+    do: :binary.match(contents, "-----BEGIN ") == :nomatch and x509_certificate?(contents)
+
+  # The trust store of a CA file. Erlang reads only PEM from a path, so a DER file is given as its bytes.
+  defp trust_store(path) do
+    case File.read(path) do
+      {:ok, contents} ->
+        if der_certificate?(contents),
+          do: [cacerts: [contents]],
+          else: [cacertfile: String.to_charlist(path)]
+
+      {:error, _reason} ->
+        [cacertfile: String.to_charlist(path)]
+    end
+  end
+
+  defp x509_certificate?(der) do
+    _ = :public_key.pkix_decode_cert(der, :otp)
+    true
+  rescue
+    _ -> false
   end
 
   # Finch's proxy tuple has no slot for basic-auth credentials,
@@ -265,7 +311,7 @@ defmodule PetstoreClient.DefaultApiClient do
     ensure_not_past_deadline!(client, Keyword.get(request_opts, :deadline))
 
     response =
-      with_transport_errors(fn ->
+      with_transport_errors(Keyword.get(request_opts, :timeout) || opts.timeout, fn ->
         do_request_with_redirects(
           client,
           method,
@@ -374,7 +420,7 @@ defmodule PetstoreClient.DefaultApiClient do
     ensure_not_past_deadline!(client, Keyword.get(request_opts, :deadline))
 
     response =
-      with_transport_errors(fn ->
+      with_transport_errors(Keyword.get(request_opts, :timeout) || opts.timeout, fn ->
         do_request_with_redirects(
           client,
           method,
@@ -423,8 +469,10 @@ defmodule PetstoreClient.DefaultApiClient do
   # transport failure keeps its classification and any other failure is a
   # NetworkException. A malformed request (a bad URL, an unsupported method) is a
   # caller mistake and keeps its ArgumentError, and a cancellation is never
-  # wrapped.
-  defp with_transport_errors(fun) do
+  # wrapped. The connection and receive timers of the HTTP library are as long as
+  # the `timeout` of the call, so either can end it first; both say so in the same
+  # words.
+  defp with_transport_errors(timeout, fun) do
     fun.()
   rescue
     e in [
@@ -436,7 +484,17 @@ defmodule PetstoreClient.DefaultApiClient do
     ] ->
       reraise e, __STACKTRACE__
 
-    e in [Req.TransportError, Req.HTTPError, Finch.Error] ->
+    e in [Req.TransportError] ->
+      error = transport_error(e)
+
+      error =
+        if e.reason == :timeout and timeout,
+          do: %{error | message: "Request timed out after #{timeout} ms"},
+          else: error
+
+      reraise error, __STACKTRACE__
+
+    e in [Req.HTTPError, Finch.Error] ->
       reraise transport_error(e), __STACKTRACE__
 
     e in [ArgumentError] ->
@@ -503,7 +561,7 @@ defmodule PetstoreClient.DefaultApiClient do
             Keyword.get(request_opts, :omit_default_headers, [])
           )
 
-    merged = merge_headers(default_headers, headers)
+    merged = %{} |> merge_headers(default_headers) |> merge_headers(headers)
     check_header_characters!(merged)
 
     merged =
@@ -645,7 +703,8 @@ defmodule PetstoreClient.DefaultApiClient do
   # across Req 0.5.x patch releases; doing it here is deterministic and matches
   # explicit decompression in every other generated client. A response that
   # arrived but cannot be decompressed surfaces as a typed ApiException carrying the
-  # response's real status code, never a NetworkException.
+  # response's real status code. One that stops inside its compressed data did not
+  # arrive in full, so it is a NetworkException (D1155).
   #
   # With a `limit` (`max_response_bytes`), every codec is decoded a piece at a
   # time and stops with ResponseTooLargeException as soon as the output passes the
@@ -730,26 +789,68 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  # Only gunzip when the body actually carries the gzip magic bytes (0x1F 0x8B).
-  # Window bits 31 is gzip framing for the bounded inflater.
-  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, limit)
-       when is_integer(limit),
-       do: bounded_inflate(body, 31, label, status, limit)
-
-  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, _limit) do
-    :zlib.gunzip(body)
-  rescue
-    e ->
-      # reraise, not raise: the SDK error replaces the :zlib failure (no library
-      # exception may escape) but keeps the stack the decompression died on.
-      reraise PetstoreClient.Errors.ApiException,
-              [
-                message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
-                status_code: status,
-                cause: e
-              ],
-              __STACKTRACE__
+  # Raises the network error of a body that stops inside its compressed data.
+  @spec cut_short!(String.t()) :: no_return()
+  @spec cut_short!(String.t(), Exception.t() | nil) :: no_return()
+  defp cut_short!(label, cause \\ nil) do
+    raise PetstoreClient.Errors.NetworkException,
+      message: "Failed to decompress #{label} response body: it stops inside its compressed data",
+      status_code: 0,
+      cause: cause
   end
+
+  # `:zlib.inflateEnd/1` raises when the compressed data did not end.
+  defp ensure_ended!(zstream, label) do
+    :zlib.inflateEnd(zstream)
+  rescue
+    e -> cut_short!(label, e)
+  end
+
+  # Only gunzip when the body actually carries the gzip magic bytes (0x1F 0x8B). A body of several members is
+  # decoded to the content of all of them, and the limit counts them together.
+  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, limit) do
+    gzip = PetstoreClient.StreamBody.gzip_open()
+
+    try do
+      {gzip, {parts, _size}} =
+        PetstoreClient.StreamBody.gzip_feed(gzip, body, {[], 0}, fn output, {parts, size} ->
+          size = size + IO.iodata_length(output)
+
+          if is_integer(limit) and size > limit do
+            raise PetstoreClient.Errors.ResponseTooLargeException,
+              status_code: status,
+              limit: limit
+          end
+
+          {[parts, output], size}
+        end)
+
+      :ok = ensure_ended!(gzip.zstream, label)
+      IO.iodata_to_binary(parts)
+    rescue
+      e in [
+        PetstoreClient.Errors.ResponseTooLargeException,
+        PetstoreClient.Errors.NetworkException
+      ] ->
+        reraise e, __STACKTRACE__
+
+      e ->
+        # reraise, not raise: the SDK error replaces the :zlib failure (no library
+        # exception may escape) but keeps the stack the decompression died on.
+        reraise PetstoreClient.Errors.ApiException,
+                [
+                  message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
+                  status_code: status,
+                  cause: e
+                ],
+                __STACKTRACE__
+    after
+      :zlib.close(gzip.zstream)
+    end
+  end
+
+  # The first byte of a member alone is a cut body.
+  defp gunzip_body(<<0x1F>>, label, _status, _limit), do: cut_short!(label)
 
   # The body claims `Content-Encoding: gzip` but lacks the gzip magic
   # bytes (0x1F 0x8B). A mislabelling server (or a tampered response) handed us
@@ -764,47 +865,36 @@ defmodule PetstoreClient.DefaultApiClient do
       status_code: status
   end
 
-  # HTTP "deflate" is zlib-wrapped (RFC 1950); decode with :zlib.uncompress.
+  # HTTP "deflate" is zlib-wrapped (RFC 1950).
   # A raw (headerless) DEFLATE body is rejected, matching the other eleven SDKs
   # (java InflaterInputStream, python zlib.decompress, go zlib.NewReader, rust
   # ZlibDecoder, …), which all handle zlib-wrapped deflate only.
-  defp inflate_body(body, status, limit) when is_integer(limit),
-    do: bounded_inflate(body, 15, "deflate", status, limit)
-
-  defp inflate_body(body, status, _limit) do
-    :zlib.uncompress(body)
-  rescue
-    e ->
-      # reraise, not raise: the SDK error replaces the :zlib failure (no library
-      # exception may escape) but keeps the stack the decompression died on.
-      reraise PetstoreClient.Errors.ApiException,
-              [
-                message: "Failed to decompress deflate response body: #{Exception.message(e)}",
-                status_code: status,
-                cause: e
-              ],
-              __STACKTRACE__
-  end
-
-  # Inflates `body` a piece at a time (`:zlib.safeInflate/2` hands back a little
+  #
+  # The body is inflated a piece at a time (`:zlib.safeInflate/2` hands back a little
   # output per call) and raises ResponseTooLargeException as soon as the output
   # passes `limit`, so a small body that inflates to a huge one is never
-  # inflated in full. A stream that ends before its last block fails like any
-  # other undecodable body.
-  defp bounded_inflate(body, window_bits, label, status, limit) do
+  # inflated in full.
+  defp inflate_body(body, status, limit) do
     z = :zlib.open()
 
     try do
-      :ok = :zlib.inflateInit(z, window_bits)
-      inflate_within(z, :zlib.safeInflate(z, body), [], 0, {status, limit})
+      :ok = :zlib.inflateInit(z, 15)
+      decoded = inflate_within(z, :zlib.safeInflate(z, body), [], 0, {status, limit})
+      :ok = ensure_ended!(z, "deflate")
+      decoded
     rescue
-      e in PetstoreClient.Errors.ResponseTooLargeException ->
+      e in [
+        PetstoreClient.Errors.ResponseTooLargeException,
+        PetstoreClient.Errors.NetworkException
+      ] ->
         reraise e, __STACKTRACE__
 
       e ->
+        # reraise, not raise: the SDK error replaces the :zlib failure (no library
+        # exception may escape) but keeps the stack the decompression died on.
         reraise PetstoreClient.Errors.ApiException,
                 [
-                  message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
+                  message: "Failed to decompress deflate response body: #{Exception.message(e)}",
                   status_code: status,
                   cause: e
                 ],
@@ -815,22 +905,16 @@ defmodule PetstoreClient.DefaultApiClient do
   end
 
   defp inflate_within(z, {state, output}, acc, size, {status, limit} = bound) do
-    produced = IO.iodata_length(output)
-    size = size + produced
+    size = size + IO.iodata_length(output)
 
-    cond do
-      size > limit ->
-        raise PetstoreClient.Errors.ResponseTooLargeException, status_code: status, limit: limit
-
-      state == :finished ->
-        IO.iodata_to_binary([acc, output])
-
-      produced == 0 ->
-        :erlang.error(:data_error)
-
-      true ->
-        inflate_within(z, :zlib.safeInflate(z, []), [acc, output], size, bound)
+    if is_integer(limit) and size > limit do
+      raise PetstoreClient.Errors.ResponseTooLargeException, status_code: status, limit: limit
     end
+
+    # Finished means that no input is left, whether or not the compressed data ended.
+    if state == :finished,
+      do: IO.iodata_to_binary([acc, output]),
+      else: inflate_within(z, :zlib.safeInflate(z, []), [acc, output], size, bound)
   end
 
   # Reads a buffered body under `max_response_bytes`: the chunks are counted as
@@ -903,8 +987,7 @@ defmodule PetstoreClient.DefaultApiClient do
   # output each time the decoder hands it over (at most one window, a few MiB),
   # so under a limit decoding stops with ResponseTooLargeException as soon as the
   # output passes it instead of after the whole body is decoded. A stream that
-  # ends before its last meta-block, or is corrupt, fails like any other
-  # undecodable body.
+  # ends before its last meta-block asks for more input.
   defp brotli_within(decoder, input, acc, size, {status, _limit} = bound) do
     case apply(:brotli_nif, :decoder_decompress_stream, [decoder, input]) do
       :ok ->
@@ -915,6 +998,9 @@ defmodule PetstoreClient.DefaultApiClient do
         {acc, size} = brotli_take(decoder, acc, size, bound)
         rest = binary_part(input, byte_size(input) - remaining, remaining)
         brotli_within(decoder, rest, acc, size, bound)
+
+      {:more_input, _available} ->
+        cut_short!("br")
 
       _ ->
         raise PetstoreClient.Errors.ApiException,
@@ -948,14 +1034,20 @@ defmodule PetstoreClient.DefaultApiClient do
     if Code.ensure_loaded?(:zstd) do
       try do
         # Called through apply/3 so the module still compiles on an older OTP.
-        if is_integer(limit) do
-          {:ok, context} = apply(:zstd, :context, [:decompress])
-          zstd_within(context, body, [], 0, {status, limit})
-        else
-          :zstd |> apply(:decompress, [body]) |> IO.iodata_to_binary()
-        end
+        decoded =
+          if is_integer(limit) do
+            {:ok, context} = apply(:zstd, :context, [:decompress])
+            zstd_within(context, body, [], 0, {status, limit})
+          else
+            :zstd |> apply(:decompress, [body]) |> IO.iodata_to_binary()
+          end
+
+        if zstd_whole?(body), do: decoded, else: cut_short!("zstd")
       rescue
-        e in PetstoreClient.Errors.ResponseTooLargeException ->
+        e in [
+          PetstoreClient.Errors.ResponseTooLargeException,
+          PetstoreClient.Errors.NetworkException
+        ] ->
           reraise e, __STACKTRACE__
 
         e ->
@@ -986,8 +1078,8 @@ defmodule PetstoreClient.DefaultApiClient do
           case apply(:zstd, :finish, [context, piece]) do
             {:done, output} -> {output, <<>>, true}
             {:continue, remainder, output} -> {output, remainder, false}
-            # A stream that ends before its last frame gives nothing more.
-            {:continue, output} -> {zstd_progress!(output), <<>>, false}
+            # A stream that ends before its last frame gives nothing more; `zstd_whole?/1` refuses it.
+            {:continue, output} -> {output, <<>>, IO.iodata_length(output) == 0}
           end
 
         _ ->
@@ -1011,17 +1103,52 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  defp zstd_progress!(output) do
-    if IO.iodata_length(output) == 0, do: :erlang.error(:data_error)
-    output
+  # `:zstd` hands back what it decoded of a body that stops early and says nothing, so the frames are
+  # walked by their lengths (RFC 8878 section 3.1): a body is frames and skippable frames up to its last byte.
+  defp zstd_whole?(<<>>), do: true
+
+  defp zstd_whole?(
+         <<magic::32-little, size::32-little, _content::binary-size(size), rest::binary>>
+       )
+       when magic in 0x184D2A50..0x184D2A5F,
+       do: zstd_whole?(rest)
+
+  defp zstd_whole?(
+         <<0xFD2FB528::32-little, size_flag::2, single::1, _unused::2, checksum::1, dictionary::2,
+           rest::binary>>
+       ) do
+    header = 1 - single + elem({0, 1, 2, 4}, dictionary) + elem({single, 2, 4, 8}, size_flag)
+
+    case rest do
+      <<_header::binary-size(header), blocks::binary>> -> zstd_blocks_whole?(blocks, checksum * 4)
+      _cut -> false
+    end
   end
+
+  defp zstd_whole?(_cut), do: false
+
+  # A block header is 3 bytes: the last-block bit, the type in 2 bits and the size. A run (type 1) holds
+  # one byte whatever its size. The checksum follows the last block.
+  defp zstd_blocks_whole?(<<header::24-little, rest::binary>>, checksum) do
+    <<size::21, type::2, last::1>> = <<header::24>>
+    length = if(type == 1, do: 1, else: size) + last * checksum
+
+    case rest do
+      <<_block::binary-size(length), rest::binary>> when last == 1 -> zstd_whole?(rest)
+      <<_block::binary-size(length), rest::binary>> -> zstd_blocks_whole?(rest, checksum)
+      _cut -> false
+    end
+  end
+
+  defp zstd_blocks_whole?(_cut, _checksum), do: false
 
   @doc """
   Decode a response body to a binary string honouring the `charset` directive
   parsed from the `Content-Type` header. Defaults to UTF-8 when no charset is
   provided. A byte that is invalid in UTF-8 is replaced with U+FFFD, one per
-  bad byte. Falls back to the raw bytes (treated as UTF-8) when the charset is
-  unknown or conversion fails -- never raises.
+  bad byte. A body whose charset is unknown (or plain ASCII), or that does not
+  convert, is read as UTF-8 in the same way, so the result is always valid text
+  -- never raises.
 
   This is exposed for use by error-body decoding paths as well.
   """
@@ -1031,7 +1158,7 @@ defmodule PetstoreClient.DefaultApiClient do
 
     case charset do
       nil ->
-        body
+        String.replace_invalid(body)
 
       "utf-8" ->
         String.replace_invalid(body)
@@ -1039,38 +1166,28 @@ defmodule PetstoreClient.DefaultApiClient do
       "utf8" ->
         String.replace_invalid(body)
 
-      "us-ascii" ->
-        body
-
-      "ascii" ->
-        body
-
       other ->
         {encoding, payload} = charset_encoding(other, body)
 
         case encoding do
-          nil ->
-            body
-
-          :windows_1252 ->
-            decode_windows_1252(payload)
-
-          atom ->
-            try do
-              case :unicode.characters_to_binary(payload, atom, :utf8) do
-                result when is_binary(result) -> result
-                _ -> body
-              end
-            rescue
-              _ -> body
-            catch
-              _, _ -> body
-            end
+          nil -> String.replace_invalid(body)
+          :windows_1252 -> decode_windows_1252(payload)
+          atom -> decode_unicode(payload, atom) || String.replace_invalid(body)
         end
     end
   end
 
   def decode_text_body(body, _content_type), do: body
+
+  # The UTF-8 text of a UTF-16 or UTF-32 body, or nil when the bytes are not in that encoding.
+  defp decode_unicode(payload, encoding) do
+    case :unicode.characters_to_binary(payload, encoding, :utf8) do
+      text when is_binary(text) -> text
+      _ -> nil
+    end
+  rescue
+    _ -> nil
+  end
 
   defp parse_charset(content_type) when is_binary(content_type) do
     content_type
@@ -1276,12 +1393,8 @@ defmodule PetstoreClient.DefaultApiClient do
       if opts.proxy do
         proxy_uri = URI.parse(opts.proxy)
 
-        {scheme, default_port} =
-          if proxy_uri.scheme == "https", do: {:https, 443}, else: {:http, 80}
-
-        proxy =
-          {scheme, String.to_charlist(proxy_uri.host), proxy_uri.port || default_port,
-           [hostname: proxy_uri.host]}
+        {scheme, port} = proxy_endpoint(proxy_uri)
+        proxy = {scheme, String.to_charlist(proxy_uri.host), port, [hostname: proxy_uri.host]}
 
         # Credentials in the proxy URL travel as Proxy-Authorization to the
         # proxy only: on the CONNECT request for an https:// target, and on
@@ -1316,7 +1429,7 @@ defmodule PetstoreClient.DefaultApiClient do
           transport_opts =
             Keyword.get(connect_opts, :transport_opts, [])
             |> Keyword.put(:verify, :verify_peer)
-            |> Keyword.put(:cacertfile, String.to_charlist(opts.ca_cert_path))
+            |> Keyword.merge(trust_store(opts.ca_cert_path))
 
           connect_opts = Keyword.put(connect_opts, :transport_opts, transport_opts)
           Keyword.put(req_opts, :connect_options, connect_opts)
@@ -1335,6 +1448,20 @@ defmodule PetstoreClient.DefaultApiClient do
       end
 
     req_opts
+  end
+
+  # The scheme and the port the proxy is dialled on: a proxy URL without a port means the default of its scheme.
+  defp proxy_endpoint(%URI{scheme: "https", port: port}), do: {:https, port || 443}
+  defp proxy_endpoint(%URI{port: port}), do: {:http, port || 80}
+
+  @doc false
+  # The address of the proxy the transport dials, as `host:port` with the port always written.
+  @spec proxy_address(String.t()) :: String.t()
+  def proxy_address(proxy_url) do
+    uri = URI.parse(proxy_url)
+    {_scheme, port} = proxy_endpoint(uri)
+    host = if String.contains?(uri.host, ":"), do: "[#{uri.host}]", else: uri.host
+    "#{host}:#{port}"
   end
 
   # Credential-bearing headers that must be stripped
@@ -1495,13 +1622,27 @@ defmodule PetstoreClient.DefaultApiClient do
   # cancellation token the request runs in a task that the call watches, so a
   # cancel shuts it down (closing its connection) at once.
   # A deadline spent before the first hop (while the credential was obtained,
-  # say) is a timeout: the request never reaches the transport (misc030).
+  # say) is a timeout: the request never reaches the transport.
   defp ensure_not_past_deadline!(_client, nil), do: :ok
 
   defp ensure_not_past_deadline!(client, deadline) do
     if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
       raise PetstoreClient.Errors.NetworkTimeoutException,
         message: "The call timed out before it was sent",
+        status_code: 0
+    end
+
+    :ok
+  end
+
+  # A redirect that was answered after the budget ran out is not followed: the next hop would be sent
+  # before its wait of 0 ms could end it.
+  defp ensure_time_left!(_client, nil, _call_timeout), do: :ok
+
+  defp ensure_time_left!(client, deadline, call_timeout) do
+    if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
+      raise PetstoreClient.Errors.NetworkTimeoutException,
+        message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
         status_code: 0
     end
 
@@ -1557,7 +1698,7 @@ defmodule PetstoreClient.DefaultApiClient do
         # shutting it down if it overruns the configured timeout.
         task = Task.async(req_fun)
 
-        case Task.yield(task, total) || Task.shutdown(task) do
+        case await_buffered(task, total, PetstoreClient.Clock.for_client(client)) do
           {:ok, {:ok, result}} ->
             result
 
@@ -1570,6 +1711,18 @@ defmodule PetstoreClient.DefaultApiClient do
                 "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
               status_code: 0
         end
+    end
+  end
+
+  # The system clock waits with Task.yield, as before. An injected clock is read for the budget, so
+  # the wait polls it: a fake clock moved forward by the caller ends the call.
+  defp await_buffered(task, total, PetstoreClient.Clock.System),
+    do: Task.yield(task, total) || Task.shutdown(task)
+
+  defp await_buffered(task, total, clock) do
+    case PetstoreClient.CancellationToken.await(task, [], total, clock) do
+      :timeout -> nil
+      reply -> reply
     end
   end
 
@@ -1739,6 +1892,7 @@ defmodule PetstoreClient.DefaultApiClient do
               end
 
               discard_hop(response)
+              ensure_time_left!(client, deadline, call_timeout)
 
               do_request_with_redirects(
                 client,
@@ -1802,7 +1956,8 @@ defmodule PetstoreClient.DefaultApiClient do
         _ -> base |> URI.merge(location) |> URI.to_string()
       end
 
-    if sendable_url?(resolved), do: resolved, else: nil
+    # An empty Location would merge to the request's own URL and loop; it is not a redirect.
+    if String.trim(location) != "" and sendable_url?(resolved), do: resolved, else: nil
   rescue
     _ -> nil
   end
@@ -2108,7 +2263,9 @@ defmodule PetstoreClient.DefaultApiClient do
   # body is sent; any other content is written in place.
   defp render_part({disposition, content_type, headers, content}, boundary) do
     type_line =
-      if content_type, do: "Content-Type: #{part_header_text(content_type)}\r\n", else: ""
+      if content_type,
+        do: "Content-Type: #{part_header_text(content_type, "content type")}\r\n",
+        else: ""
 
     header_lines =
       Enum.map_join(headers, fn {name, value} ->
@@ -2123,12 +2280,12 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  defp part_header_text(text) do
+  defp part_header_text(text, label \\ "part header") do
     text = to_string(text)
 
     if String.contains?(text, ["\r", "\n", <<0>>]) do
       raise ArgumentError,
-            "multipart part header must not contain CR, LF or NUL characters (got: #{inspect(text)})"
+            "multipart #{label} must not contain CR, LF, or NUL characters (got: #{inspect(text)})"
     end
 
     text
@@ -2181,23 +2338,16 @@ defmodule PetstoreClient.DefaultApiClient do
     multipart_file_part(name, filename, content, content_type)
   end
 
-  defp multipart_part(name, {:raw, %PetstoreClient.BodySource{} = source}),
-    do: multipart_part(name, source)
-
-  # A raw-bytes part carries binary content with no explicit filename. The
-  # cross-language contract (go/node/java) reuses the field name as the
-  # filename and derives the Content-Type from that name's extension,
-  # falling back to application/octet-stream when there is none.
-  defp multipart_part(name, {:raw, content}) do
-    multipart_file_part(name, to_string(name), content, nil)
-  end
+  # The file part of an operation. Text, a file or a device in its place is refused before anything is sent.
+  defp multipart_part(name, {:raw, content}),
+    do: multipart_part(name, PetstoreClient.BodySource.validate!(content))
 
   defp multipart_part(name, value) when is_binary(value) do
     {text_disposition(name), nil, value}
   end
 
-  # A BodySource given as a part is a file part under its own filename, else named by its field as a
-  # raw one is.
+  # A BodySource given as a part is a file part under its own filename, else named by its field, and
+  # its Content-Type follows the extension of that name (application/octet-stream when it has none).
   defp multipart_part(name, %PetstoreClient.BodySource{} = source) do
     multipart_file_part(name, set_text(source.filename) || to_string(name), source, nil)
   end
@@ -2239,7 +2389,7 @@ defmodule PetstoreClient.DefaultApiClient do
     str = to_string(name)
 
     if String.contains?(str, ["\r", "\n", <<0>>]) do
-      raise ArgumentError, "multipart field name must not contain CR, LF or NUL characters"
+      raise ArgumentError, "multipart field name must not contain CR, LF, or NUL characters"
     end
 
     escape_quoted(str)
@@ -2262,15 +2412,14 @@ defmodule PetstoreClient.DefaultApiClient do
   """
   @spec build_content_disposition(String.t(), String.t()) :: String.t()
   def build_content_disposition(name, filename) when is_binary(filename) do
-    directive = filename_directive(filename)
-
-    # The field name is checked for CR, LF and NUL too, and its quotes and backslashes are escaped.
-    "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\"" <> directive
+    # The field name is checked first (a raw part takes its name as its filename), then the filename.
+    field = "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\""
+    field <> filename_directive(filename)
   end
 
   defp filename_directive(filename) do
     if String.contains?(filename, ["\r", "\n", <<0>>]) do
-      raise ArgumentError, "multipart file name must not contain CR, LF or NUL characters"
+      raise ArgumentError, "multipart filename must not contain CR, LF, or NUL characters"
     end
 
     if ascii?(filename) do
@@ -2360,7 +2509,11 @@ defmodule PetstoreClient.DefaultApiClient do
     end
   end
 
-  defp text_content_type?(content_type) do
+  # The one rule for a text body, shared with BaseApi: a media type with no parameters, trimmed and
+  # lower-cased, that is text/*, a JSON or XML type, or a +json or +xml suffix.
+  @doc false
+  @spec text_content_type?(String.t()) :: boolean()
+  def text_content_type?(content_type) do
     media_type =
       content_type
       |> String.split(";")
@@ -2412,9 +2565,12 @@ defmodule PetstoreClient.DefaultApiClient do
 
   # Later layer wins and keeps its own spelling: a header the caller passes
   # replaces a default of the same name whatever the casing, so one header is
-  # never sent twice or chosen at random.
+  # never sent twice or chosen at random. Of two spellings in one layer the one
+  # that sorts last wins; a map has no order of its own above 32 keys.
   defp merge_headers(base, overrides) do
-    Enum.reduce(overrides, base, fn {name, value}, acc ->
+    overrides
+    |> Enum.sort_by(fn {name, _value} -> to_string(name) end)
+    |> Enum.reduce(base, fn {name, value}, acc ->
       wanted = String.downcase(to_string(name), :ascii)
 
       acc

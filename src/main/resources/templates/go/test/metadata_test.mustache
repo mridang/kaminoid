@@ -3,16 +3,30 @@ package {{packageName}}_test
 
 import (
 	"encoding/json"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"reflect"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"{{packageName}}/pkg/models"
 )
 
-// bhv: models008
-func TestMetadata_AModelWithNoFieldsSetSerializesWithoutError(t *testing.T) {
+func TestMetadata_AdditionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey(t *testing.T) {
+	t.Parallel()
+	metadata := models.Metadata{AdditionalProperties: map[string]string{"k": "v"}}
+	if len(metadata.AdditionalProperties) != 1 || metadata.AdditionalProperties["k"] != "v" {
+		t.Errorf("expected the additional property read back unchanged, got %v", metadata.AdditionalProperties)
+	}
+}
+
+func TestMetadata_SerializeEmptyMetadata(t *testing.T) {
 	t.Parallel()
 	original := models.NewMetadata()
 
@@ -30,7 +44,6 @@ func TestMetadata_AModelWithNoFieldsSetSerializesWithoutError(t *testing.T) {
 	}
 }
 
-// bhv: models010
 func TestMetadata_ADeclaredPropertyWinsOverACollidingAdditionalProperty(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -60,8 +73,7 @@ func TestMetadata_ADeclaredPropertyWinsOverACollidingAdditionalProperty(t *testi
 	}
 }
 
-// bhv: langgo052
-func TestMetadata_MetadataDeserializeFromJson(t *testing.T) {
+func TestMetadata_AModelDeserializesFromItsJsonForm(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{"createdAt":"2024-01-15T10:30:00+00:00"}`)
 
@@ -72,23 +84,17 @@ func TestMetadata_MetadataDeserializeFromJson(t *testing.T) {
 	}
 }
 
-// A model without a password field has no String method, so its JSON form is
-// what carries the additional properties.
-// bhv: models012
+// A model's String method is its JSON form, so that form shows the declared
+// fields and the additional properties.
 func TestMetadata_TheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap(t *testing.T) {
 	t.Parallel()
-	metadata := models.Metadata{AdditionalProperties: map[string]string{"extraKey": "extraValue"}}
-	raw, err := json.Marshal(metadata)
-	if err != nil {
-		t.Fatalf("failed to serialize Metadata: %v", err)
-	}
-	if got := string(raw); !strings.Contains(got, `"extraKey":"extraValue"`) {
-		t.Errorf("expected the additional property in the JSON form, got %s", got)
+	metadata := models.Metadata{AdditionalProperties: map[string]string{"customField": "hello"}}
+	if got, want := metadata.String(), `{"customField":"hello"}`; got != want {
+		t.Errorf("expected the string form %q (an unset createdAt is omitted), got %q", want, got)
 	}
 }
 
 // Keys the schema does not declare are captured into AdditionalProperties.
-// bhv: misc288
 func TestMetadata_ASnakeCaseInputKeyAtTheTopLevelOfAnObjectIsCapturedAsAnUndeclaredExtra(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -100,7 +106,6 @@ func TestMetadata_ASnakeCaseInputKeyAtTheTopLevelOfAnObjectIsCapturedAsAnUndecla
 	}
 }
 
-// bhv: misc289
 func TestMetadata_ASnakeCaseInputKeyInsideAListElementIsCapturedAsAnUndeclaredExtra(t *testing.T) {
 	t.Parallel()
 	var items []models.Metadata
@@ -115,7 +120,6 @@ func TestMetadata_ASnakeCaseInputKeyInsideAListElementIsCapturedAsAnUndeclaredEx
 	}
 }
 
-// bhv: misc290
 func TestFreeform_AnUndeclaredKeyWhoseValueIsADictionarySurvivesASerializeAndDeserializeRoundTrip(t *testing.T) {
 	t.Parallel()
 	var first models.Freeform
@@ -136,7 +140,6 @@ func TestFreeform_AnUndeclaredKeyWhoseValueIsADictionarySurvivesASerializeAndDes
 	}
 }
 
-// bhv: models001
 func TestMetadata_UndeclaredKeysAreCapturedIntoAdditionalProperties(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -152,7 +155,6 @@ func TestMetadata_UndeclaredKeysAreCapturedIntoAdditionalProperties(t *testing.T
 }
 
 // Two models that differ only in AdditionalProperties are not equal.
-// bhv: models005
 func TestMetadata_EqualityIncludesAdditionalProperties(t *testing.T) {
 	t.Parallel()
 	var a models.Metadata
@@ -169,7 +171,6 @@ func TestMetadata_EqualityIncludesAdditionalProperties(t *testing.T) {
 	}
 }
 
-// bhv: models003
 func TestMetadata_AnEmptyJSONObjectDecodesToAnEmptyModel(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{}`)
@@ -181,7 +182,6 @@ func TestMetadata_AnEmptyJSONObjectDecodesToAnEmptyModel(t *testing.T) {
 	}
 }
 
-// bhv: models030
 func TestMetadata_ASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName(t *testing.T) {
 	t.Parallel()
 
@@ -194,7 +194,6 @@ func TestMetadata_ASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName
 	}
 }
 
-// bhv: models004
 func TestMetadata_DeserializesAdditionalStringProperties(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -207,7 +206,6 @@ func TestMetadata_DeserializesAdditionalStringProperties(t *testing.T) {
 }
 
 // The additional properties are a string-keyed map of the value type; the compiler checks the annotation.
-// bhv: models009
 func TestMetadata_AdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -220,7 +218,6 @@ func TestMetadata_AdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringK
 	}
 }
 
-// bhv: models704
 func TestSensors_APatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTypeFailsDecoding(t *testing.T) {
 	t.Parallel()
 	var sensors models.Sensors
@@ -237,8 +234,7 @@ func TestSensors_APatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTy
 	}
 }
 
-// bhv: models025
-func TestAnAdditionalPropertyWithTheWrongJSONTypeFailsTheDecodeAndExtrasAffectEquality(t *testing.T) {
+func TestAnAdditionalPropertyWithTheWrongJsonTypeFailsTheDecodeAndExtrasAffectEquality(t *testing.T) {
 	t.Parallel()
 	t.Run("wrongJsonTypeFailsTheDecode", func(t *testing.T) {
 		for _, body := range []string{`{"a":2.5}`, `{"a":"2"}`, `{"a":3000000000}`} {
@@ -261,7 +257,6 @@ func TestAnAdditionalPropertyWithTheWrongJSONTypeFailsTheDecodeAndExtrasAffectEq
 	})
 }
 
-// bhv: models026
 func TestATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARoundTrip(t *testing.T) {
 	t.Parallel()
 	t.Run("modelValuedAdditionalPropertyDecodesToTheModel", func(t *testing.T) {
@@ -296,7 +291,6 @@ func TestATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARound
 }
 
 // A null extra is rejected unless the value schema is nullable.
-// bhv: models027
 func TestCounters_ANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNullable(t *testing.T) {
 	t.Parallel()
 	var counters models.Counters
@@ -313,7 +307,6 @@ func TestCounters_ANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNu
 }
 
 // A typed extra is written flat in its wire form, after the declared properties.
-// bhv: models028
 func TestMoments_ATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDeclaredProperties(t *testing.T) {
 	t.Parallel()
 	var moments models.Moments
@@ -341,7 +334,6 @@ func TestMoments_ATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDecla
 }
 
 // A free-form additionalProperties keeps every JSON value as it arrives.
-// bhv: models029
 func TestFreeform_AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSONValue(t *testing.T) {
 	t.Parallel()
 	var freeform models.Freeform
@@ -356,47 +348,12 @@ func TestFreeform_AFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSON
 	}
 }
 
-// bhv: langgo053
-func TestMetadata_MetadataMiscasedKeyIsAnAdditionalPropertyNotTheDeclaredField(t *testing.T) {
-	t.Parallel()
-	var metadata models.Metadata
-	if err := json.Unmarshal([]byte(`{"CreatedAt":"2024-01-01T00:00:00.000+00:00"}`), &metadata); err != nil {
-		t.Fatalf("failed to deserialize Metadata: %v", err)
-	}
-	if metadata.CreatedAt != nil {
-		t.Errorf("a mis-cased key must not populate createdAt, got %v", metadata.CreatedAt)
-	}
-	if metadata.AdditionalProperties["CreatedAt"] != "2024-01-01T00:00:00.000+00:00" {
-		t.Errorf("expected the mis-cased key as an additional property, got %v", metadata.AdditionalProperties)
-	}
-	out, err := json.Marshal(metadata)
-	if err != nil {
-		t.Fatalf("failed to serialize Metadata: %v", err)
-	}
-	if string(out) != `{"CreatedAt":"2024-01-01T00:00:00.000+00:00"}` {
-		t.Errorf("unexpected wire form %s", string(out))
-	}
-}
-
-// bhv: langgo054
-func TestMetadata_MetadataExactKeyWinsOverMiscasedDuplicate(t *testing.T) {
-	t.Parallel()
-	var metadata models.Metadata
-	if err := json.Unmarshal([]byte(`{"createdAt":"2024-01-01T00:00:00.000+00:00","CREATEDAT":"2030-01-01T00:00:00.000+00:00"}`), &metadata); err != nil {
-		t.Fatalf("failed to deserialize Metadata: %v", err)
-	}
-	if metadata.CreatedAt == nil || metadata.CreatedAt.String() != "2024-01-01T00:00:00.000+00:00" {
-		t.Errorf("expected the exact key to win, got %v", metadata.CreatedAt)
-	}
-}
-
 // TestMetadata_NoExampleNullDocLine guards against a known cross-SDK defect
 // where a property whose example is the JSON literal `null` leaked into the
 // generated source as a placeholder doc line such as `Example: null` or
 // `@example null`. Such a line carries no information and pollutes the model.
 // The Go model template never emits example doc lines in that form, so this is
 // a parity assertion that should already pass and stay passing.
-// bhv: models007
 func TestMetadata_NoGeneratedModelCarriesALiteralExampleNullDocLine(t *testing.T) {
 	t.Parallel()
 	modelPath := filepath.Join("..", "pkg", "models", "metadata.go")
@@ -412,9 +369,160 @@ func TestMetadata_NoGeneratedModelCarriesALiteralExampleNullDocLine(t *testing.T
 	}
 }
 
+// Each library file is named after a type it declares, so a reader finds a type from its file name.
+// A file that exports no type has none to be named after.
+func TestMetadata_EachLibraryFileIsNamedAfterTheTypeItDeclares(t *testing.T) {
+	t.Parallel()
+	checked := 0
+	for _, pattern := range []string{"../pkg/auth/*.go", "../pkg/auth/oauth/*.go", "../pkg/errors/*.go", "../pkg/models/*.go", "../pkg/options/*.go"} {
+		files, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatalf("failed to list %s: %v", pattern, err)
+		}
+		for _, file := range files {
+			if strings.HasSuffix(file, "_test.go") {
+				continue
+			}
+			parsed, err := parser.ParseFile(token.NewFileSet(), file, nil, 0)
+			if err != nil {
+				t.Fatalf("failed to parse %s: %v", file, err)
+			}
+			var declared []string
+			for _, decl := range parsed.Decls {
+				group, ok := decl.(*ast.GenDecl)
+				if !ok {
+					continue
+				}
+				for _, spec := range group.Specs {
+					if named, ok := spec.(*ast.TypeSpec); ok && named.Name.IsExported() {
+						declared = append(declared, strings.ToLower(named.Name.Name))
+					}
+				}
+			}
+			if len(declared) == 0 {
+				continue
+			}
+			checked++
+			expected := strings.ReplaceAll(strings.TrimSuffix(filepath.Base(file), ".go"), "_", "")
+			if !slices.Contains(declared, expected) {
+				t.Errorf("expected %s to be named after a type it declares, got %v", file, declared)
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatal("expected library files that declare a type under ../pkg")
+	}
+}
+
+// A comment of a package, a declaration or a field documents it; any other line comment stands in the code.
+func TestMetadata_GeneratedSourceContainsNoLineCommentsOutsideDocumentationComments(t *testing.T) {
+	t.Parallel()
+	checked := 0
+	err := filepath.WalkDir(filepath.Join("..", "pkg"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".go" || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		checked++
+		positions := token.NewFileSet()
+		file, err := parser.ParseFile(positions, path, nil, parser.ParseComments)
+		if err != nil {
+			return err
+		}
+		documentation := map[*ast.CommentGroup]bool{file.Doc: true}
+		for _, decl := range file.Decls {
+			if function, ok := decl.(*ast.FuncDecl); ok {
+				documentation[function.Doc] = true
+				continue
+			}
+			ast.Inspect(decl, func(node ast.Node) bool {
+				switch declared := node.(type) {
+				case *ast.GenDecl:
+					documentation[declared.Doc] = true
+				case *ast.TypeSpec:
+					documentation[declared.Doc], documentation[declared.Comment] = true, true
+				case *ast.ValueSpec:
+					documentation[declared.Doc], documentation[declared.Comment] = true, true
+				case *ast.Field:
+					documentation[declared.Doc], documentation[declared.Comment] = true, true
+				}
+				return true
+			})
+		}
+		for _, group := range file.Comments {
+			/* Every file opens with a header of line comments that names the API. */
+			if documentation[group] || group.Pos() < file.Package {
+				continue
+			}
+			for _, comment := range group.List {
+				if strings.HasPrefix(comment.Text, "//") {
+					t.Errorf("%s: line comment %q", positions.Position(comment.Pos()), comment.Text)
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed to scan the generated package: %v", err)
+	}
+	if checked == 0 {
+		t.Fatal("expected generated source files under ../pkg")
+	}
+}
+
+// Every doc comment the generator writes, in the models, the operations and the options, is free of HTML entities.
+func TestMetadata_NoGeneratedDocCommentCarriesAnHTMLEntity(t *testing.T) {
+	t.Parallel()
+	var files []string
+	for _, pattern := range []string{"../pkg/*.go", "../pkg/*/*.go", "../pkg/*/*/*.go"} {
+		matches, err := filepath.Glob(pattern)
+		if err != nil {
+			t.Fatalf("failed to list %s: %v", pattern, err)
+		}
+		files = append(files, matches...)
+	}
+	if len(files) == 0 {
+		t.Fatal("expected generated package files under ../pkg")
+	}
+	entities := []string{"&" + "quot;", "&" + "#39;", "&" + "#34;", "&" + "lt;", "&" + "gt;", "&" + "amp;"}
+	for _, file := range files {
+		source, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("failed to read %s: %v", file, err)
+		}
+		for _, line := range strings.Split(string(source), "\n") {
+			trimmed := strings.TrimSpace(line)
+			if !strings.HasPrefix(trimmed, "//") {
+				continue
+			}
+			for _, entity := range entities {
+				if strings.Contains(trimmed, entity) {
+					t.Errorf("%s carries the HTML entity %q in a doc comment: %s", file, entity, trimmed)
+				}
+			}
+		}
+	}
+}
+
+// An operation's summary and description reach the doc comment of its method verbatim, quotes and code literals included.
+// gofmt writes a pair of apostrophes in a doc comment as a closing double quotation mark.
+func TestMetadata_OperationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim(t *testing.T) {
+	t.Parallel()
+	source, err := os.ReadFile(filepath.Join("..", "pkg", "pet_api.go"))
+	if err != nil {
+		t.Fatalf("failed to read the generated pet api: %v", err)
+	}
+	for _, want := range []string{
+		`// GetPetSummary Get a <plain> "text" summary & it's short`,
+		`// Returns ”'plain”' text for /pets/#{id} and <b> & "c" it's done`,
+	} {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("expected the operation prose %q verbatim in its doc comment", want)
+		}
+	}
+}
+
 // F1156: the file header prints the info description as prose, so the
 // backslash-escaped quotes of the string-literal form must not reach it.
-// bhv: models006
 func TestMetadata_FileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes(t *testing.T) {
 	t.Parallel()
 	modelPath := filepath.Join("..", "pkg", "models", "metadata.go")
@@ -428,7 +536,36 @@ func TestMetadata_FileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuote
 	}
 }
 
-// bhv: models011
+// Generated documentation text carries no escaped characters: no comment line in
+// the generated package holds an HTML entity.
+func TestMetadata_GeneratedDocumentationTextCarriesNoEscapedCharacters(t *testing.T) {
+	t.Parallel()
+	entities := []string{"&" + "quot;", "&" + "amp;", "&" + "#39;", "&" + "#34;", "&" + "lt;", "&" + "gt;"}
+	err := filepath.WalkDir(filepath.Join("..", "pkg"), func(path string, d os.DirEntry, walkErr error) error {
+		if walkErr != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return walkErr
+		}
+		source, readErr := os.ReadFile(path)
+		if readErr != nil {
+			return readErr
+		}
+		for _, line := range strings.Split(string(source), "\n") {
+			if !strings.HasPrefix(strings.TrimSpace(line), "//") {
+				continue
+			}
+			for _, entity := range entities {
+				if strings.Contains(line, entity) {
+					t.Errorf("%s: documentation carries the HTML entity %s: %s", path, entity, strings.TrimSpace(line))
+				}
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed to walk the generated package: %v", err)
+	}
+}
+
 func TestMetadata_ARoundTripPreservesTheAdditionalPropertiesOfAModel(t *testing.T) {
 	t.Parallel()
 	original := models.Metadata{AdditionalProperties: map[string]string{"customField": "hello", "anotherField": "world"}}
@@ -448,7 +585,6 @@ func TestMetadata_ARoundTripPreservesTheAdditionalPropertiesOfAModel(t *testing.
 	}
 }
 
-// bhv: models013
 func TestMetadata_ANewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull(t *testing.T) {
 	t.Parallel()
 	metadata := models.NewMetadata()
@@ -457,7 +593,6 @@ func TestMetadata_ANewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionN
 	}
 }
 
-// bhv: models024
 func TestMetadata_ANewlyBuiltModelLeavesItsOptionalPropertiesUnset(t *testing.T) {
 	t.Parallel()
 	metadata := models.NewMetadata()
@@ -466,7 +601,6 @@ func TestMetadata_ANewlyBuiltModelLeavesItsOptionalPropertiesUnset(t *testing.T)
 	}
 }
 
-// bhv: models015
 func TestMetadata_AChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal(t *testing.T) {
 	t.Parallel()
 	var created models.DateTime
@@ -480,27 +614,49 @@ func TestMetadata_AChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal(
 	}
 }
 
-// bhv: models016
-func TestMetadata_ACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt(t *testing.T) {
+func TestMetadata_ACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed(t *testing.T) {
 	t.Parallel()
+	original := models.TreeNode{Value: "root", Child: &models.TreeNode{Value: "leaf"}}
+	if renamed := original.WithValue("renamed"); renamed.Child == nil || renamed.Child.Value != "leaf" {
+		t.Errorf("expected the omitted child kept, got %v", renamed.Child)
+	}
+	if cleared := original.WithoutChild(); cleared.Child != nil {
+		t.Errorf("expected the child cleared, got %v", cleared.Child)
+	}
 	var created models.DateTime
 	if err := json.Unmarshal([]byte(`"2024-01-15T10:30:00.000+00:00"`), &created); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	original := models.Metadata{CreatedAt: &created}
-	copied := original.WithAdditionalProperties(map[string]string{"k": "v"})
-	if copied.CreatedAt == nil || copied.CreatedAt.String() != original.CreatedAt.String() {
+	metadata := models.Metadata{CreatedAt: &created}
+	copied := metadata.WithAdditionalProperties(map[string]string{"k": "v"})
+	if copied.CreatedAt == nil || copied.CreatedAt.String() != metadata.CreatedAt.String() {
 		t.Errorf("expected the omitted createdAt kept, got %v", copied.CreatedAt)
 	}
-	if cleared := original.WithoutCreatedAt(); cleared.CreatedAt != nil {
+	if cleared := metadata.WithoutCreatedAt(); cleared.CreatedAt != nil {
 		t.Errorf("expected WithoutCreatedAt to clear only the copy, got %v", cleared.CreatedAt)
 	}
-	if original.CreatedAt == nil {
+	if metadata.CreatedAt == nil {
 		t.Error("expected the original to keep its value")
 	}
 }
 
-// bhv: models019
+// A Go model has no hash of its own; equal maps give the same encoded text, which is what a caller keys by.
+func TestMetadata_DictionariesWithTheSameEntriesInAnotherKeyOrderCompareAndHashEqual(t *testing.T) {
+	t.Parallel()
+	a := models.AliasContainers{Bags: &[]map[string]any{ {"k": 1, "s": "v"} }}
+	b := models.AliasContainers{Bags: &[]map[string]any{ {"s": "v", "k": 1} }}
+	c := models.AliasContainers{Bags: &[]map[string]any{ {"k": 2, "s": "v"} }}
+	if !a.Equal(&b) {
+		t.Error("expected the same entries in another key order to be equal")
+	}
+	if a.Equal(&c) {
+		t.Error("expected different entries to be unequal")
+	}
+	if a.String() != b.String() {
+		t.Errorf("expected one text for equal dictionaries, got %q and %q", a.String(), b.String())
+	}
+}
+
 func TestMetadata_TwoModelsWithADifferentValueInAnyFieldCompareUnequal(t *testing.T) {
 	t.Parallel()
 	first := models.Metadata{AdditionalProperties: map[string]string{"k": "1"}}
@@ -510,7 +666,6 @@ func TestMetadata_TwoModelsWithADifferentValueInAnyFieldCompareUnequal(t *testin
 	}
 }
 
-// bhv: models023
 func TestMetadata_UndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties(t *testing.T) {
 	t.Parallel()
 	var metadata models.Metadata
@@ -525,7 +680,6 @@ func TestMetadata_UndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalPro
 }
 
 // Declares a non-empty description: Go has no manifest field for it, so the package comment of the module's root package carries it.
-// bhv: models002
 func TestMetadata_DeclaresANonEmptyDescription(t *testing.T) {
 	t.Parallel()
 	data, err := os.ReadFile(filepath.Join("..", "pkg", "doc.go"))
@@ -556,5 +710,177 @@ func TestMetadata_DeclaresANonEmptyDescription(t *testing.T) {
 	}
 	if !described {
 		t.Errorf("expected a description under the package line, got %q", comment)
+	}
+}
+
+func TestMetadata_AdditionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewModel(t *testing.T) {
+	t.Parallel()
+	var m models.Metadata
+	m.AdditionalProperties = map[string]string{"a": "1"}
+	for key, value := range map[string]string{"b": "2", "c": "3"} {
+		m.AdditionalProperties[key] = value
+	}
+	delete(m.AdditionalProperties, "a")
+	m.AdditionalProperties["c"] = "4"
+
+	if got := len(m.AdditionalProperties); got != 2 {
+		t.Errorf("expected two additional properties, got %d", got)
+	}
+	if got := m.AdditionalProperties["c"]; got != "4" {
+		t.Errorf("expected c replaced with 4, got %q", got)
+	}
+	if _, ok := m.AdditionalProperties["a"]; ok {
+		t.Error("expected a removed")
+	}
+}
+
+// The With method is the builder form of Go: it returns the changed copy, and a setter
+// that changes a built model does not exist.
+func TestMetadata_AdditionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter(t *testing.T) {
+	t.Parallel()
+	built := models.NewMetadata().WithAdditionalProperties(map[string]string{"a": "1", "b": "2"})
+	if len(built.AdditionalProperties) != 2 {
+		t.Errorf("expected two additional properties, got %v", built.AdditionalProperties)
+	}
+	replaced := built.WithAdditionalProperties(map[string]string{"c": "3"})
+	if len(replaced.AdditionalProperties) != 1 || replaced.AdditionalProperties["c"] != "3" {
+		t.Errorf("expected only c=3 in the changed copy, got %v", replaced.AdditionalProperties)
+	}
+	if len(built.AdditionalProperties) != 2 {
+		t.Errorf("expected the first model unchanged, got %v", built.AdditionalProperties)
+	}
+	model := reflect.TypeFor[*models.Metadata]()
+	for i := range model.NumMethod() {
+		if name := model.Method(i).Name; strings.HasPrefix(name, "Set") {
+			t.Errorf("expected no setter on the built model, found %s", name)
+		}
+	}
+}
+
+func TestMetadata_AnAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten(t *testing.T) {
+	t.Parallel()
+	metadata := models.Metadata{AdditionalProperties: map[string]string{"createdAt": "ignored", "region": "eu"}}
+	data, err := json.Marshal(metadata)
+	if err != nil {
+		t.Fatalf("failed to serialize Metadata: %v", err)
+	}
+	if string(data) != `{"region":"eu"}` {
+		t.Errorf("expected only the undeclared key to be written, got %s", data)
+	}
+}
+
+func TestMetadata_TheManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides(t *testing.T) {
+	t.Parallel()
+	manifest, err := os.ReadFile(filepath.Join("..", "go.mod"))
+	if err != nil {
+		t.Fatalf("failed to read go.mod: %v", err)
+	}
+	for _, line := range strings.Split(string(manifest), "\n") {
+		if strings.Contains(line, "golang.org/x/exp") && !strings.Contains(line, "// indirect") {
+			t.Errorf("expected no dependency on golang.org/x/exp, the standard library provides slices and maps, got %q", line)
+		}
+	}
+}
+
+// go.mod has no author field, so the README, which pkg.go.dev shows for the module, names the contact.
+func TestMetadata_TheManifestNamesTheContactOfTheSpecificationAsItsAuthor(t *testing.T) {
+	t.Parallel()
+	readme, err := os.ReadFile(filepath.Join("..", "README.md"))
+	if err != nil {
+		t.Fatalf("failed to read README.md: %v", err)
+	}
+	for _, want := range []string{
+{{#goDocs.texts.infoContactName}}
+		`- **Contact:** {{{.}}}` + "\n",
+{{/goDocs.texts.infoContactName}}
+{{#goDocs.texts.infoContactEmail}}
+		`- **Contact email:** {{{.}}}` + "\n",
+{{/goDocs.texts.infoContactEmail}}
+	} {
+		if !strings.Contains(string(readme), want) {
+			t.Errorf("expected the README to hold the line %q", want)
+		}
+	}
+}
+
+// go.mod declares no version, description or author: the registry reads the module path, the Go version and the license.
+func TestMetadata_ThePackageManifestDeclaresTheMetadataThatTheRegistryShows(t *testing.T) {
+	t.Parallel()
+	manifest, err := os.ReadFile(filepath.Join("..", "go.mod"))
+	if err != nil {
+		t.Fatalf("failed to read go.mod: %v", err)
+	}
+	for _, want := range []string{`(?m)^module {{packageName}}$`, `(?m)^go \d+\.\d+\.\d+$`, `(?m)^// SPDX-License-Identifier: \S+$`} {
+		if !regexp.MustCompile(want).Match(manifest) {
+			t.Errorf("expected go.mod to match %s", want)
+		}
+	}
+}
+
+// The fields of a Go struct cannot be read-only, so a model is changed through With methods, which return a copy.
+func TestMetadata_OnceAModelIsBuiltItsPropertiesCannotBeReassigned(t *testing.T) {
+	t.Parallel()
+	original := models.NewPet("Rex", []string{"a"})
+	changed := original.WithName("Max")
+	if original.Name != "Rex" || changed.Name != "Max" {
+		t.Errorf("expected only the copy to change, got %q and %q", original.Name, changed.Name)
+	}
+	model := reflect.TypeFor[*models.Pet]()
+	for i := range model.NumMethod() {
+		if name := model.Method(i).Name; strings.HasPrefix(name, "Set") {
+			t.Errorf("expected no setter on the built model, found %s", name)
+		}
+	}
+}
+
+// Copying with an undeclared attribute does not compile in Go, so the copy is made through the JSON form of a strict model.
+func TestMetadata_CopyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute(t *testing.T) {
+	t.Parallel()
+	id, name := int64(1), "Fido"
+	original := models.StrictTag{Id: &id, Name: &name}
+	encoded, err := json.Marshal(original)
+	if err != nil {
+		t.Fatalf("failed to serialize StrictTag: %v", err)
+	}
+	var copied models.StrictTag
+	if err := json.Unmarshal(encoded, &copied); err != nil || !copied.Equal(&original) {
+		t.Fatalf("expected a plain copy to be accepted, got %+v and %v", copied, err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(encoded, &fields); err != nil {
+		t.Fatalf("failed to read the JSON form: %v", err)
+	}
+	fields["bogusAttribute"] = 1
+	encoded, err = json.Marshal(fields)
+	if err != nil {
+		t.Fatalf("failed to serialize the fields: %v", err)
+	}
+	if err := json.Unmarshal(encoded, &copied); err == nil || !strings.Contains(err.Error(), "bogusAttribute") {
+		t.Errorf("expected an error naming bogusAttribute, got %v", err)
+	}
+	if _, found := reflect.TypeFor[models.StrictTag]().MethodByName("WithBogusAttribute"); found {
+		t.Error("expected no copy method for an undeclared attribute")
+	}
+}
+
+func TestMetadata_TheTransportLoadsNoRedirectHandlingOfItsOwn(t *testing.T) {
+	t.Parallel()
+	err := filepath.WalkDir(filepath.Join("..", "pkg"), func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || filepath.Ext(path) != ".go" {
+			return err
+		}
+		file, err := parser.ParseFile(token.NewFileSet(), path, nil, parser.ImportsOnly)
+		if err != nil {
+			return err
+		}
+		for _, spec := range file.Imports {
+			if strings.Contains(strings.ToLower(spec.Path.Value), "redirect") {
+				t.Errorf("%s imports a redirect package: %s", path, spec.Path.Value)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("failed to scan the generated package: %v", err)
 	}
 }

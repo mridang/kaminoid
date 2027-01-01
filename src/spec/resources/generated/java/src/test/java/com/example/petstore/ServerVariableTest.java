@@ -17,12 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class ServerVariableTest {
   @Test
-  @Tag("servers027")
   @DisplayName(
       "two server variables built with the same default description and allowed values are equal")
   void twoServerVariablesBuiltWithTheSameDefaultDescriptionAndAllowedValuesAreEqual() {
@@ -35,7 +33,6 @@ class ServerVariableTest {
   }
 
   @Test
-  @Tag("servers017")
   @DisplayName("exposes the default value description and enum values")
   void exposesTheDefaultValueDescriptionAndEnumValues() {
     // The default value is what ServerConfiguration falls back to when a
@@ -47,7 +44,6 @@ class ServerVariableTest {
   }
 
   @Test
-  @Tag("servers016")
   @DisplayName("empty enum values means any value allowed")
   void emptyEnumValuesMeansAnyValueAllowed() {
     // enumValues is non-null by contract (empty list = any value allowed);
@@ -59,21 +55,6 @@ class ServerVariableTest {
   }
 
   @Test
-  @Tag("servers018")
-  @DisplayName("enum values are exposed for validation")
-  void enumValuesAreExposedForValidation() {
-    // ServerConfiguration validates overrides against this set, so the
-    // enum list must surface exactly the allowed values.
-    ServerVariable var =
-        new ServerVariable("prod", "deployment environment", List.of("prod", "staging"));
-
-    assertEquals(List.of("prod", "staging"), var.getEnumValues());
-    assertTrue(var.getEnumValues().contains("prod"));
-    assertTrue(var.getEnumValues().contains("staging"));
-  }
-
-  @Test
-  @Tag("servers019")
   @DisplayName("enum does not contain a value outside the allowed set")
   void enumDoesNotContainAValueOutsideTheAllowedSet() {
     // An out-of-set value (e.g. "dev") is absent from the enum, which is
@@ -84,7 +65,6 @@ class ServerVariableTest {
   }
 
   @Test
-  @Tag("servers024")
   @DisplayName("a server variable freezes its enum values so they cannot be mutated")
   void serverVariableFreezesItsEnumValuesSoTheyCannotBeMutated() {
     // The enum list is copied into an immutable list, so a caller cannot

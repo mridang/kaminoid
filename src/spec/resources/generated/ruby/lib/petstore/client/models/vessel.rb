@@ -120,7 +120,7 @@ module Petstore::Client
       def self.build_subtype(data)
         unless data.is_a?(Hash)
           raise ::Petstore::Client::Errors::SerializationException,
-                "Expected a JSON object for Vessel, got #{data.class}: #{data.inspect}"
+                "Expected a JSON object for Vessel, got #{::Petstore::Client::ObjectSerializer.json_type_name(data)}"
         end
 
         discriminator_value = data.transform_keys(&:to_s)[OPENAPI_DISCRIMINATOR_NAME]

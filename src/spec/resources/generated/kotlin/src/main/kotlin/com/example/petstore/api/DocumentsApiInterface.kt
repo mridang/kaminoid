@@ -28,6 +28,8 @@ interface DocumentsApiInterface {
      * The `searchDocuments` operation.
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      */
     suspend fun searchDocuments(options: SearchDocumentsOptions? = null): DocumentShapes
 
@@ -35,6 +37,8 @@ interface DocumentsApiInterface {
      * The `searchDocuments` operation with its status code, headers and body.
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      */
     suspend fun searchDocumentsWithHttpInfo(options: SearchDocumentsOptions? = null): ApiResult<DocumentShapes>
 
@@ -42,6 +46,8 @@ interface DocumentsApiInterface {
      * The request that `searchDocuments` would send first, built and not sent.
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      */
     suspend fun searchDocumentsAsRequest(options: SearchDocumentsOptions? = null): BuiltRequest
 
@@ -49,6 +55,8 @@ interface DocumentsApiInterface {
      * The `searchDocuments` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
      *
      * - Tags: documents
+     *
+     * GET /search/documents
      */
     suspend fun searchDocumentsWithStreamingResponse(options: SearchDocumentsOptions? = null): ByteStream
 }

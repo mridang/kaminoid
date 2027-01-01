@@ -79,7 +79,7 @@ func (o TicketProof) MarshalJSON() ([]byte, error) {
 	case any, TicketKeyProof:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of TicketProof", o.value)
+	return nil, fmt.Errorf("TicketProof holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

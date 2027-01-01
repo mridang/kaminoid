@@ -103,8 +103,7 @@ public class SlotChoice2 {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "SlotChoice2 holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "SlotChoice2 holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

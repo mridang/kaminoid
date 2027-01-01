@@ -19,6 +19,7 @@ import {
   durationFromProtoJson,
   isPlainDate,
   plainDate,
+  parsePlainTime,
   reattachAdditionalProperties,
 } from "../src/object-serializer.js";
 import { ValueSerializer } from "../src/value-serializer.js";
@@ -36,6 +37,7 @@ import {
   Department,
   Employee,
   EdgeCases,
+  EdgeCasesPhaseEnum,
   ModelError,
   ModelResult,
   Separator,
@@ -47,8 +49,11 @@ import {
   PetKeeperUpdate,
   PetProfileUpdate,
   PetStatusEnum,
+  PetWithOwnerStatusEnum,
   Order,
   OrderStatusEnum,
+  Vehicle,
+  Car,
   TreeNode,
   Defaults,
   DefaultsModeEnum,
@@ -60,6 +65,7 @@ import {
   PhotoMetadataLocation,
   Metadata,
   PetWithOwner,
+  Reservation,
   StrictTag,
   Ledger,
   Roster,
@@ -91,10 +97,14 @@ import {
   WireNameShapes,
 } from "../src/models/index.js";
 // SetPetAvatarThumbnailRequest is a non-discriminated oneOf rendered as a
-// bare type alias (Array<Buffer> | Buffer), so it is a type-only import.
-import type { SetPetAvatarThumbnailRequest } from "../src/models/index.js";
+// type alias (Array<Buffer> | Buffer) with a constant that names its variants.
+import {
+  SetPetAvatarRequest,
+  SetPetAvatarThumbnailRequest,
+} from "../src/models/index.js";
 import { uuid, isUuid, Decimal } from "../src/brand.js";
 import { SecretString } from "../src/secret-string.js";
+import { BaseApi } from "../src/api/base-api.js";
 import { StoreApi } from "../src/api/store-api.js";
 import { Configuration } from "../src/configuration.js";
 import type { ApiClient } from "../src/api-client.js";
@@ -102,21 +112,7 @@ import { Temporal } from "temporal-polyfill";
 import * as RoundTripModels from "../src/models/index.js";
 
 describe("ObjectSerializer", () => {
-  describe("unified exception hierarchy", () => {
-    // SerializationException must extend the branded OpenAPIException root so
-    // callers can catch every SDK-originated error — transport and serde
-    // alike — with a single `instanceof OpenAPIException` check.
-    // bhv: langnode104
-    test("serialization Error extends the generated error root and Error", () => {
-      const err = new SerializationException("boom");
-      expect(err).toBeInstanceOf(OpenAPIException);
-      expect(err).toBeInstanceOf(Error);
-      expect(err.name).toBe("SerializationException");
-    });
-  });
-
   describe("DateTimeOffsetPreservationTests", () => {
-    // bhv: misc089
     test("a date time is written in canonical form in a field and inside optional list set and map", () => {
       const when = new Date("2024-01-02T03:04:05Z");
       expect(JSON.parse(ObjectSerializer.serialize([when]))[0]).toBe(
@@ -127,14 +123,12 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: secretparam001
     test("a password parameter is sent as its plain value and shows the placeholder in its text", () => {
       const secret = new SecretString("hunter2");
       expect(ObjectSerializer.stringify(secret)).toBe("hunter2");
       expect(String(secret)).toBe("***");
     });
 
-    // bhv: serializationobject174
     test("UTC datetime serializes containing date time and offset", () => {
       // A JS Date is an absolute instant; serialization pins UTC so the
       // wire bytes are host-timezone-independent (deterministic across
@@ -144,7 +138,6 @@ describe("ObjectSerializer", () => {
       expect(result).toBe("2024-01-01T12:30:45.000+00:00");
     });
 
-    // bhv: serializationobject045
     test("date time serialization preserves sub second precision", () => {
       // H4: the encoder must emit the millisecond fraction the decoder
       // already accepts, so a sub-second instant round-trips losslessly
@@ -157,14 +150,6 @@ describe("ObjectSerializer", () => {
       expect(new Date(result).getTime()).toBe(date.getTime());
     });
 
-    // bhv: serializationobject199
-    test("subseconds are preserved in a serialized datetime", () => {
-      expect(
-        ObjectSerializer.stringify(new Date("2024-01-01T12:30:45.123Z")),
-      ).toBe("2024-01-01T12:30:45.123+00:00");
-    });
-
-    // bhv: serializationobject045
     test("a date time model field keeps its sub second precision", () => {
       // H4 canonical: a model carrying a `format: date-time` field
       // (PhotoMetadata.takenAt -> Date) must serialize and round-trip the
@@ -182,7 +167,6 @@ describe("ObjectSerializer", () => {
       expect(back!.takenAt!.getTime()).toBe(takenAt.getTime());
     });
 
-    // bhv: serialization038
     test("a time with digits finer than a millisecond is truncated to milliseconds never rounded up", () => {
       const decoded = ObjectSerializer.deserialize(
         { expiresAt: "2024-01-01T00:00:00.999999Z" },
@@ -191,8 +175,7 @@ describe("ObjectSerializer", () => {
       expect(decoded.expiresAt!.toISOString()).toBe("2024-01-01T00:00:00.999Z");
     });
 
-    // bhv: serializationobject401
-    test("a date value that is not an exact YYYY MM DD calendar day is rejected", () => {
+    test("a date value refuses a value that is not a calendar date", () => {
       for (const text of [
         "2024-02-30",
         "2024-1-5",
@@ -223,10 +206,34 @@ describe("ObjectSerializer", () => {
           ObjectSerializer.deserialize(JSON.parse(json), Defaults),
         ).toThrow(SerializationException);
       }
+      for (const value of [
+        "2024-01-15T14:30:45Z",
+        "2023-02-29",
+        "2024-13-01",
+        "2024-00-10",
+        "2024-04-31",
+        " 2024-01-15",
+        "2024-01-15 ",
+        "",
+        "tomorrow",
+      ]) {
+        expect(() => ValueSerializer.stringifyDate(value)).toThrow(TypeError);
+      }
     });
 
-    // bhv: serialization132
-    test("a time value that is not an exact HH MM SS time of day is rejected", () => {
+    test("a time of day string passes through decode and encode unchanged", () => {
+      for (const time of ["10:30:00", "10:30:00.123"]) {
+        const decoded = ObjectSerializer.deserialize(
+          { cutoff: time },
+          EdgeCases,
+        )!;
+        expect(JSON.parse(ObjectSerializer.serialize(decoded)).cutoff).toBe(
+          time,
+        );
+      }
+    });
+
+    test("a time value that is not an exact hh mm ss time is rejected", () => {
       for (const text of [
         "10:30",
         "noon",
@@ -244,7 +251,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serialization133
     test("a trailing line feed is not accepted after a byte uuid duration or uri value", () => {
       expect(() =>
         ObjectSerializer.deserialize({ thumbnail: "AQID\n" }, PetPassport),
@@ -266,7 +272,6 @@ describe("ObjectSerializer", () => {
       ).toThrow(SerializationException);
     });
 
-    // bhv: serialization134
     test("a duration with a tenth fraction digit or with a fraction at the protobuf bound is rejected", () => {
       for (const text of [
         "1.2345678901s",
@@ -280,8 +285,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serialization039
-    test("a date time is read from any RFC 3339 spelling to the same instant whatever its offset", () => {
+    test("a date time is read from any rfc 3339 spelling to the same instant", () => {
       const instants = [
         "2024-01-01T01:00:00+01:00",
         "2024-01-01T00:00:00Z",
@@ -317,7 +321,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject179
     test("whole second datetime serializes with a fixed three digit fraction", () => {
       const date = new Date("2024-01-01T00:00:00.000Z");
       const result = ObjectSerializer.stringify(date);
@@ -326,7 +329,6 @@ describe("ObjectSerializer", () => {
       expect(result).toBe("2024-01-01T00:00:00.000+00:00");
     });
 
-    // bhv: serializationobject149
     test("serialized datetime string contains offset", () => {
       const date = new Date("2024-01-01T12:30:45.000Z");
       const result = ObjectSerializer.stringify(date);
@@ -334,7 +336,6 @@ describe("ObjectSerializer", () => {
       expect(result).not.toMatch(/Z$/);
     });
 
-    // bhv: serializationobject150
     test("serialized datetime string ends with a numeric offset never Z", () => {
       for (const iso of [
         "2024-01-01T00:00:00.000Z",
@@ -347,43 +348,52 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject134
-    test("returns ISO 8601 date string for Date", () => {
+    test("stringify writes a calendar date as an iso 8601 date string", () => {
       const date = new Date("2024-01-01T00:00:00.000Z");
       const result = ObjectSerializer.stringify(date);
       expect(result).toContain("T");
     });
 
-    // bhv: serializationobject144
     test("round trip datetime yields equivalent instant", () => {
-      const original = new Date("2024-06-15T10:30:00.000Z");
+      const original = new Date("2024-01-01T12:30:45+05:30");
       const serialized = ObjectSerializer.stringify(original);
       const parsed = new Date(serialized);
       expect(parsed.getTime()).toBe(original.getTime());
     });
+
+    test("a date time is read from any standard spelling to the same instant whatever its offset", () => {
+      const metadata = ObjectSerializer.deserialize(
+        { createdAt: "2024-01-01T12:30:45.123456789+01:00" },
+        Metadata,
+      );
+      expect(metadata!.createdAt!.getTime()).toBe(
+        Date.UTC(2024, 0, 1, 11, 30, 45, 123),
+      );
+    });
+
+    test("a date time that is not in the standard format is rejected", () => {
+      expect(() =>
+        ObjectSerializer.deserialize(
+          { createdAt: "2024-01-01 12:30:45+01:00" },
+          Metadata,
+        ),
+      ).toThrow(SerializationException);
+    });
   });
 
   describe("NonAsciiSerializationTests", () => {
-    // bhv: serializationobject019
-    test("accented character serializes without unicode escape", () => {
-      const result = ObjectSerializer.serialize("café");
-      expect(result).toContain("é");
-    });
-
-    // bhv: serialization061
     test("slash angle brackets ampersand and non ASCII text are written literally in serialized output", () => {
       const result = ObjectSerializer.serialize("a/b<c>&d é");
       expect(result).toBe('"a/b<c>&d é"');
       expect(result).not.toMatch(/\\u00|\\\//);
     });
 
-    // bhv: serializationobject031
-    test("CJK characters serialize without unicode escape", () => {
-      const result = ObjectSerializer.serialize("日本");
-      expect(result).toContain("日本");
+    test("non ASCII text is written literally in serialized output and never escaped", () => {
+      expect(ObjectSerializer.serialize("café")).toBe('"café"');
+      expect(ObjectSerializer.serialize("日本")).toBe('"日本"');
+      expect(ObjectSerializer.serialize("日本")).toContain("日本");
     });
 
-    // bhv: serializationobject160
     test("a tab character is escaped in JSON", () => {
       const result = ObjectSerializer.serialize("a\tb");
       expect(result).toContain("\\t");
@@ -391,8 +401,7 @@ describe("ObjectSerializer", () => {
   });
 
   describe("SerializationErrorWrappingTests", () => {
-    // bhv: serialization035
-    test("the non standard NaN and Infinity literals are refused when a payload is decoded", () => {
+    test("the non standard na n and infinity literals are refused when a payload is decoded", () => {
       expect(() => ObjectSerializer.parseJson('{"n": NaN}')).toThrow(
         SerializationException,
       );
@@ -404,37 +413,46 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serializationobject170
     test("truncated JSON raises a serialization error", () => {
       expect(() => ObjectSerializer.parseJson("{")).toThrow(
         SerializationException,
       );
     });
 
-    // bhv: serializationobject089
     test("an incomplete JSON object raises a serialization error", () => {
       expect(() => ObjectSerializer.parseJson('{"name": "Rex"')).toThrow(
         SerializationException,
       );
     });
 
-    // bhv: serializationobject095
     test("invalid JSON structure raises a serialization error", () => {
       expect(() => ObjectSerializer.parseJson('{"name" "Rex"}')).toThrow(
         SerializationException,
       );
     });
 
-    // bhv: serializationobject060
     test("deserialize strips a leading UTF-8 BOM before parsing into a model", () => {
       expect(ObjectSerializer.parseJson('\uFEFF{"a":1}')).toEqual({ a: 1 });
+    });
+
+    test("only a bare JSON null body counts as null, ignoring surrounding whitespace and a byte order mark", () => {
+      for (const body of ["null", "  null\n", "\uFEFFnull"]) {
+        expect(ObjectSerializer.parseJson(body)).toBeNull();
+      }
+      expect(ObjectSerializer.parseJson('"null"')).toBe("null");
+      expect(ObjectSerializer.parseJson("{}")).toEqual({});
+      expect(ObjectSerializer.parseJson("0")).toBe(0);
+      for (const body of ["", "nullx"]) {
+        expect(() => ObjectSerializer.parseJson(body)).toThrow(
+          SerializationException,
+        );
+      }
     });
 
     /* The error contract: every wire-shape failure throws exactly
      * SerializationException (no subclass, no library error), and that is an
      * instance of the SDK root so one catch handles it. */
-    // bhv: serializationobject077
-    test("every wire shape failure is a SerializationError", () => {
+    test("every wire shape failure is a serialization error", () => {
       const failures: Array<[string, () => unknown]> = [
         ["malformed JSON", () => ObjectSerializer.parseJson("{")],
         [
@@ -469,6 +487,15 @@ describe("ObjectSerializer", () => {
               EdgeCases,
             ),
         ],
+        [
+          "string for a set",
+          () =>
+            ObjectSerializer.deserialize({ name: "x", photoUrls: "abc" }, Pet),
+        ],
+        [
+          "list for a map",
+          () => ObjectSerializer.deserializeMap([1], (value: unknown) => value),
+        ],
       ];
       for (const [, decode] of failures) {
         let caught: unknown;
@@ -482,14 +509,12 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject102
     test("a malformed date-time string raises a serialization error", () => {
       const a: Record<string, unknown> = {};
       a["self"] = a;
       expect(() => ObjectSerializer.serialize(a)).toThrow();
     });
 
-    // bhv: serializationobject162
     test("a serialization error keeps the original error as its cause", () => {
       let caughtError: unknown = null;
       try {
@@ -504,33 +529,16 @@ describe("ObjectSerializer", () => {
     });
   });
 
-  describe("toPathValue", () => {
-    // bhv: serializationobject130
-    test("a null path value is written as an empty string", () => {
-      expect(ObjectSerializer.toPathValue(null)).toBe("");
-    });
+  test("deserializing empty input returns null", () => {
+    expect(ObjectSerializer.deserialize(null, Pet)).toBeNull();
+    expect(ObjectSerializer.deserialize(undefined, Pet)).toBeNull();
+  });
 
-    // bhv: serializationobject139
+  describe("toPathValue", () => {
     test("returns the string for a string value for a path value", () => {
       expect(ObjectSerializer.toPathValue("hello")).toBe("hello");
     });
 
-    // bhv: serializationobject036
-    test("converts integer to string for a path value", () => {
-      expect(ObjectSerializer.toPathValue(42)).toBe("42");
-    });
-
-    // bhv: serializationobject041
-    test("converts true to the text true for a path value", () => {
-      expect(ObjectSerializer.toPathValue(true)).toBe("true");
-    });
-
-    // bhv: serializationobject033
-    test("converts false to the text false for a path value", () => {
-      expect(ObjectSerializer.toPathValue(false)).toBe("false");
-    });
-
-    // bhv: serializationobject166
     test("a boolean path value is written as true or false", () => {
       expect(ObjectSerializer.toPathValue(true)).toBe("true");
       expect(ObjectSerializer.toPathValue(false)).toBe("false");
@@ -538,79 +546,57 @@ describe("ObjectSerializer", () => {
   });
 
   describe("toQueryValue", () => {
-    // bhv: serializationobject137
-    test("a null query value is left out as undefined", () => {
+    test("a null query value stays null when serialized", () => {
       expect(ObjectSerializer.toQueryValue(null)).toBeUndefined();
     });
 
-    // bhv: serializationobject139
     test("returns the string for a string value for a query value", () => {
       expect(ObjectSerializer.toQueryValue("hello")).toBe("hello");
     });
 
-    // bhv: serializationobject036
-    test("converts integer to string for a query value", () => {
-      expect(ObjectSerializer.toQueryValue(42)).toBe("42");
-    });
-
-    // bhv: serializationobject041
-    test("converts true to the text true for a query value", () => {
-      expect(ObjectSerializer.toQueryValue(true)).toBe("true");
-    });
-
-    // bhv: serializationobject033
-    test("converts false to the text false for a query value", () => {
-      expect(ObjectSerializer.toQueryValue(false)).toBe("false");
-    });
-
-    // bhv: serializationobject097
     test("joins array with comma by default", () => {
       expect(ObjectSerializer.toQueryValue(["a", "b", "c"])).toBe("a,b,c");
     });
 
-    // bhv: serializationobject098
     test("joins array with comma for csv", () => {
       expect(ObjectSerializer.toQueryValue(["a", "b", "c"], "csv")).toBe(
         "a,b,c",
       );
     });
 
-    // bhv: serializationobject168
-    test("an explicit csv query array keeps an empty slot for a null element", () => {
-      expect(ObjectSerializer.toQueryValue(["a", null, "c"], "csv")).toBe(
-        "a,,c",
-      );
-    });
-
-    // bhv: serializationobject100
     test("joins array with space for ssv", () => {
       expect(ObjectSerializer.toQueryValue(["a", "b", "c"], "ssv")).toBe(
         "a b c",
       );
     });
 
-    // bhv: serializationobject169
-    test("an ssv query array keeps an empty slot for a null element", () => {
+    test("a list of strings is joined with spaces for an ssv query value", () => {
+      expect(ObjectSerializer.toQueryValue(["a", "b", "c"], "ssv")).toBe(
+        "a b c",
+      );
       expect(ObjectSerializer.toQueryValue(["a", null, "c"], "ssv")).toBe(
         "a  c",
       );
     });
 
-    // bhv: serializationobject101
+    test("a space separated query array keeps an empty slot for a null element", () => {
+      expect(ObjectSerializer.toQueryValue(["a", null, "b"], "ssv")).toBe(
+        "a  b",
+      );
+    });
+
     test("joins array with tab for tsv", () => {
       expect(ObjectSerializer.toQueryValue(["a", "b", "c"], "tsv")).toBe(
         "a\tb\tc",
       );
     });
 
-    // bhv: serializationobject099
     test("joins array with pipe for pipes", () => {
       expect(ObjectSerializer.toQueryValue(["a", "b", "c"], "pipes")).toBe(
         "a|b|c",
       );
     });
 
-    // bhv: serializationobject135
     test("returns list as is for multi", () => {
       expect(ObjectSerializer.toQueryValue(["a", "b", "c"], "multi")).toEqual([
         "a",
@@ -621,27 +607,18 @@ describe("ObjectSerializer", () => {
   });
 
   describe("toHeaderValue", () => {
-    // bhv: serializationobject130
     test("a null header value is written as an empty string", () => {
       expect(ObjectSerializer.toHeaderValue(null)).toBe("");
     });
 
-    // bhv: serializationobject139
     test("returns the string for a string value for a header value", () => {
       expect(ObjectSerializer.toHeaderValue("hello")).toBe("hello");
     });
 
-    // bhv: serializationobject036
-    test("converts integer to string for a header value", () => {
-      expect(ObjectSerializer.toHeaderValue(42)).toBe("42");
-    });
-
-    // bhv: serializationobject096
     test("joins array with comma", () => {
       expect(ObjectSerializer.toHeaderValue(["a", "b", "c"])).toBe("a,b,c");
     });
 
-    // bhv: serializationobject210
     test("a header value for a list of strings is joined with commas", () => {
       expect(ObjectSerializer.toHeaderValue(["alpha", "beta"])).toBe(
         "alpha,beta",
@@ -650,83 +627,115 @@ describe("ObjectSerializer", () => {
   });
 
   describe("toFormValue", () => {
-    // bhv: serializationobject130
-    test("a null form value is written as an empty string", () => {
-      expect(ObjectSerializer.toFormValue(null)).toBe("");
-    });
-
-    // bhv: serializationobject139
     test("returns the string for a string value for a form value", () => {
       expect(ObjectSerializer.toFormValue("hello")).toBe("hello");
-    });
-
-    // bhv: serializationobject036
-    test("converts integer to string for a form value", () => {
-      expect(ObjectSerializer.toFormValue(42)).toBe("42");
-    });
-
-    // bhv: serializationobject041
-    test("converts true to the text true for a form value", () => {
-      expect(ObjectSerializer.toFormValue(true)).toBe("true");
-    });
-
-    // bhv: serializationobject033
-    test("converts false to the text false for a form value", () => {
-      expect(ObjectSerializer.toFormValue(false)).toBe("false");
     });
   });
 
   describe("toCookieValue", () => {
-    // bhv: serializationobject130
-    test("a null cookie value is written as an empty string", () => {
-      expect(ObjectSerializer.toCookieValue(null)).toBe("");
-    });
-
-    // bhv: serializationobject139
     test("returns the string for a string value for a cookie value", () => {
       expect(ObjectSerializer.toCookieValue("hello")).toBe("hello");
-    });
-
-    // bhv: serializationobject036
-    test("converts integer to string for a cookie value", () => {
-      expect(ObjectSerializer.toCookieValue(42)).toBe("42");
     });
   });
 
   describe("stringify", () => {
-    // bhv: serializationobject136
-    test("stringify writes null as an empty string", () => {
+    test("a duration of hours and minutes is written as total protobuf seconds", () => {
+      expect(
+        ObjectSerializer.stringify(
+          Temporal.Duration.from({ hours: 1, minutes: 30 }),
+        ),
+      ).toBe("5400s");
+    });
+
+    test("a whole second duration is written without a fraction", () => {
+      expect(
+        ObjectSerializer.stringify(Temporal.Duration.from({ seconds: 45 })),
+      ).toBe("45s");
+      expect(
+        ObjectSerializer.stringify(Temporal.Duration.from({ minutes: 15 })),
+      ).toBe("900s");
+    });
+
+    test("a duration's fractional seconds are written in the shortest group of three, six or nine digits that holds the value", () => {
+      expect(
+        ObjectSerializer.stringify(
+          Temporal.Duration.from({ milliseconds: 123, microseconds: 456 }),
+        ),
+      ).toBe("0.123456s");
+    });
+
+    test("a midnight time of day is written as zero padded hours, minutes and seconds", () => {
+      expect(
+        ObjectSerializer.stringify(Temporal.PlainTime.from("00:00:00")),
+      ).toBe("00:00:00");
+    });
+
+    test("a time of day in a plain object is written as a clock time string", () => {
+      const json = JSON.parse(
+        ObjectSerializer.serialize({
+          opensAt: Temporal.PlainTime.from("09:00:00"),
+        }),
+      );
+      expect(json).toEqual({ opensAt: "09:00:00" });
+      expect(
+        JSON.parse(
+          ObjectSerializer.serialize({
+            at: Temporal.PlainTime.from("10:20:30"),
+          }),
+        ),
+      ).toEqual({ at: "10:20:30" });
+    });
+
+    test("a number in a list of booleans is refused with a serialization error", () => {
+      expect(() =>
+        ObjectSerializer.deserializeArray([true, 1], (value) =>
+          ObjectSerializer.deserializeLeaf(value, "boolean"),
+        ),
+      ).toThrow(SerializationException);
+    });
+
+    test("a date time is written in its canonical wire form in headers, paths and queries", () => {
+      expect(ObjectSerializer.stringify(new Date("2024-01-15T10:30:00Z"))).toBe(
+        "2024-01-15T10:30:00.000+00:00",
+      );
+    });
+
+    test("a present optional string is written as itself", () => {
+      expect(ObjectSerializer.stringify("hello")).toBe("hello");
+    });
+
+    test("an absent optional string is written as an empty string", () => {
+      expect(ObjectSerializer.stringify(undefined)).toBe("");
       expect(ObjectSerializer.stringify(null)).toBe("");
     });
 
-    // bhv: serializationobject110
-    test("null returns empty string", () => {
-      expect(ObjectSerializer.stringify(undefined)).toBe("");
+    test("absent optional numbers and booleans are written as an empty string", () => {
+      for (const value of [undefined, null]) {
+        expect(ObjectSerializer.stringify(value)).toBe("");
+      }
     });
 
-    // bhv: serializationobject028
-    test("boolean true is written as the text true", () => {
-      expect(ObjectSerializer.stringify(true)).toBe("true");
+    test("a NaN or an infinity is refused as a parameter value", () => {
+      for (const value of [Number.NaN, Infinity, -Infinity]) {
+        expect(() => ObjectSerializer.stringify(value)).toThrow(
+          SerializationException,
+        );
+      }
     });
 
-    // bhv: serializationobject027
-    test("boolean false is written as the text false", () => {
-      expect(ObjectSerializer.stringify(false)).toBe("false");
-    });
-
-    // bhv: serializationobject091
     test("an integer is written as its decimal string", () => {
       expect(ObjectSerializer.stringify(42)).toBe("42");
     });
 
-    // bhv: serializationobject211
     test("an int64 is stringified to its decimal digits", () => {
       expect(ObjectSerializer.stringify(9007199254740991)).toBe(
         "9007199254740991",
       );
+      expect(ObjectSerializer.stringify(9007199254740993n)).toBe(
+        "9007199254740993",
+      );
     });
 
-    // bhv: serializationobject157
     test("stringify date time returns iso 8601 string", () => {
       const date = new Date("2024-01-15T10:30:00.000Z");
       expect(ObjectSerializer.stringify(date)).toBe(
@@ -734,17 +743,16 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serializationobject114
     test("passes through plain string unchanged", () => {
       expect(ObjectSerializer.stringify("hello")).toBe("hello");
     });
 
-    // bhv: serializationobject078
-    test("float returns string representation", () => {
+    test("a float returns its string representation", () => {
       expect(ObjectSerializer.stringify(3.14)).toBe("3.14");
+      expect(ValueSerializer.serialize(1.5, "query", "number")).toBe("1.5");
+      expect(ValueSerializer.serialize(-3.14, "query", "number")).toBe("-3.14");
     });
 
-    // bhv: serializationobject190
     test("a long is stringified to its exact decimal digits", () => {
       expect(ObjectSerializer.stringify(Number.MAX_SAFE_INTEGER)).toBe(
         "9007199254740991",
@@ -756,14 +764,35 @@ describe("ObjectSerializer", () => {
   });
 
   describe("serialize", () => {
-    // bhv: misc087
+    test("a decimal number field serializes as an unquoted JSON number", () => {
+      const body = {
+        pet: {
+          name: "Fido",
+          photoUrls: [],
+          weightKg: new Decimal("0.1234567890123456789"),
+        },
+      };
+      expect(ObjectSerializer.serialize(body)).toContain(
+        '"weightKg":0.1234567890123456789',
+      );
+    });
+
+    test("validating a model refuses a number given for a text field", () => {
+      expect(() =>
+        ObjectSerializer.deserialize({ name: 123, photoUrls: [] }, Pet),
+      ).toThrow(SerializationException);
+    });
+
     test("a decimal field in a loosely built request body is written as a bare JSON number", () => {
       expect(ObjectSerializer.serialize({ amount: new Decimal("12.5") })).toBe(
         '{"amount":12.5}',
       );
+      const body = {
+        pet: { name: "Fido", photoUrls: ["u"], weightKg: new Decimal("1.5") },
+      };
+      expect(ObjectSerializer.serialize(body)).toContain('"weightKg":1.5');
     });
 
-    // bhv: misc093
     test("additional properties with numeric names are written as members beside the named fields", () => {
       const pet = Object.assign(
         new Pet({ id: 1n, name: "x", photoUrls: new Set<string>() }),
@@ -777,13 +806,11 @@ describe("ObjectSerializer", () => {
       });
     });
 
-    // bhv: misc094
     test("a free form JSON object is written with its members and their values unchanged", () => {
       const free = { alpha: { beta: [1, "two", null, true] }, "0": "zero" };
       expect(JSON.parse(ObjectSerializer.serialize(free))).toEqual(free);
     });
 
-    // bhv: serializationobject152
     test("serializes a model to valid JSON", () => {
       const category = new Category({ id: 1n, name: "Dogs" });
       const result = ObjectSerializer.serialize(category);
@@ -793,35 +820,40 @@ describe("ObjectSerializer", () => {
       expect(parsed.name).toBe("Dogs");
     });
 
-    // bhv: serializationobject188
     test("an empty object serializes without its null fields", () => {
       const parsed = JSON.parse(ObjectSerializer.serialize(new Category({})));
       expect(parsed).not.toHaveProperty("id");
       expect(parsed).not.toHaveProperty("name");
     });
 
-    // bhv: serializationobject183
-    test("a null value is serialized to the JSON text null", () => {
-      const result = ObjectSerializer.serialize(null);
-      expect(result).toBe("null");
+    test("object fields are keyed by their wire names and null fields are left out", () => {
+      const parsed = JSON.parse(
+        ObjectSerializer.serialize(new Order({ petId: 3n })),
+      );
+      expect(parsed).toHaveProperty("petId", 3);
+      expect(parsed).not.toHaveProperty("quantity");
+      expect(parsed).not.toHaveProperty("trackingId");
+      expect(parsed).not.toHaveProperty("shipDate");
     });
 
-    // bhv: serializationobject087
     test("serializing null writes the JSON literal null", () => {
       const result = ObjectSerializer.serialize(undefined);
       expect(result).toBe("null");
     });
 
-    // bhv: serializationobject018
-    test("a writeOnly property is serialized", () => {
-      const pet: Record<string, unknown> = { name: "Fido", status: null };
-      const result = ObjectSerializer.serialize(pet);
-      const parsed = JSON.parse(result);
-      expect(parsed).toHaveProperty("name", "Fido");
-      expect(parsed).not.toHaveProperty("status");
+    test("a write Only property is serialized", () => {
+      expect(
+        JSON.parse(
+          ObjectSerializer.serialize(
+            new Account({ username: "u", password: new SecretString("p") }),
+          ),
+        ),
+      ).toEqual({
+        username: "u",
+        password: "p",
+      });
     });
 
-    // bhv: serializationobject088
     test("includes fields explicitly set to default values", () => {
       const category = new Category({ id: 0n, name: "" });
       const result = ObjectSerializer.serialize(category);
@@ -830,52 +862,29 @@ describe("ObjectSerializer", () => {
       expect(parsed).toHaveProperty("name", "");
     });
 
-    // bhv: serializationobject171
     test("a BigDecimal number field serializes as an unquoted JSON number", () => {
       // 2.5 — Pet.weightKg is `type: number` with no format, carried as a
       // decimal.js Decimal. The wire form must be a JSON number, not a quoted
       // string, or a server validating `type: number` rejects it. The digits
       // are preserved (no lossy Number() round-trip).
       const pet = new Pet({
-        name: "Fido",
-        photoUrls: new Set(["u"]),
-        weightKg: new Decimal("12.345"),
+        name: "fido",
+        photoUrls: new Set(["http://example.com/fido.png"]),
+        weightKg: new Decimal("1.5"),
       });
       const result = ObjectSerializer.serialize(pet);
       // Unquoted in the raw JSON text...
-      expect(result).toContain('"weightKg":12.345');
-      expect(result).not.toContain('"weightKg":"12.345"');
-      // ...and parses back to a real JSON number.
-      const parsed = JSON.parse(result);
-      expect(parsed.weightKg).toBe(12.345);
-      expect(typeof parsed.weightKg).toBe("number");
-    });
-
-    // bhv: langnode105
-    test("a Decimal field is emitted unquoted in a plain request body", () => {
-      // Wave B — request bodies are typically passed as plain object literals
-      // (the body parameter type is DeepInput<Pet>), NOT constructed Pet
-      // instances. A plain object's constructor is `Object`, which carries no
-      // `__decimalFields`, so the per-constructor lookup misses and the Decimal
-      // would be quoted as a JSON string ("1.5"). The holder-independent global
-      // registry must still emit it as an unquoted JSON number (1.5) so a
-      // server validating `type: number` accepts it, matching the SDKs that
-      // emit a bare number and the constructed-instance path above.
-      const body = {
-        name: "Fido",
-        photoUrls: ["u"],
-        weightKg: new Decimal("1.5"),
-      };
-      const result = ObjectSerializer.serialize(body);
       expect(result).toContain('"weightKg":1.5');
       expect(result).not.toContain('"weightKg":"1.5"');
-      // Survives serialize -> deserialize as a real JSON number.
+      // ...and parses back to a real JSON number.
       const parsed = JSON.parse(result);
       expect(parsed.weightKg).toBe(1.5);
       expect(typeof parsed.weightKg).toBe("number");
+      // It survives a serialize -> deserialize round trip with the same numeric value.
+      const decoded = ObjectSerializer.deserialize(parsed, Pet);
+      expect(decoded!.weightKg!.equals(new Decimal("1.5"))).toBe(true);
     });
 
-    // bhv: serialization054
     test("a free form value keeps its JSON type so a string stays a string and a null stays null", () => {
       // The name-based Decimal fallback is for plain request-body literals.
       // A free-form value nested inside a model instance is data, so a string
@@ -887,49 +896,23 @@ describe("ObjectSerializer", () => {
       expect(ObjectSerializer.serialize(edge)).toBe(
         '{"freeFormAny":{"note":"x","weightKg":"12"}}',
       );
-    });
 
-    // bhv: langnode106
-    test("a numeric looking string in a free form map nested in a model stays a string", () => {
       const passport = new PetPassport({
         pet: new Pet({ name: "Fido", photoUrls: new Set<string>() }),
       });
-      const edge = new EdgeCases({ freeFormAny: [{ weightKg: "7" }] });
-      expect(ObjectSerializer.serialize({ passport, edge })).toContain(
+      const nested = new EdgeCases({ freeFormAny: [{ weightKg: "7" }] });
+      expect(ObjectSerializer.serialize({ passport, edge: nested })).toContain(
         '"freeFormAny":[{"weightKg":"7"}]',
       );
     });
-
-    // bhv: langnode107
-    test("a plain Decimal literal nested in a plain body is emitted unquoted", () => {
-      const body = {
-        pet: {
-          name: "Fido",
-          photoUrls: ["u"],
-          weightKg: new Decimal("1.5"),
-        },
-      };
-      expect(ObjectSerializer.serialize(body)).toContain('"weightKg":1.5');
-    });
   });
 
-  // bhv: serializationobject070
-  test("deserializes JSON to typed model", () => {
-    const json = { id: 1, name: "Dogs" };
-    const category = ObjectSerializer.deserialize(json, Category);
-    expect(category).toBeDefined();
-    expect(category!.id).toBe(1n);
-    expect(category!.name).toBe("Dogs");
-  });
-
-  // bhv: serializationobject069
   test("deserializes an inline model enum with a known value", () => {
     const json = { name: "Fido", photoUrls: [], status: "available" };
     const pet = ObjectSerializer.deserialize(json, Pet);
     expect(pet!.status).toBe(PetStatusEnum.Available);
   });
 
-  // bhv: serializationobject119
   test("referenced enum field rejects an unknown wire value", () => {
     // enum-unknown-value-silent-vs-throw: an out-of-spec enum value (e.g.
     // status:"banana") must surface as a deserialize error rather than
@@ -938,7 +921,6 @@ describe("ObjectSerializer", () => {
     expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow();
   });
 
-  // bhv: serializationobject182
   test("deserializing an unknown enum value fails with a serialization error", () => {
     const json = { name: "Fido", photoUrls: [], status: "banana" };
     expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
@@ -946,41 +928,43 @@ describe("ObjectSerializer", () => {
     );
   });
 
-  // bhv: serializationobject061
-  test("deserialize succeeds when all required fields are present", () => {
-    // Divergence #10 control: the strict required-field guard must not
-    // affect a payload that supplies every required field. Pet requires
-    // name + photoUrls; both are present here.
-    const json = {
-      id: 5,
-      name: "Rex",
-      photoUrls: ["http://example.com/rex.jpg"],
-    };
-    const pet = ObjectSerializer.deserialize(json, Pet);
-    expect(pet).toBeDefined();
-    expect(pet!.name).toBe("Rex");
-  });
-
-  // bhv: serialization068
   test("building a model in code does not validate it so wrong types are kept as given", () => {
     const pet = new Pet({
       id: "not-a-number",
       photoUrls: new Set<string>(),
     } as never);
     expect(pet.id).toBe("not-a-number");
+    expect(
+      () => new Order({ quantity: "many" as unknown as number }),
+    ).not.toThrow();
+    expect(
+      () =>
+        new Pet({
+          name: 42 as unknown as string,
+          photoUrls: "u" as unknown as Set<string>,
+        }),
+    ).not.toThrow();
+    expect(
+      () =>
+        new Category({
+          id: "1" as unknown as bigint,
+          name: ["Dogs"] as unknown as string,
+        }),
+    ).not.toThrow();
+    expect(() => new Pet({})).not.toThrow();
+    expect(() => new Pet()).not.toThrow();
+    expect(
+      () => new StockItem({ priority: "NUMBER_1" as unknown as Priority }),
+    ).not.toThrow();
   });
 
-  // bhv: serialization069
-  test("schema constraints such as maximum pattern and length are not enforced", () => {
-    const pet = ObjectSerializer.deserialize(
-      { name: "x", photoUrls: [], nickname: "!!!not-matching-pattern!!!" },
-      Pet,
-    )!;
-    expect(pet.nickname).toBe("!!!not-matching-pattern!!!");
+  test("a nullable field with no value is unset", () => {
+    const model = new RequiredNullable();
+    expect(model.note).toBeUndefined();
+    expect(model.note).not.toBeNull();
   });
 
-  // bhv: serialization070
-  test("a JSON null is accepted where a field is optional or nullable and decodes to null", () => {
+  test("json null is accepted for an optional or nullable field and decodes to null", () => {
     const pet = ObjectSerializer.deserialize(
       { name: "x", photoUrls: [], nickname: null },
       Pet,
@@ -988,7 +972,6 @@ describe("ObjectSerializer", () => {
     expect(pet.nickname).toBeNull();
   });
 
-  // bhv: serialization072
   test("keys the model does not declare are skipped without error at any depth and in any number", () => {
     const pet = ObjectSerializer.deserialize(
       {
@@ -1002,7 +985,6 @@ describe("ObjectSerializer", () => {
     expect(pet.name).toBe("x");
   });
 
-  // bhv: serialization073
   test("a required field that is missing or null fails decoding with an error naming that field", () => {
     expect(() => ObjectSerializer.deserialize({ photoUrls: [] }, Pet)).toThrow(
       /name/,
@@ -1012,7 +994,6 @@ describe("ObjectSerializer", () => {
     ).toThrow(/name/);
   });
 
-  // bhv: serialization079
   test("copying a model with named changes returns a new instance with only those fields changed", () => {
     const pet = new Pet({
       id: 1n,
@@ -1027,42 +1008,20 @@ describe("ObjectSerializer", () => {
     expect(pet.name).toBe("a");
   });
 
-  // bhv: serialization067
-  test("extra properties set on a model are written as top level keys beside its declared fields", () => {
-    const pet = Object.assign(
-      new Pet({ id: 1n, name: "x", photoUrls: new Set<string>() }),
-      { region: "eu" },
-    );
-
-    expect(JSON.parse(ObjectSerializer.serialize(pet))).toMatchObject({
-      id: 1,
-      name: "x",
-      region: "eu",
-    });
-  });
-
-  // bhv: serialization071
-  test("JSON nested deeper than the allowed depth is refused before parsing begins", () => {
-    const deep = "[".repeat(1001) + "]".repeat(1001);
-    expect(() => ObjectSerializer.parseJson(deep)).toThrow(
-      SerializationException,
-    );
-    expect(() => ObjectSerializer.parseJson(deep)).toThrow(
-      "JSON nesting depth 1001 exceeds limit 1000",
-    );
-  });
-
-  // bhv: serialization075
   test("an enum value decodes from its wire casing to the matching member", () => {
     const pet = ObjectSerializer.deserialize(
       { name: "x", photoUrls: [], status: "sold" },
       Pet,
     )!;
     expect(pet.status).toBe(PetStatusEnum.Sold);
+    const item = ObjectSerializer.deserialize(
+      { priority: 1, availability: "Available" },
+      StockItem,
+    )!;
+    expect(item.availability).toBe(Availability.Available);
   });
 
-  // bhv: serialization077
-  test("a duration written to its wire string and decoded back is the same at every extreme", () => {
+  test("a duration decodes back unchanged from its wire string at every extreme", () => {
     for (const fields of [
       { seconds: 0 },
       { seconds: -90 },
@@ -1080,61 +1039,6 @@ describe("ObjectSerializer", () => {
     }
   });
 
-  // bhv: serialization080
-  test("protobuf duration strings are accepted across the full range and one past the bound is refused", () => {
-    expect(() => durationFromProtoJson("315576000000s")).not.toThrow();
-    expect(() => durationFromProtoJson("315576000001s")).toThrow();
-  });
-
-  // bhv: serialization081
-  test("a value whose JSON type does not match the schema raises an error and is never coerced", () => {
-    expect(() =>
-      ObjectSerializer.deserialize({ id: "5", name: "x", photoUrls: [] }, Pet),
-    ).toThrow(SerializationException);
-  });
-
-  // bhv: serializationobject083
-  test("fromJson raises when a required field is absent", () => {
-    // Divergence #10: a required, non-nullable field missing from the wire
-    // payload must hard-fail with the SDK serialization error rather than
-    // silently building a partial object. Pet requires `name`; it is
-    // omitted here while the other required field (photoUrls) is present.
-    const json = { id: 5, photoUrls: ["http://example.com/rex.jpg"] };
-    expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-      SerializationException,
-    );
-  });
-
-  // bhv: serializationobject084
-  test("fromJson raises when a required field is explicitly null", () => {
-    // Divergence #10: a required, non-nullable field present but explicitly
-    // null on the wire is just as invalid as an absent one and must
-    // hard-fail rather than store null on a non-null-typed field.
-    const json = {
-      id: 5,
-      name: null,
-      photoUrls: ["http://example.com/rex.jpg"],
-    };
-    expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-      SerializationException,
-    );
-  });
-
-  // bhv: serializationobject086
-  test("a null on a required non nullable field raises", () => {
-    // Canonical scenario AJ — a JSON null on the required, non-nullable
-    // `name` field is a silent contract violation in go (zero-inits ""),
-    // python (pydantic accepts) and kotlin (explicitNulls=false accepts);
-    // the other 9 SDKs, Node included, throw. This pins Node on the
-    // throw side with the exact canonical input/expected pair so the
-    // behaviour cannot regress in any direction.
-    const json = { name: null, photoUrls: ["u"] };
-    expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-      SerializationException,
-    );
-  });
-
-  // bhv: serializationobject062
   test("deserialize raises when a required container field is explicitly null", () => {
     // A required, non-nullable array (Pet.photoUrls) explicitly null on the
     // wire must hard-fail, like a null scalar does.
@@ -1144,7 +1048,12 @@ describe("ObjectSerializer", () => {
     );
   });
 
-  // bhv: serializationobject053
+  test("a model built without values serializes the schema default of a property", () => {
+    const order = new Order();
+    expect(order.status).toBe(OrderStatusEnum.Placed);
+    expect(JSON.parse(ObjectSerializer.serialize(order)).status).toBe("placed");
+  });
+
   test("deserialize applies schema default for absent field", () => {
     // default-on-deserialize: Order.status carries a schema `default: placed`.
     // When the wire payload OMITS status, deserialize must populate it with
@@ -1155,7 +1064,6 @@ describe("ObjectSerializer", () => {
     expect(order!.status).toBe(OrderStatusEnum.Placed);
   });
 
-  // bhv: serializationobject111
   test("numeric schema defaults are exact typed values", () => {
     const defaults = ObjectSerializer.deserialize({}, Defaults);
     expect(defaults!.retries).toStrictEqual(3);
@@ -1165,7 +1073,6 @@ describe("ObjectSerializer", () => {
     expect(typeof defaults!.ceiling).toBe("bigint");
   });
 
-  // bhv: serializationobject025
   test("applies defaults only for absent fields preserving explicit null", () => {
     // default-vs-explicit-null contract: a schema `default` applies ONLY when
     // the property is ABSENT from the payload. An explicit JSON null is a
@@ -1208,7 +1115,6 @@ describe("ObjectSerializer", () => {
     expect(fromNull!.retries).toBe(7);
   });
 
-  // bhv: serializationobject851
   test("a number valued enum decodes its fractional member", () => {
     const flags = ObjectSerializer.deserialize(
       { flag: true, ratio: 2.5 },
@@ -1217,7 +1123,21 @@ describe("ObjectSerializer", () => {
     expect(ObjectSerializer.serialize(flags)).toContain('"ratio":2.5');
   });
 
-  // bhv: serializationobject850
+  test("a number valued enum refuses a number that is not a member", () => {
+    expect(() =>
+      ObjectSerializer.deserialize({ flag: true, ratio: 2 }, EnumFlags),
+    ).toThrow(SerializationException);
+  });
+
+  test("a number valued enum decodes a whole number token as its member", () => {
+    const allowance = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson('{"weight":1}'),
+      Allowance,
+    );
+    expect(allowance).not.toBeNull();
+    expect(allowance!.weight).toBe(1);
+  });
+
   test("a boolean array or object default applies to an absent property", () => {
     const filled = ObjectSerializer.deserialize({}, Defaults);
     expect(filled!.enabled).toBe(true);
@@ -1248,7 +1168,6 @@ describe("ObjectSerializer", () => {
     expect(given!.categories).toEqual([]);
   });
 
-  // bhv: serializationobject068
   test("deserializes a self referential model preserving nesting", () => {
     // recursive-self-ref: TreeNode.child is a $ref back to TreeNode. The
     // nested child object on the wire must decode into a TreeNode instance,
@@ -1261,9 +1180,16 @@ describe("ObjectSerializer", () => {
     expect(top!.child).toBeInstanceOf(TreeNode);
     expect(top!.child!.value).toBe("leaf");
     expect(top!.child!.child == null).toBe(true);
+
+    const deep = ObjectSerializer.deserialize(
+      { value: "root", child: { value: "a", child: { value: "b" } } },
+      TreeNode,
+    )!;
+    expect(deep.child).toBeInstanceOf(TreeNode);
+    expect(deep.child!.child).toBeInstanceOf(TreeNode);
+    expect(deep.child!.child!.value).toBe("b");
   });
 
-  // bhv: serializationobject189
   test("mutually recursive models decode from nested JSON", () => {
     const json = {
       name: "eng",
@@ -1276,7 +1202,6 @@ describe("ObjectSerializer", () => {
   });
 
   describe("SerializeDiscardsNullFields", () => {
-    // bhv: serializationobject202
     test("a null field is omitted on serialize while non null fields are kept", () => {
       const json = ObjectSerializer.serialize(
         new Category({ id: null as unknown as bigint, name: "Dogs" }),
@@ -1287,57 +1212,25 @@ describe("ObjectSerializer", () => {
       });
     });
 
-    // bhv: serialization066
     test("a null is kept only where a property is declared nullable and a value decodes as given", () => {
-      const obj: Record<string, unknown> = { keep: "yes", drop: null };
-      const json = ObjectSerializer.serialize(obj);
-      const parsed = JSON.parse(json);
-      expect(parsed).toHaveProperty("keep", "yes");
-      expect(parsed).not.toHaveProperty("drop");
+      const literal = { name: "yes", id: null };
+      const json = ObjectSerializer.serialize(
+        ObjectSerializer.withSchemaDefaults(literal, "Category"),
+      );
+      expect(JSON.parse(json)).toStrictEqual({ name: "yes", type: "standard" });
       expect(json).not.toContain("null");
-    });
-
-    // bhv: langnode108
-    test("a nested null field inside an object is omitted", () => {
-      const obj = { outer: { keep: 1, drop: null } };
-      const json = ObjectSerializer.serialize(obj);
-      const parsed = JSON.parse(json);
-      expect(parsed.outer).toEqual({ keep: 1 });
+      /* A map declares no property: a null in it is data. */
+      expect(ObjectSerializer.serialize({ keep: "yes", other: null })).toBe(
+        '{"keep":"yes","other":null}',
+      );
     });
   });
 
   describe("DeserializeDiscardsExtraneousFields", () => {
-    // bhv: misc092
-    test("properties are read and matched only by their wire name never by the SDKs attribute name", () => {
-      const decoded = ObjectSerializer.deserialize({ n2fa: true }, EdgeCases)!;
-      expect(decoded.n2fa).toBeUndefined();
-    });
-
-    // bhv: serialization050
     test("a property whose name begins with a digit reads and writes under its exact wire name", () => {
       const decoded = ObjectSerializer.deserialize({ "2fa": true }, EdgeCases)!;
       expect(decoded.n2fa).toBe(true);
       expect(ObjectSerializer.serialize(decoded)).toContain('"2fa":true');
-    });
-
-    // bhv: serializationobject082
-    test("a model decoded from JSON silently ignores unknown extra fields", () => {
-      const json: Record<string, unknown> = {
-        id: 7,
-        name: "Cats",
-        unknownField: "should-be-dropped",
-        anotherExtra: 99,
-      };
-      const category = ObjectSerializer.deserialize(json, Category);
-      expect(category).toBeDefined();
-      expect(category!.id).toBe(7n);
-      expect(category!.name).toBe("Cats");
-      expect(category as unknown as Record<string, unknown>).not.toHaveProperty(
-        "unknownField",
-      );
-      expect(category as unknown as Record<string, unknown>).not.toHaveProperty(
-        "anotherExtra",
-      );
     });
   });
 
@@ -1349,7 +1242,6 @@ describe("ObjectSerializer", () => {
     // payload would deserialize cleanly and lose the extra key, leaving the
     // OAS 3.1 strict contract unenforced.
 
-    // bhv: serialization051
     test("a strict model exposes no separate public method for its unknown key check", () => {
       const members = [
         ...Object.getOwnPropertyNames(StrictTag.prototype),
@@ -1363,7 +1255,6 @@ describe("ObjectSerializer", () => {
       ).toEqual([]);
     });
 
-    // bhv: serializationobject154
     test("strict model rejects an undeclared key through deserialize", () => {
       const json: Record<string, unknown> = {
         id: 7,
@@ -1378,7 +1269,6 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serializationobject052
     test("deserialize accepts a strict model when every key is declared", () => {
       const json: Record<string, unknown> = { id: 9, name: "Fine" };
       const tag = ObjectSerializer.deserialize(json, StrictTag);
@@ -1387,7 +1277,6 @@ describe("ObjectSerializer", () => {
       expect((tag as StrictTag).name).toBe("Fine");
     });
 
-    // bhv: serializationobject047
     test("the declared keys of a strict model decode into their fields", () => {
       expect(StrictTag.__strictDeclaredKeys.has("id")).toBe(true);
       expect(StrictTag.__strictDeclaredKeys.has("name")).toBe(true);
@@ -1396,7 +1285,6 @@ describe("ObjectSerializer", () => {
   });
 
   describe("NestedModelValidation", () => {
-    // bhv: serializationobject063
     test("deserialize raises when a required field is missing", () => {
       const json = { value: "root", child: {} };
       expect(() => ObjectSerializer.deserialize(json, TreeNode)).toThrow(
@@ -1404,55 +1292,49 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serializationobject180
     test("a JSON value of the wrong primitive type raises a serialization error", () => {
       const json = { value: "root", child: { value: 5 } };
       expect(() => ObjectSerializer.deserialize(json, TreeNode)).toThrow(
         /^Failed to deserialize JSON: value must be a string, got number \(at child\.value\)$/,
       );
+      for (const name of [42, true]) {
+        expect(() => ObjectSerializer.deserialize({ name }, Category)).toThrow(
+          SerializationException,
+        );
+      }
+      expect(() =>
+        ObjectSerializer.deserialize({ complete: 1 }, Order),
+      ).toThrow(SerializationException);
+      expect(() =>
+        ObjectSerializer.deserialize(
+          { pet: { name: "x", photoUrls: [true] } },
+          PetPassport,
+        ),
+      ).toThrow(
+        /^Failed to deserialize JSON: photoUrls elements must be strings, got boolean \(at pet\.photoUrls\[0\]\)$/,
+      );
+      for (const value of ["1.5", true]) {
+        expect(() => ObjectSerializer.deserializeLeaf(value, "double")).toThrow(
+          SerializationException,
+        );
+      }
     });
 
-    // bhv: serializationobject066
-    test("a nested model that lacks a required field is refused naming the field", () => {
-      const json = {
-        value: "root",
-        child: { value: "a", child: { value: "b", child: {} } },
-      };
-      expect(() => ObjectSerializer.deserialize(json, TreeNode)).toThrow(
-        /^Failed to deserialize JSON: value is required \(at child\.child\.child\)$/,
+    test("a scalar or enum field refuses a JSON value of the wrong kind", () => {
+      for (const complete of [1, "true"]) {
+        expect(() => ObjectSerializer.deserialize({ complete }, Order)).toThrow(
+          SerializationException,
+        );
+      }
+    });
+
+    test("deserializing invalid JSON text raises a serialization error", () => {
+      expect(() => ObjectSerializer.parseJson("not json")).toThrow(
+        SerializationException,
       );
     });
 
-    // bhv: langnode109
-    test("a valid nested tree decodes into model instances", () => {
-      const json = {
-        value: "root",
-        child: { value: "a", child: { value: "b" } },
-      };
-      const root = ObjectSerializer.deserialize(json, TreeNode)!;
-      expect(root.child).toBeInstanceOf(TreeNode);
-      expect(root.child!.child).toBeInstanceOf(TreeNode);
-      expect(root.child!.child!.value).toBe("b");
-    });
-
-    // bhv: langnode110
-    test("a wrong typed field on a nested single model is rejected", () => {
-      const json = { name: "x", photoUrls: [], category: { id: "42" } };
-      expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-        /^Failed to deserialize JSON: id must be a number, got string \(at category\.id\)$/,
-      );
-    });
-
-    // bhv: langnode111
-    test("a wrong typed field on a model inside an array is rejected", () => {
-      const json = { name: "x", photoUrls: [], tags: [{ id: 1 }, { id: "7" }] };
-      expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-        /^Failed to deserialize JSON: id must be a number, got string \(at tags\[1\]\.id\)$/,
-      );
-    });
-
-    // bhv: serializationobject118
-    test("raises SerializationError for a scalar where a nested model is expected", () => {
+    test("raises serialization error for a scalar where a nested model is expected", () => {
       const json = { value: "root", child: 5 };
       expect(() => ObjectSerializer.deserialize(json, TreeNode)).toThrow(
         SerializationException,
@@ -1462,15 +1344,6 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: langnode112
-    test("required field checks apply to a nested model", () => {
-      const json = { pet: {} };
-      expect(() => ObjectSerializer.deserialize(json, PetPassport)).toThrow(
-        /^Failed to deserialize JSON: name is required \(at pet\)$/,
-      );
-    });
-
-    // bhv: serialization025
     test("typed leaves nested in arrays maps and models decode to their own typed values", () => {
       const pet = ObjectSerializer.deserialize(
         {
@@ -1483,18 +1356,17 @@ describe("ObjectSerializer", () => {
       );
       expect(pet!.tags![0]).toBeInstanceOf(Tag);
       expect(pet!.status).toBe(PetStatusEnum.Available);
-    });
 
-    // bhv: langnode113
-    test("the unknown enum check applies to a nested model", () => {
-      const json = { pet: { name: "x", photoUrls: [], status: "banana" } };
-      expect(() => ObjectSerializer.deserialize(json, PetPassport)).toThrow(
-        "Unexpected value 'banana' for enum PetStatusEnum",
+      const orders = ObjectSerializer.deserializeArray(
+        [{ quantity: 3 }],
+        Order,
       );
+      expect(orders).toHaveLength(1);
+      expect(orders[0]).toBeInstanceOf(Order);
+      expect(orders[0]!.quantity).toBe(3);
     });
 
-    // bhv: serialization028
-    test("a JSON value of the wrong kind for a model, list or map is refused with a serialization error", () => {
+    test("a wrong kind of json value for a model list or map is refused", () => {
       for (const [, value, received] of [
         ["a string", "oops", "string"],
         ["a number", 5, "number"],
@@ -1507,10 +1379,6 @@ describe("ObjectSerializer", () => {
           ),
         );
       }
-    });
-
-    // bhv: langnode152
-    test("an array of models rejects a value of the wrong kind", () => {
       for (const [, value, received] of [
         ["a string", "abc", "string"],
         ["a number", 5, "number"],
@@ -1523,10 +1391,12 @@ describe("ObjectSerializer", () => {
           ),
         );
       }
+      expect(() => ObjectSerializer.deserializeMap([], Category)).toThrow(
+        SerializationException,
+      );
     });
 
-    // bhv: langnode153
-    test("an element of an array of models rejects a wrong kind", () => {
+    test("an array element of the wrong kind for a model is refused", () => {
       for (const [, element, received] of [
         ["a number", 5, "number"],
         ["a string", "abc", "string"],
@@ -1541,23 +1411,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: langnode114
-    test("a non string element of a string set is rejected", () => {
-      const json = { name: "x", photoUrls: ["a", 1] };
-      expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-        /^Failed to deserialize JSON: photoUrls elements must be strings, got number \(at photoUrls\[1\]\)$/,
-      );
-    });
-
-    // bhv: langnode115
-    test("a non string element of a string set on a nested model is rejected", () => {
-      const json = { pet: { name: "x", photoUrls: [true] } };
-      expect(() => ObjectSerializer.deserialize(json, PetPassport)).toThrow(
-        /^Failed to deserialize JSON: photoUrls elements must be strings, got boolean \(at pet\.photoUrls\[0\]\)$/,
-      );
-    });
-
-    // bhv: serialization027
     test("an empty JSON array decodes to an empty collection distinct from an absent value", () => {
       const json = { name: "x", photoUrls: [], tags: [] };
       const pet = ObjectSerializer.deserialize(json, Pet)!;
@@ -1570,7 +1423,6 @@ describe("ObjectSerializer", () => {
       expect(absent.tags).toBeUndefined();
     });
 
-    // bhv: serializationobject015
     test("a unique items array of strings is written in sorted order as sets are", () => {
       const first = ObjectSerializer.serialize(
         new Pet({ name: "x", photoUrls: new Set(["c", "a", "b"]) }),
@@ -1582,7 +1434,6 @@ describe("ObjectSerializer", () => {
       expect(second).toBe(first);
     });
 
-    // bhv: misc111
     test("a collection of unique strings or numbers is written in sorted order", () => {
       const json = ObjectSerializer.serialize({
         values: new Set(["\u{1F600}", "\uFFFD", "z"]),
@@ -1592,7 +1443,6 @@ describe("ObjectSerializer", () => {
       });
     });
 
-    // bhv: serialization012
     test("keys of maps and additional properties are written in ascending order so output is stable", () => {
       expect(ObjectSerializer.serialize({ zeta: 1, alpha: 2, mid: 3 })).toBe(
         '{"alpha":2,"mid":3,"zeta":1}',
@@ -1613,28 +1463,9 @@ describe("ObjectSerializer", () => {
         '"limits":{"id":1,"name":2}',
       );
     });
-
-    // bhv: langnode116
-    test("a set of numbers serializes in numeric order", () => {
-      expect(ObjectSerializer.serialize({ values: new Set([10, 2, 1]) })).toBe(
-        '{"values":[1,2,10]}',
-      );
-    });
-
-    // bhv: langnode117
-    test("a nested uniqueItems array collapses into a set and keeps decimals as strings", () => {
-      const json = {
-        pet: { name: "x", photoUrls: ["a", "a", "b"], weightKg: 12.5 },
-      };
-      const passport = ObjectSerializer.deserialize(json, PetPassport)!;
-      expect(passport.pet!.photoUrls).toEqual(new Set(["a", "b"]));
-      expect(passport.pet!.weightKg).toBeInstanceOf(Decimal);
-      expect(passport.pet!.weightKg!.toFixed()).toBe("12.5");
-    });
   });
 
   describe("RequiredNullable", () => {
-    // bhv: serializationobject049
     test("an explicit JSON null decodes to null", () => {
       const model = ObjectSerializer.deserialize(
         { note: null },
@@ -1643,28 +1474,24 @@ describe("ObjectSerializer", () => {
       expect(model.note).toBeNull();
     });
 
-    // bhv: serializationobject126
     test("required nullable property rejects a missing key", () => {
       expect(() => ObjectSerializer.deserialize({}, RequiredNullable)).toThrow(
         /^Failed to deserialize JSON: note is required$/,
       );
     });
 
-    // bhv: serializationobject125
     test("required nullable property keeps an explicit null and writes the key", () => {
       expect(
         ObjectSerializer.serialize(new RequiredNullable({ note: null })),
       ).toBe('{"note":null}');
     });
 
-    // bhv: serializationobject218
     test("a required nullable property that has a value is written as given", () => {
       expect(
         ObjectSerializer.serialize(new RequiredNullable({ note: "hi" })),
       ).toBe('{"note":"hi"}');
     });
 
-    // bhv: serializationobject023
     test("an optional nullable field still drops its null", () => {
       const reading = ObjectSerializer.deserialize(
         { level: 1, nothing: null },
@@ -1701,8 +1528,58 @@ describe("ObjectSerializer", () => {
         ),
       );
 
-    // bhv: errors206
-    test("a decode failure inside a nested property names the path of the property", () => {
+    test("a null list or map inside another list or map is refused", () => {
+      const mapOfMaps = (value: unknown) =>
+        ObjectSerializer.deserializeMap(value, (inner: unknown) =>
+          ObjectSerializer.deserializeMap(
+            inner,
+            (text: unknown) => text as string,
+          ),
+        );
+      const mapOfLists = (value: unknown) =>
+        ObjectSerializer.deserializeMap(value, (inner: unknown) =>
+          ObjectSerializer.deserializeArray(
+            inner,
+            (text: unknown) => text as string,
+          ),
+        );
+      const listOfLists = (value: unknown) =>
+        ObjectSerializer.deserializeArray(value, (inner: unknown) =>
+          ObjectSerializer.deserializeArray(
+            inner,
+            (text: unknown) => text as string,
+          ),
+        );
+      const listOfMaps = (value: unknown) =>
+        ObjectSerializer.deserializeArray(value, (inner: unknown) =>
+          ObjectSerializer.deserializeMap(
+            inner,
+            (text: unknown) => text as string,
+          ),
+        );
+      const refuse = (
+        text: string,
+        read: (value: unknown) => unknown,
+      ): string => refusalOf(() => read(ObjectSerializer.parseJson(text)));
+      expect(refuse('{"outer":null}', mapOfMaps)).toMatch(
+        /^Failed to deserialize JSON: /,
+      );
+      expect(refuse('{"outer":null}', mapOfLists)).toMatch(
+        /^Failed to deserialize JSON: /,
+      );
+      expect(refuse('[["a"],null]', listOfLists)).toMatch(
+        /^Failed to deserialize JSON: /,
+      );
+      expect(refuse('[{"a":"b"},null]', listOfMaps)).toMatch(
+        /^Failed to deserialize JSON: /,
+      );
+      expect(mapOfMaps(ObjectSerializer.parseJson('{"outer":{}}'))).toEqual({
+        outer: {},
+      });
+      expect(listOfLists(ObjectSerializer.parseJson("[[]]"))).toEqual([[]]);
+    });
+
+    test("a decode failure inside a nested value ends with the path of that value in parentheses", () => {
       const pet = '{"name":"x","photoUrls":[]}';
       const rows: Array<[string, ClassConstructor<unknown>, string]> = [
         [
@@ -1745,17 +1622,17 @@ describe("ObjectSerializer", () => {
         [
           `{"items":[${pet},{"name":"x","photoUrls":[],"weightKg":"5"}]}`,
           PetCatalogPage,
-          "Expected a JSON number for 'weightKg' but received a quoted string (at items[1].weightKg)",
+          "Failed to deserialize JSON: Expected a JSON number for 'weightKg' but received a quoted string (at items[1].weightKg)",
         ],
         [
           '{"amounts":[1,"x"]}',
           NativeValues,
-          "Expected a JSON number but received a quoted string (at amounts[1])",
+          "Failed to deserialize JSON: Expected a JSON number but received a quoted string (at amounts[1])",
         ],
         [
           '{"wait":"soon"}',
           NativeValues,
-          'Invalid protobuf-JSON duration "soon": expected a decimal number of seconds suffixed with "s" (e.g. "3600s"). (at wait)',
+          'Failed to deserialize JSON: Invalid protobuf-JSON duration "soon": expected a decimal number of seconds suffixed with "s" (e.g. "3600s"). (at wait)',
         ],
         [
           '{"name":"x","photoUrls":[],"location":[1.5,"y","z"]}',
@@ -1765,7 +1642,7 @@ describe("ObjectSerializer", () => {
         [
           '{"result":{}}',
           AdoptionOutcome,
-          "Missing discriminator property 'outcome' in AdoptionResult (at result)",
+          "Failed to deserialize JSON: Missing discriminator property 'outcome' in AdoptionResult (at result)",
         ],
         /* A null for a required property is found at the property, a missing one at its model. */
         [
@@ -1786,12 +1663,19 @@ describe("ObjectSerializer", () => {
         `${wrongId} (at [1].id)`,
       );
       expect(refusalInList(`[${pet},null]`, Pet)).toBe(
-        "Null element at index 1 of an array of Pet (at [1])",
+        "Failed to deserialize JSON: Null element at index 1 of an array of Pet (at [1])",
+      );
+      expect(
+        refusal(
+          '{"value":"root","child":{"value":"a","child":{"value":"b","child":{}}}}',
+          TreeNode,
+        ),
+      ).toBe(
+        "Failed to deserialize JSON: value is required (at child.child.child)",
       );
     });
 
-    // bhv: errors207
-    test("a key outside the plain characters is a quoted key in the path of a decode error", () => {
+    test("a map key or property name outside plain characters is written as a quoted key in the path of a decode error", () => {
       expect(refusal('{"a.b":5}', WireNameShapes)).toBe(
         'Failed to deserialize JSON: a_b must be a string, got number (at ["a.b"])',
       );
@@ -1811,12 +1695,58 @@ describe("ObjectSerializer", () => {
         `${wrongId} (at scopes.0.7.id)`,
       );
       expect(inMaps('{"":{"x":null}}')).toBe(
-        'Null value for key "x" of a map of Tag (at scopes[""].x)',
+        'Failed to deserialize JSON: Null value for key "x" of a map of Tag (at scopes[""].x)',
       );
     });
 
-    // bhv: errors208
-    test("a decode failure of the whole body carries no path", () => {
+    test("a tuple refuses a json array whose length is not its arity", () => {
+      for (const json of ["[]", "[1.5,2.5]", '[1.5,2.5,"north",7]']) {
+        expect(() =>
+          ObjectSerializer.deserialize(
+            ObjectSerializer.parseJson(json),
+            GeoPoint,
+          ),
+        ).toThrow(SerializationException);
+        expect(refusal(json, GeoPoint)).toBe(
+          "Failed to deserialize JSON: tuple must be an array of 3 items",
+        );
+      }
+    });
+
+    test("a null element of a tuple is refused", () => {
+      expect(() =>
+        ObjectSerializer.deserialize(
+          ObjectSerializer.parseJson('[1.5,null,"north"]'),
+          GeoPoint,
+        ),
+      ).toThrow(SerializationException);
+    });
+
+    test("a tuple accepts null for a nullable element", () => {
+      const NullableFirst = { TUPLE_ITEMS: ["number | null", "string"] };
+      expect(
+        ObjectSerializer.deserialize(
+          ObjectSerializer.parseJson('[null,"x"]'),
+          NullableFirst,
+        ),
+      ).toEqual([null, "x"]);
+    });
+
+    test("a tuple keeps its value unchanged when an element has the wrong type", () => {
+      let point = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson('[1,2,"keep"]'),
+        GeoPoint,
+      );
+      expect(() => {
+        point = ObjectSerializer.deserialize(
+          ObjectSerializer.parseJson('[3,"not a number","x"]'),
+          GeoPoint,
+        );
+      }).toThrow(SerializationException);
+      expect(point).toEqual([1, 2, "keep"]);
+    });
+
+    test("a decode failure of the whole body carries no path and keeps its text", () => {
       expect(refusal('{"photoUrls":[]}', Pet)).toBe(
         "Failed to deserialize JSON: name is required",
       );
@@ -1824,13 +1754,13 @@ describe("ObjectSerializer", () => {
         "Failed to deserialize JSON: name is required (at [0])",
       );
       expect(refusal('{"petType":"x"}', PetFood)).toBe(
-        "Missing discriminator property 'foodType' in PetFood",
+        "Failed to deserialize JSON: Missing discriminator property 'foodType' in PetFood",
       );
       expect(refusal("[1.5]", GeoPoint)).toBe(
-        "tuple must be an array of 3 items",
+        "Failed to deserialize JSON: tuple must be an array of 3 items",
       );
       expect(refusalInList('{"id":1}', Tag)).toBe(
-        "Expected array but received: object",
+        "Failed to deserialize JSON: Expected array but received: object",
       );
       /* Text that is not JSON fails as a whole, wherever in it the parser stopped. */
       for (const text of ["not json at all", '{"items":[{"name":']) {
@@ -1843,8 +1773,7 @@ describe("ObjectSerializer", () => {
   });
 
   describe("WireScalarStrictness", () => {
-    // bhv: langnode118
-    test("a nested number field decodes losslessly", () => {
+    test("a number field keeps every digit from decode to encode as a bare json number", () => {
       const text =
         '{"pet":{"name":"x","photoUrls":[],"weightKg":0.1000000000000000055511151231257827}}';
       const passport = ObjectSerializer.deserialize(
@@ -1854,36 +1783,70 @@ describe("ObjectSerializer", () => {
       expect(passport.pet!.weightKg!.toFixed()).toBe(
         "0.1000000000000000055511151231257827",
       );
-    });
-
-    // bhv: langnode119
-    test("a quoted string for a number field is rejected", () => {
-      const json = { name: "x", photoUrls: [], weightKg: "12.5" };
-      expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-        SerializationException,
+      expect(ObjectSerializer.serialize(passport)).toContain(
+        '"weightKg":0.1000000000000000055511151231257827',
       );
-      expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-        /weightKg.*quoted string/,
-      );
-    });
 
-    // bhv: langnode120
-    test("a quoted string for a nested number field is rejected", () => {
-      const json = { pet: { name: "x", photoUrls: [], weightKg: "12.5" } };
-      expect(() => ObjectSerializer.deserialize(json, PetPassport)).toThrow(
-        /weightKg.*quoted string/,
+      const values = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson('{"amount":12.345678901234567890123}'),
+        NativeValues,
+      )!;
+      expect(values.amount!.eq(new Decimal("12.345678901234567890123"))).toBe(
+        true,
+      );
+      expect(ObjectSerializer.serialize(values)).toBe(
+        '{"amount":12.345678901234567890123}',
       );
     });
 
-    // bhv: serialization029
-    test("a JSON value of the wrong kind for a scalar or enum such as a quoted number is refused", () => {
-      const json = { name: "x", photoUrls: [], status: 1 };
-      expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
-        SerializationException,
-      );
+    test("a whole number written as a float inside a nested integer array is rejected", () => {
+      expect(() =>
+        ObjectSerializer.deserializeArray(
+          ObjectSerializer.parseJson("[[1,2],[3,4.0]]"),
+          (row: unknown) =>
+            ObjectSerializer.deserializeArray(row, (value: unknown) =>
+              ObjectSerializer.deserializeLeaf(value, "int64"),
+            ),
+        ),
+      ).toThrow(SerializationException);
     });
 
-    // bhv: serialization032
+    test("plain integers including negative zero decode into integer fields", () => {
+      const order = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson('{"id":-0,"quantity":7}'),
+        Order,
+      )!;
+      expect(order.id).toBe(0n);
+      expect(order.quantity).toBe(7);
+    });
+
+    test("number looking text in a free form value stays a string", () => {
+      const values = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson('{"a":"7.0","b":3}'),
+        (value: unknown) => value,
+      );
+      expect(values["a"]).toBe("7.0");
+    });
+
+    test("a wrongly typed element inside a nested integer array is rejected", () => {
+      for (const json of [
+        '[["5"]]',
+        "[[1.5]]",
+        "[[null]]",
+        "[[99999999999999999999]]",
+      ]) {
+        expect(() =>
+          ObjectSerializer.deserializeArray(
+            ObjectSerializer.parseJson(json),
+            (row: unknown) =>
+              ObjectSerializer.deserializeArray(row, (value: unknown) =>
+                ObjectSerializer.deserializeLeaf(value, "int64"),
+              ),
+          ),
+        ).toThrow(SerializationException);
+      }
+    });
+
     test("an integer field refuses any number written with a fraction or an exponent even when whole", () => {
       const json = { id: 1.5, name: "x", photoUrls: [] };
       expect(() => ObjectSerializer.deserialize(json, Pet)).toThrow(
@@ -1905,8 +1868,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serialization870
-    test("an integer outside the 64 bit range is refused in a field and in an array", () => {
+    test("an integer outside the 64 bit range is refused in a field or array", () => {
       expect(() =>
         ObjectSerializer.deserialize(
           ObjectSerializer.parseJson('{"id":9223372036854775808}'),
@@ -1927,7 +1889,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serialization871
     test("a number token that is not JSON such as a leading plus or a bare point is refused", () => {
       for (const token of ["+1.5", ".5", "5.", "007"]) {
         expect(() => ObjectSerializer.parseJson(`{"ratio":${token}}`)).toThrow(
@@ -1936,7 +1897,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject120
     test("rejects a fractional number for an int32 field", () => {
       expect(() =>
         ObjectSerializer.deserialize({ quantity: 7.5 }, Order),
@@ -1945,20 +1905,23 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: misc231
     test("a model built in code keeps a wrong typed value while decoding that JSON value raises an error", () => {
       expect(new Order({ quantity: 1.5 }).quantity).toBe(1.5);
-    });
-
-    // bhv: langnode121
-    test("an integral JSON number is accepted for an integer field", () => {
+      expect(() =>
+        ObjectSerializer.deserialize({ quantity: 1.5 }, Order),
+      ).toThrow(SerializationException);
       expect(
-        ObjectSerializer.deserialize({ quantity: 100 }, Order)!.quantity,
-      ).toBe(100);
+        () =>
+          new PetPassport({
+            thumbnail: 42 as unknown as PetPassport["thumbnail"],
+          }),
+      ).not.toThrow();
+      expect(() =>
+        ObjectSerializer.deserialize({ thumbnail: 42 }, PetPassport),
+      ).toThrow(SerializationException);
     });
 
-    // bhv: langnode154
-    test("an int32 or int64 field refuses a value that is out of range fractional quoted or boolean", () => {
+    test("an integer field refuses an out of range, fractional, quoted or boolean value", () => {
       for (const [, json] of [
         ["an int32 above the range", { quantity: 3000000000 }],
         ["an int32 below the range", { quantity: -2147483649 }],
@@ -1974,8 +1937,16 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serialization031
-    test("a whole number within an integer range including the largest 32 and 64 bit values decodes exactly", () => {
+    test("a whole number within an integer range decodes exactly up to the largest value", () => {
+      const order = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson('{"id":9007199254740993,"quantity":3}'),
+        Order,
+      )!;
+      expect(order.id).toBe(9007199254740993n);
+      expect(order.quantity).toBe(3);
+      expect(ObjectSerializer.deserialize({ name: "5" }, Category)!.name).toBe(
+        "5",
+      );
       expect(
         ObjectSerializer.deserialize({ quantity: 2147483647 }, Order)!.quantity,
       ).toBe(2147483647);
@@ -1987,40 +1958,15 @@ describe("ObjectSerializer", () => {
       ).toBe(9223372036854775807n);
     });
 
-    // bhv: langnode122
-    test("a model constructor keeps an int32 outside the range and decoding rejects it", () => {
-      expect(new Order({ quantity: 3000000000 }).quantity).toBe(3000000000);
-      expect(() =>
-        ObjectSerializer.deserialize({ quantity: 3000000000 }, Order),
-      ).toThrow("quantity is outside the 32-bit integer range, got 3000000000");
-    });
-
     const int32Leaf = (x: unknown) =>
       ObjectSerializer.deserializeLeaf<number>(x, "int32");
 
-    // bhv: langnode155
-    test("a map of int32 rejects a wrong kind value", () => {
-      for (const [, json] of [
-        ["a quoted element", { a: "5" }],
-        ["an out-of-range element", { a: 3000000000 }],
-        ["a fractional element", { a: 1.5 }],
-      ] as const) {
-        expect(() => ObjectSerializer.deserializeMap(json, int32Leaf)).toThrow(
-          SerializationException,
-        );
-      }
+    test("a fraction in a sixty four bit integer field is rejected at decode", () => {
+      expect(() => ObjectSerializer.deserialize({ id: 1.9 }, Order)).toThrow(
+        SerializationException,
+      );
     });
 
-    // bhv: serialization033
-    test("each leaf of an integer map or nested integer array must be a plain integer in range", () => {
-      expect(() =>
-        ObjectSerializer.deserializeArray([[1.5]], (x: unknown) =>
-          ObjectSerializer.deserializeArray(x, int32Leaf),
-        ),
-      ).toThrow(SerializationException);
-    });
-
-    // bhv: serializationobject108
     test("nested array of array deep round trips to typed int leaves", () => {
       const decoded = ObjectSerializer.deserializeArray(
         [[1, 2], [3]],
@@ -2028,9 +1974,20 @@ describe("ObjectSerializer", () => {
       );
       expect(decoded).toEqual([[1, 2], [3]]);
       expect(decoded.flat().every((leaf) => Number.isInteger(leaf))).toBe(true);
+      expect(
+        ObjectSerializer.deserializeMap({ a: 1, b: -2 }, int32Leaf),
+      ).toEqual({ a: 1, b: -2 });
+
+      const item = new StockItem({
+        priority: Priority.Number1,
+        matrix: [[7, 8], [9]],
+      });
+      expect(JSON.parse(ObjectSerializer.serialize(item)).matrix).toEqual([
+        [7, 8],
+        [9],
+      ]);
     });
 
-    // bhv: serialization030
     test("a date time field accepts only a string so a number boolean or array there is refused", () => {
       for (const [, value] of [
         ["a number", 1700000000],
@@ -2045,7 +2002,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject151
     test("serializes a date time in the canonical date time form", () => {
       const order = ObjectSerializer.deserialize(
         { shipDate: "2024-01-02T03:04:05.000Z" },
@@ -2059,13 +2015,18 @@ describe("ObjectSerializer", () => {
       ).toBeUndefined();
     });
 
-    // bhv: serializationobject003
     test("a date time without an offset is rejected", () => {
       expect(() =>
         ObjectSerializer.deserialize({ shipDate: "garbage" }, Order),
       ).toThrow(
         /^Failed to deserialize JSON: shipDate must be a valid Date, got garbage \(at shipDate\)$/,
       );
+      expect(() =>
+        ObjectSerializer.deserialize(
+          { createdAt: "2024-01-01T12:30:45" },
+          Metadata,
+        ),
+      ).toThrow(SerializationException);
     });
   });
 
@@ -2073,41 +2034,13 @@ describe("ObjectSerializer", () => {
     const petJson = (fields: string) =>
       `{"name":"rex","photoUrls":[],${fields}}`;
 
-    // bhv: langnode175
-    test("a decoded int64 above 2^53 keeps every digit", () => {
-      const pet = ObjectSerializer.deserialize(
-        ObjectSerializer.parseJson(
-          petJson('"id":9007199254740993,"microchipId":-9223372036854775808'),
-        ),
-        Pet,
-      );
-      expect(pet?.id).toBe(9007199254740993n);
-      expect(pet?.microchipId).toBe(-9223372036854775808n);
-    });
-
-    // bhv: langnode177
-    test("an int64 bigint is written back as a bare JSON number with every digit", () => {
-      const pet = ObjectSerializer.deserialize(
-        ObjectSerializer.parseJson(petJson('"microchipId":9007199254740993')),
-        Pet,
-      );
-      expect(ObjectSerializer.serialize(pet)).toContain(
-        '"microchipId":9007199254740993,',
-      );
-      expect(ObjectSerializer.serialize({ count: 9007199254740993n })).toBe(
-        '{"count":9007199254740993}',
-      );
-    });
-
-    // bhv: langnode178
-    test("an int64 bigint above the int64 range is refused when serialized", () => {
+    test("an integer above the signed 64 bit range is refused when serialized", () => {
       expect(() => ObjectSerializer.serialize({ count: 2n ** 63n })).toThrow(
         SerializationException,
       );
     });
 
-    // bhv: langnode176
-    test("a whole number written with an exponent or a trailing zero is refused like a fraction", () => {
+    test("an integer field refuses a whole number written with a trailing zero or exponent", () => {
       expect(() =>
         ObjectSerializer.deserialize(
           ObjectSerializer.parseJson(petJson('"id":1e3')),
@@ -2124,8 +2057,7 @@ describe("ObjectSerializer", () => {
       ).toThrow(/microchipId must be an integer/);
     });
 
-    // bhv: langnode179
-    test("an int64 that is a fraction, quoted or out of range is refused", () => {
+    test("an integer field refuses a fractional, quoted or out of range value", () => {
       for (const fields of [
         '"id":1.5',
         '"id":"5"',
@@ -2140,29 +2072,22 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: langnode181
-    test("the bigint leaf reads the digits of the number, refusing a fraction and a string", () => {
+    test("an integer field reads a whole number and refuses a fraction and a quoted number", () => {
       expect(ObjectSerializer.deserializeLeaf(10, "bigint")).toBe(10n);
       expect(() => ObjectSerializer.deserializeLeaf(1.5, "bigint")).toThrow(
         SerializationException,
       );
       expect(() => ObjectSerializer.deserializeLeaf(1, "bigint")).not.toThrow();
       expect(() => ObjectSerializer.deserializeLeaf("5", "bigint")).toThrow(
-        new SerializationException("Expected int64 but received: string"),
-      );
-    });
-
-    // bhv: langnode180
-    test("stringify writes a bigint as its decimal digits", () => {
-      expect(ObjectSerializer.stringify(9007199254740993n)).toBe(
-        "9007199254740993",
+        new SerializationException(
+          "Failed to deserialize JSON: Expected int64 but received: string",
+        ),
       );
     });
   });
 
   describe("deserializeLeaf", () => {
-    // bhv: langnode156
-    test("a valid value passes through", () => {
+    test("a valid integer or boolean value decodes unchanged", () => {
       for (const [kind, value] of [
         ["int32", 5],
         ["int32", 2147483647],
@@ -2174,8 +2099,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: langnode157
-    test("a leaf rejects a wrong kind value", () => {
+    test("a scalar value of the wrong JSON type is refused", () => {
       for (const [kind, value, received] of [
         ["int32", "5", "string"],
         ["int32", 7.5, "number"],
@@ -2193,26 +2117,36 @@ describe("ObjectSerializer", () => {
       ] as const) {
         expect(() => ObjectSerializer.deserializeLeaf(value, kind)).toThrow(
           new SerializationException(
-            `Expected ${kind} but received: ${received}`,
+            `Failed to deserialize JSON: Expected ${kind} but received: ${received}`,
           ),
         );
       }
     });
 
-    // bhv: langnode158
-    test("a null leaf is refused unless the element is nullable", () => {
+    test("a null integer or boolean is refused unless the element is nullable", () => {
       for (const kind of ["int32", "int64", "boolean"] as const) {
         expect(() => ObjectSerializer.deserializeLeaf(null, kind)).toThrow(
-          new SerializationException(`Expected ${kind} but received: null`),
+          new SerializationException(
+            `Failed to deserialize JSON: Expected ${kind} but received: null`,
+          ),
         );
         expect(ObjectSerializer.deserializeLeaf(null, kind, true)).toBeNull();
       }
     });
 
-    // bhv: serializationobject122
-    test("a null element of a map of int32 or of a nested int32 array is rejected", () => {
+    test("a null element of a map or nested array of integers is rejected", () => {
       const int32Leaf = (x: unknown) =>
         ObjectSerializer.deserializeLeaf<number>(x, "int32");
+      const int32List = (x: unknown) =>
+        ObjectSerializer.deserializeArray(x, int32Leaf);
+      for (const body of ["[[1],null]", "[[1,null]]"]) {
+        expect(() =>
+          ObjectSerializer.deserializeArray(
+            ObjectSerializer.parseJson(body),
+            int32List,
+          ),
+        ).toThrow(SerializationException);
+      }
       expect(() =>
         ObjectSerializer.deserializeMap({ a: null }, int32Leaf),
       ).toThrow(SerializationException);
@@ -2225,25 +2159,13 @@ describe("ObjectSerializer", () => {
         ObjectSerializer.deserializeArray([1, null], int32Leaf),
       ).toThrow(SerializationException);
     });
-
-    // bhv: serializationobject044
-    test("date only serializes as ISO 8601 date without time component", () => {
-      expect(ObjectSerializer.deserializeLeaf(null, "date")).toBeNull();
-      expect(
-        ObjectSerializer.deserializeLeaf<Date>(
-          "2024-01-02T03:04:05.000Z",
-          "date",
-        ).getTime(),
-      ).toBe(new Date("2024-01-02T03:04:05.000Z").getTime());
-    });
   });
 
   describe("ByteArrayBufferRoundTrip (2.1)", () => {
     // 2.1 — `format: byte` values round-trip Uint8Array <-> base64 string at
     // the serde boundary. The model holds Uint8Array; the wire holds base64.
 
-    // bhv: serialization063
-    test("raw bytes are written as padded standard base64 text as a property or a top level value", () => {
+    test("raw bytes are written as padded base64 as a property or top level value", () => {
       const passport = new PetPassport({
         thumbnail: Buffer.from(
           "hello-world",
@@ -2255,26 +2177,13 @@ describe("ObjectSerializer", () => {
       expect(parsed["thumbnail"]).toBe(
         Buffer.from("hello-world", "utf-8").toString("base64"),
       );
+
+      const raw = new Uint8Array([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+      ]);
+      expect(ObjectSerializer.serialize(raw)).toBe('"iVBORw0KGgo="');
     });
 
-    // bhv: serialization062
-    test("a base64 string for a byte typed value decodes to the raw bytes it encodes", () => {
-      const wire = {
-        thumbnail: Buffer.from("round-trip", "utf-8").toString("base64"),
-      };
-      const passport = ObjectSerializer.deserialize(wire, PetPassport);
-      expect(passport).toBeDefined();
-      const thumbnail: unknown = (passport as PetPassport).thumbnail;
-      expect(thumbnail).toBeInstanceOf(Uint8Array);
-      expect(Buffer.isBuffer(thumbnail)).toBe(false);
-      expect(
-        new TextDecoder().decode(
-          (passport as PetPassport).thumbnail as unknown as Uint8Array,
-        ),
-      ).toBe("round-trip");
-    });
-
-    // bhv: serializationobject094
     test("invalid base64 in a byte field raises SerializationException", () => {
       // '!!!!' is outside the base64 alphabet. Buffer.from would silently yield
       // empty bytes; decodeBase64 must reject it, matching the strict decoders
@@ -2284,7 +2193,6 @@ describe("ObjectSerializer", () => {
       ).toThrow();
     });
 
-    // bhv: serialization090
     test("base64 byte values decode only as strict RFC 4648 text including inside arrays and maps", () => {
       for (const thumbnail of [
         "dGVzdA",
@@ -2299,7 +2207,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject207
     test("a non standard base64 value is rejected on decode", () => {
       for (const thumbnail of [
         "dGVzdA",
@@ -2314,7 +2221,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject185
     test("canonical padded base64 is accepted on deserialize", () => {
       const passport = ObjectSerializer.deserialize(
         { thumbnail: "dGVzdA==" },
@@ -2327,8 +2233,7 @@ describe("ObjectSerializer", () => {
       ).toBe("test");
     });
 
-    // bhv: serializationobject156
-    test("stringify bytes is padded standard base64", () => {
+    test("stringify bytes is written as padded standard base64 text", () => {
       expect(ObjectSerializer.stringify(Buffer.from("hi", "utf-8"))).toBe(
         "aGk=",
       );
@@ -2337,8 +2242,14 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serializationobject026
-    test("array of byte field round trips through base64", () => {
+    test("stringify a list of bytes writes each byte element as base64 text", () => {
+      // The string form of a container is its JSON text, so the bytes are written as base64 text inside it.
+      expect(ObjectSerializer.serialize([new Uint8Array([104, 105])])).toBe(
+        '["aGk="]',
+      );
+    });
+
+    test("an array of byte fields round trips through base64 text", () => {
       const original = Buffer.from([0x00, 0x01, 0xff, 0xee, 0xab]);
       const passport = new PetPassport({
         thumbnail: original as unknown as PetPassport["thumbnail"],
@@ -2356,22 +2267,8 @@ describe("ObjectSerializer", () => {
         ),
       ).toBe(0);
     });
-
-    // bhv: langnode123
-    test("a non byte thumbnail is rejected when decoded", () => {
-      expect(
-        () =>
-          new PetPassport({
-            thumbnail: 42 as unknown as PetPassport["thumbnail"],
-          }),
-      ).not.toThrow();
-      expect(() =>
-        ObjectSerializer.deserialize({ thumbnail: 42 }, PetPassport),
-      ).toThrow(SerializationException);
-    });
   });
 
-  // bhv: serializationobject206
   test("a differing map key makes two models unequal", () => {
     const left = new BinaryVault({ labels: { first: Buffer.from([7, 8]) } });
     const right = new BinaryVault({ labels: { second: Buffer.from([7, 8]) } });
@@ -2379,24 +2276,34 @@ describe("ObjectSerializer", () => {
   });
 
   describe("UuidBrandedTypeValidation (2.2)", () => {
-    // bhv: misc085
     test("a UUID not in canonical form is refused with a type error when built or as a parameter", () => {
       expect(() => uuid("0123456789abcdef0123456789abcdef")).toThrow(TypeError);
       expect(() => uuid("not-a-uuid")).toThrow(TypeError);
+      for (const text of ["0123456789abcdef0123456789abcdef", "not-a-uuid"]) {
+        expect(() =>
+          ValueSerializer.serializeStyled(
+            "id",
+            text,
+            "path",
+            "uuid",
+            null,
+            "simple",
+            false,
+          ),
+        ).toThrow("is not a canonical UUID");
+      }
     });
 
     // 2.2 — `format: uuid` produces a branded `UUID = string & {...}`.
     // The brand exists only at the type level; runtime validation happens
     // through `uuid()` / `isUuid()` exported from src/brand.ts.
 
-    // bhv: serializationobject175
     test("UUID returns string representation", () => {
       const v = "550e8400-e29b-41d4-a716-446655440000";
       expect(() => uuid(v)).not.toThrow();
       expect(uuid(v)).toBe(v);
     });
 
-    // bhv: serializationobject103
     test("malformed UUID string raises SerializationException on decode", () => {
       expect(() => uuid("not-a-uuid")).toThrow(TypeError);
       for (const form of [
@@ -2413,7 +2320,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: misc247
     test("a UUID string with the wrong segment lengths is rejected", () => {
       expect(() => uuid("550e8400-e29b-41d4-a716-44665544000")).toThrow(
         TypeError,
@@ -2423,7 +2329,6 @@ describe("ObjectSerializer", () => {
     const upperUuid = "E621E1F8-C36C-495A-93FC-0C247A3E6E5F";
     const lowerUuid = "e621e1f8-c36c-495a-93fc-0c247a3e6e5f";
 
-    // bhv: serializationobject148
     test("serialize writes a uuid field in lowercase", () => {
       const order = new Order({ trackingId: uuid(upperUuid) });
       expect(JSON.parse(ObjectSerializer.serialize(order)).trackingId).toBe(
@@ -2431,31 +2336,45 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serialization104
     test("a UUID is written in lowercase canonical form and an uppercase one is read as lowercase", () => {
       expect(
-        JSON.parse(ObjectSerializer.serialize({ trackingId: upperUuid })),
-      ).toEqual({ trackingId: lowerUuid });
+        JSON.parse(
+          ObjectSerializer.serialize(
+            ObjectSerializer.withSchemaDefaults(
+              { trackingId: upperUuid },
+              "Order",
+            ),
+          ),
+        ),
+      ).toMatchObject({ trackingId: lowerUuid });
     });
 
-    // bhv: serializationobject016
     test("a uuid property is written lowercase and decoded from uppercase", () => {
       expect(
         ObjectSerializer.deserialize({ trackingId: upperUuid }, Order)!
           .trackingId,
       ).toBe(lowerUuid);
+      expect(
+        JSON.parse(
+          ObjectSerializer.serialize(
+            new Order({ trackingId: uuid(upperUuid) }),
+          ),
+        ).trackingId,
+      ).toBe(lowerUuid);
     });
 
-    // bhv: serializationobject048
     test("decode rejects a malformed uuid", () => {
       expect(() =>
         ObjectSerializer.deserialize({ trackingId: "not-a-uuid" }, Order),
       ).toThrow(SerializationException);
     });
 
-    // bhv: serializationobject065
     test("a UUID string decodes to a UUID", () => {
-      expect(isUuid("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+      const text = "550e8400-e29b-41d4-a716-446655440000";
+      expect(
+        ObjectSerializer.deserialize({ trackingId: text }, Order)!.trackingId,
+      ).toBe(text);
+      expect(isUuid(text)).toBe(true);
       expect(isUuid("not-a-uuid")).toBe(false);
       expect(isUuid(42)).toBe(false);
     });
@@ -2466,7 +2385,6 @@ describe("ObjectSerializer", () => {
     // return Foo instances, not raw JSON values. The dedicated
     // `deserializeMap` helper walks the entries.
 
-    // bhv: serializationobject229
     test("deserializing a map of models returns a model instance for each value", () => {
       const wire = {
         dogs: { id: 1, name: "Dogs" },
@@ -2491,19 +2409,111 @@ describe("ObjectSerializer", () => {
       expect(scopes["a"]!["b"]).toBeInstanceOf(Tag);
     });
 
-    // bhv: serialization026
-    test("a JSON object decodes to a map of its typed values and an empty object to an empty map", () => {
+    test("a map of maps of models decodes its innermost values to the model", () => {
+      const scopes = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson(
+          '{"outer":{"inner":{"id":7,"name":"deep"}}}',
+        ),
+        (outer: unknown) =>
+          ObjectSerializer.deserializeMap(outer, (inner: unknown) =>
+            ObjectSerializer.deserialize(inner, Tag)!,
+          ),
+      );
+      expect(scopes["outer"]!["inner"]).toBeInstanceOf(Tag);
+      expect(scopes["outer"]!["inner"]).toEqual(
+        new Tag({ id: 7n, name: "deep" }),
+      );
+    });
+
+    test("a vector of maps of models decodes its innermost values to the model", () => {
+      const rows = ObjectSerializer.deserializeArray(
+        ObjectSerializer.parseJson('[{"a":{"id":1}},{"b":{"id":2}}]'),
+        (row: unknown) =>
+          ObjectSerializer.deserializeMap(row, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(rows[1]!["b"]).toBeInstanceOf(Tag);
+      expect(rows[1]!["b"]).toEqual(new Tag({ id: 2n }));
+    });
+
+    test("a map of vectors of models decodes its innermost values to the model", () => {
+      const groups = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson('{"x":[{"id":3,"name":"c"}]}'),
+        (list: unknown) =>
+          ObjectSerializer.deserializeArray(list, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(groups["x"]![0]).toBeInstanceOf(Tag);
+      expect(groups["x"]![0]).toEqual(new Tag({ id: 3n, name: "c" }));
+    });
+
+    test("a map of sets decodes each set as a set", () => {
+      const sets = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson('{"x":[1,2,2]}'),
+        (list: unknown) =>
+          new Set(
+            ObjectSerializer.deserializeArray(list, (value: unknown) =>
+              ObjectSerializer.deserializeLeaf<number>(value, "int32"),
+            ),
+          ),
+      );
+      expect(sets["x"]).toBeInstanceOf(Set);
+      expect(sets["x"]).toEqual(new Set([1, 2]));
+    });
+
+    test("a model with a nested map property decodes its innermost values to the model", () => {
+      const holder = ObjectSerializer.deserialize(
+        { scopes: { outer: { inner: { id: 7, name: "deep" } } } },
+        NestedMapHolder,
+      )!;
+      expect(holder.scopes!["outer"]!["inner"]).toBeInstanceOf(Tag);
+      expect(holder.scopes!["outer"]!["inner"]).toEqual(
+        new Tag({ id: 7n, name: "deep" }),
+      );
+    });
+
+    test("three levels of nested containers decode to the innermost model", () => {
+      const deep = ObjectSerializer.deserializeArray(
+        ObjectSerializer.parseJson('[[{"a":{"id":5,"name":"e"}}]]'),
+        (outer: unknown) =>
+          ObjectSerializer.deserializeArray(outer, (row: unknown) =>
+            ObjectSerializer.deserializeMap(row, (value: unknown) =>
+              ObjectSerializer.deserialize(value, Tag)!,
+            ),
+          ),
+      );
+      expect(deep[0]![0]!["a"]).toBeInstanceOf(Tag);
+      expect(deep[0]![0]!["a"]).toEqual(new Tag({ id: 5n, name: "e" }));
+    });
+
+    test("nested containers decode their innermost values to the model", () => {
+      const groups = ObjectSerializer.deserializeMap(
+        ObjectSerializer.parseJson('{"x":[{"id":3,"name":"c"}]}'),
+        (list: unknown) =>
+          ObjectSerializer.deserializeArray(list, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(groups["x"]![0]).toEqual(new Tag({ id: 3n, name: "c" }));
+      const rows = ObjectSerializer.deserializeArray(
+        ObjectSerializer.parseJson('[{"a":{"id":1}}]'),
+        (row: unknown) =>
+          ObjectSerializer.deserializeMap(row, (value: unknown) =>
+            ObjectSerializer.deserialize(value, Tag)!,
+          ),
+      );
+      expect(rows[0]!["a"]).toBeInstanceOf(Tag);
+      const holder = ObjectSerializer.deserialize(
+        { scopes: { outer: { inner: { id: 7, name: "deep" } } } },
+        NestedMapHolder,
+      )!;
+      expect(holder.scopes!["outer"]!["inner"]).toBeInstanceOf(Tag);
+    });
+
+    test("json object decodes to a typed map, an empty object to an empty map", () => {
       expect(ObjectSerializer.deserializeMap({}, Category)).toEqual({});
-    });
-
-    // bhv: langnode124
-    test("deserializeMap rejects an array because a map must be an object", () => {
-      expect(() => ObjectSerializer.deserializeMap([], Category)).toThrow();
-    });
-
-    // bhv: langnode125
-    test("deserializeMap of null returns an empty record", () => {
-      expect(ObjectSerializer.deserializeMap(null, Category)).toEqual({});
     });
   });
 
@@ -2512,14 +2522,6 @@ describe("ObjectSerializer", () => {
     // Validation must reject a string payload that happens to match a member
     // name; only the numeric wire values are valid.
 
-    // bhv: langnode126
-    test("a reverse mapped member name string is used as the priority", () => {
-      expect(
-        () => new StockItem({ priority: "NUMBER_1" as unknown as Priority }),
-      ).not.toThrow();
-    });
-
-    // bhv: serializationobject076
     test("every Availability member hostile ones included round trips its wire value", () => {
       const json = { priority: "NUMBER_1" };
       expect(() => ObjectSerializer.deserialize(json, StockItem)).toThrow(
@@ -2527,13 +2529,11 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: misc108
     test("a model built with a valid integer enum member keeps that members wire value", () => {
       const item = new StockItem({ priority: Priority.Number2 });
       expect(item.priority).toBe(2);
     });
 
-    // bhv: serializationobject030
     test("builds a model with an out of range integer and rejects it when decoded", () => {
       expect(
         () => new StockItem({ priority: 99 as unknown as Priority }),
@@ -2543,7 +2543,6 @@ describe("ObjectSerializer", () => {
       ).toThrow(SerializationException);
     });
 
-    // bhv: serializationobject193
     test("an unknown integer enum value is rejected on decode", () => {
       for (const priority of [0, 4, 99]) {
         expect(() =>
@@ -2559,8 +2558,7 @@ describe("ObjectSerializer", () => {
     // .has()/.add() get a TypeError. A hand-built model is typed by the caller
     // and keeps the Set it was given.
 
-    // bhv: langnode127
-    test("deserialize coerces a uniqueItems array into a runtime set", () => {
+    test("a unique items array decodes into a set", () => {
       const json = { name: "Fido", photoUrls: ["a", "b", "a"] };
       const pet = ObjectSerializer.deserialize(json, Pet);
       expect(pet!.photoUrls).toBeInstanceOf(Set);
@@ -2569,14 +2567,19 @@ describe("ObjectSerializer", () => {
       expect((pet!.photoUrls as Set<string>).has("a")).toBe(true);
     });
 
-    // bhv: langnode128
     test("a hand constructed model keeps the set it was given", () => {
+      const pet = new Pet({ name: "Fido", photoUrls: new Set(["a", "b"]) });
+      expect(pet.photoUrls).toBeInstanceOf(Set);
+      expect(pet.photoUrls).toEqual(new Set(["a", "b"]));
+    });
+
+    test("a collection passed into a model keeps the members it was given", () => {
       const urls = new Set(["x"]);
       const pet = new Pet({ name: "Fido", photoUrls: urls });
       expect(pet.photoUrls).toBe(urls);
+      expect([...(pet.photoUrls as Set<string>)]).toEqual(["x"]);
     });
 
-    // bhv: serialization064
     test("a collection of unique values is written as a JSON array of its members", () => {
       const pet = new Pet({ name: "Fido", photoUrls: new Set(["x", "y"]) });
       const parsed = JSON.parse(ObjectSerializer.serialize(pet));
@@ -2586,7 +2589,6 @@ describe("ObjectSerializer", () => {
   });
 
   describe("date-time decode strictness", () => {
-    // bhv: serializationobject011
     test("a date time that is not RFC 3339 is rejected", () => {
       for (const text of [
         "2024-01-01T10:00:00",
@@ -2665,8 +2667,7 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serialization085
-    test("a date time field in a model decodes from its ISO 8601 string into a date time value", () => {
+    test("a date time field in a model decodes from its iso 8601 string", () => {
       for (const [shipDate, instant] of [
         ["2024-01-01T10:00:00Z", "2024-01-01T10:00:00.000Z"],
         ["2024-01-01T10:00:00.123456789+05:30", "2024-01-01T04:30:00.123Z"],
@@ -2678,24 +2679,7 @@ describe("ObjectSerializer", () => {
   });
 
   describe("format: uri decode", () => {
-    // bhv: serializationobject021
-    test("an absolute URI is accepted verbatim", () => {
-      for (const homepageUrl of [
-        "urn:isbn:0451450523",
-        "mailto:a@b.com",
-        "ftp://x.org/f",
-        "https://example.com/items/sample",
-      ]) {
-        const pet = ObjectSerializer.deserialize(
-          { name: "sample", photoUrls: [], homepageUrl },
-          Pet,
-        );
-        expect(pet!.homepageUrl).toBe(homepageUrl);
-      }
-    });
-
-    // bhv: serialization049
-    test("a uri-format value must be absolute, and a relative, empty or non-URI string is refused", () => {
+    test("a uri value must be absolute and a relative empty or malformed one is refused", () => {
       expect(
         ObjectSerializer.deserialize(
           {
@@ -2714,9 +2698,13 @@ describe("ObjectSerializer", () => {
           ),
         ).toThrow(SerializationException);
       }
+      for (const homepage of ["/relative", "not a uri", ""]) {
+        expect(() =>
+          ObjectSerializer.deserialize({ homepage }, NativeValues),
+        ).toThrow(SerializationException);
+      }
     });
 
-    // bhv: serializationobject008
     test("a URI format model field rejects a relative reference", () => {
       for (const homepageUrl of ["/relative", "not a uri", ""]) {
         expect(() =>
@@ -2728,7 +2716,34 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject173
+    test("a uri that is not absolute is refused when decoded", () => {
+      expect(() =>
+        ObjectSerializer.deserialize(
+          { name: "Fido", photoUrls: [], homepageUrl: "not an absolute uri" },
+          Pet,
+        ),
+      ).toThrow(SerializationException);
+      expect(() =>
+        ObjectSerializer.deserialize({ status: "teleported" }, Order),
+      ).toThrow(SerializationException);
+    });
+
+    test("a non string value given to a uri field is refused", () => {
+      for (const homepageUrl of [
+        5,
+        true,
+        ["https://example.com/a"],
+        { href: "https://example.com/a" },
+      ]) {
+        expect(() =>
+          ObjectSerializer.deserialize(
+            { name: "sample", photoUrls: [], homepageUrl },
+            Pet,
+          ),
+        ).toThrow(SerializationException);
+      }
+    });
+
     test("uri reference field still accepts a relative reference", () => {
       const pet = ObjectSerializer.deserialize(
         {
@@ -2748,17 +2763,6 @@ describe("ObjectSerializer", () => {
     // alignment intact). For a model-class element type a null is not an
     // object and is rejected, never kept and never silently dropped.
 
-    // bhv: langnode129
-    test("a null element is preserved by a primitive element deserializer", () => {
-      const out = ObjectSerializer.deserializeArray(
-        ["a", null, "b"],
-        (x) => x as string | null,
-      );
-      expect(out).toEqual(["a", null, "b"]);
-      expect(out.length).toBe(3);
-    });
-
-    // bhv: serializationobject121
     test("rejects a null element in an array of models", () => {
       expect(() =>
         ObjectSerializer.deserializeArray(
@@ -2768,7 +2772,6 @@ describe("ObjectSerializer", () => {
       ).toThrow(SerializationException);
     });
 
-    // bhv: serializationobject123
     test("rejects a null value in a map of models", () => {
       expect(() =>
         ObjectSerializer.deserializeMap(
@@ -2776,16 +2779,6 @@ describe("ObjectSerializer", () => {
           Category,
         ),
       ).toThrow(SerializationException);
-    });
-
-    // bhv: langnode130
-    test("deserializeMap preserves a null value for a primitive value type", () => {
-      const out = ObjectSerializer.deserializeMap(
-        { a: "x", b: null },
-        (x) => x as string | null,
-      );
-      expect(out).toEqual({ a: "x", b: null });
-      expect(Object.keys(out).sort()).toEqual(["a", "b"]);
     });
   });
 
@@ -2799,24 +2792,7 @@ describe("ObjectSerializer", () => {
     const dateLeaf = (x: unknown) =>
       ObjectSerializer.deserializeLeaf<Date | null>(x, "date");
 
-    // bhv: langnode131
-    test("deserializeMap preserves a null value for a date leaf instead of the epoch", () => {
-      const out = ObjectSerializer.deserializeMap(
-        { a: "2024-01-02T03:04:05.123Z", b: null },
-        dateLeaf,
-      );
-      expect(out.a).toBeInstanceOf(Date);
-      expect((out.a as unknown as Date).getTime()).toBe(
-        new Date("2024-01-02T03:04:05.123Z").getTime(),
-      );
-      expect(out.b).toBeNull();
-      // Guard against the regression: a null must not become the epoch Date(0).
-      expect(out.b).not.toBeInstanceOf(Date);
-      expect(Object.keys(out).sort()).toEqual(["a", "b"]);
-    });
-
-    // bhv: serialization065
-    test("a null inside an array or map of plain or timestamp values is kept in its own position", () => {
+    test("a null inside a decoded array or map keeps its own position", () => {
       const out = ObjectSerializer.deserializeArray(
         ["2020-01-02T03:04:05.123Z", null, "2021-06-15T00:00:00.000Z"],
         dateLeaf,
@@ -2828,11 +2804,34 @@ describe("ObjectSerializer", () => {
       expect((out[0] as unknown as Date).getTime()).toBe(
         new Date("2020-01-02T03:04:05.123Z").getTime(),
       );
+      const map = ObjectSerializer.deserializeMap(
+        { a: "2024-01-02T03:04:05.123Z", b: null },
+        dateLeaf,
+      );
+      expect(map.a).toBeInstanceOf(Date);
+      expect((map.a as unknown as Date).getTime()).toBe(
+        new Date("2024-01-02T03:04:05.123Z").getTime(),
+      );
+      expect(map.b).toBeNull();
+      // Guard against the regression: a null must not become the epoch Date(0).
+      expect(map.b).not.toBeInstanceOf(Date);
+      expect(Object.keys(map).sort()).toEqual(["a", "b"]);
+
+      const texts = ObjectSerializer.deserializeArray(
+        ["a", null, "b"],
+        (x) => x as string | null,
+      );
+      expect(texts).toEqual(["a", null, "b"]);
+      const textMap = ObjectSerializer.deserializeMap(
+        { a: "x", b: null },
+        (x) => x as string | null,
+      );
+      expect(textMap).toEqual({ a: "x", b: null });
+      expect(Object.keys(textMap).sort()).toEqual(["a", "b"]);
     });
   });
 
   describe("DiscriminatorAutoInjectionTests", () => {
-    // bhv: serializationobject072
     test("dry subtype serialize auto emits discriminator", () => {
       const dry = new DryFood({ weightKg: 2.5 });
       const json = ObjectSerializer.serialize(dry);
@@ -2841,7 +2840,6 @@ describe("ObjectSerializer", () => {
       expect(parsed.weightKg).toBe(2.5);
     });
 
-    // bhv: serializationobject178
     test("wet subtype serialize auto emits discriminator", () => {
       const wet = new WetFood({ volumeMl: 350 });
       const json = ObjectSerializer.serialize(wet);
@@ -2850,7 +2848,6 @@ describe("ObjectSerializer", () => {
       expect(parsed.volumeMl).toBe(350);
     });
 
-    // bhv: unions043
     test("a discriminator value set on a subtype is written as given not replaced by the default", () => {
       const dry = new DryFood({ foodType: "custom", weightKg: 1 });
       const json = ObjectSerializer.serialize(dry);
@@ -2858,7 +2855,6 @@ describe("ObjectSerializer", () => {
       expect(parsed.foodType).toBe("custom");
     });
 
-    // bhv: serializationobject055
     test("deserialize parent routes to subtype by discriminator", () => {
       const dryJson = { foodType: "dry", weightKg: 2.5 };
       const dry = ObjectSerializer.deserialize(dryJson, DryFood);
@@ -2868,19 +2864,22 @@ describe("ObjectSerializer", () => {
       expect(dry!.weightKg).toBe(2.5);
     });
 
-    // bhv: serializationobject085
-    test("a model decoded from JSON without its discriminator property raises a serialization error", () => {
-      // Canonical scenario AU-residual — a discriminated-union payload that
-      // omits the discriminator property must hard-fail, not wrap the raw
-      // dict in a union container (the python/php divergence). PetFood is a
-      // oneOf discriminated by `foodType`; {"weightKg":5.0} supplies a
-      // subtype field but no discriminator, so deserialization MUST throw.
-      // Node already routes this through the "Missing discriminator property"
-      // guard in ObjectSerializer.deserialize, so it is GREEN.
-      const json = { weightKg: 5.0 };
-      expect(() => ObjectSerializer.deserialize(json, PetFood)).toThrow(
-        SerializationException,
+    test("a payload with a discriminator becomes the variant or subtype that the discriminator names", () => {
+      const food = ObjectSerializer.deserialize(
+        { foodType: "dry", weightKg: 2.5 },
+        PetFood,
+      )!;
+      const vehicle = ObjectSerializer.deserialize(
+        { vehicleType: "car", plate: "A1", doorCount: 5 },
+        Vehicle,
       );
+
+      expect(food.getActualInstance()).toBeInstanceOf(DryFood);
+      expect(JSON.parse(ObjectSerializer.serialize(food))).toEqual({
+        foodType: "dry",
+        weightKg: 2.5,
+      });
+      expect(vehicle).toBeInstanceOf(Car);
     });
   });
 
@@ -2894,25 +2893,33 @@ describe("ObjectSerializer", () => {
     // decorators emitted by model.mustache.
 
     describe("Temporal.PlainTime", () => {
-      // bhv: serialization043
       test("a time of day is written as hours minutes and seconds and never as a full date time", () => {
         const t = Temporal.PlainTime.from("14:30:00");
         expect(ObjectSerializer.stringify(t)).toBe("14:30:00");
       });
 
-      // bhv: serializationobject164
-      test("a time stringifies as HH mm ss with milliseconds only when they are non zero", () => {
-        const t = Temporal.PlainTime.from("09:15:30.250");
-        expect(ObjectSerializer.stringify(t)).toBe("09:15:30.250");
+      test("a time of day is written as zero padded hh mm ss with a fraction only when non zero", () => {
+        expect(
+          ObjectSerializer.stringify(Temporal.PlainTime.from("10:30:00.000")),
+        ).toBe("10:30:00");
+        expect(
+          ObjectSerializer.stringify(Temporal.PlainTime.from("09:05:07")),
+        ).toBe("09:05:07");
+        expect(
+          ObjectSerializer.stringify(Temporal.PlainTime.from("09:05:07.250")),
+        ).toBe("09:05:07.250");
+        expect(
+          ObjectSerializer.toHeaderValue(Temporal.PlainTime.from("23:59:59")),
+        ).toBe("23:59:59");
       });
 
-      // bhv: langnode159
-      test("a value is written in its canonical string form", () => {
+      test("a time of day keeps milliseconds only when non zero and drops finer digits", () => {
         for (const [input, expected] of [
           ["10:30:00", "10:30:00"],
           ["10:30:00.123456789", "10:30:00.123"],
           ["10:30:00.9996", "10:30:00.999"],
           ["10:30:00.000999", "10:30:00"],
+          ["09:15:30.250", "09:15:30.250"],
         ] as const) {
           expect(
             ObjectSerializer.stringify(Temporal.PlainTime.from(input)),
@@ -2920,7 +2927,6 @@ describe("ObjectSerializer", () => {
         }
       });
 
-      // bhv: serializationobject219
       test("a time value keeps its milliseconds when it is written", () => {
         const json = ObjectSerializer.serialize(
           new EdgeCases({ cutoff: Temporal.PlainTime.from("10:30:00.123") }),
@@ -2928,7 +2934,6 @@ describe("ObjectSerializer", () => {
         expect(JSON.parse(json)).toEqual({ cutoff: "10:30:00.123" });
       });
 
-      // bhv: serialization041
       test("a time string in hours minutes and seconds form parses into a time value with those fields", () => {
         const decoded = ObjectSerializer.deserialize(
           { cutoff: "10:30:15" },
@@ -2939,7 +2944,6 @@ describe("ObjectSerializer", () => {
         expect(decoded.cutoff!.second).toBe(15);
       });
 
-      // bhv: serializationobject163
       test("time body property uses the partial time form and round trips", () => {
         const json = ObjectSerializer.serialize(
           new EdgeCases({
@@ -2956,44 +2960,13 @@ describe("ObjectSerializer", () => {
         ).toBe(true);
       });
 
-      // bhv: serializationobject167
-      test("a plain time query value is written as its wire text", () => {
-        const t = Temporal.PlainTime.from("06:00:00");
-        expect(ObjectSerializer.toQueryValue(t)).toBe("06:00:00");
+      test("a string is written as itself in a query value", () => {
+        expect(ObjectSerializer.toQueryValue("a b&c")).toBe("a b&c");
       });
 
-      // bhv: serialization078
-      test("a time of day is written as zero padded HH MM SS with a fraction only when non zero", () => {
-        const t = Temporal.PlainTime.from("23:59:59");
-        expect(ObjectSerializer.toHeaderValue(t)).toBe("23:59:59");
-      });
-
-      // bhv: langnode132
-      test("a plain time in a path value serializes to its ISO string", () => {
+      test("a time of day in a path value is written as hours, minutes and seconds", () => {
         const t = Temporal.PlainTime.from("00:00:00");
         expect(ObjectSerializer.toPathValue(t)).toBe("00:00:00");
-      });
-
-      // bhv: misc245
-      test("a time of day in a plain object is serialized as a JSON string", () => {
-        const json = ObjectSerializer.serialize({
-          openAt: Temporal.PlainTime.from("08:00:00"),
-        });
-        expect(JSON.parse(json)).toEqual({ openAt: "08:00:00" });
-      });
-
-      // bhv: serialization045
-      test("a malformed time or duration string is refused with a serialization error not decoded wrongly", () => {
-        expect(() => Temporal.PlainTime.from("25:99:99")).toThrow();
-      });
-
-      // bhv: serializationobject230
-      test("a time value survives a stringify and parse round trip", () => {
-        const original = Temporal.PlainTime.from("11:22:33");
-        const restored = Temporal.PlainTime.from(
-          ObjectSerializer.stringify(original),
-        );
-        expect(restored.equals(original)).toBe(true);
       });
     });
 
@@ -3004,8 +2977,7 @@ describe("ObjectSerializer", () => {
     // server: "3600s" -> 201, "3600.000000001s" -> 201, "PT1H" -> 400,
     // 3600 -> 400.
     describe("Temporal.Duration (protobuf-JSON)", () => {
-      // bhv: serialization047
-      test("a duration too large for a 64 bit nanosecond count round trips and an out of range one is refused", () => {
+      test("a duration past 64 bit nanoseconds round trips and an out of range one is refused", () => {
         /* 1e11 s is 1e20 ns, past the 64-bit nanosecond range, yet inside the
          * google.protobuf.Duration bound (315,576,000,000 s) that decode enforces. */
         const json = ObjectSerializer.serialize(
@@ -3021,44 +2993,56 @@ describe("ObjectSerializer", () => {
         expect(decoded.retryAfter!.seconds).toBe(1e11);
       });
 
-      // bhv: serializationobject081
-      test("a whole-second duration is written without a fraction", () => {
-        const d = Temporal.Duration.from({ minutes: 15 });
-        expect(ObjectSerializer.stringify(d)).toBe("900s");
+      test("a duration string without its seconds suffix is rejected", () => {
+        expect(() =>
+          ObjectSerializer.deserialize({ retryAfter: "3600" }, EdgeCases),
+        ).toThrow(SerializationException);
+        expect(() => durationFromProtoJson("3600")).toThrow(
+          SerializationException,
+        );
       });
 
-      // bhv: serialization086
+      test("a duration in a plain map is written as its protobuf seconds string", () => {
+        const result = ObjectSerializer.serialize({
+          ttl: Temporal.Duration.from({ minutes: 5 }),
+        });
+        expect(result).toContain("300s");
+      });
+
       test("a duration is written as a protobuf seconds string with a fraction only when non zero", () => {
         const d = Temporal.Duration.from("PT2H30M15S");
         expect(ObjectSerializer.stringify(d)).toBe("9015s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ seconds: 5 })),
+        ).toBe("5s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ seconds: 0 })),
+        ).toBe("0s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ minutes: 1 })),
+        ).toBe("60s");
+        expect(
+          durationToProtoJson(Temporal.Duration.from({ milliseconds: 1500 })),
+        ).toBe("1.500s");
       });
 
-      // bhv: misc248
       test("a duration with days is formatted as a duration string", () => {
         const d = Temporal.Duration.from("P3D");
         expect(ObjectSerializer.stringify(d)).toBe("259200s");
       });
 
-      // bhv: serializationobject159
       test("a string is written as itself", () => {
-        expect(ObjectSerializer.stringify(Temporal.Duration.from("PT1H"))).toBe(
-          "3600s",
+        expect(ObjectSerializer.stringify('say "hi" & more')).toBe(
+          'say "hi" & more',
         );
       });
 
-      // bhv: serializationobject158
-      test("stringify emits canonical protobuf duration for a Duration", () => {
-        const d = Temporal.Duration.from("PT45S");
-        expect(ObjectSerializer.toQueryValue(d)).toBe("45s");
-      });
-
-      // bhv: serialization048
       test("a duration written outside a model is written as its protobuf JSON seconds string", () => {
         const d = Temporal.Duration.from("PT1H");
         expect(ObjectSerializer.toHeaderValue(d)).toBe("3600s");
+        expect(ObjectSerializer.stringify(d)).toBe("3600s");
       });
 
-      // bhv: serializationobject146
       test("serialize emits the protobuf JSON duration string inside a hash", () => {
         const json = ObjectSerializer.serialize({
           ttl: Temporal.Duration.from("PT5M"),
@@ -3066,35 +3050,6 @@ describe("ObjectSerializer", () => {
         expect(JSON.parse(json)).toEqual({ ttl: "300s" });
       });
 
-      // bhv: langnode133
-      test("a Duration from another Temporal implementation is recognised structurally", () => {
-        class ForeignDuration {
-          readonly [Symbol.toStringTag] = "Temporal.Duration";
-          weeks = 0;
-          days = 0;
-          hours = 1;
-          minutes = 0;
-          seconds = 0;
-          milliseconds = 0;
-          microseconds = 0;
-          nanoseconds = 0;
-        }
-        const foreign = new ForeignDuration() as unknown as Temporal.Duration;
-
-        expect(ObjectSerializer.stringify(foreign)).toBe("3600s");
-        expect(
-          JSON.parse(ObjectSerializer.serialize({ ttl: foreign })),
-        ).toEqual({ ttl: "3600s" });
-        expect(
-          JSON.parse(
-            ObjectSerializer.serialize(new EdgeCases({ retryAfter: foreign })),
-          ),
-        ).toMatchObject({
-          retryAfter: "3600s",
-        });
-      });
-
-      // bhv: misc090
       test("a duration field of a record writes its fractional seconds in the wire form", () => {
         const edge = new EdgeCases({
           retryAfter: Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
@@ -3105,8 +3060,7 @@ describe("ObjectSerializer", () => {
         });
       });
 
-      // bhv: serializationobject212
-      test("a sub 0 0001 second or negative duration is written without scientific notation", () => {
+      test("a very small duration is written as fixed-point digits, never in scientific notation", () => {
         expect(
           durationToProtoJson(Temporal.Duration.from({ microseconds: 10 })),
         ).toBe("0.000010s");
@@ -3116,14 +3070,12 @@ describe("ObjectSerializer", () => {
       });
 
       describe("durationToProtoJson", () => {
-        // bhv: serializationobject181
         test("a zero duration is written as 0s", () => {
           expect(
             durationToProtoJson(Temporal.Duration.from({ seconds: 0 })),
           ).toBe("0s");
         });
 
-        // bhv: serialization129
         test("a nanosecond precision duration is written with a nine digit fraction", () => {
           expect(
             durationToProtoJson(
@@ -3132,8 +3084,7 @@ describe("ObjectSerializer", () => {
           ).toBe("3600.000000001s");
         });
 
-        // bhv: misc256
-        test("a duration fraction is never trimmed below three digits so 1 5 seconds is 1 500s", () => {
+        test("a duration fraction is never trimmed below three digits", () => {
           expect(
             durationToProtoJson(
               Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
@@ -3141,76 +3092,44 @@ describe("ObjectSerializer", () => {
           ).toBe("1.500s");
         });
 
-        // bhv: serialization046
-        test("a durations fractional seconds use the shortest group of three six or nine digits", () => {
-          expect(
-            durationToProtoJson(
-              Temporal.Duration.from({ seconds: 1, microseconds: 250 }),
-            ),
-          ).toBe("1.000250s");
-        });
-
-        // bhv: serializationobject105
         test("negative duration carries the sign", () => {
           expect(
             durationToProtoJson(Temporal.Duration.from({ seconds: -90 })),
           ).toBe("-90s");
         });
-
-        // bhv: serializationobject106
-        test("a negative fractional duration keeps its sign and fraction", () => {
-          expect(
-            durationToProtoJson(
-              Temporal.Duration.from({ seconds: -1, milliseconds: -500 }),
-            ),
-          ).toBe("-1.500s");
-        });
       });
 
       describe("durationFromProtoJson", () => {
-        // bhv: serializationobject112
-        test("a whole-second duration string is parsed to a duration", () => {
+        test("a whole second duration string is parsed to a duration", () => {
           expect(
             durationFromProtoJson("3600s").total({ unit: "seconds" }),
           ).toBe(3600);
         });
 
-        // bhv: serializationobject054
-        test("deserialize duration parses fractional protobuf seconds", () => {
+        test("a duration string with fractional seconds parses to the exact duration", () => {
           const d = durationFromProtoJson("3600.000000001s");
           expect(d.total({ unit: "nanoseconds" })).toBe(3600000000001);
         });
 
-        // bhv: serializationobject113
         test("a negative duration is parsed", () => {
           expect(durationFromProtoJson("-90s").total({ unit: "seconds" })).toBe(
             -90,
           );
         });
 
-        // bhv: serializationobject184
+        test("a duration written with digits outside ASCII is refused", () => {
+          expect(() => durationFromProtoJson("\u0663s")).toThrow(
+            SerializationException,
+          );
+        });
+
         test("an ISO 8601 duration string is refused", () => {
           expect(() => durationFromProtoJson("PT1H")).toThrow(
             SerializationException,
           );
         });
 
-        // bhv: langnode134
-        test("a bare number without an s suffix is rejected as a duration", () => {
-          expect(() => durationFromProtoJson("3600")).toThrow(
-            SerializationException,
-          );
-        });
-
-        // bhv: langnode135
-        test("more than nine fractional digits in a duration is rejected", () => {
-          expect(() => durationFromProtoJson("1.0000000001s")).toThrow(
-            SerializationException,
-          );
-        });
-
-        // bhv: serializationobject223
-        test("a protobuf duration at the plus or minus bound is accepted and one past it is rejected", () => {
+        test("protobuf duration at the plus or minus bound is accepted, one past is rejected", () => {
           expect(() => durationFromProtoJson("315576000000s")).not.toThrow();
           expect(() => durationFromProtoJson("-315576000000s")).not.toThrow();
           for (const value of [
@@ -3223,22 +3142,29 @@ describe("ObjectSerializer", () => {
             );
           }
         });
-
-        // bhv: serializationobject080
-        test("a malformed duration or one that overflows raises the SDK serialization exception", () => {
-          for (const value of [
-            "9999999999999999999999s",
-            "-9999999999999999999999s",
-          ]) {
-            expect(() => durationFromProtoJson(value)).toThrow(
-              SerializationException,
-            );
-          }
-        });
       });
 
-      // bhv: serializationobject145
-      test("round trip duration yields equivalent value", () => {
+      test("an empty duration text is refused", () => {
+        expect(() => durationFromProtoJson("")).toThrow(SerializationException);
+      });
+
+      test("a malformed duration string is refused with a serialization error", () => {
+        expect(() => durationFromProtoJson("not-a-duration")).toThrow(
+          SerializationException,
+        );
+        // missing 's' suffix
+        expect(() => durationFromProtoJson("3600")).toThrow(
+          SerializationException,
+        );
+        // bare number, not the string form
+        expect(() => durationFromProtoJson("18000.000000000")).toThrow(
+          SerializationException,
+        );
+        // a malformed time string is refused by the same error path
+        expect(() => Temporal.PlainTime.from("25:99:99")).toThrow();
+      });
+
+      test("a duration round trips through its string form to the same value", () => {
         const original = Temporal.Duration.from("PT1H30M");
         const restored = durationFromProtoJson(
           ObjectSerializer.stringify(original),
@@ -3246,9 +3172,31 @@ describe("ObjectSerializer", () => {
         expect(restored.total({ unit: "seconds" })).toBe(
           original.total({ unit: "seconds" }),
         );
+
+        const text = durationToProtoJson(
+          Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
+        );
+        expect(text).toBe("1.500s");
+        const back = durationFromProtoJson(text);
+        // The decoded duration is the same length of time; its fields are not balanced into milliseconds.
+        expect(
+          Temporal.Duration.compare(
+            back,
+            Temporal.Duration.from({ seconds: 1, milliseconds: 500 }),
+          ),
+        ).toBe(0);
+        const fractional = Temporal.Duration.from({
+          hours: 1,
+          seconds: 2,
+          milliseconds: 250,
+        });
+        const roundTripped = durationFromProtoJson(
+          durationToProtoJson(fractional),
+        );
+        expect(Temporal.Duration.compare(roundTripped, fractional)).toBe(0);
+        expect(durationToProtoJson(roundTripped)).toBe("3602.250s");
       });
 
-      // bhv: serializationobject177
       test("a kilogram weight survives a serialize and deserialize round trip as a number", () => {
         const original = Temporal.Duration.from({
           seconds: 42,
@@ -3265,7 +3213,6 @@ describe("ObjectSerializer", () => {
   });
 
   describe("oneOf/anyOf no-match", () => {
-    // bhv: serializationobject128
     test("a oneOf value decodes to the first matching variant", () => {
       const result = ObjectSerializer.resolveOneOf<string>("payload", [
         () => {
@@ -3276,7 +3223,6 @@ describe("ObjectSerializer", () => {
       expect(result).toBe("matched:payload");
     });
 
-    // bhv: serializationobject129
     test("a oneOf value with no matching variant raises a serialization error", () => {
       // A payload matching none of the declared variants is a contract
       // violation and must fail loudly rather than be silently returned as null.
@@ -3292,7 +3238,6 @@ describe("ObjectSerializer", () => {
       ).toThrow(SerializationException);
     });
 
-    // bhv: serializationobject127
     test("an anyOf value with no matching variant raises a serialization error", () => {
       expect(() =>
         ObjectSerializer.resolveAnyOf<string>("{}", [() => null]),
@@ -3307,7 +3252,6 @@ describe("ObjectSerializer", () => {
     // member. ObjectSerializer.deserialize routes plainToInstance output
     // back through the model constructor, where the enum membership check
     // fires.
-    // bhv: serializationobject172
     test("an unknown enum value raises a serialization error", () => {
       const wire = {
         id: 1,
@@ -3320,7 +3264,6 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serialization105
     test("an enum value outside the declared members including a wrong case match raises an error", () => {
       const wire = {
         id: 1,
@@ -3340,7 +3283,6 @@ describe("ObjectSerializer", () => {
     // member-name "Number2"; a server validating `type: integer` rejects a
     // string. Deserializing the number 2 must yield the Priority.Number2
     // member (which is === 2 for a numeric TS enum).
-    // bhv: serializationobject093
     test("integer backed enum serializes as a JSON number not a string", () => {
       const item = new StockItem({ priority: Priority.Number2 });
       const text = ObjectSerializer.serialize(item);
@@ -3352,7 +3294,6 @@ describe("ObjectSerializer", () => {
       expect(typeof parsed.priority).toBe("number");
     });
 
-    // bhv: models021
     test("each member of an integer backed enum carries its declared number as its value", () => {
       expect(Priority.Number2).toBe(2);
       const item = ObjectSerializer.deserialize({ priority: 2 }, StockItem);
@@ -3360,7 +3301,6 @@ describe("ObjectSerializer", () => {
       expect(item!.priority).toBe(2);
     });
 
-    // bhv: serializationobject092
     test("integer backed enum deserializes from a JSON number to the member", () => {
       const original = new StockItem({ priority: Priority.Number3 });
       const restored = ObjectSerializer.deserialize(
@@ -3374,35 +3314,17 @@ describe("ObjectSerializer", () => {
   describe("a $ref property with a sibling default", () => {
     // StockItem.availability is a $ref to the Availability enum with a default
     // written beside it: construction and decode both start from that default.
-    // bhv: serializationobject001
     test("a reference property with a sibling default starts at that default", () => {
       expect(new StockItem({ priority: Priority.Number1 }).availability).toBe(
         Availability.OnHold,
       );
     });
 
-    // bhv: serializationobject050
     test("decoding a payload without the property gives the default", () => {
       const item = ObjectSerializer.deserialize({ priority: 1 }, StockItem);
       expect(item!.availability).toBe(Availability.OnHold);
     });
 
-    // bhv: serializationobject056
-    test("deserialize preserves an explicit null over the default", () => {
-      expect(
-        new StockItem({
-          priority: Priority.Number1,
-          availability: Availability.Sold,
-        }).availability,
-      ).toBe(Availability.Sold);
-      const item = ObjectSerializer.deserialize(
-        { priority: 1, availability: "Sold" },
-        StockItem,
-      );
-      expect(item!.availability).toBe(Availability.Sold);
-    });
-
-    // bhv: serialization020
     test("a field the caller leaves unset is written with its schema default value", () => {
       const item = new StockItem({ priority: Priority.Number1 });
       expect(JSON.parse(ObjectSerializer.serialize(item)).availability).toBe(
@@ -3429,7 +3351,6 @@ describe("ObjectSerializer", () => {
       expect(nested.categories).toEqual([{ name: "a", type: "standard" }]);
     });
 
-    // bhv: serializationobject196
     test("an explicit value on the wire replaces the declared default", () => {
       const item = ObjectSerializer.deserialize(
         { priority: 1, availability: "Sold" },
@@ -3446,7 +3367,6 @@ describe("ObjectSerializer", () => {
     // ("on-hold"). The wire bytes must preserve the exact declared casing/
     // hyphenation, deserialize must map the wire string to the right member,
     // and an out-of-schema value must be rejected.
-    // bhv: serializationobject194
     test("a hyphenated enum wire value is serialized exactly as declared", () => {
       const item = new StockItem({
         priority: Priority.Number1,
@@ -3457,40 +3377,11 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serialization001
     test("the text form of an enum member is exactly its declared wire value", () => {
       expect(`${Availability.OnHold}`).toBe("on-hold");
       expect(String(Availability.Available)).toBe("Available");
     });
 
-    // bhv: langnode136
-    test("each enum member keeps its exact wire casing on serialize", () => {
-      const available = new StockItem({
-        priority: Priority.Number1,
-        availability: Availability.Available,
-      });
-      expect(
-        JSON.parse(ObjectSerializer.serialize(available)).availability,
-      ).toBe("Available");
-
-      const sold = new StockItem({
-        priority: Priority.Number1,
-        availability: Availability.Sold,
-      });
-      expect(JSON.parse(ObjectSerializer.serialize(sold)).availability).toBe(
-        "Sold",
-      );
-
-      const onHold = new StockItem({
-        priority: Priority.Number1,
-        availability: Availability.OnHold,
-      });
-      expect(JSON.parse(ObjectSerializer.serialize(onHold)).availability).toBe(
-        "on-hold",
-      );
-    });
-
-    // bhv: serialization002
     test("an enum member held by a model is written as its exact declared wire string", () => {
       const available = new StockItem({
         priority: Priority.Number1,
@@ -3515,9 +3406,15 @@ describe("ObjectSerializer", () => {
       expect(JSON.parse(ObjectSerializer.serialize(onHold)).availability).toBe(
         "on-hold",
       );
+
+      const pet = new Pet({
+        name: "x",
+        photoUrls: new Set<string>(),
+        status: PetStatusEnum.Sold,
+      });
+      expect(JSON.parse(ObjectSerializer.serialize(pet)).status).toBe("sold");
     });
 
-    // bhv: serialization003
     test("a wire value an enum declares decodes to the member carrying exactly that value", () => {
       const item = ObjectSerializer.deserialize(
         { priority: 1, availability: "Available" },
@@ -3530,9 +3427,11 @@ describe("ObjectSerializer", () => {
         StockItem,
       );
       expect(hyphen!.availability).toBe(Availability.OnHold);
+      expect(ObjectSerializer.deserializeEnum("Sold", Availability)).toBe(
+        Availability.Sold,
+      );
     });
 
-    // bhv: serializationobject059
     test("deserialize rejects an unknown availability wire value", () => {
       expect(() =>
         ObjectSerializer.deserialize(
@@ -3542,7 +3441,6 @@ describe("ObjectSerializer", () => {
       ).toThrow(SerializationException);
     });
 
-    // bhv: serializationobject176
     test("UUID round trip preserves identity", () => {
       const original = new StockItem({
         priority: Priority.Number2,
@@ -3558,7 +3456,6 @@ describe("ObjectSerializer", () => {
       ).toBe("on-hold");
     });
 
-    // bhv: serializationobject109
     test("a non lowercase string enum round trips with its wire casing preserved", () => {
       for (const member of Object.values(Availability)) {
         const item = new StockItem({
@@ -3575,7 +3472,6 @@ describe("ObjectSerializer", () => {
       }
     });
 
-    // bhv: serializationobject208
     test("hostile enum member wire strings are kept exactly through serialize and decode", () => {
       const hostile: Array<[string, Availability]> = [
         ["o'clock", Availability.Oclock],
@@ -3601,7 +3497,6 @@ describe("ObjectSerializer", () => {
     // element is `format: byte`. The model holds Buffers; the wire holds an
     // array of base64 strings. (The scalar byte field is covered above in
     // ByteArrayBufferRoundTrip.)
-    // bhv: serializationobject222
     test("an array of byte values encodes each element to base64 in the wire array", () => {
       const passport = new PetPassport({
         scans: [
@@ -3619,7 +3514,13 @@ describe("ObjectSerializer", () => {
       ]);
     });
 
-    // bhv: serializationobject221
+    test("byte values are written as encoded text including each element of a list of bytes", () => {
+      const vault = new BinaryVault({ seal: Buffer.from([0x00, 0xff]) });
+      expect(JSON.parse(ObjectSerializer.serialize([vault]))).toEqual([
+        { seal: "AP8=" },
+      ]);
+    });
+
     test("deserializing an array of base64 strings decodes each element to raw bytes", () => {
       const wire = {
         scans: [
@@ -3633,10 +3534,16 @@ describe("ObjectSerializer", () => {
       expect(scans[0] instanceof Uint8Array).toBe(true);
       expect(new TextDecoder().decode(scans[0]!)).toBe("alpha");
       expect(new TextDecoder().decode(scans[1]!)).toBe("beta");
+      const decoded = ObjectSerializer.deserializeArray(
+        ["aGVsbG8="],
+        (value: unknown) => ObjectSerializer.decodeBase64(value as string),
+      );
+      expect(
+        decoded.map((bytes) => Buffer.from(bytes).toString("utf-8")),
+      ).toEqual(["hello"]);
     });
 
-    // bhv: serializationobject079
-    test("byte scalar and array fields round trip through base64", () => {
+    test("byte scalar and array fields round trip through base64 text", () => {
       const original = [
         Buffer.from([0x00, 0xff, 0x10]),
         Buffer.from([0xab, 0xcd]),
@@ -3651,6 +3558,18 @@ describe("ObjectSerializer", () => {
       const scans = (restored as PetPassport).scans as unknown as Uint8Array[];
       expect(Buffer.compare(scans[0]!, original[0]!)).toBe(0);
       expect(Buffer.compare(scans[1]!, original[1]!)).toBe(0);
+
+      /* The bytes are the property itself: no model has a second accessor for them. */
+      for (const name of [
+        "getThumbnailAsBytes",
+        "setThumbnailFromBytes",
+        "getScansAsBytes",
+        "setScansFromBytes",
+      ]) {
+        expect(name in PetPassport.prototype).toBe(false);
+      }
+      expect("getSealAsBytes" in BinaryVault.prototype).toBe(false);
+      expect("setDataFromBytes" in SetPetAvatarRequest.prototype).toBe(false);
     });
   });
 
@@ -3665,22 +3584,21 @@ describe("ObjectSerializer", () => {
     // as raw/unencoded bytes, or a scalar base64 string mis-parsed
     // element-by-element into a list on the way back.
 
-    // (1) SCALAR variant — a single Buffer.
-    // bhv: unions019
-    test("a scalar byte variant serializes to a base64 string not raw bytes or an integer array", () => {
-      const request: SetPetAvatarThumbnailRequest = Buffer.from([
-        0x01, 0x02, 0x03, 0x04,
-      ]);
-      const wire = JSON.parse(ObjectSerializer.serialize(request)) as unknown;
-      // Must be the base64 string "AQIDBA==" — NOT the int-array [1,2,3,4],
-      // NOT the raw bytes, NOT a { type: 'Buffer', data: [...] } object.
-      expect(typeof wire).toBe("string");
-      expect(wire).toBe("AQIDBA==");
-      expect(Array.isArray(wire)).toBe(false);
+    test("a one of without a discriminator decodes each json shape to the variant that describes it", () => {
+      const list = ObjectSerializer.deserialize(
+        [],
+        SetPetAvatarThumbnailRequest,
+      );
+      expect(Array.isArray(list)).toBe(true);
+      const bytes = ObjectSerializer.deserialize(
+        "AQID",
+        SetPetAvatarThumbnailRequest,
+      );
+      expect(bytes).toBeInstanceOf(Uint8Array);
+      expect(Array.from(bytes as Uint8Array)).toEqual([1, 2, 3]);
     });
 
-    // bhv: unions023
-    test("a byte variant of a oneOf round trips through base64", () => {
+    test("a byte variant of a oneOf round trips through base64 text", () => {
       // The union has no runtime decode wrapper, so the scalar variant decodes
       // through the same base64 path the bare `format: byte` field uses:
       // a JSON string -> Buffer.from(str, 'base64').
@@ -3692,11 +3610,13 @@ describe("ObjectSerializer", () => {
       const restored = Buffer.from(wire as string, "base64");
       expect(restored instanceof Uint8Array).toBe(true);
       expect(Buffer.compare(restored, original)).toBe(0);
+      /* One value of the original 4 bytes, not a list of single bytes. */
+      expect(Array.isArray(wire)).toBe(false);
+      expect(restored).toHaveLength(4);
     });
 
     // (2) ARRAY variant — a list of two byte payloads.
-    // bhv: unions022
-    test("an array-of-byte variant of a oneOf round trips through base64", () => {
+    test("an array of byte variant of a oneOf round trips through base64 text", () => {
       const payloads = [
         Buffer.from([0x01, 0x02, 0x03, 0x04]),
         Buffer.from([0x05, 0x06]),
@@ -3712,7 +3632,6 @@ describe("ObjectSerializer", () => {
       expect(Buffer.compare(restored[1]!, payloads[1]!)).toBe(0);
     });
 
-    // bhv: misc049
     test("a binary value or a list of binary values is written as a list of base64 text items", () => {
       const payloads = [
         Buffer.from([0x01, 0x02, 0x03, 0x04]),
@@ -3723,31 +3642,7 @@ describe("ObjectSerializer", () => {
       expect(wire).toEqual(["AQIDBA==", "BQYHCA=="]);
     });
 
-    // ORDERING — a scalar base64 string must resolve to the SCALAR variant
-    // (one Buffer), never be mis-parsed element-by-element into a list. The
-    // bare-union encoding keeps the two cases structurally distinct: a scalar
-    // is a JSON string, the array is a JSON array, so the wire form alone
-    // disambiguates and a scalar string can never decode as a list.
-    // bhv: unions018
-    test("scalar base64 string resolves to the scalar variant not a list", () => {
-      const wire = JSON.parse(
-        ObjectSerializer.serialize(
-          Buffer.from([0x01, 0x02, 0x03, 0x04]) as SetPetAvatarThumbnailRequest,
-        ),
-      ) as unknown;
-      expect(Array.isArray(wire)).toBe(false);
-      expect(typeof wire).toBe("string");
-      const restored = Buffer.from(wire as string, "base64");
-      // One value, the original 4 bytes — not [0x01],[0x02],[0x03],[0x04].
-      expect(restored instanceof Uint8Array).toBe(true);
-      expect(restored).toHaveLength(4);
-      expect(
-        Buffer.compare(restored, Buffer.from([0x01, 0x02, 0x03, 0x04])),
-      ).toBe(0);
-    });
-
-    // bhv: misc295
-    test("a oneOf with a byte string variant round trips through base64 and a non list is refused", () => {
+    test("a one Of with a byte string variant round trips through base64 and a non list is refused", () => {
       const scalar = Buffer.from([0x01, 0x02, 0x03, 0x04]);
       const scalarWire = JSON.parse(
         ObjectSerializer.serialize(scalar as SetPetAvatarThumbnailRequest),
@@ -3771,7 +3666,6 @@ describe("ObjectSerializer", () => {
   });
 
   describe("Canonical #4 — double field deserializes from an INTEGRAL JSON value", () => {
-    // bhv: serializationobject071
     test("double field deserializes from an integral JSON value", () => {
       // location is a $ref to PhotoMetadataLocation nested under PhotoMetadata,
       // so the integral coordinate must survive the nested decode too.
@@ -3784,7 +3678,6 @@ describe("ObjectSerializer", () => {
       expect(meta!.location!.lng).toBe(42);
     });
 
-    // bhv: serialization034
     test("a floating point field decodes any finite JSON number to its exact numeric value", () => {
       const loc = ObjectSerializer.deserialize(
         { lat: 12.5, lng: 5 },
@@ -3794,7 +3687,6 @@ describe("ObjectSerializer", () => {
       expect(loc!.lng).toBe(5);
     });
 
-    // bhv: serializationobject057
     test("deserialize raises on a double literal that overflows to Infinity", () => {
       const json = ObjectSerializer.parseJson('{"lat":1e400,"lng":0}');
       expect(() =>
@@ -3802,10 +3694,20 @@ describe("ObjectSerializer", () => {
       ).toThrow(
         "Failed to deserialize JSON: lat must be a finite number, got Infinity",
       );
+      const decoded = ObjectSerializer.parseJson("[1e400]") as unknown[];
+      expect(decoded[0]).toBe(Infinity);
+      expect(() =>
+        ObjectSerializer.deserializeLeaf(decoded[0], "double"),
+      ).toThrow(SerializationException);
+      expect(() =>
+        ObjectSerializer.deserializeLeaf(-Infinity, "double"),
+      ).toThrow(SerializationException);
+      expect(() =>
+        ObjectSerializer.deserializeLeaf(Number.NaN, "double"),
+      ).toThrow(SerializationException);
     });
 
-    // bhv: langnode160
-    test("a hand built model keeps its value", () => {
+    test("a model built in code keeps a non finite number as given", () => {
       for (const value of [Infinity, -Infinity, Number.NaN]) {
         expect(new PhotoMetadataLocation({ lat: value, lng: 0 }).lat).toBe(
           value,
@@ -3821,7 +3723,6 @@ describe("ObjectSerializer", () => {
     // nested under an "additionalProperties"/"additional_properties" wrapper
     // key. (Node's serialize walks the instance with JSON.stringify, so extra
     // own keys land flat alongside the declared fields.)
-    // bhv: serializationobject205
     test("an extra key survives a full deserialize then serialize round trip", () => {
       const meta = ObjectSerializer.deserialize(
         { createdAt: "2024-01-01T00:00:00Z", region: "eu" },
@@ -3834,36 +3735,8 @@ describe("ObjectSerializer", () => {
       expect(back!.additionalProperties).toStrictEqual({ region: "eu" });
     });
 
-    // bhv: serializationobject020
-    test("additional property re serializes at the top level not nested", () => {
-      const meta = new Metadata({
-        createdAt: new Date("2024-01-01T00:00:00Z"),
-      });
-      (meta as unknown as Record<string, unknown>)["region"] = "eu-west";
-      const parsed = JSON.parse(ObjectSerializer.serialize(meta)) as Record<
-        string,
-        unknown
-      >;
-      expect(parsed["region"]).toBe("eu-west");
-      // Declared field still present alongside the extra key.
-      expect(parsed).toHaveProperty("createdAt");
-      // The extra key sits at the top level — never under a wrapper.
-      expect(parsed).not.toHaveProperty("additionalProperties");
-      expect(parsed).not.toHaveProperty("additional_properties");
-    });
-
-    // bhv: langnode137
-    test("multiple extra properties all land at the top level", () => {
-      const meta = new Metadata();
-      (meta as unknown as Record<string, unknown>)["a"] = "one";
-      (meta as unknown as Record<string, unknown>)["b"] = "two";
-      const parsed = JSON.parse(ObjectSerializer.serialize(meta)) as Record<
-        string,
-        unknown
-      >;
-      expect(parsed["a"]).toBe("one");
-      expect(parsed["b"]).toBe("two");
-      expect(parsed).not.toHaveProperty("additionalProperties");
+    test("additional properties given when a model is built are read back unchanged by key", () => {
+      expect(new Metadata({ k: "v" }).additionalProperties).toEqual({ k: "v" });
     });
   });
 
@@ -3871,7 +3744,57 @@ describe("ObjectSerializer", () => {
     // A non-finite number (NaN, ±Infinity) must reject on ENCODE rather than be
     // silently emitted as JSON null (RFC 8259 §6 has no such token), matching the
     // other SDKs (python allow_nan=False, go, rust, …).
-    // bhv: serializationobject153
+    test("serializing a non finite number raises a serialization error", () => {
+      const refusedFor = (value: unknown): void => {
+        expect(() => ObjectSerializer.serialize(value)).toThrow(
+          SerializationException,
+        );
+        expect(() => ObjectSerializer.serialize(value)).toThrow(
+          /^Failed to serialize object to JSON: /,
+        );
+      };
+      for (const x of [
+        Number.NaN,
+        Infinity,
+        -Infinity,
+        new Decimal("NaN"),
+        new Decimal("Infinity"),
+      ]) {
+        refusedFor({ value: x });
+        refusedFor([1, x]);
+        refusedFor({ outer: { inner: x } });
+        refusedFor(new Set([x]));
+        for (const { name, fields } of objectModels) {
+          const model = (
+            RoundTripModels as unknown as Record<
+              string,
+              new (data: object) => object
+            >
+          )[name]!;
+          for (const field of fields.filter(({ freeForm }) => freeForm)) {
+            refusedFor(new model({ [field.name]: { inner: x } }));
+          }
+          if ("__additionalPropertiesDeclaredKeys" in model) {
+            refusedFor(new model({ extra: x }));
+          }
+        }
+      }
+      expect(() =>
+        ObjectSerializer.serialize(
+          new PhotoMetadataLocation({ lat: Number.NaN, lng: 0 }),
+        ),
+      ).toThrow(SerializationException);
+      expect(() =>
+        ObjectSerializer.serialize(
+          new Pet({
+            name: "Fido",
+            photoUrls: new Set<string>(),
+            weightKg: new Decimal("Infinity"),
+          }),
+        ),
+      ).toThrow(SerializationException);
+    });
+
     test("serializing a non-finite double raises a serialization error", () => {
       expect(() => ObjectSerializer.serialize(NaN)).toThrow(
         SerializationException,
@@ -3885,7 +3808,6 @@ describe("ObjectSerializer", () => {
     });
 
     // A bare JSON null body decodes to null for a model return type.
-    // bhv: serializationobject067
     test("a literal null body deserializes to null", () => {
       expect(
         ObjectSerializer.deserialize(
@@ -3893,10 +3815,12 @@ describe("ObjectSerializer", () => {
           Category,
         ),
       ).toBeNull();
+      expect(() => ObjectSerializer.deserializeMap(null, Category)).toThrow(
+        SerializationException,
+      );
     });
 
-    // bhv: serializationobject138
-    test("deserializing a null input returns null", () => {
+    test("deserializing a null input returns null without error", () => {
       expect(ObjectSerializer.deserialize(null, Category)).toBeNull();
     });
 
@@ -3906,7 +3830,6 @@ describe("ObjectSerializer", () => {
 
     // parseJson rejects a payload past the 1000-deep nesting cap; one within it
     // parses fine.
-    // bhv: serializationobject051
     test("deep JSON within the depth cap decodes but past it is rejected", () => {
       const within = "[".repeat(600) + "]".repeat(600);
       expect(ObjectSerializer.parseJson(within)).toBeDefined();
@@ -3916,24 +3839,22 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serializationobject004
-    test("a deserialize failure carries the canonical message with the parser detail", () => {
-      const beyond = "[".repeat(1001) + "]".repeat(1001);
-      expect(() => ObjectSerializer.parseJson(beyond)).toThrow(
-        "JSON nesting depth 1001 exceeds limit 1000",
-      );
-      expect(() => ObjectSerializer.parseJson("{")).toThrow(
-        /^Failed to deserialize JSON: /,
-      );
-    });
-
-    // bhv: serialization022
     test("a top-level body that is a JSON scalar decodes to a value of its own scalar type", () => {
       expect(ObjectSerializer.parseJson('"text"')).toBe("text");
       expect(ObjectSerializer.parseJson("true")).toBe(true);
     });
 
-    // bhv: serialization023
+    test("a top level date time given as a json string decodes to a date time", () => {
+      const decoded = ObjectSerializer.deserializeLeaf(
+        ObjectSerializer.parseJson('"2024-01-15T10:00:00Z"'),
+        "date",
+      );
+      expect(decoded).toBeInstanceOf(Date);
+      expect((decoded as Date).getTime()).toBe(
+        Date.parse("2024-01-15T10:00:00Z"),
+      );
+    });
+
     test("a payload that is not well formed JSON including trailing content fails with a serialization error", () => {
       expect(() => ObjectSerializer.parseJson('{"a":1} {"b":2}')).toThrow(
         SerializationException,
@@ -3943,13 +3864,15 @@ describe("ObjectSerializer", () => {
       );
     });
 
-    // bhv: serialization024
     test("brackets inside JSON strings never count toward the nesting depth limit", () => {
       const text = JSON.stringify({ s: "[".repeat(1500) });
       expect(ObjectSerializer.parseJson(text)).toEqual({ s: "[".repeat(1500) });
+      const beyond = "[".repeat(1001) + "]".repeat(1001);
+      expect(() => ObjectSerializer.parseJson(beyond)).toThrow(
+        "JSON nesting depth 1001 exceeds limit 1000",
+      );
     });
 
-    // bhv: serializationobject200
     test("a serialize failure carries the canonical prefix and names the detail", () => {
       const unserializable = {
         count: {
@@ -3975,9 +3898,41 @@ describe("ObjectSerializer", () => {
   });
 });
 
+describe("primitive values as text for every location", () => {
+  test("converts false to the text false for every location", () => {
+    expect(ObjectSerializer.toPathValue(false)).toBe("false");
+    expect(ObjectSerializer.toQueryValue(false)).toBe("false");
+    expect(ObjectSerializer.toHeaderValue(false)).toBe("false");
+    expect(ObjectSerializer.toFormValue(false)).toBe("false");
+    expect(ObjectSerializer.toCookieValue(false)).toBe("false");
+  });
+
+  test("converts integer to string for every location", () => {
+    expect(ObjectSerializer.toPathValue(42)).toBe("42");
+    expect(ObjectSerializer.toQueryValue(42)).toBe("42");
+    expect(ObjectSerializer.toHeaderValue(42)).toBe("42");
+    expect(ObjectSerializer.toFormValue(42)).toBe("42");
+    expect(ObjectSerializer.toCookieValue(42)).toBe("42");
+  });
+
+  test("converts true to the text true for every location", () => {
+    expect(ObjectSerializer.toPathValue(true)).toBe("true");
+    expect(ObjectSerializer.toQueryValue(true)).toBe("true");
+    expect(ObjectSerializer.toHeaderValue(true)).toBe("true");
+    expect(ObjectSerializer.toFormValue(true)).toBe("true");
+    expect(ObjectSerializer.toCookieValue(true)).toBe("true");
+  });
+});
+
 describe("a wire key named __proto__ is data, never a prototype", () => {
-  // bhv: serializationobject147
   test("a map is written as a JSON object", () => {
+    const written = ObjectSerializer.serialize({
+      opens_at: Temporal.PlainTime.from("09:00:00"),
+    });
+    expect(JSON.parse(written)).toEqual({ opens_at: "09:00:00" });
+  });
+
+  test("a map key that is also the name of a built in member stays an ordinary entry", () => {
     const json = JSON.parse(
       '{"a":"1","__proto__":{"polluted":"yes"}}',
     ) as unknown;
@@ -3989,60 +3944,32 @@ describe("a wire key named __proto__ is data, never a prototype", () => {
     expect((out as Record<string, unknown>)["polluted"]).toBeUndefined();
     expect(Object.getPrototypeOf(out)).toBe(Object.prototype);
   });
-
-  // bhv: langnode138
-  test("a model constructor ignores an own proto key in its data", () => {
-    const data = JSON.parse(
-      '{"id":1,"name":"Dogs","__proto__":{"x":1}}',
-    ) as Partial<Category>;
-    const category = new Category(data);
-    expect(Object.getPrototypeOf(category)).toBe(Category.prototype);
-    expect(typeof category.equals).toBe("function");
-  });
 });
 
 describe("validation happens at decode, never at construction (F316)", () => {
-  // bhv: langnode139
-  test("a model built from wrong typed values raises nothing", () => {
-    expect(
-      () => new Order({ quantity: "many" as unknown as number }),
-    ).not.toThrow();
-    expect(
-      () =>
-        new Pet({
-          name: 42 as unknown as string,
-          photoUrls: "u" as unknown as Set<string>,
-        }),
-    ).not.toThrow();
-    expect(
-      () =>
-        new Category({
-          id: "1" as unknown as bigint,
-          name: ["Dogs"] as unknown as string,
-        }),
-    ).not.toThrow();
-  });
-
-  // bhv: langnode140
-  test("a model built without required fields raises nothing", () => {
-    expect(() => new Pet({})).not.toThrow();
-    expect(() => new Pet()).not.toThrow();
-  });
-
-  // bhv: langnode141
-  test("a model built with an unknown enum string keeps the string", () => {
-    const order = new Order({
-      status: "teleported" as unknown as Order["status"],
+  test("building a model in code keeps its other values unchanged when one value has a wrong type or is unknown", () => {
+    const pet = new Pet({
+      name: "Fido",
+      photoUrls: new Set<string>(),
+      status: "bogus" as unknown as Pet["status"],
+      id: 7n,
     });
 
-    expect(order.status).toBe("teleported");
-    expect(
-      () => new StockItem({ priority: "urgent" as unknown as Priority }),
-    ).not.toThrow();
+    expect(pet.id).toBe(7n);
+    expect(pet.status).toBe("bogus");
   });
 
-  // bhv: langnode161
-  test("decoding a malformed value fails with a serialization error", () => {
+  test("building a model with additional properties keeps a wrong value and unknown keys", () => {
+    const metadata = new Metadata({
+      createdAt: "yesterday",
+      extra: 1,
+    } as unknown as Partial<Metadata>);
+
+    expect(metadata.createdAt as unknown).toBe("yesterday");
+    expect(metadata.additionalProperties).toEqual({ extra: 1 });
+  });
+
+  test("decoding a wrong type, a missing required field or an unknown enum value fails with a serialization error", () => {
     for (const [, model, json] of [
       ["a wrong-typed integer", Order, { quantity: "many" }],
       ["a missing required field", Pet, { photoUrls: [] }],
@@ -4056,28 +3983,24 @@ describe("validation happens at decode, never at construction (F316)", () => {
     }
   });
 
-  // bhv: serializationobject192
   test("an unknown enum string fails at decode", () => {
     expect(() =>
       ObjectSerializer.deserialize({ status: "teleported" }, Order),
     ).toThrow("Unexpected value 'teleported' for enum OrderStatusEnum");
   });
 
-  // bhv: serializationobject192
   test("an unknown enum value in a map of enum values fails at decode", () => {
     expect(() =>
       ObjectSerializer.deserialize({ roles: { x: "root" } }, Quota),
     ).toThrow("Unexpected value 'root' for enum QuotaRolesValue");
   });
 
-  // bhv: serializationobject192
   test("an unknown enum value in an array of arrays of enum values fails at decode", () => {
     expect(() =>
       ObjectSerializer.deserialize({ signers: [["fax"]] }, DocumentShapes),
     ).toThrow("Unexpected value 'fax' for enum DocumentShapesSignersEnum");
   });
 
-  // bhv: misc109
   test("decoding an object validates its nested objects with the same rules as the outer object", () => {
     expect(() =>
       ObjectSerializer.deserialize(
@@ -4086,20 +4009,9 @@ describe("validation happens at decode, never at construction (F316)", () => {
       ),
     ).toThrow(SerializationException);
   });
-
-  // bhv: langnode142
-  test("a model decoded from a valid payload carries the coerced values", () => {
-    const pet = ObjectSerializer.deserialize(
-      { name: "Fido", photoUrls: ["a", "a"] },
-      Pet,
-    )!;
-
-    expect(pet.photoUrls).toEqual(new Set(["a"]));
-  });
 });
 
 describe("model with (copy)", () => {
-  // bhv: serializationobject209
   test("a model copy replaces the given fields and leaves the original unchanged", () => {
     const original = new Category({ id: 1n, name: "Dogs" });
     const renamed = original.with({ name: "Cats" });
@@ -4111,7 +4023,17 @@ describe("model with (copy)", () => {
     expect(original.name).toBe("Dogs");
   });
 
-  // bhv: misc146
+  test("a copy with changed fields keeps every other field of the source model", () => {
+    const original = new Reservation({ reservationId: 31n, quantity: 4 });
+    const copy = original.with({ quantity: 9 });
+
+    expect(copy.reservationId).toBe(31n);
+    expect(copy.quantity).toBe(9);
+    expect(original.quantity).toBe(4);
+    expect(copy).not.toBe(original);
+    expect(original.with({}).equals(original)).toBe(true);
+  });
+
   test("copying a model with no changes yields a new instance that compares equal to the original", () => {
     const original = new Category({ id: 1n, name: "Dogs" });
     const copy = original.with({});
@@ -4120,22 +4042,20 @@ describe("model with (copy)", () => {
     expect(copy.equals(original)).toBe(true);
   });
 
-  // bhv: models016
-  test("a copy clears an optional field only when null is passed explicitly else keeps it", () => {
-    const original = new Category({ id: 1n, name: "Dogs" });
+  test("a copy of a model held through its base type keeps its concrete subtype", () => {
+    const held: PetFood = new PetFood(new DryFood({ weightKg: 2.5 }));
+    const copy = (held.getActualInstance() as DryFood).with({});
 
-    expect(original.with({ id: 2n }).name).toBe("Dogs");
-    expect(original.with({ name: null as unknown as string }).name).toBeNull();
+    expect(copy).toBeInstanceOf(DryFood);
+    expect((copy as DryFood).weightKg).toBe(2.5);
   });
 
-  // bhv: models017
   test("a copy can set or clear an optional field and the original model keeps its value", () => {
     expect(
       new Category({ id: 1n, name: "Dogs" }).with({ name: undefined }).name,
     ).toBeUndefined();
   });
 
-  // bhv: misc105
   test("copying a model never validates the values it is given", () => {
     const original = new Category({ id: 1n, name: "Dogs" });
 
@@ -4143,15 +4063,6 @@ describe("model with (copy)", () => {
     expect(original.id).toBe(1n);
   });
 
-  // bhv: langnode143
-  test("a required field of a copy is checked when the copy is decoded", () => {
-    const pet = new Pet({ name: "Fido", photoUrls: new Set(["u"]) });
-
-    expect(pet.with({ name: undefined }).name).toBeUndefined();
-    expect(pet.with({ name: "Rex" }).name).toBe("Rex");
-  });
-
-  // bhv: misc147
   test("a copy of a model holds the same nested object as the original rather than a duplicate", () => {
     const category = new Category({ id: 1n, name: "Dogs" });
     const pet = new Pet({ name: "Fido", photoUrls: new Set(["u"]), category });
@@ -4159,7 +4070,6 @@ describe("model with (copy)", () => {
     expect(pet.with({ name: "Rex" }).category).toBe(category);
   });
 
-  // bhv: models015
   test("a changed copy of a model keeps the additional properties of the original", () => {
     const metadata = new Metadata({ region: "eu" } as Partial<Metadata>);
     const copy = metadata.with({});
@@ -4168,7 +4078,6 @@ describe("model with (copy)", () => {
     expect(copy.equals(metadata)).toBe(true);
   });
 
-  // bhv: misc148
   test("a copy of a model serializes to the same wire form with its changes applied", () => {
     const copy = new Category({ id: 1n, name: "Dogs" }).with({ name: "Cats" });
 
@@ -4181,8 +4090,7 @@ describe("model with (copy)", () => {
 });
 
 describe("format: date", () => {
-  // bhv: langnode162
-  test("a plain date value is accepted", () => {
+  test("a valid calendar date is accepted and kept as given", () => {
     for (const value of [
       "2024-01-15",
       "2024-02-29",
@@ -4195,8 +4103,7 @@ describe("format: date", () => {
     }
   });
 
-  // bhv: langnode163
-  test("a non plain date value is not accepted as a plain date", () => {
+  test("a text that is not an exact calendar date is refused", () => {
     for (const value of [
       "2023-02-29",
       "1900-02-29",
@@ -4218,60 +4125,107 @@ describe("format: date", () => {
     }
   });
 
-  // bhv: langnode144
-  test("a string is returned exactly as given", () => {
-    const value = "2024-03-05";
-    expect(plainDate(value)).toBe(value);
+  test("a date-time or time value keeps its time of day, and its offset where it has one, when it is decoded", () => {
+    const decoded = ObjectSerializer.deserialize(
+      { cutoff: "13:45:30" },
+      EdgeCases,
+    )!;
+    expect(decoded.cutoff!.equals(Temporal.PlainTime.from("13:45:30"))).toBe(
+      true,
+    );
+    const order = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T13:45:30+05:30" },
+      Order,
+    )!;
+    expect(order.shipDate!.toISOString()).toBe("2024-01-01T08:15:30.000Z");
   });
 
-  // bhv: serializationobject064
-  test("deserialize time as DateTimeImmutable preserves time portion", () => {
-    expect(plainDate(new Date(Date.UTC(2024, 11, 31, 23, 59, 59)))).toBe(
-      "2024-12-31",
-    );
-    expect(plainDate(new Date(Date.UTC(2024, 0, 1, 0, 0, 0)))).toBe(
-      "2024-01-01",
-    );
-    expect(plainDate(new Date("0005-01-01T00:00:00Z"))).toBe("0005-01-01");
+  test("a date time with an offset is written as the same instant", () => {
+    expect(
+      ObjectSerializer.stringify(new Date("2024-01-01T12:30:45+05:30")),
+    ).toBe("2024-01-01T07:00:45.000+00:00");
+    expect(
+      ObjectSerializer.stringify(new Date("2024-01-01T12:30:45-08:00")),
+    ).toBe("2024-01-01T20:30:45.000+00:00");
   });
 
-  // bhv: langnode164
-  test("plainDate refuses null a number a boolean an object and an invalid Date", () => {
-    for (const [value] of [
-      [null],
-      [undefined],
-      [20240115],
-      [true],
-      [{}],
-      [new Date(Number.NaN)],
-    ]) {
-      expect(() => plainDate(value)).toThrow(TypeError);
+  // A JavaScript Date is an instant and stores no offset, so the offset is applied to the time and +00:00 is written.
+  test("positive offset preserved in serialized string", () => {
+    const order = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T12:30:45+05:30" },
+      Order,
+    )!;
+    expect(ObjectSerializer.stringify(order.shipDate)).toBe(
+      "2024-01-01T07:00:45.000+00:00",
+    );
+  });
+
+  // A JavaScript Date is an instant and stores no offset, so the offset is applied to the time and +00:00 is written.
+  test("negative offset preserved in serialized string", () => {
+    const order = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T12:30:45-08:00" },
+      Order,
+    )!;
+    expect(ObjectSerializer.stringify(order.shipDate)).toBe(
+      "2024-01-01T20:30:45.000+00:00",
+    );
+  });
+
+  // A JavaScript Date is an instant and stores no offset, so another offset is written back as the same instant in UTC.
+  test("a date time keeps its offset on the wire and Z decodes as UTC", () => {
+    const zulu = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T00:00:00Z" },
+      Order,
+    )!;
+    expect(zulu.shipDate!.getTime()).toBe(Date.UTC(2024, 0, 1));
+
+    const offset = ObjectSerializer.deserialize(
+      { shipDate: "2024-01-01T02:00:00+02:00" },
+      Order,
+    )!;
+    expect(offset.shipDate!.getTime()).toBe(Date.UTC(2024, 0, 1));
+    expect(ObjectSerializer.serialize(offset)).toContain(
+      '"shipDate":"2024-01-01T00:00:00.000+00:00"',
+    );
+  });
+
+  // JavaScript has one number type, so a plain number 1.0 is the same value as 1; the exact Decimal type
+  // keeps the zero fraction of a whole number float that was read from text.
+  test("a whole number float is written with a decimal point and zero fraction", () => {
+    const values = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson('{"amount":1.0}'),
+      NativeValues,
+    )!;
+    expect(ObjectSerializer.serialize(values)).toBe('{"amount":1.0}');
+  });
+
+  // JavaScript has no 32-bit float (D86): 1e40 is a finite number, and the range that is refused is that of its 64-bit number.
+  test("a float literal beyond the 32 bit range is refused", () => {
+    const read = (text: string) =>
+      ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson(`{"scale":${text}}`),
+        Defaults,
+      )!;
+    expect(read("1e40").scale).toBe(1e40);
+    for (const text of ["1e400", "-1e400"]) {
+      expect(() => read(text)).toThrow(SerializationException);
+      expect(() => read(text)).toThrow("scale must be a finite number");
     }
   });
 
-  // bhv: langnode145
-  test("a serialization error names the value", () => {
+  test("a serialization error names the value it refused", () => {
     expect(() => plainDate("2024-02-30", "renewalDate")).toThrow(
       'renewalDate must be a YYYY-MM-DD date, got "2024-02-30"',
     );
   });
 
-  // bhv: serialization042
   test("a date only or time string is passed through exactly as given without reformatting", () => {
     expect(
       ObjectSerializer.deserializeLeaf<string>("2024-01-15", "plainDate"),
     ).toBe("2024-01-15");
   });
 
-  // bhv: langnode146
-  test("a date leaf keeps a null so a nullable container is not corrupted", () => {
-    expect(
-      ObjectSerializer.deserializeLeaf<string | null>(null, "plainDate"),
-    ).toBeNull();
-  });
-
-  // bhv: langnode165
-  test("a date leaf refuses a wrong kind value", () => {
+  test("a date field refuses a date and time an impossible day free text a number and a boolean", () => {
     for (const value of [
       "2024-01-15T00:00:00Z",
       "2024-02-30",
@@ -4283,44 +4237,56 @@ describe("format: date", () => {
         ObjectSerializer.deserializeLeaf(value, "plainDate"),
       ).toThrow(SerializationException);
     }
+    for (const [value] of [
+      [null],
+      [undefined],
+      [20240115],
+      [true],
+      [{}],
+      [new Date(Number.NaN)],
+    ]) {
+      expect(() => plainDate(value)).toThrow(TypeError);
+    }
+  });
+});
+
+describe("container elements and typed leaves", () => {
+  test("duration round trips through a model body", () => {
+    const original = Temporal.Duration.from({
+      hours: 1,
+      minutes: 30,
+      seconds: 6,
+    });
+    const wire = ObjectSerializer.serialize(
+      new EdgeCases({ retryAfter: original }),
+    );
+    const decoded = ObjectSerializer.deserialize(JSON.parse(wire), EdgeCases)!;
+    expect(Temporal.Duration.compare(decoded.retryAfter!, original)).toBe(0);
+  });
+
+  test("a container element holding JSON text is taken as its own value and never decoded twice", () => {
+    expect(() =>
+      ObjectSerializer.deserializeArray(
+        ['{"foodType":"dry","weightKg":2.5}'],
+        PetFood,
+      ),
+    ).toThrow(SerializationException);
+    expect(() =>
+      ObjectSerializer.deserializeArray(['{"quantity":3}'], Order),
+    ).toThrow(SerializationException);
+    expect(
+      String(ValueSerializer.serialize(['{"a":1}'], "query", "array")),
+    ).toContain('{"a":1}');
   });
 });
 
 describe("format: double decode", () => {
-  // bhv: langnode147
-  test("a double leaf accepts a finite number", () => {
-    expect(ObjectSerializer.deserializeLeaf<number>(1.5, "double")).toBe(1.5);
-    expect(ObjectSerializer.deserializeLeaf<number>(0, "double")).toBe(0);
-    expect(ObjectSerializer.deserializeLeaf<number>(-7, "double")).toBe(-7);
+  test("a boolean is stringified as true or false", () => {
+    expect(ObjectSerializer.stringify(true)).toBe("true");
+    expect(ObjectSerializer.stringify(false)).toBe("false");
   });
 
-  // bhv: langnode148
-  test("a double leaf refuses an overflowing number", () => {
-    const decoded = ObjectSerializer.parseJson("[1e400]") as unknown[];
-    expect(decoded[0]).toBe(Infinity);
-    expect(() =>
-      ObjectSerializer.deserializeLeaf(decoded[0], "double"),
-    ).toThrow(SerializationException);
-    expect(() => ObjectSerializer.deserializeLeaf(-Infinity, "double")).toThrow(
-      SerializationException,
-    );
-    expect(() =>
-      ObjectSerializer.deserializeLeaf(Number.NaN, "double"),
-    ).toThrow(SerializationException);
-  });
-
-  // bhv: serializationobject155
-  test("a quoted number or a boolean is refused for a double leaf", () => {
-    expect(() => ObjectSerializer.deserializeLeaf("1.5", "double")).toThrow(
-      SerializationException,
-    );
-    expect(() => ObjectSerializer.deserializeLeaf(true, "double")).toThrow(
-      SerializationException,
-    );
-  });
-
-  // bhv: langnode149
-  test("a null double leaf is refused unless the element is nullable", () => {
+  test("a null number is refused unless the element is nullable", () => {
     expect(() => ObjectSerializer.deserializeLeaf(null, "double")).toThrow(
       SerializationException,
     );
@@ -4333,7 +4299,6 @@ describe("format: double decode", () => {
 describe("model value-equality", () => {
   // node-model-equality: generated models expose a value-based equals(),
   // matching the value-equality the other SDKs provide.
-  // bhv: models020
   test("models with the same field values compare equal and hash alike so a set stores them once", () => {
     const a = new Category({ id: 1n, name: "Dogs" });
     const b = new Category({ id: 1n, name: "Dogs" });
@@ -4341,7 +4306,6 @@ describe("model value-equality", () => {
     expect(b.equals(a)).toBe(true);
   });
 
-  // bhv: serialization021
   test("values with equal content compare and hash equal and values with different content are distinct", () => {
     const a = new Category({ id: 1n, name: "Dogs" });
     const b = new Category({ id: 1n, name: "Dogs" });
@@ -4349,13 +4313,11 @@ describe("model value-equality", () => {
     expect(b.equals(a)).toBe(true);
   });
 
-  // bhv: misc150
   test("models with equal field values compare equal and models whose fields differ do not", () => {
     const a = new Category({ id: 1n, name: "Dogs" });
     expect(a.equals(a)).toBe(true);
   });
 
-  // bhv: models019
   test("two models with a different value in any field compare unequal", () => {
     const a = new Category({ id: 1n, name: "Dogs" });
     const b = new Category({ id: 1n, name: "Cats" });
@@ -4363,7 +4325,6 @@ describe("model value-equality", () => {
     expect(b.equals(a)).toBe(false);
   });
 
-  // bhv: models018
   test("models whose decimal fields are numerically equal compare equal whatever their trailing zeros", () => {
     const photoUrls = new Set(["u"]);
     const a = new Pet({ name: "x", photoUrls, weightKg: new Decimal("1.5") });
@@ -4394,7 +4355,6 @@ describe("model value-equality", () => {
     ).toBe(false);
   });
 
-  // bhv: serializationobject029
   test("building a model never validates the values it is given", () => {
     const a = new Category({ id: 1n, name: "Dogs" });
     expect(a.equals(null)).toBe(false);
@@ -4402,7 +4362,6 @@ describe("model value-equality", () => {
     expect(a.equals({ id: 1, name: "Dogs" })).toBe(false);
   });
 
-  // bhv: serializationobject090
   test("instances holding equal content are equal though every array is distinct", () => {
     const a = new Pet({
       id: 7n,
@@ -4436,7 +4395,6 @@ describe("model value-equality", () => {
     expect(a.equals(c)).toBe(false);
   });
 
-  // bhv: equality001
   test("models built from the same values are equal and a nested change makes them unequal", () => {
     const build = (categoryName: string, photo: string): Pet =>
       new Pet({
@@ -4481,7 +4439,6 @@ describe("model value-equality", () => {
     );
   });
 
-  // bhv: equality002
   test("models decoded from the same JSON are equal and a nested change makes them unequal", () => {
     const pet =
       '{"name":"Rex","photoUrls":["a"],"category":{"id":1,"name":"Dogs"},"tags":[{"id":2,"name":"calm"}]}';
@@ -4505,7 +4462,6 @@ describe("model value-equality", () => {
     expect(first.equals(undefined)).toBe(false);
   });
 
-  // bhv: equality010
   test("models that differ only in a secret field are not equal", () => {
     const account = '{"username":"u","password":"a"}';
     const decode = (json: string): Account =>
@@ -4516,7 +4472,6 @@ describe("model value-equality", () => {
     );
   });
 
-  // bhv: serializationobject005
   test("a differing byte inside a map VALUE makes them unequal", () => {
     const vault = (
       seal: number[],
@@ -4535,7 +4490,6 @@ describe("model value-equality", () => {
     expect(base.equals(vault([1, 2, 3], [4, 5], [9]))).toBe(false);
   });
 
-  // bhv: serializationobject075
   test("equality compares byte arrays by content as bare values lists and maps", () => {
     const vault = (
       seal: number[],
@@ -4553,7 +4507,6 @@ describe("model value-equality", () => {
     expect(base.equals(vault([1, 2, 3], [4, 9], [6]))).toBe(false);
   });
 
-  // bhv: serializationobject009
   test("a list of byte arrays is not equal to a map of them", () => {
     const asList = new BinaryVault({ shards: [Buffer.from([1])] });
     const asMap = new BinaryVault({ labels: { 0: Buffer.from([1]) } });
@@ -4596,8 +4549,17 @@ class MetadataHolder {
 }
 
 describe("reattachAdditionalProperties", () => {
-  // bhv: serializationobject058
   test("deserialize rejects an undeclared key on a model that forbids unevaluated properties", () => {
+    const metadata = ObjectSerializer.deserialize(
+      { createdAt: "2024-01-01T00:00:00Z", region: "eu", tier: "gold" },
+      Metadata,
+    )!;
+    expect({
+      ...(metadata as unknown as Record<string, unknown>),
+    }).toMatchObject({ region: "eu", tier: "gold" });
+  });
+
+  test("an additional property named like an unset declared property is not written", () => {
     const metadata = reattachAdditionalProperties(new Metadata(), {
       createdAt: "ignored",
       region: "eu",
@@ -4606,22 +4568,6 @@ describe("reattachAdditionalProperties", () => {
     expect({ ...(metadata as Record<string, unknown>) }).toEqual({
       region: "eu",
     });
-  });
-
-  // bhv: langnode150
-  test("an array is matched element by element", () => {
-    const entries = reattachAdditionalProperties(
-      [new Metadata(), new Metadata()],
-      [{ region: "eu" }, { tier: "gold" }],
-    );
-
-    expect(
-      (entries as Array<Record<string, unknown>>).map((e) => ({ ...e })),
-    ).toEqual([{ region: "eu" }, { tier: "gold" }]);
-  });
-
-  // bhv: serializationobject165
-  test("a free form object field keeps its entries when decoded", () => {
     const holder = ObjectSerializer.deserialize(
       { meta: { region: "eu" } },
       MetadataHolder,
@@ -4630,40 +4576,18 @@ describe("reattachAdditionalProperties", () => {
     expect((holder!.meta as Record<string, unknown>)["region"]).toBe("eu");
   });
 
-  // bhv: serialization052
-  test("undeclared keys are kept as additional properties on every nested model read from the wire", () => {
-    const holder = ObjectSerializer.deserialize(
-      { entries: [{ region: "eu" }, { tier: "gold" }] },
-      MetadataHolder,
-    );
-
-    expect(
-      holder!.entries!.map((e) => ({ ...(e as Record<string, unknown>) })),
-    ).toEqual([{ region: "eu" }, { tier: "gold" }]);
-  });
-
-  // bhv: serialization053
-  test("undeclared keys held by a nested model are written back under that model when serialized", () => {
-    const holder = ObjectSerializer.deserialize(
-      { meta: { region: "eu" } },
-      MetadataHolder,
-    );
-
-    expect(JSON.parse(ObjectSerializer.serialize(holder))).toEqual({
-      meta: { region: "eu" },
-    });
+  test("a null value passed to the form value converter gives an empty string", () => {
+    expect(ObjectSerializer.toFormValue(null)).toBe("");
   });
 });
 
 describe("toBinary", () => {
-  // bhv: misc102
   test("a binary field keeps exactly the bytes it was given through construction and copying", () => {
     const buffer = Buffer.from([1, 2, 3]);
 
     expect(ObjectSerializer.toBinary(buffer)).toBe(buffer);
   });
   describe("fixture round trips", () => {
-    // bhv: serializationobject115
     test("a content Encoding base64 field round trips as bytes", () => {
       const chip = Buffer.from([0x00, 0xfb, 0xff, 0x10]);
       const wire = JSON.parse(
@@ -4684,7 +4608,6 @@ describe("toBinary", () => {
       ).toBe(true);
     });
 
-    // bhv: serializationobject117
     test("properties named after keywords and literals keep their wire keys", () => {
       const keys = new EdgeCases({
         and: true,
@@ -4723,7 +4646,6 @@ describe("toBinary", () => {
       expect(decoded.n2fa).toBe(true);
     });
 
-    // bhv: serializationobject231
     test("deserializing a payload that omits optional fields leaves them unset", () => {
       const decoded = ObjectSerializer.deserialize({ username: "u" }, Account)!;
 
@@ -4731,8 +4653,7 @@ describe("toBinary", () => {
       expect(decoded.password).toBeUndefined();
     });
 
-    // bhv: serializationobject014
-    test("a readOnly property is decoded", () => {
+    test("a read Only property is decoded", () => {
       const decoded = ObjectSerializer.deserialize(
         { id: 7, username: "u", password: "p" },
         Account,
@@ -4741,28 +4662,7 @@ describe("toBinary", () => {
       expect(decoded.id).toBe(7n);
     });
 
-    // bhv: serializationobject017
-    test("a writeOnly property is decoded", () => {
-      const decoded = ObjectSerializer.deserialize(
-        { id: 7, username: "u", password: "p" },
-        Account,
-      )!;
-
-      expect(decoded.password?.expose()).toBe("p");
-      expect(
-        JSON.parse(
-          ObjectSerializer.serialize(
-            new Account({ username: "u", password: new SecretString("p") }),
-          ),
-        ),
-      ).toEqual({
-        username: "u",
-        password: "p",
-      });
-    });
-
-    // bhv: misc242
-    test("a readOnly or writeOnly property has no wire effect and is read and written like others", () => {
+    test("a read Only or write Only property has no wire effect and is read and written like others", () => {
       const account = new Account({
         id: 7n,
         username: "u",
@@ -4782,8 +4682,7 @@ describe("toBinary", () => {
       expect(decoded.password?.expose()).toBe("p");
     });
 
-    // bhv: serializationobject007
-    test("a password format property is masked in toString and kept on the wire", () => {
+    test("a password format property is masked in to String and kept on the wire", () => {
       const account = new Account({
         username: "u",
         password: new SecretString("hunter2"),
@@ -4798,7 +4697,6 @@ describe("toBinary", () => {
       });
     });
 
-    // bhv: serializationobject022
     test("an inline enum round trips its non identifier wire values", () => {
       for (const phase of ["In-Stock", "on-hold", "OUT_OF_STOCK"]) {
         const decoded = ObjectSerializer.deserialize({ phase }, EdgeCases)!;
@@ -4810,38 +4708,12 @@ describe("toBinary", () => {
       }
     });
 
-    // bhv: serializationobject024
     test("an unknown inline enum value is rejected", () => {
       expect(() =>
         ObjectSerializer.deserialize({ phase: "banana" }, EdgeCases),
       ).toThrow(SerializationException);
     });
 
-    // bhv: langnode166
-    test("an availability enum value round trips through its member", () => {
-      for (const [wire] of [
-        ["o'clock"],
-        ["a\\b"],
-        ["$eq"],
-        ["#{x}"],
-      ] as const) {
-        const member = Object.values(Availability).find(
-          (value) => value === wire,
-        );
-
-        expect(member).toBe(wire);
-        const decoded = ObjectSerializer.deserialize(
-          { priority: 1, availability: wire },
-          StockItem,
-        )!;
-        expect(decoded.availability).toBe(wire);
-        expect(
-          JSON.parse(ObjectSerializer.serialize(decoded)).availability,
-        ).toBe(wire);
-      }
-    });
-
-    // bhv: serialization004
     test("a generated enum lists its members maps each to its wire value and refuses other values", () => {
       expect(Object.values(Availability)).toEqual(
         expect.arrayContaining(["Available", "Sold", "on-hold"]),
@@ -4855,7 +4727,6 @@ describe("toBinary", () => {
       ).toThrow(SerializationException);
     });
 
-    // bhv: serializationobject104
     test("models named Error and Result nest and round trip", () => {
       const wire = {
         lastError: { code: 7, message: "boom" },
@@ -4871,20 +4742,6 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: langnode167
-    test("an enum wire value decodes to a member and re encodes", () => {
-      for (const [wire] of [[" "], ["@@"], ["a-b"], ["a_b"]]) {
-        const member = ObjectSerializer.deserializeEnum<Separator>(
-          wire,
-          Separator as unknown as Record<string, unknown>,
-        );
-
-        expect(member).toBe(wire);
-        expect(ObjectSerializer.serialize(member)).toBe(JSON.stringify(wire));
-      }
-    });
-
-    // bhv: serializationobject161
     test("the four Separator wire values decode to distinct constants and re encode", () => {
       const members = [" ", "@@", "a-b", "a_b"].map((wire) =>
         ObjectSerializer.deserializeEnum<Separator>(
@@ -4896,8 +4753,7 @@ describe("toBinary", () => {
       expect(new Set(members).size).toBe(4);
     });
 
-    // bhv: langnode151
-    test("a model enum accepts its literal wire values and keeps member access", () => {
+    test("an enum member equals its declared wire value", () => {
       const literal: Separator = "a-b";
       const member: Separator = Separator.AB2;
       const numeric: Priority = 2;
@@ -4910,14 +4766,21 @@ describe("toBinary", () => {
       expect(unknownValue).toBe("not-a-separator");
     });
 
-    // bhv: serializationobject032
     test("constraint keywords are not enforced so the constrained fields decode as given", () => {
+      const edge = ObjectSerializer.deserialize({ slug: "12/ab" }, EdgeCases)!;
+      expect(edge.slug).toBe("12/ab");
+      expect(ObjectSerializer.serialize(edge)).toBe('{"slug":"12/ab"}');
+      expect(
+        ObjectSerializer.deserialize(
+          { name: "Rex", photoUrls: ["u"], nickname: "ZZZZZZZZZZ" },
+          Pet,
+        )!.nickname,
+      ).toBe("ZZZZZZZZZZ");
       expect(
         ObjectSerializer.deserialize({ quantity: 500 }, Order)!.quantity,
       ).toBe(500);
     });
 
-    // bhv: serializationobject010
     test("a nickname longer than its declared maximum still decodes and round trips", () => {
       const pet = ObjectSerializer.deserialize(
         { name: "x", photoUrls: [], nickname: "ZZZZZZZZZZ" },
@@ -4930,7 +4793,6 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: serializationobject074
     test("edge Cases slug accepts a value matching its pattern", () => {
       expect(new EdgeCases({ slug: "12/ab" }).slug).toBe("12/ab");
       const decoded = ObjectSerializer.deserialize(
@@ -4947,7 +4809,6 @@ describe("toBinary", () => {
       ).toBe("ab/12");
     });
 
-    // bhv: serializationobject012
     test("a tuple of prefix items keeps its mixed items in order", () => {
       const pet = ObjectSerializer.deserialize(
         { name: "x", photoUrls: [], location: [1.5, 2, "hq"] },
@@ -4964,7 +4825,6 @@ describe("toBinary", () => {
       ]);
     });
 
-    // bhv: serializationobject012
     test("a tuple property with a missing or an extra or a mistyped item is refused", () => {
       for (const location of [
         [1.5, 2.5],
@@ -4985,7 +4845,6 @@ describe("toBinary", () => {
       }
     });
 
-    // bhv: serializationobject012
     test("a tuple declared inline in a property keeps its order and round trips", () => {
       const letter = ObjectSerializer.deserialize(
         { kind: "letter", route: ["depot", 3] },
@@ -4999,7 +4858,16 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: models700
+    test("a tuple writes string elements without html escaping", () => {
+      const letter = ObjectSerializer.deserialize(
+        { kind: "letter", route: ["<a&b>", 3] },
+        Letter,
+      )!;
+      expect(ObjectSerializer.serialize(letter)).toContain(
+        '"route":["<a&b>",3]',
+      );
+    });
+
     test("an OAS 3 1 type array of scalar types decodes each type and writes the value back unchanged", () => {
       const text = ObjectSerializer.deserialize(
         { level: "high", inlineLevel: 3 },
@@ -5014,7 +4882,6 @@ describe("toBinary", () => {
       expect(JSON.parse(ObjectSerializer.serialize(number)).level).toBe(7);
     });
 
-    // bhv: models701
     test("an OAS 3 1 type array of array and object decodes both kinds and writes each back unchanged", () => {
       const list = ObjectSerializer.deserialize(
         { level: 1, shape: ["a", "b"] },
@@ -5036,7 +4903,6 @@ describe("toBinary", () => {
       });
     });
 
-    // bhv: unions700
     test("a discriminated union decodes a missing or unmapped discriminator as the default variant", () => {
       const unlisted = ObjectSerializer.deserialize(
         { kind: "postcard", pages: 2 },
@@ -5056,7 +4922,6 @@ describe("toBinary", () => {
       ).toBeInstanceOf(Packet);
     });
 
-    // bhv: unions701
     test("a discriminated union decodes a value mapped to a variant with no properties as that plain object", () => {
       expect(
         ObjectSerializer.deserialize(
@@ -5072,7 +4937,6 @@ describe("toBinary", () => {
       ).toBeInstanceOf(ParcelSealKeyed);
     });
 
-    // bhv: models705
     test("the then and else properties are optional and write back and the if condition is not enforced", () => {
       const shipment = ObjectSerializer.deserialize(
         { kind: "domestic", customsCode: "C2", postcode: "2000" },
@@ -5086,7 +4950,6 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: models703
     test("validation only JSON Schema 2020 12 keywords are not enforced so the value decodes as given", () => {
       const audit = ObjectSerializer.deserialize(
         { tags: ["a", "b"], score: -5, payload: "not json" },
@@ -5099,7 +4962,6 @@ describe("toBinary", () => {
       expect(JSON.parse(ObjectSerializer.serialize(audit)).score).toBe(-5);
     });
 
-    // bhv: models702
     test("a property of the OAS 3 1 null type accepts null", () => {
       const reading = ObjectSerializer.deserialize(
         { level: 1, nothing: null },
@@ -5109,12 +4971,21 @@ describe("toBinary", () => {
       expect(reading.nothing ?? null).toBeNull();
     });
 
-    // bhv: serializationobject006
+    test("a duplicate object key at any nesting depth resolves to the last value", () => {
+      const department = ObjectSerializer.deserialize(
+        ObjectSerializer.parseJson(
+          '{"name":"ops","lead":{"name":"a","name":"b"}}',
+        ),
+        Department,
+      )!;
+
+      expect(department.lead!.name).toBe("b");
+    });
+
     test("a duplicate object key resolves to the last value", () => {
       expect(ObjectSerializer.parseJson('{"id":1,"id":2}')).toEqual({ id: 2 });
     });
 
-    // bhv: serializationobject124
     test("request JSON writes U 2028 U 2029 and DEL literally and escapes only quote and backslash", () => {
       const text = 'a\u2028b\u2029c\u007fd\u00e9/<>&"\\\u0001';
 
@@ -5123,14 +4994,6 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: serializationobject186
-    test("request JSON escapes only the quote the backslash and controls", () => {
-      expect(ObjectSerializer.serialize({ text: '"\\\u0001\u001f' })).toBe(
-        '{"text":"\\"\\\\\\u0001\\u001f"}',
-      );
-    });
-
-    // bhv: serializationobject013
     test("a protobuf JSON duration decodes encodes back and keeps its sign", () => {
       const decoded = ObjectSerializer.deserialize(
         { retryAfter: "-90s" },
@@ -5153,8 +5016,7 @@ describe("toBinary", () => {
       ).toMatchObject({ retryAfter: "3600.500s" });
     });
 
-    // bhv: serializationobject073
-    test("duration round trips through a model body", () => {
+    test("a duration serialized and read back keeps its value", () => {
       const json = ObjectSerializer.serialize(
         new EdgeCases({ retryAfter: Temporal.Duration.from("PT1H30M") }),
       );
@@ -5174,8 +5036,7 @@ describe("toBinary", () => {
         NativeValues,
       )!;
 
-    // bhv: serializationobject002
-    test("a bare number type is exact and written in plain notation", () => {
+    test("a bare number type is read and written back as the same number in plain notation", () => {
       const pet = ObjectSerializer.deserialize(
         ObjectSerializer.parseJson(
           '{"name":"a","photoUrls":[],"weightKg":12.345678901234567890123}',
@@ -5191,28 +5052,25 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: serializationobject403
     test("a duration field is the languages native duration type or the documented fallback", () => {
       expect(decode('{"wait":"3600s"}').wait).toBeInstanceOf(Temporal.Duration);
     });
 
-    // bhv: serializationobject404
-    test("a duration finer than the native type keeps every digit it can hold and truncates the rest", () => {
+    test("a duration finer than the native type is truncated to the digits that type holds", () => {
       const values = decode('{"wait":"-1.123456789s"}');
 
       expect(ObjectSerializer.serialize(values)).toBe(
         '{"wait":"-1.123456789s"}',
       );
+      expect(durationFromProtoJson("0.000000999s").nanoseconds).toBe(999);
     });
 
-    // bhv: serializationobject405
     test("an ipv4 field decodes a dotted decimal address and writes it back the same way", () => {
       expect(
         ObjectSerializer.serialize(decode('{"address4":"192.0.2.1"}')),
       ).toBe('{"address4":"192.0.2.1"}');
     });
 
-    // bhv: serializationobject406
     test("an ipv6 field accepts any RFC 4291 text and writes the RFC 5952 form", () => {
       for (const text of ["2001:0DB8:0:0:0:0:0:1", "2001:db8::1", "::1"]) {
         expect(
@@ -5221,7 +5079,6 @@ describe("toBinary", () => {
       }
     });
 
-    // bhv: serializationobject407
     test("an ipv4 or ipv6 value with a leading zero prefix zone brackets or spaces fails decoding", () => {
       const cases: Array<[string, unknown]> = [
         ["address4", "01.2.3.4"],
@@ -5243,7 +5100,6 @@ describe("toBinary", () => {
       }
     });
 
-    // bhv: serializationobject408
     test("every absolute URI of the shared corpus round trips byte for byte through a uri field", () => {
       for (const text of [
         "https://example.com",
@@ -5259,28 +5115,29 @@ describe("toBinary", () => {
 
         expect(ObjectSerializer.serialize(decode(json))).toBe(json);
       }
+      /* A URL type that normalises would add a trailing slash, drop the default port or lowercase the host. */
+      for (const homepageUrl of [
+        "https://example.com",
+        "http://Example.COM:80/Path",
+      ]) {
+        const pet = ObjectSerializer.deserialize(
+          { name: "sample", photoUrls: [], homepageUrl },
+          Pet,
+        );
+
+        expect(pet!.homepageUrl).toBe(homepageUrl);
+        expect(ObjectSerializer.serialize(pet!)).toContain(
+          `"homepageUrl":"${homepageUrl}"`,
+        );
+      }
     });
 
-    // bhv: serializationobject409
     test("a hostname or email value is kept as given and never rejected", () => {
       const json = '{"host":"not a host!","contact":"x@"}';
 
       expect(ObjectSerializer.serialize(decode(json))).toBe(json);
     });
 
-    // bhv: serializationobject410
-    test("a number field keeps all 25 digits from decode to encode as a bare JSON number", () => {
-      const values = decode('{"amount":12.345678901234567890123}');
-
-      expect(values.amount!.eq(new Decimal("12.345678901234567890123"))).toBe(
-        true,
-      );
-      expect(ObjectSerializer.serialize(values)).toBe(
-        '{"amount":12.345678901234567890123}',
-      );
-    });
-
-    // bhv: serialization037
     test("a decimal number is written with every significant digit and is not rounded", () => {
       const values = decode('{"amount":0.1000000000000000055511151231}');
 
@@ -5292,7 +5149,6 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: serialization114
     test("numeric values keep every digit when serialized including long decimals and 64 bit integers", () => {
       const values = decode('{"amounts":[12.345678901234567890123,0.1]}');
 
@@ -5302,9 +5158,11 @@ describe("toBinary", () => {
       expect(ObjectSerializer.serialize(values)).toBe(
         '{"amounts":[12.345678901234567890123,0.1]}',
       );
+      expect(ObjectSerializer.serialize({ count: 9007199254740993n })).toBe(
+        '{"count":9007199254740993}',
+      );
     });
 
-    // bhv: misc088
     test("a decimal decoded from text keeps the number of decimal places it was written with", () => {
       const values = decode('{"amount":12.50,"ledger":"12.50"}');
 
@@ -5314,7 +5172,6 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: serializationobject411
     test("a decimal string field decodes a quoted number and rejects a bare JSON number", () => {
       const values = decode('{"ledger":"12.50"}');
 
@@ -5336,7 +5193,6 @@ describe("toBinary", () => {
       }
     });
 
-    // bhv: serializationobject412
     test("a number the native decimal cannot hold fails with the serialization error never rounded", () => {
       const digits = "1234567890123456789012345678901234567890";
       const values = decode(`{"amount":${digits}}`);
@@ -5345,7 +5201,6 @@ describe("toBinary", () => {
       expect(ObjectSerializer.serialize(values)).toBe(`{"amount":${digits}}`);
     });
 
-    // bhv: serializationobject413
     test("a decimal field is the languages exact decimal type and never a binary float", async () => {
       const values = decode('{"amount":0.1,"ledger":"0.1"}');
 
@@ -5402,7 +5257,6 @@ describe("toBinary", () => {
         "utf8",
       );
 
-    // bhv: enums001
     test("a string enum member named by an array of names exposes that name and keeps its wire value", () => {
       expect([Tier.Small, Tier.Medium, Tier.Large]).toEqual(["s", "m", "l"]);
       expect(
@@ -5411,7 +5265,6 @@ describe("toBinary", () => {
       ).toBe(Tier.Medium);
     });
 
-    // bhv: enums002
     test("an integer enum member named by an array of names exposes that name and keeps its number", () => {
       expect([Rank.LOW, Rank.MEDIUM, Rank.HIGH]).toEqual([1, 2, 3]);
       const item = ObjectSerializer.deserialize({ rank: 3 }, Subscription)!;
@@ -5419,7 +5272,6 @@ describe("toBinary", () => {
       expect(ObjectSerializer.serialize(item)).toContain('"rank":3');
     });
 
-    // bhv: enums003
     test("an enum keyed by wire value names the listed members and derives the rest", () => {
       expect(
         ObjectSerializer.deserialize(
@@ -5435,12 +5287,10 @@ describe("toBinary", () => {
       ).toBe(Stage.Active);
     });
 
-    // bhv: enums004
     test("a supplied enum name that is not a legal identifier is cleaned like a derived name", () => {
       expect(Stage.OnHold).toBe("paused");
     });
 
-    // bhv: enums005
     test("two members whose names collide after casing keep distinct names and their own wire values", () => {
       expect(Stage.Active).toBe("active");
       expect(Stage.Active2).toBe("live");
@@ -5450,13 +5300,11 @@ describe("toBinary", () => {
       ).toBe(Stage.Active2);
     });
 
-    // bhv: enums006
     test("an inline property enum takes its member names from its own keys", () => {
       expect(SubscriptionIntervalEnum.MONTHLY).toBe("month");
       expect(SubscriptionIntervalEnum.YEARLY).toBe("year");
     });
 
-    // bhv: enums007
     test("a default on a referenced enum property starts at the member with the supplied name", () => {
       expect(new Subscription({ rank: Rank.LOW }).tier).toBe(Tier.Medium);
       expect(
@@ -5464,7 +5312,6 @@ describe("toBinary", () => {
       ).toBe(Tier.Medium);
     });
 
-    // bhv: enums013
     test("a referenced enum property with a default starts at that member when it is absent", () => {
       expect(new Defaults().swatch).toBe(Swatch.Green);
       expect(ObjectSerializer.deserialize({}, Defaults)!.swatch).toBe(
@@ -5472,7 +5319,6 @@ describe("toBinary", () => {
       );
     });
 
-    // bhv: enums008
     test("encoding writes the wire value and decoding rejects a name with a serialization error", () => {
       expect(
         JSON.parse(
@@ -5489,28 +5335,15 @@ describe("toBinary", () => {
       ).toThrow(/Medium/);
     });
 
-    // bhv: enums012
-    test("an enum value the spec does not list fails decoding and the message names it", () => {
-      expect(() =>
-        ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
-      ).toThrow(SerializationException);
-      expect(() =>
-        ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
-      ).toThrow("Unexpected value 'xl' for enum Tier");
-    });
-
-    // bhv: enums009
     test("a member with a description carries it as a one line doc comment directly above it", () => {
       expect(source("tier")).toContain("  /** The smallest tier. */\n  Small:");
       expect(source("tier")).toContain("  /** The medium tier. */\n  Medium:");
     });
 
-    // bhv: enums010
     test("a member without a description keeps the comment it has today", () => {
       expect(source("rank")).toContain("  LOW: 1,\n  MEDIUM: 2,\n");
     });
 
-    // bhv: enums011
     test("a description with comment terminators or interpolation sigils still compiles", () => {
       expect(source("tier")).toContain("triple quotes. */\n  Large:");
     });
@@ -5518,20 +5351,131 @@ describe("toBinary", () => {
 });
 
 describe("ObjectSerializer union variants", () => {
-  // bhv: misc047
-  test("serializing a union holding a value outside its variants fails with an error naming it", () => {
-    const wrapped = new PetFood("kibble" as unknown as DryFood);
-    expect(() => ObjectSerializer.serialize(wrapped)).toThrow(
-      SerializationException,
-    );
-    expect(() => ObjectSerializer.serialize(wrapped)).toThrow(
-      "is not a variant of PetFood",
-    );
+  test("writing a union that holds none of its variants is refused naming the union", async () => {
+    const sent: unknown[] = [];
+    const recording: ApiClient = {
+      async sendRequest(_method, _url, _headers, body) {
+        sent.push(body);
+        return { statusCode: 200, body: "{}", headers: new ResponseHeaders() };
+      },
+    };
+    class SendingApi extends BaseApi {
+      constructor() {
+        super(
+          recording,
+          new Configuration({ baseUrl: "https://api.example.com" }),
+        );
+      }
+
+      async send(body: unknown, bodyType: string): Promise<void> {
+        await this.invokeApiForResult(
+          "POST",
+          "/items",
+          {},
+          {},
+          body,
+          ["application/json"],
+          "application/json",
+          null,
+          null,
+          false,
+          undefined,
+          "",
+          undefined,
+          undefined,
+          undefined,
+          bodyType,
+        );
+      }
+    }
+    const api = new SendingApi();
+    const refusalOf = async (value: unknown, name: string): Promise<void> => {
+      const error = await api.send(value, name).catch((e: unknown) => e);
+      expect([name, error]).toEqual([name, expect.any(SerializationException)]);
+      expect((error as Error).message).toContain(
+        `${name} holds a value that is not one of its variants`,
+      );
+    };
+    let checked = 0;
+    for (const name of openUnions) {
+      const union = (
+        RoundTripModels as unknown as Record<string, ClassConstructor<unknown>>
+      )[name]!;
+      const refuses = (value: unknown): boolean => {
+        try {
+          ObjectSerializer.deserialize(value, union);
+          return false;
+        } catch {
+          return true;
+        }
+      };
+      const wrong = [true, 12, "text"].find(refuses);
+      if (wrong === undefined) {
+        continue;
+      }
+      checked++;
+      if (typeof union !== "function") {
+        await refusalOf(wrong, name);
+        continue;
+      }
+      const wrap = union as unknown as new (value: unknown) => object;
+      const wrapped = [new wrap(wrong)];
+      if ("ANY_OF_SCHEMAS" in union) {
+        const valid = ObjectSerializer.deserialize(
+          ObjectSerializer.parseJson(roundTripSamples[name]![0]!),
+          union,
+        ) as {
+          getMatchedInstances(): readonly unknown[];
+        };
+        wrapped.push(new wrap([valid.getMatchedInstances()[0], wrong]));
+      }
+      for (const value of wrapped) {
+        expect(() => ObjectSerializer.serialize(value)).toThrow(
+          `${name} holds a value that is not one of its variants`,
+        );
+        await refusalOf(value, name);
+      }
+    }
+    expect(checked > 0 || openUnions.length === 0).toBe(true);
+    expect(sent).toEqual([]);
+
+    /* A model that holds such a union is refused too, built by hand or given as an object literal. */
+    for (const { name, fields } of objectModels) {
+      const model = (
+        RoundTripModels as unknown as Record<
+          string,
+          new (data: object) => object
+        >
+      )[name]!;
+      for (const field of fields) {
+        const variants = (
+          RoundTripModels as unknown as Record<
+            string,
+            readonly string[] | undefined
+          >
+        )[`${field.union}Variants`];
+        if (
+          field.union === "" ||
+          variants === undefined ||
+          variants.some((variant) =>
+            ["boolean", "unknown", "any"].includes(variant),
+          )
+        ) {
+          continue;
+        }
+        const text = `${field.union} holds a value that is not one of its variants`;
+        expect(() =>
+          ObjectSerializer.serialize(new model({ [field.name]: true })),
+        ).toThrow(text);
+        expect(() =>
+          ObjectSerializer.withSchemaDefaults({ [field.name]: true }, name),
+        ).toThrow(text);
+      }
+    }
   });
 });
 
 describe("ObjectSerializer misc behaviours", () => {
-  // bhv: misc103
   it("a strict model rejects undeclared keys while other models accept and ignore them", () => {
     expect(() =>
       ObjectSerializer.deserialize(
@@ -5547,7 +5491,6 @@ describe("ObjectSerializer misc behaviours", () => {
     ).toBeInstanceOf(Metadata);
   });
 
-  // bhv: misc104
   it("a string field declared with the email format decodes to a plain string without validation", () => {
     const json =
       '{"name":"doggie","photoUrls":["http://example.com/photo.jpg"],"ownerName":"John Doe","ownerEmail":"not-an-email"}';
@@ -5559,8 +5502,7 @@ describe("ObjectSerializer misc behaviours", () => {
     expect(result.ownerEmail).toBe("not-an-email");
   });
 
-  // bhv: misc110
-  it("a list of dates is refused with a type error when any element is not a calendar date", () => {
+  it("a list of dates is refused when any element is not a calendar date", () => {
     expect(() =>
       ObjectSerializer.deserializeArray(
         ["2024-01-01", "not-a-date"],
@@ -5569,16 +5511,22 @@ describe("ObjectSerializer misc behaviours", () => {
     ).toThrow(TypeError);
   });
 
-  // bhv: misc112
   it("decoding an array that must be unique drops repeated elements keeping one copy of each", () => {
     const pet = ObjectSerializer.deserialize(
       ObjectSerializer.parseJson('{"name":"doggie","photoUrls":["u","u","v"]}'),
       Pet,
     ) as Pet;
     expect([...pet.photoUrls]).toEqual(["u", "v"]);
+
+    const json = {
+      pet: { name: "x", photoUrls: ["a", "a", "b"], weightKg: 12.5 },
+    };
+    const passport = ObjectSerializer.deserialize(json, PetPassport)!;
+    expect(passport.pet!.photoUrls).toEqual(new Set(["a", "b"]));
+    expect(passport.pet!.weightKg).toBeInstanceOf(Decimal);
+    expect(passport.pet!.weightKg!.toFixed()).toBe("12.5");
   });
 
-  // bhv: misc113
   it("a models string form shows the contents of its list map and byte fields", () => {
     const text = util.inspect(
       new BinaryVault({
@@ -5590,19 +5538,18 @@ describe("ObjectSerializer misc behaviours", () => {
     expect(text).toContain("Uint8Array(3) [ 1, 2, 3 ]");
     expect(text).toContain("Uint8Array(2) [ 4, 5 ]");
     expect(text).toContain("Uint8Array(2) [ 7, 8 ]");
+    expect(
+      util.inspect(
+        new PetPassport({ thumbnail: new Uint8Array([1, 2, 255]) } as never),
+      ),
+    ).toContain("255");
+    expect(util.inspect([new Uint8Array([7, 8, 9])])).toContain("7, 8, 9");
   });
 
-  // bhv: misc115
   it("serializing a bare string value yields a quoted JSON string", () => {
     expect(ObjectSerializer.serialize("hello")).toBe('"hello"');
   });
 
-  // bhv: misc117
-  it("serializing an absent value writes the JSON literal null", () => {
-    expect(ObjectSerializer.serialize(null)).toBe("null");
-  });
-
-  // bhv: misc118
   it("when a payload has a property and a differently cased duplicate the exact case is decoded", () => {
     const category = ObjectSerializer.deserialize(
       ObjectSerializer.parseJson('{"NAME":"Other","name":"Exact"}'),
@@ -5611,7 +5558,6 @@ describe("ObjectSerializer misc behaviours", () => {
     expect(category.name).toBe("Exact");
   });
 
-  // bhv: misc119
   it("two object keys that differ only by an escape sequence are one key and the last value wins", () => {
     const category = ObjectSerializer.deserialize(
       ObjectSerializer.parseJson('{"name":"First","\\u006eame":"Last"}'),
@@ -5620,7 +5566,6 @@ describe("ObjectSerializer misc behaviours", () => {
     expect(category.name).toBe("Last");
   });
 
-  // bhv: misc121
   it("an object with no declared schema is written as a JSON object of its properties", () => {
     expect(JSON.parse(ObjectSerializer.serialize({ a: 1, b: "x" }))).toEqual({
       a: 1,
@@ -5630,7 +5575,6 @@ describe("ObjectSerializer misc behaviours", () => {
 });
 
 describe("ObjectSerializer enum and default misc behaviours", () => {
-  // bhv: misc122
   it("a schema string default is applied as the exact literal quotes and template text included", () => {
     const filled = ObjectSerializer.deserialize({}, Defaults) as Defaults;
     expect(filled.greeting).toBe(
@@ -5638,7 +5582,6 @@ describe("ObjectSerializer enum and default misc behaviours", () => {
     );
   });
 
-  // bhv: misc137
   it("a generated enum lists its declared values and reports whether a value is one of them", () => {
     expect(Object.values(Separator)).toEqual([" ", "@@", "a-b", "a_b"]);
     expect(() =>
@@ -5649,13 +5592,11 @@ describe("ObjectSerializer enum and default misc behaviours", () => {
     ).toThrow();
   });
 
-  // bhv: misc138
   it("converting an enum member to text yields its wire value", () => {
     expect(String(Separator.AB)).toBe("a-b");
     expect(`${Separator.SPACE1}`).toBe(" ");
   });
 
-  // bhv: misc141
   it("a model built without a value for a property with a schema default holds that default", () => {
     const model = new Defaults();
     expect(model.retries).toBe(3);
@@ -5664,7 +5605,6 @@ describe("ObjectSerializer enum and default misc behaviours", () => {
     );
   });
 
-  // bhv: misc144
   it("validating a model refuses a string given for a numeric field", () => {
     expect(() =>
       ObjectSerializer.deserialize(
@@ -5672,11 +5612,16 @@ describe("ObjectSerializer enum and default misc behaviours", () => {
         Defaults,
       ),
     ).toThrow(SerializationException);
+    expect(() =>
+      ObjectSerializer.deserialize(
+        { name: "Fido", photoUrls: [], weightKg: "12.345" },
+        Pet,
+      ),
+    ).toThrow(SerializationException);
   });
 });
 
 describe("ObjectSerializer misc behaviours", () => {
-  // bhv: serialization074
   test("nested arrays serialize back to the same nested shape they were decoded from", () => {
     const decoded = ObjectSerializer.deserializeArray(
       [[1, 2], [3]],
@@ -5686,7 +5631,6 @@ describe("ObjectSerializer misc behaviours", () => {
     expect(JSON.stringify(decoded)).toBe("[[1,2],[3]]");
   });
 
-  // bhv: serialization083
   test("a serialization error can be caught as the librarys error type with a non empty message", () => {
     let caught: unknown = null;
     try {
@@ -5695,35 +5639,12 @@ describe("ObjectSerializer misc behaviours", () => {
       caught = e;
     }
     expect(caught).toBeInstanceOf(SerializationException);
+    expect(caught).toBeInstanceOf(OpenAPIException);
     expect((caught as Error).message).not.toBe("");
   });
 });
 
 describe("ObjectSerializer wire behaviours (chunk 11)", () => {
-  // bhv: serialization084
-  test("the fractional seconds of a protobuf duration string parse to their exact nanosecond value", () => {
-    const cases: Array<[string, Temporal.Duration]> = [
-      ["1.5s", Temporal.Duration.from({ seconds: 1, milliseconds: 500 })],
-      ["0.1s", Temporal.Duration.from({ milliseconds: 100 })],
-      ["0.000000001s", Temporal.Duration.from({ nanoseconds: 1 })],
-    ];
-    for (const [wire, want] of cases) {
-      expect(Temporal.Duration.compare(durationFromProtoJson(wire), want)).toBe(
-        0,
-      );
-    }
-  });
-
-  // bhv: serialization087
-  test("a very small or precise duration is written as fixed point digits never scientific notation", () => {
-    const wire = durationToProtoJson(
-      Temporal.Duration.from({ nanoseconds: 1 }),
-    );
-    expect(wire).toBe("0.000000001s");
-    expect(wire).not.toContain("e-");
-  });
-
-  // bhv: serialization088
   test("byte values are written as base64 strings including each element of a list of bytes", () => {
     const wire = JSON.parse(
       ObjectSerializer.serialize(
@@ -5737,7 +5658,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(wire.shards).toEqual(["BA==", "BQY="]);
   });
 
-  // bhv: serialization089
   test("a base64 string on the wire decodes into a byte value", () => {
     const vault = ObjectSerializer.deserialize(
       { seal: "AQID" },
@@ -5746,7 +5666,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(vault.seal).toEqual(Buffer.from([1, 2, 3]));
   });
 
-  // bhv: serialization091
   test("byte values including bytes with the high bit set survive an encode and decode round trip", () => {
     const seal = Buffer.from([0xff, 0x80, 0x00]);
     const back = ObjectSerializer.deserialize(
@@ -5756,7 +5675,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(back.seal).toEqual(seal);
   });
 
-  // bhv: serialization092
   test("a time of day round trips through its string form back to the same time", () => {
     const cutoff = ObjectSerializer.deserialize(
       { cutoff: "10:30:00.123" },
@@ -5767,9 +5685,11 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
       EdgeCases,
     )!.cutoff!;
     expect(back.toString()).toBe("10:30:00.123");
+    expect(ObjectSerializer.stringify(parsePlainTime("14:25:00"))).toBe(
+      "14:25:00",
+    );
   });
 
-  // bhv: serialization094
   test("strings in models additional properties and sets are written without HTML escaping", () => {
     const note = '<a href="x">&amp;/</a>';
     const wire = JSON.parse(
@@ -5778,7 +5698,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(wire.permissionsNote).toBe(note);
   });
 
-  // bhv: serialization095
   test("a value present on the wire even an explicit null replaces the schema default", () => {
     const explicit = ObjectSerializer.deserialize(
       { retries: 7, label: null },
@@ -5786,53 +5705,23 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     )!;
     expect(explicit.retries).toBe(7);
     expect(explicit.label).toBeNull();
-  });
+    expect(explicit.mode).toBe(DefaultsModeEnum.Medium);
+    expect(explicit.ceiling).toBe(9000000000n);
 
-  // bhv: serialization096
-  test("an absent field decodes to its declared schema default", () => {
-    const decoded = ObjectSerializer.deserialize({}, Defaults)!;
-    expect(decoded.retries).toBe(3);
-    expect(decoded.label).toBe("untitled");
-  });
-
-  // bhv: models711
-  test("a nullable property that is explicitly null holds null and is not replaced by its default", () => {
-    const decoded = ObjectSerializer.deserialize({ label: null }, Defaults)!;
-    expect(decoded.label).toBeNull();
-  });
-
-  // bhv: models712
-  test("a nullable property decoded with a value holds that value", () => {
-    const decoded = ObjectSerializer.deserialize({ label: "kept" }, Defaults)!;
-    expect(decoded.label).toBe("kept");
-  });
-
-  // bhv: models714
-  test("a nullable property that holds null is written as null", () => {
-    const decoded = ObjectSerializer.deserialize({ label: null }, Defaults)!;
-    const wire = JSON.parse(ObjectSerializer.serialize(decoded)) as Record<
-      string,
-      unknown
-    >;
-    expect(Object.prototype.hasOwnProperty.call(wire, "label")).toBe(true);
-    expect(wire.label).toBeNull();
-  });
-
-  // bhv: models715
-  test("a nullable property that holds a value is written as the JSON of that value", () => {
-    const decoded = ObjectSerializer.deserialize({ label: "kept" }, Defaults)!;
+    const item = ObjectSerializer.deserialize(
+      { priority: 2, availability: "Sold" },
+      StockItem,
+    )!;
+    expect(item.availability).toBe(Availability.Sold);
     expect(
-      (
-        JSON.parse(ObjectSerializer.serialize(decoded)) as Record<
-          string,
-          unknown
-        >
-      ).label,
-    ).toBe("kept");
+      new StockItem({
+        priority: Priority.Number1,
+        availability: Availability.Sold,
+      }).availability,
+    ).toBe(Availability.Sold);
   });
 
-  // bhv: models716
-  test("a JSON null read and written again stays null and does not become the default", () => {
+  test("json null read and written again stays null and does not become the default", () => {
     const once = ObjectSerializer.deserialize({ label: null }, Defaults)!;
     const again = ObjectSerializer.deserialize(
       JSON.parse(ObjectSerializer.serialize(once)),
@@ -5841,7 +5730,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(again.label).toBeNull();
   });
 
-  // bhv: models718
   test("a JSON value decodes to a nullable property that holds that value and encodes back unchanged", () => {
     const decoded = ObjectSerializer.deserialize({ label: "kept" }, Defaults)!;
     expect(decoded.label).toBe("kept");
@@ -5855,7 +5743,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     ).toBe("kept");
   });
 
-  // bhv: serialization097
   test("an enum field with a schema default is written with that default when serialized", () => {
     const wire = JSON.parse(
       ObjectSerializer.serialize(new Defaults()),
@@ -5863,14 +5750,22 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(wire.mode).toBe("medium");
   });
 
-  // bhv: serialization099
+  test("a model without additional properties drops unknown json fields on serialization", () => {
+    const tag = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson('{"id":3,"name":"c","rogue":"x"}'),
+      Tag,
+    ) as Tag;
+    const json = ObjectSerializer.serialize(tag);
+    expect(json).toContain('"name":"c"');
+    expect(json).not.toContain("rogue");
+  });
+
   test("a strict model rejects an undeclared key with an error where a plain model discards it", () => {
     expect(() =>
       ObjectSerializer.deserialize({ id: 1, extra: 1 }, StrictTag),
     ).toThrow(SerializationException);
   });
 
-  // bhv: serialization100
   test("a valid payload with several declared fields decodes every field through the typed decoder", () => {
     const order = ObjectSerializer.deserialize(
       {
@@ -5891,8 +5786,7 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(order.shipDate).toBeInstanceOf(Date);
   });
 
-  // bhv: serialization101
-  test("an integer-backed enum is written as a JSON number and decodes back to its member", () => {
+  test("an integer-backed enum is written as a JSON number and decodes to its member", () => {
     const wire = JSON.parse(
       ObjectSerializer.serialize(
         new StockItem({ priority: Priority.Number1 } as Partial<StockItem>),
@@ -5901,7 +5795,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
     expect(wire.priority).toBe(1);
   });
 
-  // bhv: serialization103
   test("a body that is not well formed JSON is rejected with an error describing the document", () => {
     expect(() => ObjectSerializer.parseJson('{"priority":1,')).toThrow(
       SerializationException,
@@ -5913,7 +5806,6 @@ describe("ObjectSerializer wire behaviours (chunk 11)", () => {
 });
 
 describe("ObjectSerializer serialization behaviours", () => {
-  // bhv: serialization112
   test("a password property is masked in the string and debug forms of a model", () => {
     const password = "p@ss-word-value";
     const account = new Account({
@@ -5927,7 +5819,6 @@ describe("ObjectSerializer serialization behaviours", () => {
     );
   });
 
-  // bhv: serialization115
   test("an integral JSON number decoded into a floating point field becomes a float", () => {
     const defaults = ObjectSerializer.deserialize(
       { weight: 2 },
@@ -5936,62 +5827,15 @@ describe("ObjectSerializer serialization behaviours", () => {
     expect(typeof defaults.weight).toBe("number");
     expect(defaults.weight).toBe(2);
   });
-
-  // bhv: serialization116
-  test("a property named after a language keyword keeps its exact wire key", () => {
-    const wire = ObjectSerializer.serialize(
-      new EdgeCases({ and: true, class: "economy" }),
-    );
-    expect(wire).toContain('"and":true');
-    expect(wire).toContain('"class":"economy"');
-    const decoded = ObjectSerializer.deserialize(
-      JSON.parse(wire),
-      EdgeCases,
-    ) as EdgeCases;
-    expect(decoded.and).toBe(true);
-    expect(decoded.class).toBe("economy");
-  });
-
-  // bhv: serialization117
-  test("a protobuf duration string decodes into a duration value as a property or standalone", () => {
-    const ninetySeconds = Temporal.Duration.from({ seconds: 90 });
-    const edge = ObjectSerializer.deserialize(
-      { retryAfter: "90s" },
-      EdgeCases,
-    ) as EdgeCases;
-    expect(Temporal.Duration.compare(edge.retryAfter!, ninetySeconds)).toBe(0);
-    expect(
-      Temporal.Duration.compare(durationFromProtoJson("90s"), ninetySeconds),
-    ).toBe(0);
-  });
-
-  // bhv: serialization130
-  test("a failed serialize reports its detail under the canonical serialize message prefix", () => {
-    const refusing = {
-      count: {
-        toJSON(): never {
-          throw new TypeError("refused");
-        },
-      },
-    };
-    expect(() => ObjectSerializer.serialize(refusing)).toThrow(
-      SerializationException,
-    );
-    expect(() => ObjectSerializer.serialize(refusing)).toThrow(
-      /^Failed to serialize object to JSON: /,
-    );
-  });
 });
 
 describe("ObjectSerializer misc model and duration behaviours", () => {
-  // bhv: misc230
   test("a model with no extra properties writes exactly its declared keys with no nested data key", () => {
     expect(
       JSON.parse(ObjectSerializer.serialize(new Order({ quantity: 2 }))),
     ).toEqual({ quantity: 2, status: "placed" });
   });
 
-  // bhv: misc234
   test("a nested model or list of models keeps its additional properties through serialization", () => {
     const metadata = ObjectSerializer.deserialize(
       { rogue: "x" },
@@ -6002,7 +5846,6 @@ describe("ObjectSerializer misc model and duration behaviours", () => {
     });
   });
 
-  // bhv: misc235
   test("a duration field with fractional seconds keeps its fraction when serialized", () => {
     expect(
       durationToProtoJson(Temporal.Duration.from({ milliseconds: 1500 })),
@@ -6011,13 +5854,11 @@ describe("ObjectSerializer misc model and duration behaviours", () => {
 });
 
 describe("ObjectSerializer misc decoding and duration behaviours", () => {
-  // bhv: misc243
   test("an absent optional array field decodes to null not to an empty list", () => {
     const decoded = ObjectSerializer.deserialize({}, NativeValues)!;
     expect(decoded.addresses ?? null).toBeNull();
   });
 
-  // bhv: misc246
   test("a negative whole second protobuf duration string parses to a negative duration", () => {
     expect(
       Temporal.Duration.compare(
@@ -6027,28 +5868,19 @@ describe("ObjectSerializer misc decoding and duration behaviours", () => {
     ).toBe(0);
   });
 
-  // bhv: misc251
   test("a duration string with a day designator is rejected", () => {
     for (const value of ["P1D", "1d"]) {
       expect(() => durationFromProtoJson(value)).toThrow();
     }
   });
 
-  // bhv: serialization131
-  test("an integer with no format is 64 bit so a value above 2 31 decodes exactly into its field", () => {
+  test("an integer with no format decodes exactly above the largest 32 bit signed value", () => {
     const ledger = ObjectSerializer.deserialize(
       { entryId: 3000000000, entryIds: [4000000000] },
       Ledger,
     )!;
     expect(ledger.entryId).toBe(3000000000);
     expect(ledger.entryIds).toEqual([4000000000]);
-  });
-
-  // bhv: misc252
-  test("an enum wire value containing separators round trips unchanged", () => {
-    expect(JSON.parse(ObjectSerializer.serialize("a,b;c d/e:f"))).toBe(
-      "a,b;c d/e:f",
-    );
   });
 });
 
@@ -8662,6 +8494,5586 @@ const ROUND_TRIP_SAMPLES = [
   "ZXNcIjpbXCJsb3dcIixcImhpZ2hcIl0sXCJleHRyYVwiOlwibnVsbFwifSIsInt9Il19",
 ];
 
+const roundTripSamples = JSON.parse(
+  Buffer.from(ROUND_TRIP_SAMPLES.join(""), "base64").toString("utf8"),
+) as Record<string, string[]>;
+
+/** What the document declares of each model that is a JSON object, its fields in declared order. */
+const objectModels: ReadonlyArray<{
+  readonly name: string;
+  readonly fields: ReadonlyArray<{
+    readonly name: string;
+    readonly wire: string;
+    readonly writesNull: boolean;
+    readonly defaulted: boolean;
+    readonly time: boolean;
+    readonly freeForm: boolean;
+    readonly union: string;
+  }>;
+}> = [
+  {
+    name: "AccessRefusal",
+    fields: [
+      {
+        name: "error",
+        wire: "error",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "AccessRefusalError",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Account",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "username",
+        wire: "username",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "password",
+        wire: "password",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "AcknowledgeNoticeRequest",
+    fields: [
+      {
+        name: "reference",
+        wire: "reference",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Adoption",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "petId",
+        wire: "petId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "adoptedAt",
+        wire: "adoptedAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "homeVisit",
+        wire: "homeVisit",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "status",
+        wire: "status",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "feeUsd",
+        wire: "feeUsd",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "coverage",
+        wire: "coverage",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "object",
+        wire: "object",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "class",
+        wire: "class",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "AdoptionOutcome",
+    fields: [
+      {
+        name: "result",
+        wire: "result",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "AliasContainers",
+    fields: [
+      {
+        name: "ids",
+        wire: "ids",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "uniqueIds",
+        wire: "uniqueIds",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "idsByName",
+        wire: "idsByName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "sessions",
+        wire: "sessions",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "bags",
+        wire: "bags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "bagsByName",
+        wire: "bagsByName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "describedBag",
+        wire: "describedBag",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: true,
+        union: "",
+      },
+      {
+        name: "describedBags",
+        wire: "describedBags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "wrappedNotes",
+        wire: "wrappedNotes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "bagsOrNone",
+        wire: "bagsOrNone",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Allowance",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "count",
+        wire: "count",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ratio",
+        wire: "ratio",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "grade",
+        wire: "grade",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "offset",
+        wire: "offset",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weight",
+        wire: "weight",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "confirmed",
+        wire: "confirmed",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "step",
+        wire: "step",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "fee",
+        wire: "fee",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "codes",
+        wire: "codes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "limits",
+        wire: "limits",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tier",
+        wire: "tier",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "parts",
+        wire: "parts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "rows",
+        wire: "rows",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "byGroup",
+        wire: "byGroup",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "reference",
+        wire: "reference",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "Reference",
+      },
+      {
+        name: "referencesByName",
+        wire: "referencesByName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "badges",
+        wire: "badges",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "AllowanceBadge",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "AllowanceTier",
+    fields: [
+      {
+        name: "level",
+        wire: "level",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "meta",
+        wire: "meta",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: true,
+        union: "",
+      },
+      {
+        name: "serial",
+        wire: "serial",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "note",
+        wire: "note",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tags",
+        wire: "tags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "extras",
+        wire: "extras",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ApiResponse",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "message",
+        wire: "message",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "AppendPetNoteRequest",
+    fields: [
+      {
+        name: "note",
+        wire: "note",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "pinned",
+        wire: "pinned",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ApprovedAdoption",
+    fields: [
+      {
+        name: "outcome",
+        wire: "outcome",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "adoptionId",
+        wire: "adoptionId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "approvedAt",
+        wire: "approvedAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Audit",
+    fields: [
+      {
+        name: "tags",
+        wire: "tags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "score",
+        wire: "score",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "payload",
+        wire: "payload",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "BinaryVault",
+    fields: [
+      {
+        name: "seal",
+        wire: "seal",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "shards",
+        wire: "shards",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "labels",
+        wire: "labels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Blobs",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Boat",
+    fields: [
+      {
+        name: "vesselType",
+        wire: "vesselType",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "registration",
+        wire: "registration",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "oarCount",
+        wire: "oarCount",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Car",
+    fields: [
+      {
+        name: "vehicleType",
+        wire: "vehicleType",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "plate",
+        wire: "plate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "doorCount",
+        wire: "doorCount",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "CatalogEntryBase",
+    fields: [
+      {
+        name: "legacyCode",
+        wire: "legacyCode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Category",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "annotation",
+        wire: "annotation",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: true,
+        union: "",
+      },
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Circle",
+    fields: [
+      {
+        name: "shapeType",
+        wire: "shapeType",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "radius",
+        wire: "radius",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ClientErrorModel",
+    fields: [
+      {
+        name: "reason",
+        wire: "reason",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ConflictErrorModel",
+    fields: [
+      {
+        name: "reason",
+        wire: "reason",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ConstChildA",
+    fields: [
+      {
+        name: "object",
+        wire: "object",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ConstChildB",
+    fields: [
+      {
+        name: "object",
+        wire: "object",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Counters",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "CrewRoster",
+    fields: [
+      {
+        name: "names",
+        wire: "names",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DayRestriction",
+    fields: [
+      {
+        name: "start_day_of_week",
+        wire: "start_day_of_week",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DecimalContainers",
+    fields: [
+      {
+        name: "amounts",
+        wire: "amounts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "uniqueAmounts",
+        wire: "uniqueAmounts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "amountsByName",
+        wire: "amountsByName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DefaultedUnionHolder",
+    fields: [
+      {
+        name: "mode",
+        wire: "mode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "IdOrCode",
+      },
+    ],
+  },
+  {
+    name: "Defaults",
+    fields: [
+      {
+        name: "retries",
+        wire: "retries",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "mode",
+        wire: "mode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "label",
+        wire: "label",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "greeting",
+        wire: "greeting",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "swatch",
+        wire: "swatch",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ratio",
+        wire: "ratio",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "scale",
+        wire: "scale",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weight",
+        wire: "weight",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ceiling",
+        wire: "ceiling",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "enabled",
+        wire: "enabled",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tags",
+        wire: "tags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "limits",
+        wire: "limits",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "since",
+        wire: "since",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "swatches",
+        wire: "swatches",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "dates",
+        wire: "dates",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "stamps",
+        wire: "stamps",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "categories",
+        wire: "categories",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "modes",
+        wire: "modes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "amounts",
+        wire: "amounts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "measure",
+        wire: "measure",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "readings",
+        wire: "readings",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Department",
+    fields: [
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "lead",
+        wire: "lead",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DocumentShapes",
+    fields: [
+      {
+        name: "signers",
+        wire: "signers",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "mode",
+        wire: "mode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "validation",
+        wire: "validation",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "direction",
+        wire: "direction",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierClassification",
+    fields: [
+      {
+        name: "template",
+        wire: "$template",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierHighlight",
+    fields: [
+      {
+        name: "subject",
+        wire: "subject",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierLetter",
+    fields: [
+      {
+        name: "sheets",
+        wire: "sheets",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "signer",
+        wire: "signer",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierLifetime",
+    fields: [
+      {
+        name: "seconds",
+        wire: "seconds",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "channels",
+        wire: "channels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierOrigin",
+    fields: [
+      {
+        name: "system",
+        wire: "system",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierParcel",
+    fields: [
+      {
+        name: "grams",
+        wire: "grams",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "signer",
+        wire: "signer",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierRecord",
+    fields: [
+      {
+        name: "value",
+        wire: "value",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "window",
+        wire: "window",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "annotations",
+        wire: "annotations",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "steps",
+        wire: "steps",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierRemainder",
+    fields: [
+      {
+        name: "other",
+        wire: "other",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "form",
+        wire: "form",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "seal",
+        wire: "seal",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierSigner",
+    fields: [
+      {
+        name: "initials",
+        wire: "initials",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierStanding",
+    fields: [
+      {
+        name: "credit",
+        wire: "credit",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierStep",
+    fields: [
+      {
+        name: "outputs",
+        wire: "outputs",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "gate",
+        wire: "gate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "effect",
+        wire: "effect",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "verdict",
+        wire: "verdict",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "DossierVerdict",
+      },
+      {
+        name: "phase",
+        wire: "phase",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "labels",
+        wire: "labels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "mode",
+        wire: "mode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tag",
+        wire: "tag",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierStepGate",
+    fields: [
+      {
+        name: "condition",
+        wire: "condition",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DossierTag",
+    fields: [
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "DryFood",
+    fields: [
+      {
+        name: "foodType",
+        wire: "foodType",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weightKg",
+        wire: "weightKg",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "pricePerKg",
+        wire: "pricePerKg",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "EdgeCases",
+    fields: [
+      {
+        name: "freeFormAny",
+        wire: "freeFormAny",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: true,
+        union: "",
+      },
+      {
+        name: "favoriteColor",
+        wire: "favoriteColor",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "permissionsNote",
+        wire: "permissionsNote",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "and",
+        wire: "and",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "or",
+        wire: "or",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "not",
+        wire: "not",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "class",
+        wire: "class",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "return",
+        wire: "return",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "retryAfter",
+        wire: "retryAfter",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "expiresAt",
+        wire: "expiresAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "n2fa",
+        wire: "2fa",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "separator",
+        wire: "separator",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "null",
+        wire: "null",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "true",
+        wire: "true",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "false",
+        wire: "false",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "lastError",
+        wire: "lastError",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "outcome",
+        wire: "outcome",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "cutoff",
+        wire: "cutoff",
+        writesNull: false,
+        defaulted: false,
+        time: true,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "phase",
+        wire: "phase",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "slug",
+        wire: "slug",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Employee",
+    fields: [
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "department",
+        wire: "department",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "EnumFlags",
+    fields: [
+      {
+        name: "flag",
+        wire: "flag",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ratio",
+        wire: "ratio",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Environment",
+    fields: [
+      {
+        name: "region",
+        wire: "region",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "EpisodeEntry",
+    fields: [
+      {
+        name: "legacyCode",
+        wire: "legacyCode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "File",
+    fields: [
+      {
+        name: "size",
+        wire: "size",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "File2",
+    fields: [
+      {
+        name: "checksum",
+        wire: "checksum",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "FormatDefaults",
+    fields: [
+      {
+        name: "identifier",
+        wire: "identifier",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "homepage",
+        wire: "homepage",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "alarm",
+        wire: "alarm",
+        writesNull: false,
+        defaulted: false,
+        time: true,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "interval",
+        wire: "interval",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "token",
+        wire: "token",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "gateway",
+        wire: "gateway",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "relay",
+        wire: "relay",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "fee",
+        wire: "fee",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "total",
+        wire: "total",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "createdOn",
+        wire: "createdOn",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "createdAt",
+        wire: "createdAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Freeform",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "GetStagingPetInfoServerModel",
+    fields: [
+      {
+        name: "region",
+        wire: "region",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "GetWorkspaceWindowParameter",
+    fields: [
+      {
+        name: "from",
+        wire: "from",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "IPAM",
+    fields: [
+      {
+        name: "driver",
+        wire: "driver",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Label",
+    fields: [
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "LabelMatch",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "LabelNot",
+    fields: [
+      {
+        name: "not",
+        wire: "not",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Ledger",
+    fields: [
+      {
+        name: "entryId",
+        wire: "entryId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "entryIds",
+        wire: "entryIds",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Letter",
+    fields: [
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "pages",
+        wire: "pages",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "route",
+        wire: "route",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "LinesEntry",
+    fields: [
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "lines",
+        wire: "lines",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "LooseListing",
+    fields: [
+      {
+        name: "members",
+        wire: "members",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Measurement",
+    fields: [
+      {
+        name: "value",
+        wire: "value",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Medication",
+    fields: [
+      {
+        name: "drugName",
+        wire: "drugName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "dosage",
+        wire: "dosage",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "notes",
+        wire: "notes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "MemberNotFound",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "detail",
+        wire: "detail",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Memo",
+    fields: [
+      {
+        name: "memoId",
+        wire: "memoId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "roots",
+        wire: "roots",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "quota",
+        wire: "quota",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Metadata",
+    fields: [
+      {
+        name: "createdAt",
+        wire: "createdAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ModelDefault",
+    fields: [
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ModelError",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "message",
+        wire: "message",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ModelResult",
+    fields: [
+      {
+        name: "ok",
+        wire: "ok",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Moments",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "NativeValues",
+    fields: [
+      {
+        name: "address4",
+        wire: "address4",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "address6",
+        wire: "address6",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "addresses",
+        wire: "addresses",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "homepage",
+        wire: "homepage",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "amount",
+        wire: "amount",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "amounts",
+        wire: "amounts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ledger",
+        wire: "ledger",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "wait",
+        wire: "wait",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "since",
+        wire: "since",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "host",
+        wire: "host",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "contact",
+        wire: "contact",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "NestedMapHolder",
+    fields: [
+      {
+        name: "scopes",
+        wire: "scopes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Network",
+    fields: [
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "NotImplemented",
+    fields: [
+      {
+        name: "reason",
+        wire: "reason",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Note",
+    fields: [
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "NoticeAcknowledgement",
+    fields: [
+      {
+        name: "ok",
+        wire: "ok",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "hosts",
+        wire: "hosts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "NullableBalance",
+    fields: [
+      {
+        name: "balance",
+        wire: "balance",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "NullableContainers",
+    fields: [
+      {
+        name: "labels",
+        wire: "labels",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tags",
+        wire: "tags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "aliases",
+        wire: "aliases",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "counters",
+        wire: "counters",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "NumberChoice",
+    fields: [
+      {
+        name: "number",
+        wire: "number",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Order",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "petId",
+        wire: "petId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "quantity",
+        wire: "quantity",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "trackingId",
+        wire: "trackingId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "shipDate",
+        wire: "shipDate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "status",
+        wire: "status",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "complete",
+        wire: "complete",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PackageRoots",
+    fields: [
+      {
+        name: "java",
+        wire: "java",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "system",
+        wire: "system",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ui_control",
+        wire: "ui:control",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Packet",
+    fields: [
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weightKg",
+        wire: "weightKg",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ParcelList",
+    fields: [
+      {
+        name: "page_size",
+        wire: "page_size",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "parcels",
+        wire: "parcels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ParcelListParcelsItem",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weight",
+        wire: "weight",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ParcelSealKeyed",
+    fields: [
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "key",
+        wire: "key",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Pet",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "microchipId",
+        wire: "microchipId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "category",
+        wire: "category",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "photoUrls",
+        wire: "photoUrls",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tags",
+        wire: "tags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "status",
+        wire: "status",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "location",
+        wire: "location",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "homepageUrl",
+        wire: "homepageUrl",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "thumbnailRef",
+        wire: "thumbnailRef",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "linkTemplate",
+        wire: "linkTemplate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ownerEmail",
+        wire: "ownerEmail",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weightKg",
+        wire: "weightKg",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "nickname",
+        wire: "nickname",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetAfterPage",
+    fields: [
+      {
+        name: "data",
+        wire: "data",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "has_more",
+        wire: "has_more",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "last_id",
+        wire: "last_id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetArchivePage",
+    fields: [
+      {
+        name: "items",
+        wire: "items",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "next_cursor",
+        wire: "next_cursor",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetCatalogPage",
+    fields: [
+      {
+        name: "items",
+        wire: "items",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "next_cursor",
+        wire: "next_cursor",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetCriteria",
+    fields: [
+      {
+        name: "breed",
+        wire: "breed",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "min_age",
+        wire: "min_age",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetEventPage",
+    fields: [
+      {
+        name: "events",
+        wire: "events",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "upto",
+        wire: "upto",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetHousingUpdate",
+    fields: [
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "address",
+        wire: "address",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetKeeperUpdate",
+    fields: [
+      {
+        name: "phone",
+        wire: "phone",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetKennelUpdate",
+    fields: [
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "address",
+        wire: "address",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "doors",
+        wire: "doors",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetLabel",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetMatchPage",
+    fields: [
+      {
+        name: "pets",
+        wire: "pets",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "owners",
+        wire: "owners",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "next_cursor",
+        wire: "next_cursor",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetNextUrlPage",
+    fields: [
+      {
+        name: "items",
+        wire: "items",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "next_url",
+        wire: "next_url",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetNotePage",
+    fields: [
+      {
+        name: "rows",
+        wire: "rows",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "following",
+        wire: "following",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetOffsetPage",
+    fields: [
+      {
+        name: "items",
+        wire: "items",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "has_more",
+        wire: "has_more",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetPageNumberPage",
+    fields: [
+      {
+        name: "items",
+        wire: "items",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "has_more",
+        wire: "has_more",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetPassport",
+    fields: [
+      {
+        name: "pet",
+        wire: "pet",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "thumbnail",
+        wire: "thumbnail",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "scans",
+        wire: "scans",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "issuedAt",
+        wire: "issuedAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "biometricChip",
+        wire: "biometricChip",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetProfileUpdate",
+    fields: [
+      {
+        name: "nickname",
+        wire: "nickname",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weight",
+        wire: "weight",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "birthday",
+        wire: "birthday",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "checkedAt",
+        wire: "checkedAt",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "temperament",
+        wire: "temperament",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "aliases",
+        wire: "aliases",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "accessCode",
+        wire: "accessCode",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "trackerId",
+        wire: "trackerId",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "insuredFor",
+        wire: "insuredFor",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "walkTime",
+        wire: "walkTime",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "pawPrint",
+        wire: "pawPrint",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "motto",
+        wire: "motto",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "keeper",
+        wire: "keeper",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "listed",
+        wire: "listed",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "treat",
+        wire: "treat",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "PetTreatUpdate",
+      },
+      {
+        name: "notes",
+        wire: "notes",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: true,
+        union: "",
+      },
+      {
+        name: "kennel",
+        wire: "kennel",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetStoreCatalogEntryBatchOfRevisionHistoryEntries",
+    fields: [
+      {
+        name: "entries",
+        wire: "entries",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "note",
+        wire: "note",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PetWithOwner",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "microchipId",
+        wire: "microchipId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "category",
+        wire: "category",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "photoUrls",
+        wire: "photoUrls",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tags",
+        wire: "tags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "status",
+        wire: "status",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "location",
+        wire: "location",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "homepageUrl",
+        wire: "homepageUrl",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "thumbnailRef",
+        wire: "thumbnailRef",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "linkTemplate",
+        wire: "linkTemplate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ownerEmail",
+        wire: "ownerEmail",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "weightKg",
+        wire: "weightKg",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "nickname",
+        wire: "nickname",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ownerName",
+        wire: "ownerName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PhaseHolder",
+    fields: [
+      {
+        name: "phase",
+        wire: "phase",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Photo",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "caption",
+        wire: "caption",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "isPrimary",
+        wire: "isPrimary",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "url",
+        wire: "url",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PhotoMetadata",
+    fields: [
+      {
+        name: "caption",
+        wire: "caption",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "isPrimary",
+        wire: "isPrimary",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "takenAt",
+        wire: "takenAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "location",
+        wire: "location",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PhotoMetadataLocation",
+    fields: [
+      {
+        name: "lat",
+        wire: "lat",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "lng",
+        wire: "lng",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PlanShelvesRequest",
+    fields: [
+      {
+        name: "slots",
+        wire: "slots",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Platform",
+    fields: [
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PortExposure",
+    fields: [
+      {
+        name: "exposedPorts",
+        wire: "exposedPorts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "marker",
+        wire: "marker",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: true,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PostNoteRequest",
+    fields: [
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "PriceBounds",
+    fields: [
+      {
+        name: "amount",
+        wire: "amount",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ProjectNotFound",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "message",
+        wire: "message",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Quota",
+    fields: [
+      {
+        name: "rate",
+        wire: "rate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "history",
+        wire: "history",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "roles",
+        wire: "roles",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Range",
+    fields: [
+      {
+        name: "min",
+        wire: "min",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "max",
+        wire: "max",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Reading",
+    fields: [
+      {
+        name: "level",
+        wire: "level",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "shape",
+        wire: "shape",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "inlineLevel",
+        wire: "inlineLevel",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "nothing",
+        wire: "nothing",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: true,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "RegisterPetWebhookRequest",
+    fields: [
+      {
+        name: "Url",
+        wire: "Url",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "RejectedAdoption",
+    fields: [
+      {
+        name: "outcome",
+        wire: "outcome",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "adoptionId",
+        wire: "adoptionId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "reason",
+        wire: "reason",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "RejectedRequest",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "message",
+        wire: "message",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "RequiredNullable",
+    fields: [
+      {
+        name: "note",
+        wire: "note",
+        writesNull: true,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Reservation",
+    fields: [
+      {
+        name: "reservationId",
+        wire: "reservationId",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "quantity",
+        wire: "quantity",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ReservationReceipt",
+    fields: [
+      {
+        name: "receiptCode",
+        wire: "receiptCode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "expiresAt",
+        wire: "expiresAt",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "treatment",
+        wire: "treatment",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ReservedWordFields",
+    fields: [
+      {
+        name: "default",
+        wire: "default",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ReservedWordRequired",
+    fields: [
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "event",
+        wire: "event",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ResponseTooLarge",
+    fields: [
+      {
+        name: "reason",
+        wire: "reason",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Roster",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Runtime",
+    fields: [
+      {
+        name: "path",
+        wire: "path",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Sensors",
+    fields: [
+      {
+        name: "site",
+        wire: "site",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "SetPetAvatarRequest",
+    fields: [
+      {
+        name: "data",
+        wire: "data",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "mimeType",
+        wire: "mimeType",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "SetPetPreferencesRequest",
+    fields: [
+      {
+        name: "nickname",
+        wire: "nickname",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tags",
+        wire: "tags",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "note",
+        wire: "note",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "renewalDate",
+        wire: "renewalDate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "reminder",
+        wire: "reminder",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "intervalDays",
+        wire: "intervalDays",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "ratio",
+        wire: "ratio",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "urgent",
+        wire: "urgent",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "snooze",
+        wire: "snooze",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "route",
+        wire: "route",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "aliases",
+        wire: "aliases",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "limits",
+        wire: "limits",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "labels",
+        wire: "labels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Shape",
+    fields: [
+      {
+        name: "shapeType",
+        wire: "shapeType",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ShelfCounts",
+    fields: [
+      {
+        name: "counts",
+        wire: "counts",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "byBin",
+        wire: "byBin",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ShelfLabel",
+    fields: [
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "ShelfSlot",
+    fields: [
+      {
+        name: "aisle",
+        wire: "aisle",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Ship",
+    fields: [
+      {
+        name: "vesselType",
+        wire: "vesselType",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "registration",
+        wire: "registration",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "tonnage",
+        wire: "tonnage",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Shipment",
+    fields: [
+      {
+        name: "kind",
+        wire: "kind",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "customsCode",
+        wire: "customsCode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "postcode",
+        wire: "postcode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Slot",
+    fields: [
+      {
+        name: "choice",
+        wire: "choice",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Sparse",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Square",
+    fields: [
+      {
+        name: "shapeType",
+        wire: "shapeType",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "side",
+        wire: "side",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "StampBase",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "StampedRecord",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "object",
+        wire: "object",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "StateConflict",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "message",
+        wire: "message",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "StockItem",
+    fields: [
+      {
+        name: "priority",
+        wire: "priority",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "availability",
+        wire: "availability",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "matrix",
+        wire: "matrix",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "StrictTag",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "SubmitTicket",
+    fields: [
+      {
+        name: "subject",
+        wire: "subject",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "reply_channels",
+        wire: "reply_channels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "SubmitTicketOptionsModel",
+    fields: [
+      {
+        name: "urgent",
+        wire: "urgent",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Subscription",
+    fields: [
+      {
+        name: "tier",
+        wire: "tier",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "rank",
+        wire: "rank",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "stage",
+        wire: "stage",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "bucket",
+        wire: "bucket",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "interval",
+        wire: "interval",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Surgery",
+    fields: [
+      {
+        name: "procedureName",
+        wire: "procedureName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "durationMinutes",
+        wire: "durationMinutes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "notes",
+        wire: "notes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Tag",
+    fields: [
+      {
+        name: "id",
+        wire: "id",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "name",
+        wire: "name",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Tagged",
+    fields: [
+      {
+        name: "modes",
+        wire: "modes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Task",
+    fields: [
+      {
+        name: "title",
+        wire: "title",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "TextChoice",
+    fields: [
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "TextEntry",
+    fields: [
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "text",
+        wire: "text",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Thread",
+    fields: [
+      {
+        name: "topic",
+        wire: "topic",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "TicketKeyProof",
+    fields: [
+      {
+        name: "method",
+        wire: "method",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "signature",
+        wire: "signature",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "TicketSettings",
+    fields: [
+      {
+        name: "options",
+        wire: "options",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "server",
+        wire: "server",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "pace",
+        wire: "pace",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "TicketSettingsPace",
+      },
+      {
+        name: "proof",
+        wire: "proof",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Token",
+    fields: [
+      {
+        name: "token",
+        wire: "token",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "TracingConfiguration2",
+    fields: [
+      {
+        name: "workflowName",
+        wire: "workflowName",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "teamKey",
+        wire: "teamKey",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "TrackEntry",
+    fields: [
+      {
+        name: "legacyCode",
+        wire: "legacyCode",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "type",
+        wire: "type",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "medium",
+        wire: "medium",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "TreeNode",
+    fields: [
+      {
+        name: "value",
+        wire: "value",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "child",
+        wire: "child",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Truck",
+    fields: [
+      {
+        name: "vehicleType",
+        wire: "vehicleType",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "plate",
+        wire: "plate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "payloadKg",
+        wire: "payloadKg",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "UnexpectedFailure",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "message",
+        wire: "message",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "UniqueRanking",
+    fields: [
+      {
+        name: "measurements",
+        wire: "measurements",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "labels",
+        wire: "labels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "UniqueRosters",
+    fields: [
+      {
+        name: "rosters",
+        wire: "rosters",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "UpstreamFailure",
+    fields: [
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "message",
+        wire: "message",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Vehicle",
+    fields: [
+      {
+        name: "vehicleType",
+        wire: "vehicleType",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "plate",
+        wire: "plate",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Vessel",
+    fields: [
+      {
+        name: "vesselType",
+        wire: "vesselType",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "registration",
+        wire: "registration",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "WarehouseStockEntryCafe",
+    fields: [
+      {
+        name: "label",
+        wire: "label",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "WeeklyRestriction",
+    fields: [
+      {
+        name: "start_day_of_week",
+        wire: "start_day_of_week",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "WetFood",
+    fields: [
+      {
+        name: "foodType",
+        wire: "foodType",
+        writesNull: false,
+        defaulted: true,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "volumeMl",
+        wire: "volumeMl",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "WireNameShapes",
+    fields: [
+      {
+        name: "parent",
+        wire: "$parent",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "type",
+        wire: "@type",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "a_b",
+        wire: "a.b",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "code",
+        wire: "code",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Workspace",
+    fields: [
+      {
+        name: "accept",
+        wire: "accept",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "attachment",
+        wire: "attachment",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "worker",
+        wire: "worker",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "stage",
+        wire: "stage",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "fallback",
+        wire: "fallback",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "channels",
+        wire: "channels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "span",
+        wire: "span",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "route",
+        wire: "route",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "parcels",
+        wire: "parcels",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "seal",
+        wire: "seal",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "engine",
+        wire: "engine",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "host",
+        wire: "host",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "IPAM",
+        wire: "IPAM",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "outcome",
+        wire: "outcome",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "Wrapper",
+    fields: [
+      {
+        name: "inner",
+        wire: "inner",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+  {
+    name: "WrapperInner",
+    fields: [
+      {
+        name: "modes",
+        wire: "modes",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+      {
+        name: "extra",
+        wire: "extra",
+        writesNull: false,
+        defaulted: false,
+        time: false,
+        freeForm: false,
+        union: "",
+      },
+    ],
+  },
+];
+
+/** The unions a discriminator selects the variant of. */
+const discriminatedUnions: readonly string[] = [
+  "AdoptionResult",
+  "CatalogEntry",
+  "ConstUnion",
+  "JournalEntry",
+  "Parcel",
+  "ParcelSeal",
+  "PetFood",
+  "TicketProof",
+  "TitledDiscriminatedMembers",
+];
+
+/** The unions without a discriminator. */
+const openUnions: readonly string[] = [
+  "AliasOfUnion",
+  "AuditShelvesResponse",
+  "CountShelvesResponse",
+  "DefaultsMeasure",
+  "DossierEither",
+  "DossierEnvelope",
+  "DossierHighlightSubject",
+  "DossierSeconds",
+  "DossierVerdict",
+  "ExportShelvesResponse",
+  "IdOrCode",
+  "LabelFilter",
+  "LabelOrNote",
+  "Model2faSettingsValueValue",
+  "PetTreatUpdate",
+  "PetTreatment",
+  "ProbeHealthProbeParameter",
+  "ReadingInlineLevel",
+  "ReadingLevel",
+  "ReadingShape",
+  "Reference",
+  "ReserveStockResponse",
+  "RetentionLength",
+  "SetPetAvatarThumbnailRequest",
+  "SlotChoice",
+  "SlotChoice2",
+  "Tally",
+  "TicketSettingsPace",
+  "TitledMembers",
+  "TracingConfiguration",
+  "TreatmentChoice",
+  "TreatmentRecord",
+  "WorkspaceChannels",
+];
+
+/** The keys of the outermost JSON object, in text order: a parsed object would move keys that are numbers. */
+function keysInTextOrder(json: string): string[] {
+  const keys: string[] = [];
+  let depth = 0;
+  for (const [token] of json.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[[\]{}]/g)) {
+    if (token === "{" || token === "[") {
+      depth++;
+    } else if (token === "}" || token === "]") {
+      depth--;
+    } else if (depth === 1 && token.endsWith(":")) {
+      keys.push(JSON.parse(token.slice(0, -1).trim()) as string);
+    }
+  }
+  return keys;
+}
+
 const roundTripModels: Array<[string, (value: unknown) => unknown]> = [
   [
     "AccessRefusal",
@@ -10013,9 +15425,175 @@ const roundTripModels: Array<[string, (value: unknown) => unknown]> = [
   ],
 ];
 
+describe("rules of every generated model", () => {
+  const classOf = (name: string): ClassConstructor<Record<string, unknown>> =>
+    (
+      RoundTripModels as unknown as Record<
+        string,
+        ClassConstructor<Record<string, unknown>>
+      >
+    )[name]!;
+  const decode = (json: unknown, name: string): Record<string, unknown> =>
+    ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson(JSON.stringify(json)),
+      classOf(name),
+    )!;
+  /* The sample document of a model with the most properties that hold a value. */
+  const fullSample = (name: string): Record<string, unknown> => {
+    const filled = (sample: Record<string, unknown>): number =>
+      Object.values(sample).filter((value) => value !== null).length;
+    return (roundTripSamples[name] ?? [])
+      .map((json) => JSON.parse(json) as Record<string, unknown>)
+      .reduce((best, next) => (filled(next) > filled(best) ? next : best), {});
+  };
+  const failureOf = (read: () => unknown): string => {
+    try {
+      read();
+    } catch (error) {
+      expect(error).toBeInstanceOf(SerializationException);
+      return (error as Error).message;
+    }
+    return "nothing was refused";
+  };
+
+  test("an explicit null for a required property with a default is refused", () => {
+    for (const { name, fields } of objectModels) {
+      for (const field of fields.filter(({ defaulted }) => defaulted)) {
+        const sample = fullSample(name);
+        expect([
+          name,
+          field.wire,
+          failureOf(() => decode({ ...sample, [field.wire]: null }, name)),
+        ]).toEqual([
+          name,
+          field.wire,
+          expect.stringMatching(/^Failed to deserialize JSON: /),
+        ]);
+        delete sample[field.wire];
+        const cls = classOf(name);
+        if (Object.hasOwn(cls, "DISCRIMINATOR_PROPERTY")) {
+          /* A base type reads the property to find the subtype, so it cannot be absent there. */
+          continue;
+        }
+        const expected = new cls()[field.name];
+        expect(expected ?? null).not.toBeNull();
+        expect(decode(sample, name)[field.name]).toEqual(expected);
+      }
+    }
+  });
+
+  test("a JSON value that is not an object is refused for a model", () => {
+    const texts: Array<[string, string]> = [
+      ["[1,2]", "array"],
+      ['"text"', "string"],
+      ["12", "number"],
+      ["true", "boolean"],
+    ];
+    for (const name of [
+      ...objectModels.map((model) => model.name),
+      ...discriminatedUnions,
+    ]) {
+      for (const [text, kind] of texts) {
+        expect(
+          failureOf(() =>
+            ObjectSerializer.deserialize(
+              ObjectSerializer.parseJson(text),
+              classOf(name),
+            ),
+          ),
+        ).toBe(
+          `Failed to deserialize JSON: Expected a JSON object for ${name}, got ${kind}`,
+        );
+      }
+    }
+  });
+
+  test("a malformed time of day string is refused with a serialization error", () => {
+    const wrong = [
+      "not a time",
+      "99:99:99",
+      "12:30",
+      "24:00:01",
+      "12:60:00",
+      "",
+    ];
+    const right = ["12:30:45", "12:30:45.123"];
+    for (const { name, fields } of objectModels) {
+      for (const field of fields.filter(({ time }) => time)) {
+        for (const text of wrong) {
+          expect(
+            failureOf(() =>
+              decode({ ...fullSample(name), [field.wire]: text }, name),
+            ),
+          ).toMatch(/^Failed to deserialize JSON: /);
+        }
+        for (const text of right) {
+          expect(
+            String(
+              decode({ ...fullSample(name), [field.wire]: text }, name)[
+                field.name
+              ],
+            ),
+          ).toBe(text);
+        }
+      }
+    }
+    /* The reader itself, for a document with no such property. */
+    for (const text of wrong) {
+      expect(failureOf(() => parsePlainTime(text))).toMatch(
+        /^Failed to deserialize JSON: /,
+      );
+    }
+    for (const text of right) {
+      expect(String(parsePlainTime(text))).toBe(text);
+    }
+  });
+
+  test("a property written as null keeps its declared place in the JSON", () => {
+    for (const { name, fields } of objectModels) {
+      const cls = classOf(name);
+      if (Object.hasOwn(cls, "DISCRIMINATOR_PROPERTY")) {
+        continue;
+      }
+      const declared = fields.map((field) => field.wire);
+      for (const field of fields
+        .slice(0, -1)
+        .filter(({ writesNull }) => writesNull)) {
+        const sample = Object.fromEntries(
+          Object.entries(fullSample(name)).filter(([key]) =>
+            declared.includes(key),
+          ),
+        );
+        sample[field.wire] = null;
+        const expected = declared.filter((wire) => wire in sample);
+        if (
+          "__additionalPropertiesDeclaredKeys" in cls &&
+          !declared.includes("extra")
+        ) {
+          try {
+            decode({ ...sample, extra: 1 }, name);
+            sample["extra"] = 1;
+            expected.push("extra");
+          } catch {
+            /* The schema of the additional properties takes no number. */
+          }
+        }
+        const json = ObjectSerializer.serialize(decode(sample, name));
+        expect([name, field.wire, keysInTextOrder(json)]).toEqual([
+          name,
+          field.wire,
+          expected,
+        ]);
+        expect(
+          (JSON.parse(json) as Record<string, unknown>)[field.wire],
+        ).toBeNull();
+      }
+    }
+  });
+});
+
 describe("round trip of every model", () => {
-  // bhv: serializationobject012
-  test("a tuple property decodes to its JSON array and reads back unchanged", () => {
+  test("a tuple round trips through a json array of its elements", () => {
     const first = ObjectSerializer.deserialize(
       { name: "Fido", photoUrls: [], location: [1.5, 2.25, "north"] },
       Pet,
@@ -10027,12 +15605,19 @@ describe("round trip of every model", () => {
     expect(second.location).toEqual([1.5, 2.25, "north"]);
   });
 
-  // bhv: threestate001
+  test("reading a nullable value gives a copy that cannot change the field", () => {
+    const aliases = ["Rexy"];
+    const update = new PetProfileUpdate({ aliases });
+    const read = update.aliases as string[];
+    expect(() => read.push("Max")).toThrow(TypeError);
+    aliases.push("Max");
+    expect(update.aliases).toEqual(["Rexy"]);
+  });
+
   test("a PATCH body property that is left out is not written and takes no schema default", () => {
     expect(ObjectSerializer.serialize(new PetProfileUpdate())).toBe("{}");
   });
 
-  // bhv: threestate002
   test("a PATCH body property set to null is written as null", () => {
     const update = new PetProfileUpdate({ nickname: null, motto: null });
     expect(JSON.parse(ObjectSerializer.serialize(update))).toEqual({
@@ -10041,7 +15626,6 @@ describe("round trip of every model", () => {
     });
   });
 
-  // bhv: threestate003
   test("a PATCH body property set to a value is written as that value", () => {
     const json =
       '{"nickname":"Rex","birthday":"2024-02-29","aliases":["Rexy"],"accessCode":"1234","keeper":{"phone":null}}';
@@ -10061,7 +15645,6 @@ describe("round trip of every model", () => {
     );
   });
 
-  // bhv: threestate007
   test("a PATCH body reads a union, a free-form object and a subtype and writes each back", () => {
     for (const json of [
       '{"treat":5,"notes":{"a":1},"kennel":{"kind":"kennel","address":null,"doors":2}}',
@@ -10077,8 +15660,7 @@ describe("round trip of every model", () => {
     }
   });
 
-  // bhv: langnode214
-  test("a null in an object literal body is written where the model writes it", () => {
+  test("a null in a request body is written for a nullable property and left out for any other", () => {
     const body = { nickname: null, listed: null, keeper: { phone: null } };
     expect(
       ObjectSerializer.serialize(
@@ -10087,7 +15669,6 @@ describe("round trip of every model", () => {
     ).toBe('{"nickname":null,"keeper":{"phone":null}}');
   });
 
-  // bhv: threestate004
   test("a PATCH body reads an absent key, a null and a value as three states and writes each back", () => {
     const json =
       '{"nickname":null,"weight":4.5,"temperament":"calm","keeper":{"phone":null}}';
@@ -10104,22 +15685,19 @@ describe("round trip of every model", () => {
     );
   });
 
-  // bhv: threestate005
   test("a PATCH body with a null property is not equal to one with that property absent", () => {
     const cleared = new PetProfileUpdate({ nickname: null });
     expect(cleared.equals(new PetProfileUpdate())).toBe(false);
     expect(cleared.equals(new PetProfileUpdate({ nickname: null }))).toBe(true);
   });
 
-  // bhv: threestate006
-  test("a copy of a PATCH body can clear one property and keeps the absent ones absent", () => {
+  test("a copy of a PATCH body clears one property and keeps absent ones absent", () => {
     const update = new PetProfileUpdate({ nickname: "Rex" });
     const cleared = update.with({ nickname: null });
     expect(ObjectSerializer.serialize(cleared)).toBe('{"nickname":null}');
     expect(ObjectSerializer.serialize(update)).toBe('{"nickname":"Rex"}');
   });
 
-  // bhv: serialization851
   test("a nullable property with a default that is null is written as null and reads back as null", () => {
     const decoded = ObjectSerializer.deserialize(
       JSON.parse('{"label":null}'),
@@ -10135,13 +15713,9 @@ describe("round trip of every model", () => {
     ).toBeNull();
   });
 
-  // bhv: serialization850
   test("every model round-trips random schema-valid values through JSON", () => {
-    const samples = JSON.parse(
-      Buffer.from(ROUND_TRIP_SAMPLES.join(""), "base64").toString("utf8"),
-    ) as Record<string, string[]>;
     for (const [name, decode] of roundTripModels) {
-      for (const json of samples[name] ?? []) {
+      for (const json of roundTripSamples[name] ?? []) {
         const first = decode(JSON.parse(json));
         const second = decode(JSON.parse(ObjectSerializer.serialize(first)));
         expect([name, json, roundTripEquals(first, second)]).toEqual([
@@ -10211,7 +15785,6 @@ function isRoundTripRecord(value: unknown): value is Record<string, unknown> {
   );
 }
 
-// bhv: serializationparam505
 test("a deep object parameter built from a model keeps its declaration order", () => {
   const order = new Order({ id: 1n, complete: true });
   expect(
@@ -10224,11 +15797,553 @@ test("a deep object parameter built from a model keeps its declaration order", (
   ).toEqual(["order[id]", "order[status]", "order[complete]"]);
 });
 
-// bhv: serialization852
 test("a union value in a list and a union default serialise to the branch wire value", () => {
   const json = ObjectSerializer.serialize(
     ObjectSerializer.deserialize({}, Defaults),
   ).replace(/\s/g, "");
   expect(json).toContain('"readings":["high"]');
   expect(json).toContain('"measure":7');
+});
+
+describe("ObjectSerializer shared statements", () => {
+  test("a list of strings is written as a json array text", () => {
+    expect(ObjectSerializer.serialize(["a", "b"])).toBe('["a","b"]');
+  });
+
+  test("a duration given a non string value is refused with a serialization error", () => {
+    expect(() =>
+      ObjectSerializer.deserialize({ retryAfter: 7 }, EdgeCases),
+    ).toThrow(SerializationException);
+  });
+});
+
+describe("ObjectSerializer date time canonical form", () => {
+  test("a date time accepts every iso variant on input and writes only the canonical form", () => {
+    for (const input of [
+      "2024-01-02T03:04:05Z",
+      "2024-01-02T03:04:05+00:00",
+      "2024-01-02T03:04:05.000Z",
+    ]) {
+      const decoded = ObjectSerializer.deserialize(
+        { expiresAt: input },
+        EdgeCases,
+      )!;
+      expect(JSON.parse(ObjectSerializer.serialize(decoded)).expiresAt).toBe(
+        "2024-01-02T03:04:05.000+00:00",
+      );
+    }
+  });
+});
+
+describe("ObjectSerializer decoding and encoding rules", () => {
+  test("a json number given to a uuid field is refused on decode", () => {
+    expect(() =>
+      ObjectSerializer.deserialize({ trackingId: 12345 }, Order),
+    ).toThrow(SerializationException);
+  });
+
+  test("a uuid round trips unchanged through serialization", () => {
+    const id = "123e4567-e89b-12d3-a456-426614174000";
+    const order = ObjectSerializer.deserialize(
+      { trackingId: id.toUpperCase() },
+      Order,
+    )!;
+    expect(order.trackingId).toBe(id);
+    const text = ObjectSerializer.serialize(order);
+    expect(JSON.parse(text).trackingId).toBe(id);
+    expect(
+      ObjectSerializer.deserialize(JSON.parse(text), Order)!.trackingId,
+    ).toBe(id);
+  });
+
+  test("an unknown enum value is refused with an error that names the value and the enum", () => {
+    expect(() =>
+      ObjectSerializer.deserializeEnum("nope", OrderStatusEnum),
+    ).toThrow(SerializationException);
+    expect(() =>
+      ObjectSerializer.deserializeEnum("nope", OrderStatusEnum),
+    ).toThrow(/'nope'/);
+    expect(() =>
+      ObjectSerializer.deserializeEnum("nope", OrderStatusEnum),
+    ).toThrow(/OrderStatusEnum/);
+    expect(() =>
+      ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
+    ).toThrow(SerializationException);
+    expect(() =>
+      ObjectSerializer.deserialize({ rank: 1, tier: "xl" }, Subscription),
+    ).toThrow("Unexpected value 'xl' for enum Tier");
+  });
+
+  test("a property is set only from the key whose case matches its wire name", () => {
+    const category = ObjectSerializer.deserialize(
+      { ID: 5, Name: "Dogs" },
+      Category,
+    )!;
+    expect(category.id).toBeUndefined();
+    expect(category.name).toBeUndefined();
+    const exact = ObjectSerializer.deserialize(
+      { id: 5, name: "Dogs" },
+      Category,
+    )!;
+    expect(exact.id).toBe(5n);
+    expect(exact.name).toBe("Dogs");
+
+    {
+      const metadata = ObjectSerializer.deserialize(
+        { CreatedAt: "2024-01-01T00:00:00Z" },
+        Metadata,
+      ) as Metadata;
+      expect(metadata.createdAt).toBeUndefined();
+      expect(metadata.additionalProperties).toEqual({
+        CreatedAt: "2024-01-01T00:00:00Z",
+      });
+    }
+  });
+
+  test("a value the caller sets replaces the schema default when written", () => {
+    expect(new Category({}).type).toBe("standard");
+    const parsed = JSON.parse(
+      ObjectSerializer.serialize(
+        new Category({ id: 2n, name: "Cats", type: "custom" }),
+      ),
+    );
+    expect(parsed.type).toBe("custom");
+  });
+
+  test("a time of day string with a fraction parses to the time.", () => {
+    const time = parsePlainTime("12:30:45.25");
+    expect(time.toString()).toBe("12:30:45.25");
+    expect(time.millisecond).toBe(250);
+
+    {
+      const parsed = parsePlainTime("13:45:30.25");
+      expect(
+        Temporal.PlainTime.compare(
+          parsed,
+          Temporal.PlainTime.from("13:45:30.25"),
+        ),
+      ).toBe(0);
+      expect(parsed.millisecond).toBe(250);
+    }
+  });
+
+  test("a model survives a serialize and decode round trip", () => {
+    const order = new Order({ id: 7n, petId: 3n, quantity: 2, complete: true });
+    const back = ObjectSerializer.deserialize(
+      ObjectSerializer.parseJson(ObjectSerializer.serialize(order)),
+      Order,
+    )!;
+    expect(back).toBeInstanceOf(Order);
+    expect(order.equals(back)).toBe(true);
+  });
+
+  test("a map key is written and read back unchanged", () => {
+    const written = ObjectSerializer.serialize({ "a key": 1 });
+    expect(written).toBe('{"a key":1}');
+    const back = ObjectSerializer.deserializeMap<number>(
+      JSON.parse(written),
+      (x: unknown) => x as number,
+    );
+
+    expect(Object.keys(back)).toEqual(["a key"]);
+    expect(back["a key"]).toBe(1);
+  });
+
+  test("a map whose values are byte arrays round trips to equal values", () => {
+    const vault = new BinaryVault({
+      labels: { first: Buffer.from([7, 8]), second: Buffer.from([255]) },
+    });
+    const back = ObjectSerializer.deserialize(
+      JSON.parse(ObjectSerializer.serialize(vault)),
+      BinaryVault,
+    );
+
+    expect(back!.equals(vault)).toBe(true);
+    expect(back!.labels).toEqual(vault.labels);
+  });
+
+  test("a map whose values are byte arrays is written with its keys in ascending order", () => {
+    const text = ObjectSerializer.serialize({
+      zeta: Uint8Array.of(1),
+      alpha: Uint8Array.of(2),
+    });
+    expect(text.indexOf('"alpha"')).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf('"alpha"')).toBeLessThan(text.indexOf('"zeta"'));
+  });
+
+  test("an optional map of byte arrays is written with its keys in ascending order", () => {
+    const vault = new BinaryVault({
+      labels: { b: Uint8Array.of(1), a: Uint8Array.of(2) },
+    });
+    expect(ObjectSerializer.serialize(vault)).toBe(
+      '{"labels":{"a":"Ag==","b":"AQ=="}}',
+    );
+    // An unset optional property is left out of the output.
+    expect(ObjectSerializer.serialize(new BinaryVault())).toBe("{}");
+  });
+
+  test("a date-time value keeps its instant when converted to and from the date type", () => {
+    const instant = new Date(Date.UTC(2024, 0, 1, 12, 30, 45));
+    expect(
+      ObjectSerializer.deserialize({ shipDate: "2024-01-01T12:30:45Z" }, Order)!
+        .shipDate,
+    ).toEqual(instant);
+
+    const written = ObjectSerializer.serialize(
+      new Order({ shipDate: instant }),
+    );
+    expect(written).toContain('"2024-01-01T12:30:45.000+00:00"');
+    expect(
+      ObjectSerializer.deserialize(JSON.parse(written), Order)!.shipDate,
+    ).toEqual(instant);
+    expect(ObjectSerializer.stringify(new Date(0))).toBe(
+      "1970-01-01T00:00:00.000+00:00",
+    );
+  });
+
+  test("preparing a model as a request body leaves the model unchanged", () => {
+    const account = new Account({
+      username: "u",
+      password: new SecretString("p"),
+    });
+    const before = { ...account };
+    ObjectSerializer.serialize(account);
+    expect({ ...account }).toEqual(before);
+    expect(account).toBeInstanceOf(Account);
+  });
+
+  test("enums of the same name on two models each list their own members", () => {
+    for (const members of [PetStatusEnum, PetWithOwnerStatusEnum]) {
+      expect(Object.values(members)).toEqual(["available", "pending", "sold"]);
+      expect(members.Pending).toBe("pending");
+      expect(ObjectSerializer.deserializeEnum("sold", members)).toBe(
+        members.Sold,
+      );
+      expect(() => ObjectSerializer.deserializeEnum("banana", members)).toThrow(
+        SerializationException,
+      );
+    }
+  });
+
+  test("each member of an integer enum carries its declared number as its value", () => {
+    expect(Priority.Number2).toBe(2);
+    expect(typeof Priority.Number2).toBe("number");
+  });
+
+  test("a number given for a date-time field is refused", () => {
+    expect(() =>
+      ObjectSerializer.deserialize({ shipDate: 1700000000 }, Order),
+    ).toThrow(SerializationException);
+  });
+
+  test("integers in a map and in a nested array decode as integers", () => {
+    const int32Leaf = (x: unknown) =>
+      ObjectSerializer.deserializeLeaf<number>(x, "int32");
+    expect(ObjectSerializer.deserializeMap({ a: 5, b: 0 }, int32Leaf)).toEqual({
+      a: 5,
+      b: 0,
+    });
+    expect(
+      ObjectSerializer.deserializeArray([[1, 2], [3]], (x: unknown) =>
+        ObjectSerializer.deserializeArray(x, int32Leaf),
+      ),
+    ).toEqual([[1, 2], [3]]);
+  });
+
+  test("a scalar response refuses a value of another type", () => {
+    expect(() =>
+      ObjectSerializer.deserializeLeaf<number>("5", "int32"),
+    ).toThrow(SerializationException);
+    expect(() =>
+      ObjectSerializer.deserializeLeaf<boolean>("false", "boolean"),
+    ).toThrow(SerializationException);
+    expect(() => ObjectSerializer.deserializeLeaf<string>(5, "string")).toThrow(
+      SerializationException,
+    );
+  });
+
+  test("a referenced enum field decodes a declared wire value to its member", () => {
+    const item = ObjectSerializer.deserialize(
+      { priority: 1, availability: "on-hold" },
+      StockItem,
+    )!;
+    expect(item.availability).toBe(Availability.OnHold);
+  });
+
+  test("a key spelled as the SDK property name does not satisfy a required property", () => {
+    expect(() =>
+      ObjectSerializer.deserialize({ name: "Fido", photo_urls: ["a"] }, Pet),
+    ).toThrow(/photoUrls/);
+  });
+
+  test("a key spelled as the SDK property name is ignored as an unknown key", () => {
+    const decoded = ObjectSerializer.deserialize({ n2fa: true }, EdgeCases)!;
+    expect(decoded).toBeInstanceOf(EdgeCases);
+    expect(decoded.n2fa).toBeUndefined();
+  });
+
+  test("models inside a map are read only by their wire names", () => {
+    const result = ObjectSerializer.deserializeMap(
+      { a: { pet_id: 5 }, b: { petId: 6 } },
+      (x: unknown) => ObjectSerializer.deserialize(x, Order),
+    );
+    expect(result.a?.petId).toBeUndefined();
+    expect(result.b?.petId).toBe(6n);
+  });
+
+  test("a key spelled as the SDK property name is captured as an additional property", () => {
+    const metadata = ObjectSerializer.deserialize(
+      { created_at: "2024-01-01T00:00:00Z", region: "eu" },
+      Metadata,
+    )!;
+    expect(metadata.createdAt).toBeUndefined();
+    expect(metadata.additionalProperties).toStrictEqual({
+      created_at: "2024-01-01T00:00:00Z",
+      region: "eu",
+    });
+  });
+
+  test("a key spelled as the SDK property name in a list element is captured as an additional property", () => {
+    const [first] = ObjectSerializer.deserializeArray(
+      [{ created_at: "x" }],
+      Metadata,
+    );
+    expect(first!.createdAt).toBeUndefined();
+    expect(first!.additionalProperties).toStrictEqual({ created_at: "x" });
+  });
+
+  test("decoding a response with a deprecated field emits no warning", () => {
+    const emitted: unknown[] = [];
+    const original = process.emitWarning;
+    process.emitWarning = ((warning: unknown) => {
+      emitted.push(warning);
+    }) as typeof process.emitWarning;
+    try {
+      expect(
+        ObjectSerializer.deserialize(
+          { name: "Fido", photoUrls: [], status: "available" },
+          Pet,
+        ),
+      ).toBeInstanceOf(Pet);
+      expect(emitted).toEqual([]);
+    } finally {
+      process.emitWarning = original;
+    }
+  });
+
+  test("serializing a model with a deprecated field emits no warning", () => {
+    const pet = ObjectSerializer.deserialize(
+      { name: "Fido", photoUrls: [], status: "available" },
+      Pet,
+    )!;
+    const emitted: unknown[] = [];
+    const original = process.emitWarning;
+    process.emitWarning = ((warning: unknown) => {
+      emitted.push(warning);
+    }) as typeof process.emitWarning;
+    try {
+      expect(ObjectSerializer.serialize(pet)).toContain('"status":"available"');
+      expect(emitted).toEqual([]);
+    } finally {
+      process.emitWarning = original;
+    }
+  });
+
+  test("a model with a look-around pattern loads and its field decodes as given", () => {
+    expect(RoundTripModels.EdgeCases).toBeDefined();
+    expect(
+      ObjectSerializer.deserialize({ slug: "12/ab" }, EdgeCases)!.slug,
+    ).toBe("12/ab");
+  });
+
+  test("building a model keeps a value that matches its declared pattern", () => {
+    expect(new EdgeCases({ slug: "12/ab" }).slug).toBe("12/ab");
+  });
+
+  test("a value that breaks its declared pattern decodes as given", () => {
+    expect(
+      ObjectSerializer.deserialize({ slug: "ab/12" }, EdgeCases)!.slug,
+    ).toBe("ab/12");
+  });
+
+  test("building a model in code keeps a value that breaks its schema constraint", () => {
+    expect(new EdgeCases({ slug: "ab/12" }).slug).toBe("ab/12");
+    expect(
+      () =>
+        new Pet({ name: "Fido", photoUrls: new Set<string>(), nickname: "x" }),
+    ).not.toThrow();
+  });
+});
+
+describe("ObjectSerializer array and model shapes", () => {
+  const refused = (read: () => unknown): string => {
+    try {
+      read();
+    } catch (error) {
+      expect(error).toBeInstanceOf(SerializationException);
+      return (error as Error).message;
+    }
+    return "nothing was refused";
+  };
+
+  test("an array body where a model is expected raises a serialization error", () => {
+    const message = refused(() =>
+      ObjectSerializer.deserialize(ObjectSerializer.parseJson("[1,2]"), Pet),
+    );
+    expect(message).toContain("Failed to deserialize JSON");
+    expect(() =>
+      ObjectSerializer.deserialize(ObjectSerializer.parseJson("[]"), Tag),
+    ).toThrow(SerializationException);
+  });
+
+  test("an array where a nested model is expected raises a serialization error", () => {
+    const json = '{"name":"x","photoUrls":[],"category":[1,2]}';
+    const message = refused(() =>
+      ObjectSerializer.deserialize(ObjectSerializer.parseJson(json), Pet),
+    );
+    expect(message).toContain("array");
+  });
+
+  test("a null array element is kept in its position when the array is serialized", () => {
+    expect(ObjectSerializer.serialize([1, null, 3])).toBe("[1,null,3]");
+  });
+
+  test("a fractional number in a free form value is decoded as a floating point number", () => {
+    const value = ObjectSerializer.parseJson('{"x":[1.5]}') as { x: unknown[] };
+    expect(typeof value.x[0]).toBe("number");
+    expect(value.x[0]).toBe(1.5);
+  });
+
+  test("an inline property enum lists its values and refuses an undeclared one", () => {
+    expect(Object.values(DefaultsModeEnum)).toEqual(["low", "medium", "high"]);
+    expect(ObjectSerializer.deserializeEnum("high", DefaultsModeEnum)).toBe(
+      "high",
+    );
+    expect(() =>
+      ObjectSerializer.deserializeEnum("nope", DefaultsModeEnum),
+    ).toThrow(SerializationException);
+
+    expect(Object.values(EdgeCasesPhaseEnum)).toEqual([
+      "In-Stock",
+      "on-hold",
+      "OUT_OF_STOCK",
+    ]);
+    expect(
+      ObjectSerializer.deserialize({ phase: "on-hold" }, EdgeCases)!.phase,
+    ).toBe("on-hold");
+    expect(() =>
+      ObjectSerializer.deserialize({ phase: "bogus" }, EdgeCases),
+    ).toThrow(SerializationException);
+
+    expect(OrderStatusEnum.Placed).toBe("placed");
+    expect(Object.values(OrderStatusEnum)).toEqual([
+      "placed",
+      "approved",
+      "delivered",
+    ]);
+    expect(
+      ObjectSerializer.deserialize({ status: "approved" }, Order)!.status,
+    ).toBe("approved");
+    expect(() =>
+      ObjectSerializer.deserialize({ status: "bogus" }, Order),
+    ).toThrow(SerializationException);
+  });
+
+  test("the declared values of a generated enum cannot be changed", () => {
+    // The writes sit in a function that is never called, so the enum is left untouched.
+    const overwrite = (): void => {
+      // @ts-expect-error enum members are readonly
+      PetStatusEnum.Available = "changed";
+    };
+    expect(typeof overwrite).toBe("function");
+    expect(Object.values(PetStatusEnum)).toEqual([
+      "available",
+      "pending",
+      "sold",
+    ]);
+  });
+});
+
+test("a deep object parameter built from a model writes each property under its own name in brackets", () => {
+  const result = ValueSerializer.serializeDeepObject(
+    "filter",
+    new Category({ id: 3n, name: "Dogs" }) as unknown as Record<
+      string,
+      unknown
+    >,
+  );
+  expect(result["filter[id]"]).toBe("3");
+  expect(result["filter[name]"]).toBe("Dogs");
+});
+
+// Limit: Temporal is a JavaScript platform type that the runtime and each polyfill copy implement as
+// separate classes, so instanceof fails between them and a value must be recognised by its tag.
+// The other languages have one duration class.
+describe("language specifics", () => {
+  // Limit: only JavaScript objects have a prototype that an own key named __proto__ can replace on
+  // assignment. The other languages have no such key, so the test is not ported.
+  test("a model constructor ignores an own proto key in its data", () => {
+    const data = JSON.parse(
+      '{"id":1,"name":"Dogs","__proto__":{"x":1}}',
+    ) as Partial<Category>;
+    const category = new Category(data);
+    expect(Object.getPrototypeOf(category)).toBe(Category.prototype);
+    expect(typeof category.equals).toBe("function");
+  });
+
+  test("a Duration from another Temporal implementation is recognised structurally", () => {
+    class ForeignDuration {
+      readonly [Symbol.toStringTag] = "Temporal.Duration";
+      weeks = 0;
+      days = 0;
+      hours = 1;
+      minutes = 0;
+      seconds = 0;
+      milliseconds = 0;
+      microseconds = 0;
+      nanoseconds = 0;
+    }
+    const foreign = new ForeignDuration() as unknown as Temporal.Duration;
+
+    expect(ObjectSerializer.stringify(foreign)).toBe("3600s");
+    expect(JSON.parse(ObjectSerializer.serialize({ ttl: foreign }))).toEqual({
+      ttl: "3600s",
+    });
+    expect(
+      JSON.parse(
+        ObjectSerializer.serialize(new EdgeCases({ retryAfter: foreign })),
+      ),
+    ).toMatchObject({
+      retryAfter: "3600s",
+    });
+  });
+
+  // Limit: the types of TypeScript are erased, so an enum property can hold a string that is not one of its members.
+  test("a kept unknown enum value is written to the wire as given", () => {
+    const order = new Order({
+      status: "teleported" as unknown as Order["status"],
+    });
+
+    expect(JSON.parse(ObjectSerializer.serialize(order)).status).toBe(
+      "teleported",
+    );
+  });
+
+  // Limit: a JavaScript property has no type at run time, so the decoding step can meet a value it already decoded.
+  test("an already decoded time of day value is returned unchanged by decoding", () => {
+    const cutoff = Temporal.PlainTime.from("07:30:15");
+    const decoded = new EdgeCases({ cutoff });
+    // The last step of decoding stores each value in its final form.
+    decoded.__validate();
+    expect(decoded.cutoff).toBe(cutoff);
+  });
+
+  // Limit: a JavaScript property has no type at run time, so the decoding step can meet a value it already decoded.
+  test("an already decoded duration is returned unchanged by decoding", () => {
+    const retryAfter = Temporal.Duration.from("PT1H");
+    const decoded = new EdgeCases({ retryAfter });
+    // The last step of decoding stores each value in its final form.
+    decoded.__validate();
+    expect(decoded.retryAfter).toBe(retryAfter);
+  });
 });

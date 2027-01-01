@@ -80,6 +80,12 @@ impl DocumentsApi {
         self
     }
 
+    /// Returns the call hook of this API, for the tests of the client.
+    #[cfg(test)]
+    pub(crate) fn call_hook(&self) -> Option<&Arc<dyn crate::call_hook::CallHook>> {
+        self.base.call_hook()
+    }
+
     /// Sets the call hook of this API.
     pub(crate) fn with_call_hook(mut self, hook: Arc<dyn crate::call_hook::CallHook>) -> Self {
         self.base = self.base.with_call_hook(hook);
@@ -99,6 +105,8 @@ impl DocumentsApi {
     /// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     pub async fn search_documents(
         &self,
         options: Option<&SearchDocumentsOptions>,
@@ -124,6 +132,8 @@ impl DocumentsApi {
     /// The search_documents operation, with its status code, headers and body.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     pub async fn search_documents_with_http_info(
         &self,
         options: Option<&SearchDocumentsOptions>,
@@ -141,6 +151,8 @@ impl DocumentsApi {
     /// are those of the operation, and the call hook is not called.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     pub async fn search_documents_as_request(
         &self,
         options: Option<&SearchDocumentsOptions>,
@@ -154,6 +166,8 @@ impl DocumentsApi {
     /// as a stream.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     pub async fn search_documents_with_streaming_response(
         &self,
         options: Option<&SearchDocumentsOptions>,
@@ -182,10 +196,7 @@ impl DocumentsApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.content_types {
-                let items: Vec<String> = val
-                    .iter()
-                    .map(object_serializer::stringify)
-                    .collect::<Result<_, _>>()?;
+                let items: Vec<String> = object_serializer::stringify_items("contentTypes", val)?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "contentTypes",
@@ -251,6 +262,8 @@ pub trait DocumentsApiTrait {
     /// The `search_documents` operation.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     fn search_documents(
         &self,
         options: Option<&SearchDocumentsOptions>,
@@ -258,6 +271,8 @@ pub trait DocumentsApiTrait {
     /// The `search_documents` operation with its status code, headers and body.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     fn search_documents_with_http_info(
         &self,
         options: Option<&SearchDocumentsOptions>,
@@ -265,6 +280,8 @@ pub trait DocumentsApiTrait {
     /// The request of the `search_documents` operation, built and not sent.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     fn search_documents_as_request(
         &self,
         options: Option<&SearchDocumentsOptions>,
@@ -272,6 +289,8 @@ pub trait DocumentsApiTrait {
     /// The `search_documents` operation with its body unread and undecoded.
     ///
     /// - Tags: documents
+    ///
+    /// `GET /search/documents`
     fn search_documents_with_streaming_response(
         &self,
         options: Option<&SearchDocumentsOptions>,

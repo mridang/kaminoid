@@ -2320,6 +2320,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, AuditShelvesResponse}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/shelf-audit`
   """
   @spec audit_shelves(t(), PetstoreClient.Api.Options.AuditShelvesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.AuditShelvesResponse.t()} | {:error, Exception.t()}
@@ -2366,6 +2367,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Audit the shelves, answering with the slots or with a task that was accepted, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/shelf-audit`
   """
   @spec audit_shelves_with_http_info(
           t(),
@@ -2538,6 +2541,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/tickets/audits`
   """
   @spec auditr153(t(), PetstoreClient.Api.Options.Auditr153Options.t() | nil, keyword()) ::
           {:ok, nil} | {:error, Exception.t()}
@@ -2568,6 +2572,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Checks the ticket audit log, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/tickets/audits`
   """
   @spec auditr153_with_http_info(
           t(),
@@ -2702,6 +2708,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, CountShelvesResponse}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/shelf-count`
   """
   @spec count_shelves(t(), PetstoreClient.Api.Options.CountShelvesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.CountShelvesResponse.t()} | {:error, Exception.t()}
@@ -2748,6 +2755,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Count the shelves, answering with the counts or with a task that was accepted, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/shelf-count`
   """
   @spec count_shelves_with_http_info(
           t(),
@@ -2922,6 +2931,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Account}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /store/account`
   """
   @spec create_account(
           t(),
@@ -2980,6 +2990,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   - Extensions: x-fern-retries={"disabled":true}
+
+  `POST /store/account`
   """
   @spec create_account_with_http_info(
           t(),
@@ -3198,6 +3210,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `DELETE /store/order/{orderId}`
   """
   @spec delete_order(
           t(),
@@ -3240,6 +3253,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
+
+  `DELETE /store/order/{orderId}`
   """
   @spec delete_order_with_http_info(
           t(),
@@ -3466,6 +3481,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/orders/lines`
   """
   @spec export_order_lines_stream(
           t(),
@@ -3668,6 +3685,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/orders/parts`
   """
   @spec export_order_parts_stream(
           t(),
@@ -3870,6 +3889,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/orders/export`
   """
   @spec export_orders_stream(
           t(),
@@ -4072,6 +4093,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.JsonLinesStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/orders/sequence`
   """
   @spec export_orders_sequence_stream(
           t(),
@@ -4216,6 +4239,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, ExportShelvesResponse}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/shelf-export`
   """
   @spec export_shelves(t(), PetstoreClient.Api.Options.ExportShelvesOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.ExportShelvesResponse.t()} | {:error, Exception.t()}
@@ -4262,6 +4286,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Export the shelves, answering with the file or with the receipt of an export that was accepted, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/shelf-export`
   """
   @spec export_shelves_with_http_info(
           t(),
@@ -4434,6 +4460,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Order}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/orders/feed`
   """
   @spec follow_orders(t(), PetstoreClient.Api.Options.FollowOrdersOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Order.t()} | {:error, Exception.t()}
@@ -4480,6 +4507,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns the latest order change, or streams the changes as server-sent events, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/orders/feed`
   """
   @spec follow_orders_with_http_info(
           t(),
@@ -4699,6 +4728,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/orders/feed`
   """
   @spec follow_orders_stream(
           t(),
@@ -4859,6 +4890,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, ApiResponse}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/audit`
   """
   @spec get_audit_trail(t(), PetstoreClient.Api.Options.GetAuditTrailOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.ApiResponse.t()} | {:error, Exception.t()}
@@ -4911,6 +4943,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   - Security: petStoreBearer and apiKeyHeader
+
+  `GET /store/audit`
   """
   @spec get_audit_trail_with_http_info(
           t(),
@@ -5085,6 +5119,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Category}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/by-swatch/{pathSwatch}`
   """
   @spec get_by_swatch(
           t(),
@@ -5141,6 +5176,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Echoes a swatch supplied via path, query and header parameters, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/by-swatch/{pathSwatch}`
   """
   @spec get_by_swatch_with_http_info(
           t(),
@@ -5400,6 +5437,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Defaults}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/defaults`
   """
   @spec get_defaults(t(), PetstoreClient.Api.Options.GetDefaultsOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Defaults.t()} | {:error, Exception.t()}
@@ -5446,6 +5484,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns a model exercising schema defaults on deserialize, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/defaults`
   """
   @spec get_defaults_with_http_info(
           t(),
@@ -5614,6 +5654,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Department}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/department`
   """
   @spec get_department(t(), PetstoreClient.Api.Options.GetDepartmentOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Department.t()} | {:error, Exception.t()}
@@ -5660,6 +5701,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns a department (mutual-recursion codegen fixture), with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/department`
   """
   @spec get_department_with_http_info(
           t(),
@@ -5831,6 +5874,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, [%{String.t() => Category}]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/grouped-categories`
   """
   @spec get_grouped_categories(
           t(),
@@ -5885,6 +5929,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns categories grouped into an array of string-keyed maps, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/grouped-categories`
   """
   @spec get_grouped_categories_with_http_info(
           t(),
@@ -6067,6 +6113,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, %{String.t() => integer()}}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/inventory`
   """
   @spec get_inventory(t(), PetstoreClient.Api.Options.GetInventoryOptions.t() | nil, keyword()) ::
           {:ok, %{String.t() => integer()}} | {:error, Exception.t()}
@@ -6113,6 +6160,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns pet inventories by status, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/inventory`
   """
   @spec get_inventory_with_http_info(
           t(),
@@ -6293,6 +6342,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, ApiResponse}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/ledgers/{accountId}/{path}`
   """
   @spec get_ledger_entry(
           t(),
@@ -6353,6 +6403,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /store/ledgers/{accountId}/{path}`
   """
   @spec get_ledger_entry_with_http_info(
           t(),
@@ -6639,6 +6691,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, [[integer()]]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/matrix`
   """
   @spec get_matrix(t(), PetstoreClient.Api.Options.GetMatrixOptions.t() | nil, keyword()) ::
           {:ok, [[integer()]]} | {:error, Exception.t()}
@@ -6685,6 +6738,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns a matrix as an array of integer arrays, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/matrix`
   """
   @spec get_matrix_with_http_info(
           t(),
@@ -6873,6 +6928,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * HTTP 5XX: `PetstoreClient.Errors.ServerException`
 
+  `GET /store/memos/{memoId}`
   """
   @spec get_memo(t(), String.t(), PetstoreClient.Api.Options.GetMemoOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Memo.t()} | {:error, Exception.t()}
@@ -6919,6 +6975,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Reads a memo from the server its path declares, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/memos/{memoId}`
   """
   @spec get_memo_with_http_info(
           t(),
@@ -7143,6 +7201,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Decimal.t()}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/native-values/amount`
   """
   @spec get_native_amount(
           t(),
@@ -7197,6 +7256,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Reads one exact decimal as the whole response body, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/native-values/amount`
   """
   @spec get_native_amount_with_http_info(
           t(),
@@ -7368,6 +7429,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, NativeValues}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/native-values`
   """
   @spec get_native_values(
           t(),
@@ -7422,6 +7484,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Reads values of the formats the SDKs type natively, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/native-values`
   """
   @spec get_native_values_with_http_info(
           t(),
@@ -7739,6 +7803,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * HTTP 404: `PetstoreClient.Errors.NotFoundException`
 
+  `GET /store/order/{orderId}`
   """
   @spec get_order_by_id(
           t(),
@@ -7797,6 +7862,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
+
+  `GET /store/order/{orderId}`
   """
   @spec get_order_by_id_with_http_info(
           t(),
@@ -8018,6 +8085,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Order}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/order/by-tracking/{trackingId}`
   """
   @spec get_order_by_tracking_id(
           t(),
@@ -8074,6 +8142,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Find purchase order by tracking id, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/order/by-tracking/{trackingId}`
   """
   @spec get_order_by_tracking_id_with_http_info(
           t(),
@@ -8363,6 +8433,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, StockItem}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/stock-item`
   """
   @spec get_stock_item(t(), PetstoreClient.Api.Options.GetStockItemOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.StockItem.t()} | {:error, Exception.t()}
@@ -8409,6 +8480,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/stock-item`
   """
   @spec get_stock_item_with_http_info(
           t(),
@@ -8603,6 +8676,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Swatch}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/swatch`
   """
   @spec get_swatch(t(), PetstoreClient.Api.Options.GetSwatchOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.Swatch.t()} | {:error, Exception.t()}
@@ -8649,6 +8723,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns a bare enum (value-type response codegen fixture), with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/swatch`
   """
   @spec get_swatch_with_http_info(
           t(),
@@ -8817,6 +8893,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, [%{String.t() => Swatch}]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/swatch-groups`
   """
   @spec get_swatch_groups(
           t(),
@@ -8871,6 +8948,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/swatch-groups`
   """
   @spec get_swatch_groups_with_http_info(
           t(),
@@ -9042,6 +9121,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, [%{String.t() => DateTime.t()}]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/timestamp-groups`
   """
   @spec get_timestamp_groups(
           t(),
@@ -9096,6 +9176,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/timestamp-groups`
   """
   @spec get_timestamp_groups_with_http_info(
           t(),
@@ -9278,6 +9360,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, TreeNode}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/tree`
   """
   @spec get_tree(t(), PetstoreClient.Api.Options.GetTreeOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.TreeNode.t()} | {:error, Exception.t()}
@@ -9324,6 +9407,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/tree`
   """
   @spec get_tree_with_http_info(
           t(),
@@ -9491,6 +9576,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Workspace}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/workspaces/{quote}`
   """
   @spec get_workspace(
           t(),
@@ -9547,6 +9633,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Reads a workspace, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/workspaces/{quote}`
   """
   @spec get_workspace_with_http_info(
           t(),
@@ -9783,6 +9871,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `HEAD /store/memos/{memoId}/revisions`
   """
   @spec head_memo(
           t(),
@@ -9823,6 +9912,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Checks that a memo exists with a HEAD request, with its status code, headers and body.
 
   - Tags: store
+
+  `HEAD /store/memos/{memoId}/revisions`
   """
   @spec head_memo_with_http_info(
           t(),
@@ -9983,6 +10074,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, [Decimal.t()]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/native-values/amounts`
   """
   @spec list_native_amounts(
           t(),
@@ -10037,6 +10129,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Reads a list of exact decimals as the whole response body, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/native-values/amounts`
   """
   @spec list_native_amounts_with_http_info(
           t(),
@@ -10215,6 +10309,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Account}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/account/lookup`
   """
   @spec lookup_account(t(), PetstoreClient.Api.Options.LookupAccountOptions.t(), keyword()) ::
           {:ok, PetstoreClient.Models.Account.t()} | {:error, Exception.t()}
@@ -10261,6 +10356,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Looks an account up by a password-formatted query and header value, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/account/lookup`
   """
   @spec lookup_account_with_http_info(
           t(),
@@ -10493,6 +10590,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `OPTIONS /store/memos/{memoId}/revisions`
   """
   @spec options_memo(
           t(),
@@ -10533,6 +10631,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and body.
 
   - Tags: store
+
+  `OPTIONS /store/memos/{memoId}/revisions`
   """
   @spec options_memo_with_http_info(
           t(),
@@ -10720,6 +10820,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, Memo}` on success.
     * `{:error, exception}` on failure.
 
+  `PATCH /store/memos/{memoId}/revisions`
   """
   @spec patch_memo(
           t(),
@@ -10778,6 +10879,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Changes a memo with a PATCH request, with its status code, headers and body.
 
   - Tags: store
+
+  `PATCH /store/memos/{memoId}/revisions`
   """
   @spec patch_memo_with_http_info(
           t(),
@@ -11017,6 +11120,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * HTTP 400: `PetstoreClient.Errors.BadRequestException`
 
+  `POST /store/order`
   """
   @spec place_order(
           t(),
@@ -11075,6 +11179,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /store/order`
   """
   @spec place_order_with_http_info(
           t(),
@@ -11267,6 +11373,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, File2}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /store/shelf-plan`
   """
   @spec plan_shelves(t(), PetstoreClient.Api.Options.PlanShelvesOptions.t(), keyword()) ::
           {:ok, PetstoreClient.Models.File2.t()} | {:error, Exception.t()}
@@ -11313,6 +11420,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Plan the shelves, with its status code, headers and body.
 
   - Tags: store
+
+  `POST /store/shelf-plan`
   """
   @spec plan_shelves_with_http_info(
           t(),
@@ -11502,6 +11611,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * HTTP 400: `PetstoreClient.Errors.BadRequestException`
 
+  `POST /store/reservation`
   """
   @spec reserve_stock(t(), PetstoreClient.Api.Options.ReserveStockOptions.t() | nil, keyword()) ::
           {:ok, PetstoreClient.Models.ReserveStockResponse.t()} | {:error, Exception.t()}
@@ -11548,6 +11658,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Reserve stock, answering with the existing or a new reservation, with its status code, headers and body.
 
   - Tags: store
+
+  `POST /store/reservation`
   """
   @spec reserve_stock_with_http_info(
           t(),
@@ -11722,6 +11834,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, [Order]}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/search`
   """
   @spec search_store(t(), PetstoreClient.Api.Options.SearchStoreOptions.t() | nil, keyword()) ::
           {:ok, [PetstoreClient.Models.Order.t()]} | {:error, Exception.t()}
@@ -11768,6 +11881,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/search`
   """
   @spec search_store_with_http_info(
           t(),
@@ -12005,6 +12120,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /store/allowance`
   """
   @spec submit_allowance(
           t(),
@@ -12047,6 +12163,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
   - Tags: store
   - Security: petStoreBasic or petStoreBearer
+
+  `POST /store/allowance`
   """
   @spec submit_allowance_with_http_info(
           t(),
@@ -12216,6 +12334,7 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * HTTP 503: `PetstoreClient.Errors.ResponseTooLargeModelException`, whose `typed_error_body/1` is a `PetstoreClient.Models.ResponseTooLarge`
 
+  `POST /store/tickets`
   """
   @spec submit_ticket(
           t(),
@@ -12272,6 +12391,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Submits a support ticket, with its status code, headers and body.
 
   - Tags: store
+
+  `POST /store/tickets`
   """
   @spec submit_ticket_with_http_info(
           t(),
@@ -12503,6 +12624,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `POST /store/tickets/resubmissions`
   """
   @spec submit_ticket_0(t(), PetstoreClient.Api.Options.SubmitTicket0Options.t() | nil, keyword()) ::
           {:ok, nil} | {:error, Exception.t()}
@@ -12537,6 +12659,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Submits the last ticket again, with its status code, headers and body.
 
   - Tags: store
+
+  `POST /store/tickets/resubmissions`
   """
   @spec submit_ticket_0_with_http_info(
           t(),
@@ -12672,6 +12796,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, TicketSettings}` on success.
     * `{:error, exception}` on failure.
 
+  `GET /store/tickets/settings/{ticketCode}`
   """
   @spec tickets_settings(
           t(),
@@ -12728,6 +12853,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Reads the settings of a ticket, with its status code, headers and body.
 
   - Tags: store
+
+  `GET /store/tickets/settings/{ticketCode}`
   """
   @spec tickets_settings_with_http_info(
           t(),
@@ -12955,6 +13082,7 @@ defmodule PetstoreClient.Api.StoreApi do
     * `{:ok, nil}` on success.
     * `{:error, exception}` on failure.
 
+  `TRACE /store/memos/{memoId}/revisions`
   """
   @spec trace_memo(
           t(),
@@ -12995,6 +13123,8 @@ defmodule PetstoreClient.Api.StoreApi do
   Echoes a memo request with a TRACE request, with its status code, headers and body.
 
   - Tags: store
+
+  `TRACE /store/memos/{memoId}/revisions`
   """
   @spec trace_memo_with_http_info(
           t(),
@@ -13218,6 +13348,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/notices`
   """
   @spec watch_notices_stream(
           t(),
@@ -13430,6 +13562,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/orders/envelopes`
   """
   @spec watch_order_envelopes_stream(
           t(),
@@ -13665,6 +13799,8 @@ defmodule PetstoreClient.Api.StoreApi do
 
     * `{:ok, PetstoreClient.SseStream.t()}` on success.
     * `{:error, exception}` on failure.
+
+  `GET /store/orders/events`
   """
   @spec watch_orders_stream(
           t(),

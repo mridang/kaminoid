@@ -15,7 +15,8 @@ import Foundation
 ///
 /// It is an `AsyncSequence` of `Data` chunks: iterate it with `for try await`,
 /// or take every byte with ``readAll()``. It also carries the ``statusCode``
-/// and the lower-cased ``headers``. It can be read once.
+/// and the lower-cased ``headers``. It can be read once; reads that overlap
+/// take turns, and each gets bytes of its own.
 ///
 /// ``close()`` is idempotent and aborts the connection instead of draining the
 /// rest of the body, so close it (`defer { stream.close() }`) when you stop
@@ -54,13 +55,16 @@ public final class ByteStream: AsyncSequence, @unchecked Sendable {
     fileprivate var base: AsyncThrowingStream<Data, Error>.AsyncIterator
 
     public mutating func next() async throws -> Data? {
+      /* A reader that is cancelled while it waits for its turn leaves the stream open for the others. */
+      try await owner.response.turns.take()
+      defer { owner.response.turns.pass() }
       if owner.response.isClosed {
         if let failure = owner.response.control?.abortFailure { throw failure }
         throw ConfigurationException.invalidState("The byte stream is closed")
       }
       let chunk: Data?
       do {
-        chunk = try await owner.response.nextChunk(&base)
+        chunk = try await owner.response.read(&base)
       } catch {
         owner.close()
         throw error

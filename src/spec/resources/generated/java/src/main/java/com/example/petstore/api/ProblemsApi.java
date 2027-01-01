@@ -171,6 +171,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /fallbacks/{fallbackId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -198,6 +200,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read a fallback, declaring a default response
    *
    * <p>Tags: problems
+   *
+   * <p>GET /fallbacks/{fallbackId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -227,6 +231,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /fallbacks/{fallbackId}
+   *
    * @param fallbackId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -253,6 +259,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read a fallback, declaring a default response, with its status code, headers and body.
    *
    * <p>Tags: problems
+   *
+   * <p>GET /fallbacks/{fallbackId}
    *
    * @param fallbackId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -367,6 +375,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /members/{memberId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -394,6 +404,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read a member, declaring a 404 with a different schema
    *
    * <p>Tags: problems
+   *
+   * <p>GET /members/{memberId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -423,6 +435,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /members/{memberId}
+   *
    * @param memberId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -449,6 +463,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
    *
    * <p>Tags: problems
+   *
+   * <p>GET /members/{memberId}
    *
    * @param memberId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -561,6 +577,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /projects/{projectId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -588,6 +606,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read a project, declaring a 404 with its own schema
    *
    * <p>Tags: problems
+   *
+   * <p>GET /projects/{projectId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -617,6 +637,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /projects/{projectId}
+   *
    * @param projectId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -643,6 +665,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
    *
    * <p>Tags: problems
+   *
+   * <p>GET /projects/{projectId}
    *
    * @param projectId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -755,6 +779,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /ranges/{rangeId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -782,6 +808,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read a range, declaring one schema for every 4XX status
    *
    * <p>Tags: problems
+   *
+   * <p>GET /ranges/{rangeId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -811,6 +839,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /ranges/{rangeId}
+   *
    * @param rangeId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -838,6 +868,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * body.
    *
    * <p>Tags: problems
+   *
+   * <p>GET /ranges/{rangeId}
    *
    * @param rangeId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -949,6 +981,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /upstreams/{upstreamId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -976,6 +1010,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Read an upstream, declaring one schema for every 5XX status
    *
    * <p>Tags: problems
+   *
+   * <p>GET /upstreams/{upstreamId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -1005,6 +1041,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>GET /upstreams/{upstreamId}
+   *
    * @param upstreamId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -1032,6 +1070,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * body.
    *
    * <p>Tags: problems
+   *
+   * <p>GET /upstreams/{upstreamId}
    *
    * @param upstreamId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1146,6 +1186,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>PUT /locks/{lockId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1175,6 +1217,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Take a lock, declaring one schema under two statuses
    *
    * <p>Tags: problems
+   *
+   * <p>PUT /locks/{lockId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -1206,6 +1250,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    *
    * <p>Tags: problems
    *
+   * <p>PUT /locks/{lockId}
+   *
    * @param lockId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -1234,6 +1280,8 @@ public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
    * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
    *
    * <p>Tags: problems
+   *
+   * <p>PUT /locks/{lockId}
    *
    * @param lockId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted

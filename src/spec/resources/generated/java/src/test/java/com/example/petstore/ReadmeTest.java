@@ -22,11 +22,88 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Guards the claims the README makes about the SDK's own API. */
 class ReadmeTest {
+
+  @Test
+  @DisplayName("the README lint note names only the linters the config runs")
+  void theREADMELintNoteNamesOnlyTheLintersTheConfigRuns() throws IOException {
+    String readme = readme();
+    String pom = Files.readString(Path.of("pom.xml"));
+    for (String plugin :
+        new String[] {
+          "spotless-maven-plugin", "maven-checkstyle-plugin", "spotbugs-maven-plugin"
+        }) {
+      assertTrue(readme.contains(plugin), "expected the README to name " + plugin);
+      assertTrue(
+          pom.contains("<artifactId>" + plugin + "</artifactId>"),
+          "expected the pom to declare " + plugin);
+    }
+    for (String notRun :
+        new String[] {"maven-pmd-plugin", "fmt-maven-plugin", "sonar-maven-plugin"}) {
+      assertFalse(readme.contains(notRun), "expected the README not to name " + notRun);
+    }
+  }
+
+  @Test
+  @DisplayName("the README lint command checks the generated sources")
+  void theREADMELintCommandChecksTheGeneratedSources() throws IOException {
+    String readme = readme();
+    assertTrue(
+        readme.contains("`mvn checkstyle:check`"),
+        "expected the README to document the lint command");
+    assertTrue(
+        readme.contains("`mvn spotbugs:check`"),
+        "expected the README to document the analysis command");
+    String pom = Files.readString(Path.of("pom.xml"));
+    assertTrue(
+        pom.contains("<include>src/main/java/**/*.java</include>"),
+        "expected the formatter to cover the sources");
+    assertFalse(pom.contains("<excludes>"), "expected no generated source to be excluded");
+    assertFalse(pom.contains("<excludeFilterFile>"), "expected no SpotBugs exclude filter");
+  }
+
+  @Test
+  @DisplayName("the generated readme documents schema constraints and cancellation")
+  void theGeneratedREADMEDocumentsSchemaConstraintsAndCancellation() throws IOException {
+    String readme = readme();
+    assertTrue(
+        readme.contains("### Schema constraints"),
+        "expected the README to document schema constraints");
+    assertTrue(readme.contains("### Cancellation"), "expected the README to document cancellation");
+  }
+
+  @Test
+  @DisplayName("the readme describes the supported features before its not supported section")
+  void theREADMEDescribesTheSupportedFeaturesBeforeItsNotSupportedSection() throws IOException {
+    String readme = readme();
+    int notSupported = readme.indexOf("## Not supported");
+    for (String heading :
+        new String[] {
+          "### Custom HTTP client",
+          "### Raw responses",
+          "### Cancellation",
+          "### Closing the client"
+        }) {
+      int at = readme.indexOf(heading);
+      assertTrue(
+          at >= 0 && at < notSupported,
+          "expected " + heading + " before the not supported section");
+    }
+  }
+
+  @Test
+  @DisplayName("the readme lists xml bodies link objects and mutual tls as not supported")
+  void theREADMEListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported() throws IOException {
+    String readme = readme();
+    int notSupported = readme.indexOf("## Not supported");
+    for (String heading : new String[] {"### XML bodies", "### Link Objects", "### Mutual TLS"}) {
+      assertTrue(
+          readme.indexOf(heading) > notSupported, "expected " + heading + " under not supported");
+    }
+  }
 
   private static String readme() throws IOException {
     return Files.readString(Path.of("README.md"));
@@ -37,32 +114,39 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("langjava038")
-  @DisplayName("the README carries the shared sections in the shared order")
+  @DisplayName("the generated readme opens with an installation and a usage section")
+  void theGeneratedReadmeOpensWithAnInstallationAndAUsageSection() throws IOException {
+    String readme = readme();
+    int install = readme.indexOf("\n## Installation\n");
+    int usage = readme.indexOf("\n## Usage\n");
+    assertTrue(
+        install >= 0 && usage >= 0 && install < usage,
+        "expected ## Installation before ## Usage, got " + install + " and " + usage);
+    String installation = readme.substring(install, usage);
+    assertTrue(installation.contains("<groupId>com.example.petstore</groupId>"), installation);
+    assertTrue(installation.contains("<artifactId>petstore-client</artifactId>"), installation);
+    assertTrue(
+        flattened().contains("Errors derive from `ApiException`"),
+        "the usage section must name the root error");
+    assertTrue(
+        readme.contains("[SKILLS.md](SKILLS.md)"), "the usage section must link the skills guide");
+  }
+
+  @Test
+  @DisplayName("the readme carries its sections in the shared order")
   void theREADMECarriesTheSharedSectionsInTheSharedOrder() throws IOException {
     String readme = readme();
     int position = -1;
     for (String heading :
         new String[] {
+          "## API information",
+          "## Requirements",
           "## Installation",
           "## Usage",
-          "### Raw responses",
-          "### Timeouts",
-          "### Automatic retries",
-          "### Expired tokens",
-          "### Request id",
-          "### Cancellation",
-          "### Custom HTTP client",
-          "### Testing your code",
-          "### Build",
-          "### Test",
+          "## Development",
+          "## Platform notes",
           "## Caveats",
-          "### Schema constraints",
-          "## Not supported",
-          "### Webhooks and callbacks",
-          "### XML bodies and `nodeType`",
-          "### Link Objects",
-          "### Mutual TLS security schemes"
+          "## Not supported"
         }) {
       int next = readme.indexOf("\n" + heading + "\n");
       assertTrue(next >= 0, "expected the README to contain the heading " + heading);
@@ -72,9 +156,8 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("options044")
   @DisplayName("the README names the builder setter that rejects a SOCKS proxy")
-  void readmeNamesTheBuilderSetterThatRejectsASOCKSProxy() throws IOException {
+  void theReadmeNamesTheBuilderSetterThatRejectsASocksProxy() throws IOException {
     String readme = flattened();
     assertTrue(
         readme.contains(
@@ -83,8 +166,7 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("langjava039")
-  @DisplayName("the README schema constraints section states the order of a unique items array")
+  @DisplayName("the readme schema constraints section states the order of a unique items array")
   void theREADMESchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray() throws IOException {
     String readme = flattened();
     assertTrue(
@@ -94,19 +176,15 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("langjava040")
-  @DisplayName(
-      "the README retries section documents the retry option without saying retries never happen")
-  void theREADMERetriesSectionDocumentsTheRetryOptionWithoutSayingRetriesNeverHappen()
-      throws IOException {
+  @DisplayName("the readme documents the retry option and does not say requests are never retried")
+  void theReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() throws IOException {
     String readme = flattened();
     assertTrue(readme.contains("`TransportOptions.builder().maxRetries(n)`"));
     assertFalse(readme.contains("never retries"));
   }
 
   @Test
-  @Tag("langjava041")
-  @DisplayName("the README says every operation takes an options object")
+  @DisplayName("the readme says every operation takes an options object")
   void theREADMESaysEveryOperationTakesAnOptionsObject() throws IOException {
     String readme = flattened();
     assertTrue(readme.contains("### Per-call options"));
@@ -115,9 +193,8 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("mocking009")
   @DisplayName(
-      "the README has a testing your code section that names the interfaces and shows a fake")
+      "the README has a Testing your code section that names the interfaces and shows a fake")
   void theREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() throws IOException {
     String readme = readme();
     int start = readme.indexOf("\n### Testing your code\n");
@@ -129,7 +206,20 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("readme001")
+  @DisplayName("the generated docs show how to stub the transport in tests")
+  void theGeneratedDocsShowHowToStubTheTransportInTests() throws IOException {
+    String readme = flattened();
+    int start = readme.indexOf("### Custom HTTP client");
+    assertTrue(start >= 0, "expected the README to contain the heading ### Custom HTTP client");
+    int end = readme.indexOf("### ", start + 4);
+    String section = end < 0 ? readme.substring(start) : readme.substring(start, end);
+    assertTrue(
+        section.contains(
+            "`TransportOptions.builder().httpClient(client)` makes the SDK send every request"
+                + " through your own `java.net.http.HttpClient`"));
+  }
+
+  @Test
   @DisplayName("the README names the environment variable of every credential")
   void theREADMENamesTheEnvironmentVariableOfEveryCredential() throws IOException {
     String readme = readme();
@@ -208,10 +298,9 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples001")
   @DisplayName(
       "a generated SDK ships a quickstart example that builds a client and calls one operation")
-  void generatedSDKShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation()
+  void generatedSdkShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation()
       throws IOException {
     String quickstart = quickstart();
     assertTrue(quickstart.contains("public static void main(String[] args)"));
@@ -221,7 +310,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples002")
   @DisplayName(
       "the quickstart reads the host and token from the environment and holds no literal"
           + " credential")
@@ -240,7 +328,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples003")
   @DisplayName("the README usage fence and the quickstart hold the same statements line for line")
   void theREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine() throws IOException {
     String readme = readme();
@@ -262,7 +349,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples004")
   @DisplayName(
       "every fence in the README and SKILLS tagged with the SDK language declares its kind")
   void everyFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresItsKind() throws IOException {
@@ -276,7 +362,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples005")
   @DisplayName("no fence tagged with the SDK language holds a placeholder line")
   void noFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine() throws IOException {
     Pattern fromNothing = Pattern.compile("new [A-Z][A-Za-z0-9]*\\(\\)(?! \\{)");
@@ -293,7 +378,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples006")
   @DisplayName("the SDK makefile has an examples target that builds every file under examples")
   void theSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamples() throws IOException {
     String makefile = read("Makefile");
@@ -303,7 +387,6 @@ class ReadmeTest {
   }
 
   @Test
-  @Tag("examples007")
   @DisplayName("the reference has every operation and a call of each one that is not deprecated")
   void theReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated() throws IOException {
     long operations =
@@ -314,5 +397,204 @@ class ReadmeTest {
       boolean deprecated = sections[index].contains("\nDeprecated: ");
       assertEquals(!deprecated, sections[index].contains("\n```java file\n"), sections[index]);
     }
+  }
+
+  @Test
+  @DisplayName("the readme lists the unsupported features by heading")
+  void theReadmeListsTheUnsupportedFeaturesByHeading() throws IOException {
+    String readme = readme();
+    int notSupported = readme.indexOf("\n## Not supported\n");
+    assertTrue(notSupported >= 0);
+    assertTrue(readme.indexOf("\n### Webhooks and callbacks\n", notSupported) > notSupported);
+    assertTrue(readme.indexOf("\n### Link Objects\n", notSupported) > notSupported);
+  }
+
+  @Test
+  @DisplayName("the readme documents per call options error request context and design notes")
+  void theReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() throws IOException {
+    String readme = readme();
+    assertTrue(readme.contains("\n### Timeouts\n"));
+    assertTrue(readme.contains("\n### Cancellation\n"));
+    assertTrue(readme.contains("\n### Request id\n"));
+    assertTrue(readme.contains("\n## Caveats\n"));
+  }
+
+  @Test
+  @DisplayName("the cancellation section of the readme says how to cancel one call")
+  void theCancellationSectionOfTheReadmeSaysHowToCancelOneCall() throws IOException {
+    String readme = flattened();
+    assertTrue(
+        readme.contains(
+            "Interrupt the calling thread (`Future.cancel(true)`, an executor shutdown, or"
+                + " `Thread.interrupt()`)."));
+  }
+
+  @Test
+  @DisplayName("the readme cancellation section names what cancels a call and the error it throws")
+  void theReadmeCancellationSectionNamesWhatCancelsACallAndTheErrorItThrows() throws IOException {
+    String readme = flattened();
+    assertTrue(
+        readme.contains(
+            "The call throws `java.util.concurrent.CancellationException`, with the"
+                + " `InterruptedException` as its cause"));
+  }
+
+  @Test
+  @DisplayName(
+      "the readme cancellation section documents the client wide cancel as well as the per call"
+          + " cancel")
+  void theReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel()
+      throws IOException {
+    String readme = flattened();
+    int start = readme.indexOf("### Cancellation");
+    assertTrue(start >= 0, "expected the README to contain the heading ### Cancellation");
+    int end = readme.indexOf(" ### ", start + 4);
+    String cancellation = end < 0 ? readme.substring(start) : readme.substring(start, end);
+    assertTrue(
+        cancellation.contains("Interrupt the calling thread"),
+        "the per call cancel must be documented");
+    assertTrue(
+        cancellation.contains("TransportOptions.builder().cancellationToken(token)"),
+        "the client wide cancel token must be documented");
+    assertTrue(
+        cancellation.contains("cancels every call of the client"),
+        "the client wide cancel must say it covers every call of the client");
+  }
+
+  @Test
+  @DisplayName("the readme makes no claim about how other sdks behave")
+  void theReadmeMakesNoClaimAboutHowOtherSdksBehave() throws IOException {
+    assertFalse(flattened().toLowerCase(java.util.Locale.ROOT).contains("other sdk"));
+  }
+
+  @Test
+  @DisplayName("the readme and the skills guide describe a graceful close")
+  void theReadmeAndTheSkillsGuideDescribeAGracefulClose() throws IOException {
+    String skills = Files.readString(Path.of("SKILLS.md"));
+    for (String doc : new String[] {readme(), skills}) {
+      assertTrue(doc.contains("closing it twice does nothing more"));
+      assertTrue(doc.contains("Streams that are still open are cancelled"));
+    }
+  }
+
+  @Test
+  @DisplayName("the readme and the skills guide name the credential of each security scheme")
+  void theReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme() throws IOException {
+    java.util.regex.Pattern scheme = java.util.regex.Pattern.compile("(?m)^- `[A-Za-z0-9_.-]+`: ");
+    assertTrue(scheme.matcher(readme()).find(), "README.md must name a credential per scheme");
+    assertTrue(
+        scheme.matcher(Files.readString(Path.of("SKILLS.md"))).find(),
+        "SKILLS.md must name a credential per scheme");
+  }
+
+  @Test
+  @DisplayName("the readme and the skills guide use the manifest package name")
+  void theReadmeAndTheSkillsGuideUseTheManifestPackageName() throws IOException {
+    java.util.regex.Matcher artifact =
+        java.util.regex.Pattern.compile("<artifactId>([^<]+)</artifactId>")
+            .matcher(Files.readString(Path.of("pom.xml")));
+    assertTrue(artifact.find(), "pom.xml must declare an artifactId");
+    assertTrue(readme().contains(artifact.group(1)), "README.md must use the package name");
+    assertTrue(
+        Files.readString(Path.of("SKILLS.md")).contains(artifact.group(1)),
+        "SKILLS.md must use the package name");
+  }
+
+  @Test
+  @DisplayName("the readme names the authors")
+  void theReadmeNamesTheAuthors() throws IOException {
+    assertTrue(
+        readme().contains("- **Contact:** "),
+        "README.md must name the contact of the specification");
+  }
+
+  @Test
+  @DisplayName("the readme names the versioning policy the package follows")
+  void theReadmeNamesTheVersioningPolicyThePackageFollows() throws IOException {
+    String readme = readme();
+    assertTrue(readme.contains("### Versioning"));
+    assertTrue(readme.contains("The package follows semantic versioning"));
+  }
+
+  @Test
+  @DisplayName("the generated usage notes import only from the published package")
+  void theGeneratedUsageNotesImportOnlyFromThePublishedPackage() throws IOException {
+    String readme = readme();
+    int usage = readme.indexOf("\n## Usage\n");
+    assertTrue(usage >= 0, "expected the README to contain the heading ## Usage");
+    int open = readme.indexOf("\n```java statements\n", usage);
+    assertTrue(open >= 0, "expected the Usage section to hold a java statements fence");
+    int body = open + "\n```java statements\n".length();
+    String fence = readme.substring(body, readme.indexOf("\n```\n", body));
+    int imports = 0;
+    for (String line : fence.split("\n", -1)) {
+      if (!line.startsWith("import ")) {
+        continue;
+      }
+      imports++;
+      assertTrue(
+          line.startsWith("import com.example.petstore.")
+              || line.startsWith("import com.example.petstore.models.")
+              || line.startsWith("import java."),
+          line);
+    }
+    assertTrue(imports > 0, "expected the usage fence to import the client");
+  }
+
+  @Test
+  @DisplayName("the readme lists the license in the package section")
+  void theReadmeListsTheLicenseInThePackageSection() throws IOException {
+    String readme = readme();
+    assertTrue(readme.indexOf("\n- **License:** ") >= 0, "README.md must list the license");
+    assertTrue(
+        readme.indexOf("\n- **License:** ") < readme.indexOf("\n## Requirements\n"),
+        "the license must sit in the package section");
+  }
+
+  @Test
+  @DisplayName(
+      "the readme has sections for optional and nullable, unknown enum values, response headers and"
+          + " streaming")
+  void theREADMEHasSectionsForOptionalAndNullableUnknownEnumValuesResponseHeadersAndStreaming()
+      throws IOException {
+    String readme = readme();
+    for (String heading :
+        java.util.List.of(
+            "### Optional and nullable",
+            "### Unknown enum values and discriminators",
+            "### Response headers",
+            "### Streaming")) {
+      assertTrue(
+          readme.contains("\n" + heading + "\n"),
+          "expected the README to contain the heading " + heading);
+    }
+  }
+
+  @Test
+  @DisplayName("the readme caveats section covers decimal precision and optional and nullable")
+  void theREADMECaveatsSectionCoversDecimalPrecisionAndOptionalAndNullable() throws IOException {
+    String readme = readme();
+    int caveats = readme.indexOf("\n## Caveats\n");
+    assertTrue(caveats >= 0, "expected the README to contain the heading ## Caveats");
+    assertTrue(
+        readme.indexOf("\n### Decimal precision\n", caveats) > caveats,
+        "expected Decimal precision under Caveats");
+    assertTrue(
+        readme.indexOf("\n### Optional and nullable\n", caveats) > caveats,
+        "expected Optional and nullable under Caveats");
+  }
+
+  @Test
+  @DisplayName("the readme names the request context that errors carry")
+  void theREADMENamesTheRequestContextThatErrorsCarry() throws IOException {
+    String readme = readme();
+    int start = readme.indexOf("\n### Errors\n");
+    assertTrue(start >= 0, "expected the README to contain the heading ### Errors");
+    int end = readme.indexOf("\n### Operations with several success responses\n", start);
+    assertTrue(end > start, "expected the section after ### Errors");
+    String errors = readme.substring(start, end);
+    assertTrue(
+        errors.contains("`getRequestMethod()`") && errors.contains("`getRequestPath()`"),
+        "the readme must name the request method and path that errors carry");
   }
 }

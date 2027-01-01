@@ -70,6 +70,9 @@ import org.openapitools.codegen.model.OperationsMap;
 @SuppressWarnings("unused")
 public class BetterPythonCodegen extends AbstractBetterCodegen implements BarrelFileEmitter {
 
+    /** A contact value with no white space, quote or backslash, read as a web address. */
+    private static final Pattern CONTACT_WORD = Pattern.compile("[^\\s\"\\\\]+");
+
     /** A character a Python name cannot hold. */
     private static final Pattern NOT_A_WORD_CHARACTER = Pattern.compile("[^A-Za-z0-9_]");
 
@@ -1069,12 +1072,25 @@ public class BetterPythonCodegen extends AbstractBetterCodegen implements Barrel
     @Override
     public Map<String, Object> postProcessSupportingFileData(Map<String, Object> objs) {
         final Map<String, Object> data = super.postProcessSupportingFileData(objs);
+        putContactAsHomepage(data);
         data.put("pySdk", new PythonSdkView(
                 data,
                 text -> modelDescriptor().stringLiteral(text)));
         data.put("pyGuide", new PythonGuideView(data, text -> docText().singleLine(text)));
         data.put("dictExample", dictExample(data));
         return data;
+    }
+
+    /**
+     * Makes the contact URL of the document the project link when no option names one. A text that is
+     * not a URL, with white space, a quote or a backslash in it, is left out of the quoted manifest string.
+     */
+    private static void putContactAsHomepage(Map<String, Object> data) {
+        final String contact = Objects.toString(data.get("infoContactUrl"), "");
+        if (!OptionalBlock.isSet(data.get("homepageUrl")) && CONTACT_WORD.matcher(contact).matches()) {
+            data.put("homepageUrl", contact);
+            data.put("hasProjectUrls", true);
+        }
     }
 
     /**

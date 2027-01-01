@@ -30,14 +30,18 @@ final class ValueSerializer
      * @param string      $schemaType       the OpenAPI schema type (e.g. 'string', 'integer', 'array')
      * @param string|null $collectionFormat the collection format for
      *                                       array values ('csv', 'ssv', 'tsv', 'pipes', 'multi')
+     * @param string      $paramName        the parameter name, for the message of a refused item
      *
      * @return string|array<int, string>|null the serialized value
+     *
+     * @throws SerializationException when an item of a list is a nested object, map or list
      */
     public static function serialize(
         mixed $value,
         string $location,
         string $schemaType,
         ?string $collectionFormat = null,
+        string $paramName = 'value',
     ): string|array|null
     {
         $value = self::expandCollection($value);
@@ -68,6 +72,9 @@ final class ValueSerializer
         $stringifier = self::stringifierFor($schemaType);
 
         if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                self::requireScalarItems($paramName, $item, (string) $key);
+            }
             if ($location === 'query') {
                 $items = array_map($stringifier, $value);
 
@@ -114,6 +121,95 @@ final class ValueSerializer
         }
 
         return $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
+    }
+
+    /**
+     * Writes a request body whose schema is a `format: date`, or a list or a map of them, with each date as
+     * `YYYY-MM-DD`. The type of a value cannot tell a date from a date-time, so the generated operation
+     * code calls this only for such a body. Every other value, null included, passes through.
+     *
+     * @internal
+     */
+    public static function datesOfBody(mixed $body): mixed
+    {
+        return self::mapBody($body, self::formatDateOnly(...));
+    }
+
+    /**
+     * Writes a request body whose schema is a `format: byte`, or a list or a map of them, with each value as
+     * its base64 text. PHP holds bytes as a plain string, so the generated operation code calls this only
+     * for such a body. The bytes sent under a binary media type go on the wire as they are.
+     *
+     * @internal
+     */
+    public static function bytesOfBody(mixed $body, string $contentType): mixed
+    {
+        if (is_string($body) && (str_starts_with($contentType, 'image/') || $contentType === 'application/octet-stream')) {
+            return $body;
+        }
+
+        return self::mapBody($body, ObjectSerializer::encodeBase64Param(...));
+    }
+
+    /**
+     * Applies a conversion to a value, or to every item of a list, set or map at any depth, whose kind it keeps.
+     *
+     * @param \Closure(mixed): mixed $convert
+     */
+    private static function mapBody(mixed $body, \Closure $convert): mixed
+    {
+        $each = static fn (mixed $item): mixed => self::mapBody($item, $convert);
+
+        return match (true) {
+            is_array($body) => array_map($each, $body),
+            $body instanceof \Ds\Map => new \Ds\Map(array_map($each, $body->toArray())),
+            $body instanceof \Ds\Set => new \Ds\Set(array_map($each, $body->toArray())),
+            $body instanceof \Ds\Sequence => new \Ds\Vector(array_map($each, $body->toArray())),
+            default => $convert($body),
+        };
+    }
+
+    /**
+     * The text of a query value that no schema describes, or the list of the texts of a list, whose null
+     * items are left out.
+     *
+     * @internal
+     *
+     * @return string|list<string>|null
+     *
+     * @throws SerializationException when the value is an object, or a list that holds an object or a list
+     */
+    public static function queryValue(string $name, mixed $value): string|array|null
+    {
+        $value = self::expandCollection($value);
+        if ($value === null) {
+            return null;
+        }
+        /* An array with a text key is a map, and like every other object it has no text in a query. */
+        $isMap = is_array($value) && array_filter(array_keys($value), is_string(...)) !== [];
+        if ($isMap || $value instanceof \Ds\Map || (is_object($value) && self::isObjectValue($value))) {
+            $entries = match (true) {
+                is_array($value) => $value,
+                $value instanceof \Ds\Map => $value->toArray(),
+                default => (array) json_decode(ObjectSerializer::serialize($value), true),
+            };
+            if (is_array($value) || $value instanceof \Ds\Map) {
+                ksort($entries, SORT_STRING);
+            }
+            throw self::nestedValue($name, (string) array_key_first($entries));
+        }
+        if (!is_array($value)) {
+            return ObjectSerializer::stringify($value);
+        }
+        $texts = [];
+        foreach (array_values($value) as $index => $item) {
+            self::requireScalarItems($name, $item, (string) $index);
+            if ($item !== null) {
+                $texts[] = ObjectSerializer::stringify($item);
+            }
+        }
+
+        return $texts;
     }
 
     /**
@@ -332,7 +428,7 @@ final class ValueSerializer
         if (is_array($value)) {
             $items = [];
             foreach ($value as $key => $item) {
-                self::assertScalarLeaf($name, $item, (string) $key, false);
+                self::requireScalarItems($name, $item, (string) $key);
                 $items[] = self::assertCookieOctets($name, ObjectSerializer::stringify($item));
             }
             if ($items === []) {
@@ -392,7 +488,8 @@ final class ValueSerializer
 
     /**
      * Expands a `\Ds\Set` or `\Ds\Sequence` (a `uniqueItems` array parameter) into a
-     * plain array so it serializes exactly like any other array parameter.
+     * plain array so it serializes exactly like any other array parameter, and
+     * takes the scalar out of a union wrapper, alone or as an item.
      * Every other value passes through untouched.
      *
      * @param mixed $value the raw parameter value
@@ -401,10 +498,23 @@ final class ValueSerializer
     private static function expandCollection(mixed $value): mixed
     {
         if ($value instanceof \Ds\Set || $value instanceof \Ds\Sequence) {
-            return $value->toArray();
+            $value = $value->toArray();
+        }
+        /* The scalar that a oneOf or anyOf wrapper holds is written like the scalar itself. A wrapper that
+         * holds an object or a list, and every other value, passes through untouched. */
+        $unwrap = static function (mixed $item): mixed {
+            if (!is_object($item) || !method_exists($item, 'getActualInstance')) {
+                return $item;
+            }
+            $wire = ObjectSerializer::unionWireValue($item);
+
+            return is_scalar($wire) ? $wire : $item;
+        };
+        if (is_array($value)) {
+            return array_map($unwrap, $value);
         }
 
-        return $value;
+        return $unwrap($value);
     }
 
     /**
@@ -476,7 +586,7 @@ final class ValueSerializer
         bool $explode
     ): string|array|null {
         if ($style === null || $style === '') {
-            return self::serialize($value, $location, $schemaType, $collectionFormat);
+            return self::serialize($value, $location, $schemaType, $collectionFormat, $paramName);
         }
 
         if ($value === null) {
@@ -490,7 +600,7 @@ final class ValueSerializer
         $isMap = $value instanceof \Ds\Map || (is_array($value) && $value !== [] && !array_is_list($value));
         if ((is_array($value) || is_object($value)) && ($isMap || (is_object($value) && self::isObjectValue($value)))) {
             return self::serializeObjectStyled($paramName, $value, $location, $style, $explode)
-                ?? self::serialize($value, $location, $schemaType, $collectionFormat);
+                ?? self::serialize($value, $location, $schemaType, $collectionFormat, $paramName);
         }
 
         {{! Per W3/N3: format: date in path becomes YYYY-MM-DD (no time component). }}
@@ -506,9 +616,8 @@ final class ValueSerializer
          * serialize differently (e.g. form+explode: 'blue' vs ['blue']). */
         $isList = is_array($value);
         if ($isList) {
-            $objectValued = !array_is_list($value);
             foreach ($value as $key => $item) {
-                self::assertScalarLeaf($paramName, $item, (string) $key, $objectValued);
+                self::requireScalarItems($paramName, $item, (string) $key);
             }
         }
 
@@ -544,7 +653,7 @@ final class ValueSerializer
             'spaceDelimited' => $isList ? ($explode ? $items : implode(' ', $items)) : $scalar,
             'pipeDelimited' => $isList ? ($explode ? $items : implode('|', $items)) : $scalar,
             'simple' => $isList ? implode(',', $items) : $scalar,
-            default => self::serialize($value, $location, $schemaType, $collectionFormat),
+            default => self::serialize($value, $location, $schemaType, $collectionFormat, $paramName),
         };
     }
 
@@ -578,6 +687,7 @@ final class ValueSerializer
 
         return !$value instanceof \UnitEnum
             && !$value instanceof \DateTimeInterface
+            && !$value instanceof \DateInterval
             && ($isModel || !$value instanceof \Stringable)
             && !$value instanceof \Ds\Collection;
     }
@@ -655,7 +765,7 @@ final class ValueSerializer
             if ($item === null) {
                 continue;
             }
-            self::assertScalarLeaf($paramName, $item, (string) $key, true);
+            self::requireScalarItems($paramName, $item, (string) $key);
             $map[(string) $key] = ObjectSerializer::stringify($item);
         }
 
@@ -797,33 +907,34 @@ final class ValueSerializer
     private static function queryStringText(string $paramName, string $name, mixed $part): string
     {
         if (is_array($part) || is_object($part)) {
-            throw new SerializationException(
-                "Parameter '$paramName' has a nested value under '$name', which cannot be written in this style"
-            );
+            throw self::nestedValue($paramName, $name);
         }
 
         return ObjectSerializer::stringify($part);
     }
 
     /**
-     * Refuses a nested object or map as a leaf of a styled or deepObject
-     * parameter, and a list as a property of an object-valued one. No OAS
-     * style writes either, so it would otherwise reach the wire as a JSON
-     * blob. An enum, a date or a stringable is a scalar leaf and is written
-     * as before.
+     * Refuses an object, a map or a list as an item of a list parameter or as an entry of an
+     * object-valued one. No OAS style writes a nested value, so it would otherwise reach the wire as a
+     * JSON blob. An enum, a date or a stringable is a scalar leaf and is written as before.
      *
      * @throws SerializationException when the leaf is a nested object, map or list
      */
-    private static function assertScalarLeaf(string $paramName, mixed $leaf, string $key, bool $objectValued): void
+    private static function requireScalarItems(string $paramName, mixed $leaf, string $key): void
     {
-        $nested = (is_array($leaf) && ($objectValued || !array_is_list($leaf)))
-            || (is_object($leaf) && self::isObjectValue($leaf))
-            || ($objectValued && $leaf instanceof \Ds\Collection);
+        $nested = is_array($leaf)
+            || $leaf instanceof \Ds\Collection
+            || (is_object($leaf) && self::isObjectValue($leaf));
         if ($nested) {
-            throw new SerializationException(
-                "Parameter '$paramName' has a nested value under '$key', which cannot be written in this style"
-            );
+            throw self::nestedValue($paramName, $key);
         }
+    }
+
+    private static function nestedValue(string $paramName, string $key): SerializationException
+    {
+        return new SerializationException(
+            "Parameter '$paramName' has a nested value under '$key', which cannot be written in this style"
+        );
     }
 
     /**

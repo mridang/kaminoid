@@ -36,7 +36,7 @@ public final class BearerAuthenticator extends BaseAuthenticator {
    * @throws IllegalArgumentException if the token is empty or holds a character that is not
    *     printable ASCII
    */
-  public BearerAuthenticator(String host, String token) {
+  public BearerAuthenticator(String host, @Nullable String token) {
     this(host, token, null);
   }
 

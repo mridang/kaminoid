@@ -1307,6 +1307,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add a new pet to the store
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     /// <param name="pet">Create a new pet in the store (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1364,6 +1365,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add a new pet to the store, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     /// <param name="pet">Create a new pet in the store (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1398,6 +1400,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of AddPet and describes its call. */
     private ApiOperationCall AddPetCall(Pet pet, AddPetOptions? options)
     {
+        RequireOption(
+            pet,
+            nameof(pet),
+            "Missing the required parameter 'pet' when calling PetApi.AddPet"
+        );
         string path = "/pet";
 
         Dictionary<string, object?> queryParams = [];
@@ -1437,6 +1444,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1464,6 +1472,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: apiKeyHeader or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -1495,6 +1504,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add a label to a pet
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     /// <remarks>Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.</remarks>
     /// <param name="petId"> (required)</param>
@@ -1533,6 +1543,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add a label to a pet, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     /// <remarks>Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.</remarks>
     /// <param name="petId"> (required)</param>
@@ -1576,6 +1587,11 @@ public class PetApi : BaseApi, IPetApi
         AddPetLabelOptions? options
     )
     {
+        RequireOption(
+            petLabel,
+            nameof(petLabel),
+            "Missing the required parameter 'petLabel' when calling PetApi.AddPetLabel"
+        );
         string path = "/pet/{petId}/label";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -1629,6 +1645,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1660,6 +1677,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add a label to a pet
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     /// <remarks>Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.</remarks>
     /// <param name="petId"> (required)</param>
@@ -1692,6 +1710,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add a label to a pet, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     /// <remarks>Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.</remarks>
     /// <param name="petId"> (required)</param>
@@ -1807,6 +1826,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/label]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1833,6 +1853,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add photos to the pet's gallery
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     /// <remarks>Uploads one or more photos with structured metadata. The metadata part is serialised as JSON within the multipart body.</remarks>
     /// <param name="petId"> (required)</param>
@@ -1888,6 +1909,7 @@ public class PetApi : BaseApi, IPetApi
     /// Add photos to the pet's gallery, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     /// <remarks>Uploads one or more photos with structured metadata. The metadata part is serialised as JSON within the multipart body.</remarks>
     /// <param name="petId"> (required)</param>
@@ -2012,6 +2034,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2039,6 +2062,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/photos]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2070,6 +2094,7 @@ public class PetApi : BaseApi, IPetApi
     /// Record a treatment for a pet
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="petTreatment"> (required)</param>
@@ -2124,6 +2149,7 @@ public class PetApi : BaseApi, IPetApi
     /// Record a treatment for a pet, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="petTreatment"> (required)</param>
@@ -2164,6 +2190,11 @@ public class PetApi : BaseApi, IPetApi
         AddPetTreatmentOptions? options
     )
     {
+        RequireOption(
+            petTreatment,
+            nameof(petTreatment),
+            "Missing the required parameter 'petTreatment' when calling PetApi.AddPetTreatment"
+        );
         string path = "/pet/{petId}/treatment";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -2213,6 +2244,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2244,6 +2276,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petstore_auth (write:pets)</para>
+    /// <para><![CDATA[POST /pet/{petId}/treatment]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2275,6 +2308,7 @@ public class PetApi : BaseApi, IPetApi
     /// Appends a note to a pet, where every option is optional and the body is a form
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/notes/append]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -2305,6 +2339,7 @@ public class PetApi : BaseApi, IPetApi
     /// Appends a note to a pet, where every option is optional and the body is a form, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/notes/append]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -2398,6 +2433,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/notes/append]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2424,6 +2460,7 @@ public class PetApi : BaseApi, IPetApi
     /// Attach files in a multipart/mixed request
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     /// <remarks>Declares multipart/mixed so a declared multipart subtype other than form-data must reach the transport.</remarks>
     /// <param name="petId"> (required)</param>
@@ -2478,6 +2515,7 @@ public class PetApi : BaseApi, IPetApi
     /// Attach files in a multipart/mixed request, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     /// <remarks>Declares multipart/mixed so a declared multipart subtype other than form-data must reach the transport.</remarks>
     /// <param name="petId"> (required)</param>
@@ -2590,6 +2628,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2617,6 +2656,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/attachments]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2648,6 +2688,7 @@ public class PetApi : BaseApi, IPetApi
     /// Upload an image whose content type the caller chooses
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     /// <remarks>The image part lists two content types, so the caller picks one (D297). The note part has a header with no fixed value, which the caller supplies (D298), and one header whose value the document fixes.</remarks>
     /// <param name="petId"> (required)</param>
@@ -2702,6 +2743,7 @@ public class PetApi : BaseApi, IPetApi
     /// Upload an image whose content type the caller chooses, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     /// <remarks>The image part lists two content types, so the caller picks one (D297). The note part has a header with no fixed value, which the caller supplies (D298), and one header whose value the document fixes.</remarks>
     /// <param name="petId"> (required)</param>
@@ -2827,6 +2869,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2854,6 +2897,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/images]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2885,6 +2929,7 @@ public class PetApi : BaseApi, IPetApi
     /// Create an adoption request
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.</para>
     /// <param name="adoption"> (required)</param>
@@ -2938,6 +2983,7 @@ public class PetApi : BaseApi, IPetApi
     /// Create an adoption request, with its status code, headers and body.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.</para>
     /// <param name="adoption"> (required)</param>
@@ -2973,6 +3019,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of CreateAdoption and describes its call. */
     private ApiOperationCall CreateAdoptionCall(Adoption adoption, CreateAdoptionOptions? options)
     {
+        RequireOption(
+            adoption,
+            nameof(adoption),
+            "Missing the required parameter 'adoption' when calling PetApi.CreateAdoption"
+        );
         string path = "/adoptions";
 
         Dictionary<string, object?> queryParams = [];
@@ -3011,6 +3062,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3041,6 +3093,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: adoptions, pet</para>
     /// <para>Security: adoptionAuth (adoptions:write)</para>
+    /// <para><![CDATA[POST /adoptions]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3071,6 +3124,7 @@ public class PetApi : BaseApi, IPetApi
     /// Deletes a pet
     /// <para>Tags: pet</para>
     /// <para>Security: adminBasic or machineAuth (pets:write)</para>
+    /// <para><![CDATA[DELETE /pet/{petId}]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `pets:write` of `machineAuth`.</para>
     /// <param name="petId">Pet id to delete (required)</param>
@@ -3106,6 +3160,7 @@ public class PetApi : BaseApi, IPetApi
     /// Deletes a pet, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: adminBasic or machineAuth (pets:write)</para>
+    /// <para><![CDATA[DELETE /pet/{petId}]]></para>
     /// </summary>
     /// <para>Requires the OAuth scopes `pets:write` of `machineAuth`.</para>
     /// <param name="petId">Pet id to delete (required)</param>
@@ -3237,6 +3292,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: adminBasic or machineAuth (pets:write)</para>
+    /// <para><![CDATA[DELETE /pet/{petId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3263,6 +3319,7 @@ public class PetApi : BaseApi, IPetApi
     /// Download a vet document
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/documents/{documentId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw document bytes as an octet-stream. The original MIME type is communicated via the Content-Type response header.</remarks>
     /// <param name="petId"> (required)</param>
@@ -3311,6 +3368,7 @@ public class PetApi : BaseApi, IPetApi
     /// Download a vet document, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/documents/{documentId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw document bytes as an octet-stream. The original MIME type is communicated via the Content-Type response header.</remarks>
     /// <param name="petId"> (required)</param>
@@ -3420,6 +3478,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/documents/{documentId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3451,6 +3510,7 @@ public class PetApi : BaseApi, IPetApi
     /// List pets born on a given date
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     /// <param name="bornOn">Date of birth to match (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -3504,6 +3564,7 @@ public class PetApi : BaseApi, IPetApi
     /// List pets born on a given date, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     /// <param name="bornOn">Date of birth to match (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -3588,6 +3649,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3615,6 +3677,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/born-on/{bornOn}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3648,6 +3711,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3715,6 +3779,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3872,6 +3937,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [Obsolete(
@@ -3912,6 +3978,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}</para>
+    /// <para><![CDATA[GET /pet/findByStatus]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3954,6 +4021,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get external pet info
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
@@ -4009,6 +4077,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get external pet info, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
@@ -4110,6 +4179,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4142,6 +4212,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/external]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -4174,6 +4245,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get multi-server pet info
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
@@ -4229,6 +4301,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get multi-server pet info, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
@@ -4330,6 +4403,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4362,6 +4436,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/multi]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -4394,6 +4469,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get the pet's profile photo
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes of the pet's current avatar.</remarks>
     /// <param name="petId"> (required)</param>
@@ -4440,6 +4516,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get the pet's profile photo, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes of the pet's current avatar.</remarks>
     /// <param name="petId"> (required)</param>
@@ -4529,6 +4606,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4555,6 +4633,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get the pet's avatar thumbnail as base64
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     /// <remarks>Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI without a separate image request.</remarks>
     /// <param name="petId"> (required)</param>
@@ -4610,6 +4689,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get the pet's avatar thumbnail as base64, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     /// <remarks>Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI without a separate image request.</remarks>
     /// <param name="petId"> (required)</param>
@@ -4703,6 +4783,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4734,6 +4815,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -4766,9 +4848,10 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     /// <remarks>Returns a single pet</remarks>
-    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes. (required)</param>
+    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)</param>
     /// <example>Small breed ID (A common small-breed pet identifier): 1</example>
     /// <example>Large breed ID (A common large-breed pet identifier): 42</example>
     /// <example>Any id of a list kept in C:\users\Nina or under */* (An id read from C:\users\Nina, whatever the type */* is): 7</example>
@@ -4833,9 +4916,10 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     /// <remarks>Returns a single pet</remarks>
-    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes. (required)</param>
+    /// <param name="petId">ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -4942,6 +5026,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [Obsolete("This operation is deprecated.")]
@@ -4976,6 +5061,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Deprecated: yes</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5009,6 +5095,7 @@ public class PetApi : BaseApi, IPetApi
     /// Look up a pet by name (simple string path param + required query)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     /// <param name="name"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -5065,6 +5152,7 @@ public class PetApi : BaseApi, IPetApi
     /// Look up a pet by name (simple string path param + required query), with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     /// <param name="name"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -5222,6 +5310,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5249,6 +5338,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byName/{name}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5280,6 +5370,7 @@ public class PetApi : BaseApi, IPetApi
     /// Look up a pet by note (required query parameters whose value may be null)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5333,6 +5424,7 @@ public class PetApi : BaseApi, IPetApi
     /// Look up a pet by note (required query parameters whose value may be null), with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5460,6 +5552,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5486,6 +5579,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/byNote]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5517,6 +5611,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     /// <remarks>Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this operation can change or be removed without notice.</remarks>
     /// <param name="petId"> (required)</param>
@@ -5574,6 +5669,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     /// <remarks>Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this operation can change or be removed without notice.</remarks>
     /// <param name="petId"> (required)</param>
@@ -5666,6 +5762,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5695,6 +5792,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
     /// <para>Extensions: x-fern-availability="beta"</para>
+    /// <para><![CDATA[GET /pet/{petId}/passport]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5727,6 +5825,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a photo or its metadata
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.</remarks>
     /// <param name="petId"> (required)</param>
@@ -5775,6 +5874,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a photo or its metadata, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.</remarks>
     /// <param name="petId"> (required)</param>
@@ -5880,6 +5980,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5911,6 +6012,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a photo or its metadata
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.</remarks>
     /// <param name="petId"> (required)</param>
@@ -5959,6 +6061,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a photo or its metadata, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.</remarks>
     /// <param name="petId"> (required)</param>
@@ -6068,6 +6171,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6099,6 +6203,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a photo or its metadata
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.</remarks>
     /// <param name="petId"> (required)</param>
@@ -6147,6 +6252,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a photo or its metadata, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <remarks>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.</remarks>
     /// <param name="petId"> (required)</param>
@@ -6256,6 +6362,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/photos/{photoId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6284,11 +6391,12 @@ public class PetApi : BaseApi, IPetApi
     }
 
     /// <summary>
-    /// <![CDATA[Get a <plain> \"text\" summary & it's short]]>
+    /// <![CDATA[Get a <plain> "text" summary & it's short]]>
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
-    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & \"c\" it's done]]></remarks>
+    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done]]></remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="asOf">Summary date, sent as a matrix-style path segment (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -6346,11 +6454,12 @@ public class PetApi : BaseApi, IPetApi
     }
 
     /// <summary>
-    /// <![CDATA[Get a <plain> \"text\" summary & it's short, with its status code, headers and body.]]>
+    /// <![CDATA[Get a <plain> "text" summary & it's short, with its status code, headers and body.]]>
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
-    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & \"c\" it's done]]></remarks>
+    /// <remarks><![CDATA[Returns '''plain''' text for /pets/#{id} and <b> & "c" it's done]]></remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="asOf">Summary date, sent as a matrix-style path segment (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -6541,6 +6650,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6573,6 +6683,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/summary/{asOf}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -6605,6 +6716,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a tag for a pet
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="tagName"> (required)</param>
@@ -6664,6 +6776,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get a tag for a pet, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="tagName"> (required)</param>
@@ -6911,6 +7024,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6943,6 +7057,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/tag/{tagName}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -6975,6 +7090,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get staging pet info
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
@@ -7030,6 +7146,7 @@ public class PetApi : BaseApi, IPetApi
     /// Get staging pet info, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
@@ -7131,6 +7248,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7163,6 +7281,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/{petId}/staging]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7195,6 +7314,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists archived pets; it looks paged, and the generator option says it is not
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7245,6 +7365,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists archived pets; it looks paged, and the generator option says it is not, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7327,6 +7448,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7352,6 +7474,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/archive]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7381,6 +7504,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists the pet catalog one page at a time with a next-cursor token
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7431,6 +7555,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists the pet catalog one page at a time with a next-cursor token, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7543,6 +7668,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7568,6 +7694,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7597,6 +7724,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists the pet catalog one page at a time with a next-cursor token (as a lazy paginator over its items)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/catalog]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -7644,6 +7772,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pet events; only the generator option says it is paged
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7694,6 +7823,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pet events; only the generator option says it is paged, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7776,6 +7906,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7801,6 +7932,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7830,6 +7962,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pet events; only the generator option says it is paged (as a lazy paginator over its items)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/events]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -7877,6 +8010,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists the pet feed one page at a time with a Link header
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7927,6 +8061,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists the pet feed one page at a time with a Link header, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8016,6 +8151,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8041,6 +8177,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -8070,6 +8207,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists the pet feed one page at a time with a Link header (as a lazy paginator over its items)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/feed]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -8109,6 +8247,7 @@ public class PetApi : BaseApi, IPetApi
     /// Finds pets and their owners; two lists make it ambiguous, so it is not paged
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8159,6 +8298,7 @@ public class PetApi : BaseApi, IPetApi
     /// Finds pets and their owners; two lists make it ambiguous, so it is not paged, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8241,6 +8381,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8266,6 +8407,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/matches]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -8295,6 +8437,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets with the URL of the next page in the body
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8345,6 +8488,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets with the URL of the next page in the body, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8438,6 +8582,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8463,6 +8608,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -8492,6 +8638,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets with the URL of the next page in the body (as a lazy paginator over its items)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/next]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -8533,6 +8680,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8588,6 +8736,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8675,6 +8824,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8705,6 +8855,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -8739,6 +8890,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/notes]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -8790,6 +8942,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets by offset and limit; the list ends on an empty page
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8840,6 +8993,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets by offset and limit; the list ends on an empty page, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8937,6 +9091,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8962,6 +9117,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -8991,6 +9147,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets by offset and limit; the list ends on an empty page (as a lazy paginator over its items)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/offsets]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -9038,6 +9195,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets one numbered page at a time; the list ends on an empty page
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -9088,6 +9246,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets one numbered page at a time; the list ends on an empty page, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -9185,6 +9344,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -9210,6 +9370,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -9239,6 +9400,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets one numbered page at a time; the list ends on an empty page (as a lazy paginator over its items)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/pages]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -9286,6 +9448,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets after the id of the last one; the has_more flag says when the list ends
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -9336,6 +9499,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets after the id of the last one; the has_more flag says when the list ends, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -9433,6 +9597,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -9458,6 +9623,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -9487,6 +9653,7 @@ public class PetApi : BaseApi, IPetApi
     /// Lists pets after the id of the last one; the has_more flag says when the list ends (as a lazy paginator over its items)
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
+    /// <para><![CDATA[GET /pet/after]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -9534,6 +9701,7 @@ public class PetApi : BaseApi, IPetApi
     /// <summary>
     /// Post a note in either JSON or XML
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     /// <param name="postNoteRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -9564,6 +9732,7 @@ public class PetApi : BaseApi, IPetApi
     /// <summary>
     /// Post a note in either JSON or XML, with its status code, headers and body.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     /// <param name="postNoteRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -9595,6 +9764,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of PostNote and describes its call. */
     private ApiOperationCall PostNoteCall(PostNoteRequest postNoteRequest, PostNoteOptions? options)
     {
+        RequireOption(
+            postNoteRequest,
+            nameof(postNoteRequest),
+            "Missing the required parameter 'postNoteRequest' when calling PetApi.PostNote"
+        );
         string path = "/notes";
 
         Dictionary<string, object?> queryParams = [];
@@ -9629,6 +9803,7 @@ public class PetApi : BaseApi, IPetApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -9656,6 +9831,7 @@ public class PetApi : BaseApi, IPetApi
     /// <summary>
     /// Post a note in either JSON or XML
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     /// <param name="postNoteRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -9686,6 +9862,7 @@ public class PetApi : BaseApi, IPetApi
     /// <summary>
     /// Post a note in either JSON or XML, with its status code, headers and body.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     /// <param name="postNoteRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -9722,6 +9899,11 @@ public class PetApi : BaseApi, IPetApi
         PostNoteXmlOptions? options
     )
     {
+        RequireOption(
+            postNoteRequest,
+            nameof(postNoteRequest),
+            "Missing the required parameter 'postNoteRequest' when calling PetApi.PostNoteXml"
+        );
         string path = "/notes";
 
         Dictionary<string, object?> queryParams = [];
@@ -9756,6 +9938,7 @@ public class PetApi : BaseApi, IPetApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
+    /// <para><![CDATA[POST /notes]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -9784,6 +9967,7 @@ public class PetApi : BaseApi, IPetApi
     /// Reads a pet as a machine client
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     /// <remarks>Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the same scheme.</remarks>
     /// <para>Requires the OAuth scopes `pets:read` of `machineAuth`.</para>
@@ -9839,6 +10023,7 @@ public class PetApi : BaseApi, IPetApi
     /// Reads a pet as a machine client, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     /// <remarks>Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the same scheme.</remarks>
     /// <para>Requires the OAuth scopes `pets:read` of `machineAuth`.</para>
@@ -9932,6 +10117,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -9962,6 +10148,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: machineAuth (pets:read)</para>
+    /// <para><![CDATA[GET /pet/{petId}/machine-read]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -9992,6 +10179,7 @@ public class PetApi : BaseApi, IPetApi
     /// Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/catalog-entries]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields"> (required)</param>
@@ -10029,6 +10217,7 @@ public class PetApi : BaseApi, IPetApi
     /// Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/catalog-entries]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields"> (required)</param>
@@ -10074,6 +10263,13 @@ public class PetApi : BaseApi, IPetApi
         RecordPetCatalogEntryOptions? options
     )
     {
+        RequireOption(
+            petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            nameof(
+                petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+            ),
+            "Missing the required parameter 'petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields' when calling PetApi.RecordPetCatalogEntry"
+        );
         string path = "/pet/{petId}/catalog-entries";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -10124,6 +10320,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/catalog-entries]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -10159,6 +10356,7 @@ public class PetApi : BaseApi, IPetApi
     /// Registers a callback for a pet, with a uri query parameter and a required uri form field
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/webhooks]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -10189,6 +10387,7 @@ public class PetApi : BaseApi, IPetApi
     /// Registers a callback for a pet, with a uri query parameter and a required uri form field, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/webhooks]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -10331,6 +10530,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/webhooks]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -10361,6 +10561,7 @@ public class PetApi : BaseApi, IPetApi
     /// Schedule a reminder for a pet
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/reminder]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="petLabel"> (optional)</param>
@@ -10394,6 +10595,7 @@ public class PetApi : BaseApi, IPetApi
     /// Schedule a reminder for a pet, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/reminder]]></para>
     /// </summary>
     /// <param name="petId"> (required)</param>
     /// <param name="petLabel"> (optional)</param>
@@ -10542,6 +10744,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/reminder]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -10574,6 +10777,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -10629,6 +10833,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -10799,6 +11004,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -10829,6 +11035,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -10863,6 +11070,7 @@ public class PetApi : BaseApi, IPetApi
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBearer</para>
     /// <para>Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}</para>
+    /// <para><![CDATA[GET /pet/search]]></para>
     /// </summary>
     /// <remarks>
     /// Returns the items as a lazy <see cref="Paginator{T, TCursor}"/>: no request is sent until you
@@ -10915,8 +11123,9 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's profile photo
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="setPetAvatarRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -10949,8 +11158,9 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's profile photo, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="setPetAvatarRequest"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -10992,6 +11202,11 @@ public class PetApi : BaseApi, IPetApi
         SetPetAvatarOptions? options
     )
     {
+        RequireOption(
+            setPetAvatarRequest,
+            nameof(setPetAvatarRequest),
+            "Missing the required parameter 'setPetAvatarRequest' when calling PetApi.SetPetAvatar"
+        );
         string path = "/pet/{petId}/avatar";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -11045,6 +11260,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -11076,8 +11292,9 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's profile photo
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11110,8 +11327,9 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's profile photo, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11153,6 +11371,11 @@ public class PetApi : BaseApi, IPetApi
         SetPetAvatarJpegOptions? options
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.SetPetAvatarJpeg"
+        );
         string path = "/pet/{petId}/avatar";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -11207,6 +11430,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -11238,8 +11462,9 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's profile photo
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11272,8 +11497,9 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's profile photo, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
-    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.</remarks>
+    /// <remarks>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds """ triple quotes.</remarks>
     /// <param name="petId"> (required)</param>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -11315,6 +11541,11 @@ public class PetApi : BaseApi, IPetApi
         SetPetAvatarPngOptions? options
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.SetPetAvatarPng"
+        );
         string path = "/pet/{petId}/avatar";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -11369,6 +11600,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -11400,6 +11632,7 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's avatar thumbnail as base64
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     /// <remarks>Accepts either a single base64-encoded thumbnail or an array of candidates; the server selects the most suitable one.</remarks>
     /// <param name="petId"> (required)</param>
@@ -11439,6 +11672,7 @@ public class PetApi : BaseApi, IPetApi
     /// Set the pet's avatar thumbnail as base64, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     /// <remarks>Accepts either a single base64-encoded thumbnail or an array of candidates; the server selects the most suitable one.</remarks>
     /// <param name="petId"> (required)</param>
@@ -11535,6 +11769,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/avatar/thumbnail]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -11566,6 +11801,7 @@ public class PetApi : BaseApi, IPetApi
     /// Update a pet's notification preferences
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     /// <remarks>Submits preferences as an application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key) serialization and optional-field omission so the wire bytes are identical across every SDK.</remarks>
     /// <param name="petId"> (required)</param>
@@ -11621,6 +11857,7 @@ public class PetApi : BaseApi, IPetApi
     /// Update a pet's notification preferences, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     /// <remarks>Submits preferences as an application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key) serialization and optional-field omission so the wire bytes are identical across every SDK.</remarks>
     /// <param name="petId"> (required)</param>
@@ -11800,6 +12037,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -11831,6 +12069,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/preferences]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -11862,6 +12101,7 @@ public class PetApi : BaseApi, IPetApi
     /// Update an existing pet
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     /// <param name="petId">ID of pet to update (required)</param>
     /// <param name="pet">Pet object that needs to be updated (required)</param>
@@ -11923,6 +12163,7 @@ public class PetApi : BaseApi, IPetApi
     /// Update an existing pet, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     /// <param name="petId">ID of pet to update (required)</param>
     /// <param name="pet">Pet object that needs to be updated (required)</param>
@@ -11960,6 +12201,11 @@ public class PetApi : BaseApi, IPetApi
     /* Checks the arguments of UpdatePet and describes its call. */
     private ApiOperationCall UpdatePetCall(long petId, Pet pet, UpdatePetOptions? options)
     {
+        RequireOption(
+            pet,
+            nameof(pet),
+            "Missing the required parameter 'pet' when calling PetApi.UpdatePet"
+        );
         string path = "/pet/{petId}";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -12014,6 +12260,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -12042,6 +12289,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -12074,6 +12322,7 @@ public class PetApi : BaseApi, IPetApi
     /// Update a part of a pet's profile
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PATCH /pet/{petId}/profile]]></para>
     /// </summary>
     /// <remarks>A property that is left out keeps its value, and a property that is null is cleared.</remarks>
     /// <param name="petId">ID of the pet to update (required)</param>
@@ -12107,6 +12356,7 @@ public class PetApi : BaseApi, IPetApi
     /// Update a part of a pet's profile, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PATCH /pet/{petId}/profile]]></para>
     /// </summary>
     /// <remarks>A property that is left out keeps its value, and a property that is null is cleared.</remarks>
     /// <param name="petId">ID of the pet to update (required)</param>
@@ -12149,6 +12399,11 @@ public class PetApi : BaseApi, IPetApi
         UpdatePetProfileOptions? options
     )
     {
+        RequireOption(
+            petProfileUpdate,
+            nameof(petProfileUpdate),
+            "Missing the required parameter 'petProfileUpdate' when calling PetApi.UpdatePetProfile"
+        );
         string path = "/pet/{petId}/profile";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -12198,6 +12453,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PATCH /pet/{petId}/profile]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -12229,6 +12485,7 @@ public class PetApi : BaseApi, IPetApi
     /// Upload the pet's adoption certificate
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     /// <remarks>Attaches a single adoption certificate document. No metadata fields are required alongside the file.</remarks>
     /// <param name="petId"> (required)</param>
@@ -12284,6 +12541,7 @@ public class PetApi : BaseApi, IPetApi
     /// Upload the pet's adoption certificate, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     /// <remarks>Attaches a single adoption certificate document. No metadata fields are required alongside the file.</remarks>
     /// <param name="petId"> (required)</param>
@@ -12395,6 +12653,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -12426,6 +12685,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/certificate]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -12457,6 +12717,7 @@ public class PetApi : BaseApi, IPetApi
     /// Attach a vet document or health record
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <remarks>Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.</remarks>
     /// <param name="petId"> (required)</param>
@@ -12512,6 +12773,7 @@ public class PetApi : BaseApi, IPetApi
     /// Attach a vet document or health record, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <remarks>Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.</remarks>
     /// <param name="petId"> (required)</param>
@@ -12644,6 +12906,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -12675,6 +12938,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -12706,6 +12970,7 @@ public class PetApi : BaseApi, IPetApi
     /// Attach a vet document or health record
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <remarks>Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.</remarks>
     /// <param name="petId"> (required)</param>
@@ -12763,6 +13028,7 @@ public class PetApi : BaseApi, IPetApi
     /// Attach a vet document or health record, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <remarks>Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.</remarks>
     /// <param name="petId"> (required)</param>
@@ -12806,6 +13072,11 @@ public class PetApi : BaseApi, IPetApi
         UploadPetDocumentOctetOptions? options
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.UploadPetDocumentOctet"
+        );
         string path = "/pet/{petId}/documents";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -12860,6 +13131,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -12892,6 +13164,7 @@ public class PetApi : BaseApi, IPetApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /pet/{petId}/documents]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -12924,6 +13197,7 @@ public class PetApi : BaseApi, IPetApi
     /// Upload a scan of the pet's paperwork
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/scan]]></para>
     /// </summary>
     /// <remarks>Accepts the scan in any image format and returns the processed scan in whatever format the server chooses.</remarks>
     /// <param name="petId"> (required)</param>
@@ -12980,6 +13254,7 @@ public class PetApi : BaseApi, IPetApi
     /// Upload a scan of the pet's paperwork, with its status code, headers and body.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/scan]]></para>
     /// </summary>
     /// <remarks>Accepts the scan in any image format and returns the processed scan in whatever format the server chooses.</remarks>
     /// <param name="petId"> (required)</param>
@@ -13025,6 +13300,11 @@ public class PetApi : BaseApi, IPetApi
         string? requestContentType = null
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling PetApi.UploadPetScan"
+        );
         string path = "/pet/{petId}/scan";
         path = path.Replace(
             "{" + nameof(petId) + "}",
@@ -13118,6 +13398,7 @@ public class PetApi : BaseApi, IPetApi
     /// and the call hook is not called.
     /// <para>Tags: pet</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[PUT /pet/{petId}/scan]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(

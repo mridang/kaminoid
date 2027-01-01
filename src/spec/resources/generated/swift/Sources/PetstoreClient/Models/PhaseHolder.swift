@@ -55,3 +55,5 @@ public struct PhaseHolder: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.phase), forKey: .phase)
   }
 }
+
+extension PhaseHolder: JSONObjectModel {}

@@ -103,8 +103,7 @@ public class TreatmentRecord {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "TreatmentRecord holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "TreatmentRecord holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

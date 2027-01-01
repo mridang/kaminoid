@@ -34,11 +34,13 @@ mod tests {
     use super::form_url_encode;
 
     #[test]
-    /* bhv: serializationwire057 */
     fn a_form_urlencoded_body_keeps_only_the_unreserved_set_literal_and_escapes_the_rest() {
         assert_eq!(
             form_url_encode("Az09-_.~*!'() "),
             "Az09-_.~%2A%21%27%28%29+"
         );
+        /* A form field is the encoded name, then `=`, then the encoded value. */
+        let field = format!("{}={}", form_url_encode("k~*"), form_url_encode("a~b*c!d'e(f)g h"));
+        assert_eq!("k~%2A=a~b%2Ac%21d%27e%28f%29g+h", field);
     }
 }

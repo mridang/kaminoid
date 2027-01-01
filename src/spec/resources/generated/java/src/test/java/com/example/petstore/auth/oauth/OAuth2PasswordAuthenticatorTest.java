@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -40,7 +39,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword951")
   @DisplayName(
       "a client id, client secret, username or password with a control character is refused when"
           + " the authenticator is built")
@@ -72,83 +70,18 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword014")
-  @DisplayName("the token request uses the password grant type")
-  void sendsPasswordGrantType() {
-    AtomicReference<String> capturedBody = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedBody.set(body != null ? body.toString() : "");
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OAuth2PasswordAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    String body = capturedBody.get();
-    assertNotNull(body);
-    assertTrue(body.contains("grant_type=password"));
+  @DisplayName("the credentials of an authenticator cannot be reassigned")
+  void theCredentialsOfAnAuthenticatorCannotBeReassigned() throws NoSuchFieldException {
+    for (String name :
+        new String[] {"clientSecret", "clientId", "tokenUrl", "username", "password"}) {
+      java.lang.reflect.Field field = OAuth2PasswordAuthenticator.class.getDeclaredField(name);
+      assertTrue(java.lang.reflect.Modifier.isFinal(field.getModifiers()), name + " must be final");
+    }
   }
 
   @Test
-  @Tag("authoauthtwopassword016")
-  @DisplayName("the token request carries the username and password")
-  void sendsUsernameAndPassword() {
-    AtomicReference<String> capturedBody = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedBody.set(body != null ? body.toString() : "");
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OAuth2PasswordAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    String body = capturedBody.get();
-    assertNotNull(body);
-    assertTrue(body.contains("username=testuser"));
-    assertTrue(body.contains("password=testpass"));
-  }
-
-  @Test
-  @Tag("authoauthtwoclientcred011")
-  @DisplayName("the token request sends the client id and secret")
-  void sendsClientIdAndSecret() {
-    AtomicReference<String> capturedBody = new AtomicReference<>();
-    ApiClient client =
-        (method, url, headers, body) -> {
-          capturedBody.set(body != null ? body.toString() : "");
-          return new ApiHttpResponse(
-              200,
-              "{\"access_token\":\"at\",\"expires_in\":3600}",
-              ApiHttpResponse.ResponseHeaders.empty());
-        };
-
-    OAuth2PasswordAuthenticator auth = createAuthenticator();
-    auth.setApiClient(client);
-
-    auth.getAuthHeaders();
-
-    String body = capturedBody.get();
-    assertNotNull(body);
-    assertTrue(body.contains("client_id=my-client-id"));
-    assertTrue(body.contains("client_secret=my-client-secret"));
-  }
-
-  @Test
-  @Tag("authoauthtwoclientcred008")
-  @DisplayName("returns authorization bearer header")
-  void returnsAuthorizationBearerHeader() {
+  @DisplayName("the access token is returned as a bearer authorization header")
+  void theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
     ApiClient client =
         (method, url, headers, body) ->
             new ApiHttpResponse(
@@ -165,7 +98,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword019")
   @DisplayName("uses refresh token on subsequent calls")
   void usesRefreshTokenOnSubsequentCalls() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -204,7 +136,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword021")
   @DisplayName("the password grant token request body uses a fixed parameter order")
   void thePasswordGrantTokenRequestBodyUsesAFixedParameterOrder() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -228,7 +159,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword009")
   @DisplayName("refresh in body mode carries the client credentials")
   void refreshInBodyModeCarriesTheClientCredentials() {
     List<String> urls = new java.util.ArrayList<>();
@@ -272,7 +202,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword008")
   @DisplayName("refresh in basic mode carries the basic header and no client id")
   void refreshInBasicModeCarriesTheBasicHeaderAndNoClientId() {
     List<String> bodies = new java.util.ArrayList<>();
@@ -319,7 +248,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword010")
   @DisplayName("rejected refresh re runs the password grant")
   void rejectedRefreshReRunsThePasswordGrant() {
     List<String> urls = new java.util.ArrayList<>();
@@ -369,16 +297,14 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode014")
-  @DisplayName("the authenticator host is the configured host")
-  void getHostReturnsConfiguredHost() {
+  @DisplayName("the authenticator reports the host it was configured with")
+  void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2PasswordAuthenticator auth = createAuthenticator();
 
     assertEquals("https://api.example.com", auth.getHost());
   }
 
   @Test
-  @Tag("authoauthtwoclientcred002")
   @DisplayName("basic auth url encodes client id and secret")
   void basicAuthUrlEncodesClientIdAndSecret() {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -425,7 +351,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword017")
   @DisplayName("the first grant goes to token url and the refresh grant to refresh url")
   void theFirstGrantGoesToTokenUrlAndTheRefreshGrantToRefreshUrl() {
     // RFC 6749 §4.3.2 and §6: the password grant goes to the token
@@ -466,7 +391,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword006")
   @DisplayName("the password refresh grant goes to the refresh URL and falls back to the token URL")
   void thePasswordRefreshGrantGoesToTheRefreshURLAndFallsBackToTheTokenURL() {
     List<String> urls = new java.util.ArrayList<>();
@@ -495,7 +419,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword022")
   @DisplayName(
       "the password wrapper sends the first grant to the token URL and refreshes at its URL")
   void thePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL() {
@@ -528,7 +451,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode020")
   @DisplayName("the password scheme wrapper sends the spec scopes and urls")
   void thePasswordSchemeWrapperSendsTheSpecScopesAndUrls() {
     List<String> urls = new java.util.ArrayList<>();
@@ -564,7 +486,82 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred001")
+  @DisplayName("a password scheme wrapper keeps its username password and token url")
+  void passwordSchemeWrapperKeepsItsUsernamePasswordAndTokenUrl() {
+    List<String> urls = new java.util.ArrayList<>();
+    AtomicReference<String> capturedBody = new AtomicReference<>();
+    ApiClient client =
+        (method, url, headers, body) -> {
+          urls.add(url);
+          capturedBody.set(body != null ? body.toString() : "");
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"tok1\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+
+    LegacyAuthPasswordAuthenticator auth =
+        new LegacyAuthPasswordAuthenticator(
+            "https://api.example.com", "id", "secret", "user", "pass");
+    auth.setApiClient(client);
+    auth.getAuthHeaders();
+
+    String body = capturedBody.get();
+    assertTrue(List.of(body.split("&")).contains("username=user"), body);
+    assertTrue(List.of(body.split("&")).contains("password=pass"), body);
+    assertEquals(List.of("https://auth.example.com/oauth/token"), urls);
+  }
+
+  @Test
+  @DisplayName(
+      "a password scheme authenticator keeps its credentials and the urls the spec declares")
+  void passwordSchemeAuthenticatorKeepsItsCredentialsAndTheUrlsTheSpecDeclares() {
+    AtomicReference<String> capturedUrl = new AtomicReference<>();
+    AtomicReference<String> capturedBody = new AtomicReference<>();
+    ApiClient client =
+        (method, url, headers, body) -> {
+          capturedUrl.set(url);
+          capturedBody.set(body != null ? body.toString() : "");
+          return new ApiHttpResponse(
+              200,
+              "{\"access_token\":\"tok1\",\"expires_in\":3600}",
+              ApiHttpResponse.ResponseHeaders.empty());
+        };
+    OAuth2PasswordAuthenticator auth = createAuthenticator();
+    auth.setApiClient(client);
+
+    assertEquals("https://api.example.com", auth.getHost());
+    auth.getAuthHeaders();
+
+    assertEquals("https://auth.example.com/token", capturedUrl.get());
+    String body = capturedBody.get();
+    assertTrue(body.contains("client_id=my-client-id"), body);
+    assertTrue(body.contains("client_secret=my-client-secret"), body);
+    assertTrue(body.contains("username=testuser"), body);
+    assertTrue(body.contains("password=testpass"), body);
+  }
+
+  @Test
+  @DisplayName("a password authenticator refuses a missing token url username or password")
+  void passwordAuthenticatorRefusesAMissingTokenUrlUsernameOrPassword() {
+    for (String missing : List.of("tokenUrl", "username", "password")) {
+      NullPointerException ex =
+          assertThrowsExactly(
+              NullPointerException.class,
+              () ->
+                  new OAuth2PasswordAuthenticator(
+                      "https://api.example.com",
+                      "my_client_id",
+                      "my_client_secret",
+                      missing.equals("tokenUrl") ? null : "https://auth.example.com/token",
+                      missing.equals("username") ? null : "testuser",
+                      missing.equals("password") ? null : "testpass",
+                      List.of()));
+      assertEquals(missing, ex.getMessage());
+    }
+  }
+
+  @Test
   @DisplayName(
       "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
   void basicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation() {
@@ -627,10 +624,8 @@ class OAuth2PasswordAuthenticatorTest {
    * resource-owner password may appear, and a {@code ***} redaction marker must be present.
    */
   @Test
-  @Tag("authbasic006")
-  @DisplayName(
-      "the string form of a password authenticator masks the client secret and the password")
-  void redactsSecret() {
+  @DisplayName("the string form of the password scheme masks the client secret and the password")
+  void theStringFormOfThePasswordSchemeMasksTheClientSecretAndThePassword() {
     OAuth2PasswordAuthenticator auth = createAuthenticator();
     String repr = auth.toString();
     assertFalse(repr.contains("my-client-secret"));
@@ -647,7 +642,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoclientcred006")
   @DisplayName(
       "the password token body keeps tilde literal and percent encodes reserved punctuation")
   void thePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() {
@@ -679,7 +673,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword015")
   @DisplayName("sends scopes with spaces as plus in the token body")
   void sendsScopesWithSpacesAsPlusInTheTokenBody() {
     AtomicReference<String> capturedBody = new AtomicReference<>();
@@ -703,7 +696,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode025")
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     String repr = createAuthenticator().toString();
@@ -715,7 +707,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword004")
   @DisplayName("invalidate access token keeps the refresh token and refreshes with it")
   void invalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt() {
     java.util.List<String> bodies = new java.util.ArrayList<>();
@@ -743,9 +734,8 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authscheme014")
-  @DisplayName("an empty password scheme environment variable counts as unset and fails naming it")
-  void anEmptyPasswordSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt() {
+  @DisplayName("an empty password scheme variable counts as unset and fails naming it")
+  void anEmptyPasswordSchemeVariableCountsAsUnsetAndFailsNamingIt() {
     Map<String, String> environment =
         Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", "");
     IllegalArgumentException ex =
@@ -766,7 +756,6 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth051")
   @DisplayName("the password grant posts to the token URL and refreshes at the refresh URL")
   void thePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() {
     java.util.concurrent.atomic.AtomicReference<String> calledUrl =
@@ -800,11 +789,11 @@ class OAuth2PasswordAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwopassword950")
   @DisplayName(
       "the password authenticator sends its token parameters, hands its token to the listener and"
-          + " revokes it")
-  void sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() {
+          + " revokes it with its own client authentication")
+  void
+      thePasswordAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication() {
     List<String> sent = new java.util.ArrayList<>();
     ApiClient client =
         (method, url, headers, body) -> {

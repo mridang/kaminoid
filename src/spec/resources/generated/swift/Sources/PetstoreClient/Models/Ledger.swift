@@ -60,3 +60,5 @@ public struct Ledger: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.entryIds), forKey: .entryIds)
   }
 }
+
+extension Ledger: JSONObjectModel {}

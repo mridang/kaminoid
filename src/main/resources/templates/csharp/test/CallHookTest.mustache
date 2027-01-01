@@ -44,7 +44,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "chained hooks start in order finish their observers in reverse and skip a no op hook")]
-    [Trait("bhv", "hooks020")]
     public void ChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook()
     {
         var log = new List<string>();
@@ -74,7 +73,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "a hook sees the headers as edited by the hooks before it")]
-    [Trait("bhv", "hooks024")]
     public void AHookSeesTheHeadersAsEditedByTheHooksBeforeIt()
     {
         var reader = new Reader();
@@ -84,18 +82,9 @@ public class CallHookTest
         Assert.Equal(new Dictionary<string, string> { ["X-a"] = "a" }, reader.Seen);
     }
 
-    [Fact(DisplayName = "a chain of hooks that observe nothing returns no observer")]
-    [Trait("bhv", "langcsharp051")]
-    public void AChainOfHooksThatObserveNothingReturnsNoObserver()
-    {
-        ICallHook chain = ICallHook.Chain(new Probe("a", [], observes: false), new Probe("b", [], observes: false));
 
-        Assert.Null(chain.Start(Info, new Dictionary<string, string>()));
-    }
-
-    [Fact(DisplayName = "an error from a later hook reaches the caller and finishes the observers already started")]
-    [Trait("bhv", "hooks025")]
-    public void AnErrorFromALaterHookReachesTheCallerAndFinishesTheObserversAlreadyStarted()
+    [Fact(DisplayName = "a later hook that refuses the call finishes the observers already started and the caller gets its error")]
+    public void ALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError()
     {
         var log = new List<string>();
         var failure = new InvalidOperationException("refused");
@@ -112,8 +101,35 @@ public class CallHookTest
         Assert.Equal(TimeSpan.Zero, Assert.Single(first.Outcomes).Duration);
     }
 
+    private static bool CannotBeChanged(System.Reflection.PropertyInfo property) =>
+        property.SetMethod is null
+        || property.SetMethod.ReturnParameter.GetRequiredCustomModifiers()
+            .Any(modifier => modifier.Name == "IsExternalInit");
+
+    [Fact(DisplayName = "the call information and the outcome given to a call hook cannot be changed")]
+    public void TheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged()
+    {
+        var clock = new FakeTimeProvider();
+        var info = new CallInfo(
+            "getItem", "GET", "/items/{id}", "https://api.example.com/items/7", "api.example.com", clock);
+        var outcome = new CallOutcome(200, ResponseHeaders.Empty, null, TimeSpan.FromSeconds(0.25));
+
+        Assert.Equal("getItem", info.OperationId);
+        Assert.Equal("GET", info.Method);
+        Assert.Equal("/items/{id}", info.UrlTemplate);
+        Assert.Equal("https://api.example.com/items/7", info.Url);
+        Assert.Equal("api.example.com", info.ServerAddress);
+        Assert.Same(clock, info.Clock);
+        Assert.Equal(200, outcome.StatusCode);
+        Assert.Empty(outcome.Headers!.Names);
+        Assert.Null(outcome.Error);
+        Assert.Equal(0.25, outcome.Duration.TotalSeconds, 9);
+
+        Assert.All(typeof(CallInfo).GetProperties(), property => Assert.True(CannotBeChanged(property), property.Name));
+        Assert.All(typeof(CallOutcome).GetProperties(), property => Assert.True(CannotBeChanged(property), property.Name));
+    }
+
     [Fact(DisplayName = "a call hook chain refuses a null hook list")]
-    [Trait("bhv", "langcsharp053")]
     public void ACallHookChainRefusesANullHookList()
     {
         _ = Assert.Throws<ArgumentNullException>(() => ICallHook.Chain(null!));
@@ -164,7 +180,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "the logging hook writes one debug record with the agreed fields")]
-    [Trait("bhv", "logging001")]
     public void TheLoggingHookWritesOneDebugRecordWithTheAgreedFields()
     {
         var (level, pairs, _) = Assert.Single(LogFailedCall(LogLevel.Debug).Records);
@@ -174,7 +189,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "no record of the logging hook holds a query string a header value or a credential")]
-    [Trait("bhv", "logging002")]
     public void NoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential()
     {
         Assert.DoesNotContain(
@@ -182,7 +196,6 @@ public class CallHookTest
     }
 
     [Fact(DisplayName = "the logging hook writes one warning record for a retry")]
-    [Trait("bhv", "logging003")]
     public void TheLoggingHookWritesOneWarningRecordForARetry()
     {
         var logger = new RecordingLogger(LogLevel.Debug);
@@ -195,5 +208,65 @@ public class CallHookTest
         Assert.Equal(
             ["{{callLog.reasonRateLimit}}", 1, 0.5],
             pairs.Where(pair => pair.Key.StartsWith("retry.", StringComparison.Ordinal)).Select(pair => pair.Value));
+    }
+
+    [Fact(DisplayName = "a call hook chain returns no observer when no hook returns one")]
+    public void ACallHookChainReturnsNoObserverWhenNoHookReturnsOne()
+    {
+        var info = new CallInfo("op", "GET", "/items", "http://localhost/items", "http://localhost", System.TimeProvider.System);
+        ICallHook chain = ICallHook.Chain(new SilentHook(), new SilentHook());
+
+        Assert.Null(chain.Start(info, new Dictionary<string, string>()));
+    }
+
+    private sealed class SilentHook : ICallHook
+    {
+        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) => null;
+    }
+
+    [Fact(DisplayName = "a chain of call hooks is itself a call hook")]
+    public void AChainOfCallHooksIsItselfACallHook()
+    {
+        ICallHook chain = ICallHook.Chain(new Probe("a", new List<string>()));
+
+        Assert.IsAssignableFrom<ICallHook>(chain);
+    }
+
+    [Fact(DisplayName = "a chain of no hooks does nothing")]
+    public void AChainOfNoHooksDoesNothing()
+    {
+        var headers = new Dictionary<string, string>();
+        ICallHook chain = ICallHook.Chain();
+
+        Assert.Null(chain.Start(Info, headers));
+        Assert.Empty(headers);
+    }
+
+    private sealed class FailingFinishHook(List<string> log) : ICallHook
+    {
+        public ICallObserver? Start(CallInfo info, IDictionary<string, string> headers) => new FailingObserver(log);
+
+        private sealed class FailingObserver(List<string> log) : ICallObserver
+        {
+            public void Finish(CallOutcome outcome)
+            {
+                log.Add("finish failing");
+                throw new InvalidOperationException("observer failed");
+            }
+        }
+    }
+
+    [Fact(DisplayName = "a failing observer does not stop the other observers from finishing")]
+    public void AFailingObserverDoesNotStopTheOtherObserversFromFinishing()
+    {
+        var log = new List<string>();
+        var headers = new Dictionary<string, string>();
+        ICallHook chain = ICallHook.Chain(new Probe("a", log), new FailingFinishHook(log));
+
+        ICallObserver? observer = chain.Start(Info, headers);
+        observer!.Finish(new CallOutcome(204, null, null, TimeSpan.Zero));
+
+        Assert.Contains("finish a 204", log);
+        Assert.Contains("finish failing", log);
     }
 }

@@ -77,12 +77,12 @@ class Parcel {
         'Cannot serialize Parcel: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is Letter || v is Packet || false)) {
       throw SerializationException(
-        'Cannot serialize Parcel: ${v.runtimeType} is not a variant of Parcel',
+        'Parcel holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {
@@ -94,7 +94,7 @@ class Parcel {
   factory Parcel.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw SerializationException(
-        'Data does not match any oneOf schemas for Parcel',
+        'Expected a JSON object for Parcel, got ${jsonTypeName(json)}',
       );
     }
     final disc = json['kind'];

@@ -55,3 +55,5 @@ public struct NumberChoice: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.number), forKey: .number)
   }
 }
+
+extension NumberChoice: JSONObjectModel {}

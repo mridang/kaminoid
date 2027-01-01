@@ -79,12 +79,20 @@ defmodule PetstoreClient.Models.Category do
   Divergence #10: deserialization hard-fails when one of these keys is
   absent or explicitly null in the wire payload, rather than silently
   building a partial struct. Required-but-nullable properties and
-  required properties carrying a default value are intentionally excluded
-  (a default satisfies the requirement, and a nullable field admits null),
-  matching the Go / PHP / Kotlin reference behaviour.
+  required properties carrying a default value are intentionally excluded:
+  a nullable field admits null, and a default stands in for an absent key.
+  An explicit null for a defaulted property is still refused.
   """
   @spec required_fields() :: [String.t()]
   def required_fields do
+    []
+  end
+
+  # The JSON keys of the required, non-nullable properties with a default: an
+  # absent key takes the default, an explicit null is refused.
+  @doc false
+  @spec required_defaulted_fields() :: [String.t()]
+  def required_defaulted_fields do
     []
   end
 

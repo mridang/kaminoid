@@ -361,8 +361,9 @@ Every failure the SDK produces implements the `OpenAPIException` marker trait, s
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `max_response_bytes`)
 
-Every operation returns `Result<T, petstore::Error>`. `Error` is a `#[non_exhaustive]` enum with one variant per error above: `Error::NotFound` and the other named statuses, `Error::Client` and `Error::Server` for any other 4xx and 5xx, `Error::Api` for any other status, `Error::Network`, `Error::NetworkTimeout`, `Error::Serialization`, `Error::Configuration` and the OAuth2 errors, one variant per error schema the API declares, and `Error::Other` for anything else, so a `match` ends with a wildcard arm. It implements `std::error::Error`, so `?` works, and `api_error()` returns the `ApiException` of any HTTP failure.
+Every operation returns `Result<T, petstore::Error>`. `Error` is a `#[non_exhaustive]` enum with one variant per error above: `Error::NotFound` and the other named statuses, `Error::Client` and `Error::Server` for any other 4xx and 5xx, `Error::Api` for any other status, `Error::Network`, `Error::NetworkTimeout`, `Error::ResponseTooLarge`, `Error::Serialization`, `Error::Configuration` and the OAuth2 errors, one variant per error schema the API declares, and `Error::Other` for anything else, so a `match` ends with a wildcard arm. It implements `std::error::Error`, so `?` works, and `api_error()` returns the `ApiException` of any HTTP failure.
 
 ```rust file
 use petstore::api::options::CreateAdoptionOptions;
@@ -379,9 +380,10 @@ async fn create_adoption_or_report(
         Ok(value) => println!("Found: {value:?}"),
         Err(Error::NotFound(e)) => println!("Not found: {e}"),
         Err(e) => match e.api_error().map(|api| api.status_code()) {
-            Some(400..=499) => println!("Client error: {e}"),
+            Some(status @ 400..=499) => println!("Client error {status}: {e}"),
             Some(500..=599) => println!("Server error: {e}"),
-            _ => println!("Error: {e}"),
+            Some(_) => println!("API error: {e}"),
+            None => println!("SDK error: {e}"),
         },
     }
 }

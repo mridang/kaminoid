@@ -193,12 +193,15 @@ class SwiftClientViewTest {
         data.put("perSchemeAuthEntries", List.of(Map.of(
                 "className", "K",
                 "envVars", List.of("first", "second"),
-                "hasEmptyVariableBhv", true,
-                "emptyVariableBhv", "authscheme005")));
+                "emptyVariableName", "the api key header case",
+                "hasEmptyVariableBhv", true)));
         final Map<String, Object> wrapper = view.schemeWrappers().get(0);
         assertEquals(List.of("first"), wrapper.get("firstEnvVars"));
-        assertEquals(List.of("authscheme005"), wrapper.get("emptyVariableTests"));
+        assertEquals(List.of(true), wrapper.get("emptyVariableTests"));
+        assertEquals("the api key header case", wrapper.get("emptyVariableName"));
         assertEquals(List.of(), wrapper.get("metadataUrlTests"));
+        data.put("perSchemeAuthEntries", List.of(Map.of("className", "K", "hasEmptyVariableBhv", false)));
+        assertEquals(List.of(), view.schemeWrappers().get(0).get("emptyVariableTests"));
     }
 
     @Test

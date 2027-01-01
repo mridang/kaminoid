@@ -104,7 +104,8 @@ module Petstore::Client
           ChainObserver.new(observers).finish(refused)
           raise
         end
-        ChainObserver.new(observers)
+        # No hook gave an observer, so the chain gives none.
+        observers.empty? ? nil : ChainObserver.new(observers)
       end
     end
     private_constant :ChainObserver, :Chain
@@ -117,7 +118,10 @@ module Petstore::Client
     #
     # @param hooks [Array<#start>] the hooks to run, in order
     # @return [#start] one hook that runs them all
+    # @raise [ArgumentError] if a hook does not respond to +start+, as +nil+ does not
     def self.chain(*hooks)
+      raise ArgumentError, 'every hook must respond to start' unless hooks.all? { |hook| hook.respond_to?(:start) }
+
       Chain.new(hooks)
     end
   end

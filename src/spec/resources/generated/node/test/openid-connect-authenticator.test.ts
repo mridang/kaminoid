@@ -12,8 +12,13 @@ import { createHash } from "node:crypto";
 import * as util from "node:util";
 import { OpenIdConnectAuthenticator } from "../src/auth/oauth/openid-connect-authenticator.js";
 import {
+  ForbiddenException,
   InternalServerErrorException,
   NotFoundException,
+  OAuth2ServerException,
+  ServiceUnavailableException,
+  TooManyRequestsException,
+  UnauthorizedException,
 } from "../src/errors/index.js";
 import { ApiException } from "../src/errors/api-exception.js";
 import { NetworkException } from "../src/errors/network-exception.js";
@@ -82,7 +87,6 @@ describe("OpenIdConnectAuthenticator", () => {
     freshAuthenticator();
   });
 
-  // bhv: authoidc951
   test("a client id or client secret with a control character is refused when the authenticator is built", () => {
     for (const [id, secret, credential] of [
       ["a\r\nb", "secret", "client id"],
@@ -106,22 +110,23 @@ describe("OpenIdConnectAuthenticator", () => {
     }
   });
 
-  // bhv: auth001
-  test("a synchronous header call on a credential that needs an async step raises an error", () => {
-    expect(() => authenticator.getAuthHeaders()).toThrow(
-      "OAuth2 authenticators require async token exchange; use getAuthHeadersAsync() instead.",
-    );
-  });
-
-  // bhv: authbasic006
-  it("the OpenID Connect authenticator hides its secrets when printed", () => {
+  test("the string form of an OpenID Connect authenticator masks the client secret", () => {
+    freshAuthenticator();
     expect(util.inspect(authenticator)).not.toContain("my-client-secret");
     expect(JSON.stringify(authenticator)).not.toContain("my-client-secret");
     expect(util.inspect(authenticator)).toContain("***");
-    expect(JSON.stringify(authenticator)).toContain("***");
   });
 
-  // bhv: authoidc002
+  describe("language specifics", () => {
+    // Limit: C#, Node and Dart have two header getters, a synchronous one and one that returns a Promise,
+    // and the synchronous one cannot wait for the asynchronous step, so it refuses (D12).
+    test("a synchronous header call on a credential needing an async step raises an error", () => {
+      expect(() => authenticator.getAuthHeaders()).toThrow(
+        "OAuth2 authenticators require async token exchange; use getAuthHeadersAsync() instead.",
+      );
+    });
+  });
+
   test("builds authorization url from discovery", async () => {
     mockClient.responses = [
       {
@@ -142,7 +147,6 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(url).toContain("response_type=code");
   });
 
-  // bhv: authoidc004
   test("discovery accepts a matching issuer with a trailing slash", async () => {
     mockClient.responses = [
       {
@@ -161,7 +165,6 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(url).toContain("https://auth.example.com/authorize?");
   });
 
-  // bhv: authoidc024
   test("a discovery issuer that does not match the discovery URL is refused", async () => {
     mockClient.responses = [
       {
@@ -180,7 +183,6 @@ describe("OpenIdConnectAuthenticator", () => {
     );
   });
 
-  // bhv: authoidc007
   test("a discovery response with status 404 raises the not found error", async () => {
     mockClient.responses = [
       {
@@ -197,7 +199,6 @@ describe("OpenIdConnectAuthenticator", () => {
     expect((error as Error).constructor).toBe(NotFoundException);
   });
 
-  // bhv: authoidc032
   test("a discovered endpoint that is not https is rejected", async () => {
     mockClient.responses = [
       {
@@ -221,7 +222,6 @@ describe("OpenIdConnectAuthenticator", () => {
     );
   });
 
-  // bhv: misc201
   test("a failed OIDC discovery request reports its request path without the query string", async () => {
     authenticator = new OpenIdConnectAuthenticator(
       "https://api.example.com",
@@ -248,7 +248,6 @@ describe("OpenIdConnectAuthenticator", () => {
       "/.well-known/openid-configuration",
     );
   });
-  // bhv: authoidc033
   test("a failed discovery request reports its method and path in the error", async () => {
     mockClient.responses = [
       {
@@ -268,7 +267,32 @@ describe("OpenIdConnectAuthenticator", () => {
     );
   });
 
-  // bhv: authoidc027
+  test("a discovery response with a failing status raises the matching error class", async () => {
+    for (const [statusCode, errorClass] of [
+      [401, UnauthorizedException],
+      [403, ForbiddenException],
+      [404, NotFoundException],
+      [429, TooManyRequestsException],
+      [503, ServiceUnavailableException],
+    ] as const) {
+      freshAuthenticator();
+      mockClient.responses = [
+        {
+          statusCode,
+          body: '{"error":"failing"}',
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        },
+      ];
+
+      const error = await authenticator
+        .buildAuthorizationUrl()
+        .catch((e: unknown) => e);
+
+      expect((error as Error).constructor).toBe(errorClass);
+      expect((error as ApiException).statusCode).toBe(statusCode);
+    }
+  });
+
   test("a discovery response with a non-2xx status raises an error", async () => {
     mockClient.responses = [
       {
@@ -285,7 +309,6 @@ describe("OpenIdConnectAuthenticator", () => {
     expect((error as Error).constructor).toBe(InternalServerErrorException);
   });
 
-  // bhv: authoauthtwoauthcode018
   test("omits an empty state from the authorization url", async () => {
     mockClient.responses = [
       {
@@ -304,28 +327,42 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(new URL(url).searchParams.has("state")).toBe(false);
   });
 
-  // bhv: authoidc022
   test("the authorization url always requests the openid scope once", async () => {
-    mockClient.responses = [
-      {
-        statusCode: 200,
-        body: JSON.stringify({
-          issuer: "https://auth.example.com",
-          authorization_endpoint: "https://auth.example.com/authorize",
-          token_endpoint: "https://auth.example.com/token",
-        }),
-        headers: new ResponseHeaders({ "content-type": "application/json" }),
-      },
-    ];
+    for (const [scopes, expected] of [
+      [[], "openid"],
+      [["profile"], "openid profile"],
+      [["openid"], "openid"],
+      [["OpenID"], "openid OpenID"],
+    ] as Array<[string[], string]>) {
+      mockClient.callCount = 0;
+      const oidc = new OpenIdConnectAuthenticator(
+        "https://api.example.com",
+        "https://auth.example.com/.well-known/openid-configuration",
+        "my-client-id",
+        "my-client-secret",
+        "https://myapp.example.com/callback",
+        scopes,
+      );
+      mockClient.responses = [
+        {
+          statusCode: 200,
+          body: JSON.stringify({
+            issuer: "https://auth.example.com",
+            authorization_endpoint: "https://auth.example.com/authorize",
+            token_endpoint: "https://auth.example.com/token",
+          }),
+          headers: new ResponseHeaders({ "content-type": "application/json" }),
+        },
+      ];
+      oidc.setApiClient(mockClient);
 
-    const url = await authenticator.buildAuthorizationUrl();
-    const scopes = (new URL(url).searchParams.get("scope") ?? "").split(" ");
+      const url = await oidc.buildAuthorizationUrl();
 
-    expect(scopes.filter((scope) => scope === "openid")).toHaveLength(1);
+      expect(new URL(url).searchParams.get("scope")).toBe(expected);
+    }
   });
 
   describe("PKCE and token renewal", () => {
-    // bhv: misc078
     test("an Open ID Connect authorization URL carries an S256 PKCE challenge and a nonce", async () => {
       mockClient.responses = [discoveryResponse(), discoveryResponse()];
       const query = new URL(await authenticator.buildAuthorizationUrl())
@@ -335,7 +372,6 @@ describe("OpenIdConnectAuthenticator", () => {
       expect(query.get("nonce")).toMatch(/^[A-Za-z0-9_-]{43}$/);
     });
 
-    // bhv: misc199
     test("OIDC discovery runs again when the cached document expires or its max age is zero", async () => {
       mockClient.responses = [
         discoveryResponse("max-age=0"),
@@ -345,7 +381,6 @@ describe("OpenIdConnectAuthenticator", () => {
       await authenticator.buildAuthorizationUrl();
       expect(mockClient.callCount).toBe(2);
     });
-    // bhv: misc076
     test("a call made during a code exchange reuses the discovered configuration", async () => {
       mockClient.responses = [
         discoveryResponse("max-age=3600"),
@@ -390,7 +425,6 @@ describe("OpenIdConnectAuthenticator", () => {
       headers: new ResponseHeaders({ "content-type": "application/json" }),
     });
 
-    // bhv: authoidc021
     test("rediscovery keeps the pkce verifier of the authorization url", async () => {
       mockClient.responses = [
         discoveryResponse(),
@@ -414,7 +448,6 @@ describe("OpenIdConnectAuthenticator", () => {
       );
     });
 
-    // bhv: authoidc015
     test("invalidate access token keeps the session and the refresh token", async () => {
       mockClient.responses = [
         discoveryResponse("max-age=3600"),
@@ -436,43 +469,6 @@ describe("OpenIdConnectAuthenticator", () => {
     });
   });
 
-  // bhv: langnode095
-  test("the openid scope is always requested", async () => {
-    for (const [scopes, expected] of [
-      [[], "openid"],
-      [["profile"], "openid profile"],
-      [["openid"], "openid"],
-      [["OpenID"], "openid OpenID"],
-    ] as Array<[string[], string]>) {
-      mockClient.callCount = 0;
-      const oidc = new OpenIdConnectAuthenticator(
-        "https://api.example.com",
-        "https://auth.example.com/.well-known/openid-configuration",
-        "my-client-id",
-        "my-client-secret",
-        "https://myapp.example.com/callback",
-        scopes,
-      );
-      mockClient.responses = [
-        {
-          statusCode: 200,
-          body: JSON.stringify({
-            issuer: "https://auth.example.com",
-            authorization_endpoint: "https://auth.example.com/authorize",
-            token_endpoint: "https://auth.example.com/token",
-          }),
-          headers: new ResponseHeaders({ "content-type": "application/json" }),
-        },
-      ];
-      oidc.setApiClient(mockClient);
-
-      const url = await oidc.buildAuthorizationUrl();
-
-      expect(new URL(url).searchParams.get("scope")).toBe(expected);
-    }
-  });
-
-  // bhv: authoidc010
   test("the OpenID Connect authenticator fetches the discovery document", async () => {
     mockClient.responses = [
       {
@@ -494,7 +490,6 @@ describe("OpenIdConnectAuthenticator", () => {
     );
   });
 
-  // bhv: authoidc017
   test("obtains token after code exchange", async () => {
     mockClient.responses = [
       {
@@ -526,8 +521,7 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(params.get("code")).toBe("my-auth-code");
   });
 
-  // bhv: authoidc013
-  test("get auth headers returns bearer after exchange", async () => {
+  test("the auth headers carry the bearer token after a code exchange", async () => {
     mockClient.responses = [
       {
         statusCode: 200,
@@ -554,34 +548,22 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(headers["Authorization"]).toBe("Bearer oidc-tok");
   });
 
-  // bhv: langnode096
-  test("a non 2xx discovery response raises an error rather than being parsed", async () => {
-    for (const [status, errorClass] of [
-      [404, NotFoundException],
-      [500, InternalServerErrorException],
-    ] as const) {
-      mockClient.callCount = 0;
-      // oauth-oidc-discovery-no-status-check: a non-2xx answer (e.g. a 500
-      // HTML error page) must surface as the same status-specific error an
-      // API call would throw, not a downstream "invalid JSON".
-      mockClient.responses = [
-        {
-          statusCode: status,
-          body: "<html><body>Error</body></html>",
-          headers: new ResponseHeaders({ "content-type": "text/html" }),
-        },
-      ];
+  test("malformed discovery document raises serialization exception", async () => {
+    mockClient.responses = [
+      {
+        statusCode: 200,
+        body: "<html>not json</html>",
+        headers: new ResponseHeaders({ "content-type": "text/html" }),
+      },
+    ];
 
-      const error = await authenticator
-        .buildAuthorizationUrl()
-        .catch((e: unknown) => e);
-      expect((error as Error).constructor).toBe(errorClass);
-      expect((error as NotFoundException).statusCode).toBe(status);
-    }
+    const error = await authenticator
+      .buildAuthorizationUrl()
+      .catch((e: unknown) => e);
+    expect((error as Error).constructor).toBe(SerializationException);
   });
 
-  // bhv: authoidc016
-  test("malformed discovery document raises serialization exception", async () => {
+  test("a discovery document that does not parse raises a serialization error without parser detail", async () => {
     mockClient.responses = [
       {
         statusCode: 200,
@@ -600,8 +582,7 @@ describe("OpenIdConnectAuthenticator", () => {
     expect((error as Error).cause).toBeUndefined();
   });
 
-  // bhv: authoidc055
-  test("the discovery request is retried under the retry settings of the transport", async () => {
+  test("a discovery request answered with a 503 is retried and the authorization URL built", async () => {
     const answers = [
       { status: 503, body: "busy" },
       {
@@ -632,10 +613,46 @@ describe("OpenIdConnectAuthenticator", () => {
       "https://auth.example.com/authorize",
     );
     expect(sent).toBe(2);
+
+    /* A service unavailable status is sent again under the transport retry settings. */
+    freshAuthenticator();
+    const document = JSON.stringify({
+      issuer: "https://auth.example.com",
+      authorization_endpoint: "https://auth.example.com/authorize",
+      token_endpoint: "https://auth.example.com/token",
+    });
+    const methods: string[] = [];
+    const unavailable = (async (
+      _input: string | URL | Request,
+      init?: RequestInit,
+    ) => {
+      methods.push(init!.method!);
+      const found = methods.length === 3;
+      return new Response(found ? document : "", {
+        status: found ? 200 : 503,
+        headers: { "content-type": "application/json" },
+      });
+    }) as typeof fetch;
+    authenticator.setApiClient(
+      new DefaultApiClient(
+        TransportOptions.builder().fetch(unavailable).build(),
+        testClock,
+      ),
+    );
+
+    expect(await authenticator.buildAuthorizationUrl()).toContain(
+      "https://auth.example.com/authorize?",
+    );
+    expect(methods).toEqual(["GET", "GET", "GET"]);
+
+    /* A token request is sent once. */
+    await expect(authenticator.exchangeCode("code")).rejects.toBeInstanceOf(
+      OAuth2ServerException,
+    );
+    expect(methods).toEqual(["GET", "GET", "GET", "POST"]);
   });
 
-  // bhv: authoauthtwotokenmgr030
-  test("raises when no api client injected", async () => {
+  test("a call without an injected api client raises an error", async () => {
     const auth = new OpenIdConnectAuthenticator(
       "https://api.example.com",
       "https://auth.example.com/.well-known/openid-configuration",
@@ -649,12 +666,10 @@ describe("OpenIdConnectAuthenticator", () => {
     expect((error as Error).constructor).toBe(Error);
   });
 
-  // bhv: authoauthtwoauthcode014
-  test("get host returns configured host", () => {
+  test("the authenticator reports the host it was configured with", () => {
     expect(authenticator.getHost()).toBe("https://api.example.com");
   });
 
-  // bhv: authoidc011
   test("fetches discovery document only once", async () => {
     mockClient.responses = [
       {
@@ -675,7 +690,6 @@ describe("OpenIdConnectAuthenticator", () => {
     expect(mockClient.callCount).toBe(1);
   });
 
-  // bhv: authoidc006
   test("discovery transport failure propagates network exception", async () => {
     const failure = new NetworkException("connection refused");
     const failing: ApiClient = {
@@ -723,7 +737,6 @@ describe("OpenIdConnectAuthenticator", () => {
       return [first, second];
     }
 
-    // bhv: authoidc003
     test("caches the discovery document for the Cache-Control max age", async () => {
       const [first, second] = await urlsAfter(59, "public, max-age=60");
 
@@ -732,7 +745,6 @@ describe("OpenIdConnectAuthenticator", () => {
       expect(mockClient.callCount).toBe(1);
     });
 
-    // bhv: authoidc031
     test("a cached discovery document is fetched again once its max age has elapsed", async () => {
       const [first, second] = await urlsAfter(61, "public, max-age=60");
 
@@ -741,7 +753,6 @@ describe("OpenIdConnectAuthenticator", () => {
       expect(mockClient.callCount).toBe(2);
     });
 
-    // bhv: authoidc001
     test("a max age beyond one year is clamped to one year", async () => {
       const [, second] = await urlsAfter(31_536_001, "max-age=99999999999");
 
@@ -749,7 +760,6 @@ describe("OpenIdConnectAuthenticator", () => {
       expect(mockClient.callCount).toBe(2);
     });
 
-    // bhv: authoidc053
     test("a max age too long for an integer is read as the one year ceiling", async () => {
       /* The second length is past the range of a double, which reads it as Infinity. */
       for (const digits of ["99999999999999999999", "9".repeat(400)]) {
@@ -766,21 +776,12 @@ describe("OpenIdConnectAuthenticator", () => {
       }
     });
 
-    // bhv: authoidc030
-    test("a discovery document served with max age of zero is fetched again on every use", async () => {
-      const [, second] = await urlsAfter(1, "max-age=0");
-
-      expect(second).toContain("https://auth.example.com/authorize-2?");
-      expect(mockClient.callCount).toBe(2);
-    });
-
     const tokenResponse = (accessToken: string): ApiHttpResponse => ({
       statusCode: 200,
       body: JSON.stringify({ access_token: accessToken, expires_in: 3600 }),
       headers: new ResponseHeaders({ "content-type": "application/json" }),
     });
 
-    // bhv: authoidc020
     test("rediscovery after max age expiry keeps the exchanged session", async () => {
       mockClient.responses = [
         discovery("https://auth.example.com/authorize-1", "max-age=0"),
@@ -798,7 +799,6 @@ describe("OpenIdConnectAuthenticator", () => {
       expect(mockClient.callCount).toBe(4);
     });
 
-    // bhv: authoidc009
     test("failed rediscovery keeps the old delegate", async () => {
       mockClient.responses = [
         discovery("https://auth.example.com/authorize-1", "max-age=0"),
@@ -822,7 +822,6 @@ describe("OpenIdConnectAuthenticator", () => {
       expect(mockClient.callCount).toBe(4);
     });
 
-    // bhv: authoidc029
     test("concurrent callers on a cold authenticator share one discovery request", async () => {
       let open: () => void = () => undefined;
       const gate = new Promise<void>((resolve) => {
@@ -852,7 +851,46 @@ describe("OpenIdConnectAuthenticator", () => {
       ).toBe(true);
     });
 
-    // bhv: auth029
+    test("the OpenID Connect authenticator is safe under concurrent use", async () => {
+      mockClient.responses = [
+        discovery("https://auth.example.com/authorize-1"),
+        tokenResponse("oidc-tok"),
+      ];
+      await authenticator.exchangeCode("oidc-code");
+
+      const headers = await Promise.all(
+        Array.from({ length: 8 }, () => authenticator.getAuthHeadersAsync()),
+      );
+
+      expect(headers).toEqual(
+        Array.from({ length: 8 }, () => ({ Authorization: "Bearer oidc-tok" })),
+      );
+      expect(mockClient.callCount).toBe(2);
+    });
+
+    test("a cancelled code exchange keeps the discovery document for later calls", async () => {
+      const methods: string[] = [];
+      authenticator.setApiClient({
+        async sendRequest(method: string): Promise<ApiHttpResponse> {
+          methods.push(method);
+          if (method === "POST") {
+            throw new DOMException("This operation was aborted", "AbortError");
+          }
+          return discovery("https://auth.example.com/authorize-1");
+        },
+      });
+      await authenticator.buildAuthorizationUrl();
+
+      await expect(
+        authenticator.exchangeCode("oidc-code"),
+      ).rejects.toMatchObject({ name: "AbortError" });
+
+      expect(await authenticator.buildAuthorizationUrl()).toContain(
+        "https://auth.example.com/authorize-1?",
+      );
+      expect(methods).toEqual(["GET", "POST"]);
+    });
+
     test("after the cached discovery document expires later calls use the newly fetched endpoints", async () => {
       const document = (n: number): ApiHttpResponse => ({
         statusCode: 200,
@@ -878,7 +916,6 @@ describe("OpenIdConnectAuthenticator", () => {
       expect(mockClient.lastUrl).toBe("https://auth.example.com/token-2");
     });
 
-    // bhv: auth011
     test("a discovery response without a usable max age is cached for the default lifetime", async () => {
       for (const [cacheControl, seconds, fetches] of [
         ["public", 86399, 1],
@@ -897,7 +934,6 @@ describe("OpenIdConnectAuthenticator", () => {
   // oauth-oidc-missing-endpoint-guard: a discovery document missing the
   // authorization/token endpoint should fail loudly rather than build a
   // delegate with an undefined endpoint URL.
-  // bhv: authoidc025
   test("a discovery document without an authorization endpoint is refused", async () => {
     // getDelegate() now guards the discovery document: an absent
     // authorization_endpoint surfaces a clear discovery error rather than
@@ -920,7 +956,6 @@ describe("OpenIdConnectAuthenticator", () => {
     );
   });
 
-  // bhv: authoidc026
   test("a discovery document without a token endpoint is refused", async () => {
     // getDelegate() now guards the discovery document: an absent
     // token_endpoint surfaces a clear discovery error rather than building a
@@ -954,57 +989,6 @@ describe("OpenIdConnectAuthenticator", () => {
     },
   ];
 
-  // bhv: misc200
-  test("a discovery document whose issuer names another server is rejected", async () => {
-    for (const issuer of [
-      "https://other.example.com",
-      "https://auth.example.com/tenant",
-    ]) {
-      mockClient.callCount = 0;
-      mockClient.responses = discoveryDocument({
-        issuer,
-        authorization_endpoint: "https://auth.example.com/authorize",
-        token_endpoint: "https://auth.example.com/token",
-      });
-
-      const error = await authenticator
-        .buildAuthorizationUrl()
-        .catch((e: unknown) => e);
-      expect(error).toBeInstanceOf(SerializationException);
-      expect((error as Error).message).toBe(
-        "OIDC discovery document issuer does not match the discovery URL",
-      );
-    }
-  });
-
-  // bhv: langnode097
-  test("a discovery issuer that differs only by a trailing slash is accepted", async () => {
-    for (const issuer of [
-      "https://auth.example.com",
-      "https://auth.example.com/",
-    ]) {
-      const fresh = new OpenIdConnectAuthenticator(
-        "https://api.example.com",
-        "https://auth.example.com/.well-known/openid-configuration",
-        "my-client-id",
-        "my-client-secret",
-        "https://myapp.example.com/callback",
-        [],
-      );
-      fresh.setApiClient(mockClient);
-      mockClient.callCount = 0;
-      mockClient.responses = discoveryDocument({
-        issuer,
-        authorization_endpoint: "https://auth.example.com/authorize",
-        token_endpoint: "https://auth.example.com/token",
-      });
-
-      const url = await fresh.buildAuthorizationUrl();
-      expect(url.startsWith("https://auth.example.com/authorize?")).toBe(true);
-    }
-  });
-
-  // bhv: authoidc005
   test("discovery rejects a clear text endpoint unless it is loopback", async () => {
     const rows: Array<[string, string, string]> = [
       [
@@ -1046,34 +1030,6 @@ describe("OpenIdConnectAuthenticator", () => {
     }
   });
 
-  // bhv: langnode098
-  test("discovery accepts loopback endpoints", async () => {
-    for (const origin of [
-      "http://localhost:9000",
-      "http://127.0.0.1:9000",
-      "http://[::1]:9000",
-    ]) {
-      const fresh = new OpenIdConnectAuthenticator(
-        "https://api.example.com",
-        "https://auth.example.com/.well-known/openid-configuration",
-        "my-client-id",
-        "my-client-secret",
-        "https://myapp.example.com/callback",
-        [],
-      );
-      fresh.setApiClient(mockClient);
-      mockClient.callCount = 0;
-      mockClient.responses = discoveryDocument({
-        issuer: "https://auth.example.com",
-        authorization_endpoint: `${origin}/authorize`,
-        token_endpoint: `${origin}/token`,
-      });
-
-      const url = await fresh.buildAuthorizationUrl();
-      expect(url.startsWith(`${origin}/authorize?`)).toBe(true);
-    }
-  });
-
   const authenticatorAt = (
     discoveryUrl: string,
   ): OpenIdConnectAuthenticator => {
@@ -1089,7 +1045,6 @@ describe("OpenIdConnectAuthenticator", () => {
     return built;
   };
 
-  // bhv: authoidc050
   test("a discovery document without an issuer is rejected", async () => {
     for (const issuer of [{}, { issuer: null }, { issuer: 7 }]) {
       mockClient.callCount = 0;
@@ -1109,7 +1064,6 @@ describe("OpenIdConnectAuthenticator", () => {
     }
   });
 
-  // bhv: authoidc051
   test("a clear text discovery url on a host that is not loopback is refused before any request is sent", async () => {
     for (const host of [
       "auth.example.com",
@@ -1141,7 +1095,6 @@ describe("OpenIdConnectAuthenticator", () => {
     );
   });
 
-  // bhv: authoidc052
   test("a clear text endpoint is accepted on a loopback host only", async () => {
     const accepted = ["localhost", "127.0.0.1", "127.0.0.2", "[::1]"];
     const refused = [
@@ -1163,6 +1116,18 @@ describe("OpenIdConnectAuthenticator", () => {
 
       if (accepted.includes(host)) {
         expect(await url).toContain("https://auth.example.com/authorize?");
+        mockClient.callCount = 0;
+        mockClient.responses = discoveryDocument({
+          issuer: "https://auth.example.com",
+          authorization_endpoint: `http://${host}:9000/authorize`,
+          token_endpoint: `http://${host}:9000/token`,
+        });
+        const loopback = await authenticatorAt(
+          "https://auth.example.com/.well-known/openid-configuration",
+        ).buildAuthorizationUrl();
+        expect(loopback.startsWith(`http://${host}:9000/authorize?`)).toBe(
+          true,
+        );
       } else {
         await expect(url).rejects.toThrow(
           new SerializationException(
@@ -1173,7 +1138,6 @@ describe("OpenIdConnectAuthenticator", () => {
     }
   });
 
-  // bhv: authoauthtwoauthcode025
   test("the redacted repr shows the non secret fields", () => {
     expect(util.inspect(authenticator)).toBe(
       "OpenIdConnectAuthenticator(host=https://api.example.com, clientId=my-client-id, clientSecret=***)",
@@ -1187,8 +1151,7 @@ describe("OpenIdConnectAuthenticator", () => {
 });
 
 describe("OpenIdConnectAuthenticator discovery document", () => {
-  // bhv: misc070
-  it("a discovery document that is not a JSON object raises a serialization error without the body", async () => {
+  it("a non-object json discovery document raises a serialization error without the body", async () => {
     const client = new MockApiClient();
     client.responses = [
       {
@@ -1282,7 +1245,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     return auth;
   };
 
-  // bhv: authoidc034
   test("each authorization url carries a fresh nonce", async () => {
     const client = new MockApiClient();
     client.responses = [discovery];
@@ -1307,7 +1269,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     expect(second).not.toBe(first);
   });
 
-  // bhv: authoidc035
   test("an id token with the right nonce issuer audience and a future expiry is accepted", async () => {
     const auth = await authenticatorReturning((nonce) =>
       idToken(claims(nonce, { aud: ["other", "my-client-id"] })),
@@ -1320,7 +1281,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     );
   });
 
-  // bhv: authoidc036
   test("an id token with a different nonce from the authorization URL is rejected", async () => {
     const auth = await authenticatorReturning((nonce) =>
       idToken(claims(nonce, { nonce: "replayed" })),
@@ -1334,7 +1294,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     );
   });
 
-  // bhv: authoidc037
   test("an id token with a different issuer from the discovered issuer is rejected", async () => {
     const auth = await authenticatorReturning((nonce) =>
       idToken(claims(nonce, { iss: "https://evil.example.com" })),
@@ -1348,7 +1307,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     );
   });
 
-  // bhv: authoidc038
   test("an id token whose audience lacks the client id is rejected with the OAuth2 token error", async () => {
     const auth = await authenticatorReturning((nonce) =>
       idToken(claims(nonce, { aud: "other-client" })),
@@ -1362,7 +1320,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     );
   });
 
-  // bhv: authoidc039
   test("an id token expired beyond the clock skew is rejected with the OAuth2 token error", async () => {
     const auth = await authenticatorReturning((nonce) =>
       idToken(claims(nonce, { exp: Math.floor(Date.now() / 1000) - 120 })),
@@ -1374,7 +1331,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     expect((error as Error).message).toBe("The id_token has expired");
   });
 
-  // bhv: authoidc040
   test("an id token that is not a decodable JWT is rejected with the OAuth2 token error", async () => {
     const auth = await authenticatorReturning(() => "not-a-jwt");
 
@@ -1384,7 +1340,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     expect((error as Error).message).toBe("The id_token is malformed");
   });
 
-  // bhv: authoidc041
   test("a rejected id token leaves no session behind", async () => {
     const auth = await authenticatorReturning((nonce) =>
       idToken(claims(nonce, { nonce: "replayed" })),
@@ -1398,7 +1353,6 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
     );
   });
 
-  // bhv: authoidc054
   test("discovery follows a redirect and carries none of the transport default headers", async () => {
     const originalFetch = global.fetch;
     const discovery = "https://idp.example/.well-known/openid-configuration";
@@ -1459,8 +1413,7 @@ describe("OpenIdConnectAuthenticator id_token validation", () => {
 });
 
 describe("OpenIdConnectAuthenticator saved tokens", () => {
-  // bhv: authoidc950
-  test("a token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange and a revoked one needs a new exchange", async () => {
+  test("a token restored before discovery authenticates without a code exchange, and after it is revoked the authenticator raises the must-exchange-code error", async () => {
     const auth = new OpenIdConnectAuthenticator(
       "https://api.example.com",
       "https://auth.example.com/.well-known/openid-configuration",

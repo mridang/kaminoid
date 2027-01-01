@@ -107,6 +107,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      */
     suspend fun addPet(
         pet: Pet,
@@ -118,6 +120,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      */
     suspend fun addPetWithHttpInfo(
         pet: Pet,
@@ -129,6 +133,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      */
     suspend fun addPetAsRequest(
         pet: Pet,
@@ -140,6 +146,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
+     *
+     * POST /pet
      */
     suspend fun addPetWithStreamingResponse(
         pet: Pet,
@@ -151,6 +159,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     suspend fun addPetLabel(
         petId: Long,
@@ -163,6 +173,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     suspend fun addPetLabelWithHttpInfo(
         petId: Long,
@@ -175,6 +187,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     suspend fun addPetLabelAsRequest(
         petId: Long,
@@ -187,6 +201,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     suspend fun addPetLabelForm(
         petId: Long,
@@ -198,6 +214,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     suspend fun addPetLabelFormWithHttpInfo(
         petId: Long,
@@ -209,6 +227,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/label
      */
     suspend fun addPetLabelFormAsRequest(
         petId: Long,
@@ -220,6 +240,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      */
     suspend fun addPetPhotos(
         petId: Long,
@@ -231,6 +253,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      */
     suspend fun addPetPhotosWithHttpInfo(
         petId: Long,
@@ -242,6 +266,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      */
     suspend fun addPetPhotosAsRequest(
         petId: Long,
@@ -253,6 +279,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/photos
      */
     suspend fun addPetPhotosWithStreamingResponse(
         petId: Long,
@@ -264,6 +292,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      */
     suspend fun addPetTreatment(
         petId: Long,
@@ -276,6 +306,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      */
     suspend fun addPetTreatmentWithHttpInfo(
         petId: Long,
@@ -288,6 +320,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      */
     suspend fun addPetTreatmentAsRequest(
         petId: Long,
@@ -300,6 +334,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
+     *
+     * POST /pet/{petId}/treatment
      */
     suspend fun addPetTreatmentWithStreamingResponse(
         petId: Long,
@@ -312,6 +348,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      */
     suspend fun appendPetNote(
         petId: Long,
@@ -323,6 +361,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      */
     suspend fun appendPetNoteWithHttpInfo(
         petId: Long,
@@ -334,6 +374,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/notes/append
      */
     suspend fun appendPetNoteAsRequest(
         petId: Long,
@@ -345,6 +387,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      */
     suspend fun attachPetFiles(
         petId: Long,
@@ -356,6 +400,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      */
     suspend fun attachPetFilesWithHttpInfo(
         petId: Long,
@@ -367,6 +413,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      */
     suspend fun attachPetFilesAsRequest(
         petId: Long,
@@ -378,6 +426,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/attachments
      */
     suspend fun attachPetFilesWithStreamingResponse(
         petId: Long,
@@ -389,6 +439,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      */
     suspend fun attachPetImage(
         petId: Long,
@@ -400,6 +452,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      */
     suspend fun attachPetImageWithHttpInfo(
         petId: Long,
@@ -411,6 +465,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      */
     suspend fun attachPetImageAsRequest(
         petId: Long,
@@ -422,6 +478,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/images
      */
     suspend fun attachPetImageWithStreamingResponse(
         petId: Long,
@@ -433,6 +491,8 @@ interface PetApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoption(
         adoption: Adoption,
@@ -444,6 +504,8 @@ interface PetApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoptionWithHttpInfo(
         adoption: Adoption,
@@ -455,6 +517,8 @@ interface PetApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoptionAsRequest(
         adoption: Adoption,
@@ -466,6 +530,8 @@ interface PetApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoptionWithStreamingResponse(
         adoption: Adoption,
@@ -477,6 +543,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
+     *
+     * DELETE /pet/{petId}
      */
     suspend fun deletePet(
         petId: Long,
@@ -488,6 +556,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
+     *
+     * DELETE /pet/{petId}
      */
     suspend fun deletePetWithHttpInfo(
         petId: Long,
@@ -499,6 +569,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
+     *
+     * DELETE /pet/{petId}
      */
     suspend fun deletePetAsRequest(
         petId: Long,
@@ -510,6 +582,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/documents/{documentId}
      */
     suspend fun downloadPetDocument(
         petId: Long,
@@ -522,6 +596,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/documents/{documentId}
      */
     suspend fun downloadPetDocumentWithHttpInfo(
         petId: Long,
@@ -534,6 +610,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/documents/{documentId}
      */
     suspend fun downloadPetDocumentAsRequest(
         petId: Long,
@@ -546,6 +624,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      */
     suspend fun findPetsBornOn(
         bornOn: LocalDate,
@@ -557,6 +637,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      */
     suspend fun findPetsBornOnWithHttpInfo(
         bornOn: LocalDate,
@@ -568,6 +650,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      */
     suspend fun findPetsBornOnAsRequest(
         bornOn: LocalDate,
@@ -579,6 +663,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/born-on/{bornOn}
      */
     suspend fun findPetsBornOnWithStreamingResponse(
         bornOn: LocalDate,
@@ -592,6 +678,8 @@ interface PetApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatus(options: FindPetsByStatusOptions? = null): List<Pet>
@@ -603,6 +691,8 @@ interface PetApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatusWithHttpInfo(options: FindPetsByStatusOptions? = null): ApiResult<List<Pet>>
@@ -614,6 +704,8 @@ interface PetApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatusAsRequest(options: FindPetsByStatusOptions? = null): BuiltRequest
@@ -625,6 +717,8 @@ interface PetApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatusWithStreamingResponse(options: FindPetsByStatusOptions? = null): ByteStream
@@ -634,6 +728,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     @com.example.petstore.OperationDetails(
         operationId = "getExternalPetInfo",
@@ -669,6 +765,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     @com.example.petstore.OperationDetails(
         operationId = "getExternalPetInfo",
@@ -704,6 +802,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     suspend fun getExternalPetInfo(
         petId: Long,
@@ -716,6 +816,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     suspend fun getExternalPetInfoWithHttpInfo(
         petId: Long,
@@ -728,6 +830,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     @com.example.petstore.OperationDetails(
         operationId = "getExternalPetInfo",
@@ -763,6 +867,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     suspend fun getExternalPetInfoAsRequest(
         petId: Long,
@@ -775,6 +881,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     @com.example.petstore.OperationDetails(
         operationId = "getExternalPetInfo",
@@ -810,6 +918,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/external
      */
     suspend fun getExternalPetInfoWithStreamingResponse(
         petId: Long,
@@ -822,6 +932,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMultiServerPetInfo",
@@ -857,6 +969,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMultiServerPetInfo",
@@ -892,6 +1006,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     suspend fun getMultiServerPetInfo(
         petId: Long,
@@ -904,6 +1020,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     suspend fun getMultiServerPetInfoWithHttpInfo(
         petId: Long,
@@ -916,6 +1034,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMultiServerPetInfo",
@@ -951,6 +1071,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     suspend fun getMultiServerPetInfoAsRequest(
         petId: Long,
@@ -963,6 +1085,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMultiServerPetInfo",
@@ -998,6 +1122,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/multi
      */
     suspend fun getMultiServerPetInfoWithStreamingResponse(
         petId: Long,
@@ -1010,6 +1136,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar
      */
     suspend fun getPetAvatar(
         petId: Long,
@@ -1021,6 +1149,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar
      */
     suspend fun getPetAvatarWithHttpInfo(
         petId: Long,
@@ -1032,6 +1162,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar
      */
     suspend fun getPetAvatarAsRequest(
         petId: Long,
@@ -1043,6 +1175,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      */
     suspend fun getPetAvatarThumbnail(
         petId: Long,
@@ -1054,6 +1188,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      */
     suspend fun getPetAvatarThumbnailWithHttpInfo(
         petId: Long,
@@ -1065,6 +1201,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      */
     suspend fun getPetAvatarThumbnailAsRequest(
         petId: Long,
@@ -1076,6 +1214,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/avatar/thumbnail
      */
     suspend fun getPetAvatarThumbnailWithStreamingResponse(
         petId: Long,
@@ -1088,6 +1228,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     @com.example.petstore.OperationDetails(
@@ -1125,6 +1267,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     @com.example.petstore.OperationDetails(
@@ -1162,6 +1306,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     suspend fun getPetById(
@@ -1176,6 +1322,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     suspend fun getPetByIdWithHttpInfo(
@@ -1190,6 +1338,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     @com.example.petstore.OperationDetails(
@@ -1227,6 +1377,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     suspend fun getPetByIdAsRequest(
@@ -1241,6 +1393,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     @com.example.petstore.OperationDetails(
@@ -1278,6 +1432,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}
      */
     @Deprecated("This operation is deprecated.")
     suspend fun getPetByIdWithStreamingResponse(
@@ -1291,6 +1447,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      */
     suspend fun getPetByName(
         name: String,
@@ -1302,6 +1460,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      */
     suspend fun getPetByNameWithHttpInfo(
         name: String,
@@ -1313,6 +1473,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      */
     suspend fun getPetByNameAsRequest(
         name: String,
@@ -1324,6 +1486,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byName/{name}
      */
     suspend fun getPetByNameWithStreamingResponse(
         name: String,
@@ -1335,6 +1499,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      */
     suspend fun getPetByNote(options: GetPetByNoteOptions): Pet
 
@@ -1343,6 +1509,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      */
     suspend fun getPetByNoteWithHttpInfo(options: GetPetByNoteOptions): ApiResult<Pet>
 
@@ -1351,6 +1519,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      */
     suspend fun getPetByNoteAsRequest(options: GetPetByNoteOptions): BuiltRequest
 
@@ -1359,6 +1529,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/byNote
      */
     suspend fun getPetByNoteWithStreamingResponse(options: GetPetByNoteOptions): ByteStream
 
@@ -1368,6 +1540,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      */
     suspend fun getPetPassport(
         petId: Long,
@@ -1380,6 +1554,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      */
     suspend fun getPetPassportWithHttpInfo(
         petId: Long,
@@ -1392,6 +1568,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      */
     suspend fun getPetPassportAsRequest(
         petId: Long,
@@ -1404,6 +1582,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
+     *
+     * GET /pet/{petId}/passport
      */
     suspend fun getPetPassportWithStreamingResponse(
         petId: Long,
@@ -1415,6 +1595,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhoto(
         petId: Long,
@@ -1427,6 +1609,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoWithHttpInfo(
         petId: Long,
@@ -1439,6 +1623,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoAsRequest(
         petId: Long,
@@ -1451,6 +1637,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoJpeg(
         petId: Long,
@@ -1463,6 +1651,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoJpegWithHttpInfo(
         petId: Long,
@@ -1475,6 +1665,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoJpegAsRequest(
         petId: Long,
@@ -1487,6 +1679,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoPng(
         petId: Long,
@@ -1499,6 +1693,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoPngWithHttpInfo(
         petId: Long,
@@ -1511,6 +1707,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/photos/{photoId}
      */
     suspend fun getPetPhotoPngAsRequest(
         petId: Long,
@@ -1523,6 +1721,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      */
     suspend fun getPetSummary(
         petId: Long,
@@ -1535,6 +1735,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      */
     suspend fun getPetSummaryWithHttpInfo(
         petId: Long,
@@ -1547,6 +1749,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      */
     suspend fun getPetSummaryAsRequest(
         petId: Long,
@@ -1559,6 +1763,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/summary/{asOf}
      */
     suspend fun getPetSummaryWithStreamingResponse(
         petId: Long,
@@ -1571,6 +1777,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      */
     suspend fun getPetTag(
         petId: Long,
@@ -1583,6 +1791,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      */
     suspend fun getPetTagWithHttpInfo(
         petId: Long,
@@ -1595,6 +1805,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      */
     suspend fun getPetTagAsRequest(
         petId: Long,
@@ -1607,6 +1819,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/tag/{tagName}
      */
     suspend fun getPetTagWithStreamingResponse(
         petId: Long,
@@ -1619,6 +1833,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStagingPetInfo",
@@ -1654,6 +1870,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStagingPetInfo",
@@ -1689,6 +1907,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     suspend fun getStagingPetInfo(
         petId: Long,
@@ -1701,6 +1921,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     suspend fun getStagingPetInfoWithHttpInfo(
         petId: Long,
@@ -1713,6 +1935,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStagingPetInfo",
@@ -1748,6 +1972,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     suspend fun getStagingPetInfoAsRequest(
         petId: Long,
@@ -1760,6 +1986,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     @com.example.petstore.OperationDetails(
         operationId = "getStagingPetInfo",
@@ -1795,6 +2023,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * GET /pet/{petId}/staging
      */
     suspend fun getStagingPetInfoWithStreamingResponse(
         petId: Long,
@@ -1807,6 +2037,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      */
     suspend fun listPetArchive(options: ListPetArchiveOptions? = null): PetArchivePage
 
@@ -1815,6 +2047,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      */
     suspend fun listPetArchiveWithHttpInfo(options: ListPetArchiveOptions? = null): ApiResult<PetArchivePage>
 
@@ -1823,6 +2057,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      */
     suspend fun listPetArchiveAsRequest(options: ListPetArchiveOptions? = null): BuiltRequest
 
@@ -1831,6 +2067,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/archive
      */
     suspend fun listPetArchiveWithStreamingResponse(options: ListPetArchiveOptions? = null): ByteStream
 
@@ -1839,6 +2077,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     suspend fun listPetCatalog(options: ListPetCatalogOptions? = null): PetCatalogPage
 
@@ -1847,6 +2087,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     suspend fun listPetCatalogWithHttpInfo(options: ListPetCatalogOptions? = null): ApiResult<PetCatalogPage>
 
@@ -1855,6 +2097,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     suspend fun listPetCatalogAsRequest(options: ListPetCatalogOptions? = null): BuiltRequest
 
@@ -1863,6 +2107,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     suspend fun listPetCatalogWithStreamingResponse(options: ListPetCatalogOptions? = null): ByteStream
 
@@ -1872,6 +2118,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/catalog
      */
     fun listPetCatalogPages(options: ListPetCatalogOptions? = null): Paginator<Pet, String>
 
@@ -1880,6 +2128,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     suspend fun listPetEvents(options: ListPetEventsOptions? = null): PetEventPage
 
@@ -1888,6 +2138,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     suspend fun listPetEventsWithHttpInfo(options: ListPetEventsOptions? = null): ApiResult<PetEventPage>
 
@@ -1896,6 +2148,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     suspend fun listPetEventsAsRequest(options: ListPetEventsOptions? = null): BuiltRequest
 
@@ -1904,6 +2158,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     suspend fun listPetEventsWithStreamingResponse(options: ListPetEventsOptions? = null): ByteStream
 
@@ -1913,6 +2169,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/events
      */
     fun listPetEventsPages(options: ListPetEventsOptions? = null): Paginator<String, String>
 
@@ -1921,6 +2179,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     suspend fun listPetFeed(options: ListPetFeedOptions? = null): List<Pet>
 
@@ -1929,6 +2189,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     suspend fun listPetFeedWithHttpInfo(options: ListPetFeedOptions? = null): ApiResult<List<Pet>>
 
@@ -1937,6 +2199,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     suspend fun listPetFeedAsRequest(options: ListPetFeedOptions? = null): BuiltRequest
 
@@ -1945,6 +2209,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     suspend fun listPetFeedWithStreamingResponse(options: ListPetFeedOptions? = null): ByteStream
 
@@ -1954,6 +2220,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/feed
      */
     fun listPetFeedPages(options: ListPetFeedOptions? = null): Paginator<Pet, Unit>
 
@@ -1962,6 +2230,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      */
     suspend fun listPetMatches(options: ListPetMatchesOptions? = null): PetMatchPage
 
@@ -1970,6 +2240,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      */
     suspend fun listPetMatchesWithHttpInfo(options: ListPetMatchesOptions? = null): ApiResult<PetMatchPage>
 
@@ -1978,6 +2250,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      */
     suspend fun listPetMatchesAsRequest(options: ListPetMatchesOptions? = null): BuiltRequest
 
@@ -1986,6 +2260,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/matches
      */
     suspend fun listPetMatchesWithStreamingResponse(options: ListPetMatchesOptions? = null): ByteStream
 
@@ -1994,6 +2270,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     suspend fun listPetNextUrl(options: ListPetNextUrlOptions? = null): PetNextUrlPage
 
@@ -2002,6 +2280,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     suspend fun listPetNextUrlWithHttpInfo(options: ListPetNextUrlOptions? = null): ApiResult<PetNextUrlPage>
 
@@ -2010,6 +2290,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     suspend fun listPetNextUrlAsRequest(options: ListPetNextUrlOptions? = null): BuiltRequest
 
@@ -2018,6 +2300,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     suspend fun listPetNextUrlWithStreamingResponse(options: ListPetNextUrlOptions? = null): ByteStream
 
@@ -2027,6 +2311,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/next
      */
     fun listPetNextUrlPages(options: ListPetNextUrlOptions? = null): Paginator<Pet, Unit>
 
@@ -2036,6 +2322,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     suspend fun listPetNotes(options: ListPetNotesOptions? = null): PetNotePage
 
@@ -2045,6 +2333,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     suspend fun listPetNotesWithHttpInfo(options: ListPetNotesOptions? = null): ApiResult<PetNotePage>
 
@@ -2054,6 +2344,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     suspend fun listPetNotesAsRequest(options: ListPetNotesOptions? = null): BuiltRequest
 
@@ -2063,6 +2355,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     suspend fun listPetNotesWithStreamingResponse(options: ListPetNotesOptions? = null): ByteStream
 
@@ -2073,6 +2367,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/notes
      */
     fun listPetNotesPages(options: ListPetNotesOptions? = null): Paginator<String, String>
 
@@ -2081,6 +2377,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     suspend fun listPetOffsets(options: ListPetOffsetsOptions? = null): PetOffsetPage
 
@@ -2089,6 +2387,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     suspend fun listPetOffsetsWithHttpInfo(options: ListPetOffsetsOptions? = null): ApiResult<PetOffsetPage>
 
@@ -2097,6 +2397,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     suspend fun listPetOffsetsAsRequest(options: ListPetOffsetsOptions? = null): BuiltRequest
 
@@ -2105,6 +2407,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     suspend fun listPetOffsetsWithStreamingResponse(options: ListPetOffsetsOptions? = null): ByteStream
 
@@ -2114,6 +2418,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/offsets
      */
     fun listPetOffsetsPages(options: ListPetOffsetsOptions? = null): Paginator<Pet, Int>
 
@@ -2122,6 +2428,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     suspend fun listPetPageNumbers(options: ListPetPageNumbersOptions? = null): PetPageNumberPage
 
@@ -2130,6 +2438,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     suspend fun listPetPageNumbersWithHttpInfo(options: ListPetPageNumbersOptions? = null): ApiResult<PetPageNumberPage>
 
@@ -2138,6 +2448,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     suspend fun listPetPageNumbersAsRequest(options: ListPetPageNumbersOptions? = null): BuiltRequest
 
@@ -2146,6 +2458,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     suspend fun listPetPageNumbersWithStreamingResponse(options: ListPetPageNumbersOptions? = null): ByteStream
 
@@ -2155,6 +2469,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/pages
      */
     fun listPetPageNumbersPages(options: ListPetPageNumbersOptions? = null): Paginator<Pet, Int>
 
@@ -2163,6 +2479,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     suspend fun listPetsAfter(options: ListPetsAfterOptions? = null): PetAfterPage
 
@@ -2171,6 +2489,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     suspend fun listPetsAfterWithHttpInfo(options: ListPetsAfterOptions? = null): ApiResult<PetAfterPage>
 
@@ -2179,6 +2499,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     suspend fun listPetsAfterAsRequest(options: ListPetsAfterOptions? = null): BuiltRequest
 
@@ -2187,6 +2509,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     suspend fun listPetsAfterWithStreamingResponse(options: ListPetsAfterOptions? = null): ByteStream
 
@@ -2196,6 +2520,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBearer
+     *
+     * GET /pet/after
      */
     fun listPetsAfterPages(options: ListPetsAfterOptions? = null): Paginator<Pet, String>
 
@@ -2203,6 +2529,8 @@ interface PetApiInterface {
      * The `postNote` operation.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     suspend fun postNote(
         postNoteRequest: PostNoteRequest,
@@ -2213,6 +2541,8 @@ interface PetApiInterface {
      * The `postNote` operation with its status code, headers and body.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     suspend fun postNoteWithHttpInfo(
         postNoteRequest: PostNoteRequest,
@@ -2223,6 +2553,8 @@ interface PetApiInterface {
      * The request that `postNote` would send first, built and not sent.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     suspend fun postNoteAsRequest(
         postNoteRequest: PostNoteRequest,
@@ -2233,6 +2565,8 @@ interface PetApiInterface {
      * The `postNoteXml` operation.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     suspend fun postNoteXml(
         postNoteRequest: PostNoteRequest,
@@ -2243,6 +2577,8 @@ interface PetApiInterface {
      * The `postNoteXml` operation with its status code, headers and body.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     suspend fun postNoteXmlWithHttpInfo(
         postNoteRequest: PostNoteRequest,
@@ -2253,6 +2589,8 @@ interface PetApiInterface {
      * The request that `postNoteXml` would send first, built and not sent.
      *
      * - Tags: pet
+     *
+     * POST /notes
      */
     suspend fun postNoteXmlAsRequest(
         postNoteRequest: PostNoteRequest,
@@ -2264,6 +2602,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      */
     suspend fun readPetAsMachine(
         petId: Long,
@@ -2275,6 +2615,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      */
     suspend fun readPetAsMachineWithHttpInfo(
         petId: Long,
@@ -2286,6 +2628,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      */
     suspend fun readPetAsMachineAsRequest(
         petId: Long,
@@ -2297,6 +2641,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: machineAuth (pets:read)
+     *
+     * GET /pet/{petId}/machine-read
      */
     suspend fun readPetAsMachineWithStreamingResponse(
         petId: Long,
@@ -2308,6 +2654,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      */
     suspend fun recordPetCatalogEntry(
         petId: Long,
@@ -2320,6 +2668,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      */
     suspend fun recordPetCatalogEntryWithHttpInfo(
         petId: Long,
@@ -2332,6 +2682,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/catalog-entries
      */
     suspend fun recordPetCatalogEntryAsRequest(
         petId: Long,
@@ -2344,6 +2696,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      */
     suspend fun registerPetWebhook(
         petId: Long,
@@ -2355,6 +2709,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      */
     suspend fun registerPetWebhookWithHttpInfo(
         petId: Long,
@@ -2366,6 +2722,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/webhooks
      */
     suspend fun registerPetWebhookAsRequest(
         petId: Long,
@@ -2377,6 +2735,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      */
     suspend fun schedulePetReminder(
         petId: Long,
@@ -2389,6 +2749,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      */
     suspend fun schedulePetReminderWithHttpInfo(
         petId: Long,
@@ -2401,6 +2763,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/reminder
      */
     suspend fun schedulePetReminderAsRequest(
         petId: Long,
@@ -2414,6 +2778,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     suspend fun searchPetsByOwner(options: SearchPetsByOwnerOptions): PetNotePage
 
@@ -2423,6 +2789,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     suspend fun searchPetsByOwnerWithHttpInfo(options: SearchPetsByOwnerOptions): ApiResult<PetNotePage>
 
@@ -2432,6 +2800,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     suspend fun searchPetsByOwnerAsRequest(options: SearchPetsByOwnerOptions): BuiltRequest
 
@@ -2441,6 +2811,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     suspend fun searchPetsByOwnerWithStreamingResponse(options: SearchPetsByOwnerOptions): ByteStream
 
@@ -2451,6 +2823,8 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBearer
      * - Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+     *
+     * GET /pet/search
      */
     fun searchPetsByOwnerPages(options: SearchPetsByOwnerOptions): Paginator<String, String>
 
@@ -2459,6 +2833,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatar(
         petId: Long,
@@ -2471,6 +2847,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarWithHttpInfo(
         petId: Long,
@@ -2483,6 +2861,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarAsRequest(
         petId: Long,
@@ -2495,6 +2875,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarJpeg(
         petId: Long,
@@ -2507,6 +2889,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarJpegWithHttpInfo(
         petId: Long,
@@ -2519,6 +2903,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarJpegAsRequest(
         petId: Long,
@@ -2531,6 +2917,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarPng(
         petId: Long,
@@ -2543,6 +2931,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarPngWithHttpInfo(
         petId: Long,
@@ -2555,6 +2945,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar
      */
     suspend fun setPetAvatarPngAsRequest(
         petId: Long,
@@ -2567,6 +2959,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      */
     suspend fun setPetAvatarThumbnail(
         petId: Long,
@@ -2579,6 +2973,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      */
     suspend fun setPetAvatarThumbnailWithHttpInfo(
         petId: Long,
@@ -2591,6 +2987,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/avatar/thumbnail
      */
     suspend fun setPetAvatarThumbnailAsRequest(
         petId: Long,
@@ -2603,6 +3001,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      */
     suspend fun setPetPreferences(
         petId: Long,
@@ -2614,6 +3014,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      */
     suspend fun setPetPreferencesWithHttpInfo(
         petId: Long,
@@ -2625,6 +3027,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      */
     suspend fun setPetPreferencesAsRequest(
         petId: Long,
@@ -2636,6 +3040,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/preferences
      */
     suspend fun setPetPreferencesWithStreamingResponse(
         petId: Long,
@@ -2647,6 +3053,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      */
     suspend fun updatePet(
         petId: Long,
@@ -2659,6 +3067,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      */
     suspend fun updatePetWithHttpInfo(
         petId: Long,
@@ -2671,6 +3081,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      */
     suspend fun updatePetAsRequest(
         petId: Long,
@@ -2683,6 +3095,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}
      */
     suspend fun updatePetWithStreamingResponse(
         petId: Long,
@@ -2695,6 +3109,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PATCH /pet/{petId}/profile
      */
     suspend fun updatePetProfile(
         petId: Long,
@@ -2707,6 +3123,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PATCH /pet/{petId}/profile
      */
     suspend fun updatePetProfileWithHttpInfo(
         petId: Long,
@@ -2719,6 +3137,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PATCH /pet/{petId}/profile
      */
     suspend fun updatePetProfileAsRequest(
         petId: Long,
@@ -2731,6 +3151,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      */
     suspend fun uploadPetCertificate(
         petId: Long,
@@ -2742,6 +3164,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      */
     suspend fun uploadPetCertificateWithHttpInfo(
         petId: Long,
@@ -2753,6 +3177,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      */
     suspend fun uploadPetCertificateAsRequest(
         petId: Long,
@@ -2764,6 +3190,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/certificate
      */
     suspend fun uploadPetCertificateWithStreamingResponse(
         petId: Long,
@@ -2775,6 +3203,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocument(
         petId: Long,
@@ -2786,6 +3216,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocumentWithHttpInfo(
         petId: Long,
@@ -2797,6 +3229,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocumentAsRequest(
         petId: Long,
@@ -2808,6 +3242,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocumentWithStreamingResponse(
         petId: Long,
@@ -2819,6 +3255,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocumentOctet(
         petId: Long,
@@ -2831,6 +3269,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocumentOctetWithHttpInfo(
         petId: Long,
@@ -2843,6 +3283,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocumentOctetAsRequest(
         petId: Long,
@@ -2855,6 +3297,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * POST /pet/{petId}/documents
      */
     suspend fun uploadPetDocumentOctetWithStreamingResponse(
         petId: Long,
@@ -2867,6 +3311,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/scan
      */
     suspend fun uploadPetScan(
         petId: Long,
@@ -2880,6 +3326,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/scan
      */
     suspend fun uploadPetScanWithHttpInfo(
         petId: Long,
@@ -2893,6 +3341,8 @@ interface PetApiInterface {
      *
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /pet/{petId}/scan
      */
     suspend fun uploadPetScanAsRequest(
         petId: Long,

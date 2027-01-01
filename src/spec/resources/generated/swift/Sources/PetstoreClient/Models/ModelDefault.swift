@@ -55,3 +55,5 @@ public struct ModelDefault: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.kind), forKey: .kind)
   }
 }
+
+extension ModelDefault: JSONObjectModel {}

@@ -34,6 +34,8 @@ struct TestContainers {
     chasm_https_url: String,
     chasm_internal_http_url: String,
     chasm_internal_https_url: String,
+    /* The TLS mock by its address on the spec network, which its certificate does not name. */
+    chasm_https_address_url: String,
     ca_cert_path: String,
     /* The HTTP/2 front of the mock server (fixtures/http2/nginx.conf). */
     http2_url: String,
@@ -274,6 +276,8 @@ fn init_containers_inner() -> TestContainers {
                 .expect("CHASM_INTERNAL_HTTP_URL is not set"),
             chasm_internal_https_url: std::env::var("CHASM_INTERNAL_HTTPS_URL")
                 .expect("CHASM_INTERNAL_HTTPS_URL is not set"),
+            chasm_https_address_url: std::env::var("CHASM_INTERNAL_HTTPS_ADDRESS_URL")
+                .expect("CHASM_INTERNAL_HTTPS_ADDRESS_URL is not set"),
             ca_cert_path: fixtures_dir()
                 .join("certs")
                 .join("ca.pem")
@@ -417,6 +421,7 @@ fn init_containers_inner() -> TestContainers {
             chasm_https_url: format!("https://{}:{}", chasm_host, chasm_https_port),
             chasm_internal_http_url: format!("http://{}:4010", chasm_bridge_ip),
             chasm_internal_https_url: format!("https://{}:8443", chasm_bridge_ip),
+            chasm_https_address_url: format!("https://{}:8443", chasm_bridge_ip),
             ca_cert_path: ca_cert.to_str().unwrap().to_string(),
             http2_url: format!("https://{}:{}", front_host, http2_port),
             http1_tls_url: format!("https://{}:{}", front_host, http1_tls_port),
@@ -452,6 +457,10 @@ pub fn chasm_internal_http_url() -> &'static str {
 
 pub fn chasm_internal_https_url() -> &'static str {
     &init_containers().chasm_internal_https_url
+}
+
+pub fn chasm_https_address_url() -> &'static str {
+    &init_containers().chasm_https_address_url
 }
 
 pub fn ca_cert_path() -> &'static str {

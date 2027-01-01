@@ -131,7 +131,7 @@ class SlotChoice2(
                     )
             if (value.matchedInstances.isEmpty()) {
                 throw kotlinx.serialization.SerializationException(
-                    "SlotChoice2 has no instance to serialize",
+                    "SlotChoice2 holds a value that is not one of its variants",
                 )
             }
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
@@ -209,6 +209,10 @@ class SlotChoice2(
                             }
                         }
                 }
+                // A value that no variant accepts is refused, never dropped from the payload.
+                if (element == null) {
+                    throw kotlinx.serialization.SerializationException("SlotChoice2 holds a value that is not one of its variants")
+                }
                 val obj = element as? kotlinx.serialization.json.JsonObject
                 if (obj != null) {
                     merged.putAll(obj)
@@ -226,8 +230,7 @@ class SlotChoice2(
             // An object variant with no fields (an empty map) is still written, as {}.
             if (!sawObject) {
                 throw kotlinx.serialization.SerializationException(
-                    "Unsupported SlotChoice2 variant: " +
-                        "${value.matchedInstances.first()!!::class.simpleName}",
+                    "SlotChoice2 holds a value that is not one of its variants",
                 )
             }
             jsonEncoder.encodeJsonElement(kotlinx.serialization.json.JsonObject(merged))

@@ -225,6 +225,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   ///
   /// Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `POST /adoptions`
   @override
   Future<Adoption> createAdoption(
     Adoption adoption,
@@ -254,6 +256,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   /// - Tags: adoptions, pet
   /// - Security: adoptionAuth (adoptions:write)
   ///
+  ///
+  /// `POST /adoptions`
   @override
   Future<ApiResult<Adoption>> createAdoptionWithHttpInfo(
     Adoption adoption,
@@ -377,6 +381,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// See <https://example.com/docs/filtering> Find out more about filtering
   /// Throws `BadRequestException` on HTTP 400.
+  ///
+  /// `GET /pet/findByStatus`
   @Deprecated(
     'This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.',
   )
@@ -410,6 +416,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   ///
   /// See <https://example.com/docs/filtering> Find out more about filtering
   /// Throws `BadRequestException` on HTTP 400.
+  ///
+  /// `GET /pet/findByStatus`
   @Deprecated(
     'This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.',
   )
@@ -591,6 +599,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   /// `maxFee` Highest fee in USD the caller will pay (optional)
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `GET /adoptions/{adoptionId}`
   @override
   Future<AdoptionResult> getAdoption(
     UuidValue adoptionId,
@@ -620,6 +630,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   /// - Security: adoptionClientAuth (adoptions:read)
   ///
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `GET /adoptions/{adoptionId}`
   @override
   Future<ApiResult<AdoptionResult>> getAdoptionWithHttpInfo(
     UuidValue adoptionId,
@@ -784,6 +796,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `PUT /adoptions/{adoptionId}/contract`
   @override
   Future<void> uploadAdoptionContract(
     UuidValue adoptionId,
@@ -799,6 +813,8 @@ class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   /// - Security: petStoreBasic or petStoreBearer
   ///
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `PUT /adoptions/{adoptionId}/contract`
   @override
   Future<ApiResult<void>> uploadAdoptionContractWithHttpInfo(
     UuidValue adoptionId,

@@ -80,6 +80,8 @@ public struct Sensors: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension Sensors: JSONObjectModel {}
+
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
   var stringValue: String

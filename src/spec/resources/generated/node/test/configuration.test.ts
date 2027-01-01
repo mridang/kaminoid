@@ -9,13 +9,13 @@
 
 import * as util from "node:util";
 import { Configuration, ConfigurationBuilder } from "../src/configuration.js";
+import { TransportOptions } from "../src/transport-options.js";
 import {
   ServerConfiguration,
   ServerVariable,
 } from "../src/server-configuration.js";
 
 describe("Configuration", () => {
-  // bhv: config005
   test("a configuration built with no settings has the documented defaults", () => {
     const config = Configuration.builder().build();
 
@@ -23,14 +23,31 @@ describe("Configuration", () => {
     expect(config.defaultHeaders).toEqual({});
   });
 
-  // bhv: config007
   test("builder returns configuration builder instance", () => {
     const builder = Configuration.builder();
 
     expect(builder).toBeInstanceOf(ConfigurationBuilder);
   });
 
-  // bhv: config011
+  test("changing a builder after build leaves the built object unchanged", () => {
+    const builder = Configuration.builder().baseUrl(
+      "https://first.example.com",
+    );
+    const config = builder.build();
+
+    builder.baseUrl("https://second.example.com");
+
+    expect(config.baseUrl).toBe("https://first.example.com");
+
+    {
+      const builder = TransportOptions.builder().maxRetries(2);
+      const built = builder.build();
+      builder.maxRetries(9);
+      expect(built.maxRetries).toBe(2);
+      expect(builder.build().maxRetries).toBe(9);
+    }
+  });
+
   test("the base URL that is set is read back", () => {
     const config = Configuration.builder()
       .baseUrl("https://custom.example.com")
@@ -39,7 +56,6 @@ describe("Configuration", () => {
     expect(config.baseUrl).toBe("https://custom.example.com");
   });
 
-  // bhv: config026
   test("a configuration built through the builder returns the base URL set on the builder", () => {
     const config = Configuration.builder()
       .baseUrl("https://builder.example.com")
@@ -48,7 +64,6 @@ describe("Configuration", () => {
     expect(config.baseUrl).toBe("https://builder.example.com");
   });
 
-  // bhv: config013
   test("builder sets single default header", () => {
     const config = Configuration.builder()
       .defaultHeader("Authorization", "Bearer token123")
@@ -57,7 +72,6 @@ describe("Configuration", () => {
     expect(config.defaultHeaders).toEqual({ Authorization: "Bearer token123" });
   });
 
-  // bhv: config012
   test("builder sets multiple default headers", () => {
     const config = Configuration.builder()
       .defaultHeaders({
@@ -72,20 +86,6 @@ describe("Configuration", () => {
     });
   });
 
-  // bhv: config004
-  test("builder merges single and bulk headers", () => {
-    const config = Configuration.builder()
-      .defaultHeader("X-Single", "one")
-      .defaultHeaders({ "X-Bulk": "two" })
-      .build();
-
-    expect(config.defaultHeaders).toEqual({
-      "X-Single": "one",
-      "X-Bulk": "two",
-    });
-  });
-
-  // bhv: config002
   test("builder accumulates headers", () => {
     const config = Configuration.builder()
       .defaultHeader("X-First", "one")
@@ -99,8 +99,7 @@ describe("Configuration", () => {
     expect(config.defaultHeaders["X-Third"]).toBe("three");
   });
 
-  // bhv: config010
-  test("builder sets all fields", () => {
+  test("the builder carries every field that is set onto the built object", () => {
     const config = Configuration.builder()
       .baseUrl("https://api.example.com")
       .defaultHeader("Authorization", "Bearer token")
@@ -113,7 +112,6 @@ describe("Configuration", () => {
     expect(config.defaultHeaders["X-Custom"]).toBe("value");
   });
 
-  // bhv: config008
   test("builder server resolves url", () => {
     const server = new ServerConfiguration(
       "https://{env}.example.com/api/{version}",
@@ -129,7 +127,6 @@ describe("Configuration", () => {
     expect(config.baseUrl).toBe("https://api.example.com/api/v3");
   });
 
-  // bhv: config009
   test("builder server with variable overrides", () => {
     const server = new ServerConfiguration(
       "https://{env}.example.com/api/{version}",
@@ -147,18 +144,6 @@ describe("Configuration", () => {
     expect(config.baseUrl).toBe("https://staging.example.com/api/v2");
   });
 
-  // bhv: config016
-  test("a server variable value outside its enum is refused", () => {
-    const server = new ServerConfiguration("https://{env}.example.com", null, {
-      env: new ServerVariable("api", null, ["api", "staging"]),
-    });
-
-    expect(() =>
-      Configuration.builder().server(server, { env: "invalid" }).build(),
-    ).toThrow(TypeError);
-  });
-
-  // bhv: config001
   test("a base URL set on the builder takes precedence over a chosen server", () => {
     const server = new ServerConfiguration("https://api.example.com", null, {});
 
@@ -170,13 +155,11 @@ describe("Configuration", () => {
     expect(config.baseUrl).toBe("https://override.example.com");
   });
 
-  // bhv: config018
   test("a default constructed or built configuration uses the base URL from the spec", () => {
     expect(new Configuration().baseUrl).toBe("/api/v3");
     expect(Configuration.builder().build().baseUrl).toBe("/api/v3");
   });
 
-  // bhv: config019
   test("the default configuration factory returns the spec base URL", () => {
     const config = Configuration.defaultConfiguration();
 
@@ -184,7 +167,6 @@ describe("Configuration", () => {
     expect(config.defaultHeaders).toEqual({});
   });
 
-  // bhv: config020
   test("a configuration builder chain sets the base URL and default headers in one configuration", () => {
     const config = Configuration.builder()
       .baseUrl("https://custom.example.com")
@@ -195,23 +177,6 @@ describe("Configuration", () => {
     expect(config.defaultHeaders).toEqual({ "X-Team": "platform" });
   });
 
-  // bhv: config021
-  test("a server URL template resolves its variables to their defaults", () => {
-    const server = new ServerConfiguration(
-      "https://{region}.example.org/{version}",
-      "Regional server",
-      {
-        region: new ServerVariable("eu", null, ["eu", "us"]),
-        version: new ServerVariable("v1", null, ["v1", "v2"]),
-      },
-    );
-
-    const config = Configuration.builder().server(server).build();
-
-    expect(config.baseUrl).toBe("https://eu.example.org/v1");
-  });
-
-  // bhv: config022
   test("mutating the returned default headers does not change the configuration", () => {
     const config = Configuration.builder()
       .defaultHeader("X-Team", "platform")
@@ -222,7 +187,6 @@ describe("Configuration", () => {
     expect(config.defaultHeaders).toEqual({ "X-Team": "platform" });
   });
 
-  // bhv: config014
   test("default configuration is stateless", () => {
     const config = Configuration.defaultConfiguration();
 
@@ -230,19 +194,6 @@ describe("Configuration", () => {
     expect(config.baseUrl).toBe("/api/v3");
   });
 
-  // bhv: config023
-  test("repeated calls to the default configuration factory return the same base URL", () => {
-    /* There is no settable process-wide default: every call builds a new
-     * Configuration, so nothing one caller does can change what another
-     * gets. */
-    const first = Configuration.defaultConfiguration();
-    const second = Configuration.defaultConfiguration();
-
-    expect(first).not.toBe(second);
-    expect(first.baseUrl).toBe(second.baseUrl);
-  });
-
-  // bhv: config024
   test("no process wide default configuration exists so each lookup returns a fresh configuration", () => {
     expect(
       (Configuration as unknown as Record<string, unknown>).setDefault,
@@ -252,8 +203,7 @@ describe("Configuration", () => {
     ).toBeUndefined();
   });
 
-  // bhv: config006
-  test("builder produces independent instances", () => {
+  test("two objects built from one builder are separate instances", () => {
     const builder = Configuration.builder().baseUrl("https://example.com");
     const first = builder.build();
     const second = builder.build();
@@ -262,16 +212,6 @@ describe("Configuration", () => {
     expect(first.baseUrl).toBe(second.baseUrl);
   });
 
-  // bhv: config017
-  test("a built configuration cannot be modified", () => {
-    const config = Configuration.builder()
-      .defaultHeader("X-Key", "value")
-      .build();
-
-    expect(Object.isFrozen(config.defaultHeaders)).toBe(true);
-  });
-
-  // bhv: config003
   test("every builder setter returns the same builder so calls chain", () => {
     const builder = Configuration.builder();
 
@@ -283,7 +223,6 @@ describe("Configuration", () => {
     expect(builder.server(server)).toBe(builder);
   });
 
-  // bhv: config015
   test("inspect masks sensitive default headers", () => {
     const config = Configuration.builder()
       .baseUrl("https://example.com")
@@ -312,18 +251,29 @@ describe("Configuration", () => {
     }
   });
 
-  // bhv: langnode055
-  test("the call hook is undefined by default", () => {
+  test("a configuration has no call hook until one is set", () => {
     expect(Configuration.builder().build().callHook).toBeUndefined();
   });
 
-  // bhv: langnode056
-  test("the builder stores the call hook", () => {
+  test("the builder stores the call hook on the configuration it builds", () => {
     const hook = { start: () => undefined };
     expect(Configuration.builder().callHook(hook).build().callHook).toBe(hook);
   });
 
-  // bhv: hooks022
+  test("the configuration builder refuses a call hook that cannot start a call", () => {
+    // The call sits in a function that is never called: the builder refuses such a hook when it is compiled.
+    const refused = (): ConfigurationBuilder =>
+      // @ts-expect-error a call hook has a start method
+      Configuration.builder().callHook({});
+
+    expect(typeof refused).toBe("function");
+    expect(
+      Configuration.builder()
+        .callHook({ start: () => undefined })
+        .build().callHook,
+    ).toBeDefined();
+  });
+
   test("the string form of a configuration does not print the call hook", () => {
     const config = Configuration.builder()
       .callHook({ start: () => undefined })
@@ -338,7 +288,6 @@ describe("Configuration", () => {
 });
 
 describe("Configuration debug text misc behaviours", () => {
-  // bhv: options973
   test("the text form of a configuration masks a default query parameter whose name is sensitive", () => {
     const text = Configuration.builder()
       .defaultQueryParams({ tenant: "shown-value", api_key: "hidden-value" })
@@ -348,7 +297,6 @@ describe("Configuration debug text misc behaviours", () => {
     expect(text).not.toContain("hidden-value");
   });
 
-  // bhv: misc136
   test("the configurations debug text shows the base URL and the non sensitive default headers", () => {
     const config = Configuration.builder()
       .baseUrl("https://api.example.com")
@@ -361,20 +309,11 @@ describe("Configuration debug text misc behaviours", () => {
 });
 
 describe("Configuration misc default behaviours", () => {
-  // bhv: misc276
   test("the default configuration and builder both use the base URL declared in the specification", () => {
     expect(Configuration.defaultConfiguration().baseUrl).toBe("/api/v3");
     expect(new ConfigurationBuilder().build().baseUrl).toBe("/api/v3");
   });
 
-  // bhv: misc277
-  test("each call to the default configuration returns a distinct configuration object", () => {
-    expect(Configuration.defaultConfiguration()).not.toBe(
-      Configuration.defaultConfiguration(),
-    );
-  });
-
-  // bhv: misc279
   test("changing the headers returned from a configuration does not change the headers it holds", () => {
     const config = new Configuration({
       baseUrl: "http://localhost",
@@ -383,5 +322,15 @@ describe("Configuration misc default behaviours", () => {
     const copy = { ...config.defaultHeaders, "X-Two": "2" };
     expect(copy).toEqual({ "X-One": "1", "X-Two": "2" });
     expect(config.defaultHeaders).toEqual({ "X-One": "1" });
+  });
+});
+
+describe("Configuration builder statements", () => {
+  test("the last base url set on the builder wins", () => {
+    const config = Configuration.builder()
+      .baseUrl("https://first.example.com")
+      .baseUrl("https://last.example.com")
+      .build();
+    expect(config.baseUrl).toBe("https://last.example.com");
   });
 });

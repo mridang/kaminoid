@@ -274,7 +274,7 @@ module Petstore::Client
       sig { params(arg0: T::Array[T.untyped]).void }
       def initialize(arg0); end
 
-      sig { params(arg0: CallInfo, arg1: T::Hash[String, String]).returns(ChainObserver) }
+      sig { params(arg0: CallInfo, arg1: T::Hash[String, String]).returns(T.nilable(ChainObserver)) }
       def start(arg0, arg1); end
     end
 
@@ -790,9 +790,6 @@ module Petstore::Client
 
     sig { returns(T::Boolean) }
     def cancelled?; end
-
-    sig { params(blk: T.proc.void).returns(T.proc.void) }
-    def on_cancel(&blk); end
 
     sig do
       type_parameters(:T).params(
@@ -1343,6 +1340,22 @@ module Petstore::Client
     ABORT_WAIT_S = T.let(T.unsafe(nil), Integer)
     WAIT_SLICE_S = T.let(T.unsafe(nil), Float)
     SINK_KEY = T.let(T.unsafe(nil), Symbol)
+
+    class GzipMemberInflater
+      MAGIC = T.let(T.unsafe(nil), String)
+
+      sig { params(arg0: T::Boolean).void }
+      def initialize(arg0); end
+
+      sig { params(arg0: String).returns(String) }
+      def inflate(arg0); end
+
+      sig { returns(T::Boolean) }
+      def finished?; end
+
+      sig { void }
+      def close; end
+    end
 
     sig { returns(T.nilable(Integer)) }
     attr_reader :status
@@ -2165,6 +2178,7 @@ module Petstore::Client
         arg3: T.untyped,
         no_redirect: T::Boolean,
         retry_headers: T.nilable(T.proc.returns(T::Hash[String, String])),
+        retry_url: T.nilable(T.proc.returns(String)),
         no_default_headers: T::Boolean,
         timeout: T.nilable(T.any(Numeric, FalseClass)),
         max_retries: T.nilable(Integer),
@@ -2175,7 +2189,7 @@ module Petstore::Client
         should_retry: T.nilable(T.proc.params(arg0: RetryInfo, arg1: T::Boolean).returns(T::Boolean))
       ).returns(ApiHttpResponse)
     end
-    def send_request(arg0, arg1, arg2, arg3, no_redirect: T.unsafe(nil), retry_headers: T.unsafe(nil), no_default_headers: T.unsafe(nil), timeout: T.unsafe(nil), max_retries: T.unsafe(nil), cancellation_token: T.unsafe(nil), on_retry: T.unsafe(nil), omit_default_headers: T.unsafe(nil), plain_body: T.unsafe(nil), should_retry: T.unsafe(nil)); end
+    def send_request(arg0, arg1, arg2, arg3, no_redirect: T.unsafe(nil), retry_headers: T.unsafe(nil), retry_url: T.unsafe(nil), no_default_headers: T.unsafe(nil), timeout: T.unsafe(nil), max_retries: T.unsafe(nil), cancellation_token: T.unsafe(nil), on_retry: T.unsafe(nil), omit_default_headers: T.unsafe(nil), plain_body: T.unsafe(nil), should_retry: T.unsafe(nil)); end
 
     sig do
       params(
@@ -2185,6 +2199,7 @@ module Petstore::Client
         arg3: T.untyped,
         no_redirect: T::Boolean,
         retry_headers: T.nilable(T.proc.returns(T::Hash[String, String])),
+        retry_url: T.nilable(T.proc.returns(String)),
         no_default_headers: T::Boolean,
         timeout: T.nilable(T.any(Numeric, FalseClass)),
         max_retries: T.nilable(Integer),
@@ -2195,7 +2210,7 @@ module Petstore::Client
         should_retry: T.nilable(T.proc.params(arg0: RetryInfo, arg1: T::Boolean).returns(T::Boolean))
       ).returns(ApiStreamResponse)
     end
-    def send_streaming(arg0, arg1, arg2, arg3, no_redirect: T.unsafe(nil), retry_headers: T.unsafe(nil), no_default_headers: T.unsafe(nil), timeout: T.unsafe(nil), max_retries: T.unsafe(nil), idle_timeout: T.unsafe(nil), on_retry: T.unsafe(nil), omit_default_headers: T.unsafe(nil), plain_body: T.unsafe(nil), should_retry: T.unsafe(nil)); end
+    def send_streaming(arg0, arg1, arg2, arg3, no_redirect: T.unsafe(nil), retry_headers: T.unsafe(nil), retry_url: T.unsafe(nil), no_default_headers: T.unsafe(nil), timeout: T.unsafe(nil), max_retries: T.unsafe(nil), idle_timeout: T.unsafe(nil), on_retry: T.unsafe(nil), omit_default_headers: T.unsafe(nil), plain_body: T.unsafe(nil), should_retry: T.unsafe(nil)); end
 
     sig do
       type_parameters(:T).params(
@@ -2234,7 +2249,14 @@ module Petstore::Client
   end
 
   class ValueSerializer
-    sig { params(arg0: T.untyped, arg1: Symbol, arg2: String, collection_format: T.nilable(Symbol)).returns(T.untyped) }
+    sig do
+      params(
+        arg0: T.untyped,
+        arg1: Symbol,
+        arg2: T.nilable(String),
+        collection_format: T.nilable(Symbol)
+      ).returns(T.untyped)
+    end
     def self.serialize(arg0, arg1, arg2, collection_format: T.unsafe(nil)); end
 
     sig do
@@ -2252,6 +2274,15 @@ module Petstore::Client
 
     sig { params(arg0: String, arg1: T.untyped).returns(T::Hash[String, String]) }
     def self.serialize_deep_object(arg0, arg1); end
+
+    sig { params(arg0: T.untyped).returns(T::Boolean) }
+    def self.nested?(arg0); end
+
+    sig { params(arg0: String, arg1: T.untyped).void }
+    def self.refuse_query_object(arg0, arg1); end
+
+    sig { params(arg0: T.untyped, arg1: String, arg2: T.nilable(String)).returns(T.untyped) }
+    def self.formatted_body(arg0, arg1, arg2); end
 
     sig do
       params(
@@ -2476,6 +2507,8 @@ module Petstore::Client
     sig { params(arg0: T.untyped, arg1: String).returns(T.untyped) }
     def self.encode_oneof_body(arg0, arg1); end
 
+    SCALAR_TYPES = T.let(T.unsafe(nil), T::Array[String])
+
     sig { params(arg0: String, symbolize_names: T::Boolean, decimal: T::Boolean).returns(T.untyped) }
     def self.parse_json(arg0, symbolize_names: T.unsafe(nil), decimal: T.unsafe(nil)); end
 
@@ -2520,6 +2553,9 @@ module Petstore::Client
 
     sig { params(arg0: String).returns(T::Boolean) }
     def self.model_type?(arg0); end
+
+    sig { params(arg0: T.untyped).returns(String) }
+    def self.json_type_name(arg0); end
 
     sig { params(arg0: T.untyped, arg1: String).returns(T.untyped) }
     def self.convert_to_type(arg0, arg1); end
@@ -3497,6 +3533,9 @@ module Petstore::Client
         sig { returns(T.nilable(ChallengedCall)) }
         attr_reader :challenged
 
+        sig { returns(T.nilable(T.proc.returns(String))) }
+        attr_reader :retry_url
+
         sig do
           params(
             arg0: String,
@@ -3507,10 +3546,11 @@ module Petstore::Client
             arg5: T.nilable(String),
             arg6: T.nilable(String),
             arg7: T.untyped,
-            arg8: T.nilable(ChallengedCall)
+            arg8: T.nilable(ChallengedCall),
+            arg9: T.nilable(T.proc.returns(String))
           ).void
         end
-        def initialize(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8); end
+        def initialize(arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9); end
       end
 
       class ChallengedCall < Data

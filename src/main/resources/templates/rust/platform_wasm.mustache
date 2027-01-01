@@ -95,6 +95,12 @@ pub(crate) fn send(
     async move { sending.await.map(SendWrapper::new) }
 }
 
+/// The `fetch` of the browser always follows redirects itself, so there is
+/// nothing to refuse.
+pub(crate) fn followed_redirect(_sent: &reqwest::Url, _response: &Response) -> bool {
+    false
+}
+
 /// Reads the whole body of a response.
 pub(crate) fn read_all(
     response: Response,

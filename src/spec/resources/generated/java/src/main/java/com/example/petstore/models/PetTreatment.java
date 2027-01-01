@@ -103,8 +103,7 @@ public class PetTreatment {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "PetTreatment holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "PetTreatment holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

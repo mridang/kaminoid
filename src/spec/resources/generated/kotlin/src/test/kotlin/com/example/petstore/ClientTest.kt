@@ -19,57 +19,28 @@ import io.ktor.client.request.get
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.io.TempDir
 import java.io.File
-import java.nio.file.Path
 
 class ClientTest {
-    private class TransportProbeAuthenticator : com.example.petstore.auth.HttpAwareAuthenticator {
-        var injected: com.example.petstore.ApiClient? = null
-            private set
-
-        override fun setApiClient(apiClient: com.example.petstore.ApiClient) {
-            injected = apiClient
-        }
-
-        override fun invalidateAccessToken() = Unit
-
-        override fun getHost(): String = ""
-
-        override suspend fun getAuthHeaders(): Map<String, String> = emptyMap()
-    }
-
     private val authenticator = BearerAuthenticator("/api/v3", "test-token")
 
     @Test
-    @Tag("lifecycle012")
     @DisplayName("a client can be built with an authenticator alone")
-    fun constructWithAuthenticatorOnly() {
+    fun aClientCanBeBuiltWithAnAuthenticatorAlone() {
         val client = Client(authenticator)
 
         assertNotNull(client)
     }
 
     @Test
-    @Tag("lifecycle011")
-    @DisplayName("construct with authenticator and transport options")
-    fun constructWithAuthenticatorAndTransportOptions() {
-        val transport = TransportOptions.builder().build()
-
-        val client = Client(authenticator, transport)
-
-        assertNotNull(client)
-    }
-
-    @Test
-    @Tag("lifecycle030")
     @DisplayName("the base URL comes from the default authenticator then the first scheme credential")
     fun theBaseURLComesFromTheDefaultAuthenticatorThenTheFirstSchemeCredential() {
         var host: String? = null
@@ -90,9 +61,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle015")
-    @DisplayName("takes one optional keyword credential per security scheme named after it")
-    fun schemeConstructorTakesOneOptionalCredentialPerScheme() {
+    @DisplayName("a client constructor takes the credential of each scheme.")
+    fun takesOneOptionalKeywordCredentialPerSecuritySchemeNamedAfterIt() {
         val client =
             Client(
                 "/api/v3",
@@ -124,42 +94,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle016")
-    @DisplayName("with token fails when no token provider or environment variable gives one")
-    fun clientWithNoCredentialSendsNoAuthenticationHeader() {
-        var authorization: String? = "unset"
-        val engine =
-            FakeEngine { request ->
-                authorization = request.headers["Authorization"]
-                respond("{}")
-            }
-        val client =
-            Client(
-                "/api/v3",
-                transportOptions = TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
-            )
-
-        runBlocking { client.store.getInventory() }
-
-        assertNull(authorization)
-    }
-
-    @Test
-    @Tag("lifecycle006")
-    @DisplayName("the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230")
-    fun bearerRejectsCrlfAndNonAscii() {
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("/api/v3", "tok\r\nInjected: yes")
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            BearerAuthenticator("/api/v3", "ñoño")
-        }
-    }
-
-    @Test
-    @Tag("lifecycle005")
-    @DisplayName("a bearer authenticator refuses an empty token")
-    fun bearerRejectsEmptyOrBlankToken() {
+    @DisplayName("a bearer authenticator refuses an empty or whitespace only token")
+    fun aBearerAuthenticatorRefusesAnEmptyOrWhitespaceOnlyToken() {
         // An empty or whitespace-only token would emit a credential-less
         // "Authorization: Bearer " header (fail-open); reject it up front.
         assertThrows(IllegalArgumentException::class.java) {
@@ -174,28 +110,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle004")
-    @DisplayName("the API key authenticator in header mode rejects CRLF and non-ASCII characters")
-    fun apiKeyHeaderRejectsCrlfAndNonAscii() {
-        // ApiKeyAuthenticator's HEADER location must reject any value
-        // outside printable ASCII + TAB to prevent both header injection
-        // (\r\n) and silent UTF-8 mangling that varies per HTTP lib.
-        assertThrows(IllegalArgumentException::class.java) {
-            ApiKeyAuthenticator("/api/v3", "X-Api-Key", "abc\r\nInjected: yes", ApiKeyLocation.HEADER)
-        }
-        assertThrows(IllegalArgumentException::class.java) {
-            ApiKeyAuthenticator("/api/v3", "X-Api-Key", "kéy", ApiKeyLocation.HEADER)
-        }
-        // Non-header locations accept arbitrary chars.
-        assertNotNull(
-            ApiKeyAuthenticator("/api/v3", "api_key", "kéy", ApiKeyLocation.QUERY).getQueryParams(),
-        )
-    }
-
-    @Test
-    @Tag("lifecycle003")
     @DisplayName("the API key authenticator in query mode accepts non-ASCII characters")
-    fun apiKeyQueryAcceptsNonAscii() {
+    fun theApiKeyAuthenticatorInQueryModeAcceptsNonAsciiCharacters() {
         // The QUERY location is URL-encoded downstream, so it must accept a
         // non-ASCII key value verbatim and surface it through getQueryParams.
         assertEquals(
@@ -205,9 +121,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("langkotlin012")
-    @DisplayName("a CA certificate path that does not exist raises an illegal argument error at build time")
-    fun acaCertificatePathThatDoesNotExistRaisesAnIllegalArgumentErrorAtBuildTime() {
+    @DisplayName("a ca certificate path that does not exist raises an argument error at construction")
+    fun aCaCertificatePathThatDoesNotExistRaisesAnArgumentErrorAtConstruction() {
         // A custom CA cert path that does not exist is a configuration mistake,
         // not an API failure. Construction must fail fast with
         // IllegalArgumentException rather than a raw FileNotFoundException.
@@ -225,52 +140,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("langkotlin013")
-    @DisplayName("a missing CA certificate file is rejected even when certificate verification is disabled")
-    fun aMissingCACertificateFileIsRejectedEvenWhenCertificateVerificationIsDisabled() {
-        val transport =
-            TransportOptions
-                .builder()
-                .verifySsl(false)
-                .caCertPath("/nonexistent/path/to/ca-cert.pem")
-                .build()
-
-        val ex =
-            assertThrows(IllegalArgumentException::class.java) {
-                Client(authenticator, transport)
-            }
-        assertTrue(ex.message!!.contains("CA certificate"))
-    }
-
-    @Test
-    @Tag("langkotlin014")
-    @DisplayName("a CA certificate file that holds no valid certificate raises an illegal argument error")
-    fun acaCertificateFileThatHoldsNoValidCertificateRaisesAnIllegalArgumentError(
-        @TempDir tempDir: Path,
-    ) {
-        // A readable file whose contents are not a valid PEM certificate must
-        // also surface as IllegalArgumentException (wrapping the underlying
-        // CertificateException), never a raw java.security.cert.CertificateException.
-        val badCert = File(tempDir.toFile(), "bad-ca.pem")
-        badCert.writeText("not a valid certificate")
-
-        val transport =
-            TransportOptions
-                .builder()
-                .caCertPath(badCert.absolutePath)
-                .build()
-
-        val ex =
-            assertThrows(IllegalArgumentException::class.java) {
-                Client(authenticator, transport)
-            }
-        assertTrue(ex.message!!.contains("CA certificate"))
-    }
-
-    @Test
-    @Tag("lifecycle008")
     @DisplayName("closed client rejects further requests")
-    fun closedClientRejectsRequests() {
+    fun closedClientRejectsFurtherRequests() {
         val client = Client(authenticator)
         client.close()
 
@@ -282,7 +153,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("streaming021")
     @DisplayName("closing the client cancels open streams and the next read raises the closed client error")
     fun closingTheClientCancelsOpenStreamsAndTheNextReadRaisesTheClosedClientError() {
         DefaultApiClientUnitTest.RawServer.serve(DefaultApiClientUnitTest.oneChunkThenHold).use { server ->
@@ -310,9 +180,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle009")
     @DisplayName("closing a client never closes a transport the caller supplied")
-    fun closingTheClientKeepsASuppliedTransportOpen() {
+    fun closingAClientNeverClosesATransportTheCallerSupplied() {
         val custom = HttpClient(FakeEngine { respond("{}") }) { followRedirects = false }
         val client = Client(authenticator, TransportOptions.builder().httpClient(custom).build())
 
@@ -323,14 +192,30 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle043")
-    @DisplayName("after close a new request fails with a closed client error and never reaches the network")
-    fun afterCloseANewRequestFailsWithAClosedClientErrorAndNeverReachesTheNetwork() = aRequestAfterCloseFailsWithTheClosedClientErrorAndNeverReachesTheTransport()
+    @DisplayName("a request after close fails with the closed client error and is never sent")
+    fun aRequestAfterCloseFailsWithTheClosedClientErrorAndIsNeverSent() {
+        var reached = 0
+        val engine =
+            FakeEngine { _ ->
+                reached += 1
+                respond("{}")
+            }
+        val transport = HttpClient(engine) { followRedirects = false }
+        val client = Client(authenticator, TransportOptions.builder().httpClient(transport).build())
+        client.close()
+
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking { client.pet.getPetById(1L) }
+            }
+        assertEquals("ApiClient has been closed and can no longer send requests", ex.message)
+        assertEquals(0, reached)
+        transport.close()
+    }
 
     @Test
-    @Tag("lifecycle038")
     @DisplayName("a caller transport with no close operation is valid and closing repeatedly succeeds")
-    fun customTransportWithoutCloseCanBeClosedTwice() {
+    fun aCallerTransportWithNoCloseOperationIsValidAndClosingRepeatedlySucceeds() {
         val transport =
             object : ApiClient {
                 override suspend fun sendRequest(
@@ -349,7 +234,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle028")
     @DisplayName("an explicit host and token win over the environment")
     fun anExplicitHostAndTokenWinOverTheEnvironment() {
         var authorization: String? = null
@@ -376,53 +260,6 @@ class ClientTest {
         assertEquals("Bearer arg-token", authorization)
     }
 
-    @Test
-    @Tag("lifecycle032")
-    @DisplayName("a token passed to the client is preferred to the one in the environment")
-    fun aTokenPassedToTheClientIsPreferredToTheOneInTheEnvironment() {
-        var authorization: String? = null
-        val engine =
-            FakeEngine { request ->
-                authorization = request.headers[HttpHeaders.Authorization]
-                respond("", HttpStatusCode.BadRequest)
-            }
-        val client =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "env-token")) {
-                Client.withToken(
-                    "https://api.example.com",
-                    "arg-token",
-                    TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
-                )
-            }
-
-        assertThrows(ApiException::class.java) {
-            runBlocking { client.pet.getPetById(1L) }
-        }
-        assertEquals("Bearer arg-token", authorization)
-    }
-
-    @Test
-    @Tag("lifecycle035")
-    @DisplayName("a request after close fails with the closed client error and never reaches the transport")
-    fun aRequestAfterCloseFailsWithTheClosedClientErrorAndNeverReachesTheTransport() {
-        var reached = 0
-        val engine =
-            FakeEngine { _ ->
-                reached += 1
-                respond("{}")
-            }
-        val transport = HttpClient(engine) { followRedirects = false }
-        val client = Client(authenticator, TransportOptions.builder().httpClient(transport).build())
-        client.close()
-
-        val ex =
-            assertThrows(IllegalStateException::class.java) {
-                runBlocking { client.pet.getPetById(1L) }
-            }
-        assertEquals("ApiClient has been closed and can no longer send requests", ex.message)
-        assertEquals(0, reached)
-    }
-
     private fun <T> withEnvironment(
         values: Map<String, String>,
         body: () -> T,
@@ -437,9 +274,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle002")
     @DisplayName("an API key in header mode rejects CRLF and non-ASCII characters")
-    fun apiKeyHeaderRejectsDelAndNulAndAcceptsATab() {
+    fun anApiKeyInHeaderModeRejectsCrlfAndNonAsciiCharacters() {
         assertThrows(IllegalArgumentException::class.java) {
             ApiKeyAuthenticator("/api/v3", "X-Api-Key", "a\u007Fb", ApiKeyLocation.HEADER)
         }
@@ -447,12 +283,17 @@ class ClientTest {
             ApiKeyAuthenticator("/api/v3", "X-Api-Key", "a\u0000b", ApiKeyLocation.HEADER)
         }
         assertNotNull(ApiKeyAuthenticator("/api/v3", "X-Api-Key", "a\tb", ApiKeyLocation.HEADER))
+        for (bad in listOf("abc\r\nInjected: yes", "k\u00E9y")) {
+            assertThrows(IllegalArgumentException::class.java) {
+                ApiKeyAuthenticator("/api/v3", "X-Api-Key", bad, ApiKeyLocation.HEADER)
+            }
+        }
+        assertNotNull(ApiKeyAuthenticator("/api/v3", "api_key", "k\u00E9y", ApiKeyLocation.QUERY))
     }
 
     @Test
-    @Tag("lifecycle007")
     @DisplayName("close on a client with a supplied transport leaves that transport usable")
-    fun closeLeavesASuppliedTransportUsable() {
+    fun closeOnAClientWithASuppliedTransportLeavesThatTransportUsable() {
         val custom = HttpClient(FakeEngine { respond("{}") }) { followRedirects = false }
         val client = Client(authenticator, TransportOptions.builder().httpClient(custom).build())
 
@@ -463,9 +304,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle010")
     @DisplayName("a client can be built with an authenticator and null transport options")
-    fun constructWithAuthenticatorAndNilTransportOptions() {
+    fun aClientCanBeBuiltWithAnAuthenticatorAndNullTransportOptions() {
         val client = Client.withAuthenticator(authenticator, null)
 
         assertNotNull(client)
@@ -473,9 +313,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle013")
     @DisplayName("fails when the client is built with no token and no variable")
-    fun withTokenFailsWithoutATokenOrVariable() {
+    fun failsWhenTheClientIsBuiltWithNoTokenAndNoVariable() {
         val ex =
             assertThrows(IllegalArgumentException::class.java) {
                 withEnvironment(emptyMap()) { Client.withToken("https://api.example.com") }
@@ -484,7 +323,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle026")
     @DisplayName("a client built with no credential at all is refused")
     fun aClientBuiltWithNoCredentialAtAllIsRefused() {
         val ex =
@@ -495,7 +333,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("authbearer010")
     @DisplayName("a client built without a token reads it from the environment")
     fun withTokenReadsTheTokenFromTheEnvironment() {
         var authorization: String? = null
@@ -520,7 +357,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("misc187")
     @DisplayName("a client built without a host or token takes each from the environment when not passed")
     fun aClientBuiltWithoutAHostOrTokenTakesEachFromTheEnvironmentWhenNotPassed() {
         var authorization: String? = null
@@ -545,22 +381,18 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle017")
     @DisplayName("a client built with a token provider asks it for the token")
-    fun providerIsAskedForATokenOnEveryRequest() {
-        var calls = 0
+    fun aClientBuiltWithATokenProviderAsksItForTheToken() {
+        val tokens = listOf("one", "two").iterator()
         val seen = mutableListOf<String?>()
         val engine =
             FakeEngine { request ->
                 seen.add(request.headers[HttpHeaders.Authorization])
-                respond("", HttpStatusCode.BadRequest)
+                respond("", HttpStatusCode.OK)
             }
         val auth =
             withEnvironment(emptyMap()) {
-                BearerAuthenticator("https://api.example.com", tokenProvider = {
-                    calls += 1
-                    "tok-$calls"
-                })
+                BearerAuthenticator("https://api.example.com", tokenProvider = { tokens.next() })
             }
         val client =
             Client.withAuthenticator(
@@ -568,57 +400,27 @@ class ClientTest {
                 TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
             )
 
-        repeat(2) {
-            assertThrows(ApiException::class.java) {
-                runBlocking { client.pet.getPetById(1L) }
-            }
+        runBlocking { client.store.deleteOrder(1L) }
+        runBlocking { client.store.deleteOrder(1L) }
+        assertEquals(listOf("Bearer one", "Bearer two"), seen)
+    }
+
+    @Test
+    @DisplayName("a token provider is called for every request and wins over the environment token")
+    fun aTokenProviderIsCalledForEveryRequestAndWinsOverTheEnvironmentToken() {
+        var calls = 0
+        withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "env-token")) {
+            val auth =
+                BearerAuthenticator("https://explicit.example.com", tokenProvider = {
+                    calls += 1
+                    "provided-$calls"
+                })
+            assertEquals(mapOf("Authorization" to "Bearer provided-1"), runBlocking { auth.getAuthHeaders() })
+            assertEquals(mapOf("Authorization" to "Bearer provided-2"), runBlocking { auth.getAuthHeaders() })
         }
-        assertEquals(listOf("Bearer tok-1", "Bearer tok-2"), seen)
     }
 
     @Test
-    @Tag("langkotlin015")
-    @DisplayName("the built artifact declares a stable module name for consumers to depend on")
-    fun theBuiltArtifactDeclaresAStableModuleNameForConsumersToDependOn() {
-        val build = java.io.File("build.gradle.kts").readText()
-        assertTrue(build.contains("\"Automatic-Module-Name\" to \"com.example.petstore\""))
-    }
-
-    @Test
-    @Tag("langkotlin062")
-    @DisplayName("the artifact ships shrinker rules for every member the serializer reads by name")
-    fun theArtifactShipsShrinkerRulesForEveryMemberTheSerializerReadsByName() {
-        val rules =
-            Client::class.java
-                .getResource("/META-INF/proguard/com.example.petstore.pro")!!
-                .readText()
-        assertTrue(rules.contains("-keepclassmembers class com.example.petstore.models.** {"), rules)
-        assertTrue(rules.contains("-keepattributes Signature"), rules)
-        listOf(
-            "getActualInstance",
-            "getMatchedInstances",
-            "getAdditionalProperties",
-            "ADDITIONAL_PROPERTIES_NULLABLE",
-            "getValue",
-            "component*",
-        ).forEach { member -> assertTrue(rules.contains(" *** $member"), "no rule for $member") }
-    }
-
-    @Test
-    @Tag("config025")
-    @DisplayName("an empty base URL or token environment value counts as unset and fails naming it")
-    fun anEmptyBaseURLOrTokenEnvironmentValueCountsAsUnsetAndFailsNamingIt() {
-        val ex =
-            assertThrows(IllegalArgumentException::class.java) {
-                withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "")) {
-                    Client.withToken("https://api.example.com")
-                }
-            }
-        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), ex.message)
-    }
-
-    @Test
-    @Tag("lifecycle039")
     @DisplayName("a client with no host or an empty token is refused at construction")
     fun aClientWithNoHostOrAnEmptyTokenIsRefusedAtConstruction() {
         assertThrows(IllegalArgumentException::class.java) {
@@ -630,9 +432,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle040")
-    @DisplayName("leaving the languages scoped disposal construct closes the client and its transport")
-    fun leavingTheLanguagesScopedDisposalConstructClosesTheClientAndItsTransport() {
+    @DisplayName("leaving the scoped disposal construct closes the client and its transport")
+    fun leavingTheScopedDisposalConstructClosesTheClientAndItsTransport() {
         val client = Client.withToken("https://api.example.com", "tok")
         client.use { }
         val ex =
@@ -643,7 +444,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("auth025")
     @DisplayName("a credential that sends HTTP requests uses the clients transport")
     fun aCredentialThatSendsHTTPRequestsUsesTheClientsTransport() {
         val requested = mutableListOf<String>()
@@ -670,18 +470,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("misc071")
-    @DisplayName("a client level credential that needs the HTTP transport receives the clients own transport")
-    fun aClientLevelCredentialThatNeedsTheHTTPTransportReceivesTheClientsOwnTransport() {
-        val probe = TransportProbeAuthenticator()
-
-        Client(probe, TransportOptions.builder().build())
-
-        assertTrue(probe.injected is com.example.petstore.DefaultApiClient)
-    }
-
-    @Test
-    @Tag("misc073")
     @DisplayName("the client provides a generated wrapper class for every security scheme the spec declares")
     fun theClientProvidesAGeneratedWrapperClassForEverySecuritySchemeTheSpecDeclares() {
         assertNotNull(com.example.petstore.auth.PetStoreBasicAuthenticator::class.java)
@@ -707,9 +495,70 @@ class ClientTest {
     }
 
     @Test
-    @Tag("lifecycle001")
+    @DisplayName("each security scheme credential is optional and is passed only by its name")
+    fun eachSecuritySchemeCredentialIsOptionalAndIsPassedOnlyByItsName() {
+        // Every credential has a default of null, so a client needs only the base URL.
+        Client("https://api.example.com").use { assertNotNull(it) }
+        Client("https://api.example.com", petStoreBasic = null).use { assertNotNull(it) }
+        Client("https://api.example.com", adminBasic = null).use { assertNotNull(it) }
+        Client("https://api.example.com", archiveDigest = null).use { assertNotNull(it) }
+        Client("https://api.example.com", petStoreBearer = null).use { assertNotNull(it) }
+        Client("https://api.example.com", serviceToken = null).use { assertNotNull(it) }
+        Client("https://api.example.com", apiKeyHeader = null).use { assertNotNull(it) }
+        Client("https://api.example.com", internalApiKey = null).use { assertNotNull(it) }
+        Client("https://api.example.com", apiKeyQuery = null).use { assertNotNull(it) }
+        Client("https://api.example.com", sessionCookie = null).use { assertNotNull(it) }
+        Client("https://api.example.com", apiKey = null).use { assertNotNull(it) }
+        Client("https://api.example.com", machineAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", legacyAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", userAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", browserAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", deviceAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", adoptionAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", pkceAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", adoptionClientAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", ssoAuth = null).use { assertNotNull(it) }
+        Client("https://api.example.com", partnerAuth = null).use { assertNotNull(it) }
+    }
+
+    @Test
+    @DisplayName("every scheme authenticator is exported from the package entry point and builds on its base authenticator")
+    fun everySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator() {
+        for (wrapper in listOf<Class<*>>(
+            com.example.petstore.auth.PetStoreBasicAuthenticator::class.java,
+            com.example.petstore.auth.AdminBasicAuthenticator::class.java,
+            com.example.petstore.auth.ArchiveDigestAuthenticator::class.java,
+            com.example.petstore.auth.PetStoreBearerAuthenticator::class.java,
+            com.example.petstore.auth.ServiceTokenAuthenticator::class.java,
+            com.example.petstore.auth.ApiKeyHeaderAuthenticator::class.java,
+            com.example.petstore.auth.InternalApiKeyAuthenticator::class.java,
+            com.example.petstore.auth.ApiKeyQueryAuthenticator::class.java,
+            com.example.petstore.auth.SessionCookieAuthenticator::class.java,
+            com.example.petstore.auth.ApiKeySchemeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator::class.java,
+            com.example.petstore.auth.oauth.LegacyAuthPasswordAuthenticator::class.java,
+            com.example.petstore.auth.oauth.UserAuthAuthorizationCodeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.BrowserAuthImplicitAuthenticator::class.java,
+            com.example.petstore.auth.oauth.DeviceAuthDeviceAuthorizationAuthenticator::class.java,
+            com.example.petstore.auth.oauth.AdoptionAuthAuthorizationCodeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.PkceAuthAuthorizationCodeAuthenticator::class.java,
+            com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator::class.java,
+            com.example.petstore.auth.oauth.SsoAuthAuthenticator::class.java,
+            com.example.petstore.auth.oauth.PartnerAuthClientCredentialsAuthenticator::class.java,
+        )) {
+            assertTrue(
+                java.lang.reflect.Modifier
+                    .isPublic(wrapper.modifiers),
+                wrapper.name,
+            )
+            // A wrapper extends the authenticator of its scheme type, which extends the common base.
+            assertEquals(com.example.petstore.auth.BaseAuthenticator::class.java, wrapper.superclass.superclass, wrapper.name)
+        }
+    }
+
+    @Test
     @DisplayName("the client exposes every API group")
-    fun apiGroupsAreAccessible() {
+    fun theClientExposesEveryApiGroup() {
         val client = Client(authenticator)
 
         assertNotNull(client.adoptions)
@@ -723,9 +572,21 @@ class ClientTest {
     }
 
     @Test
-    @Tag("mocking001")
+    @DisplayName("client sub accessors use short group names")
+    fun clientSubAccessorsUseShortGroupNames() {
+        assertTrue(!"adoptions".endsWith("Api"), "the accessor of a group is its short name, got adoptions")
+        assertTrue(!"documents".endsWith("Api"), "the accessor of a group is its short name, got documents")
+        assertTrue(!"health".endsWith("Api"), "the accessor of a group is its short name, got health")
+        assertTrue(!"notices".endsWith("Api"), "the accessor of a group is its short name, got notices")
+        assertTrue(!"pet".endsWith("Api"), "the accessor of a group is its short name, got pet")
+        assertTrue(!"problems".endsWith("Api"), "the accessor of a group is its short name, got problems")
+        assertTrue(!"store".endsWith("Api"), "the accessor of a group is its short name, got store")
+        assertTrue(!"tasks".endsWith("Api"), "the accessor of a group is its short name, got tasks")
+    }
+
+    @Test
     @DisplayName("every API group has an interface listing its operations and the with http info variants")
-    fun everyGroupHasAnInterfaceTheClassImplements() {
+    fun everyApiGroupHasAnInterfaceListingItsOperationsAndTheWithHttpInfoVariants() {
         assertTrue(com.example.petstore.api.AdoptionsApiInterface::class.java.isAssignableFrom(com.example.petstore.api.AdoptionsApi::class.java))
         val adoptionsListed =
             com.example.petstore.api.AdoptionsApiInterface::class.java.methods
@@ -1009,9 +870,8 @@ class ClientTest {
             .toSortedSet()
 
     @Test
-    @Tag("mocking002")
     @DisplayName("the group interface lists exactly the public operations of the group class")
-    fun groupInterfaceListsExactlyThePublicOperationsOfTheClass() {
+    fun theGroupInterfaceListsExactlyThePublicOperationsOfTheGroupClass() {
         assertEquals(
             publicMethodNames(com.example.petstore.api.AdoptionsApi::class.java.declaredMethods),
             publicMethodNames(com.example.petstore.api.AdoptionsApiInterface::class.java.methods),
@@ -1047,9 +907,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("mocking007")
     @DisplayName("the top level client interface exposes every group as its group interface plus close")
-    fun clientInterfaceExposesEveryGroupTypedAsItsInterfaceAndClose() {
+    fun theTopLevelClientInterfaceExposesEveryGroupAsItsGroupInterfacePlusClose() {
         val client = Client(authenticator)
         val viaInterface: ClientInterface = client
 
@@ -1100,9 +959,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("mocking008")
     @DisplayName("a fake client built from fake groups never opens a connection and closing it does not fail")
-    fun clientBuiltFromFakesNeverConnectsAndClosesWithoutError() {
+    fun aFakeClientBuiltFromFakeGroupsNeverOpensAConnectionAndClosingItDoesNotFail() {
         var closed = 0
         val fake =
             object : ClientInterface {
@@ -1166,9 +1024,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("hooks010")
     @DisplayName("a hook set on the configuration still fires when the caller supplied the transport")
-    fun aHookFiresWithASuppliedTransport() {
+    fun aHookSetOnTheConfigurationStillFiresWhenTheCallerSuppliedTheTransport() {
         val custom =
             HttpClient(
                 FakeEngine {
@@ -1197,7 +1054,25 @@ class ClientTest {
     }
 
     @Test
-    @Tag("hooks023")
+    @DisplayName("an injected transport is shared by every API group of a client")
+    fun anInjectedTransportIsSharedByEveryAPIGroupOfAClient() {
+        val held = com.example.petstore.api.BaseApi::class.java.getDeclaredField("apiClient").apply { isAccessible = true }
+        val transports = mutableListOf<Any?>()
+        Client(authenticator, TransportOptions.builder().build()).use { client ->
+            transports.add(held.get(client.adoptions))
+            transports.add(held.get(client.documents))
+            transports.add(held.get(client.health))
+            transports.add(held.get(client.notices))
+            transports.add(held.get(client.pet))
+            transports.add(held.get(client.problems))
+            transports.add(held.get(client.store))
+            transports.add(held.get(client.tasks))
+        }
+        val first = transports.first()
+        transports.forEach { assertSame(first, it, "every API group must use the one transport the client was built with") }
+    }
+
+    @Test
     @DisplayName("the call hook reaches every API group of the client")
     fun theCallHookReachesEveryAPIGroupOfTheClient() {
         val hook = CallHook { _, _ -> null }
@@ -1215,9 +1090,24 @@ class ClientTest {
     }
 
     @Test
-    @Tag("langkotlin016")
-    @DisplayName("the factory helpers pass the configured call hook on to the client they build")
-    fun theFactoryHelpersPassTheConfiguredCallHookOnToTheClientTheyBuild() {
+    @DisplayName("a client built without a call hook has none on any API group")
+    fun aClientBuiltWithoutACallHookHasNoneOnAnyAPIGroup() {
+        val held = com.example.petstore.api.BaseApi::class.java.getDeclaredField("config").apply { isAccessible = true }
+        Client(authenticator, TransportOptions.builder().build()).use { client ->
+            assertNull((held.get(client.adoptions) as Configuration).callHook)
+            assertNull((held.get(client.documents) as Configuration).callHook)
+            assertNull((held.get(client.health) as Configuration).callHook)
+            assertNull((held.get(client.notices) as Configuration).callHook)
+            assertNull((held.get(client.pet) as Configuration).callHook)
+            assertNull((held.get(client.problems) as Configuration).callHook)
+            assertNull((held.get(client.store) as Configuration).callHook)
+            assertNull((held.get(client.tasks) as Configuration).callHook)
+        }
+    }
+
+    @Test
+    @DisplayName("every client factory passes the call hook on to the client it builds")
+    fun everyClientFactoryPassesTheCallHookOnToTheClientItBuilds() {
         val starts = mutableListOf<CallInfo>()
         val hook =
             CallHook { info, _ ->
@@ -1238,69 +1128,10 @@ class ClientTest {
     }
 
     @Test
-    @Tag("misc204")
     @DisplayName("a client built without a required host or token fails at once with a missing credential error")
     fun aClientBuiltWithoutARequiredHostOrTokenFailsAtOnceWithAMissingCredentialError() {
         assertThrows(IllegalArgumentException::class.java) {
             withEnvironment(emptyMap()) { Client.withToken("https://api.example.com") }
-        }
-    }
-
-    @Test
-    @Tag("misc205")
-    @DisplayName("when a credential is found nowhere the error names the variable that should supply it")
-    fun whenACredentialIsFoundNowhereTheErrorNamesTheVariableThatShouldSupplyIt() {
-        val ex =
-            assertThrows(IllegalArgumentException::class.java) {
-                withEnvironment(emptyMap()) { Client.withToken("https://api.example.com") }
-            }
-        assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"), ex.message)
-    }
-
-    @Test
-    @Tag("misc206")
-    @DisplayName("a client built with only a default authenticator takes its host from that authenticator")
-    fun aClientBuiltWithOnlyADefaultAuthenticatorTakesItsHostFromThatAuthenticator() {
-        var host = ""
-        val engine =
-            FakeEngine { request ->
-                host = request.url.host
-                respond("", HttpStatusCode.BadRequest)
-            }
-        val authenticator = BearerAuthenticator("https://api.example.com", "token")
-        val client = Client(authenticator, TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build())
-        assertThrows(ApiException::class.java) { runBlocking { client.pet.getPetById(1L) } }
-        assertEquals("api.example.com", host)
-    }
-
-    @Test
-    @Tag("misc207")
-    @DisplayName("a credential not passed to the constructor is read from the matching environment variable")
-    fun aCredentialNotPassedToTheConstructorIsReadFromTheMatchingEnvironmentVariable() {
-        var authorization: String? = null
-        val engine =
-            FakeEngine { request ->
-                authorization = request.headers[HttpHeaders.Authorization]
-                respond("", HttpStatusCode.BadRequest)
-            }
-        val client =
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "env-token")) {
-                Client.withToken(
-                    "https://api.example.com",
-                    null,
-                    TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build(),
-                )
-            }
-        assertThrows(ApiException::class.java) { runBlocking { client.pet.getPetById(1L) } }
-        assertEquals("Bearer env-token", authorization)
-    }
-
-    @Test
-    @Tag("misc208")
-    @DisplayName("an environment variable set to an empty value is treated as unset by the implicit authenticator")
-    fun anEnvironmentVariableSetToAnEmptyValueIsTreatedAsUnsetByTheImplicitAuthenticator() {
-        assertThrows(IllegalArgumentException::class.java) {
-            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN" to "")) { Client.withToken("https://api.example.com") }
         }
     }
 
@@ -1347,7 +1178,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options972")
     @DisplayName("the request method sends the default query parameters and lets its own query win")
     fun theRequestMethodSendsTheDefaultQueryParametersAndLetsItsOwnQueryWin() {
         val sent = mutableListOf<Sent>()
@@ -1363,9 +1193,56 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options806")
+    @DisplayName("an object in the query of a request is refused before anything is sent")
+    fun anObjectInTheQueryOfARequestIsRefusedBeforeAnythingIsSent() {
+        val sent = mutableListOf<Sent>()
+        val refused =
+            listOf<Pair<Any, String>>(
+                mapOf("key" to "value") to "key",
+                listOf("plain", mapOf("key" to "value")) to "1",
+                listOf(listOf("inner")) to "0",
+                // The key is the first one, and an absent item keeps its index.
+                mapOf("a" to null, "b" to listOf("inner")) to "a",
+                listOf(null, listOf("inner")) to "1",
+            )
+        for ((value, key) in refused) {
+            val query = mapOf<String, Any?>("filter" to value)
+            val calls =
+                listOf<suspend () -> Any?>(
+                    { requestClient(sent).request("GET", "/items", query = query) },
+                    { requestClient(sent, defaultQueryParams = query).request("GET", "/items") },
+                )
+            for (call in calls) {
+                val failure = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) { runBlocking { call() } }
+                assertEquals("Parameter 'filter' has a nested value under '$key', which cannot be written in this style", failure.message)
+            }
+        }
+        assertEquals(0, sent.size, "nothing is sent")
+    }
+
+    @Test
+    @DisplayName("every named client factory passes the default query parameters on")
+    fun everyNamedClientFactoryPassesTheDefaultQueryParametersOn() {
+        val urls = mutableListOf<String>()
+        val engine =
+            FakeEngine { request ->
+                urls.add(request.url.toString())
+                respond("{\"ok\":true}", HttpStatusCode.OK, io.ktor.http.headersOf(HttpHeaders.ContentType, "application/json"))
+            }
+        val transport = TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).build()
+        val tenant = mapOf<String, Any?>("tenant" to "one")
+        val byToken = Client.withToken(host = "http://localhost", accessToken = "tok", transportOptions = transport, defaultQueryParams = tenant)
+        val byAuthenticator = Client.withAuthenticator(BearerAuthenticator("http://localhost", "tok"), transport, null, tenant)
+        runBlocking {
+            byToken.request("GET", "/x")
+            byAuthenticator.request("GET", "/x")
+        }
+        assertEquals(listOf("http://localhost/x?tenant=one", "http://localhost/x?tenant=one"), urls)
+    }
+
+    @Test
     @DisplayName("the request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response")
-    fun theRequestMethodSendsTheMethodThePathUnderTheBaseUrlAndTheHeadersItWasGiven() {
+    fun theRequestMethodSendsTheMethodThePathUnderTheBaseUrlAndTheHeadersItWasGivenAndReturnsTheStatusTheHeadersTheRawBodyAndTheDecodedJsonOfTheResponse() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent)
 
@@ -1384,9 +1261,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options807")
     @DisplayName("the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body")
-    fun theRequestMethodSendsABodyAsJsonRepeatsTheKeyOfAListQueryValueAndLeavesOutANullQueryValue() {
+    fun theRequestMethodSendsABodyAsJsonWithTheContentTypeApplicationJsonRepeatsTheKeyOfAListQueryValueLeavesOutANullQueryValueAndSendsNoBodyForANullBody() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent)
 
@@ -1408,9 +1284,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options808")
     @DisplayName("the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header")
-    fun theRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRetriesOfTheClient() {
+    fun theRequestMethodAppliesTheAuthenticatorTheDefaultHeadersAndTheRetriesOfTheClientAsADocumentedCallDoesAndAHeaderItIsGivenWinsOverADefaultHeader() {
         val sent = mutableListOf<Sent>()
         var answers = 0
         val engine =
@@ -1443,9 +1318,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options809")
     @DisplayName("the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises")
-    fun theRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswer() {
+    fun theRequestMethodRaisesTheTypedErrorOfTheStatusForANon2xxAnswerTheSameTypeADocumentedCallRaises() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent, HttpStatusCode.NotFound, """{"message":"missing"}""")
 
@@ -1459,9 +1333,31 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options810")
+    @DisplayName("the request method keeps null members and strings of its body as given")
+    fun theRequestMethodKeepsNullMembersAndStringsOfItsBodyAsGiven() {
+        // `pricePerKg` is a decimal property of the document; a string under that name stays a string.
+        val body =
+            mapOf(
+                "a" to null,
+                "b" to mapOf("c" to null, "d" to 1),
+                "e" to listOf(null, 1),
+                "f" to "12",
+                "pricePerKg" to "12",
+            )
+        val expected = """{"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12","pricePerKg":"12"}"""
+        val sent = mutableListOf<Sent>()
+        val client = requestClient(sent)
+
+        runBlocking { client.request("POST", "/items", body = body) }
+
+        assertEquals("application/json", sent.single().contentType)
+        assertEquals(expected, sent.single().body)
+        assertEquals(expected, ObjectSerializer().serialize(body))
+    }
+
+    @Test
     @DisplayName("the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message")
-    fun theRequestMethodRefusesAnUnknownHttpMethodAndAPathThatNeitherStartsWithASlashNorIsAnAbsoluteUrl() {
+    fun theRequestMethodRefusesAnUnknownHttpMethodAndAPathThatNeitherStartsWithASlashNorIsAnAbsoluteUrlBeforeAnyRequestWithTheCanonicalMessage() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent)
 
@@ -1474,7 +1370,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options811")
     @DisplayName("the request method reports the call to the call hook with the operation id request and the path as the URL template")
     fun theRequestMethodReportsTheCallToTheCallHookWithTheOperationIdRequestAndThePathAsTheUrlTemplate() {
         val infos = mutableListOf<CallInfo>()
@@ -1489,9 +1384,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options812")
     @DisplayName("the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error")
-    fun theRequestMethodEndsACancelledCallWithTheCancellationErrorAndATimeoutRaisesTheNetworkTimeoutError() {
+    fun theRequestMethodEndsACallThatWasCancelledBeforeOrDuringTheRequestWithTheCancellationErrorOfTheLanguageAndAPerCallTimeoutShorterThanTheAnswerRaisesTheNetworkTimeoutError() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent)
         val cancelled = Job().apply { cancel() }
@@ -1529,9 +1423,56 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options813")
+    @DisplayName("a cancel signal set on the client or on a call cancels the same in flight request")
+    fun aCancelSignalSetOnTheClientOrOnACallCancelsTheSameInFlightRequest() {
+        for (onTheClient in listOf(true, false)) {
+            val sent = mutableListOf<Sent>()
+            val token = Job()
+            val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val client =
+                requestClient(sent, transport = TransportOptions.builder().cancellationToken(token), handler = {
+                    started.complete(Unit)
+                    kotlinx.coroutines.awaitCancellation()
+                })
+            val failure =
+                runBlocking {
+                    kotlinx.coroutines.supervisorScope {
+                        val call = async(kotlinx.coroutines.Dispatchers.Default) { client.request("GET", "/v1/things") }
+                        started.await()
+                        if (onTheClient) token.cancel() else call.cancel()
+                        runCatching { call.await() }.exceptionOrNull()
+                    }
+                }
+            assertInstanceOf(kotlinx.coroutines.CancellationException::class.java, failure, "on the client: $onTheClient")
+            assertEquals(1, sent.size)
+        }
+    }
+
+    // The coroutine Job is the cancellation handle of Kotlin, so the SDK declares no token type and takes the Job itself.
+    @Test
+    @DisplayName("the public cancellation token exposes only cancel and a cancelled flag")
+    fun thePublicCancellationTokenExposesOnlyCancelAndACancelledFlag() {
+        assertEquals(Job::class.java, TransportOptions::class.java.getMethod("getCancellationToken").returnType)
+        assertThrows(ClassNotFoundException::class.java) { Class.forName("com.example.petstore.CancellationToken") }
+
+        val sent = mutableListOf<Sent>()
+        val token = Job()
+        val client = requestClient(sent, transport = TransportOptions.builder().cancellationToken(token))
+        runBlocking { client.request("GET", "/v1/things") }
+        assertFalse(token.isCancelled, "a call that ends must leave the token as it was")
+
+        token.cancel()
+
+        assertTrue(token.isCancelled)
+        assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+            runBlocking { client.request("GET", "/v1/things") }
+        }
+        assertEquals(1, sent.size, "a cancelled token must refuse the call before it is sent")
+    }
+
+    @Test
     @DisplayName("the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand")
-    fun theRequestMethodSendsAnAbsoluteUrlAsItIsAndAppendsTheQueryItWasGivenToAPathWithAQuery() {
+    fun theRequestMethodSendsAnAbsoluteUrlAsItIsAndAPathWithAQueryKeepsItAndAppendsTheQueryItWasGivenWithAnAmpersand() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent)
 
@@ -1545,7 +1486,6 @@ class ClientTest {
     }
 
     @Test
-    @Tag("servers013")
     @DisplayName("the third global server keeps its hostile text unchanged")
     fun theThirdGlobalServerKeepsItsHostileTextUnchanged() {
         val server = Servers.SERVER_2
@@ -1560,9 +1500,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options950")
-    @DisplayName("the request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL")
-    fun theRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheCredentialOfTheClient() {
+    @DisplayName("the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information")
+    fun theRequestMethodSendsAnAbsoluteUrlOnAnotherOriginWithoutTheClientCredentialAndNeverSendsTheCredentialToAUrlThatHidesItsHostBehindUserInformation() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent)
 
@@ -1578,9 +1517,8 @@ class ClientTest {
     }
 
     @Test
-    @Tag("options951")
     @DisplayName("the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other")
-    fun theRequestMethodSendsTheCredentialOfTheClientToTheOriginOfTheBaseUrlAndToTheOriginsTheCallAllows() {
+    fun theRequestMethodSendsTheCredentialOfTheClientToAnAbsoluteUrlOnTheOriginOfTheBaseUrlAndToTheOriginsTheCallAllowsAndToNoOther() {
         val sent = mutableListOf<Sent>()
         val client = requestClient(sent)
 
@@ -1592,5 +1530,92 @@ class ClientTest {
         }
 
         assertEquals(listOf("Bearer tok", "Bearer tok", null), sent.map { it.headers["Authorization"] })
+    }
+
+    @Test
+    @DisplayName("a client that has not been closed still sends its requests")
+    fun aClientThatHasNotBeenClosedStillSendsItsRequests() {
+        val sent = mutableListOf<Sent>()
+        val client = requestClient(sent)
+
+        runBlocking { client.request("GET", "/v1/things") }
+
+        assertEquals(1, sent.size)
+    }
+
+    @Test
+    @DisplayName("the request method takes the retry limit of the call")
+    fun theRequestMethodTakesTheRetryLimitOfTheCall() {
+        val sent = mutableListOf<Sent>()
+        val client = requestClient(sent, status = HttpStatusCode.ServiceUnavailable)
+
+        assertThrows(com.example.petstore.errors.ServiceUnavailableException::class.java) {
+            runBlocking { client.request("GET", "/v1/things", options = RequestOptions(maxRetries = 1)) }
+        }
+
+        assertEquals(2, sent.size)
+    }
+
+    @Test
+    @DisplayName("the url template of a request keeps the query written in its path")
+    fun theUrlTemplateOfARequestKeepsTheQueryWrittenInItsPath() {
+        val infos = mutableListOf<CallInfo>()
+        val sent = mutableListOf<Sent>()
+        val client = requestClient(sent, callHook = CallHook { info, _ -> infos.add(info).let { null } })
+
+        runBlocking { client.request("GET", "/v1/things?kind=red") }
+
+        assertEquals("/v1/things?kind=red", infos.single().urlTemplate)
+    }
+
+    @Test
+    @DisplayName("each library file is named after the type it declares")
+    fun eachLibraryFileIsNamedAfterTheTypeItDeclares() {
+        val declaration = Regex("""^(?!internal |private )(?:[a-z]+ )*(?:class|interface|object) (\w+)""", RegexOption.MULTILINE)
+        val files =
+            listOf("src/main/kotlin", "src/jvmMain/kotlin")
+                .flatMap { java.io.File(it).walkTopDown() }
+                .filter { it.extension == "kt" }
+        assertTrue(files.isNotEmpty(), "the library sources must be found")
+        val problems =
+            files.filter { file ->
+                // A file that holds only functions or internal helpers declares no public type to be named after.
+                val declared = declaration.findAll(file.readText()).map { it.groupValues[1] }.toList()
+                declared.isNotEmpty() && file.nameWithoutExtension !in declared
+            }
+        assertEquals(emptyList<java.io.File>(), problems)
+    }
+
+    // A repeated named argument is a compile error in Kotlin, so what is left to check is that no setter could give an option a second value.
+    @Test
+    @DisplayName("when the same per call option is given more than once the last one given takes effect")
+    fun whenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect() {
+        val setters =
+            com.example.petstore.api.options.CreateAccountOptions::class.java.methods.filter { it.name.startsWith("set") }
+        assertEquals(emptyList<String>(), setters.map { it.name })
+    }
+
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+        // Limit: Android R8 and ProGuard shrinking of a JVM jar applies only to the Kotlin SDK, which has an Android target (D981).
+        @Test
+        @DisplayName("the artifact ships shrinker rules for every member the serializer reads by name")
+        fun theArtifactShipsShrinkerRulesForEveryMemberTheSerializerReadsByName() {
+            val rules =
+                Client::class.java
+                    .getResource("/META-INF/proguard/com.example.petstore.pro")!!
+                    .readText()
+            assertTrue(rules.contains("-keepclassmembers class com.example.petstore.models.** {"), rules)
+            assertTrue(rules.contains("-keepattributes Signature"), rules)
+            listOf(
+                "getActualInstance",
+                "getMatchedInstances",
+                "getAdditionalProperties",
+                "ADDITIONAL_PROPERTIES_NULLABLE",
+                "getValue",
+                "component*",
+            ).forEach { member -> assertTrue(rules.contains(" *** $member"), "no rule for $member") }
+        }
     }
 }

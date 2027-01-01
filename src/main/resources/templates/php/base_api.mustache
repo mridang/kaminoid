@@ -78,7 +78,7 @@ class BaseApi
      * @param ApiClient|null     $apiClient     API client instance
      * @param Configuration|null $config        Configuration instance
      * @param Authenticator|null $authenticator Default authenticator, used by a secured operation only
-     *                                          when no per-scheme credential is configured
+     *                                          that no per-scheme credential matches
      * @param array<string, Authenticator> $schemeAuthenticators The credential of each security scheme,
      *                                          by scheme id; an operation uses the scheme its
      *                                          security requirement names
@@ -140,35 +140,41 @@ class BaseApi
     }
 
     /**
-     * The credential an operation sends: the first alternative of its security requirement whose
-     * schemes all have a configured credential (several schemes of one alternative are applied
-     * together), or null when none has, so no credential of another scheme is ever sent.
+     * The credential an operation sends (D116): the first alternative of its security requirement
+     * whose schemes all have a configured credential, else the first one with a credential for some
+     * of its schemes, else the client-level authenticator. The credentials of one alternative are
+     * applied together, and the credential of a scheme the operation does not name is never sent.
      *
      * @param array<array-key, mixed> $requirements the alternatives, each a list of scheme ids
      */
     private function schemeAuthenticatorFor(array $requirements): ?Authenticator
     {
+        $partial = [];
         foreach ($requirements as $alternative) {
-            $chosen = [];
-            foreach (is_array($alternative) ? $alternative : [] as $key => $value) {
+            $named = is_array($alternative) ? $alternative : [];
+            $held = [];
+            foreach ($named as $key => $value) {
                 /* A scheme the operation needs scopes of is a key holding the scopes. */
                 $scheme = is_string($key) ? $key : $value;
-                if (!is_string($scheme) || !isset($this->schemeAuthenticators[$scheme])) {
-                    continue 2;
+                if (is_string($scheme) && isset($this->schemeAuthenticators[$scheme])) {
+                    $held[] = $this->scopedAuthenticator(
+                        $this->schemeAuthenticators[$scheme],
+                        is_array($value) ? $value : []
+                    );
                 }
-                $chosen[] = $this->scopedAuthenticator(
-                    $this->schemeAuthenticators[$scheme],
-                    is_array($value) ? $value : []
-                );
             }
-            if ($chosen === []) {
-                continue;
+            if ($held !== [] && count($held) === count($named)) {
+                return count($held) === 1 ? $held[0] : new CompositeAuthenticator($held);
             }
-
-            return count($chosen) === 1 ? $chosen[0] : new CompositeAuthenticator($chosen);
+            if ($partial === []) {
+                $partial = $held;
+            }
+        }
+        if ($partial === []) {
+            return $this->scopedFallback($requirements);
         }
 
-        return null;
+        return count($partial) === 1 ? $partial[0] : new CompositeAuthenticator($partial);
     }
 
     /**
@@ -1225,6 +1231,9 @@ class BaseApi
         ?\Closure $shouldRetry = null
     ): ApiResult {
         $this->lifecycle?->assertOpen();
+        /* Before the credentials are asked for, so that nothing at all is sent for a refused value. */
+        $queryParams = self::presentQuery($queryParams);
+        $defaultQuery = self::presentQuery($this->config->defaultQueryParams);
         $callHeaders = $headers;
         if ($timeout !== null && $timeout <= 0) {
             throw new \InvalidArgumentException(
@@ -1290,10 +1299,8 @@ class BaseApi
         } else {
             if ($auth !== null) {
                 $effectiveAuth = $auth;
-            } elseif ($this->schemeAuthenticators !== []) {
-                $effectiveAuth = $this->schemeAuthenticatorFor($securityRequirements);
             } else {
-                $effectiveAuth = $this->scopedFallback($securityRequirements);
+                $effectiveAuth = $this->schemeAuthenticatorFor($securityRequirements);
             }
         }
         if ($auth !== null && $effectiveAuth instanceof HttpAwareAuthenticator) {
@@ -1307,19 +1314,39 @@ class BaseApi
             /* The credentials a challenge callback gave are sent in place of their authenticator, and
              * everything below looks at those. */
             $effectiveAuth = $this->currentCredentials($effectiveAuth);
-            foreach ($effectiveAuth->getQueryParams() as $k => $v) {
-                $queryParams[$k] = $v;
-            }
         }
 
-        $query = $this->buildQuery($queryParams, false, $allowReservedKeys);
-        if ($query !== '') {
-            /* A next-page URL taken from a Link header already carries a query. */
-            $url .= (str_contains($url, '?') ? '&' : '?') . $query;
-        }
-        $url = $this->withDefaultQuery($url, $rawQuery ?? '');
-        /* D208: the raw query goes after the encoded query exactly as written. */
-        $url = self::appendRawQuery($url, $rawQuery ?? '');
+        /* Builds the URL of one attempt, with the query parameters the authenticator gives now. */
+        $operationUrl = $url;
+        $buildUrl = function () use (
+            $operationUrl,
+            $queryParams,
+            $defaultQuery,
+            $effectiveAuth,
+            $allowReservedKeys,
+            $rawQuery,
+        ): string {
+            if ($effectiveAuth instanceof Authenticator) {
+                foreach ($effectiveAuth->getQueryParams() as $k => $v) {
+                    $queryParams[$k] = $v;
+                }
+            }
+            $built = $operationUrl;
+            $query = $this->buildQuery($queryParams, false, $allowReservedKeys);
+            if ($query !== '') {
+                /* A next-page URL taken from a Link header already carries a query. */
+                $built .= (str_contains($built, '?') ? '&' : '?') . $query;
+            }
+            $built = $this->withDefaultQuery($built, $rawQuery ?? '', $defaultQuery);
+
+            /* D208: the raw query goes after the encoded query exactly as written. */
+            return self::appendRawQuery($built, $rawQuery ?? '');
+        };
+        $url = $buildUrl();
+        /* The transport reads the URL of an attempt after it built the headers of that attempt. */
+        $urlOfAttempt = static function () use (&$url): string {
+            return $url;
+        };
 
         $isMultipart = $contentType === 'multipart/form-data';
         /* The clock the client was built with: the call hook gets it in CallInfo, and the duration of
@@ -1329,7 +1356,9 @@ class BaseApi
 
         /* Builds the headers of one attempt. A retry calls it again, so every
          * attempt is a fresh request carrying the authenticator's current
-         * headers (a token refreshed meanwhile is picked up). */
+         * headers (a token refreshed meanwhile is picked up). It builds the URL
+         * again first, except for the first attempt, whose URL is built above. */
+        $urlIsFresh = true;
         /** @var array<string, string> $credential */
         $credential = [];
         /* New credentials of a challenge callback replace the headers only. The cookies and the query of
@@ -1348,11 +1377,17 @@ class BaseApi
             &$headerAuth,
             &$credential,
             &$newCredential,
+            $buildUrl,
+            &$url,
+            &$urlIsFresh,
 {{#phpSupport.digests}}
             $method,
-            $url,
 {{/phpSupport.digests}}
         ): array {
+            if (!$urlIsFresh && $headerAuth === $effectiveAuth) {
+                $url = $buildUrl();
+            }
+            $urlIsFresh = false;
             $headers = $this->headerSelector->selectHeaders($accepts, $contentType ?? '', $isMultipart);
             $headers = self::mergeHeaders(
                 $headers,
@@ -1397,14 +1432,7 @@ class BaseApi
                 }
 {{/phpSupport.digests}}
             }
-            foreach ($callHeaders ?? [] as $name => $value) {
-                foreach (array_keys($headers) as $existing) {
-                    if (strcasecmp((string) $existing, (string) $name) === 0) {
-                        unset($headers[$existing]);
-                    }
-                }
-                $headers[$name] = $value;
-            }
+            $headers = self::mergeHeaders($headers, $callHeaders ?? []);
             TraceContextUtil::injectTraceContext($headers);
 
             return $headers;
@@ -1543,9 +1571,21 @@ class BaseApi
                     $omitHeaders,
                     $compress,
                     $shouldRetry,
-                    $answerChallenge
+                    $answerChallenge,
+                    $urlOfAttempt
                 );
             } else {
+                /* The headers are built first, because building them renews the URL. */
+                $sendOnce = function (\Closure $headersOfSend) use (
+                    $method,
+                    $serializedBody,
+                    $urlOfAttempt,
+                ): ApiHttpResponse {
+                    /** @var array<string, string> $built */
+                    $built = $headersOfSend();
+
+                    return $this->apiClient->sendRequest($method, $urlOfAttempt(), $built, $serializedBody);
+                };
                 /* A transport that derives from AbstractApiClient also retries a
                  * transient failure (TransportOptions::$maxRetries); any other
                  * ApiClient implementation sends once. */
@@ -1560,9 +1600,10 @@ class BaseApi
                         $observer,
                         $omitHeaders,
                         $compress,
-                        $shouldRetry
+                        $shouldRetry,
+                        $urlOfAttempt
                     )
-                    : $this->apiClient->sendRequest($method, $url, $headersForAttempt(), $serializedBody);
+                    : $sendOnce($headersForAttempt);
                 $budget = $this->apiClient instanceof AbstractApiClient ? $this->apiClient->callBudget() : null;
                 $statusCode = $response->statusCode;
                 $responseHeaders = $response->headers;
@@ -1582,9 +1623,10 @@ class BaseApi
                             $observer,
                             $omitHeaders,
                             $compress,
-                            $shouldRetry
+                            $shouldRetry,
+                            $urlOfAttempt
                         )
-                        : $this->apiClient->sendRequest($method, $url, $headersForAttempt(), $serializedBody);
+                        : $sendOnce($headersForAttempt);
                     $statusCode = $response->statusCode;
                     $responseHeaders = $response->headers;
                 }
@@ -1624,9 +1666,10 @@ class BaseApi
                                 $observer,
                                 $omitHeaders,
                                 $compress,
-                                $shouldRetry
+                                $shouldRetry,
+                                $urlOfAttempt
                             )
-                            : $this->apiClient->sendRequest($method, $url, $replayHeaders(), $serializedBody);
+                            : $sendOnce($replayHeaders);
                         $statusCode = $response->statusCode;
                         $responseHeaders = $response->headers;
                     }
@@ -1653,9 +1696,10 @@ class BaseApi
                             $observer,
                             $omitHeaders,
                             $compress,
-                            $shouldRetry
+                            $shouldRetry,
+                            $urlOfAttempt
                         )
-                        : $this->apiClient->sendRequest($method, $url, $headersForAttempt(), $serializedBody);
+                        : $sendOnce($headersForAttempt);
                     $statusCode = $response->statusCode;
                     $responseHeaders = $response->headers;
                 }
@@ -1759,6 +1803,7 @@ class BaseApi
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry decides whether a failed attempt is sent again
      * @param \Closure(int, ResponseHeaders, mixed): array{bool, float} $answerChallenge asks the challenge callback
      *     whether to send a refused call once more, and says how many seconds that took
+     * @param \Closure(): string $urlOfAttempt the URL of an attempt, read after its headers are built
      * @param int                         $statusCode      set to the status that arrived
      * @param ResponseHeaders|null     $responseHeaders set to the headers that arrived
      * @param-out int                     $statusCode
@@ -1786,6 +1831,7 @@ class BaseApi
         bool &$compress,
         ?\Closure $shouldRetry,
         \Closure $answerChallenge,
+        \Closure $urlOfAttempt,
     ): ApiResult {
         $stream = $this->callStreaming(
             $method,
@@ -1798,7 +1844,8 @@ class BaseApi
             $observer,
             $omitHeaders,
             $compress,
-            $shouldRetry
+            $shouldRetry,
+            $urlOfAttempt
         );
         $budget = $this->apiClient instanceof AbstractApiClient ? $this->apiClient->callBudget() : null;
         $statusCode = $stream->statusCode;
@@ -1824,7 +1871,8 @@ class BaseApi
                 $observer,
                 $omitHeaders,
                 $compress,
-                $shouldRetry
+                $shouldRetry,
+                $urlOfAttempt
             );
             $statusCode = $stream->statusCode;
             $responseHeaders = $stream->headers;
@@ -1858,7 +1906,8 @@ class BaseApi
                     $observer,
                     $omitHeaders,
                     $compress,
-                    $shouldRetry
+                    $shouldRetry,
+                    $urlOfAttempt
                 );
                 $statusCode = $stream->statusCode;
                 $responseHeaders = $stream->headers;
@@ -1885,7 +1934,8 @@ class BaseApi
                 $observer,
                 $omitHeaders,
                 $compress,
-                $shouldRetry
+                $shouldRetry,
+                $urlOfAttempt
             );
             $statusCode = $stream->statusCode;
             $responseHeaders = $stream->headers;
@@ -1918,6 +1968,7 @@ class BaseApi
      * @param list<string> $omitHeaders the default headers of the transport that the call leaves out
      * @param bool         $compress    whether the body goes out gzipped; set to false when the server refuses it
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry decides whether a failed attempt is sent again
+     * @param \Closure(): string $urlOfAttempt the URL of an attempt, read after its headers are built
      *
      * @throws \BadMethodCallException when the transport does not implement {@see StreamingApiClient}
      */
@@ -1928,11 +1979,12 @@ class BaseApi
         mixed $body,
         ?int $timeout,
         ?int $maxRetries,
-        ?int $idleTimeoutMs = null,
-        ?CallObserver $observer = null,
-        array $omitHeaders = [],
-        bool &$compress = false,
-        ?\Closure $shouldRetry = null,
+        ?int $idleTimeoutMs,
+        ?CallObserver $observer,
+        array $omitHeaders,
+        bool &$compress,
+        ?\Closure $shouldRetry,
+        \Closure $urlOfAttempt,
     ): ByteStream {
         if ($this->apiClient instanceof AbstractApiClient) {
             return $this->apiClient->sendStreamingWithRetries(
@@ -1946,11 +1998,15 @@ class BaseApi
                 $observer,
                 $omitHeaders,
                 $compress,
-                $shouldRetry
+                $shouldRetry,
+                $urlOfAttempt
             );
         }
         if ($this->apiClient instanceof StreamingApiClient) {
-            return $this->apiClient->sendStreaming($method, $url, $headers(), $body, $timeout, $maxRetries, $idleTimeoutMs);
+            /* The headers are built first, because building them renews the URL. */
+            $built = $headers();
+
+            return $this->apiClient->sendStreaming($method, $urlOfAttempt(), $built, $body, $timeout, $maxRetries, $idleTimeoutMs);
         }
 
         throw new \BadMethodCallException(
@@ -2020,6 +2076,7 @@ class BaseApi
             $fresh,
             array_map(strval(...), array_keys(array_diff_key($before, $after)))
         );
+        ksort($after, SORT_STRING);
         foreach ($after as $name => $value) {
             if (array_key_exists($name, $before) && $before[$name] === $value) {
                 continue;
@@ -2238,6 +2295,9 @@ class BaseApi
      */
     private static function mergeHeaders(array $base, array $overrides): array
     {
+        /* A set may hold one name in two spellings. The set is read in ascending ordinal order of its names,
+         * so the spelling that sorts last wins, whatever order the caller used. */
+        ksort($overrides, SORT_STRING);
         foreach ($overrides as $name => $value) {
             foreach (array_keys($base) as $existing) {
                 if (strcasecmp((string) $existing, (string) $name) === 0) {
@@ -2267,20 +2327,43 @@ class BaseApi
     /**
      * Add the default query parameters of the client to a URL, in their own order (D1100). One whose
      * name the URL or the raw query of the call already carries is left out, so what the call sends wins.
+     *
+     * @param array<string, mixed> $defaults the default query parameters as {@see presentQuery()} returns them
      */
-    private function withDefaultQuery(string $url, string $rawQuery): string
+    private function withDefaultQuery(string $url, string $rawQuery, array $defaults): string
     {
         $sent = [];
         foreach (explode('&', (explode('?', $url, 2)[1] ?? '') . '&' . $rawQuery) as $pair) {
             $sent[explode('=', $pair, 2)[0]] = true;
         }
         $missing = array_filter(
-            $this->config->defaultQueryParams,
+            $defaults,
             static fn (string $name): bool => !isset($sent[$name]) && !isset($sent[rawurlencode($name)]),
             ARRAY_FILTER_USE_KEY
         );
 
         return self::appendRawQuery($url, $this->buildQuery($missing));
+    }
+
+    /**
+     * The query parameters with each value as its text, or as a list of texts.
+     *
+     * @param array<string, mixed> $params
+     *
+     * @return array<string, mixed>
+     *
+     * @throws SerializationException when a value is an object, or a list that holds an object or a list
+     */
+    private static function presentQuery(array $params): array
+    {
+        $texts = [];
+        foreach ($params as $name => $value) {
+            $texts[$name] = $value instanceof ExplodedFields
+                ? $value
+                : ValueSerializer::queryValue((string) $name, $value);
+        }
+
+        return $texts;
     }
 
     /**
@@ -2305,8 +2388,17 @@ class BaseApi
             return '';
         }
 
+        /* The text of a form field or of its name. Bytes that are not UTF-8, such as a lone surrogate, are
+         * refused: percent-encoded byte by byte they would send different data. */
+        $formText = static function (string $s): string {
+            if (!mb_check_encoding($s, 'UTF-8')) {
+                throw new SerializationException('A form field is not valid Unicode');
+            }
+
+            return $s;
+        };
         $encode = static fn (string $s): string => $form
-            ? str_replace('%20', '+', rawurlencode($s))
+            ? str_replace('%20', '+', rawurlencode($formText($s)))
             : rawurlencode($s);
 
         $qs = '';
@@ -2329,7 +2421,7 @@ class BaseApi
              * encoded normally. When the key is absent from the set the value
              * encoder is the default one, so encoding is byte-identical. */
             $encodeValue = isset($allowReservedKeys[$k])
-                ? static fn (string $s): string => ValueSerializer::encodeQueryAllowingReserved($s)
+                ? static fn (string $s): string => ValueSerializer::encodeQueryAllowingReserved($form ? $formText($s) : $s)
                 : $encode;
             if (is_array($v)) {
                 foreach ($v as $vv) {
@@ -2473,8 +2565,12 @@ class BaseApi
             return $body;
         }
 
-        if ($contentType === 'text/plain') {
-            /* The shared stringify writes a bool as `true` and a date and a number in their canonical form. */
+        if (
+            str_starts_with(strtolower(trim($contentType ?? '')), 'text/')
+            && ObjectSerializer::isPrimitiveValue($body)
+        ) {
+            /* The shared stringify writes a bool as `true` and a date and a number in their canonical form.
+             * An object or a list has no text form, so it stays JSON below. */
             return ObjectSerializer::stringify($body);
         }
 
@@ -2511,15 +2607,6 @@ class BaseApi
             foreach ($allowReservedKeys as $key => $flag) {
                 if (str_starts_with($key, 'form:')) {
                     $formReservedKeys[substr($key, 5)] = $flag;
-                }
-            }
-            /* A string that is not valid UTF-8 would be percent-encoded byte by byte, which sends
-             * different data. */
-            foreach ($body as $field) {
-                foreach (is_array($field) ? $field : [$field] as $item) {
-                    if (is_string($item) && !mb_check_encoding($item, 'UTF-8')) {
-                        throw new SerializationException('A form field is not valid Unicode');
-                    }
                 }
             }
             return $this->buildQuery($body, true, $formReservedKeys);
@@ -2592,7 +2679,7 @@ class BaseApi
                 | JSON_PRESERVE_ZERO_FRACTION
         );
         if ($text === false) {
-            throw new SerializationException('Failed to serialize the value to JSON: ' . json_last_error_msg());
+            throw new SerializationException('Failed to serialize object to JSON: ' . json_last_error_msg());
         }
 
         return $text;

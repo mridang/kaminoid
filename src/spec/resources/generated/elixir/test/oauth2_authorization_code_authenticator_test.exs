@@ -64,7 +64,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
   end
 
   describe "OAuth2AuthorizationCodeAuthenticator" do
-    @tag bhv: "authoauthtwoauthcode951"
     test "a client id or client secret with a control character is refused when the authenticator is built" do
       for {id, secret, credential} <- [
             {"a\r\nb", "secret", "client id"},
@@ -86,8 +85,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       end
     end
 
-    @tag bhv: "langelixir015"
-    test "a scheme authenticator keeps the endpoint URLs the spec declares" do
+    test "the authorization code scheme wrapper sends the declared scopes and urls" do
       auth =
         PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator.new(
           "https://api.example.com",
@@ -100,17 +98,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert auth.token_url == "https://auth.example.com/oauth/token"
       assert auth.refresh_url == "https://auth.example.com/oauth/refresh"
       assert auth.redirect_uri == "https://app.example.com/callback"
-    end
-
-    @tag bhv: "authoauthtwoauthcode020"
-    test "the authorization code scheme wrapper sends the spec scopes and urls" do
-      auth =
-        PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret",
-          "https://app.example.com/callback"
-        )
 
       assert auth.scopes |> Enum.map(&(&1 |> String.split(":") |> List.last())) |> Enum.sort() ==
                ["read", "write"]
@@ -123,7 +110,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert String.contains?(url, "scope=")
     end
 
-    @tag bhv: "authoauthtwoauthcode006"
     test "builds authorization url with required params" do
       auth = create_authenticator()
 
@@ -142,7 +128,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
 
     # RFC 3986 unreserved characters (including ~) stay literal; * ! ' ( ) are
     # percent-encoded, and a space is %20 rather than +.
-    @tag bhv: "authoauthtwoauthcode004"
     test "the authorization URL percent encodes reserved punctuation and keeps tilde literal" do
       auth =
         PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.new(
@@ -166,8 +151,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert String.contains?(url, "state=s%20t%27a%21te")
     end
 
-    @tag bhv: "authoauthtwoauthcode007"
-    test "the authorization URL carries the state value" do
+    test "the authorization url carries the state value" do
       auth = create_authenticator()
 
       url =
@@ -179,7 +163,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert String.contains?(url, "state=csrf-state-123")
     end
 
-    @tag bhv: "authoauthtwoauthcode018"
     test "omits an empty state from the authorization url" do
       auth = create_authenticator()
 
@@ -199,7 +182,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                )
     end
 
-    @tag bhv: "authoauthtwoauthcode017"
     test "the code exchange body keeps tilde literal and percent encodes reserved punctuation" do
       fake_client =
         FakeApiClient.new([
@@ -237,7 +219,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert String.contains?(last_body, "code=code~%2A%21%27%28%29")
     end
 
-    @tag bhv: "authoauthtwoauthcode012"
     test "exchanges code with correct grant type" do
       fake_client =
         FakeApiClient.new([
@@ -272,7 +253,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert String.contains?(last_body, "client_secret=my-client-secret")
     end
 
-    @tag bhv: "authoauthtwoauthcode015"
     test "includes refresh token on refresh" do
       fake_client =
         FakeApiClient.new([
@@ -313,7 +293,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert headers["Authorization"] == "Bearer tok2"
     end
 
-    @tag bhv: "authoauthtwoauthcode026"
     test "the refresh grant carries the client credentials" do
       fake_client =
         FakeApiClient.new([
@@ -356,8 +335,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
              }
     end
 
-    @tag bhv: "authoauthtwoauthcode024"
-    test "the code exchange goes to token Url and the refresh grant to refresh Url" do
+    test "the code exchange goes to token url and the refresh grant to refresh url" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -405,8 +383,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/refresh"
     end
 
-    @tag bhv: "authoauthtwopassword020"
-    test "without a refresh Url the refresh grant also goes to token Url" do
+    test "without a refresh url the refresh grant also goes to token url" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -444,7 +421,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                ["https://auth.example.com/token", "https://auth.example.com/token"]
     end
 
-    @tag bhv: "authoauthtwoauthcode002"
     test "a rejected refresh surfaces OAuth2 server exception after one POST" do
       fake_client =
         FakeApiClient.new([
@@ -486,7 +462,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert length(FakeApiClient.requests(fake_client)) == 2
     end
 
-    @tag bhv: "authoauthtwoauthcode021"
     test "second exchange code sends the new code" do
       fake_client =
         FakeApiClient.new([
@@ -534,7 +509,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                "Bearer tok2"
     end
 
-    @tag bhv: "authoauthtwoauthcode022"
     test "second exchange without refresh token drops the old refresh token" do
       fake_client =
         FakeApiClient.new([
@@ -578,7 +552,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                    end
     end
 
-    @tag bhv: "authoauthtwoauthcode013"
     test "failed exchange keeps the previous session" do
       fake_client =
         FakeApiClient.new([
@@ -618,7 +591,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                "Bearer tok1"
     end
 
-    @tag bhv: "auth019"
     test "the authorization URL and token request bodies keep one fixed parameter order and encoding" do
       fake_client =
         FakeApiClient.new([
@@ -672,7 +644,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                "grant_type=refresh_token&refresh_token=ref1&client_id=my-client-id&client_secret=my-client-secret"
     end
 
-    @tag bhv: "authoauthtwoauthcode023"
     test "the authorization URL carries a PKCE S256 challenge that the code exchange proves" do
       fake_client =
         FakeApiClient.new([
@@ -715,7 +686,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false)
     end
 
-    @tag bhv: "authoauthtwoauthcode008"
     test "code exchange proves the challenge of the authorization url" do
       fake_client =
         FakeApiClient.new([
@@ -751,7 +721,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false)
     end
 
-    @tag bhv: "misc077"
     test "a generated PKCE verifier is 43 unreserved characters and differs on every call" do
       auth = create_authenticator()
 
@@ -765,7 +734,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert first != second
     end
 
-    @tag bhv: "misc076"
     test "a call made during a code exchange reuses the discovered configuration" do
       auth = create_authenticator()
 
@@ -794,7 +762,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert caught.message == "Must call exchange_code() before making API requests"
     end
 
-    @tag bhv: "authoauthtwoauthcode009"
     test "every authorization URL starts a new verifier" do
       auth = create_authenticator()
 
@@ -813,7 +780,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert first["code_challenge"] != second["code_challenge"]
     end
 
-    @tag bhv: "authoauthtwoauthcode001"
     test "a code exchange without a built authorization url sends no code verifier" do
       fake_client =
         FakeApiClient.new([
@@ -839,8 +805,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       refute String.contains?(FakeApiClient.last_body(fake_client), "code_verifier")
     end
 
-    @tag bhv: "auth020"
-    test "a PKCE code verifier is sent only with the first code exchange and never with a refresh" do
+    test "a pkce code verifier is sent only on first code exchange, never on refresh" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -923,8 +888,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     # The exchange is recorded in the shared token manager, not in the struct, so
     # a copy of the authenticator (such as the one the client holds) is ready as
     # soon as exchange_code ran on any other copy, whatever it returned.
-    @tag bhv: "langelixir016"
-    test "exchanging a code readies the authenticator without relying on the return value" do
+    test "a successful code exchange makes the authenticator send the new access token" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -957,7 +921,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert headers["Authorization"] == "Bearer tok1"
     end
 
-    @tag bhv: "authoauthtwoauthcode010"
     test "exchanging an empty authorization code is refused" do
       auth = create_authenticator()
 
@@ -969,7 +932,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert err.message == "Authorization code must not be empty"
     end
 
-    @tag bhv: "authoauthtwoauthcode011"
     test "exchange code rejects whitespace only code" do
       auth = create_authenticator()
 
@@ -978,17 +940,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       end
     end
 
-    @tag bhv: "authoauthtwoauthcode027"
-    test "a request made before the authorization code is exchanged fails" do
-      auth = create_authenticator()
-
-      assert_raise RuntimeError, fn ->
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
-      end
-    end
-
-    @tag bhv: "authoauthtwoauthcode030"
-    test "auth headers before the code exchange fail naming the exchange call to make first" do
+    test "an oauth authenticator with no token refuses to produce headers" do
       auth = create_authenticator()
 
       assert_raise RuntimeError, "Must call exchange_code() before making API requests", fn ->
@@ -996,7 +948,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       end
     end
 
-    @tag bhv: "authoauthtwoauthcode032"
     test "the authorization code exchange body uses a fixed parameter order" do
       fake_client =
         FakeApiClient.new([
@@ -1024,7 +975,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                  "&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"
     end
 
-    @tag bhv: "authoauthtwoauthcode014"
     test "the authenticator reports the host it was configured with" do
       auth = create_authenticator()
 
@@ -1032,7 +982,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                "https://api.example.com"
     end
 
-    @tag bhv: "authoauthtwoauthcode003"
     test "auth headers before exchange returns recoverable error" do
       auth = create_authenticator()
 
@@ -1055,7 +1004,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
                "https://api.example.com"
     end
 
-    @tag bhv: "authoauthtwoauthcode005"
     test "authorize url with existing query string uses amp separator" do
       auth =
         PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.new(
@@ -1078,7 +1026,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert length(String.split(url, "?")) - 1 == 1
     end
 
-    @tag bhv: "authoauthtwoauthcode016"
     test "invalidate access token drops the access token and keeps the refresh token" do
       fake_client =
         FakeApiClient.new([
@@ -1127,15 +1074,13 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert refresh =~ "refresh_token=ref1"
     end
 
-    @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of an authorization code authenticator masks the client secret" do
       auth = create_authenticator()
 
       refute inspect(auth) =~ "my-client-secret"
       assert inspect(auth) =~ ~s(client_secret: "***")
     end
 
-    @tag bhv: "authoauthtwoauthcode025"
     test "the redacted repr shows the non secret fields" do
       shown = create_authenticator() |> inspect()
 
@@ -1144,8 +1089,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert shown =~ ~s(redirect_uri: "https://app.example.com/callback")
     end
 
-    @tag bhv: "auth008"
-    test "the PKCES 256 challenge matches the RFC 7636 appendix b value" do
+    test "the PKCE S256 challenge matches the RFC 7636 appendix b value" do
       verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
 
       assert Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false) ==
@@ -1158,7 +1102,18 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert challenge == Base.url_encode64(:crypto.hash(:sha256, drawn), padding: false)
     end
 
-    @tag bhv: "auth014"
+    # The published known answers of FIPS 180-4.
+    test "the sha256 digest matches the published known answers" do
+      for {input, hex} <- [
+            {"", "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"},
+            {"abc", "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"},
+            {"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"}
+          ] do
+        assert Base.encode16(:crypto.hash(:sha256, input), case: :lower) == hex
+      end
+    end
+
     test "the authorization URL encodes spaces between scopes as %20 and never as a plus sign" do
       url =
         PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
@@ -1170,7 +1125,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       refute url =~ "+"
     end
 
-    @tag bhv: "auth048"
     test "the authorization code flow builds the exact authorize URL with the declared scopes" do
       auth = create_authenticator()
 
@@ -1183,28 +1137,51 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert query_params(url)["scope"] == "read write"
     end
 
-    @tag bhv: "misc058"
     test "the configured authorization endpoint and redirect URI reach the URL exactly as configured" do
-      url =
-        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
-          create_authenticator()
+      auth =
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.new(
+          "https://api.example.com",
+          "my-client-id",
+          "my-client-secret",
+          "https://Auth.Example.com:443/authorize",
+          "https://auth.example.com/token",
+          "https://MyApp.example.com:443/callback",
+          ["read"]
         )
 
-      assert String.starts_with?(url, "https://auth.example.com/authorize?")
-      refute url =~ "/authorize/?"
-    end
-
-    @tag bhv: "misc062"
-    test "the authorization URL from a per scheme wrapper carries that schemes declared scopes" do
       url =
         PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.build_authorization_url(
-          create_authenticator()
+          auth
         )
 
-      assert query_params(url)["scope"] == "read write"
+      assert String.starts_with?(url, "https://Auth.Example.com:443/authorize?")
+      assert query_params(url)["redirect_uri"] == "https://MyApp.example.com:443/callback"
+
+      implicit =
+        PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.new(
+          "https://api.example.com",
+          "my-client-id",
+          "https://Auth.Example.com:443/authorize",
+          ["read"]
+        )
+
+      implicit_url =
+        PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.build_authorization_url(implicit)
+
+      assert String.starts_with?(
+               implicit_url,
+               "https://Auth.Example.com:443/authorize?response_type=token&"
+             )
     end
 
-    @tag bhv: "auth053"
+    test "auth headers before the code exchange fail naming the exchange call to make first" do
+      auth = create_authenticator()
+
+      assert_raise RuntimeError, "Must call exchange_code() before making API requests", fn ->
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
+      end
+    end
+
     test "exchanging a code discards any refresh token previously held" do
       fake_client =
         FakeApiClient.new([
@@ -1246,7 +1223,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert PetstoreClient.Auth.OAuth.OAuth2TokenManager.refresh_token(auth.token_manager) == nil
     end
 
-    @tag bhv: "auth054"
     test "a non success token response surfaces as an OAuth2 server error with status and body" do
       fake_client =
         FakeApiClient.new([
@@ -1276,7 +1252,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
       assert error.message =~ "invalid_grant"
     end
 
-    @tag bhv: "auth055"
     test "a network failure during a token request reaches the caller unchanged" do
       auth = create_authenticator()
 
@@ -1295,8 +1270,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
   end
 
-  @tag bhv: "authoauthtwoauthcode950"
-  test "a restored token needs no code exchange and a revoked one needs a new one" do
+  test "a restored token authenticates without an exchange and a revoked one needs a new exchange" do
     fake_client =
       FakeApiClient.new([
         %PetstoreClient.ApiHttpResponse{
@@ -1342,7 +1316,30 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
     end
   end
 
-  @tag bhv: "misc028"
+  test "shared authenticator state is safe under concurrent use" do
+    token = %PetstoreClient.Auth.OAuth.OAuth2Token{
+      access_token: PetstoreClient.SecretString.new("t"),
+      refresh_token: nil,
+      expires_at: DateTime.add(DateTime.utc_now(), 3600, :second)
+    }
+
+    auth =
+      create_authenticator()
+      |> PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.restore_token(token)
+
+    headers =
+      1..50
+      |> Task.async_stream(
+        fn _ ->
+          PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
+        end,
+        max_concurrency: 50
+      )
+      |> Enum.map(fn {:ok, headers} -> headers["Authorization"] end)
+
+    assert Enum.all?(headers, &(&1 == "Bearer t")), "every concurrent call sees the same token"
+  end
+
   test "a transport failure during the code exchange reaches the caller as the same error" do
     # The socket stays bound for the whole test and never listens, so it refuses the connection.
     {:ok, socket} = :socket.open(:inet, :stream, :tcp)
@@ -1372,6 +1369,26 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticatorTest do
         auth,
         "auth-code-xyz"
       )
+    end
+  end
+
+  test "an oauth2 authorization code error is a plain error with no source." do
+    auth = create_authenticator()
+
+    unexchanged =
+      assert_raise RuntimeError, fn ->
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.auth_headers(auth)
+      end
+
+    empty =
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.exchange_code(auth, "")
+      end
+
+    for error <- [unexchanged, empty] do
+      assert Exception.message(error) != ""
+      refute Map.has_key?(error, :cause)
+      refute PetstoreClient.Errors.OpenAPIException.open_api_error?(error)
     end
   end
 end

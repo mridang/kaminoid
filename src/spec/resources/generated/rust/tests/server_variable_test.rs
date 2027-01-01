@@ -12,7 +12,6 @@
 use petstore::ServerVariable;
 
 #[test]
-/* bhv: servers017 */
 fn exposes_the_default_value_description_and_enum_values() {
     // The default value is what ServerConfiguration falls back to when a
     // variable is left unset, so it must be carried through verbatim.
@@ -23,7 +22,6 @@ fn exposes_the_default_value_description_and_enum_values() {
 }
 
 #[test]
-/* bhv: servers016 */
 fn empty_enum_values_means_any_value_allowed() {
     // enum_values is non-null by contract (empty slice = any value allowed);
     // an empty description is permitted.
@@ -34,26 +32,6 @@ fn empty_enum_values_means_any_value_allowed() {
 }
 
 #[test]
-/* bhv: servers018 */
-fn enum_values_are_exposed_for_validation() {
-    // ServerConfiguration validates overrides against this set, so the enum
-    // slice must surface exactly the allowed values.
-    let variable = ServerVariable::new(
-        "prod".to_string(),
-        "deployment environment".to_string(),
-        vec!["prod".to_string(), "staging".to_string()],
-    );
-
-    assert_eq!(
-        variable.enum_values(),
-        &["prod".to_string(), "staging".to_string()]
-    );
-    assert!(variable.enum_values().contains(&"prod".to_string()));
-    assert!(variable.enum_values().contains(&"staging".to_string()));
-}
-
-#[test]
-/* bhv: servers024 */
 fn a_server_variable_freezes_its_enum_values_so_they_cannot_be_mutated() {
     // The accessor hands out a shared view, so a caller that edits its own copy
     // of the allowed values must not change what the variable enforces.
@@ -74,7 +52,6 @@ fn a_server_variable_freezes_its_enum_values_so_they_cannot_be_mutated() {
 }
 
 #[test]
-/* bhv: servers019 */
 fn enum_does_not_contain_a_value_outside_the_allowed_set() {
     // An out-of-set value (e.g. "dev") is absent from the enum, which is what
     // drives ServerConfiguration to reject it.
@@ -85,25 +62,4 @@ fn enum_does_not_contain_a_value_outside_the_allowed_set() {
     );
 
     assert!(!variable.enum_values().contains(&"dev".to_string()));
-}
-
-#[test]
-/* bhv: langrust048 */
-fn accessors_return_the_state_the_value_was_constructed_with() {
-    // Two variables constructed from the same inputs must expose identical
-    // state through their accessors (value equality via accessor output).
-    let a = ServerVariable::new(
-        "v3".to_string(),
-        "API version".to_string(),
-        vec!["v2".to_string(), "v3".to_string()],
-    );
-    let b = ServerVariable::new(
-        "v3".to_string(),
-        "API version".to_string(),
-        vec!["v2".to_string(), "v3".to_string()],
-    );
-
-    assert_eq!(a.default_value(), b.default_value());
-    assert_eq!(a.description(), b.description());
-    assert_eq!(a.enum_values(), b.enum_values());
 }

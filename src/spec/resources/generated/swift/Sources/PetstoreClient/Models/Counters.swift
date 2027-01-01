@@ -81,6 +81,8 @@ public struct Counters: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension Counters: JSONObjectModel {}
+
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
   var stringValue: String

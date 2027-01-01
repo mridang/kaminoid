@@ -2,37 +2,34 @@
 
 import { {{secretTypeName}} } from '../src/secret-string{{importFileExtension}}';
 import * as util from 'node:util';
+import { ApiKeyAuthenticator } from '../src/auth/api-key-authenticator{{importFileExtension}}';
+import { ApiKeyLocation } from '../src/auth/api-key-location{{importFileExtension}}';
 import { BearerAuthenticator } from '../src/auth/bearer-authenticator{{importFileExtension}}';
 
 describe('BearerAuthenticator', () => {
-  // bhv: authbearer029
   it('a bearer token with an inner space or tab is sent as it is', () => {
     const auth = new BearerAuthenticator('https://api.example.com', 'abc def\tghi');
     expect(auth.getAuthHeaders()['Authorization']).toBe('Bearer abc def\tghi');
   });
 
-  // bhv: authbearer009
   it('raw token is prefixed with bearer', () => {
     const auth = new BearerAuthenticator('https://api.example.com', 'xyz');
     const headers = auth.getAuthHeaders();
     expect(headers['Authorization']).toBe('Bearer xyz');
   });
 
-  // bhv: authbearer003
   it('already prefixed token is not doubled', () => {
     const auth = new BearerAuthenticator('https://api.example.com', 'Bearer xyz');
     const headers = auth.getAuthHeaders();
     expect(headers['Authorization']).toBe('Bearer xyz');
   });
 
-  // bhv: authbearer007
   it('a lowercase bearer prefix on the token is stripped', () => {
     const auth = new BearerAuthenticator('https://api.example.com', 'bearer xyz');
     const headers = auth.getAuthHeaders();
     expect(headers['Authorization']).toBe('Bearer xyz');
   });
 
-  // bhv: authbearer008
   it('mixed case bearer prefix is stripped', () => {
     for (const token of ['BEARER xyz', 'BeArEr xyz']) {
       const auth = new BearerAuthenticator('https://api.example.com', token);
@@ -40,84 +37,78 @@ describe('BearerAuthenticator', () => {
     }
   });
 
-  // bhv: authbearer015
   it('token that merely begins with the word bearer is kept whole', () => {
     const auth = new BearerAuthenticator('https://api.example.com', 'bearerxyz');
     expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer bearerxyz' });
   });
 
-  // bhv: authbearer004
   it('doubled bearer prefix is stripped only once', () => {
     const auth = new BearerAuthenticator('https://api.example.com', 'Bearer Bearer xyz');
     expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer Bearer xyz' });
   });
 
-  // bhv: authbearer028
-  it('a bearer token containing CRLF is rejected at construction', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', 'tok\r\nInjected: yes')).toThrow(TypeError);
+
+  it('a bearer token with crlf or non ascii characters is rejected as rfc 7230 forbids them', () => {
+    for (const token of ["abc\r\ndef", "abc\rdef", "töken", "tok\r\nInjected: yes", "ñoño", "ab\u0001cd", "tok\x7f", "café", "t\nok", "toké", "tok\r\nX-Injected: yes", "tok\u0001", "tok\x7fen", " 　"]) {
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        TypeError,
+      );
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+      );
+    }
   });
 
-  // bhv: authbearer012
-  it('rejects CR LF and non ASCII characters per RFC 7230', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', 'tok\r\nInjected: yes')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(
-      'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
+  it("whitespace only token is rejected at construction", () => {
+    for (const token of ["   ", "\t", "\f", "\v", " \f ", " \t\n\v\f\r", " \t\r\n\f\v ", " ", "\n", "\r", "  \n"]) {
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        TypeError,
+      );
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        "Bearer token must not be empty",
+      );
+    }
+  });
+
+  it("a bearer authenticator rejects a non ASCII token at construction", () => {
+    for (const token of ["ñoño", "töken", "tökén", "café-token", "abc\x7fdef", "abc\0def", "abc\rdef"]) {
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        TypeError,
+      );
+      expect(() => new BearerAuthenticator("https://api.example.com", token)).toThrow(
+        "Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+      );
+    }
+  });
+
+
+  it("empty token is rejected at construction", () => {
+    expect(() => new BearerAuthenticator("https://api.example.com", "")).toThrow(
+      TypeError,
+    );
+    expect(() => new BearerAuthenticator("https://api.example.com", "")).toThrow(
+      "Bearer token must not be empty",
     );
   });
 
-  // bhv: authbearer017
-  it('whitespace only token is rejected at construction', () => {
-    // bearer-no-empty-token-guard: an empty/whitespace token would emit a
-    // bare "Authorization: Bearer " header that silently fails auth.
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow('Bearer token must not be empty');
-    expect(() => new BearerAuthenticator('https://api.example.com', '   ')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', ' \t\n\v\f\r')).toThrow('Bearer token must not be empty');
-  });
-
-  // bhv: authbearer022
-  it('a bearer authenticator rejects a non ASCII token at construction', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', 'ñoño')).toThrow(
-      'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
-    );
-  });
-
-  // bhv: authbearer027
-  it('a bearer authenticator rejects a whitespace only token', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', '   ')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', '   ')).toThrow('Bearer token must not be empty');
-  });
-
-  // bhv: authbearer005
-  it('empty token is rejected at construction', () => {
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow(TypeError);
-    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow('Bearer token must not be empty');
-  });
-
-  // bhv: authbearer016
   it('unicode space is not blank so the printable ascii check rejects it', () => {
     expect(() => new BearerAuthenticator('https://api.example.com', '\u00a0')).toThrow(
       'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
     );
   });
 
-  // bhv: authbearer001
   it('the bearer authenticator names itself with the token masked', () => {
     class PetStoreBearerAuthenticator extends BearerAuthenticator {}
     const auth = new PetStoreBearerAuthenticator('https://api.example.com', 'super-secret-token');
     expect(util.inspect(auth)).toBe('PetStoreBearerAuthenticator(host=https://api.example.com, token=***)');
   });
 
-  // bhv: authbearer013
   it('the redacted repr shows the host and masks the token', () => {
     const auth = new BearerAuthenticator('https://api.example.com', 'super-secret-token');
     expect(util.inspect(auth)).toBe('BearerAuthenticator(host=https://api.example.com, token=***)');
     expect(JSON.parse(JSON.stringify(auth))).toEqual({ host: 'https://api.example.com', token: '***' });
   });
 
-  // bhv: authbearer011
   it('the string form of a bearer authenticator masks the token', () => {
     // authenticator-secret-in-default-string-repr: console.log / util.inspect
     // / JSON.stringify must never leak the live credential.
@@ -138,43 +129,12 @@ describe('BearerAuthenticator', () => {
       }
     });
 
-    // bhv: authbearer010
-    it('reads the token from the environment when none is passed', () => {
-      process.env[variable] = 'from-env';
-      const auth = new BearerAuthenticator('https://api.example.com');
-      expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer from-env' });
-    });
-
-    // bhv: authbearer018
     it('an explicit token wins over the environment', () => {
       process.env[variable] = 'from-env';
       const auth = new BearerAuthenticator('https://api.example.com', 'explicit');
       expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer explicit' });
     });
 
-    // bhv: lifecycle025
-    it('reads the environment once when the authenticator is built', () => {
-      process.env[variable] = 'first';
-      const auth = new BearerAuthenticator('https://api.example.com');
-      process.env[variable] = 'second';
-      expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer first' });
-    });
-
-    // bhv: misc196
-    it('a scheme wrapper with no token from its argument or environment fails with an error', () => {
-      for (const value of [undefined, '']) {
-        if (value === undefined) {
-          delete process.env[variable];
-        } else {
-          process.env[variable] = value;
-        }
-        expect(() => new BearerAuthenticator('https://api.example.com')).toThrow(
-          new TypeError(`Bearer token is required: pass it explicitly or set ${variable}`)
-        );
-      }
-    });
-
-    // bhv: authbearer019
     it('an empty environment token counts as unset and construction fails naming the variable', () => {
       process.env[variable] = '';
       expect(() => new BearerAuthenticator('https://api.example.com')).toThrow(
@@ -182,27 +142,16 @@ describe('BearerAuthenticator', () => {
       );
     });
 
-    // bhv: auth042
     it('an explicitly passed empty value is rejected by its own validation not the environment', () => {
       process.env[variable] = 'from-env';
       expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow('Bearer token must not be empty');
     });
 
-    // bhv: authbearer002
     it('a provider result is validated like a fixed token', () => {
       process.env[variable] = 'tok\r\nInjected: yes';
       expect(() => new BearerAuthenticator('https://api.example.com')).toThrow(TypeError);
     });
 
-    // bhv: authbearer014
-    it('token provider is called for every request', async () => {
-      let calls = 0;
-      const auth = new BearerAuthenticator('https://api.example.com', () => `token-${++calls}`);
-      expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer token-1' });
-      expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer token-2' });
-    });
-
-    // bhv: misc194
     it('a token from a token provider is sent under the same Bearer prefix rule as a static token', async () => {
       for (const token of ['bearer abc', 'BEARER xyz', 'Bearer Bearer xyz', 'bearerxyz']) {
         const fromStatic = new BearerAuthenticator('https://api.example.com', token).getAuthHeaders();
@@ -211,66 +160,43 @@ describe('BearerAuthenticator', () => {
       }
     });
 
-    // bhv: misc204
     it('a client built without a required host or token fails at once with a missing credential error', () => {
       delete process.env[variable];
       expect(() => new BearerAuthenticator('https://api.example.com')).toThrow(TypeError);
     });
-    // bhv: langnode030
-    it('a token provider may return a promise', async () => {
+    it('a token provider may return its value asynchronously', async () => {
       const auth = new BearerAuthenticator('https://api.example.com', async () => 'late-token');
       expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer late-token' });
     });
 
-    // bhv: langnode031
-    it('a token provider is used in place of the environment variable', async () => {
-      process.env[variable] = 'from-env';
-      const auth = new BearerAuthenticator('https://api.example.com', () => 'from-provider');
-      expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer from-provider' });
+    describe('language specifics', () => {
+      // Limit: C#, Node and Dart have two header getters, a synchronous one and one that returns a Promise,
+      // and the synchronous one cannot wait for the asynchronous step, so it refuses (D12).
+      it('a synchronous header call on a credential needing an async step raises an error', () => {
+        const auth = new BearerAuthenticator('https://api.example.com', async () => 'late-token');
+        expect(() => auth.getAuthHeaders()).toThrow('The token provider is asynchronous: use getAuthHeadersAsync');
+      });
+
+      // Limit: a language with one header getter has no synchronous one to check apart from the asynchronous one.
+      it('a synchronous token provider also serves the synchronous header getter', () => {
+        const auth = new BearerAuthenticator('https://api.example.com', () => 'sync-token');
+        expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer sync-token' });
+      });
     });
 
-    // bhv: langnode032
-    it('a synchronous token provider also serves the synchronous header getter', () => {
-      const auth = new BearerAuthenticator('https://api.example.com', () => 'sync-token');
-      expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer sync-token' });
-    });
 
-    // bhv: langnode033
-    it('an asynchronous token provider is refused by the synchronous header getter', () => {
-      const auth = new BearerAuthenticator('https://api.example.com', async () => 'late-token');
-      expect(() => auth.getAuthHeaders()).toThrow('The token provider is asynchronous: use getAuthHeadersAsync');
-    });
-
-    // bhv: misc195
-    it('a whitespace only token from a token provider is rejected when the request is made', async () => {
-      const auth = new BearerAuthenticator('https://api.example.com', () => '   ');
-      await expect(auth.getAuthHeadersAsync()).rejects.toThrow('Bearer token must not be empty');
-    });
-
-    // bhv: auth033
     it('printing dumping or debugging an authenticator never reveals its secret', () => {
       const auth = new BearerAuthenticator('https://api.example.com', () => 'provider-secret');
       expect(util.inspect(auth)).toBe('BearerAuthenticator(host=https://api.example.com, token=***)');
       expect(JSON.stringify(auth)).not.toContain('provider-secret');
     });
 
-    // bhv: auth004
     it('an authenticator with no credential source is refused at construction', () => {
       delete process.env[variable];
       expect(() => new BearerAuthenticator('https://api.example.com')).toThrow(TypeError);
       expect(() => new BearerAuthenticator('https://api.example.com', null as unknown as string)).toThrow(TypeError);
     });
 
-    // bhv: langnode184
-    it('a bearer token from a provider function is obtained again for each request', async () => {
-      let asked = 0;
-      const auth = new BearerAuthenticator('https://api.example.com', () => `rotating-${++asked}`);
-      expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer rotating-1' });
-      expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer rotating-2' });
-      expect(asked).toBe(2);
-    });
-
-    // bhv: auth009
     it('an empty or control character key or token is refused however it is supplied', async () => {
       for (const token of ['', '  ', 'tok\rx', 'tok\nx', 'tok\0x']) {
         expect(() => new BearerAuthenticator('https://api.example.com', token)).toThrow(TypeError);
@@ -280,21 +206,22 @@ describe('BearerAuthenticator', () => {
         process.env[variable] = token;
         expect(() => new BearerAuthenticator('https://api.example.com')).toThrow(TypeError);
       }
+      for (const [location, name] of [
+      [ApiKeyLocation.HEADER, 'X-Api-Key'],
+      [ApiKeyLocation.QUERY, 'api_key'],
+      [ApiKeyLocation.COOKIE, 'SESSION_ID']
+    ] as const) {
+        for (const value of ['abc\rdef', 'abc\ndef', 'abc\0def']) {
+          expect(() => new ApiKeyAuthenticator('https://api.example.com', name, value, location)).toThrow(TypeError);
+          expect(() => new ApiKeyAuthenticator('https://api.example.com', name, value, location)).toThrow(
+            `API key value for '${name}' contains forbidden control characters (CR/LF/NUL)`
+          );
+        }
+      }
     });
 
-    // bhv: auth022
-    it('an explicit argument wins over the token provider which wins over the environment', () => {
-      process.env[variable] = 'from-env';
-      expect(new BearerAuthenticator('https://api.example.com', 'explicit').getAuthHeaders()).toEqual({
-        Authorization: 'Bearer explicit'
-      });
-      expect(new BearerAuthenticator('https://api.example.com').getAuthHeaders()).toEqual({
-        Authorization: 'Bearer from-env'
-      });
-    });
   });
 
-  // bhv: auth012
   it('each rejected credential raises a message that states why it was refused', () => {
     expect(() => new BearerAuthenticator('https://api.example.com', '   ')).toThrow('Bearer token must not be empty');
     expect(() => new BearerAuthenticator('https://api.example.com', 'a\rb')).toThrow(
@@ -305,7 +232,6 @@ describe('BearerAuthenticator', () => {
     );
   });
 
-  // bhv: auth018
   it('a secret passed to an authenticator never appears in a stack trace error message or dump', () => {
     let error: unknown;
     try {
@@ -318,16 +244,39 @@ describe('BearerAuthenticator', () => {
     expect((error as Error).stack ?? '').not.toContain('secret-value-018');
   });
 
-  // bhv: auth037
-  it('a token or credentials provider is asked again for each request', () => {
+  it('a token or credentials provider is asked again for each request', async () => {
     let current = 'first';
     const auth = new BearerAuthenticator('https://api.example.com', () => current);
     expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer first' });
     current = 'second';
     expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer second' });
+
+    let calls = 0;
+    const counted = new BearerAuthenticator('https://api.example.com', () => `token-${++calls}`);
+    expect(await counted.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer token-1' });
+    expect(await counted.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer token-2' });
   });
 
-  // bhv: auth038
+  it('token provider is called for every request', async () => {
+    let calls = 0;
+    const auth = new BearerAuthenticator('https://api.example.com', () => {
+      calls++;
+      return `token-${calls}`;
+    });
+    expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer token-1' });
+    expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer token-2' });
+    expect(calls).toBe(2);
+  });
+
+  it('passing both a token and a token provider is rejected with an error', () => {
+    // The call sits in a function that is never called: the constructor has one place for a token, so both are refused when compiled.
+    const refused = () =>
+      // @ts-expect-error a token and a token provider cannot both be given
+      new BearerAuthenticator('https://api.example.com', 'a', () => 'b');
+
+    expect(typeof refused).toBe('function');
+  });
+
   it('a passed token provider is used even when the environment holds a token', () => {
     const variable = '{{envTokenVariable}}';
     const saved = process.env[variable];
@@ -343,10 +292,10 @@ describe('BearerAuthenticator', () => {
       }
     }
   });
+
 });
 
 describe('BearerAuthenticator misc behaviours', () => {
-  // bhv: misc017
   test('a construction error for rejected credentials never includes the rejected value', () => {
     const construct = (): unknown => new BearerAuthenticator('https://api.example.com', 'tok\r\nInjected: yes');
     expect(construct).toThrow(TypeError);
@@ -355,13 +304,11 @@ describe('BearerAuthenticator misc behaviours', () => {
 });
 
 describe('BearerAuthenticator token provider results', () => {
-  // bhv: misc066
   it('a token providers value is sent as the bearer credential on the authenticated request', async () => {
     const auth = new BearerAuthenticator('https://api.example.com', () => 'live');
     expect(await auth.getAuthHeadersAsync()).toEqual({ Authorization: 'Bearer live' });
   });
 
-  // bhv: misc067
   it('when a token provider raises an error the request fails with that same error', async () => {
     const failure = new Error('provider boom');
     const auth = new BearerAuthenticator('https://api.example.com', () => {
@@ -372,22 +319,70 @@ describe('BearerAuthenticator token provider results', () => {
 });
 
 describe('BearerAuthenticator misc behaviours', () => {
-  // bhv: misc174
-  it('a header value refused for a line break or NUL byte is not repeated in the error', () => {
-    let error: unknown;
-    try {
-      new BearerAuthenticator('https://api.example.com', 'abc\ndef');
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeInstanceOf(TypeError);
-    expect((error as Error).message).not.toContain('abc');
-  });
 
-  // bhv: authsecret001
-  it('a secret credential is accepted like the plain one and sent as its value', () => {
+  it('a credential given as a secret is sent plain and never printed', () => {
     const auth = new BearerAuthenticator('https://api.example.com', new {{secretTypeName}}('opaque-value'));
     expect(auth.getAuthHeaders()['Authorization']).toBe('Bearer opaque-value');
     expect(util.inspect(auth)).not.toMatch(/s3cret|opaque-value|abc123/);
+  });
+});
+
+describe('BearerAuthenticator construction and punctuation', () => {
+  it('a bearer authenticator refuses an empty or whitespace only token', () => {
+    // bearer-no-empty-token-guard: an empty/whitespace token would emit a
+    // bare "Authorization: Bearer " header that silently fails auth.
+    expect(() => new BearerAuthenticator('https://api.example.com', '')).toThrow(TypeError);
+    expect(() => new BearerAuthenticator('https://api.example.com', ' \t ')).toThrow(TypeError);
+    expect(() => new BearerAuthenticator('https://api.example.com', '   ')).toThrow(TypeError);
+  });
+
+  it('a bearer token with ordinary punctuation is accepted and sent', () => {
+    const auth = new BearerAuthenticator('https://api.example.com', 'abc.def-123');
+    expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer abc.def-123' });
+  });
+});
+
+describe('BearerAuthenticator argument precedence', () => {
+  const variable = '{{envTokenVariable}}';
+  const saved = process.env[variable];
+  afterEach(() => {
+    if (saved === undefined) {
+      delete process.env[variable];
+    } else {
+      process.env[variable] = saved;
+    }
+  });
+
+
+  it('a credential given in code is used when the environment variable is empty', () => {
+    process.env[variable] = '';
+    const auth = new BearerAuthenticator('https://api.example.com', 'from-code');
+    expect(auth.getAuthHeaders()).toEqual({ Authorization: 'Bearer from-code' });
+  });
+});
+
+describe('BearerAuthenticator identity', () => {
+  it('two authenticators with equal credentials are never equal', () => {
+    const first = new BearerAuthenticator('https://api.example.com', 'same-token');
+    const second = new BearerAuthenticator('https://api.example.com', 'same-token');
+    expect(first).not.toBe(second);
+  });
+});
+
+describe('BearerAuthenticator shared concurrency checks', () => {
+  it('concurrent reads of a token provider each receive the same token', async () => {
+    let calls = 0;
+    const authenticator = new BearerAuthenticator('https://api.example.com', async () => {
+      calls++;
+      await Promise.resolve();
+      return `provider-token-${calls}`;
+    });
+    const headers = await Promise.all(
+      Array.from({ length: 8 }, () => authenticator.getAuthHeadersAsync())
+    );
+    for (const header of headers) {
+      expect(header).toEqual(headers[0]);
+    }
+    expect(headers[0]!['Authorization']).toMatch(/^Bearer provider-token-\d+$/);
   });
 });

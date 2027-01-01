@@ -18,20 +18,28 @@ public protocol DocumentsApiProtocol: Sendable {
   /// The `searchDocuments` operation.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   func searchDocuments(options: SearchDocumentsOptions?) async throws -> DocumentShapes
   /// The `searchDocuments` operation with its status code, headers and body.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   func searchDocumentsWithHTTPInfo(options: SearchDocumentsOptions?) async throws -> ApiResult<
     DocumentShapes
   >
   /// The request of the `searchDocuments` operation, built and not sent.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   func searchDocumentsAsRequest(options: SearchDocumentsOptions?) async throws -> BuiltRequest
   /// The `searchDocuments` operation with its body unread and undecoded.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   func searchDocumentsWithStreamingResponse(options: SearchDocumentsOptions?) async throws
     -> ByteStream
 }
@@ -41,6 +49,8 @@ extension DocumentsApiProtocol {
   /// The `searchDocuments` operation with every optional parameter left out.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocuments() async throws -> DocumentShapes {
     try await self.searchDocuments(options: nil)
   }
@@ -48,6 +58,8 @@ extension DocumentsApiProtocol {
   /// The `searchDocumentsWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocumentsWithHTTPInfo() async throws -> ApiResult<DocumentShapes> {
     try await self.searchDocumentsWithHTTPInfo(options: nil)
   }
@@ -55,6 +67,8 @@ extension DocumentsApiProtocol {
   /// The `searchDocumentsAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocumentsAsRequest() async throws -> BuiltRequest {
     try await self.searchDocumentsAsRequest(options: nil)
   }
@@ -62,6 +76,8 @@ extension DocumentsApiProtocol {
   /// The `searchDocumentsWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: documents
+  ///
+  /// `GET /search/documents`
   public func searchDocumentsWithStreamingResponse() async throws -> ByteStream {
     try await self.searchDocumentsWithStreamingResponse(options: nil)
   }

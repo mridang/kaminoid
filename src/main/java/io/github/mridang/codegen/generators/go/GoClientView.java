@@ -2,6 +2,8 @@ package io.github.mridang.codegen.generators.go;
 
 import static io.github.mridang.codegen.generators.OptionalBlock.isSet;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.github.mridang.codegen.generators.OptionalBlock;
 import io.github.mridang.codegen.generators.files.DecidedClient;
 import io.github.mridang.codegen.generators.model.DecidedModel;
@@ -14,6 +16,7 @@ import java.util.Objects;
 import java.util.function.UnaryOperator;
 import javax.annotation.Nullable;
 import org.openapitools.codegen.CodegenModel;
+import org.openapitools.codegen.CodegenProperty;
 
 /**
  * What the Go templates of the files written once per client print, as prepared lists. The templates
@@ -118,6 +121,57 @@ public final class GoClientView {
     }
 
 
+
+    /**
+     * What the tests of the wire form need to know of each model of the round trip test: whether only a JSON object
+     * is accepted for it, the wire names of its times of day, its required properties that take a default when they
+     * are absent and refuse a null, and whether it is a union without a discriminator.
+     */
+    public List<Map<String, Object>> wireModels() {
+        final List<Map<String, Object>> models = new ArrayList<>();
+        final Object declared = decided.clientRoundTripModels();
+        for (final Object item : declared instanceof List ? (List<?>) declared : List.of()) {
+            final Map<?, ?> row = (Map<?, ?>) item;
+            if (!(row.get("model") instanceof CodegenModel model)
+                    || !(model.vendorExtensions.get("decided") instanceof DecidedModel view) || view.positional()) {
+                continue;
+            }
+            final boolean union = !view.object() || view.discriminatedBase();
+            final boolean discriminated = isSet(row.get("hasDiscriminator"));
+            final List<Map<String, Object>> times = new ArrayList<>();
+            final List<Map<String, Object>> defaults = new ArrayList<>();
+            for (final DecidedModel.Field field : union ? List.<DecidedModel.Field>of() : view.fields()) {
+                final Map<String, Object> names = Map.of("name", field.name(), "wireLiteral", field.wireLiteral());
+                if (field.shape() != null && field.shape().time()) {
+                    times.add(names);
+                }
+                if (field.required() && !field.nullable() && isSet(field.defaultText())) {
+                    defaults.add(Map.of("wireLiteral", field.wireLiteral(),
+                            "jsonLiteral", literal.apply(declaredDefault(model, field.wireName()))));
+                }
+            }
+            models.add(Map.of("classname", Objects.requireNonNull(row.get("classname")),
+                    "objectOnly", !isSet(row.get("isEnum")) && (!union || discriminated),
+                    "times", times, "defaults", defaults,
+                    "plainUnions", OptionalBlock.when(isSet(row.get("isUnion")) && !discriminated)));
+        }
+        return models;
+    }
+
+    /** The default the document declares for a property, as JSON text; empty for a value the generator fixes itself. */
+    private static String declaredDefault(final CodegenModel model, final String wireName) {
+        for (final CodegenProperty property : model.allVars.isEmpty() ? model.vars : model.allVars) {
+            if (!wireName.equals(property.baseName) || property.jsonSchema == null) {
+                continue;
+            }
+            try {
+                return Objects.toString(new ObjectMapper().readTree(property.jsonSchema).get("default"), "");
+            } catch (final JsonProcessingException e) {
+                throw new IllegalStateException("The schema of " + wireName + " is not JSON", e);
+            }
+        }
+        return "";
+    }
 
     /**
      * The models the request body validator knows, each with the checks of its properties and the

@@ -300,7 +300,8 @@ impl Client {
     /// host and port are those of the base URL or of an origin given with
     /// [`RequestOptions::credential_origins`].
     /// `query` is appended with `&`: a value is a string, number or boolean, or a
-    /// list of those that repeats the key, and `null` is left out. `headers` win
+    /// list of those that repeats the key, and `null` is left out; an object, or a list
+    /// inside a list, is refused with `SerializationException`. `headers` win
     /// over the default headers. `body` is sent as JSON with
     /// `Content-Type: application/json` unless `headers` names its own type, and
     /// `None` or `null` sends no body. An unknown method or a path of another
@@ -566,5 +567,45 @@ impl ClientTrait for Client {
 
     fn is_closed(&self) -> bool {
         Client::is_closed(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An authenticator that adds nothing to a request.
+    struct NoCredential;
+
+    impl Authenticator for NoCredential {
+        fn host(&self) -> &str {
+            "http://localhost"
+        }
+
+        fn auth_headers<'a>(
+            &'a self,
+        ) -> std::pin::Pin<
+            Box<
+                dyn std::future::Future<Output = std::collections::HashMap<String, String>>
+                    + Send
+                    + 'a,
+            >,
+        > {
+            Box::pin(std::future::ready(std::collections::HashMap::new()))
+        }
+    }
+
+    #[test]
+    fn a_client_built_without_a_call_hook_has_none_on_any_api_group() {
+        let client = Client::new(Box::new(NoCredential), None);
+        assert!(client.base.call_hook().is_none());
+        assert!(client.adoptions.call_hook().is_none(), "adoptions");
+        assert!(client.documents.call_hook().is_none(), "documents");
+        assert!(client.health.call_hook().is_none(), "health");
+        assert!(client.notices.call_hook().is_none(), "notices");
+        assert!(client.pet.call_hook().is_none(), "pet");
+        assert!(client.problems.call_hook().is_none(), "problems");
+        assert!(client.store.call_hook().is_none(), "store");
+        assert!(client.tasks.call_hook().is_none(), "tasks");
     }
 }

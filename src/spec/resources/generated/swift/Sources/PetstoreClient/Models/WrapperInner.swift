@@ -75,3 +75,5 @@ public struct WrapperInner: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.extra), forKey: .extra)
   }
 }
+
+extension WrapperInner: JSONObjectModel {}

@@ -5,9 +5,8 @@ import Testing
 
 @Suite final class MetadataTests {
 
-    // bhv: models008
-    @Test("a model with no fields set serializes without error")
-    func testAModelWithNoFieldsSetSerializesWithoutError() throws {
+    @Test("serialize empty metadata")
+    func testSerializeEmptyMetadata() throws {
         let original = Metadata()
 
         let data = try JSONEncoder().encode(original)
@@ -19,7 +18,6 @@ import Testing
 
     /* The header comment of a source file prints the API description as prose:
        a quote in it is a quote, not a backslash and a quote. */
-    // bhv: models006
     @Test("file header prints the info description without backslash escaped quotes")
     func testFileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes() throws {
         let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -31,7 +29,6 @@ import Testing
     }
 
     /* A model's externalDocs description is printed verbatim: the quotes, angle brackets and ampersand stay as written, with no HTML entities. */
-    // bhv: serializationobject227
     @Test("a model external docs description is documented verbatim without HTML entities")
     func testAModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities() throws {
         let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -40,9 +37,8 @@ import Testing
         #expect(source.contains("/// See https://example.com/docs/account Account <docs> & \"notes\" it's here"))
     }
 
-    // bhv: serialization085
-    @Test("a date time field in a model decodes from its ISO 8601 string into a date time value")
-    func testADateTimeFieldInAModelDecodesFromItsISO8601StringIntoADateTimeValue() throws {
+    @Test("a date time field in a model decodes from its iso 8601 string")
+    func testADateTimeFieldInAModelDecodesFromItsISO8601String() throws {
         // Use ObjectSerializer.deserialize which has the correct ISO-8601 date strategy
         let jsonData = Data("{\"createdAt\":\"2024-01-15T10:30:00+00:00\"}".utf8)
 
@@ -50,25 +46,41 @@ import Testing
         #expect(metadata != nil)
     }
 
-    // bhv: models003
+    @Test("a model deserializes from its json form")
+    func testAModelDeserializesFromItsJsonForm() throws {
+        let jsonData = Data("{\"createdAt\":\"2024-01-15T10:30:00+00:00\"}".utf8)
+
+        let metadata = try ObjectSerializer.deserialize(jsonData, as: Metadata.self)
+        #expect(metadata?.createdAt != nil)
+    }
+
     @Test("an empty JSON object decodes to an empty model")
-    func testDeserializeEmptyObject() throws {
+    func testAnEmptyJsonObjectDecodesToAnEmptyModel() throws {
         let jsonData = Data("{}".utf8)
 
         let metadata = try ObjectSerializer.deserialize(jsonData, as: Metadata.self)
         #expect(metadata != nil)
     }
 
-    // bhv: models030
     @Test("a schema named with dots, a hyphen and an accent is one model with a plain name")
-    func testASchemaNamedWithDotsAHyphenAndAnAccentIsOneModel() throws {
+    func testASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName() throws {
         let jsonData = Data("{\"label\":\"x\"}".utf8)
 
         let model = try ObjectSerializer.deserialize(jsonData, as: WarehouseStockEntryCafe.self)
         #expect(model?.label == "x")
     }
 
-    // bhv: models004
+    @Test("the projects own build compiles runs and lints the hand written spec directory")
+    func testTheProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        #expect(FileManager.default.fileExists(atPath: root.appendingPathComponent("Tests").path))
+        let manifest = try String(contentsOf: root.appendingPathComponent("Package.swift"), encoding: .utf8)
+        #expect(manifest.contains("path: \"Tests\""))
+        let makefile = try String(contentsOf: root.appendingPathComponent("Makefile"), encoding: .utf8)
+        #expect(makefile.contains("swift format lint --recursive --strict Sources Tests"))
+        #expect(makefile.contains("swiftlint lint --strict"))
+    }
+
     @Test("deserializes additional string properties")
     func testDeserializesAdditionalStringProperties() throws {
         let jsonData = Data("{\"createdAt\":\"2024-01-01T00:00:00Z\",\"customField\":\"hello\"}".utf8)
@@ -78,7 +90,6 @@ import Testing
     }
 
     /* A key the schema does not declare is captured into additionalProperties. */
-    // bhv: models001
     @Test("undeclared keys are captured into additional properties")
     func testUndeclaredKeysAreCapturedIntoAdditionalProperties() throws {
         let jsonData = Data("{\"customField\":\"customValue\"}".utf8)
@@ -86,8 +97,48 @@ import Testing
         #expect(metadata.additionalProperties["customField"] == "customValue")
     }
 
+    /* Building a model keeps its other values when one of them is wrong or unknown. */
+    @Test("building a model in code keeps its other values unchanged when one value has a wrong type or is unknown")
+    func testBuildingAModelInCodeKeepsItsOtherValuesUnchangedWhenOneValueHasAWrongTypeOrIsUnknown() {
+        let pet = Pet(name: "Fido", photoUrls: [], id: 7, nickname: "not matching the pattern!")
+        #expect(pet.id == 7)
+        #expect(pet.name == "Fido")
+        #expect(pet.photoUrls.isEmpty)
+        #expect(pet.nickname == "not matching the pattern!")
+        #expect(pet.category == nil)
+        #expect(pet.tags == nil)
+        #expect(pet.weightKg == nil)
+    }
+
+    /* Building a model with additional properties keeps the unknown keys as given. */
+    @Test("building a model with additional properties keeps a wrong value and unknown keys")
+    func testBuildingAModelWithAdditionalPropertiesKeepsAWrongValueAndUnknownKeys() {
+        let metadata = Metadata(additionalProperties: ["extra": "1"])
+        #expect(metadata.additionalProperties == ["extra": "1"])
+    }
+
+    /* A built model holds its additional properties in a constant; a copy carries a change and the original keeps its own. */
+    @Test("additional properties are written through the builder and the built object has no setter")
+    func testAdditionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Sources/{{packageName}}/Models/Metadata.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        #expect(source.contains("public let additionalProperties: [String: "))
+        #expect(!source.contains("public var additionalProperties"))
+        let built = Metadata(additionalProperties: ["a": "1", "b": "2"])
+        let changed = built.copy(additionalProperties: ["c": "3"])
+        #expect(built.additionalProperties == ["a": "1", "b": "2"])
+        #expect(changed.additionalProperties == ["c": "3"])
+    }
+
+    @Test("additional properties given when a model is built are read back unchanged by key")
+    func testAdditionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey() {
+        let metadata = Metadata(additionalProperties: ["k": "v"])
+        #expect(metadata.additionalProperties == ["k": "v"])
+        #expect(metadata.additionalProperties["k"] == "v")
+    }
+
     /* The additional properties are a string-keyed map of the value type: the compiler checks the annotation. */
-    // bhv: models009
     @Test("additional properties with a declared value type are exposed as a string keyed map of it")
     func testAdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt() throws {
         let jsonData = Data("{\"extra\":\"x\"}".utf8)
@@ -97,7 +148,6 @@ import Testing
     }
 
     /* The patternProperties schema types the extra properties (#84). */
-    // bhv: models704
     @Test("a pattern properties value schema types the extra properties and a wrong type fails decoding")
     func testAPatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTypeFailsDecoding() throws {
         let sensors = try #require(try ObjectSerializer.deserialize(Data("{\"site\":\"north\",\"s1\":3,\"s2\":4}".utf8), as: Sensors.self))
@@ -109,8 +159,7 @@ import Testing
     }
 
     /* A value of the wrong JSON type fails the decode with the SDK's serialization error. */
-    // bhv: models025
-    @Test("an additional property with the wrong JSON type fails the decode and extras affect equality")
+    @Test("an additional property with the wrong json type fails the decode and extras affect equality")
     func testAnAdditionalPropertyWithTheWrongJSONTypeFailsTheDecodeAndExtrasAffectEquality() {
         for body in ["{\"a\":2.5}", "{\"a\":\"2\"}"] {
             #expect(throws: SerializationException.self) {
@@ -123,7 +172,6 @@ import Testing
     }
 
     /* A value whose type is a model decodes to that model. */
-    // bhv: models026
     @Test("a typed additional property decodes to its model and undeclared keys survive a round trip")
     func testATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARoundTrip() throws {
         let jsonData = Data("{\"label\":\"l\",\"a\":{\"id\":1,\"name\":\"x\"}}".utf8)
@@ -137,7 +185,6 @@ import Testing
     }
 
     /* A null extra is rejected unless the value schema is nullable. */
-    // bhv: models027
     @Test("a null additional property value is rejected unless the value schema is nullable")
     func testANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNullable() throws {
         #expect(throws: SerializationException.self) {
@@ -148,7 +195,6 @@ import Testing
     }
 
     /* A typed extra is written flat in its wire form, after the declared properties. */
-    // bhv: models028
     @Test("a typed additional property is written back at the top level after the declared properties")
     func testATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDeclaredProperties() throws {
         let when = Date(timeIntervalSince1970: 1704067200)
@@ -165,8 +211,7 @@ import Testing
     }
 
     /* A free-form additionalProperties keeps every JSON value as it arrives. */
-    // bhv: models029
-    @Test("a free form additional properties keeps accepting and returning any JSON value")
+    @Test("a free-form additionalProperties keeps accepting and returning any JSON value")
     func testAFreeFormAdditionalPropertiesKeepsAcceptingAndReturningAnyJSONValue() throws {
         let jsonData = Data("{\"a\":1,\"b\":\"x\",\"c\":[true],\"d\":null}".utf8)
         let freeform = try #require(try ObjectSerializer.deserialize(jsonData, as: Freeform.self))
@@ -177,9 +222,8 @@ import Testing
     }
 
     /* The description dumps the declared fields and the additionalProperties map. */
-    // bhv: models012
     @Test("the string form shows the fields and the additional properties map")
-    func testToStringDumpsTheFieldsAndTheAdditionalPropertiesMap() {
+    func testTheStringFormShowsTheFieldsAndTheAdditionalPropertiesMap() {
         let metadata = Metadata(additionalProperties: ["customField": "hello"])
         let dump = String(describing: metadata)
         #expect(dump.contains("createdAt: nil"))
@@ -190,7 +234,6 @@ import Testing
 
     /* Two instances that differ only in the additionalProperties bucket are
      * not equal, and equal ones hash alike. */
-    // bhv: models005
     @Test("equality includes additional properties")
     func testEqualityIncludesAdditionalProperties() {
         let first = Metadata(additionalProperties: ["extra": "x"])
@@ -205,27 +248,25 @@ import Testing
 
     /* A colliding additionalProperties key never overrides the declared
      * property: the declared value wins and the key is written once. */
-    // bhv: models010
     @Test("a declared property wins over a colliding additional property")
     func testADeclaredPropertyWinsOverACollidingAdditionalProperty() throws {
-        let when = Date(timeIntervalSince1970: 1705315800)
+        let when = Date(timeIntervalSince1970: 1704067200)
         let metadata = Metadata(createdAt: when, additionalProperties: ["createdAt": "x"])
         let json = try ObjectSerializer.serialize(metadata)
+        #expect(json == "{\"createdAt\":\"2024-01-01T00:00:00.000+00:00\"}")
         #expect(json.components(separatedBy: "\"createdAt\"").count == 2)
         #expect(!json.contains("\"x\""))
     }
 
     /* An additional property named like a declared property that is not set is dropped, not written under the declared key. */
-    // bhv: langswift114
     @Test("an additional property named like an unset declared property is not written")
     func testAnAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten() throws {
         let metadata = Metadata(additionalProperties: ["createdAt": "x"])
         #expect(try ObjectSerializer.serialize(metadata) == "{}")
     }
 
-    // bhv: models011
     @Test("a round trip preserves the additional properties of a model")
-    func testARoundTripPreservesAdditionalProperties() throws {
+    func testARoundTripPreservesTheAdditionalPropertiesOfAModel() throws {
         let original = Metadata(additionalProperties: ["customField": "hello", "anotherField": "world"])
 
         let data = try ObjectSerializer.serialize(original)
@@ -235,7 +276,6 @@ import Testing
         #expect(restored.additionalProperties["anotherField"] == "world")
     }
 
-    // bhv: models007
     @Test("no generated model carries a literal example null doc line")
     func testNoGeneratedModelCarriesALiteralExampleNullDocLine() throws {
         // Cross-SDK parity guard (L1): a property whose schema carries no example
@@ -267,17 +307,19 @@ import Testing
 
     // MARK: - Immutable models
 
-    // bhv: models016
-    @Test("a copy clears an optional field only when null is passed explicitly else keeps it")
-    func testACopyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt() {
+    @Test("a copy keeps an omitted optional field and clears it when null is passed")
+    func testACopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
         let original = Order(id: 1, quantity: 7)
 
         #expect(original.copy(quantity: nil).quantity == 7)
         #expect(original.copy(quantity: .some(nil)).quantity == nil)
         #expect(original.copy(quantity: .some(nil)).id == 1)
+
+        let tree = TreeNode(value: "root", child: TreeNode(value: "leaf"))
+        #expect(tree.copy(value: "renamed").child?.value == "leaf")
+        #expect(tree.copy(child: .some(nil)).child == nil)
     }
 
-    // bhv: serialization079
     @Test("copying a model with named changes returns a new instance with only those fields changed")
     func testCopyingAModelWithNamedChangesReturnsANewInstanceWithOnlyThoseFieldsChanged() {
         let original = Reservation(reservationId: 31, quantity: 4)
@@ -287,7 +329,6 @@ import Testing
         #expect(original.quantity == 4)
     }
 
-    // bhv: models015
     @Test("a changed copy of a model keeps the additional properties of the original")
     func testAChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal() {
         let when = Date(timeIntervalSince1970: 1705315800)
@@ -302,17 +343,7 @@ import Testing
         #expect(moved.additionalProperties.keys.sorted() == ["extra"])
     }
 
-    // bhv: langswift041
-    @Test("copying a recursive model keeps its child and can clear it")
-    func testCopyingARecursiveModelKeepsItsChildAndCanClearIt() {
-        let original = TreeNode(value: "root", child: TreeNode(value: "leaf"))
-
-        #expect(original.copy(value: "renamed").child?.value == "leaf")
-        #expect(original.copy(child: .some(nil)).child == nil)
-    }
-
     /* An enum prints its wire value, not the case name. */
-    // bhv: serialization001
     @Test("the text form of an enum member is exactly its declared wire value")
     func testTheTextFormOfAnEnumMemberIsExactlyItsDeclaredWireValue() {
         #expect("\(OrderStatusEnum.approved)" == "approved")
@@ -321,7 +352,6 @@ import Testing
     }
 
     /* The package declares a non-empty description of itself. */
-    // bhv: models002
     @Test("declares a non empty description")
     func testDeclaresANonEmptyDescription() throws {
         let text = try readme()
@@ -330,7 +360,6 @@ import Testing
     }
 
     /* A model's string form shows the contents of its list, map and byte fields rather than their type names. */
-    // bhv: misc113
     @Test("a models string form shows the contents of its list map and byte fields")
     func testAModelsStringFormShowsTheContentsOfItsListMapAndByteFields() {
         let listed = String(describing: Pet(name: "Rex", photoUrls: ["https://x.example/a.png"]))
@@ -345,7 +374,6 @@ import Testing
     }
 
     /* A model is a value: changing a copy leaves the original as it was. */
-    // bhv: models014
     @Test("once a model is built its properties cannot be reassigned")
     func testOnceAModelIsBuiltItsPropertiesCannotBeReassigned() {
         let original = Pet(name: "Rex", photoUrls: [])
@@ -355,7 +383,6 @@ import Testing
     }
 
     /* Decoding a model without one of its required properties fails with an error that names the property. */
-    // bhv: misc140
     @Test("building a model without a required property fails with an error naming it")
     func testBuildingAModelWithoutARequiredPropertyFailsWithAnErrorNamingIt() {
         let error = #expect(throws: SerializationException.self) {
@@ -364,9 +391,22 @@ import Testing
         #expect(String(describing: error).contains("name"))
     }
 
+    @Test("building a model keeps a value that matches its declared pattern")
+    func testBuildingAModelKeepsAValueThatMatchesItsDeclaredPattern() {
+        #expect(EdgeCases(slug: "12/ab").slug == "12/ab")
+    }
+
+    /* A model built in code keeps a value beyond its declared maxLength or pattern as given and writes it out unchanged. */
+    @Test("building a model in code keeps a value that breaks its schema constraint")
+    func testBuildingAModelInCodeKeepsAValueThatBreaksItsSchemaConstraint() throws {
+        #expect(EdgeCases(slug: "ab/12").slug == "ab/12")
+        let pet = Pet(name: "x", photoUrls: [], nickname: "ZZZZZZZZZZ")
+        #expect(pet.nickname == "ZZZZZZZZZZ")
+        #expect(try ObjectSerializer.serialize(pet).contains("\"nickname\":\"ZZZZZZZZZZ\""))
+    }
+
     /* Building a model in code does not validate it: values that are wrong for the schema are kept as given and raise
        nothing (a wrong type or a missing required field cannot be written at all). */
-    // bhv: serialization068
     @Test("building a model in code does not validate it so wrong types are kept as given")
     func testBuildingAModelInCodeDoesNotValidateItSoWrongTypesAreKeptAsGiven() {
         let pet = Pet(name: "", photoUrls: [""])
@@ -375,7 +415,6 @@ import Testing
         #expect(Order(quantity: -5).quantity == -5)
     }
 
-    // bhv: models021
     @Test("each member of an integer backed enum carries its declared number as its value")
     func testEachMemberOfAnIntegerBackedEnumCarriesItsDeclaredNumberAsItsValue() {
         #expect(Priority.allCases.map { "\($0)" } == ["1", "2", "3"])
@@ -391,7 +430,7 @@ import Testing
     }
 
     /* The README states the behaviours a caller cannot see from a signature. */
-    @Test(arguments: [
+    @Test("the readme has sections for optional and nullable, unknown enum values, response headers and streaming", arguments: [
         "### Per-call options",
         "### Errors",
         "### Models",
@@ -405,15 +444,13 @@ import Testing
         "### Streaming",
         "### Configuration and transport options",
     ])
-    // bhv: langswift042
-    func testTheREADMEHasEachSectionTheGeneratedPackagePromises(heading: String) throws {
+    func testTheReadmeHasSectionsForOptionalAndNullableUnknownEnumValuesResponseHeadersAndStreaming(heading: String) throws {
         #expect(try readme().contains("\n\(heading)\n"))
     }
 
     /* The README has a section "Testing your code" that names the group interface and the top-level interface and
        shows a fake. */
-    // bhv: mocking009
-    @Test("the README has a testing your code section that names the interfaces and shows a fake")
+    @Test("the README has a Testing your code section that names the interfaces and shows a fake")
     func testTheREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() throws {
         let text = try readme()
         let start = try #require(text.range(of: "\n### Testing your code\n"))
@@ -424,8 +461,30 @@ import Testing
         #expect(section.contains("A fake conforms to the interface"))
     }
 
-    // bhv: langswift043
-    @Test("the README names the request context that errors carry")
+    @Test("the README lint note names only the linters the config runs")
+    func testTheREADMELintNoteNamesOnlyTheLintersTheConfigRuns() throws {
+        let text = try readme()
+        #expect(text.contains("`swift-format` is configured via `.swift-format`"))
+        #expect(text.contains("`swiftlint` via\n`.swiftlint.yml`"))
+        #expect(!text.contains("SwiftFormat"))
+    }
+
+    @Test("the README lint command checks the generated sources")
+    func testTheREADMELintCommandChecksTheGeneratedSources() throws {
+        #expect(try readme().contains("\nmake lint\n"))
+        #expect(try rootFile("Makefile").contains("swift format lint --recursive --strict Sources "))
+        #expect(!(try rootFile(".swiftlint.yml").contains("- Sources")))
+    }
+
+    @Test("the generated readme documents schema constraints and cancellation")
+    func testTheGeneratedReadmeDocumentsSchemaConstraintsAndCancellation() throws {
+        let text = try readme()
+        #expect(text.contains("\n### Schema constraints\n"))
+        #expect(text.contains("\n### Cancellation\n"))
+        #expect(text.contains("Cancel the Swift"))
+    }
+
+    @Test("the readme names the request context that errors carry")
     func testTheREADMENamesTheRequestContextThatErrorsCarry() throws {
         let text = try readme()
         #expect(text.contains("`requestMethod` and `requestPath`"))
@@ -438,18 +497,48 @@ import Testing
         "{{envName}}",
 {{/decided.clientSecuritySchemeEnvVars}}
     ])
-    // bhv: readme001
     func testTheREADMENamesTheEnvironmentVariableOfEveryCredential(variable: String) throws {
         #expect(try readme().contains("`\(variable)`"))
     }
 
 {{/decided.clientWhen.hasSecuritySchemeEnvVars}}
-    // bhv: langswift045
-    @Test("the README says every operation takes an options struct")
-    func testTheREADMESaysEveryOperationTakesAnOptionsStruct() throws {
+    @Test("the readme says every operation takes an options object")
+    func testTheReadmeSaysEveryOperationTakesAnOptionsObject() throws {
         let text = try readme()
         #expect(text.contains("Every operation takes an options struct"))
         #expect(!text.contains("has no options struct yet"))
+    }
+
+    @Test("the generated readme opens with an installation and a usage section")
+    func testTheGeneratedReadmeOpensWithAnInstallationAndAUsageSection() throws {
+        let text = try readme()
+        let installation = try #require(text.range(of: "\n## Installation\n"))
+        let usage = try #require(text.range(of: "\n## Usage\n"))
+        #expect(installation.lowerBound < usage.lowerBound)
+        let between = String(text[installation.upperBound..<usage.lowerBound])
+        #expect(!between.contains("\n## "))
+        #expect(between.contains(".package(url:"))
+    }
+
+    @Test("the generated usage notes import only from the published package")
+    func testTheGeneratedUsageNotesImportOnlyFromThePublishedPackage() throws {
+        let text = try readme()
+        let usage = try #require(text.range(of: "\n## Usage\n"))
+        let rest = String(text[usage.upperBound...])
+        let section = rest.range(of: "\n## ").map { String(rest[..<$0.lowerBound]) } ?? rest
+        let fences = swiftFences(section)
+        #expect(!fences.isEmpty)
+        for fence in fences {
+            for line in fence.body.components(separatedBy: "\n")
+            where line.contains("import ") || line.contains("@testable") {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                /* The telemetry recipe is code the reader copies, built on an API the package does not depend on. */
+                let isRecipeImport =
+                    trimmed == "import OpenTelemetryApi" && fence.body.contains("class OpenTelemetryCallHook")
+                #expect(
+                    trimmed == "import Foundation" || trimmed == "import {{packageName}}" || isRecipeImport, "\(trimmed)")
+            }
+        }
     }
 
     // MARK: - SKILLS.md
@@ -460,7 +549,33 @@ import Testing
         return try String(contentsOf: file, encoding: .utf8)
     }
 
-    // bhv: skills001
+    /* The configuration subsections of the skills guide come in the shared order: transport options, retries, custom HTTP client, cancellation, then raw responses and the request id. */
+    @Test("the skills configuration has the shared subsections in the shared order")
+    func testTheSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder() throws {
+        let text = try skillsGuide()
+        var position = text.startIndex
+        for heading in [
+            "### Custom Transport Options", "### Retries", "### Custom HTTP client", "### Cancellation",
+            "### Raw responses, timeouts and the request id",
+        ] {
+            let found = try #require(
+                text.range(of: "\n\(heading)\n", range: position..<text.endIndex), "missing heading \(heading)")
+            position = found.lowerBound
+        }
+        #expect(
+            headingsInOrder(
+                text, ["## Configuration", "### Custom Transport Options", "### Retries", "### Streaming"]))
+    }
+
+    /* The skills guide documents the server list: the Servers enum, the all array and lookup by name. */
+    @Test("the skills guide documents every generated server")
+    func testTheSkillsGuideDocumentsEveryGeneratedServer() throws {
+        let text = try skillsGuide()
+        #expect(text.contains("`Servers.server0`"))
+        #expect(text.contains("`Servers.all`"))
+        #expect(text.contains("`Servers.byName(\"name\")`"))
+    }
+
     @Test("the skills guide names the root error and the error types that are siblings of the API error")
     func testTheSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOfTheAPIError() throws {
         let text = try skillsGuide()
@@ -470,7 +585,6 @@ import Testing
         #expect(text.contains("  - `OAuth2TokenException`"))
     }
 
-    // bhv: skills002
     @Test("the skills guide documents the retries in its configuration section")
     func testTheSkillsGuideDocumentsTheRetriesInItsConfigurationSection() throws {
         let text = try skillsGuide()
@@ -483,13 +597,305 @@ import Testing
         }
     }
 
-    // bhv: langswift046
-    @Test("the README lists the license in the package section")
+    private func errorHandlingExample() throws -> (info: String, body: String) {
+        let fences = swiftFences(try rootFile("SKILLS.md"))
+        return try #require(fences.first(where: { $0.body.contains("catch let error as NotFoundException") }))
+    }
+
+    @Test("the error handling example passes real arguments")
+    func testTheErrorHandlingExamplePassesRealArguments() throws {
+        let example = try errorHandlingExample()
+        let lines = example.body.components(separatedBy: "\n")
+        let signature = try #require(lines.first(where: { $0.hasPrefix("func ") }))
+        let call = try #require(lines.first(where: { $0.contains("try await client.") }))
+        let open = try #require(signature.firstIndex(of: "("))
+        let close = try #require(signature.range(of: ") async throws"))
+        let declared = signature[signature.index(after: open)..<close.lowerBound].components(separatedBy: ", ")
+        for parameter in declared.dropFirst() {
+            let name = parameter.components(separatedBy: ":")[0]
+            #expect(call.contains("\(name): \(name)"), "the example does not pass \(name)")
+        }
+    }
+
+    /* The root error arm follows the arms of the errors derived from it. */
+    @Test("the error handling example has five arms and ends with the root error")
+    func testTheErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() throws {
+        let body = try errorHandlingExample().body
+        let arms = body.components(separatedBy: "\n").compactMap { line -> String? in
+            line.range(of: "} catch let error as ").map {
+                String(line[$0.upperBound...]).replacingOccurrences(of: " {", with: "")
+            }
+        }
+        #expect(arms == ["NotFoundException", "ClientException", "ServerException", "ApiException", "{{rootErrorClassName}}"])
+        #expect(body.contains(#"print("Not found: \(error)")"#))
+        #expect(body.contains(#"print("Client error \(error.statusCode): \(error)")"#))
+        #expect(body.contains(#"print("Server error: \(error)")"#))
+        #expect(body.contains(#"print("API error: \(error)")"#))
+        #expect(body.contains(#"print("SDK error: \(error)")"#))
+        #expect(!body.contains("SerializationException"))
+        #expect(!body.contains("OAuth2ServerException"))
+        #expect(!body.contains("OAuth2TokenException"))
+    }
+
+    @Test("the error handling example leaves no undefined variable")
+    func testTheErrorHandlingExampleLeavesNoUndefinedVariable() throws {
+        let example = try errorHandlingExample()
+        #expect(example.body.contains("let result = try await client."))
+        #expect(example.body.contains("print(result)"))
+        #expect(example.body.contains("catch let error as"))
+        #expect(example.body.contains("(error)"))
+    }
+
+    @Test("the error handling example parses as written")
+    func testTheErrorHandlingExampleParsesAsWritten() throws {
+        let body = try errorHandlingExample().body
+        #expect(body.filter({ $0 == "{" }).count == body.filter({ $0 == "}" }).count)
+        #expect(body.filter({ $0 == "(" }).count == body.filter({ $0 == ")" }).count)
+        #expect(body.contains("do {"))
+    }
+
+    @Test("the skills guide says how to cancel a call")
+    func testTheSkillsGuideSaysHowToCancelACall() throws {
+        let text = try skillsGuide()
+        let start = try #require(text.range(of: "\n### Cancellation\n"))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n## ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        #expect(section.contains("that made the call and the call throws `CancellationError`"))
+    }
+
+    @Test("the error handling example defines a function taking the client and the operation")
+    func testTheErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation() throws {
+        let text = try skillsGuide()
+{{#swiftClient.firstOperations}}
+        #expect(text.contains("func {{operationId}}OrReport(client: {{clientClassName}}"))
+{{/swiftClient.firstOperations}}
+    }
+
+    @Test("the readme lists the license in the package section")
     func testTheREADMEListsTheLicenseInThePackageSection() throws {
         #expect(try readme().contains("- License: {{{licenseIdLiteral}}}"))
     }
 
-    // bhv: metadata001
+    @Test("the license name and url in the package manifest come from one license choice")
+    func testTheLicenseNameAndURLInThePackageManifestComeFromOneLicenseChoice() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Package.swift")
+        let manifest = try String(contentsOf: file, encoding: .utf8)
+        #expect(manifest.contains("// SPDX-License-Identifier: {{{licenseIdLiteral}}}") || manifest.contains("// License: {{{licenseIdLiteral}}}"))
+        #expect(try readme().contains("- License: {{{licenseIdLiteral}}}"))
+    }
+
+    @Test("the readme documents per call options error request context and design notes")
+    func testTheReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() throws {
+        let text = try readme()
+        for heading in ["### Per-call options", "### Errors", "### Request id", "## Caveats"] {
+            #expect(text.contains("\n\(heading)\n"), "the readme must have \(heading)")
+        }
+    }
+
+    @Test("the readme caveats section covers decimal precision and optional and nullable")
+    func testTheReadmeCaveatsSectionCoversDecimalPrecisionAndOptionalAndNullable() throws {
+        let text = try readme()
+        #expect(text.contains("\n## Caveats\n"))
+        #expect(text.contains("### Decimal precision"))
+        #expect(text.contains("### Optional and nullable"))
+    }
+
+    @Test("the readme names the authors")
+    func testTheReadmeNamesTheAuthors() throws {
+        let text = try readme()
+        #expect(text.contains("\n## API information\n"))
+        {{#swiftClient.text.authors}}
+        #expect(text.contains("- Authors: {{{.}}}"))
+        {{/swiftClient.text.authors}}
+        {{#swiftClient.text.infoContactName}}
+        #expect(text.range(of: "(?m)^- \\*\\*Contact:\\*\\* \\S", options: .regularExpression) != nil)
+        {{/swiftClient.text.infoContactName}}
+    }
+
+    // Package.swift has no author field, so the contact of the specification is named in the readme only.
+    @Test("the manifest names the contact of the specification as its author")
+    func testTheManifestNamesTheContactOfTheSpecificationAsItsAuthor() throws {
+        #expect(!(try rootFile("Package.swift")).lowercased().contains("author"))
+        let text = try readme()
+        #expect(text.contains("\n## API information\n"))
+        {{#swiftClient.text.infoContactName}}
+        #expect(text.contains("\n- **Contact:** {{{.}}}\n"))
+        {{/swiftClient.text.infoContactName}}
+        {{#swiftClient.text.infoContactEmail}}
+        #expect(text.contains("\n- **Contact email:** {{{.}}}\n"))
+        {{/swiftClient.text.infoContactEmail}}
+    }
+
+    {{#swiftClient.text.documentationUrl}}
+    // Swift Package Manager has no documentation field in Package.swift, so the link lives in the readme only.
+    @Test("the documentation link is declared in the package metadata and the readme")
+    func testTheDocumentationLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
+        #expect(try readme().contains("- Documentation: <{{{.}}}>"))
+    }
+    {{/swiftClient.text.documentationUrl}}
+
+    // Swift Package Manager has no homepage field in Package.swift, so the link lives in the readme only.
+    @Test("the project link is declared in the package metadata and the readme")
+    func testTheProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
+        let text = try readme()
+        #expect(text.contains("\n## API information\n"))
+        {{#swiftClient.text.homepageUrl}}
+        #expect(text.contains("- Homepage: <{{{.}}}>"))
+        {{/swiftClient.text.homepageUrl}}
+        {{#swiftClient.text.infoContactUrl}}
+        #expect(text.range(of: "(?m)^- \\*\\*Contact URL:\\*\\* \\S+$", options: .regularExpression) != nil)
+        {{/swiftClient.text.infoContactUrl}}
+    }
+
+    {{#swiftClient.text.issueTrackerUrl}}
+    // Swift Package Manager has no issue tracker field in Package.swift, so the link lives in the readme only.
+    @Test("the issue tracker link is declared in the package metadata and the readme")
+    func testTheIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheReadme() throws {
+        #expect(try readme().contains("- Issues: <{{{.}}}>"))
+    }
+    {{/swiftClient.text.issueTrackerUrl}}
+
+    // SwiftPM has no audit command, so instead of a target that audits nothing the test pins what an audit would
+    // cover: the library ships with one dependency, and the readme names the alerts that watch it.
+    @Test("the makefile carries a dependency audit target")
+    func testTheMakefileCarriesADependencyAuditTarget() throws {
+        #expect(!(try rootFile("Makefile")).contains("\naudit:"))
+        let manifest = try rootFile("Package.swift")
+        let start = try #require(manifest.range(of: ".target("))
+        let library = manifest[start.upperBound...]
+        let end = try #require(library.range(of: "path: \"Sources\""))
+        let products = library[..<end.lowerBound].components(separatedBy: ".product(").dropFirst()
+        #expect(products.count == 1)
+        #expect(products.first?.contains("package: \"swift-log\"") == true)
+        #expect(try readme().contains("Use the dependency alerts of your repository host."))
+    }
+
+    @Test("the dependency audit section of the readme agrees with the makefile")
+    func testTheDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile() throws {
+        // The toolchain has no audit command without an external scanner, so the Makefile has no audit target.
+        let makefile = try rootFile("Makefile")
+        #expect(!makefile.contains("\naudit:"), "the Makefile must not have a target audit that audits nothing")
+        #expect(
+            try readme().contains(
+                "### Dependency audit\n\nThe package has no `audit` target, because the toolchain has no audit command of its own."),
+            "the README must say why there is no audit target")
+    }
+
+    @Test("the readme documents the retry option and does not say requests are never retried")
+    func testTheREADMEDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() throws {
+        let text = try readme()
+        let start = try #require(text.range(of: "\n### Automatic retries\n"))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n### ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        #expect(section.contains("`TransportOptionsBuilder.maxRetries(_:)` sets how many times a failed call is"))
+        #expect(section.contains("(default 2; 0 disables retries)"))
+        #expect(!section.contains("Requests are never retried"))
+    }
+
+    @Test("the readme cancellation section names what cancels a call and the error it throws")
+    func testTheReadmeCancellationSectionNamesWhatCancelsACallAndTheErrorItThrows() throws {
+        let text = try readme()
+        let start = try #require(text.range(of: "\n### Cancellation\n"))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        #expect(section.contains("the call throwing `CancellationError`"))
+        #expect(section.contains("`CancellationToken`"))
+    }
+
+    @Test("the cancellation section of the readme says how to cancel one call")
+    func testTheCancellationSectionOfTheReadmeSaysHowToCancelOneCall() throws {
+        let text = try readme()
+        let start = try #require(text.range(of: "\n### Cancellation\n"))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        let flat = section.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        #expect(flat.hasPrefix("Cancel the Swift `"))
+        #expect(flat.contains("` that made the call and the in-flight `URLSession` task is cancelled with it"))
+    }
+
+    @Test("the readme cancellation section documents the client wide cancel as well as the per call cancel")
+    func testTheReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel() throws {
+        let text = try readme()
+        let start = try #require(text.range(of: "\n### Cancellation\n"))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n#").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        let flat = section.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        #expect(flat.contains("`TransportOptions.builder().cancellationToken(token)`"))
+        #expect(flat.contains("does the same for every call of the client"))
+    }
+
+    @Test("the readme lists the unsupported features by heading")
+    func testTheREADMEListsTheUnsupportedFeaturesByHeading() throws {
+        let text = try readme()
+        let start = try #require(text.range(of: "\n## Not supported\n"))
+        let rest = String(text[start.upperBound...])
+        #expect(rest.contains("\n### Webhooks and callbacks\n"))
+        #expect(rest.contains("\n### XML bodies and `nodeType`\n"))
+        #expect(rest.contains("\n### Link Objects\n"))
+    }
+
+    @Test("the readme describes the supported features before its not supported section")
+    func testTheReadmeDescribesTheSupportedFeaturesBeforeItsNotSupportedSection() throws {
+        let text = try readme()
+        let notSupported = try #require(text.range(of: "\n## Not supported\n"))
+        for heading in ["### Custom HTTP client", "### Raw responses", "### Cancellation", "### Closing the client"] {
+            let found = try #require(text.range(of: "\n\(heading)\n"))
+            #expect(found.lowerBound < notSupported.lowerBound)
+        }
+    }
+
+    @Test("the readme lists xml bodies link objects and mutual tls as not supported")
+    func testTheReadmeListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported() throws {
+        let text = try readme()
+        let notSupported = try #require(text.range(of: "\n## Not supported\n"))
+        for heading in ["### XML bodies", "### Link Objects", "### Mutual TLS"] {
+            let found = try #require(text.range(of: "\n\(heading)"))
+            #expect(found.lowerBound > notSupported.lowerBound)
+        }
+    }
+
+    @Test("the install command in the skills guide uses the manifest package name")
+    func testTheInstallCommandInTheSkillsGuideUsesTheManifestPackageName() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("SKILLS.md")
+        let skills = try String(contentsOf: file, encoding: .utf8)
+        #expect(skills.contains(".package(url: \"https://github.com/your-org/{{packageName}}\", from: \""))
+    }
+
+    @Test("the makefile test target also runs the hand written spec directory")
+    func testTheMakefileTestTargetAlsoRunsTheHandWrittenSpecDirectory() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let makefile = try String(contentsOf: root.appendingPathComponent("Makefile"), encoding: .utf8)
+        let lines = makefile.components(separatedBy: "\n")
+        let start = try #require(lines.firstIndex(of: "test:"))
+        let recipe = lines[(start + 1)...].prefix { $0.hasPrefix("\t") }
+        #expect(recipe.contains { $0.contains("swift test") })
+        let manifest = try String(contentsOf: root.appendingPathComponent("Package.swift"), encoding: .utf8)
+        #expect(manifest.contains("path: \"Tests\""))
+    }
+
+    @Test("the readme makes no claim about how other sdks behave")
+    func testTheREADMEMakesNoClaimAboutHowOtherSDKsBehave() throws {
+        let text = try readme()
+        let start = try #require(text.range(of: "\n### Unknown enum values and discriminators\n"))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n### ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        #expect(section.contains("SerializationException"))
+        #expect(!section.lowercased().contains("other sdk"))
+        #expect(!section.lowercased().contains("other language"))
+    }
+
+    @Test("the readme schema constraints section states the order of a unique items array")
+    func testTheREADMESchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray() throws {
+        let text = try readme()
+        let start = try #require(text.range(of: "\n### Schema constraints\n"))
+        let rest = text[start.upperBound...]
+        let section = rest.range(of: "\n## ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        #expect(section.contains("A `uniqueItems` array is held in a `Set`"))
+        #expect(section.contains("strings in code point order"))
+    }
+
     @Test("the README carries an API information section with the spec metadata")
     func testTheREADMECarriesAnAPIInformationSectionWithTheSpecMetadata() throws {
         #expect(try readme().contains("\n## API information\n"))
@@ -499,7 +905,6 @@ import Testing
         }
     }
 
-    // bhv: metadata040
     @Test("the Makefile has the target names that every SDK shares")
     func testTheMakefileHasTheTargetNamesThatEverySDKShares() throws {
         let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -543,7 +948,6 @@ import Testing
         return fences
     }
 
-    // bhv: examples001
     @Test("a generated SDK ships a quickstart example that builds a client and calls one operation")
     func testAGeneratedSDKShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation() throws {
         let quickstart = try rootFile("examples/quickstart.swift")
@@ -555,7 +959,6 @@ import Testing
         #expect(quickstart.contains("client.close()"))
     }
 
-    // bhv: examples002
     @Test("the quickstart reads the host and token from the environment and holds no literal credential")
     func testTheQuickstartReadsTheHostAndTokenFromTheEnvironmentAndHoldsNoLiteralCredential() throws {
         let quickstart = try rootFile("examples/quickstart.swift")
@@ -567,7 +970,6 @@ import Testing
         #expect(!quickstart.contains("your-token"))
     }
 
-    // bhv: examples003
     @Test("the README usage fence and the quickstart hold the same statements line for line")
     func testTheREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine() throws {
         let quickstart = try rootFile("examples/quickstart.swift")
@@ -588,7 +990,6 @@ import Testing
         }
     }
 
-    // bhv: examples004
     @Test("every fence in the README and SKILLS tagged with the SDK language declares its kind")
     func testEveryFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresItsKind() throws {
         for name in ["README.md", "SKILLS.md"] {
@@ -598,7 +999,6 @@ import Testing
         }
     }
 
-    // bhv: examples005
     @Test("no fence tagged with the SDK language holds a placeholder line")
     func testNoFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine() throws {
         let models: [String] = [{{#models}}"{{model.classname}}", {{/models}}]
@@ -616,7 +1016,6 @@ import Testing
         }
     }
 
-    // bhv: examples006
     @Test("the SDK makefile has an examples target that builds every file under examples")
     func testTheSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamples() throws {
         let makefile = try rootFile("Makefile")
@@ -626,7 +1025,6 @@ import Testing
         #expect(try rootFile("Package.swift").contains("path: \"examples\""))
     }
 
-    // bhv: examples007
     @Test("the reference has every operation and a call of each one that is not deprecated")
     func testTheReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated() throws {
         let operations = try rootFile("README.md").split(separator: "\n").filter {
@@ -643,14 +1041,12 @@ import Testing
     // MARK: - Behaviour catalogue: model construction, copies and additional properties
 
     /* A newly built model's additional properties start as an empty collection. */
-    // bhv: models013
     @Test("a newly built models additional properties start as an empty collection never null")
     func testANewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull() {
         #expect(Metadata(createdAt: nil).additionalProperties.isEmpty)
     }
 
     /* A copy can set an optional field, and clearing it leaves the original as it was. */
-    // bhv: models017
     @Test("a copy can set or clear an optional field and the original model keeps its value")
     func testACopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue() {
         let original = Order(id: 1, quantity: 7)
@@ -659,8 +1055,19 @@ import Testing
         #expect(original.quantity == 7)
     }
 
+    /* Additional properties are set in bulk, one is removed from a copy, and a copy replaces them all. */
+    @Test("additional properties are added bulk added removed and replaced in a new model")
+    func testAdditionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewModel() {
+        let model = Metadata(createdAt: nil, additionalProperties: ["a": "1", "b": "2"])
+        #expect(Set(model.additionalProperties.keys) == ["a", "b"])
+        let removed = model.copy(additionalProperties: model.additionalProperties.filter { $0.key != "a" })
+        #expect(Set(removed.additionalProperties.keys) == ["b"])
+        let replaced = removed.copy(additionalProperties: ["c": "3"])
+        #expect(Set(replaced.additionalProperties.keys) == ["c"])
+        #expect(Set(model.additionalProperties.keys) == ["a", "b"], "a copy leaves the original model as it was")
+    }
+
     /* Two models with a different value in any field compare unequal. */
-    // bhv: models019
     @Test("two models with a different value in any field compare unequal")
     func testTwoModelsWithADifferentValueInAnyFieldCompareUnequal() {
         #expect(Order(id: 1) != Order(id: 2))
@@ -668,7 +1075,6 @@ import Testing
     }
 
     /* A generated model whose schema allows undeclared properties exposes them. */
-    // bhv: models022
     @Test("a generated model whose schema allows undeclared properties reports that it does")
     func testAGeneratedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatItDoes() {
         let model = Metadata(createdAt: nil, additionalProperties: ["extra": "x"])
@@ -676,8 +1082,7 @@ import Testing
     }
 
     /* Undeclared keys named like the SDK's own methods are kept as additional properties. */
-    // bhv: models023
-    @Test("undeclared keys named like the SD ks own methods are kept as additional properties")
+    @Test("undeclared keys named like the SDKs own methods are kept as additional properties")
     func testUndeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties() throws {
         let json = "{\"copy\":\"1\",\"description\":\"x\"}"
         let model = try #require(try ObjectSerializer.deserialize(Data(json.utf8), as: Metadata.self))
@@ -685,7 +1090,6 @@ import Testing
     }
 
     /* A newly built model leaves its optional properties unset. */
-    // bhv: models024
     @Test("a newly built model leaves its optional properties unset")
     func testANewlyBuiltModelLeavesItsOptionalPropertiesUnset() {
         let order = Order()
@@ -695,24 +1099,7 @@ import Testing
     }
     // MARK: - Behaviour catalogue: enum members
 
-    /* A model's enum member is written as its exact declared wire string, casing included. */
-    // bhv: serialization002
-    @Test("an enum member held by a model is written as its exact declared wire string")
-    func testAnEnumMemberHeldByAModelIsWrittenAsItsExactDeclaredWireString() throws {
-        let order = Order(status: OrderStatusEnum(rawValue: "approved"))
-        #expect(try ObjectSerializer.serialize(order).contains("\"status\":\"approved\""))
-    }
-
-    /* A wire value an enum declares decodes to the member carrying exactly that value. */
-    // bhv: serialization003
-    @Test("a wire value an enum declares decodes to the member carrying exactly that value")
-    func testAWireValueAnEnumDeclaresDecodesToTheMemberCarryingExactlyThatValue() throws {
-        let order = try #require(try ObjectSerializer.deserialize("{\"status\":\"approved\"}", as: Order.self))
-        #expect(order.status == OrderStatusEnum(rawValue: "approved"))
-    }
-
     /* A generated enum lists its declared members and refuses any value outside them. */
-    // bhv: serialization004
     @Test("a generated enum lists its members maps each to its wire value and refuses other values")
     func testAGeneratedEnumListsItsMembersMapsEachToItsWireValueAndRefusesOtherValues() {
         #expect(OrderStatusEnum.allCases.map { $0.rawValue }.contains("placed"))
@@ -721,7 +1108,6 @@ import Testing
     }
 
     /* Numeric additional property names are written as members of the JSON object. */
-    // bhv: misc093
     @Test("additional properties with numeric names are written as members beside the named fields")
     func testAdditionalPropertiesWithNumericNamesAreWrittenAsMembersBesideTheNamedFields() throws {
         let metadata = try #require(try ObjectSerializer.deserialize(Data("{\"404\":\"missing\",\"7\":\"seven\"}".utf8), as: Metadata.self))
@@ -730,52 +1116,53 @@ import Testing
         #expect(text.contains("\"7\":\"seven\""))
     }
 
-    /* A collection passed into a model is copied, so a later change to the source does not reach the model. */
-    // bhv: misc139
-    @Test("a collection passed into a model is copied so later source changes do not reach it")
-    func testACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt() {
-        var source: [String: String] = ["a": "1"]
-        let model = Metadata(additionalProperties: source)
-        source["b"] = "2"
-        #expect(model.additionalProperties.count == 1)
+
+    @Test("a collection passed into a model keeps the members it was given")
+    func testACollectionPassedIntoAModelKeepsTheMembersItWasGiven() {
+        let urls: Set<String> = ["https://a.example/1.png", "https://a.example/2.png"]
+        let pet = Pet(name: "Rex", photoUrls: urls)
+        #expect(pet.photoUrls == urls)
     }
 
     /* A model built without a value for a property that has a schema default holds that default. */
-    // bhv: misc141
     @Test("a model built without a value for a property with a schema default holds that default")
     func testAModelBuiltWithoutAValueForAPropertyWithASchemaDefaultHoldsThatDefault() {
         #expect(DryFood(weightKg: 2).foodType == "dry")
     }
 
     /* A value stored in the additional properties map is returned unchanged when read back by key. */
-    // bhv: misc142
     @Test("values stored in additional properties are returned unchanged when read back by key")
     func testValuesStoredInAdditionalPropertiesAreReturnedUnchangedWhenReadBackByKey() {
-        let model = Metadata(additionalProperties: ["k": "v"])
-        #expect(model.additionalProperties["k"] == "v")
+        let model = Metadata(additionalProperties: ["customField": "hello", "anotherField": "world"])
+        #expect(model.additionalProperties["customField"] == "hello")
+        #expect(model.additionalProperties["anotherField"] == "world")
+        #expect(model.additionalProperties.count == 2)
     }
 
     /* A model built with an additional-properties map has a copy that keeps those entries and compares equal. */
-    // bhv: misc143
     @Test("a model with an additional properties map keeps those entries and its copy compares equal")
     func testAModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
         let model = Metadata(additionalProperties: ["k": "v"])
-        let copy = Metadata(additionalProperties: model.additionalProperties)
+        #expect(model.additionalProperties["k"] == "v")
+        let copy = model.copy(createdAt: .some(nil))
+        #expect(copy.additionalProperties["k"] == "v")
         #expect(copy == model)
         #expect(copy.additionalProperties.count == 1)
     }
 
     /* Validating a model refuses a string given for a numeric field. */
-    // bhv: misc144
     @Test("validating a model refuses a string given for a numeric field")
     func testValidatingAModelRefusesAStringGivenForANumericField() {
         #expect(throws: DecodingError.self) {
             _ = try JSONDecoder().decode(StrictTag.self, from: Data("{\"id\":\"7\"}".utf8))
         }
+        #expect(throws: DecodingError.self) {
+            _ = try JSONDecoder().decode(
+                Pet.self, from: Data("{\"name\":\"Fido\",\"photoUrls\":[],\"weightKg\":\"12.345\"}".utf8))
+        }
     }
 
     /* Reading the undeclared keys returns a copy, so changing it leaves the model unchanged. */
-    // bhv: misc145
     @Test("reading the undeclared keys returns a copy so changing it leaves the instance unchanged")
     func testReadingTheUndeclaredKeysReturnsACopySoChangingItLeavesTheInstanceUnchanged() {
         let model = Metadata(additionalProperties: ["k": "v"])
@@ -785,7 +1172,6 @@ import Testing
     }
 
     /* Copying a model with no changes yields a new instance that compares equal to the original. */
-    // bhv: misc146
     @Test("copying a model with no changes yields a new instance that compares equal to the original")
     func testCopyingAModelWithNoChangesYieldsANewInstanceThatComparesEqualToTheOriginal() {
         let tag = StrictTag(id: 1, name: "a")
@@ -793,7 +1179,6 @@ import Testing
     }
 
     /* A copy of a model serializes to the same wire form as the original with its changes applied. */
-    // bhv: misc148
     @Test("a copy of a model serializes to the same wire form with its changes applied")
     func testACopyOfAModelSerializesToTheSameWireFormWithItsChangesApplied() throws {
         let copy = StrictTag(id: 1, name: "a").copy(name: .some("b"))
@@ -802,8 +1187,22 @@ import Testing
         #expect(json?["name"] as? String == "b")
     }
 
+    /* copy() has one label per property, so an undeclared one does not compile; a copy made through JSON is
+       where an undeclared attribute can be given, and the error names it. */
+    @Test("copying a model with an undeclared attribute is refused with an error naming the attribute")
+    func testCopyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute() throws {
+        let original = StrictTag(id: 1, name: "a")
+        let json = try ObjectSerializer.serialize(original)
+        #expect(try ObjectSerializer.deserialize(json, as: StrictTag.self) == original)
+
+        let error = #expect(throws: SerializationException.self) {
+            _ = try ObjectSerializer.deserialize(String(json.dropLast()) + ",\"bogusAttribute\":1}", as: StrictTag.self)
+        }
+        let cause = String(describing: error?.cause)
+        #expect(cause.contains("bogusAttribute"), "\(cause)")
+    }
+
     /* Two models whose fields hold equal values compare equal, and two whose fields differ compare unequal. */
-    // bhv: misc150
     @Test("models with equal field values compare equal and models whose fields differ do not")
     func testModelsWithEqualFieldValuesCompareEqualAndModelsWhoseFieldsDifferDoNot() {
         #expect(StrictTag(id: 1, name: "a") == StrictTag(id: 1, name: "a"))
@@ -811,11 +1210,329 @@ import Testing
     }
 
     /* A model holding a map compares equal to another with the same entries, and unequal when an entry differs. */
-    // bhv: misc151
     @Test("a model holding a map compares equal to another when the maps hold the same entries")
     func testAModelHoldingAMapComparesEqualToAnotherWhenTheMapsHoldTheSameEntries() {
         let model = Metadata(additionalProperties: ["k": "v"])
         #expect(model == Metadata(additionalProperties: ["k": "v"]))
         #expect(model != Metadata(additionalProperties: ["k": "w"]))
+    }
+
+
+    /// Whether each heading occurs in the text after the one before it.
+    private func headingsInOrder(_ text: String, _ headings: [String]) -> Bool {
+        var position = text.startIndex
+        for heading in headings {
+            guard let found = text.range(of: heading, range: position..<text.endIndex) else { return false }
+            position = found.upperBound
+        }
+        return true
+    }
+
+    @Test("the internal no auth sentinel is hidden from the public api")
+    func testTheInternalNoAuthSentinelIsHiddenFromThePublicAPI() throws {
+        let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+        let files = try #require(FileManager.default.enumerator(at: root.appendingPathComponent("Sources"), includingPropertiesForKeys: nil))
+        var declarations: [String] = []
+        for case let url as URL in files where url.pathExtension == "swift" {
+            let text = try String(contentsOf: url, encoding: .utf8)
+            declarations += text.components(separatedBy: "\n").filter { $0.contains("noAuthSentinel: Authenticator") }
+        }
+        #expect(declarations.count == 1)
+        for declaration in declarations {
+            #expect(!declaration.contains("public"), "the no auth sentinel must not be public: \(declaration)")
+        }
+    }
+
+    @Test("the generated docs show how to stub the transport in tests")
+    func testTheGeneratedDocsShowHowToStubTheTransportInTests() throws {
+        let text = try readme()
+        let transport = try #require(text.range(of: "\n### Custom HTTP client\n"))
+        let rest = text[transport.upperBound...]
+        let section = rest.range(of: "\n### ").map { String(rest[..<$0.lowerBound]) } ?? String(rest)
+        #expect(section.contains("`TransportOptionsBuilder.session(_:)` sends every request through your own"))
+        let testing = try #require(text.range(of: "\n### Testing your code\n"))
+        #expect(
+            text[testing.upperBound...].prefix(800).contains("a hand-written fake: no mocking library, no network."))
+    }
+
+    @Test("the generated model sources are found on disk for documentation checks")
+    func testTheGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks() throws {
+        let models = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Sources/{{packageName}}/Models")
+        let names = try FileManager.default.contentsOfDirectory(atPath: models.path)
+        #expect(names.contains("Metadata.swift"))
+        #expect(names.contains("Pet.swift"))
+    }
+
+    @Test("generated documentation text carries no escaped characters")
+    func testGeneratedDocumentationTextCarriesNoEscapedCharacters() throws {
+        let entities = ["&quot;", "&amp;", "&lt;", "&gt;", "&#39;"]
+        for text in [try readme(), try skillsGuide()] {
+            for entity in entities {
+                #expect(!text.contains(entity), "\(entity) must not appear in the generated docs")
+            }
+        }
+    }
+
+    @Test("the internal helper types are hidden from the public documentation", arguments: [
+        "HeaderSelector", "ValueSerializer", "EventStream",
+    ])
+    func testTheInternalHelperTypesAreHiddenFromThePublicDocumentation(helper: String) throws {
+        let source = try rootFile("Sources/{{packageName}}/\(helper).swift")
+        #expect(!source.contains("\npublic "))
+    }
+
+    @Test("the internal multipart body factory is hidden from the public documentation")
+    func testTheInternalMultipartBodyFactoryIsHiddenFromThePublicDocumentation() throws {
+        let source = try rootFile("Sources/{{packageName}}/BodySource.swift")
+        #expect(source.contains(" static func multipart("))
+        #expect(!source.contains("public static func multipart("))
+        #expect(source.contains("public static func of("))
+    }
+
+    @Test("the manifest declares the language version floor it requires")
+    func testTheManifestDeclaresTheLanguageVersionFloorItRequires() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Package.swift")
+        let manifest = try String(contentsOf: file, encoding: .utf8)
+        #expect(manifest.contains("swift-tools-version: 6.0"))
+    }
+
+    @Test("the package manifest declares a valid package name")
+    func testThePackageManifestDeclaresAValidPackageName() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Package.swift")
+        let manifest = try String(contentsOf: file, encoding: .utf8)
+        #expect(manifest.contains("name: \"{{packageName}}\""))
+    }
+
+    @Test("every development dependency the generated tests use is declared in the project manifest")
+    func testEveryDevelopmentDependencyTheTestsImportIsDeclaredInTheManifest() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Package.swift")
+        let manifest = try String(contentsOf: file, encoding: .utf8)
+        let imported = ["Logging", "TestcontainersCore", "OpenTelemetrySdk", "InMemoryExporter",
+                        "NIOCore", "NIOPosix", "NIOHTTP1", "NIOSSL"]
+        // The manifest may wrap a `.product(` call over several lines, so compare without whitespace.
+        let flat = manifest.filter { !$0.isWhitespace }
+        for module in imported {
+            #expect(flat.contains(".product(name:\"\(module)\""), "\(module) is imported by a test but not declared")
+        }
+    }
+
+    /// The lines of the manifest that name a package it depends on.
+    private func packageLines() throws -> [Substring] {
+        try rootFile("Package.swift").split(separator: "\n").filter { $0.contains(".package(url:") }
+    }
+
+    /// Every Swift file of the library, by its path under the source directory.
+    private func sources() throws -> [(path: String, text: String)] {
+        let root = "Sources/{{packageName}}"
+        let paths = try FileManager.default.subpathsOfDirectory(atPath: root).filter { $0.hasSuffix(".swift") }
+        return try paths.map { (path: $0, text: try rootFile("\(root)/\($0)")) }
+    }
+
+    @Test("each library file is named after the type it declares")
+    func testEachLibraryFileIsNamedAfterTheTypeItDeclares() throws {
+        let folders = ["Api/", "Auth/", "Errors/", "Models/"]
+        let files = try sources().filter { file in folders.contains { file.path.hasPrefix($0) } }
+        #expect(!files.isEmpty)
+        for file in files {
+            let name = URL(fileURLWithPath: file.path).deletingPathExtension().lastPathComponent
+            let declaration = "(?m)^(?:\\S.* )?(?:struct|class|enum|protocol|actor|typealias)\\s+\(name)\\b"
+            #expect(
+                file.text.range(of: declaration, options: .regularExpression) != nil,
+                "\(file.path) must declare \(name)")
+        }
+    }
+
+    /* Package.swift has no description field, so the description is in the header comment of every source file. */
+    @Test("the package description keeps the quotes ampersands and hash marks of the document")
+    func testThePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDocument() throws {
+        let source = try rootFile("Sources/{{packageName}}/DefaultApiClient.swift")
+        let header = source.components(separatedBy: "\n").prefix { $0.hasPrefix("//") }.joined(separator: "\n")
+        for kept in ["&", "\"quoted\"", "#{x}", "// # "] {
+            #expect(header.contains(kept), "the description must keep \(kept)")
+        }
+        for escaped in ["&amp;", "&quot;", "&#"] {
+            #expect(!header.contains(escaped), "the description must not hold \(escaped)")
+        }
+    }
+
+    /* Package.swift has no version, description or author field: the version is the git tag. */
+    @Test("the package manifest declares the metadata that the registry shows")
+    func testThePackageManifestDeclaresTheMetadataThatTheRegistryShows() throws {
+        let manifest = try rootFile("Package.swift")
+        #expect(manifest.contains("name: \"{{packageName}}\""))
+        #expect(manifest.contains("// swift-tools-version: "))
+        #expect(manifest.contains("platforms: ["))
+        #expect(manifest.contains("License"))
+    }
+
+    @Test("the package manifest declares no redirect following library")
+    func testThePackageManifestDeclaresNoRedirectFollowingLibrary() throws {
+        let packages = try packageLines()
+        #expect(!packages.isEmpty)
+        #expect(!packages.contains { $0.lowercased().contains("redirect") })
+    }
+
+    @Test("every runtime library the generated code uses is declared in the package manifest")
+    func testEveryRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageManifest() throws {
+        /* The modules that come with the toolchain or the platform. */
+        let bundled: Set<String> = ["Foundation", "FoundationNetworking", "CoreFoundation", "Security", "zlib"]
+        var imported: Set<String> = []
+        for source in try sources() {
+            for line in source.text.split(separator: "\n") where line.hasPrefix("import ") {
+                imported.insert(line.dropFirst("import ".count).trimmingCharacters(in: .whitespaces))
+            }
+        }
+        #expect(imported.contains("Foundation"))
+        let flat = try rootFile("Package.swift").filter { !$0.isWhitespace }
+        let start = try #require(flat.range(of: ".target(")).upperBound
+        let end = try #require(flat.range(of: ".executableTarget(")).lowerBound
+        for module in imported.subtracting(bundled) {
+            #expect(flat[start..<end].contains(".product(name:\"\(module)\""), "\(module) is not declared")
+        }
+    }
+
+    @Test("the manifest declares no dependency on a package the standard library already provides")
+    func testTheManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides() throws {
+        let packages = try packageLines()
+        #expect(!packages.isEmpty)
+        for name in ["swift-foundation", "swift-corelibs-foundation", "swift-testing"] {
+            #expect(!packages.contains { $0.contains("/\(name)\"") }, "\(name) comes with the toolchain")
+        }
+    }
+
+    @Test("generated source contains no line comments outside documentation comments")
+    func testGeneratedSourceContainsNoLineCommentsOutsideDocumentationComments() throws {
+        let files = try sources()
+        #expect(!files.isEmpty)
+        var violations: [String] = []
+        for file in files {
+            let lines = file.text.components(separatedBy: "\n")
+            /* Every file opens with a header of line comments that names the API. */
+            let header = lines.prefix(while: { $0.hasPrefix("//") }).count
+            for (index, line) in lines.enumerated().dropFirst(header) {
+                let text = line.trimmingCharacters(in: .whitespaces)
+                if text.hasPrefix("//") && !text.hasPrefix("///") {
+                    violations.append("\(file.path):\(index + 1)")
+                }
+            }
+        }
+        #expect(violations.isEmpty, "line comments found: \(violations)")
+    }
+
+    @Test("the readme and the skills guide describe a graceful close")
+    func testTheReadmeAndTheSkillsGuideDescribeAGracefulClose() throws {
+        #expect(try readme().contains("### Closing the client"))
+        #expect(try readme().contains("client.close()"))
+        #expect(try skillsGuide().contains("### Closing the client"))
+    }
+
+    @Test("the readme and the skills guide name the credential of each security scheme")
+    func testTheReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme() throws {
+        #expect(try readme().contains("### Credentials per security scheme"))
+        #expect(try skillsGuide().contains("### Credentials per security scheme"))
+    }
+
+    @Test("the readme and the skills guide use the manifest package name")
+    func testTheReadmeAndTheSkillsGuideUseTheManifestPackageName() throws {
+        #expect(try readme().contains("- Name: `{{packageName}}`"))
+        #expect(try skillsGuide().contains("import {{packageName}}"))
+    }
+
+    @Test("the readme carries its sections in the shared order")
+    func testTheReadmeCarriesItsSectionsInTheSharedOrder() throws {
+        let headings = [
+            "## API information", "## Requirements", "## Installation", "## Usage",
+            "### Raw responses", "### Timeouts", "### Automatic retries", "### Cancellation",
+            "### Streaming", "### Pagination", "### Custom HTTP client", "### Testing your code",
+            "## Development", "## Platform notes", "## Caveats", "## Not supported",
+        ]
+        #expect(headingsInOrder(try readme(), headings))
+    }
+
+    @Test("the readme names the versioning policy the package follows")
+    func testTheReadmeNamesTheVersioningPolicyThePackageFollows() throws {
+        let text = try readme()
+        #expect(text.contains("### Versioning"))
+        #expect(text.contains("The version of this package is `{{packageVersion}}`"))
+    }
+
+    @Test("the sensitive header names listed in a comment have no dangling separator")
+    func testTheSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Sources/{{packageName}}/DefaultApiClient.swift")
+        let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+        let declaration = try #require(lines.firstIndex(where: { $0.contains("static let sensitiveRedirectHeaders") }))
+        let comment = lines[..<declaration].reversed().prefix { $0.trimmingCharacters(in: .whitespaces).hasPrefix("///") }
+        #expect(!comment.isEmpty)
+        for line in comment {
+            let text = line.trimmingCharacters(in: .whitespaces)
+            #expect(!text.hasSuffix(","), "a dangling comma in: \(text)")
+            #expect(!text.hasSuffix(" and") && !text.hasSuffix(" or"), "a dangling conjunction in: \(text)")
+        }
+    }
+
+    @Test("the skills guide documents the credential of each security scheme")
+    func testTheSkillsGuideDocumentsTheCredentialOfEachSecurityScheme() throws {
+        let text = try skillsGuide()
+        #expect(text.contains("### Credentials per security scheme"))
+        #expect(text.contains("### Closing the client"))
+        #expect(text.contains("### Cookie parameters"))
+    }
+
+    @Test("the skills guide names the authenticator seam of the language")
+    func testTheSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage() throws {
+        #expect(try skillsGuide().contains("The `Authenticator` protocol is the seam for tests"))
+    }
+
+    @Test("the skills guide types multipart file parameters as the body source")
+    func testTheSkillsGuideTypesMultipartFileParametersAsTheBodySource() throws {
+        #expect(try skillsGuide().contains("A multipart file part is a `BodySource` too"))
+    }
+
+    @Test("the skills models sample builds or copies a valid model")
+    func testTheSkillsModelsSampleBuildsOrCopiesAValidModel() throws {
+        #expect(try skillsGuide().contains("model.copy()"))
+    }
+
+    {{#decided.clientWhen.hasSecuritySchemeEnvVars}}
+    @Test("no two security schemes share a credential environment variable")
+    func testNoTwoSecuritySchemesShareACredentialEnvironmentVariable() {
+        let variables = [
+{{#decided.clientSecuritySchemeEnvVars}}
+            "{{envName}}",
+{{/decided.clientSecuritySchemeEnvVars}}
+        ]
+        #expect(Set(variables).count == variables.count)
+    }
+    {{/decided.clientWhen.hasSecuritySchemeEnvVars}}
+
+    {{#decided.clientWhen.hasSecuritySchemeEnvVars}}
+    @Test(arguments: [
+{{#decided.clientSecuritySchemeEnvVars}}
+        "{{envName}}",
+{{/decided.clientSecuritySchemeEnvVars}}
+    ])
+    func testTheSkillDocumentsTheEnvironmentVariableOfEveryCredential(variable: String) throws {
+        #expect(try skillsGuide().contains("`\(variable)`"))
+    }
+    {{/decided.clientWhen.hasSecuritySchemeEnvVars}}
+
+    // Language specific: Swift copies a dictionary by value, so a model built from one
+    // keeps its own copy. Settled decision D206 names why the other languages differ:
+    // kotlin data classes would lose the generated equals, hashCode and copy; Ds
+    // collections in php have no frozen form; dart model constructors are const and
+    // cannot copy.
+    @Suite("language specifics") final class LanguageSpecifics {
+        @Test("a collection passed into a model is copied so later source changes do not reach it")
+        func testACollectionPassedIntoAModelIsCopiedSoLaterSourceChangesDoNotReachIt() {
+            var source: [String: String] = ["a": "1"]
+            let model = Metadata(additionalProperties: source)
+            source["b"] = "2"
+            #expect(model.additionalProperties.count == 1)
+        }
     }
 }

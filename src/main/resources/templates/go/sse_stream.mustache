@@ -185,7 +185,17 @@ func (s *SseStream[T]) advance() (*ServerSentEvent[T], error) {
 		return nil, nil
 	}
 	for !s.done {
+		if s.isClosed() {
+			s.done = true
+			return nil, nil
+		}
 		raw, err := s.parser.next()
+		/* Close may run while the read waits on the body, and the parser may hold
+		 * events it had already read: a closed stream delivers none of them. */
+		if s.isClosed() {
+			s.done = true
+			return nil, nil
+		}
 		var lost error
 		if err != nil {
 			if tooLong, isLong := isTooLong(err); isLong {
@@ -280,6 +290,11 @@ func (s *SseStream[T]) reconnect(failure error) (bool, error) {
 		next, err := s.connect()
 		if err == nil {
 			s.mu.Lock()
+			if s.closed {
+				s.mu.Unlock()
+				_ = next.Body.Close()
+				return false, nil
+			}
 			s.current = next
 			s.mu.Unlock()
 			s.parser = newSseParser(next.Body, s.maxEventBytes, s.lastEventID)
@@ -334,7 +349,8 @@ func reconnectWait(attempt int, base time.Duration, serverRetry *int64, retryAft
 }
 
 // pause waits d on the clock, ending early with the cancellation error when the
-// call context is cancelled and quietly when the stream is closed.
+// call context is cancelled, with the timeout error when its deadline passes and
+// quietly when the stream is closed.
 func (s *SseStream[T]) pause(d time.Duration) error {
 	if d <= 0 {
 		return nil
@@ -349,7 +365,12 @@ func (s *SseStream[T]) pause(d time.Duration) error {
 		}
 	}()
 	if err := s.clock.Sleep(ctx, d); err != nil && s.ctx.Err() != nil {
-		return fmt.Errorf("the call was cancelled: %w", s.ctx.Err())
+		if errors.Is(s.ctx.Err(), context.Canceled) {
+			return fmt.Errorf("the call was cancelled: %w", context.Canceled)
+		}
+		expired := errors_pkg.NewNetworkTimeoutException("The call timed out while waiting to reconnect the event stream", s.ctx.Err())
+		attachRequestContext(expired, s.method, s.path)
+		return expired
 	}
 	return nil
 }

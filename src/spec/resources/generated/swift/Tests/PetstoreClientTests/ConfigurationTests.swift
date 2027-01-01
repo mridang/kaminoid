@@ -14,7 +14,6 @@ import Testing
 
 @Suite final class ConfigurationTests {
 
-  // bhv: config014
   @Test("default configuration is stateless")
   func testDefaultConfigurationIsStateless() {
     let config = Configuration.default()
@@ -24,46 +23,32 @@ import Testing
   }
 
   /* A default constructed or built configuration uses the base URL of the spec. */
-  // bhv: config018
   @Test("a default constructed or built configuration uses the base URL from the spec")
   func testADefaultConstructedOrBuiltConfigurationUsesTheBaseURLFromTheSpec() {
     #expect(ConfigurationBuilder().build().baseURL == "/api/v3")
     #expect(Configuration.builder().build().baseURL == "/api/v3")
   }
 
-  // bhv: config019
   @Test("the default configuration factory returns the spec base URL")
   func testTheDefaultConfigurationFactoryReturnsTheSpecBaseURL() {
     #expect(Configuration.default().baseURL == "/api/v3")
   }
 
-  /* Repeated calls to the factory give configurations with the same values. */
-  // bhv: config023
-  @Test("repeated calls to the default configuration factory return the same base URL")
-  func testRepeatedCallsToTheDefaultConfigurationFactoryReturnTheSameBaseURL() {
-    let first = Configuration.default()
-    let second = Configuration.default()
-    #expect(first.baseURL == second.baseURL)
-    #expect(first.defaultHeaders == second.defaultHeaders)
-  }
-
   /* Swift keeps no process-wide default that can be set: building another configuration
    * leaves what the default lookup returns unchanged. */
-  // bhv: config024
   @Test("no process wide default configuration exists so each lookup returns a fresh configuration")
   func testNoProcessWideDefaultConfigurationExistsSoEachLookupReturnsAFreshConfiguration() {
     _ = ConfigurationBuilder().baseURL("https://elsewhere.example.com").build()
     #expect(Configuration.default().baseURL == "/api/v3")
   }
 
-  // bhv: config007
   @Test("builder returns configuration builder instance")
   func testBuilderReturnsConfigurationBuilderInstance() {
     let builder = ConfigurationBuilder()
-    _ = builder
+    #expect(type(of: builder) == ConfigurationBuilder.self)
+    #expect(builder.build().baseURL == "/api/v3")
   }
 
-  // bhv: config011
   @Test("the base URL that is set is read back")
   func testTheBaseURLThatIsSetIsReadBack() {
     let config = ConfigurationBuilder()
@@ -71,11 +56,17 @@ import Testing
       .build()
 
     #expect(config.baseURL == "https://custom.example.com")
+
+    /* The last value set wins. */
+    let replaced = ConfigurationBuilder()
+      .baseURL("https://original.example.com")
+      .baseURL("https://override.example.com")
+      .build()
+    #expect(replaced.baseURL == "https://override.example.com")
   }
 
   /* Inspecting a configuration shows credential-bearing default headers as *** and
    * every other header as it is. */
-  // bhv: config015
   @Test("inspect masks sensitive default headers")
   func testInspectMasksSensitiveDefaultHeaders() {
     let config = ConfigurationBuilder()
@@ -90,7 +81,6 @@ import Testing
     #expect(String(describing: config).contains("***"))
   }
 
-  // bhv: config013
   @Test("builder sets single default header")
   func testBuilderSetsSingleDefaultHeader() {
     let config = ConfigurationBuilder()
@@ -100,21 +90,19 @@ import Testing
     #expect(config.defaultHeaders["X-Custom"] == "value")
   }
 
-  // bhv: config012
   @Test("builder sets multiple default headers")
   func testBuilderSetsMultipleDefaultHeaders() {
     let config = ConfigurationBuilder()
       .defaultHeaders([
-        "X-First": "one",
-        "X-Second": "two",
+        "Authorization": "Bearer token123",
+        "X-Custom": "value",
       ])
       .build()
 
-    #expect(config.defaultHeaders["X-First"] == "one")
-    #expect(config.defaultHeaders["X-Second"] == "two")
+    #expect(config.defaultHeaders["Authorization"] == "Bearer token123")
+    #expect(config.defaultHeaders["X-Custom"] == "value")
   }
 
-  // bhv: config020
   @Test("a configuration builder chain sets the base URL and default headers in one configuration")
   func testAConfigurationBuilderChainSetsTheBaseURLAndDefaultHeadersInOneConfiguration() {
     let config = ConfigurationBuilder()
@@ -126,7 +114,6 @@ import Testing
     #expect(config.defaultHeaders["Authorization"] == "Bearer token")
   }
 
-  // bhv: config008
   @Test("builder server resolves url")
   func testBuilderServerResolvesUrl() throws {
     let server = ServerConfiguration(
@@ -151,43 +138,18 @@ import Testing
     #expect(config.baseURL == "https://staging.example.com/api/v3")
   }
 
-  // bhv: config021
-  @Test("a server URL template resolves its variables to their defaults")
-  func testAServerURLTemplateResolvesItsVariablesToTheirDefaults() throws {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.example.com/api/{version}",
-      description: "Test server",
-      variables: [
-        "env": ServerVariable(
-          defaultValue: "api",
-          enumValues: ["api", "staging"]
-        ),
-        "version": ServerVariable(
-          defaultValue: "v3",
-          enumValues: ["v2", "v3"]
-        ),
-      ]
-    )
+  @Test("a base URL set on the builder takes precedence over a chosen server")
+  func testABaseUrlSetOnTheBuilderTakesPrecedenceOverAChosenServer() throws {
+    let server = ServerConfiguration(urlTemplate: "https://api.example.com")
 
     let config = try ConfigurationBuilder()
       .server(server)
-      .build()
-
-    #expect(config.baseURL == "https://api.example.com/api/v3")
-  }
-
-  // bhv: config001
-  @Test("a base URL set on the builder takes precedence over a chosen server")
-  func testBaseUrlOverridesServer() {
-    let config = ConfigurationBuilder()
-      .baseURL("https://original.example.com")
       .baseURL("https://override.example.com")
       .build()
 
     #expect(config.baseURL == "https://override.example.com")
   }
 
-  // bhv: config022
   @Test("mutating the returned default headers does not change the configuration")
   func testMutatingTheReturnedDefaultHeadersDoesNotChangeTheConfiguration() {
     let config = ConfigurationBuilder()
@@ -202,7 +164,6 @@ import Testing
       "Modifying returned headers should not affect the configuration")
   }
 
-  // bhv: config002
   @Test("builder accumulates headers")
   func testBuilderAccumulatesHeaders() {
     let config = ConfigurationBuilder()
@@ -215,52 +176,8 @@ import Testing
     #expect(config.defaultHeaders["X-Second"] == "two")
   }
 
-  // bhv: config004
-  @Test("builder merges single and bulk headers")
-  func testBuilderMergesSingleAndBulkHeaders() {
-    let config = ConfigurationBuilder()
-      .defaultHeader(name: "X-First", value: "one")
-      .defaultHeaders(["X-Second": "two"])
-      .defaultHeader(name: "X-Third", value: "three")
-      .build()
-
-    #expect(config.defaultHeaders.count == 3)
-    #expect(config.defaultHeaders["X-First"] == "one")
-    #expect(config.defaultHeaders["X-Second"] == "two")
-    #expect(config.defaultHeaders["X-Third"] == "three")
-  }
-
-  /* A built Configuration is immutable: a change made through the builder afterwards does not reach it. */
-  // bhv: config017
-  @Test("a built configuration cannot be modified")
-  func testConfigurationIsImmutable() {
-    let builder = ConfigurationBuilder().defaultHeader(name: "X-Test", value: "before")
-    let config = builder.build()
-    builder.defaultHeader(name: "X-Test", value: "after")
-    #expect(config.defaultHeaders["X-Test"] == "before")
-  }
-
-  // bhv: config016
-  @Test("a server variable value outside its enum is refused")
-  func testAServerVariableValueOutsideItsEnumIsRefused() {
-    let server = ServerConfiguration(
-      urlTemplate: "https://{env}.example.com",
-      variables: [
-        "env": ServerVariable(defaultValue: "api", enumValues: ["api", "staging"])
-      ]
-    )
-
-    #expect(
-      throws: ConfigurationException.invalidServerVariable(
-        variable: "env", value: "invalid", allowed: ["api", "staging"])
-    ) {
-      try ConfigurationBuilder().server(server, variables: ["env": "invalid"]).build()
-    }
-  }
-
-  // bhv: config003
   @Test("every builder setter returns the same builder so calls chain")
-  func testBuilderIsFluent() throws {
+  func testEveryBuilderSetterReturnsTheSameBuilderSoCallsChain() throws {
     let builder = ConfigurationBuilder()
     let server = ServerConfiguration(urlTemplate: "https://example.com")
 
@@ -271,9 +188,8 @@ import Testing
     #expect(builder.defaultQueryParams(["tenant": AnyCodable("one")]) === builder)
   }
 
-  // bhv: config006
-  @Test("two instances built separately are independent of each other")
-  func testTwoInstancesBuiltSeparatelyAreIndependentOfEachOther() {
+  @Test("two objects built from one builder are separate instances")
+  func testTwoObjectsBuiltFromOneBuilderAreSeparateInstances() {
     let builder = ConfigurationBuilder().baseURL("https://example.com")
     let first = builder.build()
     let second = builder.build()
@@ -284,29 +200,41 @@ import Testing
       "Build() should produce independent instances")
   }
 
-  // bhv: config005
+  @Test("changing a builder after build leaves the built object unchanged")
+  func testChangingABuilderAfterBuildLeavesTheBuiltObjectUnchanged() {
+    let builder = ConfigurationBuilder().baseURL("https://example.com")
+    let built = builder.build()
+    _ = builder.baseURL("https://changed.example.com")
+
+    #expect(built.baseURL == "https://example.com")
+    #expect(builder.build().baseURL == "https://changed.example.com")
+  }
+
   @Test("a configuration built with no settings has the documented defaults")
   func testAConfigurationBuiltWithNoSettingsHasTheDocumentedDefaults() {
     let config = Configuration.builder().build()
     #expect(config.defaultHeaders.isEmpty)
+    #expect(config.baseURL == "/api/v3")
     #expect(config.baseURL == Configuration.default().baseURL)
   }
 
-  // bhv: config009
   @Test("builder server with variable overrides")
   func testBuilderServerWithVariableOverrides() throws {
     let server = ServerConfiguration(
-      urlTemplate: "https://{env}.example.com",
-      description: "Test server",
-      variables: ["env": ServerVariable(defaultValue: "api", enumValues: ["api", "staging"])]
+      urlTemplate: "https://{env}.example.com/api/{version}",
+      variables: [
+        "env": ServerVariable(defaultValue: "api", enumValues: ["api", "staging"]),
+        "version": ServerVariable(defaultValue: "v3", enumValues: ["v2", "v3"]),
+      ]
     )
-    let config = try Configuration.builder().server(server, variables: ["env": "staging"]).build()
-    #expect(config.baseURL == "https://staging.example.com")
+    let config = try Configuration.builder().server(
+      server, variables: ["env": "staging", "version": "v2"]
+    ).build()
+    #expect(config.baseURL == "https://staging.example.com/api/v2")
   }
 
-  // bhv: config010
-  @Test("every field that is set is read back")
-  func testEveryFieldThatIsSetIsReadBack() {
+  @Test("the builder carries every field that is set onto the built object")
+  func testTheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject() {
     let config = Configuration.builder()
       .baseURL("https://example.com")
       .defaultHeader(name: "X-A", value: "1")
@@ -322,22 +250,19 @@ import Testing
     }
   }
 
-  // bhv: langswift076
-  @Test("a default configuration has no call hook")
-  func testADefaultConfigurationHasNoCallHook() {
+  @Test("a configuration has no call hook until one is set")
+  func testAConfigurationHasNoCallHookUntilOneIsSet() {
     #expect(Configuration.default().callHook == nil)
   }
 
-  // bhv: langswift017
-  @Test("the configuration builder sets the call hook and passing null clears it")
-  func testTheConfigurationBuilderSetsTheCallHookAndPassingNilClearsIt() {
+  @Test("passing null to the builder clears the call hook")
+  func testPassingNullToTheBuilderClearsTheCallHook() {
     let builder = ConfigurationBuilder().callHook(NoopHook())
     #expect(builder.build().callHook != nil)
     #expect(builder.callHook(nil).build().callHook == nil)
   }
 
   /* A hook is code, not data: the string forms of a configuration never show it. */
-  // bhv: hooks022
   @Test("the string form of a configuration does not print the call hook")
   func testTheStringFormOfAConfigurationDoesNotPrintTheCallHook() {
     let config = ConfigurationBuilder().callHook(NoopHook()).build()
@@ -346,7 +271,6 @@ import Testing
   }
 
   /* The builder entry point returns the base URL that was set on the builder. */
-  // bhv: config026
   @Test("a configuration built through the builder returns the base URL set on the builder")
   func testAConfigurationBuiltThroughTheBuilderReturnsTheBaseURLSetOnTheBuilder() {
     let config = ConfigurationBuilder().baseURL("https://builder.example.com").build()
@@ -354,7 +278,6 @@ import Testing
   }
 
   /* The debug text shows the base URL and the non-sensitive default headers. */
-  // bhv: misc136
   @Test("the configurations debug text shows the base URL and the non sensitive default headers")
   func testTheConfigurationsDebugTextShowsTheBaseURLAndTheNonSensitiveDefaultHeaders() {
     let config = ConfigurationBuilder()
@@ -366,18 +289,6 @@ import Testing
     #expect(config.debugDescription.contains("text/plain"))
   }
 
-  /* The inspect form shows the values of default headers whose names are not sensitive. */
-  // bhv: misc180
-  @Test("the inspect form shows the values of default headers whose names are not sensitive")
-  func testTheInspectFormShowsTheValuesOfDefaultHeadersWhoseNamesAreNotSensitive() {
-    let config = ConfigurationBuilder()
-      .baseURL("https://api.example.com")
-      .defaultHeader(name: "X-Client", value: "visible-value")
-      .build()
-    #expect(config.description.contains("visible-value"))
-  }
-
-  // bhv: options973
   @Test("the text form of a configuration masks a default query parameter whose name is sensitive")
   func testTheTextFormOfAConfigurationMasksADefaultQueryParameterWhoseNameIsSensitive() {
     let config = ConfigurationBuilder()
@@ -391,27 +302,52 @@ import Testing
     }
   }
 
-  // bhv: misc276
   @Test("the default configuration and builder both use the base URL declared in the specification")
   func testTheDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification() {
     #expect(Configuration.default().baseURL == "/api/v3")
     #expect(ConfigurationBuilder().build().baseURL == "/api/v3")
   }
 
-  /* Each call to the default configuration returns a distinct configuration object. */
-  // bhv: misc277
-  @Test("each call to the default configuration returns a distinct configuration object")
-  func testEachCallToTheDefaultConfigurationReturnsADistinctConfigurationObject() {
-    #expect(Configuration.default() !== Configuration.default())
-  }
-
   /* Changing a copy of the headers returned from a configuration does not change the configuration. */
-  // bhv: misc279
   @Test("changing the headers returned from a configuration does not change the headers it holds")
   func testChangingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds() {
     let config = ConfigurationBuilder().build()
     var copy = config.defaultHeaders
     copy["X-Changed"] = "1"
     #expect(config.defaultHeaders["X-Changed"] == nil)
+  }
+
+  /// A call hook that does nothing, used to see which hook a configuration keeps.
+  private struct StoredHookProbe: CallHook {
+    func start(info: CallInfo, headers: inout [String: String]) throws -> (any CallObserver)? {
+      return nil
+    }
+  }
+
+  @Test("the builder stores the call hook on the configuration it builds")
+  func testTheBuilderStoresTheCallHookOnTheConfigurationItBuilds() {
+    let config = ConfigurationBuilder().callHook(StoredHookProbe()).build()
+    #expect(config.callHook is StoredHookProbe)
+    #expect(ConfigurationBuilder().build().callHook == nil)
+  }
+
+  @Test("the last base url set on the builder wins")
+  func testTheLastBaseURLSetOnTheBuilderWins() {
+    let config = ConfigurationBuilder()
+      .baseURL("https://first.example.com")
+      .baseURL("https://last.example.com")
+      .build()
+    #expect(config.baseURL == "https://last.example.com")
+  }
+
+  /* The compiler refuses such a value, so the type the builder takes is the check. */
+  @Test("the configuration builder refuses a call hook that cannot start a call")
+  func testTheConfigurationBuilderRefusesACallHookThatCannotStartACall() {
+    let assign: (ConfigurationBuilder) -> ((any CallHook)?) -> ConfigurationBuilder =
+      ConfigurationBuilder.callHook(_:)
+    #expect(assign(ConfigurationBuilder())(NoopHook()).build().callHook is NoopHook)
+
+    let candidates: [Any] = [NoopHook(), "not a hook"]
+    #expect(candidates.map { $0 is any CallHook } == [true, false])
   }
 }

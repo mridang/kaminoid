@@ -1131,7 +1131,7 @@ public class BetterRubyCodegen extends AbstractBetterCodegen implements WithType
         ctx.put("revocationBlocks", io.github.mridang.codegen.generators.OptionalBlock.of(
                 ctx.get("revocationUrlLiteral")));
         final Map<String, Object> entry = new HashMap<>();
-        /* D190: authscheme700 reads the metadata URL constant of the first scheme that declares one. */
+        /* D190: the metadata URL test reads the metadata URL constant of the first scheme that declares one. */
         entry.put(
                 "metadataUrlTest",
                 metadataUrl != null
@@ -1147,7 +1147,7 @@ public class BetterRubyCodegen extends AbstractBetterCodegen implements WithType
                     "separator", credentials.size() == envByParam.size() - 1 ? "" : ", "));
         }
         entry.put("credentials", credentials);
-        /* D191: authoauthtwodevice706 builds the first device authorization wrapper. */
+        /* D191: the first device authorization wrapper is built here. */
         final boolean device = spec.kind() == SchemeKind.DEVICE_AUTHORIZATION;
         entry.put(
                 "deviceTest",

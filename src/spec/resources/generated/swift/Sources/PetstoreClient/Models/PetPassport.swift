@@ -88,3 +88,5 @@ public struct PetPassport: Codable, Sendable, Equatable, Hashable {
       ObjectSerializer.ordered(self.biometricChip), forKey: .biometricChip)
   }
 }
+
+extension PetPassport: JSONObjectModel {}

@@ -299,6 +299,9 @@
 {{#vendorExtensions.phpView.bodies}}
         $requestBody = ${{{.}}};
 {{/vendorExtensions.phpView.bodies}}
+{{#vendorExtensions.phpView.convertedBodies}}
+        $requestBody = ValueSerializer::{{{.}}};
+{{/vendorExtensions.phpView.convertedBodies}}
 {{#vendorExtensions.phpView.orderedTable}}
         $requestBody = ValueSerializer::orderedParts(${{{argName}}}, [{{{prefixText}}}], {{{itemText}}});
 {{/vendorExtensions.phpView.orderedTable}}

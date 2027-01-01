@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// bhv: pagination033
 func TestPaginator_ALinkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLineIsFollowed(t *testing.T) {
 	t.Parallel()
 	var asked []string
@@ -31,7 +30,6 @@ func TestPaginator_ALinkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLin
 	}
 }
 
-// bhv: pagination034
 func TestPaginator_AnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(t *testing.T) {
 	t.Parallel()
 	for _, next := range []string{"", "  "} {
@@ -52,8 +50,7 @@ func TestPaginator_AnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(t *t
 	}
 }
 
-// bhv: langgo149
-func TestPaginator_APagePrintsItsItemCountAndStatusCodeOnly(t *testing.T) {
+func TestPaginator_TheTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody(t *testing.T) {
 	t.Parallel()
 	pages := newLinkPaginator("http://localhost/items", "/items", func(_ *string) (*ApiResult[[]string], error) {
 		data := []string{"secret-item", "other"}
@@ -74,8 +71,39 @@ func TestPaginator_APagePrintsItsItemCountAndStatusCodeOnly(t *testing.T) {
 	}
 }
 
-// bhv: pagination036
-func TestPaginator_TheFirstRelOfALinkIsUsedEvenWhenItIsEmpty(t *testing.T) {
+func TestPaginator_TheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty(t *testing.T) {
+	t.Parallel()
+	for _, link := range []struct {
+		header   string
+		requests int
+	}{
+		{`</items?page=2>; rel=""; rel="next"`, 1},
+		{`</items?page=2>; rel="prev"; rel="next"`, 1},
+		{`</items?page=2>; rel="next"; rel=""`, 2},
+		{"</items?page=2>; rel=\"prev\tnext\"", 2},
+	} {
+		requests := 0
+		pages := newLinkPaginator("http://localhost/items", "/items", func(url *string) (*ApiResult[[]string], error) {
+			requests++
+			headers := map[string][]string{}
+			if url == nil {
+				headers["Link"] = []string{link.header}
+			}
+			data := []string{"item"}
+			return NewApiResult(200, &data, "", NewResponseHeaders(headers)), nil
+		}, func(body []string) []string { return body })
+		for _, err := range pages.Items() {
+			if err != nil {
+				t.Fatalf("unexpected error for %q: %v", link.header, err)
+			}
+		}
+		if requests != link.requests {
+			t.Errorf("expected %d requests for %q, got %d", link.requests, link.header, requests)
+		}
+	}
+}
+
+func TestPaginator_TheFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty(t *testing.T) {
 	t.Parallel()
 	for header, want := range map[string]string{
 		`<https://api.example.com/items?page=2>; rel=""; rel="next"`:     "",
@@ -84,6 +112,17 @@ func TestPaginator_TheFirstRelOfALinkIsUsedEvenWhenItIsEmpty(t *testing.T) {
 	} {
 		if got, ok := linkNext(header); got != want || ok != (want != "") {
 			t.Errorf("%s: got %q (%v), want %q", header, got, ok, want)
+		}
+	}
+}
+
+func TestPaginator_TheRelationsOfALinkAreSplitOnAnyWhiteSpace(t *testing.T) {
+	t.Parallel()
+	const want = "https://api.example.com/items?page=2"
+	for _, space := range []string{" ", "\t", "\n", "\r", "\v", "\f"} {
+		header := `<https://api.example.com/items?page=2>; rel="prev` + space + `next"`
+		if got, ok := linkNext(header); got != want || !ok {
+			t.Errorf("%q: got %q (%v), want %q", header, got, ok, want)
 		}
 	}
 }

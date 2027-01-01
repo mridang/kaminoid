@@ -74,3 +74,5 @@ public struct RejectedAdoption: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.reason), forKey: .reason)
   }
 }
+
+extension RejectedAdoption: JSONObjectModel {}

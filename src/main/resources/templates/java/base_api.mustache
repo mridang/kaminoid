@@ -1016,6 +1016,8 @@ public abstract class BaseApi {
         /** The text of a gzipped body, sent in its place after a {{{requestControls.plainBodyStatus}}}; null when it is not compressed. */
         @Nullable String plainBody;
         @Nullable java.util.function.Consumer<RetryInfo> retryListener;
+        /** Whether the URL carries query parameters of the authenticator, which each retry renews. */
+        boolean authInQuery;
 
         OutgoingRequest(
                 DescribedCall call,
@@ -1160,7 +1162,10 @@ public abstract class BaseApi {
             ConstraintValidator.validate(body);
         }
 
-        String url = resolveUrl(call.path());
+        /* A default query parameter that cannot be written is refused before a token is fetched. */
+        presentQuery(config.getDefaultQueryParams());
+
+        final String urlWithoutQuery = resolveUrl(call.path());
 
         {{! Three-state auth resolution. NO_AUTH (security:[]) suppresses the
             client authenticator; a null auth falls back to it (secured op, no
@@ -1184,36 +1189,26 @@ public abstract class BaseApi {
         final Authenticator effectiveAuth =
                 answerable == null ? configuredAuth : currentCredentials(answerable.configured());
         final long callStartNanos = apiClient.clock().nanoTime();
-        Map<String, Object> queryParams = new java.util.LinkedHashMap<>(call.queryParams());
-        if (effectiveAuth != null) {
-            queryParams.putAll(effectiveAuth.getQueryParams());
-        }
-
-        final String urlWithoutQuery = url;
-        String query = buildQueryString(queryParams);
-        if (!query.isEmpty()) {
-            url += (url.contains("?") ? "&" : "?") + query;
-        }
-        url = withDefaultQuery(url, call.rawQuery());
-        /* D208: the per-call raw query goes after the whole encoded query, the credential's
-         * query included, exactly as written. */
-        url = appendRawQuery(url, call.rawQuery());
+        final Map<String, String> authQuery =
+                effectiveAuth == null ? Map.of() : effectiveAuth.getQueryParams();
+        final String url = urlWithQuery(call, urlWithoutQuery, authQuery);
 
         boolean isMultipart = "multipart/form-data".equals(contentType);
         Map<String, String> headers =
                 headerSelector.selectHeaders(
                         call.accepts().toArray(new String[0]), contentType, isMultipart);
         /* Header names are case-insensitive (RFC 9110 section 5.1): a default header spelled in
-         * another case replaces the negotiated one rather than being sent beside it. */
+         * another case replaces the negotiated one rather than being sent beside it. Each set is
+         * read in ascending order of its names, so of two spellings the last sorted one is sent. */
         for (Map.Entry<String, String> defaultHeader :
-                withoutHeaders(config.getDefaultHeaders(), omitted).entrySet()) {
+                new java.util.TreeMap<>(withoutHeaders(config.getDefaultHeaders(), omitted)).entrySet()) {
             headers.keySet().removeIf(name -> name.equalsIgnoreCase(defaultHeader.getKey()));
             headers.put(defaultHeader.getKey(), defaultHeader.getValue());
         }
         /* A per-call header replaces the SDK's own one of the same name in any case, so a caller's
          * Accept picks one of the declared response media types instead of joining the list. */
         if (headerParams != null) {
-            for (Map.Entry<String, String> callHeader : headerParams.entrySet()) {
+            for (Map.Entry<String, String> callHeader : new java.util.TreeMap<>(headerParams).entrySet()) {
                 headers.keySet().removeIf(name -> name.equalsIgnoreCase(callHeader.getKey()));
                 headers.put(callHeader.getKey(), callHeader.getValue());
             }
@@ -1222,7 +1217,7 @@ public abstract class BaseApi {
         if (effectiveAuth != null) {
             sentAuthHeaders = effectiveAuth.getAuthHeaders();
             /* A deadline spent while the credential was being obtained is a timeout: the
-             * request never reaches the transport (misc030). */
+             * request never reaches the transport. */
             if (timeoutMillis != null
                     && apiClient.clock().nanoTime() - callStartNanos >= timeoutMillis * 1_000_000L) {
                 throw new {{invokerPackage}}.errors.NetworkTimeoutException(
@@ -1249,7 +1244,7 @@ public abstract class BaseApi {
 {{/decided.clientWhen.hasDigestAuth}}
             /* A header of the caller replaces the one of the authenticator (D21). */
             if (headerParams != null) {
-                for (Map.Entry<String, String> callHeader : headerParams.entrySet()) {
+                for (Map.Entry<String, String> callHeader : new java.util.TreeMap<>(headerParams).entrySet()) {
                     headers.keySet().removeIf(name -> name.equalsIgnoreCase(callHeader.getKey()));
                     headers.put(callHeader.getKey(), callHeader.getValue());
                 }
@@ -1309,9 +1304,26 @@ public abstract class BaseApi {
         final boolean ownAuthorization =
                 headerParams != null
                         && headerParams.keySet().stream().anyMatch("Authorization"::equalsIgnoreCase);
-        return new OutgoingRequest(
+        OutgoingRequest request = new OutgoingRequest(
                 call, url, urlWithoutQuery, headers, headerParams, ownAuthorization ? null : effectiveAuth,
                 sentAuthHeaders, ownAuthorization ? null : answerable, attemptHeader);
+        request.authInQuery = !authQuery.isEmpty();
+        return request;
+    }
+
+    /** The URL of a call with its whole query: that of the call, of the credential and the defaults. */
+    private String urlWithQuery(DescribedCall call, String urlWithoutQuery, Map<String, String> authQuery) {
+        Map<String, Object> queryParams = new java.util.LinkedHashMap<>(call.queryParams());
+        queryParams.putAll(authQuery);
+        String url = urlWithoutQuery;
+        String query = buildQueryString(queryParams);
+        if (!query.isEmpty()) {
+            url += (url.contains("?") ? "&" : "?") + query;
+        }
+        url = withDefaultQuery(url, call.rawQuery());
+        /* D208: the per-call raw query goes after the whole encoded query, the credential's
+         * query included, exactly as written. */
+        return appendRawQuery(url, call.rawQuery());
     }
 
     /** The headers without those that {@code names} lists, in any case. */
@@ -1348,8 +1360,16 @@ public abstract class BaseApi {
                 || contentType.startsWith("image/")
                 || "application/octet-stream".equals(contentType)
                 || contentType.toLowerCase(java.util.Locale.ROOT).startsWith("multipart/")
-                || "text/plain".equals(contentType)
+                || isTextType(contentType)
                 || ("application/x-www-form-urlencoded".equals(contentType) && body instanceof Map<?, ?>));
+    }
+
+    /**
+     * Whether a media type is any {@code text/*} type, whatever its casing and its parameters. A
+     * value sent as one is written as its text, never as a JSON string.
+     */
+    private static boolean isTextType(String contentType) {
+        return contentType.trim().toLowerCase(java.util.Locale.ROOT).startsWith("text/");
     }
 
     /**
@@ -1376,20 +1396,16 @@ public abstract class BaseApi {
         return appendRawQuery(url, buildQueryString(missing));
     }
 
-    /** The query values by name without the absent ones: a null value, or a null item of a list. */
+    /**
+     * The query values by name without the absent ones: a null value, or a null item of a list.
+     *
+     * @throws SerializationException if a value or an item is an object, or an item is a list
+     */
     private static Map<String, Object> presentQuery(Map<String, Object> query) {
         Map<String, Object> present = new java.util.LinkedHashMap<>();
         for (Map.Entry<String, Object> entry : query.entrySet()) {
-            Object value = entry.getValue();
-            if (value instanceof Iterable<?> items) {
-                List<Object> kept = new java.util.ArrayList<>();
-                for (Object item : items) {
-                    if (item != null) {
-                        kept.add(item);
-                    }
-                }
-                present.put(entry.getKey(), kept);
-            } else if (value != null) {
+            Object value = ValueSerializer.untypedQueryValue(entry.getKey(), entry.getValue());
+            if (value != null) {
                 present.put(entry.getKey(), value);
             }
         }
@@ -1539,8 +1555,10 @@ public abstract class BaseApi {
                  * allowReserved has no effect on a multipart part: send the value unchanged.
                  * A declared part encoding (ObjectSerializer.EncodedPart) stays for the transport. */
                 requestBody = withoutAllowReserved(multipartFields);
-            } else if ("text/plain".equals(contentType)) {
-                requestBody = body.toString();
+            } else if (isTextType(contentType) && !ValueSerializer.isContainer(body)) {
+                /* The canonical text of a parameter: a date with its offset, a decimal in plain notation, and
+                 * a number that is not finite is refused. An object or a list has no text, so it stays JSON. */
+                requestBody = ObjectSerializer.stringify(body);
             } else if ("application/x-www-form-urlencoded".equals(contentType)
                     && body instanceof Map<?, ?> formParams) {
                 /* Canonical form serialization (identical across every SDK):
@@ -1678,10 +1696,11 @@ public abstract class BaseApi {
                     if (!isTextResponseContentType(responseContentType)) {
                         rawBytes = java.util.Base64.getDecoder().decode(response.body());
                     } else if (returnType == byte[].class
-                            && headerSelector.isJsonMime(responseContentType)
+                            && (responseContentType.trim().isEmpty()
+                                    || headerSelector.isJsonMime(responseContentType))
                             && response.body().trim().startsWith("\"")) {
-                        /* A top-level `format: byte` value carried as application/json
-                         * arrives as a JSON string literal (e.g. "dGVzdA==", quotes
+                        /* A top-level `format: byte` value carried as application/json,
+                         * or without a content type, arrives as a JSON string literal (e.g. "dGVzdA==", quotes
                          * included). The transport leaves JSON bodies as a decoded
                          * string, so we must JSON-parse the literal first and then
                          * base64-decode the inner string to recover the raw bytes —
@@ -1727,7 +1746,7 @@ public abstract class BaseApi {
                     }
                     /* A String return type is the body unchanged for a text content type.
                      * Under a binary content type the transport's base64 carrier text never
-                     * reaches the caller (misc081): the decoded bytes are the string. */
+                     * reaches the caller: the decoded bytes are the string. */
                     String textBody =
                             isTextResponseContentType(responseContentType)
                                     ? response.body()
@@ -1741,7 +1760,7 @@ public abstract class BaseApi {
                 }
             }
         } catch (SerializationException decodeFailure) {
-            /* errors205: a body that does not decode raises the SerializationException
+            /* A body that does not decode raises the SerializationException
              * of the decode, now carrying the response that held it, so a caller can see
              * the status, the headers, the raw body and the request that drew it. */
             throw new SerializationException(
@@ -2273,6 +2292,19 @@ public abstract class BaseApi {
         return null;
     }
 
+    /**
+     * The URL of each retry of one send, with the query parameters the authenticator gives then, or
+     * {@code null} when the credential is not part of the URL.
+     */
+    @Nullable
+    private java.util.function.Supplier<String> retryUrl(OutgoingRequest request) {
+        final Authenticator auth = request.auth;
+        if (auth == null || !request.authInQuery) {
+            return null;
+        }
+        return () -> urlWithQuery(request.call, request.urlWithoutQuery, auth.getQueryParams());
+    }
+
     /** Send through the client, passing the per-call overrides only when there are any. */
     private ApiHttpResponse send(
             OutgoingRequest request,
@@ -2282,6 +2314,14 @@ public abstract class BaseApi {
             @Nullable java.util.function.Consumer<RetryInfo> retryListener) {
         final java.util.function.Supplier<Map<String, String>> retryHeaders =
                 retryHeaders(request, sentAuthHeaders);
+        final java.util.function.Supplier<String> retryUrl = retryUrl(request);
+        if (retryUrl != null) {
+            return apiClient.sendRequest(
+                    request.method, request.url, request.headers, request.body, timeoutMillis,
+                    maxRetries, retryHeaders, retryListener, request.call.omitted(),
+                    request.plainBody == null ? null : request::sendPlainBody, request.call.shouldRetry(),
+                    retryUrl);
+        }
         if (request.plainBody != null || !request.call.omitted().isEmpty() || request.call.shouldRetry() != null) {
             return apiClient.sendRequest(
                     request.method, request.url, request.headers, request.body, timeoutMillis,
@@ -2311,6 +2351,15 @@ public abstract class BaseApi {
             @Nullable java.util.function.Consumer<RetryInfo> retryListener) {
         final java.util.function.Supplier<Map<String, String>> retryHeaders =
                 retryHeaders(request, sentAuthHeaders);
+        final java.util.function.Supplier<String> retryUrl = retryUrl(request);
+        if (retryUrl != null) {
+            return apiClient.sendStreaming(
+                    request.method, request.url, request.headers, request.body,
+                    timeoutMillis, maxRetries, idleTimeoutMillis,
+                    retryHeaders, retryListener, request.call.omitted(),
+                    request.plainBody == null ? null : request::sendPlainBody, request.call.shouldRetry(),
+                    retryUrl);
+        }
         if (request.plainBody != null || !request.call.omitted().isEmpty() || request.call.shouldRetry() != null) {
             return apiClient.sendStreaming(
                     request.method, request.url, request.headers, request.body,
@@ -2378,7 +2427,8 @@ public abstract class BaseApi {
      * @param path          a path that starts with {@code /} (joined to the base URL) or an absolute
      *                      {@code http} or {@code https} URL (used as it is)
      * @param query         query values by name: a string, number or boolean, or a list of them (the
-     *                      key repeats); a {@code null} value is left out
+     *                      key repeats); a {@code null} value is left out, and an object or a nested
+     *                      list is refused
      * @param headers       request headers, which win over the default headers
      * @param body          any JSON value, sent as {@code application/json}, or {@code null} for none
      * @param timeoutMillis end-to-end timeout in milliseconds for this call, or {@code null}
@@ -2389,6 +2439,7 @@ public abstract class BaseApi {
      *                      {@code null} for the SDK's own rule
      * @return the status code, headers, raw body and, for a JSON answer with a body, the decoded JSON
      * @throws IllegalArgumentException if the method or the path is not accepted
+     * @throws SerializationException if the query holds an object or a nested list
      * @throws ApiException if the API call fails
      */
     protected ApiResult<Object> invokeRequest(
@@ -2644,7 +2695,7 @@ public abstract class BaseApi {
      * @return the form-encoded string
      */
     static String formEncode(String value) {
-        return ValueSerializer.urlEncode(value)
+        return ValueSerializer.urlEncode(wellFormed(value))
                 .replace("*", "%2A")
                 .replace("%7E", "~");
     }
@@ -2659,7 +2710,9 @@ public abstract class BaseApi {
      * @return the encoded value
      */
     static String formEncodeValue(String value, boolean allowReserved) {
-        return allowReserved ? ValueSerializer.encodeQueryAllowingReserved(value) : formEncode(value);
+        return allowReserved
+                ? ValueSerializer.encodeQueryAllowingReserved(wellFormed(value))
+                : formEncode(value);
     }
 
     /**
@@ -2711,7 +2764,7 @@ public abstract class BaseApi {
      * Refuses text that is not valid Unicode: {@link URLEncoder} would write a lone surrogate as
      * {@code ?}, which sends different data.
      *
-     * @param text the text of a form field
+     * @param text the text of a form field or of its name
      * @return the same text
      * @throws SerializationException if the text holds a lone surrogate
      */

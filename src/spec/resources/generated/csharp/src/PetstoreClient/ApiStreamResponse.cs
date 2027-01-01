@@ -48,7 +48,8 @@ public sealed class ApiStreamResponse : IDisposable, IAsyncDisposable
     /// Reads at most <paramref name="maxBytes"/> of the body, disposes it and
     /// returns the result as a buffered response, so the same typed error as a
     /// buffered call can be raised from it. The body text is decoded for a text
-    /// content type and is Base64 text otherwise, as a buffered response is.
+    /// content type and is Base64 text otherwise, as a buffered response is. A body that
+    /// breaks before its end keeps the bytes that arrived; a cancellation is raised.
     /// </summary>
     /// <param name="maxBytes">The most bytes to read.</param>
     /// <param name="cancellationToken">Token that cancels the read.</param>
@@ -64,11 +65,20 @@ public sealed class ApiStreamResponse : IDisposable, IAsyncDisposable
             int total = 0;
             while (total < maxBytes)
             {
-                int count = await Body.ReadAsync(
-                        bytes.AsMemory(total, maxBytes - total),
-                        cancellationToken
-                    )
-                    .ConfigureAwait(false);
+                int count;
+                try
+                {
+                    count = await Body.ReadAsync(
+                            bytes.AsMemory(total, maxBytes - total),
+                            cancellationToken
+                        )
+                        .ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is IOException or Errors.ApiException)
+                {
+                    /* The body broke: the status and the bytes that arrived still name the failure. */
+                    break;
+                }
                 if (count == 0)
                 {
                     break;
@@ -96,11 +106,6 @@ public sealed class ApiStreamResponse : IDisposable, IAsyncDisposable
                 text = Convert.ToBase64String(body);
             }
             return new ApiHttpResponse(StatusCode, text, Headers);
-        }
-        catch (Exception ex) when (ex is IOException or Errors.ApiException)
-        {
-            /* The error body could not be read; the status still names the failure. */
-            return new ApiHttpResponse(StatusCode, string.Empty, Headers);
         }
         finally
         {

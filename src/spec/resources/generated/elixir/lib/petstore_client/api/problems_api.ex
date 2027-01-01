@@ -444,6 +444,7 @@ defmodule PetstoreClient.Api.ProblemsApi do
 
     * HTTP default: `PetstoreClient.Errors.UnexpectedFailureException`, whose `typed_error_body/1` is a `PetstoreClient.Models.UnexpectedFailure`
 
+  `GET /fallbacks/{fallbackId}`
   """
   @spec get_fallback(
           t(),
@@ -500,6 +501,8 @@ defmodule PetstoreClient.Api.ProblemsApi do
   Read a fallback, declaring a default response, with its status code, headers and body.
 
   - Tags: problems
+
+  `GET /fallbacks/{fallbackId}`
   """
   @spec get_fallback_with_http_info(
           t(),
@@ -725,6 +728,7 @@ defmodule PetstoreClient.Api.ProblemsApi do
 
     * HTTP 404: `PetstoreClient.Errors.MemberNotFoundException`, whose `typed_error_body/1` is a `PetstoreClient.Models.MemberNotFound`
 
+  `GET /members/{memberId}`
   """
   @spec get_member(
           t(),
@@ -781,6 +785,8 @@ defmodule PetstoreClient.Api.ProblemsApi do
   Read a member, declaring a 404 with a different schema, with its status code, headers and body.
 
   - Tags: problems
+
+  `GET /members/{memberId}`
   """
   @spec get_member_with_http_info(
           t(),
@@ -1003,6 +1009,7 @@ defmodule PetstoreClient.Api.ProblemsApi do
 
     * HTTP 404: `PetstoreClient.Errors.ProjectNotFoundException`, whose `typed_error_body/1` is a `PetstoreClient.Models.ProjectNotFound`
 
+  `GET /projects/{projectId}`
   """
   @spec get_project(
           t(),
@@ -1059,6 +1066,8 @@ defmodule PetstoreClient.Api.ProblemsApi do
   Read a project, declaring a 404 with its own schema, with its status code, headers and body.
 
   - Tags: problems
+
+  `GET /projects/{projectId}`
   """
   @spec get_project_with_http_info(
           t(),
@@ -1284,6 +1293,7 @@ defmodule PetstoreClient.Api.ProblemsApi do
 
     * HTTP 4XX: `PetstoreClient.Errors.RejectedRequestException`, whose `typed_error_body/1` is a `PetstoreClient.Models.RejectedRequest`
 
+  `GET /ranges/{rangeId}`
   """
   @spec get_range(
           t(),
@@ -1340,6 +1350,8 @@ defmodule PetstoreClient.Api.ProblemsApi do
   Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
 
   - Tags: problems
+
+  `GET /ranges/{rangeId}`
   """
   @spec get_range_with_http_info(
           t(),
@@ -1557,6 +1569,7 @@ defmodule PetstoreClient.Api.ProblemsApi do
 
     * HTTP 5XX: `PetstoreClient.Errors.UpstreamFailureException`, whose `typed_error_body/1` is a `PetstoreClient.Models.UpstreamFailure`
 
+  `GET /upstreams/{upstreamId}`
   """
   @spec get_upstream(
           t(),
@@ -1613,6 +1626,8 @@ defmodule PetstoreClient.Api.ProblemsApi do
   Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
 
   - Tags: problems
+
+  `GET /upstreams/{upstreamId}`
   """
   @spec get_upstream_with_http_info(
           t(),
@@ -1840,6 +1855,7 @@ defmodule PetstoreClient.Api.ProblemsApi do
 
     * HTTP 423: `PetstoreClient.Errors.StateConflictException`, whose `typed_error_body/1` is a `PetstoreClient.Models.StateConflict`
 
+  `PUT /locks/{lockId}`
   """
   @spec take_lock(
           t(),
@@ -1896,6 +1912,8 @@ defmodule PetstoreClient.Api.ProblemsApi do
   Take a lock, declaring one schema under two statuses, with its status code, headers and body.
 
   - Tags: problems
+
+  `PUT /locks/{lockId}`
   """
   @spec take_lock_with_http_info(
           t(),

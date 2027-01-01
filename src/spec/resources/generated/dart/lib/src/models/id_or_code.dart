@@ -81,12 +81,12 @@ class IdOrCode {
         'Cannot serialize IdOrCode: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is String || false)) {
       throw SerializationException(
-        'Cannot serialize IdOrCode: ${v.runtimeType} is not a variant of IdOrCode',
+        'IdOrCode holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 

@@ -5,9 +5,12 @@ package {{invokerPackage}}
 import {{invokerPackage}}.errors.ApiException
 import {{invokerPackage}}.errors.{{rootErrorClassName}}
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.api.Send
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.plugins.timeout
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlin.time.Duration.Companion.milliseconds
@@ -27,6 +30,7 @@ import io.ktor.utils.io.readAvailable
 import io.ktor.utils.io.writeFully
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Default implementation of [ApiClient] using Ktor.
@@ -98,6 +102,7 @@ class DefaultApiClient internal constructor(
      * corrupting the multipart part.
      */
     private val objectSerializer: ObjectSerializer = ObjectSerializer()
+    private val headerSelector: HeaderSelector = HeaderSelector()
 
     /**
      * Tracks whether [close] has been called. Use-after-close is a wrong call
@@ -536,13 +541,10 @@ class DefaultApiClient internal constructor(
          * refusal of redirects alone keeps them. A call leaves out the ones it names (D961). */
         if (!noDefaultHeaders) {
             val omitted = kotlin.coroutines.coroutineContext[CallSettings]?.omitHeaders.orEmpty()
-            mergedHeaders.putAll(defaultHeadersWithout(omitted))
+            headerSelector.fold(mergedHeaders, defaultHeadersWithout(omitted))
         }
-        for ((name, value) in headers) {
-            // Header names are case-insensitive: a later layer replaces the earlier one.
-            mergedHeaders.keys.removeAll { it.equals(name, ignoreCase = true) }
-            mergedHeaders[name] = value
-        }
+        // Header names are case-insensitive: a later layer replaces the earlier one.
+        headerSelector.fold(mergedHeaders, headers)
 
         if (transportOptions.userAgent != null && !hasHeader(mergedHeaders, "User-Agent")) {
             mergedHeaders["User-Agent"] = transportOptions.userAgent!!
@@ -586,7 +588,7 @@ class DefaultApiClient internal constructor(
                     buildRequestBody(this, method, body, mergedHeaders)
                 }
             } catch (e: Exception) {
-                throw transportFailure(e)
+                throw transportFailure(e, budget)
             }
         try {
 
@@ -615,9 +617,10 @@ class DefaultApiClient internal constructor(
                     val redirectUri =
                         usableRedirectLocation(originalUri, hop.response.headers[HttpHeaders.Location]) ?: break
                     try {
-                        hop.discardBody() // consume redirect body to release the connection
+                        // Consume redirect body to release the connection.
+                        hop.discardBody()
                     } catch (e: Exception) {
-                        throw transportFailure(e)
+                        throw transportFailure(e, budget)
                     }
                     // Refuse non-HTTP(S) redirect schemes (javascript:, file:,
                     // data:, etc.). URI.resolve() preserves whatever scheme the
@@ -733,7 +736,7 @@ class DefaultApiClient internal constructor(
                             buildRequestBody(this, currentMethod, nextBody, redirectHeaders)
                         }
                     } catch (e: Exception) {
-                        throw transportFailure(e)
+                        throw transportFailure(e, budget)
                     }
                     redirectsRemaining--
                 }
@@ -757,6 +760,7 @@ class DefaultApiClient internal constructor(
             }
         } catch (e: Throwable) {
             hop.handle?.abort()
+            BrokenBodies.take(hop.response)
             throw e
         }
 
@@ -778,10 +782,12 @@ class DefaultApiClient internal constructor(
             if (maxResponseBytes != null) {
                 readCappedBody(method, url, hop, responseHeaders, maxResponseBytes, budget)
             } else {
-                hop.response.bodyAsBytes()
+                val whole = hop.response.bodyAsBytes()
+                BrokenBodies.take(hop.response)?.let { throw it }
+                whole
             }
         } catch (e: Exception) {
-            throw transportFailure(e)
+            throw transportFailure(e, budget)
         }
         // Decode the Content-Encoding here, after the body has been read, so
         // a corrupt compressed body is told apart from an I/O failure: a
@@ -804,6 +810,8 @@ class DefaultApiClient internal constructor(
                 method,
                 requestPathOf(url),
             )
+        } catch (e: CutOffBody) {
+            throw NetworkException("The $contentEncoding response body stopped inside its compressed data", e)
         } catch (e: java.io.IOException) {
             throw ApiException(
                 hop.response.status.value,
@@ -880,16 +888,23 @@ class DefaultApiClient internal constructor(
                     }
                     collected.write(chunk, 0, count)
                 }
-            }
-            val remaining = budget.remainingMillis()
-            if (remaining == null) {
-                drain()
-            } else {
-                try {
-                    kotlinx.coroutines.withTimeout(maxOf(remaining, 1L)) { drain() }
-                } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                    throw budget.bodyExpired(e)
+                failureAtEnd(hop.response, channel)?.let { throw it }
+                if (hasBody && declared != null && total != declared) {
+                    throw java.io.IOException("The body ended after $total of $declared bytes")
                 }
+            }
+            // The drain runs within the remaining budget on the injected clock, so a fake clock that
+            // moves ends the wait; without a timeout it always runs.
+            val left = budget.remainingMillis()
+            val drained =
+                if (left == null) {
+                    drain()
+                    true
+                } else {
+                    withClockDeadline(clock, maxOf(left, 1L).milliseconds, drain) != null
+                }
+            if (!drained) {
+                throw budget.bodyExpired(java.util.concurrent.TimeoutException("end-to-end timeout exhausted"))
             }
             complete = true
             return collected.toByteArray()
@@ -915,23 +930,34 @@ class DefaultApiClient internal constructor(
      * - Any other failure (connection refused, DNS, TLS, reset) becomes
      *   [NetworkException]. The original exception is kept as the cause.
      */
-    private fun transportFailure(e: Exception): Exception =
-        when (e) {
-            is io.ktor.client.plugins.HttpRequestTimeoutException,
-            is io.ktor.client.network.sockets.ConnectTimeoutException,
-            is io.ktor.client.network.sockets.SocketTimeoutException,
-            is java.net.SocketTimeoutException,
-            -> NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
-            is kotlinx.coroutines.CancellationException -> e
-            is java.nio.channels.UnresolvedAddressException -> NetworkException(redactUrlsInMessage(e.toString()), e)
-            is IllegalArgumentException -> e
-            is {{rootErrorClassName}} -> e
-            else ->
-                if (isTimeoutCause(e)) {
-                    NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
+    private fun transportFailure(
+        e: Exception,
+        budget: TimeoutBudget,
+    ): Exception =
+        when {
+            // A timer of the engine fired. Once the end-to-end budget is spent the text is the one of
+            // that budget; a shorter limit of a client the caller supplied keeps its own text.
+            e is io.ktor.client.plugins.HttpRequestTimeoutException ||
+                e is io.ktor.client.network.sockets.ConnectTimeoutException ||
+                e is io.ktor.client.network.sockets.SocketTimeoutException ||
+                e is java.net.SocketTimeoutException ||
+                (
+                    e !is kotlinx.coroutines.CancellationException &&
+                        e !is java.nio.channels.UnresolvedAddressException &&
+                        e !is IllegalArgumentException &&
+                        e !is {{rootErrorClassName}} &&
+                        isTimeoutCause(e)
+                ) ->
+                if ((budget.remainingMillis() ?: 1L) <= 0L) {
+                    budget.expired(e)
                 } else {
-                    NetworkException(redactUrlsInMessage(e.toString()), e)
+                    NetworkTimeoutException(redactUrlsInMessage(e.toString()), e)
                 }
+            e is kotlinx.coroutines.CancellationException -> e
+            e is java.nio.channels.UnresolvedAddressException -> NetworkException(redactUrlsInMessage(e.toString()), e)
+            e is IllegalArgumentException -> e
+            e is {{rootErrorClassName}} -> e
+            else -> NetworkException(redactUrlsInMessage(e.toString()), e)
         }
 
     /** Whether a timeout is among the causes of [e]. The walk is bounded, so a cyclic chain ends it. */
@@ -952,10 +978,14 @@ class DefaultApiClient internal constructor(
             body == null && method in listOf("POST", "PUT", "PATCH") ->
                 builder.setBody(ByteArray(0))
             body == null -> builder.setBody(NoBody)
-            body is ValueSerializer.OrderedParts || body is Map<*, *> ->
+            body is ValueSerializer.OrderedParts || body is Map<*, *> -> {
+                /* The content carries the type with its boundary. Ktor parses a declared header that
+                 * is left behind, so a malformed one would fail the call instead of falling back. */
+                builder.headers.remove(HttpHeaders.ContentType)
                 builder.setBody(
                     MultipartForm(objectSerializer).write(body).build(declaredMultipartType(mergedHeaders["Content-Type"])),
                 )
+            }
             body is ByteArray -> {
                 // A type:string format:binary request body (e.g. an upload
                 // with image/jpeg) must stream the raw bytes unchanged and keep
@@ -1031,13 +1061,24 @@ class DefaultApiClient internal constructor(
          * the response is held open like a stream's instead of being read whole by Ktor. */
         val capped = !stream && transportOptions.maxResponseBytes != null
         if (!stream && !capped) {
-            return Hop(
+            val send: suspend () -> HttpResponse = {
                 httpClient.request(url) {
                     budget.applyTo(this)
+                    rememberQuery(url)
                     configure()
-                },
-                null,
-            )
+                }
+            }
+            /* D232: the engine times a buffered hop in real time, so a clock that keeps its own
+             * deadlines also bounds it here. */
+            val remaining = if (clock is DeadlineClock) budget.remainingMillis() else null
+            val response =
+                if (remaining == null || remaining <= 0) {
+                    send()
+                } else {
+                    withClockDeadline(clock, remaining.milliseconds, send)
+                        ?: throw budget.expired(java.util.concurrent.TimeoutException("no complete response"))
+                }
+            return Hop(response, null)
         }
         val ready = kotlinx.coroutines.CompletableDeferred<HttpResponse>()
         val release = kotlinx.coroutines.CompletableDeferred<Unit>()
@@ -1051,12 +1092,18 @@ class DefaultApiClient internal constructor(
                             } else {
                                 budget.applyToStream(this, httpClient)
                             }
+                            rememberQuery(url)
                             configure()
                         }.execute { response ->
-                            ready.complete(response)
-                            // Ktor frees the response when this block ends, so hold it open until
-                            // the stream is closed or cancelled.
-                            release.await()
+                            try {
+                                ready.complete(response)
+                                // Ktor frees the response when this block ends, so hold it open until
+                                // the stream is closed or cancelled.
+                                release.await()
+                            } finally {
+                                // A body nobody read to its end leaves no failure behind.
+                                BrokenBodies.take(response)
+                            }
                         }
                 } catch (e: Throwable) {
                     ready.completeExceptionally(e)
@@ -1124,6 +1171,7 @@ class DefaultApiClient internal constructor(
                 requestPathOf(url),
                 status,
                 streamHeaders,
+                hop.response,
                 hop.response.bodyAsChannel(),
                 handle,
                 declaredLength,
@@ -1177,6 +1225,7 @@ class DefaultApiClient internal constructor(
         private val path: String,
         private val status: Int,
         private val headers: ResponseHeaders,
+        private val response: HttpResponse,
         private val channel: ByteReadChannel,
         private val handle: StreamHandle,
         private val declaredLength: Long,
@@ -1184,6 +1233,7 @@ class DefaultApiClient internal constructor(
         private val idleMillis: Long?,
     ) : ApiStreamBody {
         private val released = java.util.concurrent.atomic.AtomicBoolean(false)
+        private val reads = kotlinx.coroutines.sync.Mutex()
 
         @Volatile private var closed = false
 
@@ -1199,26 +1249,59 @@ class DefaultApiClient internal constructor(
         private var decoder: java.io.InputStream? = null
         private var emptyBody = false
 
+        /** What a read of the wire raised for the decoder, which can wrap it in an error of its own. */
+        private var decoderFailure: Throwable? = null
+
         /** The wire bytes as a blocking stream, for a decoder that cannot suspend. */
-        private val wire: java.io.PushbackInputStream =
-            java.io.PushbackInputStream(
-                object : java.io.InputStream() {
-                    override fun read(): Int {
-                        val one = ByteArray(1)
-                        val count = read(one, 0, 1)
-                        return if (count < 0) -1 else one[0].toInt() and 0xff
+        private val wire: java.io.InputStream =
+            object : java.io.InputStream() {
+                // A byte that [available] read ahead, or -1.
+                private var ahead = -1
+
+                override fun read(): Int {
+                    val one = ByteArray(1)
+                    val count = read(one, 0, 1)
+                    return if (count < 0) -1 else one[0].toInt() and 0xff
+                }
+
+                override fun read(
+                    buffer: ByteArray,
+                    offset: Int,
+                    length: Int,
+                ): Int {
+                    if (length == 0) {
+                        return 0
                     }
+                    if (ahead >= 0) {
+                        buffer[offset] = ahead.toByte()
+                        ahead = -1
+                        return 1
+                    }
+                    var count = 0
+                    try {
+                        while (count == 0) {
+                            count = kotlinx.coroutines.runBlocking { readWire(buffer, offset, length) }
+                        }
+                    } catch (failure: Throwable) {
+                        decoderFailure = failure
+                        throw failure
+                    }
+                    return count
+                }
 
-                    override fun read(
-                        buffer: ByteArray,
-                        offset: Int,
-                        length: Int,
-                    ): Int = kotlinx.coroutines.runBlocking { readWire(buffer, offset, length) }
-                },
-                1,
-            )
+                /** One when the body has more bytes, which this waits for, else zero. */
+                override fun available(): Int {
+                    if (ahead < 0) {
+                        ahead = read()
+                    }
+                    return if (ahead < 0) 0 else 1
+                }
+            }
 
-        override suspend fun read(buffer: ByteArray): Int {
+        /** Two reads at once take turns, because the channel and the decoder serve one reader. */
+        override suspend fun read(buffer: ByteArray): Int = reads.withLock { readNext(buffer) }
+
+        private suspend fun readNext(buffer: ByteArray): Int {
             if (buffer.isEmpty()) {
                 return 0
             }
@@ -1276,6 +1359,10 @@ class DefaultApiClient internal constructor(
                     throw e
                 }
             if (count < 0) {
+                failureAtEnd(response, channel)?.let { broken ->
+                    wireFailure = broken
+                    throw broken
+                }
                 if (declaredLength >= 0 && seen != declaredLength) {
                     val truncated = java.io.IOException("The body ended after $seen of $declaredLength bytes")
                     wireFailure = truncated
@@ -1292,18 +1379,16 @@ class DefaultApiClient internal constructor(
             if (emptyBody) {
                 return -1
             }
-            var current = decoder
-            if (current == null) {
-                val first = wire.read()
-                if (first < 0) {
-                    emptyBody = true
-                    return -1
-                }
-                wire.unread(first)
-                current = openDecoder(encoding!!, wire)
-                decoder = current
+            if (decoder == null && wire.available() == 0) {
+                emptyBody = true
+                return -1
             }
-            return current.read(buffer, 0, buffer.size)
+            return try {
+                val current = decoder ?: DecodedBody(encoding!!, wire) { openDecoder(encoding, it) }.also { decoder = it }
+                current.read(buffer, 0, buffer.size)
+            } catch (e: java.io.IOException) {
+                throw decoderFailure ?: e
+            }
         }
 
         /** The SDK's error for a failed read. */
@@ -1321,6 +1406,8 @@ class DefaultApiClient internal constructor(
                     )
                 failure is kotlinx.coroutines.CancellationException -> failure
                 failure is IllegalStateException -> failure
+                failure is CutOffBody ->
+                    StreamException("The $encoding response body was cut off after $seen bytes", failure, method, path)
                 wireFailure == null && encoding != null ->
                     ApiException(
                         status,
@@ -1393,6 +1480,7 @@ private class Hop(
             handle.abort()
         } else {
             response.bodyAsBytes()
+            BrokenBodies.take(response)?.let { throw it }
         }
     }
 }
@@ -1453,22 +1541,322 @@ private fun openDecoder(
     wire: java.io.InputStream,
 ): java.io.InputStream =
     when (encoding) {
-        "gzip", "x-gzip" -> java.util.zip.GZIPInputStream(wire)
+        "gzip", "x-gzip" -> GzipMembers(wire)
         "deflate" -> java.util.zip.InflaterInputStream(wire)
-        else -> {
-            val className = if (encoding == "br") "org.brotli.dec.BrotliInputStream" else "com.github.luben.zstd.ZstdInputStream"
-            try {
-                Class
-                    .forName(className)
-                    .getConstructor(java.io.InputStream::class.java)
-                    .newInstance(wire) as java.io.InputStream
-            } catch (e: java.lang.reflect.InvocationTargetException) {
-                throw (e.cause as? java.io.IOException) ?: java.io.IOException("Failed to decode $encoding-encoded response", e)
-            } catch (e: ReflectiveOperationException) {
-                throw java.io.IOException("Received a $encoding-encoded response but the $encoding library is unavailable", e)
+        "br" -> openOptionalDecoder(encoding, "org.brotli.dec.BrotliInputStream", wire)
+        else -> openOptionalDecoder(encoding, "com.github.luben.zstd.ZstdInputStream", wire)
+    }
+
+/** Opens the decoder of an optional library through its class name, so the library can be absent. */
+private fun openOptionalDecoder(
+    encoding: String,
+    className: String,
+    wire: java.io.InputStream,
+): java.io.InputStream =
+    try {
+        Class
+            .forName(className)
+            .getConstructor(java.io.InputStream::class.java)
+            .newInstance(wire) as java.io.InputStream
+    } catch (e: java.lang.reflect.InvocationTargetException) {
+        throw (e.cause as? java.io.IOException) ?: java.io.IOException("Failed to decode $encoding-encoded response", e)
+    } catch (e: ReflectiveOperationException) {
+        throw java.io.IOException("Received a $encoding-encoded response but the $encoding library is unavailable", e)
+    }
+
+/** Raised when a body stops inside its compressed data, which is a lost connection and not a corrupt body. */
+internal class CutOffBody(
+    cause: Throwable,
+) : java.io.IOException("The body stopped inside its compressed data", cause)
+
+/**
+ * The decoded bytes of [wire], read through the codec that [open] gives. A codec that fails once it
+ * has read [wire] to its end wanted more bytes than there are, so its failure is a [CutOffBody]. The
+ * brotli codec reads on behind the end as if zeros followed, and then reports whatever it makes of them.
+ * The zstd codec can take a later frame that stops for the end of the body, so [ZstdFrames] watches it.
+ */
+private class DecodedBody(
+    encoding: String,
+    private val wire: java.io.InputStream,
+    open: (java.io.InputStream) -> java.io.InputStream,
+) : java.io.InputStream() {
+    private val frames = if (encoding == "zstd") ZstdFrames() else null
+    private var wireEnded = false
+
+    private val source =
+        object : java.io.InputStream() {
+            override fun read(): Int {
+                val one = ByteArray(1)
+                return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
+            }
+
+            override fun read(
+                buffer: ByteArray,
+                offset: Int,
+                length: Int,
+            ): Int {
+                val count = wire.read(buffer, offset, length)
+                if (count >= 0) {
+                    frames?.passed(buffer, offset, count)
+                    return count
+                }
+                wireEnded = true
+                if (frames?.isOpen == true) {
+                    throw java.io.EOFException("The zstd data has no end")
+                }
+                return -1
+            }
+
+            override fun close() = wire.close()
+        }
+
+    private val codec: java.io.InputStream = decoding { open(source) }
+
+    override fun read(): Int = decoding { codec.read() }
+
+    override fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int = decoding { codec.read(buffer, offset, length) }
+
+    override fun close() = codec.close()
+
+    private fun <T> decoding(step: () -> T): T =
+        try {
+            step()
+        } catch (e: java.io.IOException) {
+            throw if (wireEnded) CutOffBody(e) else e
+        }
+}
+
+/**
+ * Follows the bounds of the frames of a zstd body as its bytes pass. A body is any number of frames and
+ * skippable frames (RFC 8878), so it may end only between two of them.
+ */
+private class ZstdFrames {
+    /** What the bytes being collected are. */
+    private enum class Field { MAGIC, SKIPPABLE_SIZE, DESCRIPTOR, BLOCK_HEADER, UNKNOWN }
+
+    private var awaited = Field.MAGIC
+    private var fieldLength = 4
+    private var collected = 0
+    private var value = 0L
+    private var skip = 0L
+    private var hasChecksum = false
+
+    /** Whether the body would stop inside a frame if it ended here. */
+    val isOpen: Boolean
+        get() = awaited != Field.UNKNOWN && (awaited != Field.MAGIC || collected > 0 || skip > 0)
+
+    fun passed(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ) {
+        var at = offset
+        val end = offset + length
+        while (at < end && awaited != Field.UNKNOWN) {
+            if (skip > 0) {
+                val skipped = minOf(skip, (end - at).toLong())
+                skip -= skipped
+                at += skipped.toInt()
+                continue
+            }
+            value = value or ((buffer[at++].toLong() and 0xff) shl (8 * collected++))
+            if (collected == fieldLength) {
+                val whole = value
+                value = 0
+                collected = 0
+                take(whole)
             }
         }
     }
+
+    private fun take(whole: Long) {
+        when (awaited) {
+            Field.MAGIC ->
+                when {
+                    whole == 0xFD2FB528L -> expect(Field.DESCRIPTOR, 1)
+                    whole in 0x184D2A50L..0x184D2A5FL -> expect(Field.SKIPPABLE_SIZE, 4)
+                    // No frame starts here: the codec reports it.
+                    else -> awaited = Field.UNKNOWN
+                }
+            Field.SKIPPABLE_SIZE -> {
+                skip = whole
+                expect(Field.MAGIC, 4)
+            }
+            Field.DESCRIPTOR -> {
+                val singleSegment = whole and 0x20 != 0L
+                hasChecksum = whole and 0x04 != 0L
+                val sizeFlag = (whole shr 6).toInt()
+                val sizeBytes = if (sizeFlag == 0) (if (singleSegment) 1 else 0) else 1 shl sizeFlag
+                val dictionaryFlag = (whole and 0x03).toInt()
+                val dictionaryBytes = if (dictionaryFlag == 3) 4 else dictionaryFlag
+                skip = (if (singleSegment) 0L else 1L) + dictionaryBytes + sizeBytes
+                expect(Field.BLOCK_HEADER, 3)
+            }
+            Field.BLOCK_HEADER -> {
+                // A block of one repeated byte holds that byte alone, whatever its size says.
+                skip = if ((whole shr 1) and 0x03 == 1L) 1L else whole shr 3
+                if (whole and 0x01 != 0L) {
+                    skip += if (hasChecksum) 4 else 0
+                    expect(Field.MAGIC, 4)
+                }
+            }
+            Field.UNKNOWN -> Unit
+        }
+    }
+
+    private fun expect(
+        next: Field,
+        length: Int,
+    ) {
+        awaited = next
+        fieldLength = length
+    }
+}
+
+/**
+ * Decodes a gzip body of one or more members (RFC 1952). The JDK's own stream ends quietly when the
+ * body stops inside the header of a later member; this one raises [java.io.EOFException] there. What
+ * follows the last member and does not start another is ignored.
+ */
+private class GzipMembers(
+    private val wire: java.io.InputStream,
+) : java.io.InputStream() {
+    private val inflater = java.util.zip.Inflater(true)
+    private val checksum = java.util.zip.CRC32()
+    private val input = ByteArray(8192)
+    private var start = 0
+    private var end = 0
+    private var members = 0
+    private var inMember = false
+    private var ended = false
+
+    override fun read(): Int {
+        val one = ByteArray(1)
+        return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 0xff
+    }
+
+    override fun read(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int {
+        if (length == 0) {
+            return 0
+        }
+        while (!ended) {
+            if (!inMember && !openMember()) {
+                ended = true
+                break
+            }
+            val count = inflate(buffer, offset, length)
+            if (count > 0) {
+                checksum.update(buffer, offset, count)
+                return count
+            }
+            if (inflater.finished()) {
+                start = end - inflater.remaining
+                closeMember()
+            } else if (inflater.needsDictionary()) {
+                throw java.util.zip.ZipException("A gzip member needs a dictionary")
+            } else {
+                if (!fill()) {
+                    throw java.io.EOFException("The gzip data has no end")
+                }
+                inflater.setInput(input, start, end - start)
+            }
+        }
+        return -1
+    }
+
+    override fun close() {
+        ended = true
+        inflater.end()
+        wire.close()
+    }
+
+    private fun inflate(
+        buffer: ByteArray,
+        offset: Int,
+        length: Int,
+    ): Int =
+        try {
+            inflater.inflate(buffer, offset, length)
+        } catch (e: java.util.zip.DataFormatException) {
+            throw java.util.zip.ZipException(e.message ?: "Invalid gzip data").apply { initCause(e) }
+        }
+
+    /** Reads the header of the next member; false when the body has no other one. */
+    private fun openMember(): Boolean {
+        if (members > 0 && start == end && !fill()) {
+            return false
+        }
+        checksum.reset()
+        if (headerByte() != 0x1f || headerByte() != 0x8b) {
+            if (members > 0) {
+                return false
+            }
+            throw java.util.zip.ZipException("Not in GZIP format")
+        }
+        if (headerByte() != 8) {
+            throw java.util.zip.ZipException("Unsupported compression method")
+        }
+        val flags = headerByte()
+        repeat(6) { headerByte() }
+        if (flags and 4 != 0) {
+            repeat(headerByte() or (headerByte() shl 8)) { headerByte() }
+        }
+        for (nameOrComment in intArrayOf(8, 16)) {
+            if (flags and nameOrComment != 0) {
+                while (headerByte() != 0) continue
+            }
+        }
+        if (flags and 2 != 0) {
+            val expected = (checksum.value and 0xffff).toInt()
+            if (nextByte() or (nextByte() shl 8) != expected) {
+                throw java.util.zip.ZipException("Corrupt GZIP header")
+            }
+        }
+        checksum.reset()
+        inflater.reset()
+        inflater.setInput(input, start, end - start)
+        members++
+        inMember = true
+        return true
+    }
+
+    /** Checks the checksum and the length that end a member. */
+    private fun closeMember() {
+        var crc = 0L
+        var size = 0L
+        repeat(4) { crc = crc or (nextByte().toLong() shl (8 * it)) }
+        repeat(4) { size = size or (nextByte().toLong() shl (8 * it)) }
+        if (size != (inflater.bytesWritten and 0xffffffffL) || crc != checksum.value) {
+            throw java.util.zip.ZipException("Corrupt GZIP trailer")
+        }
+        inMember = false
+    }
+
+    private fun headerByte(): Int = nextByte().also { checksum.update(it) }
+
+    private fun nextByte(): Int {
+        if (start == end && !fill()) {
+            throw java.io.EOFException("The gzip data has no end")
+        }
+        return input[start++].toInt() and 0xff
+    }
+
+    /** Reads the next piece of the body, or says that there is none. */
+    private fun fill(): Boolean {
+        val count = wire.read(input, 0, input.size)
+        start = 0
+        end = maxOf(count, 0)
+        return count > 0
+    }
+}
 
 /**
  * The timeout, retry count and stream idle timeout one call asks for in place of the client's own
@@ -1576,14 +1964,14 @@ internal class TimeoutBudget(private val clock: Clock, private val timeoutMillis
     /** The error of an end-to-end timeout that ran out while the response headers were awaited. */
     fun expired(cause: Throwable): NetworkTimeoutException =
         NetworkTimeoutException(
-            "Request timed out: no response headers within the $timeoutMillis ms timeout",
+            "Request timed out after $timeoutMillis ms",
             java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
         )
 
     /** The error of an end-to-end timeout that ran out while a buffered body was being read. */
     fun bodyExpired(cause: Throwable): NetworkTimeoutException =
         NetworkTimeoutException(
-            "Request timed out: the response body was not read within the $timeoutMillis ms timeout",
+            "Request timed out after $timeoutMillis ms",
             java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted").also { it.initCause(cause) },
         )
 
@@ -1600,7 +1988,7 @@ internal class TimeoutBudget(private val clock: Clock, private val timeoutMillis
         val remaining = end?.let { -it.elapsedNow().inWholeMilliseconds }
         if (remaining != null && remaining <= 0) {
             throw NetworkTimeoutException(
-                "Request timed out: the $timeoutMillis ms end-to-end timeout was spent before the next hop",
+                "Request timed out after $timeoutMillis ms",
                 java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted"),
             )
         }
@@ -1622,7 +2010,7 @@ internal class TimeoutBudget(private val clock: Clock, private val timeoutMillis
         val remaining = -end.elapsedNow().inWholeMilliseconds
         if (remaining <= 0) {
             throw NetworkTimeoutException(
-                "Request timed out: the $timeoutMillis ms end-to-end timeout was spent before the next hop",
+                "Request timed out after $timeoutMillis ms",
                 java.net.SocketTimeoutException("end-to-end timeout of $timeoutMillis ms exhausted"),
             )
         }
@@ -2198,8 +2586,43 @@ internal fun declaredMultipartType(declared: String?): ContentType {
 /** The response headers of a transport response: every line of every name, in order. */
 internal fun responseHeadersOf(response: HttpResponse): ResponseHeaders {
     val lines = LinkedHashMap<String, List<String>>()
-    response.headers.forEach { name, values -> lines[name] = values }
+    response.headers.forEach { name, values ->
+        if (!name.equals(BrokenBodies.TICKET_HEADER, ignoreCase = true)) lines[name] = values
+    }
     return ResponseHeaders.of(lines)
+}
+
+/**
+ * The failures that cut a body of undeclared length short. Ktor drops the bytes a body still holds when it
+ * fails, so the transport of the SDK ends such a body instead and keeps the failure here, under the
+ * ticket its response carries in [TICKET_HEADER]. Whoever reads the body to its end takes the failure.
+ */
+internal object BrokenBodies {
+    const val TICKET_HEADER = "X-Sdk-Body-Ticket"
+    private val failures = java.util.concurrent.ConcurrentHashMap<String, java.io.IOException>()
+
+    fun keep(
+        ticket: String,
+        failure: java.io.IOException,
+    ) {
+        failures[ticket] = failure
+    }
+
+    fun take(response: HttpResponse): java.io.IOException? = response.headers[TICKET_HEADER]?.let { failures.remove(it) }
+}
+
+/**
+ * What broke a body whose [channel] reports its end, or null when the body is whole. A channel that failed
+ * can report a plain end to the next read, and it then names the failure as its closed cause.
+ */
+private suspend fun failureAtEnd(
+    response: HttpResponse,
+    channel: ByteReadChannel,
+): java.io.IOException? {
+    BrokenBodies.take(response)?.let { return it }
+    val cause = channel.closedCause ?: return null
+    kotlin.coroutines.coroutineContext.ensureActive()
+    return cause as? java.io.IOException ?: java.io.IOException("The body was cut off: $cause", cause)
 }
 
 /**
@@ -2231,7 +2654,7 @@ internal fun builtInEncodings(): String = buildString {
  * (`gzip`, `x-gzip` and `deflate`; `br`/`zstd` when their optional libraries are
  * present). An empty body, an empty value and `identity` are returned unchanged;
  * any other value raises [java.io.IOException], as does a body that is not valid
- * for the declared encoding. br/zstd are reached
+ * for the declared encoding; one that stops inside its compressed data raises [CutOffBody]. br/zstd are reached
  * through reflection so the optional libraries can be `compileOnly` — an absent
  * library raises [java.io.IOException] rather than returning the body still
  * encoded (the codec is never advertised, so only a non-conformant server sends it).
@@ -2264,10 +2687,8 @@ internal fun decodeContentEncoding(
         return decoded
     }
     return when (token) {
-        "gzip", "x-gzip" ->
-            java.util.zip.GZIPInputStream(data.inputStream()).use { readCapped(it, limit) }
-        "deflate" ->
-            java.util.zip.InflaterInputStream(data.inputStream()).use { readCapped(it, limit) }
+        "gzip", "x-gzip", "deflate" ->
+            DecodedBody(token, data.inputStream()) { openDecoder(token, it) }.use { readCapped(it, limit) }
         "br" -> decodeViaInputStream(data, "br", "org.brotli.dec.BrotliInputStream", limit)
         "zstd" -> decodeViaInputStream(data, "zstd", "com.github.luben.zstd.ZstdInputStream", limit)
         "", "identity" -> data
@@ -2290,21 +2711,7 @@ internal fun decodeViaInputStream(
     encoding: String,
     className: String,
     limit: Long = Long.MAX_VALUE,
-): ByteArray {
-    val unavailable = "Received a $encoding-encoded response but the $encoding library is unavailable"
-    val cls = try {
-        Class.forName(className)
-    } catch (e: ClassNotFoundException) {
-        throw java.io.IOException(unavailable, e)
-    }
-    return try {
-        val stream = cls.getConstructor(java.io.InputStream::class.java)
-            .newInstance(data.inputStream()) as java.io.InputStream
-        stream.use { readCapped(it, limit) }
-    } catch (e: ReflectiveOperationException) {
-        throw java.io.IOException(unavailable, e)
-    }
-}
+): ByteArray = DecodedBody(encoding, data.inputStream()) { openOptionalDecoder(encoding, className, it) }.use { readCapped(it, limit) }
 
 /**
  * Raised by [readCapped] when the decoded bytes pass `maxResponseBytes`; the client turns it into
@@ -2628,8 +3035,41 @@ internal fun resolveHttpClient(options: TransportOptions): HttpClient {
                 socketTimeoutMillis = options.timeout.toLong()
             }
         }
+        install(KEEP_QUERY_ORDER)
     }
 }
+
+/** A query as the caller wrote it, and as Ktor writes it after grouping the values by key. */
+private class OriginalQuery(val written: String, val grouped: String)
+
+private val ORIGINAL_QUERY = io.ktor.util.AttributeKey<OriginalQuery>("SdkOriginalQuery")
+
+/** Notes the query of [target] on the request when Ktor would send it in another order. */
+private fun HttpRequestBuilder.rememberQuery(target: String) {
+    val written = target.substringBefore('#').substringAfter('?', "")
+    val grouped = url.build().encodedQuery
+    if (written.isNotEmpty() && written != grouped) {
+        attributes.put(ORIGINAL_QUERY, OriginalQuery(written, grouped))
+    }
+}
+
+/**
+ * Sends a query in the order it was written. Ktor holds the parameters in a map, so `b=2&a=1&b=3`
+ * would leave as `b=2&b=3&a=1`. The written query is put behind the path, which Ktor copies
+ * unchanged. It happens at the send, after the other plugins, and a query that one of them
+ * changed is left alone.
+ */
+internal val KEEP_QUERY_ORDER =
+    createClientPlugin("KeepQueryOrder") {
+        on(Send) { request ->
+            val query = request.attributes.getOrNull(ORIGINAL_QUERY)
+            if (query != null && request.url.build().encodedQuery == query.grouped) {
+                request.url.encodedParameters = ParametersBuilder()
+                request.url.encodedPath += "?" + query.written
+            }
+            proceed(request)
+        }
+    }
 
 /** Platform-specific [HttpClient] factory; configured with engine, TLS, proxy, and common plugins. */
 internal expect fun buildPlatformHttpClient(options: TransportOptions): HttpClient

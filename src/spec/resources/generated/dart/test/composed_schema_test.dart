@@ -14,12 +14,12 @@ import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 
 void main() {
+  group('shared union behaviour', () {});
   group('Composed schemas', () {
     // oneOf with discriminator: PetFood
 
     test(
       'a oneOf value with a dry food payload decodes to its dry food variant',
-      tags: ['unions012'],
       () {
         final json = <String, dynamic>{'foodType': 'dry', 'weightKg': 2.5};
 
@@ -31,7 +31,6 @@ void main() {
 
     test(
       'a oneOf value with a wet food payload decodes to its wet food variant',
-      tags: ['unions013'],
       () {
         final json = <String, dynamic>{'foodType': 'wet', 'volumeMl': 400};
 
@@ -42,80 +41,153 @@ void main() {
     );
 
     test(
-      'an unknown discriminator value raises a serialization error',
-      tags: ['unions016'],
+      'an array body where a discriminated union is expected raises a serialization error',
       () {
-        // 4.7 — discriminator value not in the listed $ref mappings must
-        // surface as a SerializationException, not silently fall through nor
-        // bubble a generic ArgumentError.
-        final json = <String, dynamic>{'foodType': 'raw', 'calories': 300};
-
         expect(
-          () => PetFood.fromJson(json),
+          () => PetFood.fromJson(jsonDecode('[1,2]')),
           throwsA(
             isA<SerializationException>().having(
-              (e) => e.toString(),
+              (e) => e.message,
               'message',
-              contains("Unknown discriminator value 'raw' for PetFood"),
+              'Expected a JSON object for PetFood, got array',
             ),
           ),
         );
       },
     );
 
-    test(
-      'a missing discriminator raises a serialization error',
-      tags: ['unions015'],
-      () {
-        // No foodType key at all — disc is null, still not a listed value.
-        final json = <String, dynamic>{'calories': 300};
+    test('a union wrapper built from a variant holds that exact variant', () {
+      final dry = DryFood(weightKg: 2.5);
 
-        expect(
-          () => PetFood.fromJson(json),
-          throwsA(
-            isA<SerializationException>().having(
-              (e) => e.toString(),
-              'message',
-              contains("Missing discriminator property 'foodType' in PetFood"),
-            ),
-          ),
-        );
-      },
-    );
-
-    test('an empty discriminator value is refused', tags: ['unions024'], () {
-      // An empty discriminator value matches no listed mapping and must
-      // surface as a SerializationException, not route to a fitting variant.
-      final json = <String, dynamic>{'foodType': '', 'weightKg': 2.5};
-
-      expect(
-        () => PetFood.fromJson(json),
-        throwsA(isA<SerializationException>()),
-      );
+      expect(PetFood(dry).actualInstance, same(dry));
+      expect(PetFood.dryFood(dry).actualInstance, isA<DryFood>());
     });
 
     test(
-      'unknown discriminator error names the offending value',
-      tags: ['unions026'],
+      'a typed union factory accepts its own variant and refuses another type',
       () {
-        // CS4: the error message must surface the offending discriminator value
-        // so callers can diagnose server/spec drift.
-        final json = <String, dynamic>{'foodType': 'raw', 'calories': 300};
+        final dry = DryFood(weightKg: 2.5);
 
+        expect(PetFood.dryFood(dry).actualInstance, same(dry));
+        /* The compiler refuses another type, so the refusal is seen only past it. */
         expect(
-          () => PetFood.fromJson(json),
-          throwsA(
-            isA<SerializationException>().having(
-              (e) => e.toString(),
-              'message',
-              contains("Unknown discriminator value 'raw' for PetFood"),
-            ),
-          ),
+          () => Function.apply(PetFood.wetFood, [dry]),
+          throwsA(isA<TypeError>()),
         );
       },
     );
 
-    test('a DryFood serializes back to JSON', tags: ['unions020'], () {
+    test(
+      'a union wrapper built from its second variant holds that exact value',
+      () {
+        final parts = <Uint8List>[
+          Uint8List.fromList(utf8.encode('a')),
+          Uint8List.fromList(utf8.encode('b')),
+        ];
+
+        expect(
+          SetPetAvatarThumbnailRequest(parts).actualInstance,
+          equals(parts),
+        );
+      },
+    );
+
+    test(
+      'two union variants of the same type each have their own factory and accessor',
+      () {
+        const code = IdOrCode.string2('a1');
+
+        expect(code.isString2, isTrue);
+        expect(code.asString2, equals('a1'));
+        expect(code, equals(const IdOrCode.string('a1')));
+        expect(DossierSeconds.double2(45.0).asDouble2, equals(45.0));
+      },
+    );
+
+    test(
+      'a union of variants with only numeric additional properties serializes as a JSON object',
+      () {
+        const first = Metadata(additionalProperties: {'0': 'x'});
+        const second = Metadata(additionalProperties: {'1': 'y'});
+
+        expect(
+          jsonEncode(
+            const SlotChoice2.ofValues(<Object?>[first, second]).toJson(),
+          ),
+          equals('{"0":"x","1":"y"}'),
+        );
+      },
+    );
+
+    test(
+      'a composed wrapper cannot be reassigned and equal wrappers hash equally',
+      () {
+        PetFood decode() => PetFood.fromJson(<String, dynamic>{
+          'foodType': 'dry',
+          'weightKg': 2.5,
+        });
+        final food = decode();
+
+        expect(
+          () => (food as dynamic).actualInstance = null,
+          throwsA(isA<NoSuchMethodError>()),
+        );
+        expect({food, decode()}, hasLength(1));
+      },
+    );
+
+    test('an unknown discriminator value raises a serialization error', () {
+      // 4.7 — discriminator value not in the listed $ref mappings must
+      // surface as a SerializationException, not silently fall through nor
+      // bubble a generic ArgumentError.
+      final json = <String, dynamic>{'foodType': 'raw', 'calories': 300};
+
+      expect(
+        () => PetFood.fromJson(json),
+        throwsA(
+          isA<SerializationException>().having(
+            (e) => e.toString(),
+            'message',
+            contains("Unknown discriminator value 'raw' for PetFood"),
+          ),
+        ),
+      );
+    });
+
+    test('a missing discriminator raises a serialization error', () {
+      // No foodType key at all — disc is null, still not a listed value.
+      final json = <String, dynamic>{'calories': 300};
+
+      expect(
+        () => PetFood.fromJson(json),
+        throwsA(
+          isA<SerializationException>().having(
+            (e) => e.toString(),
+            'message',
+            contains("Missing discriminator property 'foodType' in PetFood"),
+          ),
+        ),
+      );
+    });
+
+    test('unknown discriminator error names the offending value', () {
+      // CS4: the error message must surface the offending discriminator value
+      // so callers can diagnose server/spec drift.
+      final json = <String, dynamic>{'foodType': 'raw', 'calories': 300};
+
+      expect(
+        () => PetFood.fromJson(json),
+        throwsA(
+          isA<SerializationException>().having(
+            (e) => e.toString(),
+            'message',
+            contains("Unknown discriminator value 'raw' for PetFood"),
+          ),
+        ),
+      );
+    });
+
+    test('a DryFood serializes back to JSON', () {
       final json = <String, dynamic>{'foodType': 'dry', 'weightKg': 2.5};
       final food = PetFood.fromJson(json);
 
@@ -125,8 +197,29 @@ void main() {
     });
 
     test(
+      'a payload with a discriminator becomes the variant or subtype that the discriminator names',
+      () {
+        final food = PetFood.fromJson(<String, dynamic>{
+          'foodType': 'dry',
+          'weightKg': 2.5,
+        });
+        final vehicle = Vehicle.fromJson(<String, dynamic>{
+          'vehicleType': 'car',
+          'plate': 'A1',
+          'doorCount': 5,
+        });
+
+        expect(food.actualInstance, isA<DryFood>());
+        expect(
+          jsonDecode(jsonEncode(food.toJson())),
+          equals(<String, dynamic>{'foodType': 'dry', 'weightKg': 2.5}),
+        );
+        expect(vehicle, isA<Car>());
+      },
+    );
+
+    test(
       'a subtype whose discriminator key is absent is filled with the mapping default',
-      tags: ['unions030'],
       () {
         final food = DryFood.fromJson(<String, dynamic>{'weightKg': 2.5});
 
@@ -134,21 +227,17 @@ void main() {
       },
     );
 
-    test(
-      'a discriminator set to null in a variant payload is refused',
-      tags: ['langdart029'],
-      () {
-        expect(
-          () => DryFood.fromJson(<String, dynamic>{
-            'foodType': null,
-            'weightKg': 2.5,
-          }),
-          throwsA(isA<SerializationException>()),
-        );
-      },
-    );
+    test('a discriminator set to null inside a variant payload is refused', () {
+      expect(
+        () => DryFood.fromJson(<String, dynamic>{
+          'foodType': null,
+          'weightKg': 2.5,
+        }),
+        throwsA(isA<SerializationException>()),
+      );
+    });
 
-    test('oneOf wrappers have value equality', tags: ['unions029'], () {
+    test('one Of wrappers have value equality', () {
       final json = <String, dynamic>{'foodType': 'dry', 'weightKg': 2.5};
       final a = PetFood.fromJson(json);
       final b = PetFood.fromJson(json);
@@ -159,7 +248,6 @@ void main() {
 
     test(
       'an unknown missing or empty discriminator fails with the SDKs serialization error',
-      tags: ['unions033'],
       () {
         for (final json in <Map<String, dynamic>>[
           {'foodType': 'raw', 'calories': 300},
@@ -175,19 +263,7 @@ void main() {
     );
 
     test(
-      'a oneOf wrappers typed accessor returns the held variant and nothing for the other',
-      tags: ['unions034'],
-      () {
-        final dry = PetFood.dryFood(DryFood(weightKg: 2.5));
-
-        expect(dry.asDryFood, isNotNull);
-        expect(dry.asWetFood, isNull);
-      },
-    );
-
-    test(
       'a union whose discriminator maps no value matches its variants by shape',
-      tags: ['unions048'],
       () {
         final members = TitledDiscriminatedMembers.fromJson(<String, dynamic>{
           'foodType': 'dry',
@@ -200,7 +276,6 @@ void main() {
 
     test(
       'match calls the function of the variant the union holds and returns its result',
-      tags: ['unions971'],
       () {
         final dry = PetFood.fromJson(<String, dynamic>{
           'foodType': 'dry',
@@ -225,31 +300,29 @@ void main() {
       },
     );
 
-    test(
-      'match on a union that holds no declared variant fails and names the union',
-      tags: ['unions972'],
-      () {
-        const foreign = SlotChoice(Duration.zero);
+    test('an error thrown by a match handler reaches the caller of match', () {
+      final dry = PetFood.fromJson(<String, dynamic>{
+        'foodType': 'dry',
+        'weightKg': 2.5,
+      });
 
-        expect(
-          () => foreign.match<String>(
-            onTextChoice: (choice) => 'text',
-            onNumberChoice: (choice) => 'number',
+      expect(
+        () => dry.match<String>(
+          onDryFood: (food) => throw StateError('handler failed'),
+          onWetFood: (food) => 'wet',
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            'handler failed',
           ),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'The SlotChoice union holds no declared variant',
-            ),
-          ),
-        );
-      },
-    );
+        ),
+      );
+    });
 
     test(
       'an empty object sent to a union decodes as the variant built from it',
-      tags: ['unions049'],
       () {
         final tracing = TracingConfiguration.fromJson(<String, dynamic>{});
 
@@ -259,7 +332,6 @@ void main() {
 
     test(
       'a oneof with no discriminator decodes as the first declared variant that can read the payload',
-      tags: ['unions050'],
       () {
         for (final (json, text) in <(Map<String, dynamic>, String?)>[
           ({'number': 3}, null),
@@ -274,8 +346,7 @@ void main() {
     );
 
     test(
-      'a base64 string or an empty array is refused by a union with no byte variant',
-      tags: ['unions051'],
+      'a union without a byte variant refuses base64 text and an empty array',
       () {
         for (final Object json in <Object>['YWJj', <dynamic>[]]) {
           expect(
@@ -292,7 +363,6 @@ void main() {
 
     test(
       'a discriminator mapping entry that names a schema outside the union is ignored',
-      tags: ['unions702'],
       () {
         expect(
           () => PetFood.fromJson(<String, dynamic>{
@@ -305,22 +375,7 @@ void main() {
     );
 
     test(
-      'a discriminator value not listed in the mapping fails to deserialize',
-      tags: ['unions035'],
-      () {
-        expect(
-          () => PetFood.fromJson(<String, dynamic>{
-            'foodType': 'raw',
-            'calories': 300,
-          }),
-          throwsA(isA<SerializationException>()),
-        );
-      },
-    );
-
-    test(
       'a factory wraps its variant and only its is accessor answers true',
-      tags: ['unions001'],
       () {
         final food = PetFood(DryFood(weightKg: 2.5));
 
@@ -333,8 +388,7 @@ void main() {
     );
 
     test(
-      'a composed variant round trips through its JSON constructor',
-      tags: ['langdart030'],
+      'a union wrapper written to JSON and read back holds the same variant',
       () {
         final wire =
             jsonDecode(jsonEncode(PetFood(WetFood(volumeMl: 400)).toJson()))
@@ -345,8 +399,7 @@ void main() {
     );
 
     test(
-      'a oneOf wrapper built from a variant holds it and serializes it with its discriminator',
-      tags: ['unions032'],
+      'a one Of wrapper built from a variant holds it and serializes it with its discriminator',
       () {
         final dry = PetFood.dryFood(DryFood(weightKg: 2.5));
         final wet = PetFood.wetFood(WetFood(volumeMl: 400));
@@ -365,8 +418,7 @@ void main() {
     );
 
     test(
-      'a status keyed result exposes its variant through typed accessors',
-      tags: ['langdart031'],
+      'a status keyed result identifies the variant it holds through its typed accessors',
       () {
         final reservation = ReserveStockResponse.reservation(
           const Reservation(reservationId: 1, quantity: 2),
@@ -377,27 +429,10 @@ void main() {
       },
     );
 
-    test(
-      'typed constructors and accessors of a composed type name the variant',
-      tags: ['langdart032'],
-      () {
-        final surgery = PetTreatment.surgery(
-          Surgery(procedureName: 'Spay', durationMinutes: 45),
-        );
-
-        expect(surgery.isSurgery, isTrue);
-        expect(surgery.isMedication, isFalse);
-        expect(surgery.asSurgery!.procedureName, equals('Spay'));
-        expect(surgery.asMedication, isNull);
-        expect(surgery.matchedInstances, hasLength(1));
-      },
-    );
-
     // anyOf without discriminator: PetTreatment
 
     test(
       'an anyOf value with a medication payload decodes to its medication variant',
-      tags: ['unions014'],
       () {
         final json = <String, dynamic>{
           'drugName': 'Amoxicillin',
@@ -410,27 +445,19 @@ void main() {
       },
     );
 
-    test(
-      'a single variant anyOf is its own actual and matched instance',
-      tags: ['unions003'],
-      () {
-        final treatment = PetTreatment.fromJson(<String, dynamic>{
-          'drugName': 'Amoxicillin',
-          'dosage': '250mg',
-        });
+    test('a single variant any Of is its own actual and matched instance', () {
+      final treatment = PetTreatment.fromJson(<String, dynamic>{
+        'drugName': 'Amoxicillin',
+        'dosage': '250mg',
+      });
 
-        expect(treatment.matchedInstances, hasLength(1));
-        expect(
-          treatment.actualInstance,
-          same(treatment.matchedInstances.first),
-        );
-        expect(treatment.actualInstance, isA<Medication>());
-      },
-    );
+      expect(treatment.matchedInstances, hasLength(1));
+      expect(treatment.actualInstance, same(treatment.matchedInstances.first));
+      expect(treatment.actualInstance, isA<Medication>());
+    });
 
     test(
       'an anyOf value with a surgery payload decodes to its surgery variant',
-      tags: ['unions006'],
       () {
         final json = <String, dynamic>{
           'procedureName': 'Spay',
@@ -443,7 +470,44 @@ void main() {
       },
     );
 
-    test('any of no matching variant raises', tags: ['unions007'], () {
+    test(
+      'an anyOf value that holds two matching variants equals one built from a single variant with the same json',
+      () {
+        final text = <String, dynamic>{'procedureName': 'P', 'notes': 'n'};
+        final surgery = Surgery.fromJson(text);
+        final twice = PetTreatment.ofValues([surgery, surgery]);
+        final once = PetTreatment.ofValues([surgery]);
+
+        expect(twice, equals(once));
+        expect(twice.hashCode, equals(once.hashCode));
+        expect(
+          twice,
+          isNot(
+            equals(
+              PetTreatment.ofValues([
+                Surgery.fromJson(<String, dynamic>{
+                  'procedureName': 'Q',
+                  'notes': 'n',
+                }),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'an anyOf keeps every variant that decodes even when no key matches',
+      () {
+        final value = Model2faSettingsValueValue.fromJson(<String, dynamic>{
+          'unrelated': 1,
+        });
+
+        expect(value.matchedInstances, [isA<Note>(), isA<Tagged>()]);
+      },
+    );
+
+    test('an anyOf payload that matches no variant is refused', () {
       // Cross-cutting `oneof-nondiscriminator-no-match-silent`: a body
       // that matches none of the anyOf variants must surface a
       // SerializationException, not a silently-empty union (data loss).
@@ -455,7 +519,7 @@ void main() {
       );
     });
 
-    test('any of serialize round trip', tags: ['unions008'], () {
+    test('an anyOf value survives a serialize and deserialize round trip', () {
       final json = <String, dynamic>{
         'drugName': 'Amoxicillin',
         'dosage': '250mg',
@@ -467,9 +531,7 @@ void main() {
     });
 
     test(
-      'an anyOf keeps all matching variants medication and surgery losslessly'
-      'losslessly',
-      tags: ['unions009'],
+      'an any Of keeps all matching variants medication and surgery losslessly',
       () {
         // anyOf is documented as matching a medication, a surgery, OR BOTH. A
         // payload satisfying both variants at once must retain BOTH — keeping
@@ -514,32 +576,50 @@ void main() {
     );
 
     test(
-      'anyOf shared property collision keeps the last variant emitted once'
-      'emitted once',
-      tags: ['unions010'],
+      'an anyOf value is written with its variants and their properties in declaration order',
       () {
-        // anyOf-collision-last-wins: both Medication and Surgery declare `notes`.
-        // Retaining both members with DIFFERENT `notes` values must encode the
-        // LAST-declared member's value (Surgery) and emit `notes` exactly once —
-        // never a duplicate JSON key.
-        final treatment = PetTreatment.ofValues(<Object?>[
-          Medication(drugName: 'Amoxicillin', notes: 'from-medication'),
-          Surgery(procedureName: 'Spay', notes: 'from-surgery'),
-        ]);
+        const json =
+            '{"drugName":"a","dosage":"d","procedureName":"p","durationMinutes":5}';
 
-        final serialized = jsonEncode(treatment.toJson());
-        final restored = jsonDecode(serialized) as Map<String, dynamic>;
+        final treatment = PetTreatment.fromJson(
+          jsonDecode(json) as Map<String, dynamic>,
+        );
 
-        // Surgery is the later-declared member, so its `notes` wins the collision.
-        expect(restored['notes'], equals('from-surgery'));
-        // `notes` appears exactly once — no duplicate key.
-        expect('"notes"'.allMatches(serialized).length, equals(1));
+        expect(jsonEncode(treatment.toJson()), equals(json));
       },
     );
 
     test(
+      'strings in a merged anyOf variant are written verbatim without HTML escaping',
+      () {
+        final treatment = PetTreatment.ofValues(<Object?>[
+          Medication(drugName: 'a<b>&c'),
+        ]);
+        expect(jsonEncode(treatment.toJson()), equals('{"drugName":"a<b>&c"}'));
+      },
+    );
+
+    test('any Of shared property collision keeps the last variant emitted once', () {
+      // anyOf-collision-last-wins: both Medication and Surgery declare `notes`.
+      // Retaining both members with DIFFERENT `notes` values must encode the
+      // LAST-declared member's value (Surgery) and emit `notes` exactly once —
+      // never a duplicate JSON key.
+      final treatment = PetTreatment.ofValues(<Object?>[
+        Medication(drugName: 'Amoxicillin', notes: 'from-medication'),
+        Surgery(procedureName: 'Spay', notes: 'from-surgery'),
+      ]);
+
+      final serialized = jsonEncode(treatment.toJson());
+      final restored = jsonDecode(serialized) as Map<String, dynamic>;
+
+      // Surgery is the later-declared member, so its `notes` wins the collision.
+      expect(restored['notes'], equals('from-surgery'));
+      // `notes` appears exactly once — no duplicate key.
+      expect('"notes"'.allMatches(serialized).length, equals(1));
+    });
+
+    test(
       'a shared property keeps the value of the later declared variant emitted once',
-      tags: ['unions002'],
       () {
         final treatment = PetTreatment.ofValues(<Object?>[
           Surgery(procedureName: 'Spay', notes: 'from-surgery'),
@@ -554,9 +634,17 @@ void main() {
       },
     );
 
+    test('treatment Record tries variants in declaration order', () {
+      final record = TreatmentRecord.fromJson(<String, dynamic>{
+        'drugName': 'Amoxicillin',
+        'procedureName': 'Spay',
+      });
+
+      expect(record.matchedInstances, [isA<Surgery>(), isA<Medication>()]);
+    });
+
     test(
-      'treatment Record tries variants in declaration order',
-      tags: ['unions025'],
+      'an anyOf keeps its variants in declaration order and not in alphabetical order',
       () {
         final record = TreatmentRecord.fromJson(<String, dynamic>{
           'drugName': 'Amoxicillin',
@@ -567,75 +655,29 @@ void main() {
       },
     );
 
-    test(
-      'an anyOf keeps its variants in declaration order not alphabetical order',
-      tags: ['unions005'],
-      () {
-        // TreatmentRecord declares Surgery before Medication, the reverse of
-        // alphabetical order. The first declared match is the actual instance.
-        final record = TreatmentRecord.fromJson(<String, dynamic>{
-          'drugName': 'Amoxicillin',
-          'procedureName': 'Spay',
-        });
+    test('any Of wrappers have value equality and a matching hash', () {
+      final json = <String, dynamic>{
+        'drugName': 'Amoxicillin',
+        'procedureName': 'Spay',
+      };
 
-        expect(record.matchedInstances, [isA<Surgery>(), isA<Medication>()]);
-        expect(record.actualInstance, isA<Surgery>());
-      },
-    );
+      final a = PetTreatment.fromJson(json);
+      final b = PetTreatment.fromJson(json);
 
-    test(
-      'anyOf wrappers have value equality and a matching hash',
-      tags: ['unions011'],
-      () {
-        final json = <String, dynamic>{
-          'drugName': 'Amoxicillin',
-          'procedureName': 'Spay',
-        };
-
-        final a = PetTreatment.fromJson(json);
-        final b = PetTreatment.fromJson(json);
-
-        expect(a, equals(b));
-        expect(a.hashCode, equals(b.hashCode));
-        expect(
-          a,
-          isNot(
-            equals(PetTreatment.fromJson(<String, dynamic>{'drugName': 'X'})),
-          ),
-        );
-      },
-    );
-
-    test(
-      'composed unions decoded from identical JSON compare equal',
-      tags: ['langdart033'],
-      () {
-        final json = <String, dynamic>{'foodType': 'dry', 'weightKg': 2.5};
-
-        final a = PetFood.fromJson(json);
-        final b = PetFood.fromJson(json);
-
-        expect(a, equals(b));
-        expect(a.hashCode, equals(b.hashCode));
-        expect(
-          a,
-          isNot(
-            equals(
-              PetFood.fromJson(<String, dynamic>{
-                'foodType': 'dry',
-                'weightKg': 3.5,
-              }),
-            ),
-          ),
-        );
-      },
-    );
+      expect(a, equals(b));
+      expect(a.hashCode, equals(b.hashCode));
+      expect(
+        a,
+        isNot(
+          equals(PetTreatment.fromJson(<String, dynamic>{'drugName': 'X'})),
+        ),
+      );
+    });
 
     // allOf with a discriminator: the base decodes to its subtype
 
     test(
-      'an allOf base decodes to the subtype its explicit discriminator mapping names',
-      tags: ['unions301'],
+      'an all Of base decodes to the subtype its explicit discriminator mapping names',
       () {
         final vehicle = Vehicle.fromJson(<String, dynamic>{
           'vehicleType': 'car',
@@ -657,8 +699,7 @@ void main() {
     );
 
     test(
-      'an allOf base decodes to the subtype its implicit schema name mapping names',
-      tags: ['unions302'],
+      'an all Of base decodes to the subtype its implicit schema name mapping names',
       () {
         final shape = Shape.fromJson(<String, dynamic>{
           'shapeType': 'Circle',
@@ -671,8 +712,7 @@ void main() {
     );
 
     test(
-      'an unknown allOf discriminator value fails and the error names the value',
-      tags: ['unions303'],
+      'an unknown all Of discriminator value fails and the error names the value',
       () {
         expect(
           () => Vehicle.fromJson(<String, dynamic>{
@@ -690,28 +730,21 @@ void main() {
       },
     );
 
-    test(
-      'an allOf base payload without its discriminator fails',
-      tags: ['unions304'],
-      () {
-        expect(
-          () => Vehicle.fromJson(<String, dynamic>{'plate': 'AB-12'}),
-          throwsA(
-            isA<SerializationException>().having(
-              (e) => e.toString(),
-              'message',
-              contains(
-                "Missing discriminator property 'vehicleType' in Vehicle",
-              ),
-            ),
+    test('an all Of base payload without its discriminator fails', () {
+      expect(
+        () => Vehicle.fromJson(<String, dynamic>{'plate': 'AB-12'}),
+        throwsA(
+          isA<SerializationException>().having(
+            (e) => e.toString(),
+            'message',
+            contains("Missing discriminator property 'vehicleType' in Vehicle"),
           ),
-        );
-      },
-    );
+        ),
+      );
+    });
 
     test(
-      'an allOf subtype writes its discriminator value when serialized',
-      tags: ['serializationobject301'],
+      'an all Of subtype writes its discriminator value when serialized',
       () {
         final car = Car(plate: 'AB-12', doorCount: 4);
 
@@ -720,8 +753,7 @@ void main() {
     );
 
     test(
-      'an allOf subtype of a base with an optional discriminator writes its mapping value',
-      tags: ['serializationobject302'],
+      'an all Of subtype of a base with an optional discriminator writes its mapping value',
       () {
         final boat = Boat(registration: 'R-1');
 
@@ -731,23 +763,19 @@ void main() {
 
     // allOf: PetWithOwner extends Pet fields
 
-    test(
-      'an allOf composite deserializes all of its properties',
-      tags: ['unions004'],
-      () {
-        final json = <String, dynamic>{
-          'name': 'Fido',
-          'photoUrls': ['http://example.com/fido.jpg'],
-          'ownerName': 'John Doe',
-          'ownerEmail': 'john@example.com',
-        };
+    test('an all Of composite deserializes all of its properties', () {
+      final json = <String, dynamic>{
+        'name': 'Fido',
+        'photoUrls': ['http://example.com/fido.jpg'],
+        'ownerName': 'John Doe',
+        'ownerEmail': 'john@example.com',
+      };
 
-        final pet = PetWithOwner.fromJson(json);
-        expect(pet, isNotNull);
-      },
-    );
+      final pet = PetWithOwner.fromJson(json);
+      expect(pet, isNotNull);
+    });
 
-    test('a PetWithOwner serializes to JSON', tags: ['unions021'], () {
+    test('a PetWithOwner serializes to JSON', () {
       final json = <String, dynamic>{
         'name': 'Fido',
         'photoUrls': ['http://example.com/fido.jpg'],
@@ -763,78 +791,51 @@ void main() {
       expect(restored['ownerName'], equals('John Doe'));
     });
 
-    test(
-      'an allOf PetWithOwner round trip preserves all fields',
-      tags: ['unions017'],
-      () {
-        final json = <String, dynamic>{
-          'name': 'Buddy',
-          'photoUrls': ['http://example.com/buddy.jpg'],
-          'ownerName': 'Jane Smith',
-        };
+    test('an allOf PetWithOwner round trip preserves all fields', () {
+      final json = <String, dynamic>{
+        'name': 'Buddy',
+        'photoUrls': ['http://example.com/buddy.jpg'],
+        'ownerName': 'Jane Smith',
+      };
 
-        final original = PetWithOwner.fromJson(json);
-        final serialized = jsonEncode(original.toJson());
-        final restored = PetWithOwner.fromJson(
-          jsonDecode(serialized) as Map<String, dynamic>,
-        );
+      final original = PetWithOwner.fromJson(json);
+      final serialized = jsonEncode(original.toJson());
+      final restored = PetWithOwner.fromJson(
+        jsonDecode(serialized) as Map<String, dynamic>,
+      );
 
-        expect(restored, isNotNull);
-      },
-    );
+      expect(restored.name, equals(original.name));
+      expect(restored.ownerName, equals(original.ownerName));
+      expect(restored.ownerName, equals('Jane Smith'));
+      expect(restored.photoUrls, equals(original.photoUrls));
+    });
 
     // oneOf of primitive/array variants: SetPetAvatarThumbnailRequest
     // (oneOf: [string/byte, array of string/byte]). Regression for the
     // value-less empty-stub that silently dropped the payload.
 
-    test(
-      'setPetAvatarThumbnail round-trips a byte oneOf through base64',
-      tags: ['unions023'],
-      () {
-        final bytes = Uint8List.fromList(<int>[0x01, 0x02, 0x03, 0x04]);
+    test('a byte variant of a oneOf round trips through base64 text', () {
+      final bytes = Uint8List.fromList(<int>[0x01, 0x02, 0x03, 0x04]);
 
-        final req = SetPetAvatarThumbnailRequest(bytes);
-        expect(req.actualInstance, equals(bytes));
+      final req = SetPetAvatarThumbnailRequest(bytes);
+      expect(req.actualInstance, equals(bytes));
 
-        // The scalar `format:byte` variant must travel as a base64 STRING,
-        // not a JSON int-array [1,2,3,4], not the raw bytes, not an empty
-        // map/object. base64('AQIDBA==') is the canonical wire form here.
-        final encoded = req.toJson();
-        expect(encoded, isA<String>());
-        expect(encoded, equals('AQIDBA=='));
-        expect(encoded, equals(base64Encode(bytes)));
+      // The scalar `format:byte` variant must travel as a base64 STRING,
+      // not a JSON int-array [1,2,3,4], not the raw bytes, not an empty
+      // map/object. base64('AQIDBA==') is the canonical wire form here.
+      final encoded = req.toJson();
+      expect(encoded, isA<String>());
+      expect(encoded, equals('AQIDBA=='));
+      expect(encoded, equals(base64Encode(bytes)));
 
-        // Deserializing that base64 string recovers exactly the 4 bytes.
-        final restored = SetPetAvatarThumbnailRequest.fromJson(encoded);
-        expect(restored.actualInstance, isA<Uint8List>());
-        expect(restored.actualInstance, equals(bytes));
-      },
-    );
-
-    test(
-      'scalar base64 string resolves to the scalar variant not a list'
-      'decode',
-      tags: ['unions018'],
-      () {
-        // A scalar base64 string must deserialize to the SCALAR variant (one
-        // Uint8List), NOT be mis-parsed element-by-element into a List. The
-        // scalar branch is declared before the array branch so ordering holds.
-        final bytes = Uint8List.fromList(<int>[0x01, 0x02, 0x03, 0x04]);
-        final wire = base64Encode(bytes);
-
-        final req = SetPetAvatarThumbnailRequest.fromJson(wire);
-        expect(req.actualInstance, isA<Uint8List>());
-        // The scalar variant is a Uint8List (which IS a List<int>), so the
-        // meaningful ordering check is that it was NOT mis-parsed into the ARRAY
-        // variant (a List<Uint8List>) element-by-element.
-        expect(req.actualInstance, isNot(isA<List<Uint8List>>()));
-        expect(req.actualInstance, equals(bytes));
-      },
-    );
+      // Deserializing that base64 string recovers exactly the 4 bytes.
+      final restored = SetPetAvatarThumbnailRequest.fromJson(encoded);
+      expect(restored.actualInstance, isA<Uint8List>());
+      expect(restored.actualInstance, equals(bytes));
+    });
 
     test(
       'a binary value or a list of binary values is written as a list of base64 text items',
-      tags: ['misc049'],
       () {
         final a = Uint8List.fromList(<int>[1, 2]);
         final b = Uint8List.fromList(<int>[3, 4]);
@@ -849,22 +850,7 @@ void main() {
     );
 
     test(
-      'a scalar byte variant serializes to a base64 string not raw bytes or an integer array',
-      tags: ['unions019'],
-      () {
-        final bytes = Uint8List.fromList(<int>[10, 20, 30]);
-        final wire = base64Encode(bytes);
-
-        final req = SetPetAvatarThumbnailRequest.fromJson(wire);
-        expect(req.actualInstance, isA<Uint8List>());
-        expect(req.actualInstance, equals(bytes));
-        expect(req.toJson(), equals(wire));
-      },
-    );
-
-    test(
-      'an array-of-byte variant of a oneOf round trips through base64',
-      tags: ['unions022'],
+      'an array of byte variant of a oneOf round trips through base64 text',
       () {
         final a = Uint8List.fromList(<int>[1, 2]);
         final b = Uint8List.fromList(<int>[3, 4]);
@@ -880,9 +866,19 @@ void main() {
     );
 
     test(
-      'a byte valued union decoded from identical wire JSON compares equal to its twin'
-      'bytes are value-equal and hash equally',
-      tags: ['langdart083'],
+      'dictionaries with the same entries in another key order compare and hash equal',
+      () {
+        const a = EdgeCases(freeFormAny: {'k': 1, 's': 'v'});
+        const b = EdgeCases(freeFormAny: {'s': 'v', 'k': 1});
+        const c = EdgeCases(freeFormAny: {'k': 2, 's': 'v'});
+        expect(a, equals(b));
+        expect(a, isNot(equals(c)));
+        expect(a.hashCode, equals(b.hashCode));
+      },
+    );
+
+    test(
+      'two unions of bytes decoded from the same json are equal and hash equally',
       () {
         // M5 regression: the scalar `byte` variant decodes to a fresh Uint8List
         // per call, whose built-in `==` is identity. Two unions built from the
@@ -905,9 +901,7 @@ void main() {
     );
 
     test(
-      'an array valued union decoded from identical wire JSON compares equal to its twin'
-      'bytes are value-equal and hash equally',
-      tags: ['langdart084'],
+      'two unions of a list of bytes decoded from the same json are equal and hash equally',
       () {
         // M5 regression for the ARRAY variant (List<Uint8List>): nested byte
         // lists are still identity-compared by Dart's built-in `==`, so the
@@ -927,25 +921,7 @@ void main() {
     );
 
     test(
-      'two unions with differing byte values compare unequal',
-      tags: ['langdart085'],
-      () {
-        // Sanity: deep-equality must still distinguish genuinely different
-        // payloads — the fix must not collapse all unions to "equal".
-        final a = SetPetAvatarThumbnailRequest.fromJson(
-          base64Encode(Uint8List.fromList(<int>[1, 2, 3])),
-        );
-        final b = SetPetAvatarThumbnailRequest.fromJson(
-          base64Encode(Uint8List.fromList(<int>[9, 9, 9])),
-        );
-
-        expect(a, isNot(equals(b)));
-      },
-    );
-
-    test(
       'a union wrapper built from a variant holds that exact value and cannot replace it',
-      tags: ['unions037'],
       () {
         final dry = DryFood(weightKg: 2);
         final food = PetFood.dryFood(dry);
@@ -956,7 +932,6 @@ void main() {
 
     test(
       'a union body that cannot be decoded raises the serialization error such as a bad discriminator',
-      tags: ['unions038'],
       () {
         expect(
           () => PetFood.fromJson({'foodType': 'fish'}),
@@ -975,7 +950,6 @@ void main() {
 
     test(
       'building a union wrapper from a value never validates it or throws even for null',
-      tags: ['unions039'],
       () {
         expect(() => PetFood(null), returnsNormally);
         expect(() => PetFood('not a food'), returnsNormally);
@@ -984,8 +958,7 @@ void main() {
     );
 
     test(
-      'a union wrappers typed accessor returns the variant it holds and nothing for the others',
-      tags: ['unions040'],
+      'a one of wrappers typed accessor returns the held variant and nothing for the other',
       () {
         final dry = DryFood(weightKg: 2);
         final food = PetFood.dryFood(dry);
@@ -999,7 +972,6 @@ void main() {
 
     test(
       'a one Of without a discriminator decodes each JSON shape to the variant that describes it',
-      tags: ['unions041'],
       () {
         final byString = SetPetAvatarThumbnailRequest.fromJson(
           base64Encode(<int>[104, 105]),
@@ -1023,8 +995,7 @@ void main() {
     );
 
     test(
-      'a union wrapper built with no variant holds no instance so every is accessor is false',
-      tags: ['unions042'],
+      'a union wrapper built with no variant answers false for every variant check',
       () {
         const food = PetFood(null);
 
@@ -1037,25 +1008,7 @@ void main() {
     );
 
     test(
-      'an enum value outside its enum is refused naming the value and the enum',
-      tags: ['langdart093'],
-      () {
-        expect(
-          () => Color.fromJson('mauve'),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              "Unexpected value 'mauve' for enum Color",
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'a missing discriminator and an unknown one each have one message naming the model',
-      tags: ['langdart094'],
+      'a missing or unknown discriminator value is refused with an error naming the model',
       () {
         Matcher refused(String message) => throwsA(
           isA<SerializationException>().having(
@@ -1075,9 +1028,26 @@ void main() {
       },
     );
 
+    test('a union given a value outside its variants is refused', () {
+      for (final values in <List<Object?>>[
+        ['kibble'],
+        [Medication(drugName: 'Amoxicillin'), 'kibble'],
+      ]) {
+        expect(
+          PetTreatment.ofValues(values).toJson,
+          throwsA(
+            isA<SerializationException>().having(
+              (e) => e.message,
+              'message',
+              'PetTreatment holds a value that is not one of its variants',
+            ),
+          ),
+        );
+      }
+    });
+
     test(
-      'a union that holds nothing is refused by name when it is written',
-      tags: ['langdart095'],
+      'a union with no instance is refused when serialized with an error naming it',
       () {
         for (final (name, write) in <(String, Object? Function())>[
           ('PetTreatment', const PetTreatment.ofValues([]).toJson),
@@ -1099,8 +1069,7 @@ void main() {
     );
 
     test(
-      'a scalar anyOf keeps every match and equals the union built from the value',
-      tags: ['langdart096'],
+      'an anyOf value decoded from data that matches two variants equals the value a factory builds from it',
       () {
         final decoded = DossierSeconds.fromJson(45);
         const built = DossierSeconds.double_(45);
@@ -1115,7 +1084,6 @@ void main() {
 
     test(
       'a discriminator value set on a subtype is written as given not replaced by the default',
-      tags: ['unions043'],
       () {
         final dry = DryFood(foodType: 'custom', weightKg: 1);
 
@@ -1124,27 +1092,30 @@ void main() {
     );
   });
   group('Union schema and equality', () {
-    test(
-      'a payload that breaks a variants schema is not accepted as that variant and fails',
-      tags: ['misc045'],
-      () {
-        for (final json in <Map<String, dynamic>>[
-          <String, dynamic>{'foodType': 'dry'},
-          <String, dynamic>{'foodType': 3, 'weightKg': 2.5},
-          <String, dynamic>{'FoodType': 'dry', 'weightKg': 2.5},
-          <String, dynamic>{'foodType': 'dry', 'weightKg': 'heavy'},
-        ]) {
-          expect(
-            () => PetFood.fromJson(json),
-            throwsA(isA<SerializationException>()),
-          );
-        }
-      },
-    );
+    test('a payload breaking a variant schema is refused as that variant', () {
+      for (final json in <Map<String, dynamic>>[
+        <String, dynamic>{'foodType': 'dry'},
+        <String, dynamic>{'foodType': 3, 'weightKg': 2.5},
+        <String, dynamic>{'FoodType': 'dry', 'weightKg': 2.5},
+        <String, dynamic>{'foodType': 'dry', 'weightKg': 'heavy'},
+      ]) {
+        expect(
+          () => PetFood.fromJson(json),
+          throwsA(isA<SerializationException>()),
+        );
+      }
+      /* A variant without a discriminator is validated too, not matched by its keys alone. */
+      expect(
+        () => PetTreatment.fromJson(<String, dynamic>{
+          'procedureName': 'Spay',
+          'durationMinutes': 'forty-five',
+        }),
+        throwsA(isA<SerializationException>()),
+      );
+    });
 
     test(
       'unions with equal content compare and hash equally and unequal content compares unequal',
-      tags: ['misc046'],
       () {
         final first = PetFood(Uint8List.fromList([1, 2, 3]));
         final second = PetFood(Uint8List.fromList([1, 2, 3]));
@@ -1154,24 +1125,9 @@ void main() {
         expect(first, isNot(equals(PetFood(Uint8List.fromList([1, 2, 4])))));
       },
     );
-    test(
-      'when a payload matches several union variants decoding picks the first declared variant',
-      tags: ['misc291'],
-      () {
-        final treatment = PetTreatment.fromJson(<String, dynamic>{
-          'drugName': 'Amoxicillin',
-          'dosage': '500mg',
-          'procedureName': 'Spay',
-          'durationMinutes': 45,
-        });
-
-        expect(treatment.actualInstance, isA<Medication>());
-      },
-    );
 
     test(
-      'a union wrapper serializes to the bare variant payload and reading it back restores the value',
-      tags: ['misc292'],
+      'a union wrapper serializes to its bare variant payload and reads back the value',
       () {
         final req = SetPetAvatarThumbnailRequest(
           Uint8List.fromList(<int>[0x68, 0x69]),
@@ -1190,22 +1146,7 @@ void main() {
     );
 
     test(
-      'resolving an anyOf value returns every matching variant and skips the others',
-      tags: ['misc293'],
-      () {
-        final treatment = PetTreatment.fromJson(<String, dynamic>{
-          'procedureName': 'Spay',
-          'durationMinutes': 45,
-        });
-
-        expect(treatment.matchedInstances, hasLength(1));
-        expect(treatment.actualInstance, isA<Surgery>());
-      },
-    );
-
-    test(
       'a subtype payload without its discriminator decodes as the variant its mapping names',
-      tags: ['misc294'],
       () {
         final food = DryFood.fromJson(<String, dynamic>{'weightKg': 2.5});
 
@@ -1215,8 +1156,7 @@ void main() {
     );
 
     test(
-      'a oneOf with a byte string variant round trips through base64 and a non list is refused',
-      tags: ['misc295'],
+      'a one Of with a byte string variant round trips through base64 and a non list is refused',
       () {
         expect(
           () =>
@@ -1227,8 +1167,7 @@ void main() {
     );
 
     test(
-      'each union variant has a typed constructor or factory and a typed accessor that identify it',
-      tags: ['unions044'],
+      'each variant of a union has a typed constructor or factory and a typed accessor that identify the variant',
       () {
         final food = PetFood.dryFood(
           DryFood.fromJson(<String, dynamic>{
@@ -1241,12 +1180,46 @@ void main() {
         expect(food.isWetFood, isFalse);
         expect(food.asDryFood?.weightKg, equals(2.5));
         expect(food.asWetFood, isNull);
+
+        final surgery = PetTreatment.surgery(
+          Surgery(procedureName: 'Spay', durationMinutes: 45),
+        );
+
+        expect(surgery.isSurgery, isTrue);
+        expect(surgery.isMedication, isFalse);
+        expect(surgery.asSurgery?.procedureName, equals('Spay'));
+        expect(surgery.asMedication, isNull);
+        expect(surgery.matchedInstances, hasLength(1));
+      },
+    );
+
+    test('a union prints the value it holds', () {
+      expect(
+        PetTreatUpdate.string('treat').toString(),
+        equals('PetTreatUpdate(treat)'),
+      );
+      expect(PetTreatUpdate.int(0).toString(), equals('PetTreatUpdate(0)'));
+
+      final text = PetFood(DryFood(weightKg: 2.5)).toString();
+
+      expect(text, startsWith('PetFood(DryFood(foodType: dry, weightKg: 2.5'));
+      expect(text, isNot(contains('Instance of')));
+    });
+
+    test(
+      'the accessor of a value type variant not held is empty rather than zero',
+      () {
+        final text = PetTreatUpdate.string('treat');
+        final number = PetTreatUpdate.int(0);
+
+        expect(number.asInt, equals(0));
+        expect(text.asInt, isNull);
+        expect(number.asString, isNull);
       },
     );
 
     test(
       'two union values built from the same data compare equal decoded or built by a factory',
-      tags: ['unions045'],
       () {
         final decoded = PetFood.fromJson(<String, dynamic>{
           'foodType': 'dry',
@@ -1264,8 +1237,7 @@ void main() {
     );
 
     test(
-      'when a payload matches several anyOf variants each matching variant reports itself',
-      tags: ['unions046'],
+      'when a payload matches several any Of variants each matching variant reports itself',
       () {
         final treatment = PetTreatment.fromJson(<String, dynamic>{
           'drugName': 'Amoxicillin',
@@ -1289,7 +1261,6 @@ void main() {
     );
     test(
       'decoding a union value that matches none of its candidates raises a serialization error',
-      tags: ['serialization076'],
       () {
         expect(
           () =>
@@ -1301,7 +1272,6 @@ void main() {
 
     test(
       'a missing or null discriminator property makes decoding fail naming the missing key',
-      tags: ['serialization082'],
       () {
         expect(
           () => PetFood.fromJson(<String, dynamic>{'weightKg': 2.5}),
@@ -1318,7 +1288,6 @@ void main() {
 
     test(
       'a discriminator value that is not a listed mapping name raises a clear error not a fall through',
-      tags: ['unions047'],
       () {
         expect(
           () => PetFood.fromJson(<String, dynamic>{'foodType': ''}),
@@ -1331,6 +1300,30 @@ void main() {
               (e) => e.message,
               'message',
               contains('fish'),
+            ),
+          ),
+        );
+      },
+    );
+  });
+
+  // Dart feature: a union wraps an Object, so its exhaustive match() has a fallthrough at runtime.
+  group('language specifics', () {
+    test(
+      'match on a union that holds no declared variant fails and names the union',
+      () {
+        const foreign = SlotChoice(Duration.zero);
+
+        expect(
+          () => foreign.match<String>(
+            onTextChoice: (choice) => 'text',
+            onNumberChoice: (choice) => 'number',
+          ),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'The SlotChoice union holds no declared variant',
             ),
           ),
         );

@@ -26,7 +26,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 
 /** Tests of the paged lists: the pages of the generated `...Pages` methods and the factories behind them. */
@@ -218,7 +218,6 @@ class PaginatorTest {
     private suspend fun names(list: kotlinx.coroutines.flow.Flow<com.example.petstore.models.Pet>): List<String> = list.toList().map { it.name }
 
     @Test
-    @Tag("pagination001")
     @DisplayName("a paged operation reads no page until the first item or page is requested")
     fun aPagedOperationReadsNoPageUntilTheFirstItemOrPageIsRequested() {
         catalogServer(2, 2).use { server ->
@@ -233,7 +232,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination002")
     @DisplayName("a token cursor operation yields every item of every page in order sending each next cursor")
     fun aTokenCursorOperationYieldsEveryItemOfEveryPageInOrderSendingEachNextCursor() {
         catalogServer(3, 2).use { server ->
@@ -246,7 +244,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination003")
     @DisplayName("the next request is sent only when the consumer asks for more items")
     fun theNextRequestIsSentOnlyWhenTheConsumerAsksForMoreItems() {
         catalogServer(3, 2).use { server ->
@@ -263,9 +260,8 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination960")
-    @DisplayName("A requestUrl on a Pages method is the first page only, and the next page is requested as the document says")
-    fun aRequestUrlIsTheFirstPageOnlyAndTheNextPageIsRequestedAsTheDocumentSays() {
+    @DisplayName("a request url on a pages method is the first page only, and the next pages are requested as the document says")
+    fun aRequestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays() {
         catalogServer(3, 1).use { server ->
             val paginator =
                 petApi(server).listPetCatalogPages(ListPetCatalogOptions(requestUrl = "${server.url()}/saved/list?cursor=c1"))
@@ -287,7 +283,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination004")
     @DisplayName("an offset and limit operation advances the offset by the items received and ends on an empty page")
     fun anOffsetAndLimitOperationAdvancesTheOffsetByTheItemsReceivedAndEndsOnAnEmptyPage() {
         offsetServer().use { server ->
@@ -300,7 +295,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination005")
     @DisplayName("a page number operation starts at the supplied page and increments it")
     fun aPageNumberOperationStartsAtTheSuppliedPageAndIncrementsIt() {
         pageNumberServer().use { server ->
@@ -313,7 +307,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination006")
     @DisplayName("an id cursor operation ends when has more is false")
     fun anIdCursorOperationEndsWhenHasMoreIsFalse() {
         afterServer().use { server ->
@@ -327,7 +320,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination007")
     @DisplayName("a Link header operation follows rel next and ends when it is absent")
     fun aLinkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent() {
         sameOriginFeed(3).use { server ->
@@ -338,7 +330,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination008")
     @DisplayName("a Link next URL on another origin is refused and no credentials are sent to it")
     fun aLinkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt() {
         PagedServer { _, _ -> Reply.ok("[${petJson("stolen")}]") }.use { elsewhere ->
@@ -361,7 +352,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination009")
     @DisplayName("an empty page with a next cursor continues and an absent null or empty cursor ends iteration")
     fun anEmptyPageWithANextCursorContinuesAndAnAbsentNullOrEmptyCursorEndsIteration() {
         for (end in listOf("", ",\"next_cursor\":null", ",\"next_cursor\":\"\"")) {
@@ -381,7 +371,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination010")
     @DisplayName("pages yield one page per response with its items status headers body and next cursor")
     fun pagesYieldOnePagePerResponseWithItsItemsStatusHeadersBodyAndNextCursor() {
         PagedServer { request, _ ->
@@ -401,7 +390,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination011")
     @DisplayName("the cursor passed to the paged method is the starting position and the first request sends it")
     fun theCursorPassedToThePagedMethodIsTheStartingPositionAndTheFirstRequestSendsIt() {
         catalogServer(3, 1).use { server ->
@@ -414,7 +402,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination012")
     @DisplayName("resuming with the next cursor of a page continues with the following page")
     fun resumingWithTheNextCursorOfAPageContinuesWithTheFollowingPage() {
         catalogServer(3, 1).use { server ->
@@ -436,7 +423,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination013")
     @DisplayName("every other parameter including the page size is repeated unchanged on each page request")
     fun everyOtherParameterIncludingThePageSizeIsRepeatedUnchangedOnEachPageRequest() {
         catalogServer(3, 1).use { server ->
@@ -453,7 +439,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination014")
     @DisplayName("a repeated cursor or an offset that does not advance raises a pagination error not a loop")
     fun aRepeatedCursorOrAnOffsetThatDoesNotAdvanceRaisesAPaginationErrorNotALoop() {
         PagedServer { _, number -> Reply.ok("{\"items\":[${petJson("p$number")}],\"next_cursor\":\"c1\"}") }.use { server ->
@@ -469,7 +454,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination015")
     @DisplayName("an error on a later page is raised after the earlier items are delivered and ends iteration")
     fun anErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAndEndsIteration() {
         PagedServer { request, _ -> if (request.param("cursor") == null) Reply.ok(catalogBody(0, 2, 3)) else Reply(404, "{}") }.use { server ->
@@ -485,9 +469,8 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination016")
-    @DisplayName("a 503 on the second page is retried under the retry rules and iteration continues")
-    fun a503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues() {
+    @DisplayName("a 503 on the second page is retried and iteration continues")
+    fun a503OnTheSecondPageIsRetriedAndIterationContinues() {
         PagedServer { _, number -> if (number == 2) Reply.status(503) else Reply.ok(catalogBody(if (number == 1) 0 else 1, 1, 2)) }.use { server ->
             val api = petApi(server, TransportOptions.builder().maxRetries(2).build())
             assertEquals(listOf("p0-0", "p1-0"), runBlocking { names(api.listPetCatalogPages().items()) })
@@ -496,7 +479,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination017")
     @DisplayName("the per call timeout headers and retry count apply to each page request")
     fun thePerCallTimeoutHeadersAndRetryCountApplyToEachPageRequest() {
         PagedServer { _, number -> if (number % 2 == 1) Reply.status(503) else Reply.ok(catalogBody(if (number == 2) 0 else 1, 1, 2)) }.use { server ->
@@ -522,7 +504,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination018")
     @DisplayName("stopping early sends no further request and leaves nothing to close")
     fun stoppingEarlySendsNoFurtherRequestAndLeavesNothingToClose() {
         catalogServer(3, 2).use { server ->
@@ -554,7 +535,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination019")
     @DisplayName("cancelling mid iteration aborts the in flight page request and is not a timeout")
     fun cancellingMidIterationAbortsTheInFlightPageRequestAndIsNotATimeout() {
         PagedServer { request, _ ->
@@ -594,7 +574,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination020")
     @DisplayName("iterating a second time starts again from the starting position")
     fun iteratingASecondTimeStartsAgainFromTheStartingPosition() {
         catalogServer(2, 2).use { server ->
@@ -608,7 +587,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination021")
     @DisplayName("a page that does not decode fails with a serialization error after the earlier items")
     fun aPageThatDoesNotDecodeFailsWithASerializationErrorAfterTheEarlierItems() {
         PagedServer { _, number ->
@@ -627,7 +605,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination022")
     @DisplayName("a refreshed credential is used for the next page")
     fun aRefreshedCredentialIsUsedForTheNextPage() {
         catalogServer(3, 1).use { server ->
@@ -675,7 +652,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination023")
     @DisplayName("an error from a Link driven page request carries the path without the query")
     fun anErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery() {
         PagedServer { request, _ ->
@@ -704,9 +680,8 @@ class PaginatorTest {
             .toSortedSet()
 
     @Test
-    @Tag("pagination024")
     @DisplayName("an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method")
-    fun anOperationWithAmbiguousCursorsSeveralArraysOrANonGETMethodGetsNoPagedMethod() {
+    fun anOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGetMethodOrSeveral2xxBodiesGetsNoPagedMethod() {
         assertEquals(
             setOf(
                 "listPetCatalogPages",
@@ -725,7 +700,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination025")
     @DisplayName("a paged method has the same parameters in the same order as the base method")
     fun aPagedMethodHasTheSameParametersInTheSameOrderAsTheBaseMethod() {
         for (pages in PetApi::class.java.methods.filter { it.name.endsWith("Pages") }) {
@@ -741,7 +715,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination026")
     @DisplayName("the generator option overrides inference and can switch an operation or the feature off")
     fun theGeneratorOptionOverridesInferenceAndCanSwitchAnOperationOrTheFeatureOff() {
         val names =
@@ -754,7 +727,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination027")
     @DisplayName("headers and options given to the paged method are sent on every page request")
     fun headersAndOptionsGivenToThePagedMethodAreSentOnEveryPageRequest() {
         sameOriginFeed(3).use { server ->
@@ -768,7 +740,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination028")
     @DisplayName("the next pages cursor comes from the accepted response never from a retried attempt")
     fun theNextPagesCursorComesFromTheAcceptedResponseNeverFromARetriedAttempt() {
         PagedServer { request, number ->
@@ -785,7 +756,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination029")
     @DisplayName("a next URL in the body is followed and a next URL on another origin is refused")
     fun aNextURLInTheBodyIsFollowedAndANextURLOnAnotherOriginIsRefused() {
         nextUrlServer(3).use { server ->
@@ -814,7 +784,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination033")
     @DisplayName("a Link header on several lines is read whole and a rel next on the second line is followed")
     fun aLinkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLineIsFollowed() {
         val asked = mutableListOf<String?>()
@@ -835,7 +804,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination034")
     @DisplayName("an empty or blank next URL in the body ends the list after one request")
     fun anEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest() {
         for (next in listOf("", "  ")) {
@@ -857,32 +825,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("langkotlin885")
-    @DisplayName("the headers of the options are copied so changing the caller's map does not change the call")
-    fun theHeadersOfTheOptionsAreCopiedSoChangingTheCallersMapDoesNotChangeTheCall() {
-        val headers = mutableMapOf("X-Keep" to "yes")
-        val options = ListPetCatalogOptions(limit = 1, headers = headers)
-
-        headers["X-Keep"] = "no"
-        headers["X-Extra"] = "added"
-
-        assertEquals(mapOf("X-Keep" to "yes"), options.headers)
-    }
-
-    @Test
-    @Tag("pagination036")
-    @DisplayName("the first rel parameter of a link decides its relation types even when it is empty")
-    fun theFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty() {
-        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\""))
-        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""))
-        assertEquals(
-            "https://api.example.com/items?page=2",
-            LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""),
-        )
-    }
-
-    @Test
-    @Tag("pagination035")
     @DisplayName("white space around a next link is trimmed, line breaks included")
     fun whiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded() {
         val asked = mutableListOf<String?>()
@@ -908,7 +850,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination030")
     @DisplayName("a vendor extension on an operation is read as a hint and the override option wins over it")
     fun aVendorExtensionOnAnOperationIsReadAsAHintAndTheOverrideOptionWinsOverIt() {
         assertTrue(
@@ -918,7 +859,6 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination031")
     @DisplayName("a repeated cursor failure is a pagination error and is not a network error or an API error")
     fun aRepeatedCursorFailureIsAPaginationErrorAndIsNotANetworkErrorOrAnAPIError() {
         assertEquals(com.example.petstore.errors.OpenAPIException::class.java, PaginationException::class.java.superclass)
@@ -933,10 +873,60 @@ class PaginatorTest {
     }
 
     @Test
-    @Tag("pagination032")
     @DisplayName("an operation that is streamed is never also given a paged method")
     fun anOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod() {
         assertTrue(pagesMethodsOf(StoreApi::class.java).isEmpty())
         assertTrue(StoreApi::class.java.methods.any { it.name == "exportOrdersStream" })
+    }
+
+    @Test
+    @DisplayName("the first rel parameter of a link decides its relation types even when it is empty")
+    fun theFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty() {
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\""))
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""))
+        assertEquals(
+            "https://api.example.com/items?page=2",
+            LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""),
+        )
+    }
+
+    @Test
+    @DisplayName("the first rel parameter of a link counts even when it is empty")
+    fun theFirstRelParameterOfALinkCountsEvenWhenItIsEmpty() {
+        assertNull(LinkHeader.next("<https://example.com/a>; rel=\"\"; rel=\"next\""), "the first rel parameter decides, even when it is empty")
+        assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""))
+    }
+
+    @Test
+    @DisplayName("the relations of a link are split on any white space")
+    fun theRelationsOfALinkAreSplitOnAnyWhiteSpace() {
+        assertEquals("https://example.com/a", LinkHeader.next("<https://example.com/a>; rel=\"prev\tnext\""))
+        assertEquals("https://example.com/b", LinkHeader.next("<https://example.com/b>; rel=\"prev\nnext\""))
+    }
+
+    @Test
+    @DisplayName("the text form of a page shows its item count and status and never its items or body")
+    fun theTextFormOfAPageShowsItsItemCountAndStatusAndNeverItsItemsOrBody() {
+        val page = Page(listOf("alpha", "beta"), "cursor-2", ApiResult(200, null, "RAW BODY", ResponseHeaders.of(emptyMap())))
+        val text = page.toString()
+        assertTrue(text.contains("items=2") && text.contains("statusCode=200"), "the text form shows the item count and the status: $text")
+        assertFalse(text.contains("alpha") || text.contains("RAW BODY"), "the text form never shows the items or the body: $text")
+    }
+
+    // Language feature: a read-only Map can be a view of a mutable map the caller still holds, so the options copy it.
+    @Nested
+    @DisplayName("language specifics")
+    inner class LanguageSpecifics {
+        @Test
+        @DisplayName("the headers of the options are copied so changing the caller's map does not change the call")
+        fun theHeadersOfTheOptionsAreCopiedSoChangingTheCallersMapDoesNotChangeTheCall() {
+            val headers = mutableMapOf("X-Keep" to "yes")
+            val options = ListPetCatalogOptions(limit = 1, headers = headers)
+
+            headers["X-Keep"] = "no"
+            headers["X-Extra"] = "added"
+
+            assertEquals(mapOf("X-Keep" to "yes"), options.headers)
+        }
     }
 }

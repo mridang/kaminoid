@@ -56,3 +56,5 @@ public struct StampBase: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.id), forKey: .id)
   }
 }
+
+extension StampBase: JSONObjectModel {}

@@ -46,7 +46,7 @@ func Format(d time.Duration) string {
 	if totalNanos < 0 {
 		sign = "-"
 	}
-	// Split before negating: -math.MinInt64 does not fit in an int64.
+	/* Split before negating: -math.MinInt64 does not fit in an int64. */
 	secs := totalNanos / int64(time.Second)
 	nanos := totalNanos % int64(time.Second)
 	if secs < 0 {
@@ -102,8 +102,8 @@ func Parse(s string) (time.Duration, error) {
 			return 0, fmt.Errorf("protobuf-JSON duration: bad fraction %q: %w", fracStr, err)
 		}
 	}
-	// secs*1e9 wraps silently past about 9.2e9 seconds, so check the bound
-	// before multiplying.
+	/* secs*1e9 wraps silently past about 9.2e9 seconds, so check the bound
+	 * before multiplying. */
 	if secs > (math.MaxInt64-nanos)/int64(time.Second) {
 		return 0, fmt.Errorf("protobuf-JSON duration: %q is out of range for time.Duration", s)
 	}

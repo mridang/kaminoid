@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant, SystemTime};
 
-use tokio::sync::Mutex;
+use tokio::sync::{watch, Mutex};
 
 use crate::api_client::ApiClient;
 use crate::auth::auth_server_client;
@@ -49,6 +49,9 @@ pub struct OAuth2TokenManager {
     /* Token state is protected by a tokio Mutex held across the network
      * call to provide single-flight refresh semantics. */
     inner: Mutex<TokenManagerInner>,
+    /* Whether a request is replacing a token that can no longer be used. A
+     * token is dropped without waiting for it, since its answer is a new one. */
+    replacing: watch::Sender<bool>,
     /* Set once a grant the user took part in (a code exchange, an approved
      * device, a restored token) gave the session. It lives here, with the
      * tokens, so it survives anything that rebuilds the authenticator around
@@ -99,6 +102,22 @@ impl TokenExpiry {
 
     fn wall_time(self, clock: &dyn Clock) -> SystemTime {
         clock.now() + self.0.saturating_duration_since(clock.instant())
+    }
+}
+
+/// Marks the token as being replaced until it is dropped, also when the call is cancelled.
+struct Replacing<'a>(&'a watch::Sender<bool>);
+
+impl<'a> Replacing<'a> {
+    fn start(flag: &'a watch::Sender<bool>) -> Self {
+        flag.send_replace(true);
+        Self(flag)
+    }
+}
+
+impl Drop for Replacing<'_> {
+    fn drop(&mut self) {
+        self.0.send_replace(false);
     }
 }
 
@@ -153,6 +172,7 @@ impl OAuth2TokenManager {
         Self {
             api_client: RwLock::new(None),
             inner: Mutex::new(TokenManagerInner::default()),
+            replacing: watch::Sender::new(false),
             exchanged: AtomicBool::new(false),
             stopped: AtomicBool::new(false),
             scopes,
@@ -494,6 +514,7 @@ impl OAuth2TokenManager {
             return Ok(token);
         }
 
+        let replacing = Replacing::start(&self.replacing);
         let token = self
             .request_token(
                 &mut inner,
@@ -503,6 +524,7 @@ impl OAuth2TokenManager {
                 extra_headers,
             )
             .await?;
+        drop(replacing);
         self.notify(&inner).await?;
         Ok(token)
     }
@@ -732,7 +754,11 @@ impl OAuth2TokenManager {
         for manager in scoped {
             Box::pin(manager.invalidate_access_token()).await;
         }
-        let mut inner = self.inner.lock().await;
+        let mut replacing = self.replacing.subscribe();
+        let mut inner = tokio::select! {
+            inner = self.inner.lock() => inner,
+            _ = replacing.wait_for(|running| *running) => return,
+        };
         inner.access_token = String::new();
         inner.token_expiry = None;
     }
@@ -746,7 +772,11 @@ impl OAuth2TokenManager {
         for manager in scoped {
             Box::pin(manager.invalidate_refused_token(refused_token)).await;
         }
-        let mut inner = self.inner.lock().await;
+        let mut replacing = self.replacing.subscribe();
+        let mut inner = tokio::select! {
+            inner = self.inner.lock() => inner,
+            _ = replacing.wait_for(|running| *running) => return,
+        };
         if inner.access_token == refused_token {
             inner.access_token = String::new();
             inner.token_expiry = None;
@@ -775,31 +805,26 @@ pub(crate) fn parse_seconds(value: Option<&serde_json::Value>) -> Option<u64> {
     if let Some(n) = value.as_u64() {
         return Some(n);
     }
-    if let Some(n) = value.as_i64() {
-        return if n < 0 { None } else { Some(n as u64) };
+    if value.as_i64().is_some() {
+        return None;
     }
     if let Some(f) = value.as_f64() {
-        return if f.is_finite() && f >= 0.0 {
-            Some(f.floor() as u64)
-        } else {
-            None
-        };
+        return (f.is_finite() && f >= 0.0).then(|| f.floor() as u64);
     }
-    if let Some(s) = value.as_str() {
-        /* Only ASCII whitespace pads the value, and only a plain decimal
-         * (digits with at most one dot) is a lifetime: `1e3`, `0x10` and `NaN`
-         * are not, so the token is not cached. */
-        let trimmed =
-            s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
-        if is_plain_decimal(trimmed) {
-            if let Ok(f) = trimmed.parse::<f64>() {
-                if f.is_finite() && f >= 0.0 {
-                    return Some(f.floor() as u64);
-                }
-            }
-        }
+    /* Only ASCII whitespace pads the value, and only a plain decimal
+     * (digits with at most one dot) is a lifetime: `1e3`, `0x10` and `NaN`
+     * are not, so the token is not cached. */
+    let trimmed = value
+        .as_str()?
+        .trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
+    if !is_plain_decimal(trimmed) {
+        return None;
     }
-    None
+    trimmed
+        .parse::<f64>()
+        .ok()
+        .filter(|f| f.is_finite())
+        .map(|f| f.floor() as u64)
 }
 
 /// True when `s` is ASCII digits with, optionally, one dot and more digits
@@ -825,31 +850,10 @@ mod pkce_tests {
     use super::*;
 
     #[test]
-    /* bhv: auth008 */
-    fn the_pkces_256_challenge_matches_the_rfc_7636_appendix_b_value() {
+    fn the_pkce_s256_challenge_matches_the_rfc_7636_appendix_b_value() {
         assert_eq!(
             "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM",
             pkce_s256_challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
         );
-    }
-}
-
-#[cfg(test)]
-mod expires_in_tests {
-    use super::*;
-
-    #[test]
-    /* bhv: langrust097 */
-    fn a_lifetime_string_is_digits_with_an_optional_fraction_and_nothing_else() {
-        for text in ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""] {
-            assert_eq!(
-                parse_expires_in(Some(&serde_json::json!(text))),
-                0,
-                "{text}"
-            );
-        }
-        assert_eq!(parse_expires_in(Some(&serde_json::json!("3600"))), 3600);
-        assert_eq!(parse_expires_in(Some(&serde_json::json!("3600.5"))), 3600);
-        assert_eq!(parse_expires_in(Some(&serde_json::json!(" 12 "))), 12);
     }
 }

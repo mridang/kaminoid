@@ -224,7 +224,7 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
     let complete = (fields["verification_uri_complete"] as? String).flatMap {
       $0.isEmpty ? nil : $0
     }
-    /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
+    /* A missing, negative or malformed interval is the default of 5 seconds. */
     let interval = OAuth2TokenManager.parseSeconds(fields["interval"]) ?? 5
     return DeviceAuthorization(
       deviceCode: deviceCode,
@@ -260,6 +260,8 @@ public class OAuth2DeviceAuthorizationAuthenticator: BaseAuthenticator, HttpAwar
           "Device authorization expired before the user approved it")
       }
       try await clock.sleep(for: .seconds(interval))
+      /* A clock that a caller supplies may return from a cancelled wait. */
+      try _Concurrency.Task.checkCancellation()
       do {
         try await tokenManager.exchange(tokenURL: tokenURL, params: params)
         return

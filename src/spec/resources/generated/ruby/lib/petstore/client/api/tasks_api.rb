@@ -38,6 +38,8 @@ module Petstore::Client
       # @param options [GetCurrentTaskOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Task]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /tasks/current</tt>
       def get_current_task(options = nil)
         result = get_current_task_with_http_info(options)
         # This operation declares a non-void return type. When the server

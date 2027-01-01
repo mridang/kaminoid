@@ -261,3 +261,6 @@
                   "{{operationId}}; declared types are [#{declared_consumes.join(', ')}]"
           end
 {{/vendorExtensions.rubyOp.choiceBlocks}}
+{{#vendorExtensions.rubyOp.formattedBodies}}
+        request_body = ::{{moduleName}}::ValueSerializer.formatted_body({{{paramName}}}, '{{{format}}}', {{{contentType}}})
+{{/vendorExtensions.rubyOp.formattedBodies}}

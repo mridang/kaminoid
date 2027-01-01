@@ -90,8 +90,8 @@ func encodePathSegment(value string) string {
 	if value == "" {
 		return value
 	}
-	// url.PathEscape encodes everything except unreserved characters.
-	// Restore the sub-delimiters that must be preserved in path segments.
+	/* url.PathEscape encodes everything except unreserved characters.
+	 * Restore the sub-delimiters that must be preserved in path segments. */
 	encoded := url.PathEscape(value)
 	encoded = strings.ReplaceAll(encoded, "%3B", ";")
 	encoded = strings.ReplaceAll(encoded, "%3D", "=")
@@ -358,6 +358,9 @@ func cookiePairs(name string, value any, explode bool) (string, error) {
 	if rv := reflect.ValueOf(value); rv.Kind() == reflect.Pointer && rv.IsNil() {
 		return "", nil
 	}
+	if err := rejectNestedItem(name, value); err != nil {
+		return "", err
+	}
 	invalid := fmt.Errorf("%w: cookie value for '%s' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it", ErrInvalidCookie, name)
 	if items, isArray := toStringSlice(value); isArray {
 		if len(items) == 0 {
@@ -518,7 +521,8 @@ func queryStringText(paramName, name string, raw json.RawMessage) (string, error
 
 // isNestedValue reports whether a value is an object or an array, the shapes
 // no parameter style can write inside another. Date-times, durations, byte
-// strings and scalars are not nested.
+// strings and scalars are not nested, and neither is a struct with a text form,
+// such as an IP address. A union is what the variant it holds is.
 func isNestedValue(value any) bool {
 	if value == nil {
 		return false
@@ -529,6 +533,12 @@ func isNestedValue(value any) bool {
 			return false
 		}
 		rv = rv.Elem()
+	}
+	switch held := rv.Interface().(type) {
+	case interface{ ActualInstance() any }:
+		return isNestedValue(held.ActualInstance())
+	case encoding.TextMarshaler:
+		return false
 	}
 	switch rv.Kind() {
 	case reflect.Map:
@@ -707,6 +717,22 @@ func requirePathParam(paramName string, value any) error {
 	return nil
 }
 
+// requireParam returns ErrMissingRequiredParameter when a required request body is
+// a nil pointer, slice, map or interface. A struct is passed by value and is never nil.
+func requireParam(name string, body any) error {
+	rv := reflect.ValueOf(body)
+	switch rv.Kind() {
+	case reflect.Invalid:
+	case reflect.Pointer, reflect.Slice, reflect.Map, reflect.Interface:
+		if !rv.IsNil() {
+			return nil
+		}
+	default:
+		return nil
+	}
+	return fmt.Errorf("%w '%s'", ErrMissingRequiredParameter, name)
+}
+
 // serializeStyled serializes a value with OAS 3.0 parameter style formatting.
 //
 // Handles matrix, label, simple, form, spaceDelimited, and pipeDelimited
@@ -742,10 +768,11 @@ func serializeStyledChecked(paramName string, value any, location, schemaType, c
 	if err := refuseNonFinite(paramName, value); err != nil {
 		return nil, err
 	}
-	if style != "" && value != nil {
-		if err := rejectNestedObjectLeaf(paramName, value); err != nil {
-			return nil, err
-		}
+	if err := rejectNestedItem(paramName, value); err != nil {
+		return nil, err
+	}
+	if err := rejectNestedObjectLeaf(paramName, value); err != nil {
+		return nil, err
 	}
 	written := serializeStyledValue(paramName, value, location, schemaType, collectionFormat, style, explode)
 	if location == "path" && (written == "." || written == "..") {
@@ -790,6 +817,25 @@ func holdsNonFinite(rv reflect.Value) bool {
 		}
 	}
 	return false
+}
+
+// rejectNestedItem returns a *SerializationException when value is a list with an
+// item that is itself an object or a list, naming the index of the item: no style
+// can write one (D47). A nil item and every other value pass.
+func rejectNestedItem(paramName string, value any) error {
+	rv := reflect.ValueOf(value)
+	for rv.Kind() == reflect.Pointer && !rv.IsNil() {
+		rv = rv.Elem()
+	}
+	if (rv.Kind() != reflect.Slice && rv.Kind() != reflect.Array) || rv.Type().Elem().Kind() == reflect.Uint8 {
+		return nil
+	}
+	for i := range rv.Len() {
+		if isNestedValue(rv.Index(i).Interface()) {
+			return nestedParameterValue(paramName, strconv.Itoa(i))
+		}
+	}
+	return nil
 }
 
 // rejectNestedObjectLeaf returns a *SerializationException when value is an object
@@ -843,10 +889,10 @@ func serializeStyledValue(paramName string, value any, location, schemaType, col
 		}
 	}
 
-	// For path styles, percent-encode each individual item BEFORE applying
-	// the structural separators (";", "=", ".", ",") that the style defines.
-	// This ensures reserved characters inside the value are escaped while
-	// the style's structural punctuation remains literal.
+	/* For path styles, percent-encode each individual item BEFORE applying
+	 * the structural separators (";", "=", ".", ",") that the style defines.
+	 * This ensures reserved characters inside the value are escaped while
+	 * the style's structural punctuation remains literal. */
 	if location == "path" {
 		encoded := make([]string, len(items))
 		for i, item := range items {
@@ -989,18 +1035,18 @@ func toStringSlice(value any) ([]string, bool) {
 	}
 
 	rv := reflect.ValueOf(value)
-	// Dereference a pointer (e.g. *[]string for an optional array param). A nil
-	// pointer is not an array value, so report no slice.
+	/* Dereference a pointer (e.g. *[]string for an optional array param). A nil
+	 * pointer is not an array value, so report no slice. */
 	if rv.Kind() == reflect.Pointer {
 		if rv.IsNil() {
 			return nil, false
 		}
 		rv = rv.Elem()
 	}
-	// Reflect over slices and arrays of arbitrary element types (named string
-	// enums, typed scalars) that the type switch above cannot name. Each element
-	// is stringified through the same per-element path as []any, so enum and
-	// scalar elements encode identically whether boxed as []any or a typed slice.
+	/* Reflect over slices and arrays of arbitrary element types (named string
+	 * enums, typed scalars) that the type switch above cannot name. Each element
+	 * is stringified through the same per-element path as []any, so enum and
+	 * scalar elements encode identically whether boxed as []any or a typed slice. */
 	/* []byte (format:byte) is one base64 scalar, not a list of numbers, and a
 	 * [16]byte (uuid.UUID) is one canonical-text scalar. */
 	if (rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array) && rv.Type().Elem().Kind() == reflect.Uint8 {

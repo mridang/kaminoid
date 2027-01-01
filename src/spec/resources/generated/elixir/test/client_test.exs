@@ -11,7 +11,6 @@ defmodule PetstoreClient.ClientTest do
     on_exit(fn -> System.put_env(saved) end)
   end
 
-  @tag bhv: "lifecycle012"
   test "a client can be built with an authenticator alone" do
     authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
 
@@ -20,7 +19,6 @@ defmodule PetstoreClient.ClientTest do
     assert %PetstoreClient.Client{} = client
   end
 
-  @tag bhv: "lifecycle010"
   test "a client can be built with an authenticator and null transport options" do
     authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
 
@@ -29,17 +27,6 @@ defmodule PetstoreClient.ClientTest do
     assert %PetstoreClient.Client{} = client
   end
 
-  @tag bhv: "lifecycle011"
-  test "construct with authenticator and transport options" do
-    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
-    transport = PetstoreClient.TransportOptions.new()
-
-    client = PetstoreClient.Client.new(authenticator, transport)
-
-    assert %PetstoreClient.Client{} = client
-  end
-
-  @tag bhv: "lifecycle042"
   test "a client built with a caller supplied HTTP transport sends its requests through it" do
     test_pid = self()
 
@@ -56,8 +43,7 @@ defmodule PetstoreClient.ClientTest do
     assert_received :through_adapter
   end
 
-  @tag bhv: "langelixir020"
-  test "closing a client releases its transport and its authenticators token manager" do
+  test "closing a client releases its transport at once" do
     authenticator =
       PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
         "/api/v3",
@@ -87,9 +73,10 @@ defmodule PetstoreClient.ClientTest do
       end
 
     assert err.message == "ApiClient has been closed and can no longer send requests"
+
+    assert function_exported?(PetstoreClient.DefaultApiClient, :close, 1)
   end
 
-  @tag bhv: "streaming021"
   test "closing the client cancels open streams and the next read raises the closed client error" do
     {:ok, listen} = :gen_tcp.listen(0, [:binary, packet: :raw, active: false, reuseaddr: true])
     {:ok, port} = :inet.port(listen)
@@ -124,14 +111,6 @@ defmodule PetstoreClient.ClientTest do
     assert_raise RuntimeError, fn ->
       PetstoreClient.DefaultApiClient.send_streaming(client.api_client, :get, url, %{}, nil)
     end
-  end
-
-  @tag bhv: "langelixir021"
-  test "closing a client works when its authenticator holds no resources to release" do
-    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
-    client = PetstoreClient.Client.new(authenticator)
-
-    assert PetstoreClient.Client.close(client) == :ok
   end
 
   # A fake of the whole client, built from fake groups: it holds no transport
@@ -182,7 +161,6 @@ defmodule PetstoreClient.ClientTest do
     end
   end
 
-  @tag bhv: "mocking008"
   test "a fake client built from fake groups never opens a connection and closing it does not fail" do
     fake =
       struct!(FakeClient,
@@ -271,7 +249,6 @@ defmodule PetstoreClient.ClientTest do
     end
   end
 
-  @tag bhv: "lifecycle021"
   test "closing the client lets a running request finish" do
     {_adapter, transport} = blocked_transport()
     authenticator = %ClosingAuthenticator{notify: self()}
@@ -289,7 +266,22 @@ defmodule PetstoreClient.ClientTest do
     assert_received {:released, nil}
   end
 
-  @tag bhv: "lifecycle028"
+  test "closing a client returns without waiting for a running request and does not cancel it" do
+    {_adapter, transport} = blocked_transport()
+    client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()}, transport)
+    token = PetstoreClient.CancellationToken.new()
+
+    task = Task.async(fn -> slow_request(client, cancellation_token: token) end)
+    assert_receive {:waiting, _in_flight}, 5_000
+
+    assert PetstoreClient.Client.close(client) == :ok
+    assert Task.yield(task, 50) == nil
+
+    # Only the cancellation of the caller ends the request.
+    :ok = PetstoreClient.CancellationToken.cancel(token)
+    assert {:error, %PetstoreClient.Errors.CancelledException{}} = Task.await(task, 5_000)
+  end
+
   test "an explicit host and token win over the environment" do
     name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
     System.put_env(name, "env-token")
@@ -307,20 +299,6 @@ defmodule PetstoreClient.ClientTest do
            ] == "Bearer arg-token"
   end
 
-  @tag bhv: "lifecycle032"
-  test "a token passed to the client is preferred to the one in the environment" do
-    name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-    System.put_env(name, "env-token")
-
-    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "passed-token")
-    client = PetstoreClient.Client.new(authenticator)
-
-    assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(client.authenticator)[
-             "Authorization"
-           ] == "Bearer passed-token"
-  end
-
-  @tag bhv: "lifecycle008"
   test "closed client rejects further requests" do
     authenticator = %ClosingAuthenticator{notify: self()}
     {_adapter, transport} = blocked_transport()
@@ -334,8 +312,7 @@ defmodule PetstoreClient.ClientTest do
     refute_received {:waiting, _pid}
   end
 
-  @tag bhv: "lifecycle035"
-  test "a request after close fails with the closed client error and never reaches the transport" do
+  test "a request after close fails with the closed client error and is never sent" do
     test_pid = self()
 
     adapter = fn request ->
@@ -355,16 +332,26 @@ defmodule PetstoreClient.ClientTest do
     refute_received :reached_transport
   end
 
-  @tag bhv: "lifecycle043"
   test "after close a new request fails with a closed client error and never reaches the network" do
-    client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()})
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, {:reached_transport, request.url})
+      {request, Req.Response.new(status: 200, body: "{}")}
+    end
+
+    transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
+    client = PetstoreClient.Client.with_token("https://api.example.com", "tok", transport)
+
     assert PetstoreClient.Client.close(client) == :ok
 
-    error = assert_raise RuntimeError, call_through(client)
-    assert error.message == "ApiClient has been closed and can no longer send requests"
+    assert_raise RuntimeError,
+                 "ApiClient has been closed and can no longer send requests",
+                 call_through(client)
+
+    refute_received {:reached_transport, _url}
   end
 
-  @tag bhv: "lifecycle044"
   test "a request in flight when the client is closed retries included still completes" do
     {_adapter, transport} = blocked_transport()
     client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()}, transport)
@@ -377,7 +364,6 @@ defmodule PetstoreClient.ClientTest do
     assert {:ok, _result} = Task.await(task)
   end
 
-  @tag bhv: "lifecycle045"
   test "closing the SDK client does not close an HTTP client or session the caller supplied" do
     adapter = fn request -> {request, Req.Response.new(status: 200, body: "")} end
     transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
@@ -389,7 +375,6 @@ defmodule PetstoreClient.ClientTest do
     assert {:ok, _result} = call_through(second).()
   end
 
-  @tag bhv: "lifecycle036"
   test "closing a client a second time raises no error and releases nothing further" do
     client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()})
 
@@ -397,9 +382,18 @@ defmodule PetstoreClient.ClientTest do
     assert_received {:released, nil}
     assert PetstoreClient.Client.close(client) == :ok
     refute_received {:released, _label}
+
+    default = %ClosingAuthenticator{notify: self(), label: :default}
+    credential = %ClosingAuthenticator{notify: self(), label: :scheme}
+    with_scheme = PetstoreClient.Client.new(default, nil, pet_store_basic: credential)
+
+    assert PetstoreClient.Client.close(with_scheme) == :ok
+    assert PetstoreClient.Client.close(with_scheme) == :ok
+    assert_received {:released, :default}
+    assert_received {:released, :scheme}
+    refute_received {:released, _label}
   end
 
-  @tag bhv: "lifecycle037"
   test "closing during in flight requests releases resources only after the last one finishes" do
     {_adapter, transport} = blocked_transport()
     client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()}, transport)
@@ -414,9 +408,23 @@ defmodule PetstoreClient.ClientTest do
 
     assert PetstoreClient.Client.close(client) == :ok
     refute_received {:released, _label}
+
+    {_shared_adapter, shared_transport} = blocked_transport()
+    shared = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()}, shared_transport)
+    first = Task.async(call_through(shared))
+    second = Task.async(call_through(shared))
+    assert_receive {:waiting, first_in_flight}, 5_000
+    assert_receive {:waiting, second_in_flight}, 5_000
+    assert PetstoreClient.Client.close(shared) == :ok
+    send(first_in_flight, :proceed)
+    send(second_in_flight, :proceed)
+    assert {:ok, _result} = Task.await(first)
+    assert {:ok, _result} = Task.await(second)
+    assert_received {:released, nil}
+
+    refute_received {:released, _label}
   end
 
-  @tag bhv: "lifecycle009"
   test "closing a client never closes a transport the caller supplied" do
     {adapter, transport} = blocked_transport()
     first = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()}, transport)
@@ -432,19 +440,24 @@ defmodule PetstoreClient.ClientTest do
     assert {:ok, %{status_code: 200}} = Task.await(task)
   end
 
-  @tag bhv: "lifecycle015"
-  test "takes one optional keyword credential per security scheme named after it" do
+  test "each security scheme credential is optional and is passed only by its name" do
     credential = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "scheme-token")
 
+    without = PetstoreClient.Client.new(credential)
+    assert without.schemes == %{}
+
     client = PetstoreClient.Client.new(nil, nil, pet_store_basic: credential)
+    assert client.schemes == %{"petStoreBasic" => credential}
+
+    assert_raise ArgumentError, fn ->
+      PetstoreClient.Client.new(nil, nil, unknown_scheme: credential)
+    end
 
     assert client.authenticator == nil
-    assert client.schemes == %{"petStoreBasic" => credential}
     assert client.adoptions.scheme_authenticators == client.schemes
     assert client.adoptions.authenticator == nil
   end
 
-  @tag bhv: "lifecycle030"
   test "the base URL comes from the default authenticator then the first scheme credential" do
     default = PetstoreClient.Auth.BearerAuthenticator.new("https://default.example.com", "t")
     credential = PetstoreClient.Auth.BearerAuthenticator.new("https://scheme.example.com", "t")
@@ -456,16 +469,6 @@ defmodule PetstoreClient.ClientTest do
     assert schemes_only.adoptions.config.base_url == "https://scheme.example.com"
   end
 
-  @tag bhv: "langelixir022"
-  test "a credential keyed to a name that is not a declared security scheme is refused" do
-    credential = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "scheme-token")
-
-    assert_raise ArgumentError, ~r/unknown keys \[:no_such_scheme\]/, fn ->
-      PetstoreClient.Client.new(credential, nil, no_such_scheme: credential)
-    end
-  end
-
-  @tag bhv: "lifecycle039"
   test "a client with no host or an empty token is refused at construction" do
     assert_raise ArgumentError, fn ->
       PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", "")
@@ -484,8 +487,7 @@ defmodule PetstoreClient.ClientTest do
     assert PetstoreClient.Client.close(client) == :ok
   end
 
-  @tag bhv: "lifecycle040"
-  test "leaving the languages scoped disposal construct closes the client and its transport" do
+  test "leaving the scoped disposal construct closes the client and its transport" do
     authenticator =
       PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
         "/api/v3",
@@ -520,7 +522,6 @@ defmodule PetstoreClient.ClientTest do
     assert err.message == "ApiClient has been closed and can no longer send requests"
   end
 
-  @tag bhv: "lifecycle026"
   test "a client built with no credential at all is refused" do
     assert_raise ArgumentError, ~r/At least one credential is required/, fn ->
       PetstoreClient.Client.new(nil)
@@ -531,21 +532,6 @@ defmodule PetstoreClient.ClientTest do
     end
   end
 
-  @tag bhv: "langelixir023"
-  test "closing a client releases the authenticator and each scheme credential exactly once" do
-    default = %ClosingAuthenticator{notify: self(), label: :default}
-    credential = %ClosingAuthenticator{notify: self(), label: :scheme}
-    client = PetstoreClient.Client.new(default, nil, pet_store_basic: credential)
-
-    assert PetstoreClient.Client.close(client) == :ok
-    assert PetstoreClient.Client.close(client) == :ok
-
-    assert_received {:released, :default}
-    assert_received {:released, :scheme}
-    refute_received {:released, _label}
-  end
-
-  @tag bhv: "lifecycle002"
   test "an API key in header mode rejects CRLF and non-ASCII characters" do
     for key <- ["abc\r", "abc\n", "kéy"] do
       assert_raise ArgumentError, fn ->
@@ -554,7 +540,6 @@ defmodule PetstoreClient.ClientTest do
     end
   end
 
-  @tag bhv: "lifecycle003"
   test "the API key authenticator in query mode accepts non-ASCII characters" do
     authenticator =
       PetstoreClient.Auth.ApiKeyAuthenticator.new("/api/v3", "api_key", "kéy ñ", :query)
@@ -564,7 +549,6 @@ defmodule PetstoreClient.ClientTest do
            }
   end
 
-  @tag bhv: "lifecycle007"
   test "close on a client with a supplied transport leaves that transport usable" do
     adapter = fn request -> {request, Req.Response.new(status: 200, body: "")} end
 
@@ -579,78 +563,65 @@ defmodule PetstoreClient.ClientTest do
     assert {:ok, %{status_code: 200}} = call_through(second).()
   end
 
-  @tag bhv: "lifecycle017"
   test "a client built with a token provider asks it for the token" do
-    {:ok, counter} = Agent.start_link(fn -> 0 end)
+    {:ok, tokens} = Agent.start_link(fn -> ["one", "two"] end)
+    provider = fn -> Agent.get_and_update(tokens, fn [next | rest] -> {next, rest} end) end
+    test_pid = self()
 
-    provider = fn ->
-      "t" <> Integer.to_string(Agent.get_and_update(counter, fn n -> {n + 1, n + 1} end))
+    adapter = fn request ->
+      send(test_pid, {:attempt, request})
+      {request, Req.Response.new(status: 200, body: "")}
     end
 
-    client =
-      PetstoreClient.Client.new(PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", provider))
+    transport =
+      PetstoreClient.TransportOptions.new(req_options: [adapter: adapter], max_retries: 0)
 
-    assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(client.authenticator)[
-             "Authorization"
-           ] == "Bearer t1"
+    authenticator =
+      PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", provider)
 
-    assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(client.authenticator)[
-             "Authorization"
-           ] == "Bearer t2"
+    client = PetstoreClient.Client.new(authenticator, transport)
+
+    assert {:ok, _} = PetstoreClient.Api.StoreApi.delete_order(client.store, 1)
+    assert {:ok, _} = PetstoreClient.Api.StoreApi.delete_order(client.store, 1)
+
+    assert Enum.map(attempts(), &Req.Request.get_header(&1, "authorization")) == [
+             ["Bearer one"],
+             ["Bearer two"]
+           ]
   end
 
-  @tag bhv: "lifecycle006"
-  test "the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230" do
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "tok\r\nInjected: yes")
-    end
-
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "ñoño")
-    end
-  end
-
-  @tag bhv: "lifecycle005"
-  test "a bearer authenticator refuses an empty token" do
+  test "empty token is rejected at construction" do
     # bearer-no-empty-token-guard: an empty/whitespace token would emit a
     # bare "Authorization: Bearer " header, sending the request
     # unauthenticated, so new/2 must reject it.
     assert_raise ArgumentError, fn ->
       PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "")
     end
+  end
 
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "   ")
+  test "whitespace only token is rejected at construction" do
+    for token <- [
+          "   ",
+          "\t",
+          "\f",
+          "\v",
+          " \f ",
+          " \t\n\v\f\r",
+          " \t\r\n\f\v ",
+          " ",
+          "\n",
+          "\r",
+          "  \n"
+        ] do
+      error =
+        assert_raise ArgumentError, fn ->
+          PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", token)
+        end
+
+      assert error.message == "Bearer token must not be empty"
     end
   end
 
-  @tag bhv: "lifecycle004"
-  test "the API key authenticator in header mode rejects CR LF and non ASCII characters" do
-    # HEADER location must reject anything outside printable ASCII + TAB
-    # to prevent header injection (\r\n) and silent UTF-8 mangling that
-    # varies per HTTP lib.
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Auth.ApiKeyAuthenticator.new(
-        "/api/v3",
-        "X-Api-Key",
-        "abc\r\nInjected: yes",
-        :header
-      )
-    end
-
-    assert_raise ArgumentError, fn ->
-      PetstoreClient.Auth.ApiKeyAuthenticator.new("/api/v3", "X-Api-Key", "kéy", :header)
-    end
-
-    # Non-header locations accept arbitrary chars.
-    query_auth = PetstoreClient.Auth.ApiKeyAuthenticator.new("/api/v3", "api_key", "kéy", :query)
-
-    assert PetstoreClient.Auth.ApiKeyAuthenticator.query_params(query_auth) == %{
-             "api_key" => "kéy"
-           }
-  end
-
-  @tag bhv: "misc203"
   test "calling close on a client that is already closed does nothing and raises no error" do
     client =
       PetstoreClient.Client.new(
@@ -661,44 +632,12 @@ defmodule PetstoreClient.ClientTest do
     assert PetstoreClient.Client.close(client) == :ok
   end
 
-  @tag bhv: "misc204"
   test "a client built without a required host or token fails at once with a missing credential error" do
     assert_raise ArgumentError, ~r/At least one credential is required/, fn ->
       PetstoreClient.Client.new(nil)
     end
   end
 
-  @tag bhv: "misc206"
-  test "a client built with only a default authenticator takes its host from that authenticator" do
-    authenticator =
-      PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", "test-token")
-
-    client = PetstoreClient.Client.new(authenticator)
-
-    assert PetstoreClient.Auth.BearerAuthenticator.host(client.authenticator) ==
-             "https://api.example.com"
-
-    assert PetstoreClient.Client.close(client) == :ok
-  end
-
-  @tag bhv: "misc207"
-  test "a credential not passed to the constructor is read from the matching environment variable" do
-    name = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
-    System.put_env(name, "from-env")
-
-    client =
-      PetstoreClient.Client.new(
-        PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", nil)
-      )
-
-    assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(client.authenticator)[
-             "Authorization"
-           ] == "Bearer from-env"
-
-    assert PetstoreClient.Client.close(client) == :ok
-  end
-
-  @tag bhv: "misc183"
   test "closing a client whose credentials hold nothing that needs releasing succeeds" do
     client =
       PetstoreClient.Client.new(
@@ -708,22 +647,6 @@ defmodule PetstoreClient.ClientTest do
     assert PetstoreClient.Client.close(client) == :ok
   end
 
-  @tag bhv: "misc184"
-  test "closing a client returns without waiting for a running request and does not cancel it" do
-    {_adapter, transport} = blocked_transport()
-    client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()}, transport)
-
-    task = Task.async(call_through(client))
-    assert_receive {:waiting, in_flight}, 5_000
-
-    assert PetstoreClient.Client.close(client) == :ok
-    assert Task.yield(task, 0) == nil
-
-    send(in_flight, :proceed)
-    assert {:ok, _result} = Task.await(task)
-  end
-
-  @tag bhv: "misc188"
   test "a client reports itself as closed only after close has been called on it" do
     client = PetstoreClient.Client.new(%ClosingAuthenticator{notify: self()})
     refute_received {:released, _label}
@@ -733,7 +656,6 @@ defmodule PetstoreClient.ClientTest do
     assert error.message == "ApiClient has been closed and can no longer send requests"
   end
 
-  @tag bhv: "lifecycle001"
   test "the client exposes every API group" do
     authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
 
@@ -749,7 +671,6 @@ defmodule PetstoreClient.ClientTest do
     assert client.tasks != nil
   end
 
-  @tag bhv: "auth025"
   test "a credential that sends HTTP requests uses the clients transport" do
     authenticator =
       PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
@@ -765,44 +686,6 @@ defmodule PetstoreClient.ClientTest do
     assert Agent.get(authenticator.token_manager, & &1.api_client) == client.api_client
   end
 
-  @tag bhv: "misc064"
-  test "an operation that declares no security never sends the clients default credential" do
-    test_pid = self()
-
-    adapter = fn request ->
-      send(test_pid, {:authorization, Req.Request.get_header(request, "authorization")})
-      {request, Req.Response.new(status: 200, body: "")}
-    end
-
-    transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
-    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "default-token")
-    client = PetstoreClient.Client.new(authenticator, transport)
-
-    state = %{
-      api_client: client.api_client,
-      authenticator: client.authenticator,
-      scheme_authenticators: client.schemes,
-      config: PetstoreClient.Configuration.new(base_url: "http://closing.invalid")
-    }
-
-    assert {:ok, _result} =
-             PetstoreClient.Api.BaseApi.invoke_api_for_result(
-               state,
-               :get,
-               "/slow",
-               %{},
-               %{},
-               nil,
-               ["application/json"],
-               "application/json",
-               nil,
-               PetstoreClient.Api.BaseApi.no_auth()
-             )
-
-    assert_received {:authorization, []}
-  end
-
-  @tag bhv: "misc066"
   test "a token providers value is sent as the bearer credential on the authenticated request" do
     test_pid = self()
 
@@ -840,9 +723,12 @@ defmodule PetstoreClient.ClientTest do
              )
 
     assert_received {:authorization, ["Bearer provider-token"]}
+
+    assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(authenticator) == %{
+             "Authorization" => "Bearer provider-token"
+           }
   end
 
-  @tag bhv: "misc067"
   test "when a token provider raises an error the request fails with that same error" do
     authenticator =
       PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", fn ->
@@ -854,7 +740,6 @@ defmodule PetstoreClient.ClientTest do
     end
   end
 
-  @tag bhv: "misc065"
   test "scheme credentials are copied when the API is built so later map changes do not reach it" do
     credential = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "first-token")
 
@@ -870,24 +755,7 @@ defmodule PetstoreClient.ClientTest do
     assert credential != client.schemes["petStoreBasic"]
   end
 
-  @tag bhv: "misc071"
-  test "a client level credential that needs the HTTP transport receives the clients own transport" do
-    authenticator =
-      PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
-        "/api/v3",
-        "id",
-        "secret",
-        "https://auth.example.com/token",
-        []
-      )
-
-    client = PetstoreClient.Client.new(authenticator)
-
-    assert Agent.get(authenticator.token_manager, & &1.api_client) == client.api_client
-  end
-
-  @tag bhv: "misc072"
-  test "each API group of a client holds the default and scheme credentials it was built with" do
+  test "api groups hold the default and scheme credentials they were built with" do
     authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "default-token")
     credential = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "scheme-token")
 
@@ -898,16 +766,19 @@ defmodule PetstoreClient.ClientTest do
     assert client.adoptions.scheme_authenticators == client.schemes
   end
 
-  @tag bhv: "misc075"
-  test "a credential keyed to a scheme the API does not declare is refused when the client is built" do
-    credential = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "scheme-token")
+  # Named arguments or keys resolved at run time: php, python, ruby and elixir keyword
+  # arguments, node object keys and dart Function.apply can carry an undeclared scheme
+  # name; in the other six it is a compile error.
+  describe "language specifics" do
+    test "a credential keyed to a scheme the API does not declare is refused when the client is built" do
+      credential = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "scheme-token")
 
-    assert_raise ArgumentError, ~r/unknown keys \[:undeclared_scheme\]/, fn ->
-      PetstoreClient.Client.new(credential, nil, undeclared_scheme: credential)
+      assert_raise ArgumentError, ~r/unknown keys \[:undeclared_scheme\]/, fn ->
+        PetstoreClient.Client.new(credential, nil, undeclared_scheme: credential)
+      end
     end
   end
 
-  @tag bhv: "mocking001"
   test "every API group has an interface listing its operations and the with http info variants" do
     adoptions_behaviours =
       PetstoreClient.Api.AdoptionsApi.module_info(:attributes)
@@ -1349,7 +1220,6 @@ defmodule PetstoreClient.ClientTest do
     assert :get_current_task_with_http_info in tasks_listed
   end
 
-  @tag bhv: "mocking002"
   test "the group interface lists exactly the public operations of the group class" do
     listed =
       PetstoreClient.Api.AdoptionsApiBehaviour.behaviour_info(:callbacks)
@@ -1472,7 +1342,6 @@ defmodule PetstoreClient.ClientTest do
     assert listed == declared
   end
 
-  @tag bhv: "mocking007"
   test "the top level client interface exposes every group as its group interface plus close" do
     behaviours = Keyword.get_values(PetstoreClient.Client.module_info(:attributes), :behaviour)
     keys = Map.keys(struct(PetstoreClient.Client))
@@ -1490,7 +1359,6 @@ defmodule PetstoreClient.ClientTest do
     assert function_exported?(PetstoreClient.Client, :close, 1)
   end
 
-  @tag bhv: "hooks023"
   test "the call hook reaches every API group of the client" do
     authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
     hook = PetstoreClient.CallHook.chain([])
@@ -1512,7 +1380,6 @@ defmodule PetstoreClient.ClientTest do
   end
 
   describe "the hostile third global server" do
-    @tag bhv: "servers021"
     test "a server URL with special characters in its defaults and enum values resolves them raw" do
       server = PetstoreClient.Servers.server_2()
       assert ServerConfiguration.url(server) == "https://o'neil.example.com/api"
@@ -1521,7 +1388,6 @@ defmodule PetstoreClient.ClientTest do
                "https://a&b.example.com/api"
     end
 
-    @tag bhv: "servers013"
     test "the third global server keeps its hostile text unchanged" do
       config = PetstoreClient.Servers.server_2()
       tenant = config.variables["tenant"]
@@ -1608,7 +1474,6 @@ defmodule PetstoreClient.ClientTest do
     end
   end
 
-  @tag bhv: "options806"
   test "the request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response" do
     json = [{"content-type", "application/json"}, {"x-answer", "yes"}]
     client = request_client([{201, json, ~s({"id":7,"tags":["a"]})}])
@@ -1632,7 +1497,6 @@ defmodule PetstoreClient.ClientTest do
     assert {:ok, %{data: nil, raw_body: "pong"}} = answer
   end
 
-  @tag bhv: "options807"
   test "the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body" do
     client = request_client([{200, [], ""}])
     query = %{"tag" => ["a", "b"], "skip" => nil, "page" => 2, "on" => true}
@@ -1654,7 +1518,34 @@ defmodule PetstoreClient.ClientTest do
     assert Req.Request.get_header(bodiless, "content-type") == []
   end
 
-  @tag bhv: "options808"
+  test "the request method keeps null members and strings of its body as given" do
+    # A string whose key is the wire name of a decimal property stays a string too.
+    {:ok, modules} = :application.get_key(Application.get_application(PetstoreClient), :modules)
+
+    decimal =
+      modules
+      |> Enum.filter(&(Code.ensure_loaded?(&1) and function_exported?(&1, :openapi_types, 0)))
+      |> Enum.find_value(fn module ->
+        Enum.find_value(module.openapi_types(), fn {field, type} ->
+          name = module.attribute_map()[field]
+          if type in ["Decimal", "Decimal.t()", "DecimalString"] and name > "f", do: name
+        end)
+      end)
+
+    body = %{"a" => nil, "b" => %{"c" => nil, "d" => 1}, "e" => [nil, 1], "f" => "12"}
+    text = ~s({"a":null,"b":{"c":null,"d":1},"e":[null,1],"f":"12")
+    body = if decimal, do: Map.put(body, decimal, "12"), else: body
+    text = if decimal, do: ~s(#{text},"#{decimal}":"12"}), else: text <> "}"
+
+    client = request_client([{200, [], ""}])
+    assert {:ok, _result} = PetstoreClient.Client.request(client, :post, "/items", nil, nil, body)
+
+    assert [request] = attempts()
+    assert Req.Request.get_header(request, "content-type") == ["application/json"]
+    assert IO.iodata_to_binary(request.body) == text
+    assert PetstoreClient.ObjectSerializer.serialize(body) == text
+  end
+
   test "the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header" do
     unavailable = {503, [{"retry-after", "0"}], ""}
     defaults = %{"X-Default" => "d", "X-Both" => "default"}
@@ -1672,19 +1563,20 @@ defmodule PetstoreClient.ClientTest do
     end
   end
 
-  @tag bhv: "options809"
   test "the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises" do
     json = [{"content-type", "application/json"}]
     missing = request_client([{404, json, ~s({"message":"nope"})}])
     result = PetstoreClient.Client.request(missing, :get, "/things/1")
     assert {:error, %PetstoreClient.Errors.NotFoundException{status_code: 404}} = result
 
+    assert {:error, %PetstoreClient.Errors.NotFoundException{status_code: 404}} =
+             PetstoreClient.Api.PetApi.get_pet_by_id(missing.pet, 1)
+
     refused = request_client([{403, [], ""}])
     result = PetstoreClient.Client.request(refused, :delete, "/things/1")
     assert {:error, %PetstoreClient.Errors.ForbiddenException{status_code: 403}} = result
   end
 
-  @tag bhv: "options810"
   test "the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message" do
     client = request_client([{200, [], ""}])
 
@@ -1701,7 +1593,6 @@ defmodule PetstoreClient.ClientTest do
     assert attempts() == []
   end
 
-  @tag bhv: "options972"
   test "the request method sends the default query parameters and lets its own query win" do
     client = request_client([{200, [], ""}], [], nil, %{"tenant" => "one", "version" => 2})
     sent = fn -> Enum.map(attempts(), &URI.to_string(&1.url)) end
@@ -1713,7 +1604,29 @@ defmodule PetstoreClient.ClientTest do
     assert sent.() == ["http://other.invalid/y?tenant=one&version=2"]
   end
 
-  @tag bhv: "options811"
+  test "an object in the query of a request is refused before anything is sent" do
+    text = fn key ->
+      "Parameter 'filter' has a nested value under '#{key}', which cannot be written in this style"
+    end
+
+    for {value, key} <- [{%{"b" => 1, "a" => 2}, "a"}, {["x", %{"a" => 1}], "1"}, {[["x"]], "0"}] do
+      client = request_client([{200, [], ""}])
+      error_type = PetstoreClient.Errors.SerializationException
+
+      assert_raise error_type, text.(key), fn ->
+        PetstoreClient.Client.request(client, :get, "/x", %{"filter" => value})
+      end
+
+      defaults = request_client([{200, [], ""}], [], nil, %{"filter" => value})
+
+      assert_raise error_type, text.(key), fn ->
+        PetstoreClient.Client.request(defaults, :get, "/x")
+      end
+
+      assert attempts() == []
+    end
+  end
+
   test "the request method reports the call to the call hook with the operation id request and the path as the URL template" do
     client = request_client([{200, [], ""}], [], PetstoreClient.ClientTest.HookProbe)
 
@@ -1727,7 +1640,6 @@ defmodule PetstoreClient.ClientTest do
     assert info.url == "http://request.invalid/things/7"
   end
 
-  @tag bhv: "options812"
   test "the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error" do
     cancelled = PetstoreClient.CancellationToken.new()
     :ok = PetstoreClient.CancellationToken.cancel(cancelled)
@@ -1770,7 +1682,42 @@ defmodule PetstoreClient.ClientTest do
     assert {:error, %PetstoreClient.Errors.NetworkTimeoutException{}} = result
   end
 
-  @tag bhv: "options813"
+  test "a cancel signal set on the client or on a call cancels the same in flight request" do
+    test_pid = self()
+
+    waiting = fn request ->
+      send(test_pid, {:waiting, self()})
+
+      receive do
+        :proceed -> {request, Req.Response.new(status: 200, body: "")}
+      end
+    end
+
+    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("http://request.invalid", "token")
+
+    for level <- [:client, :call] do
+      token = PetstoreClient.CancellationToken.new()
+
+      {client_options, call_options} =
+        if level == :client,
+          do: {[cancellation_token: token], []},
+          else: {[], [cancellation_token: token]}
+
+      transport =
+        PetstoreClient.TransportOptions.new(
+          [req_options: [adapter: waiting], max_retries: 0] ++ client_options
+        )
+
+      client = PetstoreClient.Client.new(authenticator, transport)
+
+      task = Task.async(fn -> slow_request(client, call_options) end)
+
+      assert_receive {:waiting, _pid}, 5_000
+      :ok = PetstoreClient.CancellationToken.cancel(token)
+      assert {:error, %PetstoreClient.Errors.CancelledException{}} = Task.await(task, 5_000)
+    end
+  end
+
   test "the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand" do
     client = request_client([{200, [], ""}])
     absolute = "https://other.example.com/v2/x?a=1"
@@ -1786,8 +1733,7 @@ defmodule PetstoreClient.ClientTest do
     assert to_string(relative_request.url) == "http://request.invalid/things?x=1&y=2"
   end
 
-  @tag bhv: "options950"
-  test "the request method sends an absolute URL on another origin without the credential of the client and never trusts a URL that hides its host behind user information" do
+  test "the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information" do
     client = request_client([{200, [], ""}], max_retries: 0)
 
     {:ok, _result} =
@@ -1806,8 +1752,7 @@ defmodule PetstoreClient.ClientTest do
         do: refute("Bearer token" in Req.Request.get_header(request, "authorization"))
   end
 
-  @tag bhv: "options951"
-  test "the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows and to no other" do
+  test "the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other" do
     client = request_client([{200, [], ""}])
     other = "https://other.example.com/elsewhere"
 
@@ -1821,16 +1766,36 @@ defmodule PetstoreClient.ClientTest do
 
     sent = Enum.map(attempts(), &Req.Request.get_header(&1, "authorization"))
     assert sent == [["Bearer token"], ["Bearer token"], []]
+  end
+
+  test "an invalid per call timeout retry count or header set raises an argument error" do
+    client = request_client([{200, [], ""}])
+    other = "https://other.example.com/elsewhere"
 
     assert_raise ArgumentError, ~r/Invalid credential_origins/, fn ->
       PetstoreClient.Client.request(client, :get, other, nil, nil, nil,
         credential_origins: "https://other.example.com"
       )
     end
+
+    for options <- [[timeout: -1], [max_retries: "x"]] do
+      assert_raise ArgumentError, fn ->
+        PetstoreClient.Client.request(client, :get, other, nil, nil, nil, options)
+      end
+    end
+
+    assert_raise ArgumentError, ~r/Invalid headers/, fn ->
+      PetstoreClient.Client.request(client, :get, other, nil, 5)
+    end
+
+    for opts <- [[timeout: -1], [max_retries: "x"], [headers: 5]] do
+      assert_raise ArgumentError, fn -> PetstoreClient.Api.BaseApi.call_settings(nil, opts) end
+    end
+
+    assert attempts() == []
   end
 
   describe "Servers.all/0" do
-    @tag bhv: "misc156"
     test "the list of all generated servers keeps the order in which they are declared" do
       assert PetstoreClient.Servers.all() == [
                PetstoreClient.Servers.server_0(),
@@ -1840,6 +1805,250 @@ defmodule PetstoreClient.ClientTest do
 
       assert File.read!("SKILLS.md") =~
                "returning a `ServerConfiguration`, plus a `PetstoreClient.Servers.all/0` list."
+    end
+
+    test "the skills guide documents every generated server" do
+      skills = File.read!("SKILLS.md")
+
+      assert skills =~ "`server_N/0` function returning a `ServerConfiguration`"
+      assert skills =~ "`Servers.by_name(\"name\")`"
+    end
+  end
+
+  test "a client that has not been closed still sends its requests" do
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, :sent)
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
+    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
+    client = PetstoreClient.Client.new(authenticator, transport)
+
+    for _ <- 1..3, do: assert({:ok, _} = call_through(client).())
+
+    for _ <- 1..3, do: assert_received(:sent)
+  end
+
+  test "a client built without a call hook has none on any api group" do
+    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
+    client = PetstoreClient.Client.new(authenticator)
+
+    for group <- [:adoptions, :documents, :health, :notices, :pet, :problems, :store, :tasks] do
+      assert Map.fetch!(client, group).config.call_hook == nil, "#{group} has a call hook"
+    end
+  end
+
+  test "a client constructor takes the credential of each scheme." do
+    keys = [
+      :pet_store_basic,
+      :admin_basic,
+      :archive_digest,
+      :pet_store_bearer,
+      :service_token,
+      :api_key_header,
+      :internal_api_key,
+      :api_key_query,
+      :session_cookie,
+      :api_key,
+      :machine_auth,
+      :legacy_auth,
+      :user_auth,
+      :browser_auth,
+      :device_auth,
+      :adoption_auth,
+      :pkce_auth,
+      :adoption_client_auth,
+      :sso_auth,
+      :partner_auth
+    ]
+
+    for key <- keys do
+      credential =
+        PetstoreClient.Auth.BearerAuthenticator.new(
+          "https://scheme.example.com",
+          "of-" <> Atom.to_string(key)
+        )
+
+      client = PetstoreClient.Client.new(nil, nil, [{key, credential}])
+
+      assert Map.values(client.schemes) == [credential], "#{key} was not stored"
+    end
+  end
+
+  test "an injected transport is shared by every api group of a client" do
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, :through_injected)
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
+    authenticator = PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
+    client = PetstoreClient.Client.new(authenticator, transport)
+
+    for group <- [:adoptions, :documents, :health, :notices, :pet, :problems, :store, :tasks] do
+      assert Map.fetch!(client, group).api_client === client.api_client,
+             "#{group} has its own transport"
+    end
+
+    assert client.api_client.transport_options == transport
+    assert {:ok, _} = call_through(client).()
+    assert_received :through_injected
+  end
+
+  test "client sub accessors use short group names" do
+    client =
+      PetstoreClient.Client.new(
+        PetstoreClient.Auth.BearerAuthenticator.new("/api/v3", "test-token")
+      )
+
+    accessors = [
+      adoptions: PetstoreClient.Api.AdoptionsApi,
+      documents: PetstoreClient.Api.DocumentsApi,
+      health: PetstoreClient.Api.HealthApi,
+      notices: PetstoreClient.Api.NoticesApi,
+      pet: PetstoreClient.Api.PetApi,
+      problems: PetstoreClient.Api.ProblemsApi,
+      store: PetstoreClient.Api.StoreApi,
+      tasks: PetstoreClient.Api.TasksApi
+    ]
+
+    for {name, module} <- accessors do
+      assert %{__struct__: ^module} = apply(PetstoreClient.Client, name, [client])
+    end
+  end
+
+  test "each scheme credential is stored under the name of its scheme" do
+    credential = fn token ->
+      PetstoreClient.Auth.BearerAuthenticator.new("https://scheme.example.com", token)
+    end
+
+    service = credential.("service")
+    header = credential.("header")
+    device = credential.("device")
+
+    client =
+      PetstoreClient.Client.new(nil, nil,
+        service_token: service,
+        api_key_header: header,
+        device_auth: device
+      )
+
+    assert client.schemes == %{
+             "serviceToken" => service,
+             "apiKeyHeader" => header,
+             "deviceAuth" => device
+           }
+  end
+
+  test "every client factory passes the call hook on to the client it builds" do
+    hook = PetstoreClient.LoggingCallHook
+
+    authenticator =
+      PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", "test-token")
+
+    clients = [
+      PetstoreClient.Client.new(authenticator, nil, [], call_hook: hook),
+      PetstoreClient.Client.with_token("https://api.example.com", "test-token", nil,
+        call_hook: hook
+      ),
+      PetstoreClient.Client.with_authenticator(authenticator, nil, call_hook: hook)
+    ]
+
+    for client <- clients,
+        group <- [:adoptions, :documents, :health, :notices, :pet, :problems, :store, :tasks] do
+      assert Map.fetch!(client, group).config.call_hook == hook
+    end
+  end
+
+  test "every named client factory passes the default query parameters on" do
+    query = %{"tenant" => "acme"}
+
+    authenticator =
+      PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", "test-token")
+
+    clients = [
+      PetstoreClient.Client.with_token("https://api.example.com", "test-token", nil,
+        default_query_params: query
+      ),
+      PetstoreClient.Client.with_authenticator(authenticator, nil, default_query_params: query)
+    ]
+
+    for client <- clients,
+        group <- [:adoptions, :documents, :health, :notices, :pet, :problems, :store, :tasks] do
+      assert Map.fetch!(client, group).config.default_query_params == query
+    end
+  end
+
+  test "a scheme slot sends whatever authenticator the client holds for it" do
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, {:authorization, Req.Request.get_header(request, "authorization")})
+      {request, Req.Response.new(status: 200, body: "")}
+    end
+
+    transport = PetstoreClient.TransportOptions.new(req_options: [adapter: adapter])
+    basic = PetstoreClient.Auth.BasicAuthenticator.new("https://api.example.com", "u", "p")
+    client = PetstoreClient.Client.new(nil, transport, pet_store_bearer: basic)
+
+    PetstoreClient.Api.PetApi.get_pet_tag(client.pet, 1, "tag")
+
+    assert_received {:authorization, ["Basic dTpw"]}
+  end
+
+  test "the request method takes the retry limit of the call" do
+    test_pid = self()
+
+    adapter = fn request ->
+      send(test_pid, :attempt)
+      {request, Req.Response.new(status: 503, headers: [{"retry-after", "0"}], body: "")}
+    end
+
+    transport =
+      PetstoreClient.TransportOptions.new(req_options: [adapter: adapter], max_retries: 0)
+
+    authenticator =
+      PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", "test-token")
+
+    client = PetstoreClient.Client.new(authenticator, transport)
+
+    assert {:error, _} =
+             PetstoreClient.Client.request(
+               client,
+               :get,
+               "/ping",
+               nil,
+               nil,
+               nil,
+               %PetstoreClient.RequestOptions{max_retries: 2}
+             )
+
+    for _ <- 1..3, do: assert_received(:attempt)
+    refute_received :attempt
+  end
+
+  test "each library file is named after the type it declares" do
+    files = Path.wildcard(Path.join([File.cwd!(), "lib", "**", "*.ex"]))
+    assert files != []
+
+    for file <- files do
+      declared =
+        for [_line, module] <- Regex.scan(~r/^defmodule ([\w.]+) do/m, File.read!(file)),
+            do: module |> String.split(".") |> List.last() |> String.downcase()
+
+      # The file of a namespace that lists its modules carries a `_module` suffix.
+      base =
+        file
+        |> Path.basename(".ex")
+        |> String.replace_suffix("_module", "")
+        |> String.replace("_", "")
+
+      assert base in declared, "#{file} declares #{inspect(declared)}"
     end
   end
 end

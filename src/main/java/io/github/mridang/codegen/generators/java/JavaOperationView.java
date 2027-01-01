@@ -471,13 +471,17 @@ public final class JavaOperationView {
                 + "_METADATA";
     }
 
-    /** The metadata block of the documentation, escaped for Javadoc; the first line opens a paragraph. */
+    /**
+     * The metadata block of the documentation, escaped for Javadoc; the first line opens a paragraph. The HTTP method
+     * and path of the operation follow in a paragraph of their own.
+     */
     public List<String> metadataDocLines() {
         final List<String> out = new ArrayList<>();
         final Object lines = decorators().get("metadataDocLines");
         for (final Object line : lines instanceof List ? (List<?>) lines : List.of()) {
             out.add((out.isEmpty() ? "<p>" : "<br>") + docText.comment(Objects.toString(line)));
         }
+        out.add("<p>" + docText.comment(operation.httpMethod + " " + operation.path));
         return out;
     }
 

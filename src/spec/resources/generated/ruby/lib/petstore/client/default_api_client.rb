@@ -292,6 +292,8 @@ module Petstore::Client
     # @param retry_headers [Proc, nil] returns the complete headers of a retry
     #   (authentication included, so a renewed token is picked up); without it
     #   a retry reuses +headers+
+    # @param retry_url [Proc, nil] returns the URL of a retry, whose query holds
+    #   the credential as it is then; without it a retry reuses +url+
     # @param timeout [Numeric, nil] the end-to-end timeout in milliseconds of
     #   this call alone; when nil the transport's timeout applies
     # @param max_retries [Integer, nil] the retry count of this call alone; when
@@ -313,7 +315,7 @@ module Petstore::Client
     #   SDK would retry, before each retry that is still possible; its answer
     #   decides and an error it raises ends the call
     # @return [ApiHttpResponse] the HTTP response
-    def send_request(method, url, headers, body, no_redirect: false, retry_headers: nil, no_default_headers: false,
+    def send_request(method, url, headers, body, no_redirect: false, retry_headers: nil, retry_url: nil, no_default_headers: false,
                      timeout: nil, max_retries: nil, cancellation_token: nil, on_retry: nil, omit_default_headers: [], plain_body: nil,
                      should_retry: nil)
       validate_header_values!(headers)
@@ -323,7 +325,7 @@ module Petstore::Client
       begin
         with_client_cancellation(cancellation_token) do
           perform_request(method, url, headers, body, no_redirect, retry_headers, defaults, timeout,
-                          max_retries, guarded_notice(on_retry, cancellation_token), plain_body, should_retry)
+                          max_retries, guarded_notice(on_retry, cancellation_token), plain_body, should_retry, retry_url)
         end
       ensure
         leave_request
@@ -348,6 +350,7 @@ module Petstore::Client
     # @param body [Object, nil] request body
     # @param no_redirect [Boolean] when true, do not follow redirects
     # @param retry_headers [Proc, nil] returns the complete headers of a retry
+    # @param retry_url [Proc, nil] returns the URL of a retry, as for {#send_request}
     # @param no_default_headers [Boolean] when true, the transport's default headers are not added
     # @param omit_default_headers [Array<String>] the names of the default headers to leave off, as for {#send_request}
     # @param plain_body [Proc, nil] returns the body before its compression, as for {#send_request}
@@ -363,7 +366,7 @@ module Petstore::Client
     #   decides and an error it raises ends the call
     # @return [ApiStreamResponse] the status, the response headers and the open body
     # @raise [Errors::NetworkException] if the request fails before the headers
-    def send_streaming(method, url, headers, body, no_redirect: false, retry_headers: nil, no_default_headers: false,
+    def send_streaming(method, url, headers, body, no_redirect: false, retry_headers: nil, retry_url: nil, no_default_headers: false,
                        timeout: nil, max_retries: nil, idle_timeout: nil, on_retry: nil, omit_default_headers: [], plain_body: nil,
                        should_retry: nil)
       validate_header_values!(headers)
@@ -375,7 +378,7 @@ module Petstore::Client
       begin
         response = with_client_cancellation do
           perform_stream(method, url, headers, body, no_redirect, retry_headers, defaults, timeout,
-                         max_retries, idle_ms, guarded_notice(on_retry), plain_body, should_retry)
+                         max_retries, idle_ms, guarded_notice(on_retry), plain_body, should_retry, retry_url)
         end
         handed_over = true
         # The body is part of the call: the client-level token stays bound to it
@@ -595,7 +598,7 @@ module Petstore::Client
     # The body of {#send_request}: one call, every redirect hop and retry
     # included, while the request is counted as in flight.
     def perform_request(method, url, headers, body, no_redirect, retry_headers, defaults, timeout, max_retries,
-                        on_retry = nil, plain_body = nil, should_retry = nil)
+                        on_retry = nil, plain_body = nil, should_retry = nil, retry_url = nil)
       # The timeout is one budget for the whole call: every redirect hop and
       # every retry is sent with what is left of it, measured on the monotonic
       # clock.
@@ -607,15 +610,17 @@ module Petstore::Client
 
       Thread.current[HttpAdapter::RAW_HEAD_KEY] = nil
       response = transmit_with_retries(method, url, headers, body, no_redirect, deadline, retry_headers, defaults,
-                                       timeout_ms, max_retries || @transport_options.max_retries, nil, on_retry, plain_body, should_retry)
+                                       timeout_ms, max_retries || @transport_options.max_retries, nil, on_retry, plain_body, should_retry,
+                                       retry_url)
       raw_head = Thread.current[HttpAdapter::RAW_HEAD_KEY]
       Thread.current[HttpAdapter::RAW_HEAD_KEY] = nil
       raw_lines = raw_head && raw_head[0] == response.status.to_i ? raw_head[1] : nil
       content_type = response.headers['content-type'].to_s
-      # A malformed Content-Encoding body (a truncated/garbage
-      # gzip/deflate/br/zstd payload) arrived with a real response, so it
-      # surfaces as an ApiException carrying that response's status rather than
-      # a network error or a raw Zlib / decoder exception.
+      # A malformed Content-Encoding body (a garbage gzip/deflate/br/zstd
+      # payload) arrived with a real response, so it surfaces as an ApiException
+      # carrying that response's status rather than a network error or a raw
+      # Zlib / decoder exception. One that stops inside its compressed data did
+      # not arrive whole, so it is a network error.
       decoded_body = begin
         limit = @transport_options.max_response_bytes
         decoders = @transport_options.content_decoders
@@ -629,6 +634,10 @@ module Petstore::Client
         decoded
       rescue Errors::ResponseTooLargeException
         raise
+      rescue EOFError => e
+        raise Errors::NetworkException.new(
+          message: "Failed to decompress #{response.headers['content-encoding']} response body: #{e.message}"
+        )
       rescue StandardError => e
         raise unusable_response(response, "Failed to decompress #{response.headers['content-encoding']} response body: #{e.message}")
       end
@@ -661,14 +670,14 @@ module Petstore::Client
     # The body of {#send_streaming}: the header phase of a call, then the open
     # stream.
     def perform_stream(method, url, headers, body, no_redirect, retry_headers, defaults, timeout, max_retries,
-                       idle_ms, on_retry = nil, plain_body = nil, should_retry = nil)
+                       idle_ms, on_retry = nil, plain_body = nil, should_retry = nil, retry_url = nil)
       timeout_ms = timeout == false ? nil : (timeout || @transport_options.timeout)
       seconds = timeout_ms ? timeout_ms.to_f / 1000.0 : nil
       deadline = seconds ? (@clock.monotonic + seconds.to_f).to_f : nil
 
       hop = transmit_with_retries(method, url, headers, body, no_redirect, deadline, retry_headers, defaults,
                                   timeout_ms, max_retries || @transport_options.max_retries, StreamSpec.new(idle_ms), on_retry,
-                                  plain_body, should_retry)
+                                  plain_body, should_retry, retry_url)
       open_stream(hop)
     end
 
@@ -754,9 +763,18 @@ module Petstore::Client
     # One attempt: merge the headers, send the request (following redirects)
     # and return the Faraday response, or raise the SDK's network error.
     def transmit(method, url, headers, body, no_redirect, deadline, defaults, timeout_ms, stream = nil)
+      # A request URL is sent as ASCII: each non-ASCII byte of its text is percent-encoded (UTF-8).
+      url = url.to_s.gsub(/[^\x00-\x7F]/) { |char| char.bytes.map { |byte| format('%%%02X', byte) }.join }
       # Field names are case-insensitive (RFC 9110 section 5.1): a caller's
       # header replaces a default of the same name whatever its casing.
-      merged = defaults.reject { |name, _v| header?(headers, name.to_s) }.merge(headers)
+      # Each name once: the entries are taken in ascending order of their names, and a
+      # later entry replaces every spelling of the same name already held.
+      # @type var merged: Hash[String, String]
+      merged = {}
+      defaults.reject { |name, _v| header?(headers, name.to_s) }.merge(headers).to_a.sort_by { |name, _value| name.to_s }.each do |name, value|
+        merged.delete_if { |held, _value| held.to_s.casecmp?(name.to_s) }
+        merged[name] = value
+      end
       # RFC 9110 §5.1: field names are case-insensitive, so a caller's
       # `user-agent` or `x-request-id` (any casing, even empty) wins and
       # nothing is injected alongside it.
@@ -866,7 +884,7 @@ module Petstore::Client
             # drops the body and is allowed. The empty body substituted for a
             # bodyless POST/PUT/PATCH (the Content-Length: 0 workaround above)
             # is not a body either, so it is followed like the other SDKs do.
-            # misc124: a 301 or 302 is refused across the downgrade whenever the
+            # A 301 or 302 is refused across the downgrade whenever the
             # original request carried a body, even though the follow-up drops it.
             replays_body = !rewrite_to_get && !next_body.nil? && !next_body.to_s.empty?
             body_sent = !current_body.nil? && !current_body.to_s.empty?
@@ -936,7 +954,7 @@ module Petstore::Client
     # 415 has not acted on the request, so the body goes out once more as
     # +plain_body+ returns it, at once and whatever the method: that is no retry.
     def transmit_with_retries(method, url, headers, body, no_redirect, deadline, retry_headers, defaults, timeout_ms, call_max_retries,
-                              stream = nil, on_retry = nil, plain_body = nil, should_retry = nil)
+                              stream = nil, on_retry = nil, plain_body = nil, should_retry = nil, retry_url = nil)
       max_retries = replayable_body?(body) ? call_max_retries : 0
       attempt = 0
       current_headers = headers
@@ -978,6 +996,12 @@ module Petstore::Client
           return give_up(failure, response) if renewed.nil?
 
           current_headers = renewed
+        end
+        if retry_url
+          renewed_url = renewed_headers(retry_url, response)
+          return give_up(failure, response) if renewed_url.nil?
+
+          url = renewed_url
         end
         abort_hop(response)
         on_retry.call(info) if on_retry && info
@@ -1041,7 +1065,7 @@ module Petstore::Client
     end
 
     # Whether an error, or any error it wraps or was raised from, is an OpenSSL
-    # or Faraday SSL error (misc170).
+    # or Faraday SSL error.
     def tls_failure?(error)
       seen = error
       while seen
@@ -1053,11 +1077,11 @@ module Petstore::Client
       false
     end
 
-    # The headers of a retry, or +nil+ when they cannot be built (a failed
+    # The headers or the URL of a retry, or +nil+ when they cannot be built (a failed
     # re-authentication), which ends the retrying. The caller's own error, such as
     # one of a token listener, is raised unchanged and lets go of +response+.
-    def renewed_headers(retry_headers, response)
-      retry_headers.call
+    def renewed_headers(renewal, response)
+      renewal.call
     rescue ::Petstore::Client::Errors::OpenAPIException
       nil
     rescue StandardError
@@ -1208,12 +1232,10 @@ module Petstore::Client
       when '', 'identity'
         yield body
       when 'gzip', 'x-gzip', 'deflate'
-        inflater = Zlib::Inflate.new(encoding == 'deflate' ? Zlib::MAX_WBITS : Zlib::MAX_WBITS + 16)
+        inflater = StreamBody::GzipMemberInflater.new(encoding != 'deflate')
         begin
-          each_input_slice(body) do |input|
-            yield inflater.inflate(input)
-            break if inflater.finished?
-          end
+          each_input_slice(body) { |input| yield inflater.inflate(input) }
+          raise EOFError, 'the compressed body ended before its end marker' unless inflater.finished?
         ensure
           inflater.close
         end
@@ -1362,16 +1384,22 @@ module Petstore::Client
       return if ca_cert_path.nil?
 
       begin
-        pem = File.read(ca_cert_path)
+        pem = File.binread(ca_cert_path)
       rescue SystemCallError => e
         raise ArgumentError, %(failed to read CA certificate from "#{ca_cert_path}": #{e.message})
       end
 
+      # A file with no PEM marker is a DER certificate or has no PEM blocks. In a PEM
+      # file every certificate block is parsed, each from its marker up to the next
+      # one, so a damaged or cut off block is found beside a good one too.
+      marked = pem.include?('-----BEGIN ')
       begin
-        OpenSSL::X509::Certificate.new(pem)
+        blocks = marked ? pem.split(/(?=-----BEGIN CERTIFICATE-----)/n).select { |part| part.start_with?('-----BEGIN CERTIFICATE-----') } : [pem]
+        raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": no X.509 certificate found in a PEM block) if blocks.empty?
+
+        blocks.each { |block| OpenSSL::X509::Certificate.new(block) }
       rescue OpenSSL::X509::CertificateError => e
-        cause = pem.include?('-----BEGIN ') ? e.message : 'no PEM blocks found'
-        raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": #{cause})
+        raise ArgumentError, %(failed to parse CA certificate from "#{ca_cert_path}": #{marked ? e.message : 'no PEM blocks found'})
       end
     end
 
@@ -1404,7 +1432,7 @@ module Petstore::Client
       bytes = body.dup.force_encoding(encoding)
       bytes.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
     rescue EncodingError
-      body.dup.force_encoding(Encoding::UTF_8)
+      body.dup.force_encoding(Encoding::UTF_8).scrub
     end
 
     # Return true when the raw body begins with a UTF-16 byte-order mark
@@ -1469,12 +1497,19 @@ module Petstore::Client
       return registered.call(body) if registered
 
       case encoding&.downcase
-      when 'gzip', 'x-gzip'
-        Zlib::GzipReader.new(StringIO.new(body)).read
-      when 'deflate'
-        Zlib::Inflate.inflate(body)
+      when 'gzip', 'x-gzip', 'deflate'
+        inflate_body(body, encoding.to_s.downcase != 'deflate')
       when 'br'
-        defined?(Brotli) ? Brotli.inflate(body) : raise('Received a br-encoded response but the br gem is unavailable')
+        raise 'Received a br-encoded response but the br gem is unavailable' unless defined?(Brotli)
+
+        # The gem names a body that stops too early only in the message of its error.
+        begin
+          Brotli.inflate(body)
+        rescue Brotli::Error => e
+          raise unless e.message.match?(/more input/i)
+
+          raise EOFError, 'the compressed body ended before its end marker'
+        end
       when 'zstd'
         defined?(Zstd) ? zstd_inflate(body) : raise('Received a zstd-encoded response but the zstd gem is unavailable')
       when nil, '', 'identity'
@@ -1488,7 +1523,18 @@ module Petstore::Client
       end
     end
 
-    # Decodes a whole zstd body through the streaming decoder. +Zstd.decompress+
+    # Decodes a whole gzip or deflate body; a gzip body may hold several members.
+    def inflate_body(body, gzip)
+      inflater = StreamBody::GzipMemberInflater.new(gzip)
+      output = inflater.inflate(body)
+      raise EOFError, 'the compressed body ended before its end marker' unless inflater.finished?
+
+      output
+    ensure
+      inflater&.close
+    end
+
+    # Decodes a whole zstd body, every frame of it, through the streaming decoder. +Zstd.decompress+
     # is not used: for a frame that does not declare its size (every frame a
     # streaming encoder writes) zstd-ruby (1.5.x, 2.0.x) decodes into a Ruby
     # string it no longer references while it has released the GVL, so a
@@ -1498,7 +1544,44 @@ module Petstore::Client
       decoder = Zstd::StreamingDecompress.new
       out = String.new(encoding: Encoding::BINARY)
       each_input_slice(body) { |input| out << decoder.decompress(input) }
+      raise EOFError, 'the compressed body ended before its end marker' unless zstd_whole?(body)
+
       out
+    end
+
+    # Whether the last frame of a zstd body is whole. The decoder hands back what
+    # it has of a body that stops early and says nothing, so the frames and the
+    # skippable frames (RFC 8878 section 3.1) are walked by their declared sizes.
+    def zstd_whole?(body)
+      offset = 0
+      while offset < body.bytesize
+        magic, size = body.byteslice(offset, 8).to_s.unpack('VV')
+        if magic.to_i.between?(0x184D2A50, 0x184D2A5F)
+          return false if size.nil?
+
+          offset += 8 + size.to_i
+          next
+        end
+
+        descriptor = body.getbyte(offset + 4)
+        return false if descriptor.nil?
+
+        # The window byte, the dictionary id and the content size are each present or not by the descriptor.
+        single = descriptor[5]
+        block = offset + 5 + 1 - single + [0, 1, 2, 4].fetch(descriptor & 3) + [single, 2, 4, 8].fetch(descriptor >> 6)
+        # A block header is the last-block bit, the type in 2 bits and the size in 21;
+        # a run (type 1) holds one byte whatever its size. The checksum follows the last block.
+        loop do
+          low, high = body.byteslice(block, 3).to_s.unpack('vC')
+          return false if low.nil? || high.nil?
+
+          header = low.to_i | (high.to_i << 16)
+          block += 3 + (header[1, 2] == 1 ? 1 : header >> 3)
+          break if header[0] == 1
+        end
+        offset = block + (descriptor[2] * 4)
+      end
+      offset == body.bytesize
     end
 
     # Returns the cached Faraday connection, building it on first use.
@@ -1514,7 +1597,7 @@ module Petstore::Client
     end
 
     def build_connection
-      Faraday.new do |f|
+      connection = Faraday.new do |f|
         # Send the query BaseApi built unchanged. See {QueryParamsEncoder}.
         f.options.params_encoder = QueryParamsEncoder
         # TransportOptions#proxy is the only proxy source. Assigning it even
@@ -1552,6 +1635,9 @@ module Petstore::Client
         # bearer tokens. We follow redirects ourselves in send_request with
         # a same-origin check.
       end
+      # Faraday names itself when no user agent is set; the transport options decide that.
+      connection.headers.delete('User-Agent')
+      connection
     end
 
     # The proxy handed to Faraday. Faraday decodes the userinfo of a proxy URL
@@ -1685,7 +1771,7 @@ module Petstore::Client
       return encoding&.content_type || sniff_part_mime(filename) if chosen.nil?
       return chosen unless chosen.match?(/[\r\n\0]/)
 
-      raise ArgumentError, "multipart part Content-Type must not contain CR, LF, or NUL bytes: #{chosen.inspect}"
+      raise ArgumentError, "multipart part Content-Type must not contain CR, LF, or NUL characters: #{chosen.inspect}"
     end
 
     def multipart_part(name, value, boundary, encoding = nil)
@@ -1779,7 +1865,7 @@ module Petstore::Client
       str = name.to_s
       if str.match?(/[\r\n\0]/)
         raise ArgumentError,
-              "multipart field name must not contain CR, LF, or NUL bytes: #{str.inspect}"
+              "multipart field name must not contain CR, LF, or NUL characters: #{str.inspect}"
       end
       str.gsub(/([\\"])/) { |c| "\\#{c}" }
     end
@@ -1801,7 +1887,7 @@ module Petstore::Client
       fname = filename.to_s
       if fname.match?(/[\r\n\0]/)
         raise ArgumentError,
-              "multipart filename must not contain CR, LF, or NUL bytes: #{fname.inspect}"
+              "multipart filename must not contain CR, LF, or NUL characters: #{fname.inspect}"
       end
 
       text = fname.dup.force_encoding(Encoding::UTF_8)

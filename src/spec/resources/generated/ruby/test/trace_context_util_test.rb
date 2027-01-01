@@ -35,56 +35,36 @@ end
 
 describe Petstore::Client::TraceContextUtil do
   describe '.inject_trace_context' do
-    # bhv: tracing007
-    it 'adding trace context does nothing when no tracer is active' do
-      headers = {}
-      Petstore::Client::TraceContextUtil.inject_trace_context(headers)
-      _(headers).must_be_empty
-    end
-
-    # bhv: tracing003
     it 'empty headers do not cause exception' do
       headers = {}
       Petstore::Client::TraceContextUtil.inject_trace_context(headers)
       _(headers.size).must_equal(0)
     end
 
-    # bhv: tracing001
     it 'does not inject traceparent without OTel' do
       headers = {}
       Petstore::Client::TraceContextUtil.inject_trace_context(headers)
       _(headers).wont_include('traceparent')
     end
 
-    # bhv: tracing002
     it 'does not inject tracestate without OTel' do
       headers = {}
       Petstore::Client::TraceContextUtil.inject_trace_context(headers)
       _(headers).wont_include('tracestate')
     end
 
-    # bhv: tracing010
     it 'adding trace context preserves the Authorization header' do
       headers = { 'Authorization' => 'Bearer token123' }
       Petstore::Client::TraceContextUtil.inject_trace_context(headers)
       _(headers['Authorization']).must_equal('Bearer token123')
     end
 
-    # bhv: tracing011
-    it 'adding trace context preserves the Content-Type header' do
-      headers = { 'Content-Type' => 'application/json' }
-      Petstore::Client::TraceContextUtil.inject_trace_context(headers)
-      _(headers['Content-Type']).must_equal('application/json')
-    end
-
-    # bhv: tracing012
     it 'preserves X Request ID header' do
       headers = { 'X-Request-ID' => 'req-12345' }
       Petstore::Client::TraceContextUtil.inject_trace_context(headers)
       _(headers['X-Request-ID']).must_equal('req-12345')
     end
 
-    # bhv: tracing009
     it 'adding trace context preserves all existing headers' do
       headers = {
         'Authorization' => 'Bearer token',
@@ -98,7 +78,6 @@ describe Petstore::Client::TraceContextUtil do
       _(headers['X-Request-ID']).must_equal('abc-123')
     end
 
-    # bhv: tracing006
     it 'injects traceparent when a span is active' do
       tracer, exporter = sdk_tracer
       headers = {}
@@ -114,7 +93,6 @@ describe Petstore::Client::TraceContextUtil do
       _(exporter.finished_spans.map(&:name)).must_equal(['request'])
     end
 
-    # bhv: tracing005
     it 'includes tracestate when present on the active span' do
       tracer, = sdk_tracer
       headers = {}
@@ -126,7 +104,6 @@ describe Petstore::Client::TraceContextUtil do
       _(headers['tracestate']).must_equal('vendor=value')
     end
 
-    # bhv: tracing008
     it 'omits tracestate when empty on the active span' do
       tracer, = sdk_tracer
       headers = {}
@@ -137,7 +114,6 @@ describe Petstore::Client::TraceContextUtil do
       _(headers).wont_include('tracestate')
     end
 
-    # bhv: tracing004
     it 'formats trace flags correctly on the active span' do
       sampled, = sdk_tracer
       unsampled, = sdk_tracer(OpenTelemetry::SDK::Trace::Samplers::ALWAYS_OFF)
@@ -161,7 +137,6 @@ end
 describe Petstore::Client::TraceContextUtil, 'caller-registered propagator' do
   sequential!
 
-  # bhv: misc002
   it 'a trace propagator the caller registers injects trace context and keeps existing headers' do
     propagator = Object.new
     def propagator.inject(carrier)
@@ -174,6 +149,36 @@ describe Petstore::Client::TraceContextUtil, 'caller-registered propagator' do
       Petstore::Client::TraceContextUtil.inject_trace_context(headers)
       _(headers['x-caller-propagator']).must_equal('registered')
       _(headers['Authorization']).must_equal('Bearer token123')
+    ensure
+      OpenTelemetry.propagation = previous
+    end
+  end
+  it 'replacing the trace propagator while other calls inject trace context is race free' do
+    tracer, = sdk_tracer
+    previous = OpenTelemetry.propagation
+    silent = Object.new
+    def silent.inject(_carrier)
+      nil
+    end
+    begin
+      tracer.in_span('TestOperation') do
+        swappers = Array.new(2) do
+          Thread.new do
+            200.times do
+              OpenTelemetry.propagation = silent
+              OpenTelemetry.propagation = previous
+            end
+            :swapped
+          end
+        end
+        injectors = Array.new(2) do
+          Thread.new do
+            200.times { Petstore::Client::TraceContextUtil.inject_trace_context({}) }
+            :injected
+          end
+        end
+        _((swappers + injectors).map(&:value)).must_equal(%i[swapped swapped injected injected])
+      end
     ensure
       OpenTelemetry.propagation = previous
     end

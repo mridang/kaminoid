@@ -132,7 +132,7 @@ class AliasOfUnion(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "AliasOfUnion has no actualInstance to serialize",
+                        "AliasOfUnion holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -186,7 +186,7 @@ class AliasOfUnion(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported AliasOfUnion variant: ${instance::class.simpleName}",
+                "AliasOfUnion holds a value that is not one of its variants",
             )
         }
 

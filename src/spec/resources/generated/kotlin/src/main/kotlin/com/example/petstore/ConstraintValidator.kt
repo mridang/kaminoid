@@ -168,6 +168,7 @@ internal object ConstraintValidator {
         name: String,
         message: String,
     ) {
+        // NaN fails every comparison, so each check asks what holds.
         if (value != null && !(value.toDouble() >= limit)) {
             throw refused(prefix, name, message)
         }

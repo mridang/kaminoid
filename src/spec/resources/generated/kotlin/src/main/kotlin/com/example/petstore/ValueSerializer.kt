@@ -11,6 +11,11 @@ package com.example.petstore
 
 import com.example.petstore.errors.SerializationException
 import java.net.URLEncoder
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 /**
  * Serializes parameter values for HTTP requests based on their location and format.
@@ -43,14 +48,13 @@ internal object ValueSerializer {
      *
      * @param value the value to serialize (may be null)
      * @param location where the parameter appears: "path", "query", or "header"
-     * @param schemaType the OpenAPI schema type (currently unused, reserved for
-     *   future format-aware serialization)
+     * @param schemaType the OpenAPI schema type, or `date` for a calendar date and
+     *   `date[]` for a list of them, written without a time
      * @param collectionFormat the collection format: "multi", "csv", "ssv", "tsv",
      *   or "pipes" (only relevant for query parameters)
      * @return the serialized value — a [String], a [List] of strings
      *   (for "multi" query collections), or `null` to omit the parameter
      */
-    @Suppress("UnusedParameter")
     @JvmStatic
     fun serialize(
         value: Any?,
@@ -62,7 +66,12 @@ internal object ValueSerializer {
             return if ("query" == location) null else ""
         }
 
+        if (isCalendarDate(schemaType)) {
+            return serialize(calendarDateValue(value), location, null, collectionFormat)
+        }
+
         if (value is Collection<*>) {
+            rejectNestedItems("value", value)
             val items = value.map { serializer.stringify(it) }
 
             if ("query" == location) {
@@ -82,12 +91,34 @@ internal object ValueSerializer {
             }
         }
 
+        if (value is Map<*, *>) {
+            // Reading the fields refuses one that is an object or a list.
+            serializer.toWireMap("value", value)
+        }
+
         val str = serializer.stringify(value)
         if ("path" == location) {
             return encodePathSegment(str)
         }
         return str
     }
+
+    /** True for the schema type of a calendar date or of a list of them. */
+    private fun isCalendarDate(schemaType: String?): Boolean = schemaType == "date" || schemaType == "date[]"
+
+    /**
+     * A date-format value with each date-time replaced by its calendar date. The time and the
+     * offset are dropped, never written; any other value is returned as it is.
+     */
+    private fun calendarDateValue(value: Any?): Any? =
+        when (value) {
+            is OffsetDateTime -> value.toLocalDate()
+            is ZonedDateTime -> value.toLocalDate()
+            is LocalDateTime -> value.toLocalDate()
+            is Instant -> value.atOffset(ZoneOffset.UTC).toLocalDate()
+            is Collection<*> -> value.map { calendarDateValue(it) }
+            else -> value
+        }
 
     /**
      * Percent-encodes a value for use as a URL path segment.
@@ -416,6 +447,7 @@ internal object ValueSerializer {
         if (value == null) {
             return ""
         }
+        if (value is Collection<*>) rejectNestedItems(name, value)
         val fields = serializer.toWireMap(name, value)
         if (fields != null) {
             fields.forEach { (key, field) -> requireCookieOctets(name, listOf(key, field)) }
@@ -517,6 +549,11 @@ internal object ValueSerializer {
             return if ("query" == location) null else ""
         }
 
+        if (isCalendarDate(schemaType)) {
+            return serializeStyled(paramName, calendarDateValue(value), location, null, collectionFormat, style, explode)
+        }
+
+        if (value is Collection<*>) rejectNestedItems(paramName, value)
         if (style.isNullOrEmpty()) {
             return rejectDotSegment(paramName, location, serialize(value, location, schemaType, collectionFormat))
         }
@@ -664,6 +701,41 @@ internal object ValueSerializer {
                     .replace("%7E", "~")
                     .replace(".", "%2E")
             else -> json
+        }
+    }
+
+    /**
+     * A list item that is an object or a list has no style that writes it, in any location, so the
+     * caller is told which item (its index) and the parameter. No request is sent.
+     */
+    private fun rejectNestedItems(
+        paramName: String,
+        items: Collection<*>,
+    ) {
+        items.forEachIndexed { index, item ->
+            if (serializer.containerKey(item) != null) {
+                throw nestedValue(paramName, index.toString())
+            }
+        }
+    }
+
+    private fun nestedValue(
+        paramName: String,
+        key: String,
+    ): SerializationException = SerializationException("Parameter '$paramName' has a nested value under '$key', which cannot be written in this style")
+
+    /**
+     * Refuses an object, and a list that holds an object or a list, as a value of the query [params]:
+     * only a scalar or a list of scalars has a text there. An object is named by its first field.
+     */
+    internal fun rejectNestedQuery(params: Map<String, Any?>) {
+        for ((name, wrapped) in wireEntries(params)) {
+            val value = unwrapFormValue(wrapped)
+            if (value is Collection<*>) {
+                rejectNestedItems(name, value)
+            } else {
+                serializer.containerKey(value)?.let { throw nestedValue(name, it) }
+            }
         }
     }
 

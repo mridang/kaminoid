@@ -236,14 +236,51 @@ public final class ObjectSerializer {
                 throw new SerializationException(
                         "JSON nesting depth " + depth.group(1) + " exceeds limit " + MAX_JSON_DEPTH, e);
             }
+            /* A whole document that is an array, a string, a number or a boolean where an object
+             * model was expected is named by its type, never by its value. */
+            String mismatch = null;
+            if (e instanceof com.fasterxml.jackson.databind.exc.MismatchedInputException wrongShape
+                    && wrongShape.getPath().isEmpty()) {
+                Class<?> model = objectMapper.getTypeFactory().constructType(type).getRawClass();
+                com.fasterxml.jackson.databind.annotation.JsonDeserialize custom =
+                        model.getAnnotation(com.fasterxml.jackson.databind.annotation.JsonDeserialize.class);
+                boolean ownReader = custom != null && custom.using() != JsonDeserializer.None.class;
+                if (model.getPackageName().equals("{{modelPackage}}")
+                        && !model.isEnum()
+                        && (!ownReader
+                                || String.valueOf(wrongShape.getOriginalMessage()).startsWith(OBJECT_EXPECTED))) {
+                    String text = jsonString.stripLeading();
+                    String found = jsonKindOf(text.isEmpty() ? '{' : text.charAt(0));
+                    if (found != null) {
+                        mismatch = OBJECT_EXPECTED + model.getSimpleName() + ", got " + found;
+                    }
+                }
+            }
             throw new SerializationException(
-                    "Failed to deserialize JSON: " + e.getOriginalMessage() + decodePathOf(e), e);
+                    "Failed to deserialize JSON: "
+                            + (mismatch == null ? e.getOriginalMessage() + decodePathOf(e) : mismatch),
+                    e);
         }
     }
+
+    /** The start of the detail of a value that is not an object where a model is expected. */
+    private static final String OBJECT_EXPECTED = "Expected a JSON object for ";
 
     /** The names written without quotes in the path of a decode error (D452). */
     private static final java.util.regex.Pattern PLAIN_PATH_NAME =
             java.util.regex.Pattern.compile("[{{{decodePath.plainNameClass}}}]+");
+
+    /** Names the JSON type that a document opening with {@code first} holds, or null for an object. */
+    @Nullable
+    private static String jsonKindOf(char first) {
+        return switch (first) {
+            case '[' -> "array";
+            case '"' -> "string";
+            case 't', 'f' -> "boolean";
+            case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> "number";
+            default -> null;
+        };
+    }
 
     /**
      * The path of the value that failed to decode, written for the end of an error text, such as
@@ -360,6 +397,15 @@ public final class ObjectSerializer {
                    the constant name below. */
             }
             return e.name();
+        }
+        if (!(value instanceof CharSequence || value instanceof Number)) {
+            try {
+                /* A union is written as the value it holds, never as its own toString. */
+                java.lang.reflect.Method held = value.getClass().getMethod("getActualInstance");
+                return stringify(held.invoke(value));
+            } catch (ReflectiveOperationException ignored) {
+                /* Not a generated union; fall back to the text below. */
+            }
         }
         return String.valueOf(value);
     }
@@ -1419,7 +1465,7 @@ public final class ObjectSerializer {
 
     /**
      * Build a Jackson module that rejects a non-finite {@link Double}/{@link Float}
-     * (NaN, +Infinity, -Infinity) on serialize.
+     * (NaN, +Infinity, -Infinity) and an integer outside the signed 64-bit range on serialize.
      *
      * <p>RFC 8259 §6 has no NaN/Infinity token, so a spec-conformant server
      * rejects them. Jackson's default {@code QUOTE_NON_NUMERIC_NUMBERS} would
@@ -1454,6 +1500,17 @@ public final class ObjectSerializer {
                                     + "' is not permitted by RFC 8259");
                 }
                 gen.writeNumber(value.floatValue());
+            }
+        });
+        /* An integer is 64 bits in every SDK, so one that no SDK can read back is refused. */
+        module.addSerializer(java.math.BigInteger.class, new JsonSerializer<java.math.BigInteger>() {
+            @Override
+            public void serialize(java.math.BigInteger value, JsonGenerator gen, SerializerProvider provider)
+                    throws IOException {
+                if (value.bitLength() > 63) {
+                    throw new SerializationException("An integer is outside the signed 64-bit range");
+                }
+                gen.writeNumber(value);
             }
         });
         /* The decode side: a literal such as 1e400 parses to infinity, which is no

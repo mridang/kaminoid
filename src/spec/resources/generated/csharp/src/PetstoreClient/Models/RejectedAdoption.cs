@@ -67,6 +67,13 @@ public record RejectedAdoption
     /// </summary>
     void global::System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
     {
+        if (this.Outcome is null)
+        {
+            throw global::PetstoreClient.DecodePath.Refuse(
+                "outcome",
+                "Required property 'outcome' on RejectedAdoption was null"
+            );
+        }
         if (_reason is null)
         {
             throw global::PetstoreClient.DecodePath.Refuse(

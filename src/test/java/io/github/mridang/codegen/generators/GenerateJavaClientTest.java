@@ -22,6 +22,8 @@ class GenerateJavaClientTest {
     ClientGenerator.generateClient(
         "java-plus",
         Map.of(
+            "documentationUrl", "https://docs.example.com/petstore",
+            "issueTrackerUrl", "https://git.example.com/acme/petstore-client/issues",
             "modelPackage", "com.example.petstore.models",
             "apiPackage", "com.example.petstore.api",
             "invokerPackage", "com.example.petstore"),

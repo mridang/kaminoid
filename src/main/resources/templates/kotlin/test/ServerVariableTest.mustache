@@ -4,15 +4,13 @@ package {{invokerPackage}}
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ServerVariableTest {
 
     @Test
-    @Tag("servers017")
     @DisplayName("exposes the default value description and enum values")
-    fun exposesFields() {
+    fun exposesTheDefaultValueDescriptionAndEnumValues() {
         val variable = ServerVariable("v3", "API version", listOf("v2", "v3"))
         assertEquals("v3", variable.defaultValue)
         assertEquals("API version", variable.description)
@@ -20,7 +18,6 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("servers016")
     @DisplayName("empty enum values means any value allowed")
     fun emptyEnumValuesMeansAnyValueAllowed() {
         val variable = ServerVariable("prod")
@@ -34,18 +31,16 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("servers015")
     @DisplayName("a null description is allowed")
-    fun allowsNullDescription() {
+    fun aNullDescriptionIsAllowed() {
         val variable = ServerVariable("api", null, emptyList())
         assertNull(variable.description)
         assertTrue(variable.enumValues.isEmpty())
     }
 
     @Test
-    @Tag("servers027")
     @DisplayName("two server variables built with the same default description and allowed values are equal")
-    fun valueEquality() {
+    fun twoServerVariablesBuiltWithTheSameDefaultDescriptionAndAllowedValuesAreEqual() {
         val a = ServerVariable("v3", null, listOf("v2", "v3"))
         val b = ServerVariable("v3", null, listOf("v2", "v3"))
         assertEquals(a, b)
@@ -53,32 +48,57 @@ class ServerVariableTest {
     }
 
     @Test
-    @Tag("langkotlin047")
-    @DisplayName("a variable default value drives the substituted server URL")
-    fun aVariableDefaultValueDrivesTheSubstitutedServerURL() {
+    @DisplayName("a server variable without an override uses its default value in the url")
+    fun aServerVariableWithoutAnOverrideUsesItsDefaultValueInTheUrl() {
         val server = ServerConfiguration(
             "https://example.com/{version}",
             null,
             mapOf("version" to ServerVariable("v3", null, listOf("v2", "v3")))
         )
         assertEquals("https://example.com/v3", server.getUrl())
+        val byEnv = ServerConfiguration(
+            "https://{env}.example.com",
+            null,
+            mapOf("env" to ServerVariable("api", null, listOf("api", "staging")))
+        )
+        assertEquals("https://api.example.com", byEnv.getUrl())
     }
 
-    @Test
-    @Tag("servers018")
-    @DisplayName("enum Values are exposed for validation")
-    fun enumValuesAreExposedForValidation() {
-        val variable = ServerVariable("prod", "deployment environment", listOf("prod", "staging"))
-        assertEquals(listOf("prod", "staging"), variable.enumValues)
-        assertTrue(variable.enumValues.contains("prod"))
-        assertTrue(variable.enumValues.contains("staging"))
-    }
 
     @Test
-    @Tag("servers019")
     @DisplayName("enum does not contain a value outside the allowed set")
     fun enumDoesNotContainAValueOutsideTheAllowedSet() {
         val variable = ServerVariable("prod", null, listOf("prod", "staging"))
         assertFalse(variable.enumValues.contains("dev"))
+    }
+
+    @Test
+    @DisplayName("a server variable freezes its enum values so they cannot be mutated")
+    fun aServerVariableFreezesItsEnumValuesSoTheyCannotBeMutated() {
+        val variable = ServerVariable("prod", null, listOf("prod", "staging"))
+
+        // The type is a read-only List, so only a cast reaches a mutating call.
+        val values = variable.enumValues as MutableList<String>
+        assertThrows(UnsupportedOperationException::class.java) { values.add("dev") }
+        assertEquals(listOf("prod", "staging"), variable.enumValues)
+    }
+
+    // Kotlin data classes keep the list they are given (D206), so the read-only list refuses the change and copy() makes a new variable.
+    @Test
+    @DisplayName("changing the allowed values a server variable was built from does not change them")
+    fun changingTheAllowedValuesAServerVariableWasBuiltFromDoesNotChangeThem() {
+        val allowed = buildList {
+            add("api")
+            add("staging")
+        }
+        val variable = ServerVariable("api", null, allowed)
+
+        val source = allowed as MutableList<String>
+        assertThrows(UnsupportedOperationException::class.java) { source.add("prod") }
+        assertThrows(UnsupportedOperationException::class.java) { source[0] = "changed" }
+        val changed = variable.copy(enumValues = allowed + "prod")
+
+        assertEquals(listOf("api", "staging", "prod"), changed.enumValues)
+        assertEquals(listOf("api", "staging"), variable.enumValues)
     }
 }

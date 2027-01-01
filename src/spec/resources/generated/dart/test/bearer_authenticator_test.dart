@@ -11,10 +11,55 @@ import 'package:test/test.dart';
 import 'package:petstore_client/petstore_client.dart';
 
 void main() {
+  group('credentials read at construction', () {
+    test('token provider is called for every request', () async {
+      var calls = 0;
+      final auth = BearerAuthenticator(
+        host: '/api/v3',
+        tokenProvider: () {
+          calls++;
+          return 'token-$calls';
+        },
+      );
+      expect(auth.authHeaders()['Authorization'], equals('Bearer token-1'));
+      expect(
+        (await auth.authHeadersAsync())['Authorization'],
+        equals('Bearer token-2'),
+      );
+      expect(calls, equals(2));
+    });
+
+    test('shared authenticator state is safe under concurrent use', () async {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'shared');
+      final headers = await Future.wait(
+        List.generate(50, (_) => auth.authHeadersAsync()),
+      );
+      expect(
+        headers.every((h) => h['Authorization'] == 'Bearer shared'),
+        isTrue,
+      );
+    });
+
+    test('two authenticators with equal credentials are never equal', () {
+      final first = BearerAuthenticator(host: '/api/v3', token: 'same');
+      final second = BearerAuthenticator(host: '/api/v3', token: 'same');
+      expect(first == second, isFalse);
+      expect(first == first, isTrue);
+    });
+  });
   group('BearerAuthenticator', () {
+    test('a credential given as a secret is sent plain and never printed', () {
+      final auth = BearerAuthenticator(
+        host: 'https://api.example.com',
+        tokenSecret: const SecretString('s3cret'),
+      );
+
+      expect(auth.authHeaders()['Authorization'], equals('Bearer s3cret'));
+      expect(auth.toString(), isNot(contains('s3cret')));
+    });
+
     test(
       'a credential passed explicitly wins over its environment variable',
-      tags: ['authscheme009'],
       () {
         final auth = BearerAuthenticator(
           host: '/api/v3',
@@ -27,108 +72,33 @@ void main() {
       },
     );
 
-    test(
-      'an explicit token wins over the environment',
-      tags: ['authbearer018'],
-      () {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'explicit',
-          environment: {
-            BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-          },
-        );
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
-      },
-    );
-
-    test(
-      'the environment variable is read once at construction',
-      tags: ['authbearer025'],
-      () {
-        final environment = {
+    test('an explicit token wins over the environment', () {
+      final auth = BearerAuthenticator(
+        host: '/api/v3',
+        token: 'explicit',
+        environment: {
           BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-        };
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          environment: environment,
-        );
+        },
+      );
 
-        environment[BearerAuthenticator.defaultEnvironmentVariable] = 'changed';
+      expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
+    });
 
-        expect(auth.authHeaders()['Authorization'], equals('Bearer fromenv'));
-      },
-    );
+    test('an explicit host and token win over the environment', () {
+      final auth = BearerAuthenticator(
+        host: 'https://explicit.example.com',
+        token: 'explicit',
+        environment: {
+          BearerAuthenticator.defaultEnvironmentVariable: 'env-token',
+        },
+      );
 
-    test(
-      'an explicit host and token win over the environment',
-      tags: ['lifecycle028'],
-      () {
-        final auth = BearerAuthenticator(
-          host: 'https://explicit.example.com',
-          token: 'explicit',
-          environment: {
-            BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-          },
-        );
-
-        expect(auth.host(), equals('https://explicit.example.com'));
-        expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
-      },
-    );
-
-    test(
-      'a token passed to the client is preferred to the one in the environment',
-      tags: ['lifecycle032'],
-      () {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'passed',
-          environment: {
-            BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-          },
-        );
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer passed'));
-      },
-    );
-
-    test(
-      'a bearer token containing CRLF is rejected at construction',
-      tags: ['authbearer028'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'tok\r\nInjected: yes',
-          ),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
-      'reads the environment once when the authenticator is built',
-      tags: ['lifecycle025'],
-      () {
-        final environment = {
-          BearerAuthenticator.defaultEnvironmentVariable: 'fromenv',
-        };
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          environment: environment,
-        );
-
-        environment[BearerAuthenticator.defaultEnvironmentVariable] = 'changed';
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer fromenv'));
-      },
-    );
+      expect(auth.host(), equals('https://explicit.example.com'));
+      expect(auth.authHeaders()['Authorization'], equals('Bearer explicit'));
+    });
 
     test(
       'an authenticator reads only the environment variables it is told to read',
-      tags: ['auth007'],
       () {
         final auth = BearerAuthenticator(
           host: '/api/v3',
@@ -142,7 +112,6 @@ void main() {
 
     test(
       'an environment variable that is set but empty is treated as unset',
-      tags: ['auth040'],
       () {
         expect(
           () => BearerAuthenticator(
@@ -162,7 +131,6 @@ void main() {
 
     test(
       'an empty environment token counts as unset and construction fails naming the variable',
-      tags: ['authbearer019'],
       () {
         expect(
           () => BearerAuthenticator(
@@ -181,1206 +149,7 @@ void main() {
     );
 
     test(
-      'an empty bearer scheme environment variable counts as unset and fails naming it',
-      tags: ['authscheme010'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(BearerAuthenticator.defaultEnvironmentVariable),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'an authenticator built with no token from any source fails at construction',
-      tags: ['langdart022'],
-      () {
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', environment: const {}),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
-
-    test(
-      'a token and a token provider passed together are refused',
-      tags: ['authbearer026'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'a',
-            tokenProvider: () => 'b',
-          ),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
-      'passing both a token and a token provider is rejected with an error',
-      tags: ['auth039'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'a',
-            tokenProvider: () => 'b',
-          ),
-          throwsA(isA<ArgumentError>()),
-        );
-      },
-    );
-
-    test(
-      'token provider is called for every request',
-      tags: ['authbearer014'],
-      () async {
-        var calls = 0;
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          tokenProvider: () => 'token${++calls}',
-        );
-
-        expect(auth.authHeaders()['Authorization'], equals('Bearer token1'));
-        expect(
-          (await auth.authHeadersAsync())['Authorization'],
-          equals('Bearer token2'),
-        );
-      },
-    );
-
-    test(
-      'a synchronous header call on a credential that needs an async step raises an error',
-      tags: ['auth001'],
-      () async {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          tokenProvider: () async => 'later',
-        );
-
-        expect(
-          (await auth.authHeadersAsync())['Authorization'],
-          equals('Bearer later'),
-        );
-        expect(auth.authHeaders, throwsStateError);
-      },
-    );
-
-    test(
-      'a provider result is validated like a fixed token',
-      tags: ['authbearer002'],
-      () async {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          tokenProvider: () => '',
-        );
-
-        await expectLater(auth.authHeadersAsync(), throwsArgumentError);
-      },
-    );
-
-    test('raw token is prefixed with bearer', tags: ['authbearer009'], () {
-      final auth = BearerAuthenticator(host: '/api/v3', token: 'xyz');
-      final headers = auth.authHeaders();
-      expect(headers['Authorization'], equals('Bearer xyz'));
-    });
-
-    test(
-      'rejects CR LF and non ASCII characters per RFC 7230',
-      tags: ['authbearer012'],
-      () {
-        expect(
-          () => BearerAuthenticator(
-            host: '/api/v3',
-            token: 'tok\r\nInjected: yes',
-          ),
-          throwsArgumentError,
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
-      'a bearer authenticator rejects a non ASCII token at construction',
-      tags: ['authbearer022'],
-      () {
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: 'ñoño'),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
-      'a bearer authenticator rejects a whitespace only token',
-      tags: ['authbearer027'],
-      () {
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: '   '),
-          throwsArgumentError,
-        );
-      },
-    );
-
-    test(
-      'whitespace only token is rejected at construction',
-      tags: ['authbearer017'],
-      () {
-        // bearer-no-empty-token-guard: an empty / whitespace-only token would
-        // emit a bare "Authorization: Bearer " header and send the request
-        // unauthenticated, so the constructor must reject it.
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: ''),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('Bearer token must not be empty'),
-            ),
-          ),
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: '   '),
-          throwsArgumentError,
-        );
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: ' \t\n\r\f\v '),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('Bearer token must not be empty'),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'unicode space is not blank so the printable ascii check rejects it',
-      tags: ['authbearer016'],
-      () {
-        expect(
-          () => BearerAuthenticator(host: '/api/v3', token: '\u00A0'),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('printable ASCII'),
-            ),
-          ),
-        );
-      },
-    );
-
-    test('redacts the token in toString', tags: ['authbearer011'], () {
-      // authenticator-secret-in-default-string-repr: the default toString()
-      // must never expose the stored token.
-      final auth = BearerAuthenticator(host: '/api/v3', token: 'xyz');
-      expect(auth.toString(), isNot(contains('xyz')));
-      expect(auth.toString(), contains('***'));
-    });
-  });
-
-  group('BearerAuthenticator', () {
-    test('already prefixed token is not doubled', tags: ['authbearer003'], () {
-      final auth = BearerAuthenticator(host: '/api/v3', token: 'Bearer xyz');
-
-      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
-    });
-
-    test('lowercase bearer prefix is stripped', tags: ['authbearer007'], () {
-      final auth = BearerAuthenticator(host: '/api/v3', token: 'bearer xyz');
-
-      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
-    });
-
-    test(
-      'a token from a token provider is sent under the same Bearer prefix rule as a static token',
-      tags: ['misc194'],
-      () {
-        final auth = BearerAuthenticator(host: '/api/v3', token: 'BEARER xyz');
-
-        expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
-      },
-    );
-
-    test('mixed case bearer prefix is stripped', tags: ['authbearer008'], () {
-      final auth = BearerAuthenticator(host: '/api/v3', token: 'BeArEr xyz');
-
-      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
-    });
-
-    test(
-      'token that merely begins with the word bearer is kept whole',
-      tags: ['authbearer015'],
-      () {
-        final auth = BearerAuthenticator(host: '/api/v3', token: 'bearerxyz');
-
-        expect(
-          auth.authHeaders(),
-          equals({'Authorization': 'Bearer bearerxyz'}),
-        );
-      },
-    );
-
-    test(
-      'a bearer token with an inner space or tab is sent as it is',
-      tags: ['authbearer029'],
-      () {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'abc def\tghi',
-        );
-
-        expect(
-          auth.authHeaders(),
-          equals({'Authorization': 'Bearer abc def\tghi'}),
-        );
-      },
-    );
-
-    test(
-      'doubled bearer prefix is stripped only once',
-      tags: ['authbearer004'],
-      () {
-        final auth = BearerAuthenticator(
-          host: '/api/v3',
-          token: 'Bearer Bearer xyz',
-        );
-
-        expect(
-          auth.authHeaders(),
-          equals({'Authorization': 'Bearer Bearer xyz'}),
-        );
-      },
-    );
-
-    test('explicit arguments need no environment', tags: ['authscheme002'], () {
-      final auth = BearerAuthenticator(
-        host: '/api/v3',
-        token: 'xyz',
-        environment: const {},
-      );
-
-      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
-    });
-
-    test(
-      'the redacted repr shows the host and masks the token',
-      tags: ['authbearer013'],
-      () {
-        expect(
-          BearerAuthenticator(host: '/api/v3', token: 'xyz').toString(),
-          equals('BearerAuthenticator(host: /api/v3, token: ***)'),
-        );
-      },
-    );
-  });
-
-  group('BearerAuthenticator scheme wrappers', () {
-    final builders = <String, BearerAuthenticator Function(String)>{
-      'ServiceTokenAuthenticator': (token) =>
-          ServiceTokenAuthenticator(host: '/api/v3', token: token),
-      'PetStoreBearerAuthenticator': (token) =>
-          PetStoreBearerAuthenticator(host: '/api/v3', token: token),
-    };
-
-    test(
-      'generated scheme wrapper emits a bearer header and masks the token',
-      tags: ['authbearer006'],
-      () {
-        builders.forEach((name, build) {
-          expect(
-            build('xyz').authHeaders(),
-            equals({'Authorization': 'Bearer xyz'}),
-            reason: name,
-          );
-        });
-      },
-    );
-
-    test(
-      'empty token is rejected at construction',
-      tags: ['authbearer005'],
-      () {
-        builders.forEach((name, build) {
-          expect(() => build(''), throwsArgumentError, reason: name);
-        });
-      },
-    );
-
-    test(
-      'the bearer authenticator names itself with the token masked',
-      tags: ['authbearer001'],
-      () {
-        builders.forEach((name, build) {
-          expect(
-            build('xyz').toString(),
-            equals('$name(host: /api/v3, token: ***)'),
-            reason: name,
-          );
-        });
-      },
-    );
-
-    test(
-      'an empty environment variable of a second bearer scheme counts as unset and fails naming it',
-      tags: ['authscheme011'],
-      () {
-        expect(
-          () => ServiceTokenAuthenticator(
-            host: '/api/v3',
-            environment: const {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': '',
-            },
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
-            ),
-          ),
-        );
-      },
-    );
-
-    test(
-      'generated bearer scheme wrappers emit a Bearer header and keep their own name',
-      tags: ['authbearer023'],
-      () {
-        builders.forEach((name, build) {
-          expect(
-            build('xyz').authHeaders(),
-            equals({'Authorization': 'Bearer xyz'}),
-          );
-          expect(build('xyz').toString(), startsWith('$name('));
-        });
-      },
-    );
-  });
-
-  group('per-scheme authenticators', () {
-    test(
-      'reads the token from the environment when none is passed',
-      tags: ['authbearer010'],
-      () {
-        expect(
-          () => AdminBasicAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'AdminBasicAuthenticator',
-        );
-        expect(
-          () => AdoptionAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () => AdoptionClientAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => ApiKeyHeaderAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ApiKeyHeaderAuthenticator',
-        );
-        expect(
-          () => ApiKeyQueryAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ApiKeyQueryAuthenticator',
-        );
-        expect(
-          () => ApiKeySchemeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ApiKeySchemeAuthenticator',
-        );
-        expect(
-          () => ArchiveDigestAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ArchiveDigestAuthenticator',
-        );
-        expect(
-          () => BrowserAuthImplicitAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'BrowserAuthImplicitAuthenticator',
-        );
-        expect(
-          () => DeviceAuthDeviceAuthorizationAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
-        );
-        expect(
-          () => InternalApiKeyAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'InternalApiKeyAuthenticator',
-        );
-        expect(
-          () => LegacyAuthPasswordAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'LegacyAuthPasswordAuthenticator',
-        );
-        expect(
-          () => MachineAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'MachineAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PartnerAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PartnerAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PetStoreBasicAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PetStoreBasicAuthenticator',
-        );
-        expect(
-          () => PetStoreBearerAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PetStoreBearerAuthenticator',
-        );
-        expect(
-          () => PkceAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'PkceAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () => ServiceTokenAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'ServiceTokenAuthenticator',
-        );
-        expect(
-          () => SessionCookieAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'SessionCookieAuthenticator',
-        );
-        expect(
-          () => SsoAuthAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'SsoAuthAuthenticator',
-        );
-        expect(
-          () => UserAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          returnsNormally,
-          reason: 'UserAuthAuthorizationCodeAuthenticator',
-        );
-      },
-    );
-
-    test(
-      'a scheme reads its own credential variables from the environment',
-      tags: ['authscheme001'],
-      () {
-        expect(
-          () => AdminBasicAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME'),
-            ),
-          ),
-          reason: 'AdminBasicAuthenticator',
-        );
-        expect(
-          () => AdoptionAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () => AdoptionClientAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
-              ),
-            ),
-          ),
-          reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => ApiKeyHeaderAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY'),
-            ),
-          ),
-          reason: 'ApiKeyHeaderAuthenticator',
-        );
-        expect(
-          () => ApiKeyQueryAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY'),
-            ),
-          ),
-          reason: 'ApiKeyQueryAuthenticator',
-        );
-        expect(
-          () => ApiKeySchemeAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY'),
-            ),
-          ),
-          reason: 'ApiKeySchemeAuthenticator',
-        );
-        expect(
-          () => ArchiveDigestAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME'),
-            ),
-          ),
-          reason: 'ArchiveDigestAuthenticator',
-        );
-        expect(
-          () => BrowserAuthImplicitAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'BrowserAuthImplicitAuthenticator',
-        );
-        expect(
-          () => DeviceAuthDeviceAuthorizationAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
-        );
-        expect(
-          () => InternalApiKeyAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
-              ),
-            ),
-          ),
-          reason: 'InternalApiKeyAuthenticator',
-        );
-        expect(
-          () => LegacyAuthPasswordAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'LegacyAuthPasswordAuthenticator',
-        );
-        expect(
-          () => MachineAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'MachineAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PartnerAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'PartnerAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PetStoreBasicAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME',
-              ),
-            ),
-          ),
-          reason: 'PetStoreBasicAuthenticator',
-        );
-        expect(
-          () => PetStoreBearerAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN'),
-            ),
-          ),
-          reason: 'PetStoreBearerAuthenticator',
-        );
-        expect(
-          () => PkceAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'PkceAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () => ServiceTokenAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
-            ),
-          ),
-          reason: 'ServiceTokenAuthenticator',
-        );
-        expect(
-          () => SessionCookieAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY'),
-            ),
-          ),
-          reason: 'SessionCookieAuthenticator',
-        );
-        expect(
-          () => SsoAuthAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'SsoAuthAuthenticator',
-        );
-        expect(
-          () => UserAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: const {'UNRELATED_CREDENTIAL': 'x'},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'UserAuthAuthorizationCodeAuthenticator',
-        );
-      },
-    );
-
-    test(
-      'a bearer authenticator with no token names the environment variable it was missing',
-      tags: ['langdart023'],
-      () {
-        expect(
-          () => AdminBasicAuthenticator(host: '/api/v3', environment: const {}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME'),
-            ),
-          ),
-          reason: 'AdminBasicAuthenticator',
-        );
-        expect(
-          () => AdoptionAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () => AdoptionClientAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
-              ),
-            ),
-          ),
-          reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () =>
-              ApiKeyHeaderAuthenticator(host: '/api/v3', environment: const {}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY'),
-            ),
-          ),
-          reason: 'ApiKeyHeaderAuthenticator',
-        );
-        expect(
-          () =>
-              ApiKeyQueryAuthenticator(host: '/api/v3', environment: const {}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY'),
-            ),
-          ),
-          reason: 'ApiKeyQueryAuthenticator',
-        );
-        expect(
-          () =>
-              ApiKeySchemeAuthenticator(host: '/api/v3', environment: const {}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY'),
-            ),
-          ),
-          reason: 'ApiKeySchemeAuthenticator',
-        );
-        expect(
-          () => ArchiveDigestAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME'),
-            ),
-          ),
-          reason: 'ArchiveDigestAuthenticator',
-        );
-        expect(
-          () => BrowserAuthImplicitAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'BrowserAuthImplicitAuthenticator',
-        );
-        expect(
-          () => DeviceAuthDeviceAuthorizationAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
-        );
-        expect(
-          () => InternalApiKeyAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
-              ),
-            ),
-          ),
-          reason: 'InternalApiKeyAuthenticator',
-        );
-        expect(
-          () => LegacyAuthPasswordAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'LegacyAuthPasswordAuthenticator',
-        );
-        expect(
-          () => MachineAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'MachineAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PartnerAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'PartnerAuthClientCredentialsAuthenticator',
-        );
-        expect(
-          () => PetStoreBasicAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME',
-              ),
-            ),
-          ),
-          reason: 'PetStoreBasicAuthenticator',
-        );
-        expect(
-          () => PetStoreBearerAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN'),
-            ),
-          ),
-          reason: 'PetStoreBearerAuthenticator',
-        );
-        expect(
-          () => PkceAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'PkceAuthAuthorizationCodeAuthenticator',
-        );
-        expect(
-          () =>
-              ServiceTokenAuthenticator(host: '/api/v3', environment: const {}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
-            ),
-          ),
-          reason: 'ServiceTokenAuthenticator',
-        );
-        expect(
-          () => SessionCookieAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY'),
-            ),
-          ),
-          reason: 'SessionCookieAuthenticator',
-        );
-        expect(
-          () => SsoAuthAuthenticator(host: '/api/v3', environment: const {}),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'SsoAuthAuthenticator',
-        );
-        expect(
-          () => UserAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: const {},
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID'),
-            ),
-          ),
-          reason: 'UserAuthAuthorizationCodeAuthenticator',
-        );
-      },
-    );
-
-    test(
-      'a scheme authenticator fails at construction naming its variable when it is empty',
-      tags: ['authscheme003'],
+      'every bearer scheme counts an empty environment variable as unset and fails naming it',
       () {
         expect(
           () => AdminBasicAuthenticator(
@@ -1711,244 +480,1823 @@ void main() {
     );
 
     test(
-      'the scheme name in each generated bearer authenticator test identifies the scheme',
-      tags: ['langdart024'],
+      'an empty environment variable for a second bearer scheme counts as unset and fails naming it',
       () {
         expect(
-          AdminBasicAuthenticator(
+          () => ServiceTokenAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD': 'value',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': '',
             },
-          ).toString(),
-          startsWith('AdminBasicAuthenticator('),
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
+      'passing both a token and a token provider is rejected with an error',
+      () {
+        expect(
+          () => BearerAuthenticator(
+            host: '/api/v3',
+            token: 'a',
+            tokenProvider: () => 'b',
+          ),
+          throwsA(isA<ArgumentError>()),
+        );
+      },
+    );
+
+    test(
+      'a token provider is called for every request and wins over the environment token',
+      () {
+        var calls = 0;
+        final auth = BearerAuthenticator(
+          host: '/api/v3',
+          tokenProvider: () => 'provided-${++calls}',
+          environment: {
+            BearerAuthenticator.defaultEnvironmentVariable: 'env-token',
+          },
+        );
+
+        expect(
+          auth.authHeaders(),
+          equals({'Authorization': 'Bearer provided-1'}),
+        );
+        expect(
+          auth.authHeaders(),
+          equals({'Authorization': 'Bearer provided-2'}),
+        );
+      },
+    );
+
+    test('a provider result is validated like a fixed token', () async {
+      final auth = BearerAuthenticator(
+        host: '/api/v3',
+        tokenProvider: () => '',
+      );
+
+      await expectLater(auth.authHeadersAsync(), throwsArgumentError);
+    });
+
+    test('raw token is prefixed with bearer', () {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'xyz');
+      final headers = auth.authHeaders();
+      expect(headers['Authorization'], equals('Bearer xyz'));
+    });
+
+    test('the environment variable is read once at construction', () async {
+      final environment = <String, String>{
+        BearerAuthenticator.defaultEnvironmentVariable: 'first',
+      };
+      final auth = BearerAuthenticator(
+        host: 'https://api.example.com',
+        environment: environment,
+      );
+      environment[BearerAuthenticator.defaultEnvironmentVariable] = 'second';
+      expect(auth.authHeaders(), equals({'Authorization': 'Bearer first'}));
+      expect(
+        await auth.authHeadersAsync(),
+        equals({'Authorization': 'Bearer first'}),
+      );
+    });
+
+    test(
+      'a bearer token with crlf or non ascii characters is rejected as rfc 7230 forbids them',
+      () {
+        for (final token in [
+          'abc\r\ndef',
+          'abc\rdef',
+          'töken',
+          'tok\r\nInjected: yes',
+          'ñoño',
+          'ab\x01cd',
+          'tok\x7f',
+          'café',
+          't\nok',
+          'toké',
+          'tok\r\nX-Injected: yes',
+          'tok\x01',
+          'tok\x7fen',
+          ' 　',
+        ]) {
+          expect(
+            () => BearerAuthenticator(
+              host: 'https://api.example.com',
+              token: token,
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test('a bearer authenticator rejects a non ASCII token at construction', () {
+      for (final token in [
+        'ñoño',
+        'töken',
+        'tökén',
+        'café-token',
+        'abc\x7fdef',
+        'abc\x00def',
+        'abc\rdef',
+      ]) {
+        expect(
+          () => BearerAuthenticator(
+            host: 'https://api.example.com',
+            token: token,
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              'Bearer token must contain only printable ASCII characters (RFC 7230 §3.2.6)',
+            ),
+          ),
+        );
+      }
+    });
+
+    test('whitespace only token is rejected at construction', () {
+      for (final token in [
+        '   ',
+        '\t',
+        '\f',
+        '\v',
+        ' \f ',
+        ' \t\n\v\f\r',
+        ' \t\r\n\f\v ',
+        ' ',
+        '\n',
+        '\r',
+        '  \n',
+      ]) {
+        expect(
+          () => BearerAuthenticator(
+            host: 'https://api.example.com',
+            token: token,
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              'Bearer token must not be empty',
+            ),
+          ),
+        );
+      }
+    });
+
+    test(
+      'unicode space is not blank so the printable ascii check rejects it',
+      () {
+        expect(
+          () => BearerAuthenticator(host: '/api/v3', token: '\u00A0'),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('printable ASCII'),
+            ),
+          ),
+        );
+      },
+    );
+
+    test('the string form of a bearer authenticator masks the token', () {
+      // authenticator-secret-in-default-string-repr: the default toString()
+      // must never expose the stored token.
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'xyz');
+      expect(auth.toString(), isNot(contains('xyz')));
+      expect(auth.toString(), contains('***'));
+    });
+  });
+
+  group('BearerAuthenticator', () {
+    test('already prefixed token is not doubled', () {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'Bearer xyz');
+
+      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
+    });
+
+    test('a lowercase bearer prefix on the token is stripped', () {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'bearer xyz');
+
+      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
+    });
+
+    test(
+      'a token from a token provider is sent under the same Bearer prefix rule as a static token',
+      () {
+        final auth = BearerAuthenticator(host: '/api/v3', token: 'BEARER xyz');
+
+        expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
+      },
+    );
+
+    test('mixed case bearer prefix is stripped', () {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'BeArEr xyz');
+
+      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
+    });
+
+    test('token that merely begins with the word bearer is kept whole', () {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'bearerxyz');
+
+      expect(auth.authHeaders(), equals({'Authorization': 'Bearer bearerxyz'}));
+    });
+
+    test('a bearer token with an inner space or tab is sent as it is', () {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'abc def\tghi');
+
+      expect(
+        auth.authHeaders(),
+        equals({'Authorization': 'Bearer abc def\tghi'}),
+      );
+    });
+
+    test('doubled bearer prefix is stripped only once', () {
+      final auth = BearerAuthenticator(
+        host: '/api/v3',
+        token: 'Bearer Bearer xyz',
+      );
+
+      expect(
+        auth.authHeaders(),
+        equals({'Authorization': 'Bearer Bearer xyz'}),
+      );
+    });
+
+    test('explicit arguments need no environment', () {
+      final auth = BearerAuthenticator(
+        host: '/api/v3',
+        token: 'xyz',
+        environment: const {},
+      );
+
+      expect(auth.authHeaders(), equals({'Authorization': 'Bearer xyz'}));
+    });
+
+    test('the redacted repr shows the host and masks the token', () {
+      expect(
+        BearerAuthenticator(host: '/api/v3', token: 'xyz').toString(),
+        equals('BearerAuthenticator(host: /api/v3, token: ***)'),
+      );
+    });
+  });
+
+  group('BearerAuthenticator scheme wrappers', () {
+    final builders = <String, BearerAuthenticator Function(String)>{
+      'ServiceTokenAuthenticator': (token) =>
+          ServiceTokenAuthenticator(host: '/api/v3', token: token),
+      'PetStoreBearerAuthenticator': (token) =>
+          PetStoreBearerAuthenticator(host: '/api/v3', token: token),
+    };
+
+    test(
+      'generated scheme wrapper emits a bearer header and masks the token',
+      () {
+        builders.forEach((name, build) {
+          expect(
+            build('xyz').authHeaders(),
+            equals({'Authorization': 'Bearer xyz'}),
+            reason: name,
+          );
+        });
+      },
+    );
+
+    test('empty token is rejected at construction', () {
+      expect(
+        () => BearerAuthenticator(host: 'https://api.example.com', token: ''),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            'Bearer token must not be empty',
+          ),
+        ),
+      );
+      builders.forEach((name, build) {
+        expect(() => build(''), throwsArgumentError, reason: name);
+      });
+    });
+
+    test('the bearer authenticator names itself with the token masked', () {
+      builders.forEach((name, build) {
+        expect(
+          build('xyz').toString(),
+          equals('$name(host: /api/v3, token: ***)'),
+          reason: name,
+        );
+      });
+    });
+
+    test(
+      'generated bearer scheme wrappers emit a Bearer header and keep their own name',
+      () {
+        builders.forEach((name, build) {
+          expect(
+            build('xyz').authHeaders(),
+            equals({'Authorization': 'Bearer xyz'}),
+          );
+          expect(build('xyz').toString(), startsWith('$name('));
+        });
+      },
+    );
+
+    test(
+      'a bearer scheme wrapper prefers a passed token provider over the environment token',
+      () {
+        const variable = 'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN';
+        for (final environment in [
+          <String, String>{},
+          {variable: 'from-env'},
+        ]) {
+          final auth = ServiceTokenAuthenticator(
+            host: 'https://api.example.com',
+            tokenProvider: () => 'from-provider',
+            environment: environment,
+          );
+          expect(
+            auth.authHeaders(),
+            equals({'Authorization': 'Bearer from-provider'}),
+          );
+        }
+        final atBasePath = ServiceTokenAuthenticator(
+          host: '/api/v3',
+          tokenProvider: () => 'from-provider',
+          environment: const {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'from-env',
+          },
+        );
+        expect(
+          atBasePath.authHeaders(),
+          equals({'Authorization': 'Bearer from-provider'}),
+        );
+      },
+    );
+
+    test(
+      'scheme authenticators accept the same arguments as their base authenticators',
+      () {
+        final base = BearerAuthenticator(host: '/api/v3', token: 'xyz');
+        builders.forEach((name, build) {
+          expect(
+            build('xyz').authHeaders(),
+            equals(base.authHeaders()),
+            reason: name,
+          );
+        });
+      },
+    );
+  });
+
+  group('per-scheme authenticators', () {
+    test('a scheme reads its own credential variables from the environment', () {
+      expect(
+        () => AdminBasicAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'AdminBasicAuthenticator',
+      );
+      expect(
+        () => AdminBasicAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME'),
+          ),
+        ),
+        reason: 'AdminBasicAuthenticator',
+      );
+      expect(
+        () => AdoptionAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET':
+                'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
+      );
+      expect(
+        () => AdoptionAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
+      );
+      expect(
+        () => AdoptionClientAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
+                'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET':
+                'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        () => AdoptionClientAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains(
+              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
+            ),
+          ),
+        ),
+        reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        () => ApiKeyHeaderAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'ApiKeyHeaderAuthenticator',
+      );
+      expect(
+        () => ApiKeyHeaderAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY'),
+          ),
+        ),
+        reason: 'ApiKeyHeaderAuthenticator',
+      );
+      expect(
+        () => ApiKeyQueryAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'ApiKeyQueryAuthenticator',
+      );
+      expect(
+        () => ApiKeyQueryAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY'),
+          ),
+        ),
+        reason: 'ApiKeyQueryAuthenticator',
+      );
+      expect(
+        () => ApiKeySchemeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'ApiKeySchemeAuthenticator',
+      );
+      expect(
+        () => ApiKeySchemeAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY'),
+          ),
+        ),
+        reason: 'ApiKeySchemeAuthenticator',
+      );
+      expect(
+        () => ArchiveDigestAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'ArchiveDigestAuthenticator',
+      );
+      expect(
+        () => ArchiveDigestAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME'),
+          ),
+        ),
+        reason: 'ArchiveDigestAuthenticator',
+      );
+      expect(
+        () => BrowserAuthImplicitAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'BrowserAuthImplicitAuthenticator',
+      );
+      expect(
+        () => BrowserAuthImplicitAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'BrowserAuthImplicitAuthenticator',
+      );
+      expect(
+        () => DeviceAuthDeviceAuthorizationAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
+      );
+      expect(
+        () => DeviceAuthDeviceAuthorizationAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
+      );
+      expect(
+        () => InternalApiKeyAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'InternalApiKeyAuthenticator',
+      );
+      expect(
+        () => InternalApiKeyAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY'),
+          ),
+        ),
+        reason: 'InternalApiKeyAuthenticator',
+      );
+      expect(
+        () => LegacyAuthPasswordAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'LegacyAuthPasswordAuthenticator',
+      );
+      expect(
+        () => LegacyAuthPasswordAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'LegacyAuthPasswordAuthenticator',
+      );
+      expect(
+        () => MachineAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'MachineAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        () => MachineAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'MachineAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        () => PartnerAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'PartnerAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        () => PartnerAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'PartnerAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        () => PetStoreBasicAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'PetStoreBasicAuthenticator',
+      );
+      expect(
+        () => PetStoreBasicAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME'),
+          ),
+        ),
+        reason: 'PetStoreBasicAuthenticator',
+      );
+      expect(
+        () => PetStoreBearerAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'PetStoreBearerAuthenticator',
+      );
+      expect(
+        () => PetStoreBearerAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN'),
+          ),
+        ),
+        reason: 'PetStoreBearerAuthenticator',
+      );
+      expect(
+        () => PkceAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'PkceAuthAuthorizationCodeAuthenticator',
+      );
+      expect(
+        () => PkceAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'PkceAuthAuthorizationCodeAuthenticator',
+      );
+      expect(
+        () => ServiceTokenAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'ServiceTokenAuthenticator',
+      );
+      expect(
+        () => ServiceTokenAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
+          ),
+        ),
+        reason: 'ServiceTokenAuthenticator',
+      );
+      expect(
+        () => SessionCookieAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'SessionCookieAuthenticator',
+      );
+      expect(
+        () => SessionCookieAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY'),
+          ),
+        ),
+        reason: 'SessionCookieAuthenticator',
+      );
+      expect(
+        () => SsoAuthAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'SsoAuthAuthenticator',
+      );
+      expect(
+        () => SsoAuthAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'SsoAuthAuthenticator',
+      );
+      expect(
+        () => UserAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
+          },
+        ),
+        returnsNormally,
+        reason: 'UserAuthAuthorizationCodeAuthenticator',
+      );
+      expect(
+        () => UserAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: const {'UNRELATED_CREDENTIAL': 'x'},
+        ),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains('SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID'),
+          ),
+        ),
+        reason: 'UserAuthAuthorizationCodeAuthenticator',
+      );
+    });
+
+    test('no two security schemes share a credential environment variable', () {
+      final names = <String>[
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
+              'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET':
+              'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI': 'value',
+        }.keys,
+        ...<String, String>{
+          'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
+          'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
+        }.keys,
+      ];
+
+      expect(names, isNotEmpty);
+      expect(names.toSet(), hasLength(names.length));
+    });
+
+    test(
+      'a missing credential error names the variable that should have supplied it',
+      () {
+        expect(
+          () => AdminBasicAuthenticator(host: '/api/v3', environment: const {}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME'),
+            ),
+          ),
           reason: 'AdminBasicAuthenticator',
         );
         expect(
-          AdoptionAuthAuthorizationCodeAuthenticator(
+          () => AdoptionAuthAuthorizationCodeAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI':
-                  'value',
-            },
-          ).toString(),
-          startsWith('AdoptionAuthAuthorizationCodeAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
         );
         expect(
-          AdoptionClientAuthClientCredentialsAuthenticator(
+          () => AdoptionClientAuthClientCredentialsAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ).toString(),
-          startsWith('AdoptionClientAuthClientCredentialsAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
+              ),
+            ),
+          ),
           reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
         );
         expect(
-          ApiKeyHeaderAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY': 'value',
-            },
-          ).toString(),
-          startsWith('ApiKeyHeaderAuthenticator('),
+          () =>
+              ApiKeyHeaderAuthenticator(host: '/api/v3', environment: const {}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY'),
+            ),
+          ),
           reason: 'ApiKeyHeaderAuthenticator',
         );
         expect(
-          ApiKeyQueryAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY': 'value',
-            },
-          ).toString(),
-          startsWith('ApiKeyQueryAuthenticator('),
+          () =>
+              ApiKeyQueryAuthenticator(host: '/api/v3', environment: const {}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY'),
+            ),
+          ),
           reason: 'ApiKeyQueryAuthenticator',
         );
         expect(
-          ApiKeySchemeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY': 'value',
-            },
-          ).toString(),
-          startsWith('ApiKeySchemeAuthenticator('),
+          () =>
+              ApiKeySchemeAuthenticator(host: '/api/v3', environment: const {}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY'),
+            ),
+          ),
           reason: 'ApiKeySchemeAuthenticator',
         );
         expect(
-          ArchiveDigestAuthenticator(
+          () => ArchiveDigestAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD': 'value',
-            },
-          ).toString(),
-          startsWith('ArchiveDigestAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME'),
+            ),
+          ),
           reason: 'ArchiveDigestAuthenticator',
         );
         expect(
-          BrowserAuthImplicitAuthenticator(
+          () => BrowserAuthImplicitAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': 'value',
-            },
-          ).toString(),
-          startsWith('BrowserAuthImplicitAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'BrowserAuthImplicitAuthenticator',
         );
         expect(
-          DeviceAuthDeviceAuthorizationAuthenticator(
+          () => DeviceAuthDeviceAuthorizationAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID': 'value',
-            },
-          ).toString(),
-          startsWith('DeviceAuthDeviceAuthorizationAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
         );
         expect(
-          InternalApiKeyAuthenticator(
+          () => InternalApiKeyAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY': 'value',
-            },
-          ).toString(),
-          startsWith('InternalApiKeyAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
+              ),
+            ),
+          ),
           reason: 'InternalApiKeyAuthenticator',
         );
         expect(
-          LegacyAuthPasswordAuthenticator(
+          () => LegacyAuthPasswordAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET':
-                  'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD': 'value',
-            },
-          ).toString(),
-          startsWith('LegacyAuthPasswordAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'LegacyAuthPasswordAuthenticator',
         );
         expect(
-          MachineAuthClientCredentialsAuthenticator(
+          () => MachineAuthClientCredentialsAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ).toString(),
-          startsWith('MachineAuthClientCredentialsAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'MachineAuthClientCredentialsAuthenticator',
         );
         expect(
-          PartnerAuthClientCredentialsAuthenticator(
+          () => PartnerAuthClientCredentialsAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET':
-                  'value',
-            },
-          ).toString(),
-          startsWith('PartnerAuthClientCredentialsAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'PartnerAuthClientCredentialsAuthenticator',
         );
         expect(
-          PetStoreBasicAuthenticator(
+          () => PetStoreBasicAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD': 'value',
-            },
-          ).toString(),
-          startsWith('PetStoreBasicAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME',
+              ),
+            ),
+          ),
           reason: 'PetStoreBasicAuthenticator',
         );
         expect(
-          PetStoreBearerAuthenticator(
+          () => PetStoreBearerAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN': 'value',
-            },
-          ).toString(),
-          startsWith('PetStoreBearerAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN'),
+            ),
+          ),
           reason: 'PetStoreBearerAuthenticator',
         );
         expect(
-          PkceAuthAuthorizationCodeAuthenticator(
+          () => PkceAuthAuthorizationCodeAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
-            },
-          ).toString(),
-          startsWith('PkceAuthAuthorizationCodeAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'PkceAuthAuthorizationCodeAuthenticator',
         );
         expect(
-          ServiceTokenAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'value',
-            },
-          ).toString(),
-          startsWith('ServiceTokenAuthenticator('),
+          () =>
+              ServiceTokenAuthenticator(host: '/api/v3', environment: const {}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
+            ),
+          ),
           reason: 'ServiceTokenAuthenticator',
         );
         expect(
-          SessionCookieAuthenticator(
+          () => SessionCookieAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY': 'value',
-            },
-          ).toString(),
-          startsWith('SessionCookieAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY'),
+            ),
+          ),
           reason: 'SessionCookieAuthenticator',
         );
         expect(
-          SsoAuthAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI': 'value',
-            },
-          ).toString(),
-          startsWith('SsoAuthAuthenticator('),
+          () => SsoAuthAuthenticator(host: '/api/v3', environment: const {}),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'SsoAuthAuthenticator',
         );
         expect(
-          UserAuthAuthorizationCodeAuthenticator(
+          () => UserAuthAuthorizationCodeAuthenticator(
             host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
-            },
-          ).toString(),
-          startsWith('UserAuthAuthorizationCodeAuthenticator('),
+            environment: const {},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID'),
+            ),
+          ),
           reason: 'UserAuthAuthorizationCodeAuthenticator',
         );
       },
     );
 
     test(
-      'an empty environment variable for the authorization code scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme015'],
+      'a scheme authenticator fails at construction naming its variable when it is empty',
       () {
+        expect(
+          () => AdminBasicAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME'),
+            ),
+          ),
+          reason: 'AdminBasicAuthenticator',
+        );
         expect(
           () => AdoptionAuthAuthorizationCodeAuthenticator(
             host: '/api/v3',
             environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
+        );
+        expect(
+          () => AdoptionClientAuthClientCredentialsAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
+                  '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
+              ),
+            ),
+          ),
+          reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
+        );
+        expect(
+          () => ApiKeyHeaderAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY'),
+            ),
+          ),
+          reason: 'ApiKeyHeaderAuthenticator',
+        );
+        expect(
+          () => ApiKeyQueryAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY'),
+            ),
+          ),
+          reason: 'ApiKeyQueryAuthenticator',
+        );
+        expect(
+          () => ApiKeySchemeAuthenticator(
+            host: '/api/v3',
+            environment: {'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY': ''},
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY'),
+            ),
+          ),
+          reason: 'ApiKeySchemeAuthenticator',
+        );
+        expect(
+          () => ArchiveDigestAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME'),
+            ),
+          ),
+          reason: 'ArchiveDigestAuthenticator',
+        );
+        expect(
+          () => BrowserAuthImplicitAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'BrowserAuthImplicitAuthenticator',
+        );
+        expect(
+          () => DeviceAuthDeviceAuthorizationAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
+        );
+        expect(
+          () => InternalApiKeyAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
+              ),
+            ),
+          ),
+          reason: 'InternalApiKeyAuthenticator',
+        );
+        expect(
+          () => LegacyAuthPasswordAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'LegacyAuthPasswordAuthenticator',
+        );
+        expect(
+          () => MachineAuthClientCredentialsAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'MachineAuthClientCredentialsAuthenticator',
+        );
+        expect(
+          () => PartnerAuthClientCredentialsAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'PartnerAuthClientCredentialsAuthenticator',
+        );
+        expect(
+          () => PetStoreBasicAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME',
+              ),
+            ),
+          ),
+          reason: 'PetStoreBasicAuthenticator',
+        );
+        expect(
+          () => PetStoreBearerAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN'),
+            ),
+          ),
+          reason: 'PetStoreBearerAuthenticator',
+        );
+        expect(
+          () => PkceAuthAuthorizationCodeAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'PkceAuthAuthorizationCodeAuthenticator',
+        );
+        expect(
+          () => ServiceTokenAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN'),
+            ),
+          ),
+          reason: 'ServiceTokenAuthenticator',
+        );
+        expect(
+          () => SessionCookieAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY'),
+            ),
+          ),
+          reason: 'SessionCookieAuthenticator',
+        );
+        expect(
+          () => SsoAuthAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'SsoAuthAuthenticator',
+        );
+        expect(
+          () => UserAuthAuthorizationCodeAuthenticator(
+            host: '/api/v3',
+            environment: {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'UserAuthAuthorizationCodeAuthenticator',
+        );
+      },
+    );
+
+    test('the text form of each generated authenticator names its own type', () {
+      expect(
+        AdminBasicAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD': 'value',
+          },
+        ).toString(),
+        startsWith('AdminBasicAuthenticator('),
+        reason: 'AdminBasicAuthenticator',
+      );
+      expect(
+        AdoptionAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET':
+                'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI': 'value',
+          },
+        ).toString(),
+        startsWith('AdoptionAuthAuthorizationCodeAuthenticator('),
+        reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
+      );
+      expect(
+        AdoptionClientAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
+                'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET':
+                'value',
+          },
+        ).toString(),
+        startsWith('AdoptionClientAuthClientCredentialsAuthenticator('),
+        reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        ApiKeyHeaderAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY': 'value',
+          },
+        ).toString(),
+        startsWith('ApiKeyHeaderAuthenticator('),
+        reason: 'ApiKeyHeaderAuthenticator',
+      );
+      expect(
+        ApiKeyQueryAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY': 'value',
+          },
+        ).toString(),
+        startsWith('ApiKeyQueryAuthenticator('),
+        reason: 'ApiKeyQueryAuthenticator',
+      );
+      expect(
+        ApiKeySchemeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY': 'value',
+          },
+        ).toString(),
+        startsWith('ApiKeySchemeAuthenticator('),
+        reason: 'ApiKeySchemeAuthenticator',
+      );
+      expect(
+        ArchiveDigestAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD': 'value',
+          },
+        ).toString(),
+        startsWith('ArchiveDigestAuthenticator('),
+        reason: 'ArchiveDigestAuthenticator',
+      );
+      expect(
+        BrowserAuthImplicitAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': 'value',
+          },
+        ).toString(),
+        startsWith('BrowserAuthImplicitAuthenticator('),
+        reason: 'BrowserAuthImplicitAuthenticator',
+      );
+      expect(
+        DeviceAuthDeviceAuthorizationAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID': 'value',
+          },
+        ).toString(),
+        startsWith('DeviceAuthDeviceAuthorizationAuthenticator('),
+        reason: 'DeviceAuthDeviceAuthorizationAuthenticator',
+      );
+      expect(
+        InternalApiKeyAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY': 'value',
+          },
+        ).toString(),
+        startsWith('InternalApiKeyAuthenticator('),
+        reason: 'InternalApiKeyAuthenticator',
+      );
+      expect(
+        LegacyAuthPasswordAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD': 'value',
+          },
+        ).toString(),
+        startsWith('LegacyAuthPasswordAuthenticator('),
+        reason: 'LegacyAuthPasswordAuthenticator',
+      );
+      expect(
+        MachineAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET': 'value',
+          },
+        ).toString(),
+        startsWith('MachineAuthClientCredentialsAuthenticator('),
+        reason: 'MachineAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        PartnerAuthClientCredentialsAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET': 'value',
+          },
+        ).toString(),
+        startsWith('PartnerAuthClientCredentialsAuthenticator('),
+        reason: 'PartnerAuthClientCredentialsAuthenticator',
+      );
+      expect(
+        PetStoreBasicAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD': 'value',
+          },
+        ).toString(),
+        startsWith('PetStoreBasicAuthenticator('),
+        reason: 'PetStoreBasicAuthenticator',
+      );
+      expect(
+        PetStoreBearerAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN': 'value',
+          },
+        ).toString(),
+        startsWith('PetStoreBearerAuthenticator('),
+        reason: 'PetStoreBearerAuthenticator',
+      );
+      expect(
+        PkceAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
+          },
+        ).toString(),
+        startsWith('PkceAuthAuthorizationCodeAuthenticator('),
+        reason: 'PkceAuthAuthorizationCodeAuthenticator',
+      );
+      expect(
+        ServiceTokenAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN': 'value',
+          },
+        ).toString(),
+        startsWith('ServiceTokenAuthenticator('),
+        reason: 'ServiceTokenAuthenticator',
+      );
+      expect(
+        SessionCookieAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY': 'value',
+          },
+        ).toString(),
+        startsWith('SessionCookieAuthenticator('),
+        reason: 'SessionCookieAuthenticator',
+      );
+      expect(
+        SsoAuthAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI': 'value',
+          },
+        ).toString(),
+        startsWith('SsoAuthAuthenticator('),
+        reason: 'SsoAuthAuthenticator',
+      );
+      expect(
+        UserAuthAuthorizationCodeAuthenticator(
+          host: '/api/v3',
+          environment: {
+            'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
+            'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
+          },
+        ).toString(),
+        startsWith('UserAuthAuthorizationCodeAuthenticator('),
+        reason: 'UserAuthAuthorizationCodeAuthenticator',
+      );
+    });
+
+    test(
+      'an empty authorization code environment variable counts as unset and fails naming it',
+      () {
+        expect(
+          () => AdoptionAuthAuthorizationCodeAuthenticator(
+            host: '/api/v3',
+            environment: const {
               'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID': '',
               'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET':
                   'value',
@@ -1963,17 +2311,54 @@ void main() {
               contains('SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID'),
             ),
           ),
+          reason: 'AdoptionAuthAuthorizationCodeAuthenticator',
+        );
+        expect(
+          () => PkceAuthAuthorizationCodeAuthenticator(
+            host: '/api/v3',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': '',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'PkceAuthAuthorizationCodeAuthenticator',
+        );
+        expect(
+          () => UserAuthAuthorizationCodeAuthenticator(
+            host: '/api/v3',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': '',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains('SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID'),
+            ),
+          ),
+          reason: 'UserAuthAuthorizationCodeAuthenticator',
         );
       },
     );
+
     test(
-      'an empty environment variable for the client credentials scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme013'],
+      'an empty environment variable for the client credentials scheme counts as unset and fails naming it',
       () {
         expect(
           () => AdoptionClientAuthClientCredentialsAuthenticator(
             host: '/api/v3',
-            environment: {
+            environment: const {
               'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID':
                   'value',
               'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET':
@@ -1989,17 +2374,56 @@ void main() {
               ),
             ),
           ),
+          reason: 'AdoptionClientAuthClientCredentialsAuthenticator',
+        );
+        expect(
+          () => MachineAuthClientCredentialsAuthenticator(
+            host: '/api/v3',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET',
+              ),
+            ),
+          ),
+          reason: 'MachineAuthClientCredentialsAuthenticator',
+        );
+        expect(
+          () => PartnerAuthClientCredentialsAuthenticator(
+            host: '/api/v3',
+            environment: const {
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
+              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET': '',
+            },
+          ),
+          throwsA(
+            isA<ArgumentError>().having(
+              (e) => e.message,
+              'message',
+              contains(
+                'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET',
+              ),
+            ),
+          ),
+          reason: 'PartnerAuthClientCredentialsAuthenticator',
         );
       },
     );
+
     test(
-      'an empty environment variable for the implicit scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme016'],
+      'every implicit scheme counts an empty environment variable as unset and fails naming it',
       () {
         expect(
           () => BrowserAuthImplicitAuthenticator(
             host: '/api/v3',
-            environment: {
+            environment: const {
               'SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID': '',
             },
           ),
@@ -2010,17 +2434,18 @@ void main() {
               contains('SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID'),
             ),
           ),
+          reason: 'BrowserAuthImplicitAuthenticator',
         );
       },
     );
+
     test(
-      'an empty environment variable for the password scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme014'],
+      'an empty password scheme variable counts as unset and fails naming it',
       () {
         expect(
           () => LegacyAuthPasswordAuthenticator(
             host: '/api/v3',
-            environment: {
+            environment: const {
               'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID': 'value',
               'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET':
                   'value',
@@ -2035,88 +2460,18 @@ void main() {
               contains('SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME'),
             ),
           ),
+          reason: 'LegacyAuthPasswordAuthenticator',
         );
       },
     );
+
     test(
-      'an empty environment variable for the client credentials scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme013'],
-      () {
-        expect(
-          () => MachineAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET': '',
-            },
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET',
-              ),
-            ),
-          ),
-        );
-      },
-    );
-    test(
-      'an empty environment variable for the client credentials scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme013'],
-      () {
-        expect(
-          () => PartnerAuthClientCredentialsAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET': '',
-            },
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains(
-                'SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET',
-              ),
-            ),
-          ),
-        );
-      },
-    );
-    test(
-      'an empty environment variable for the authorization code scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme015'],
-      () {
-        expect(
-          () => PkceAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID': '',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID'),
-            ),
-          ),
-        );
-      },
-    );
-    test(
-      'the SsoAuthAuthenticator treats an empty environment variable as unset and names it',
-      tags: ['authscheme008'],
+      'an empty sso auth credential variable makes construction fail and the error names it',
       () {
         expect(
           () => SsoAuthAuthenticator(
             host: '/api/v3',
-            environment: {
+            environment: const {
               'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID': '',
               'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET': 'value',
               'SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI': 'value',
@@ -2129,29 +2484,7 @@ void main() {
               contains('SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID'),
             ),
           ),
-        );
-      },
-    );
-    test(
-      'an empty environment variable for the authorization code scheme credential is treated as unset and fails naming the variable',
-      tags: ['authscheme015'],
-      () {
-        expect(
-          () => UserAuthAuthorizationCodeAuthenticator(
-            host: '/api/v3',
-            environment: {
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID': '',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET': 'value',
-              'SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI': 'value',
-            },
-          ),
-          throwsA(
-            isA<ArgumentError>().having(
-              (e) => e.message,
-              'message',
-              contains('SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID'),
-            ),
-          ),
+          reason: 'SsoAuthAuthenticator',
         );
       },
     );
@@ -2160,7 +2493,6 @@ void main() {
   group('per-scheme metadata url', () {
     test(
       'a scheme that declares a metadata URL exposes it as a constant on its wrapper',
-      tags: ['authscheme700'],
       () {
         expect(
           MachineAuthClientCredentialsAuthenticator.metadataUrl,
@@ -2172,9 +2504,26 @@ void main() {
     );
   });
 
+  test('an empty or unset environment variable counts as no value', () {
+    for (final environment in [
+      <String, String>{},
+      {BearerAuthenticator.defaultEnvironmentVariable: ''},
+    ]) {
+      expect(
+        () => BearerAuthenticator(host: '/api/v3', environment: environment),
+        throwsA(
+          isA<ArgumentError>().having(
+            (e) => e.message,
+            'message',
+            contains(BearerAuthenticator.defaultEnvironmentVariable),
+          ),
+        ),
+      );
+    }
+  });
+
   test(
-    'an empty or unset environment variable counts as no value',
-    tags: ['auth003'],
+    'a credential given in code is used when the environment variable is empty',
     () {
       final auth = BearerAuthenticator(
         host: '/api/v3',
@@ -2187,19 +2536,7 @@ void main() {
   );
 
   test(
-    'an unset environment variable with no other source fails at construction',
-    tags: ['langdart025'],
-    () {
-      expect(
-        () => BearerAuthenticator(host: '/api/v3', environment: const {}),
-        throwsArgumentError,
-      );
-    },
-  );
-
-  test(
     'each rejected credential raises a message that states why it was refused',
-    tags: ['auth012'],
     () {
       expect(
         () => BearerAuthenticator(host: '/api/v3', token: ''),
@@ -2216,7 +2553,6 @@ void main() {
 
   test(
     'every debug or repr form of an authenticator masks its secrets and names its own type',
-    tags: ['auth016'],
     () {
       final auth = BearerAuthenticator(host: '/api/v3', token: 'secretvalue');
 
@@ -2226,45 +2562,7 @@ void main() {
   );
 
   test(
-    'an explicit argument wins over the token provider which wins over the environment',
-    tags: ['auth022'],
-    () {
-      final explicit = BearerAuthenticator(
-        host: '/api/v3',
-        token: 'explicit',
-        environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-        },
-      );
-      final fromProvider = BearerAuthenticator(
-        host: '/api/v3',
-        environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-        },
-        tokenProvider: () => 'from-provider',
-      );
-      final fromEnv = BearerAuthenticator(
-        host: '/api/v3',
-        environment: {
-          BearerAuthenticator.defaultEnvironmentVariable: 'from-env',
-        },
-      );
-
-      expect(
-        explicit.authHeaders()['Authorization'],
-        equals('Bearer explicit'),
-      );
-      expect(fromEnv.authHeaders()['Authorization'], equals('Bearer from-env'));
-      expect(
-        fromProvider.authHeaders()['Authorization'],
-        equals('Bearer from-provider'),
-      );
-    },
-  );
-
-  test(
     'a passed token provider is used even when the environment holds a token',
-    tags: ['auth038'],
     () {
       final auth = BearerAuthenticator(
         host: '/api/v3',
@@ -2283,7 +2581,6 @@ void main() {
 
   test(
     'an explicitly passed empty credential is refused and not replaced by the environment value',
-    tags: ['auth023'],
     () {
       expect(
         () => BearerAuthenticator(
@@ -2299,26 +2596,28 @@ void main() {
   );
 
   test(
-    'token state set and read from several threads never shows a value that was not set',
-    tags: ['auth030'],
+    'concurrent reads of a token provider each receive the same token',
     () async {
       final auth = BearerAuthenticator(
-        host: '/api/v3',
-        tokenProvider: () async => 'tok',
+        host: 'https://api.example.com',
+        tokenProvider: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          return 'shared-token';
+        },
       );
 
       final headers = await Future.wait(
         List.generate(50, (_) => auth.authHeadersAsync()),
       );
-      for (final header in headers) {
-        expect(header['Authorization'], equals('Bearer tok'));
-      }
+      expect(
+        headers.map((header) => header['Authorization']).toList(),
+        equals(List.filled(50, 'Bearer shared-token')),
+      );
     },
   );
 
   test(
     'replacing the access token while others read headers is race free and each read sees one token',
-    tags: ['misc001'],
     () async {
       var turn = 0;
       final auth = BearerAuthenticator(
@@ -2340,7 +2639,6 @@ void main() {
 
   test(
     'a token providers value is sent as the bearer credential on the authenticated request',
-    tags: ['misc066'],
     () async {
       final auth = BearerAuthenticator(
         host: '/api/v3',
@@ -2349,12 +2647,20 @@ void main() {
 
       final headers = await auth.authHeadersAsync();
       expect(headers['Authorization'], equals('Bearer live'));
+
+      final synchronous = BearerAuthenticator(
+        host: '/api/v3',
+        tokenProvider: () => 'tok',
+      );
+      expect(
+        synchronous.authHeaders(),
+        equals({'Authorization': 'Bearer tok'}),
+      );
     },
   );
 
   test(
     'when a token provider raises an error the request fails with that same error',
-    tags: ['misc067'],
     () async {
       final cause = StateError('provider boom');
       final auth = BearerAuthenticator(
@@ -2366,23 +2672,73 @@ void main() {
     },
   );
 
-  test(
-    'an empty base URL or token environment value counts as unset and fails naming it',
-    tags: ['config025'],
-    () {
+  group('bearer token text', () {
+    test('a bearer token with ordinary punctuation is accepted and sent', () {
+      final auth = BearerAuthenticator(host: '/api/v3', token: 'abc.def-123');
+
       expect(
-        () => BearerAuthenticator(
-          host: '/api/v3',
-          environment: {BearerAuthenticator.defaultEnvironmentVariable: ''},
-        ),
-        throwsA(
-          isA<ArgumentError>().having(
-            (e) => '${e.message}',
-            'message',
-            contains(BearerAuthenticator.defaultEnvironmentVariable),
-          ),
-        ),
+        auth.authHeaders(),
+        equals({'Authorization': 'Bearer abc.def-123'}),
       );
-    },
-  );
+    });
+  });
+
+  group('a token made only of blank characters', () {
+    test(
+      'a credential made only of control or whitespace characters is reported as empty',
+      () {
+        for (final blank in [
+          '\n',
+          '\r\n',
+          '\t',
+          '\u000B',
+          '\u000C',
+          ' \t\r\n',
+        ]) {
+          expect(
+            () => BearerAuthenticator(host: '/api/v3', token: blank),
+            throwsArgumentError,
+            reason: blank,
+          );
+        }
+      },
+    );
+  });
+
+  group('token providers', () {
+    test('a token provider may return its value asynchronously', () async {
+      final auth = BearerAuthenticator(
+        host: 'https://api.example.com',
+        tokenProvider: () async {
+          await Future<void>.delayed(const Duration(milliseconds: 1));
+          return 'async-token';
+        },
+      );
+
+      expect(
+        await auth.authHeadersAsync(),
+        equals({'Authorization': 'Bearer async-token'}),
+      );
+    });
+  });
+
+  // Dart has two header getters: the synchronous authHeaders() refuses a
+  // credential that needs an async step, because it cannot wait for it.
+  group('language specifics', () {
+    test(
+      'a synchronous header call on a credential needing an async step raises an error',
+      () async {
+        final auth = BearerAuthenticator(
+          host: '/api/v3',
+          tokenProvider: () async => 'later',
+        );
+
+        expect(
+          (await auth.authHeadersAsync())['Authorization'],
+          equals('Bearer later'),
+        );
+        expect(auth.authHeaders, throwsStateError);
+      },
+    );
+  });
 }

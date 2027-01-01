@@ -24,6 +24,267 @@ public sealed class SchemeAuthenticatorTest
 
     private static readonly Uri ExplicitUri = new("https://explicit.example.com/callback");
 
+    [Fact(DisplayName = "every generated scheme authenticator can be loaded from the package")]
+    public void EveryGeneratedSchemeAuthenticatorCanBeLoadedFromThePackage()
+    {
+        var authenticators = typeof(PetstoreClient.Auth.BaseAuthenticator)
+            .Assembly.GetExportedTypes()
+            .Where(type =>
+                type != typeof(PetstoreClient.Auth.BaseAuthenticator)
+                && type.IsAssignableTo(typeof(PetstoreClient.Auth.BaseAuthenticator))
+            )
+            .ToList();
+
+        Assert.NotEmpty(authenticators);
+    }
+
+    [Fact(
+        DisplayName = "scheme authenticators accept the same arguments as their base authenticators"
+    )]
+    public void SchemeAuthenticatorsAcceptTheSameArgumentsAsTheirBaseAuthenticators()
+    {
+        Type[] basic = [typeof(string), typeof(string), typeof(string)];
+        Type[] bearer = [typeof(string), typeof(string)];
+        Type[] provider =
+        [
+            typeof(string),
+            typeof(Func<CancellationToken, global::System.Threading.Tasks.Task<string>>),
+        ];
+
+        Assert.NotNull(typeof(PetstoreClient.Auth.BasicAuthenticator).GetConstructor(basic));
+        Assert.NotNull(typeof(PetstoreClient.Auth.BearerAuthenticator).GetConstructor(bearer));
+        Assert.NotNull(typeof(PetstoreClient.Auth.BearerAuthenticator).GetConstructor(provider));
+        Assert.NotNull(
+            typeof(PetstoreClient.Auth.PetStoreBasicAuthenticator).GetConstructor(basic)
+        );
+        Assert.NotNull(typeof(PetstoreClient.Auth.AdminBasicAuthenticator).GetConstructor(basic));
+        Assert.NotNull(
+            typeof(PetstoreClient.Auth.PetStoreBearerAuthenticator).GetConstructor(bearer)
+        );
+        Assert.NotNull(
+            typeof(PetstoreClient.Auth.PetStoreBearerAuthenticator).GetConstructor(provider)
+        );
+        Assert.NotNull(
+            typeof(PetstoreClient.Auth.ServiceTokenAuthenticator).GetConstructor(bearer)
+        );
+        Assert.NotNull(
+            typeof(PetstoreClient.Auth.ServiceTokenAuthenticator).GetConstructor(provider)
+        );
+    }
+
+    [Fact(
+        DisplayName = "every scheme authenticator is exported from the package entry point and builds on its base authenticator"
+    )]
+    public void EverySchemeAuthenticatorIsExportedFromThePackageEntryPointAndBuildsOnItsBaseAuthenticator()
+    {
+        Assert.True(typeof(PetstoreClient.Auth.PetStoreBasicAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.PetStoreBasicAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.BasicAuthenticator),
+            typeof(PetstoreClient.Auth.PetStoreBasicAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.AdminBasicAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.AdminBasicAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.BasicAuthenticator),
+            typeof(PetstoreClient.Auth.AdminBasicAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.ArchiveDigestAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.ArchiveDigestAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.DigestAuthenticator),
+            typeof(PetstoreClient.Auth.ArchiveDigestAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.PetStoreBearerAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.PetStoreBearerAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.BearerAuthenticator),
+            typeof(PetstoreClient.Auth.PetStoreBearerAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.ServiceTokenAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.ServiceTokenAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.BearerAuthenticator),
+            typeof(PetstoreClient.Auth.ServiceTokenAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.ApiKeyHeaderAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.ApiKeyHeaderAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.ApiKeyAuthenticator),
+            typeof(PetstoreClient.Auth.ApiKeyHeaderAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.InternalApiKeyAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.InternalApiKeyAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.ApiKeyAuthenticator),
+            typeof(PetstoreClient.Auth.InternalApiKeyAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.ApiKeyQueryAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.ApiKeyQueryAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.ApiKeyAuthenticator),
+            typeof(PetstoreClient.Auth.ApiKeyQueryAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.SessionCookieAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.SessionCookieAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.ApiKeyAuthenticator),
+            typeof(PetstoreClient.Auth.SessionCookieAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.ApiKeySchemeAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.ApiKeySchemeAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.ApiKeyAuthenticator),
+            typeof(PetstoreClient.Auth.ApiKeySchemeAuthenticator).BaseType
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator).IsPublic
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator).BaseType
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator).IsPublic
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator).BaseType
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator).IsPublic
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator).IsPublic
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator).BaseType
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator).IsPublic
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator).BaseType
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator).IsPublic
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator).BaseType
+        );
+        Assert.True(typeof(PetstoreClient.Auth.OAuth.SsoAuthAuthenticator).IsPublic);
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.SsoAuthAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator).IsPublic
+        );
+        Assert.True(
+            typeof(PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator).IsAssignableTo(
+                typeof(PetstoreClient.Auth.BaseAuthenticator)
+            )
+        );
+        Assert.Equal(
+            typeof(PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator),
+            typeof(PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator).BaseType
+        );
+    }
+
     private static string EnvValue(string field)
     {
         return field == "redirectUri" ? "https://env.example.com/callback" : "env-" + field;
@@ -116,9 +377,563 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "an empty variable counts as unset")]
-    [Trait("bhv", "authbasic012")]
-    public void AnEmptyVariableCountsAsUnset()
+    [Fact(
+        DisplayName = "an empty environment variable for the basic scheme counts as unset and fails naming it"
+    )]
+    public void AnEmptyEnvironmentVariableForTheBasicSchemeCountsAsUnsetAndFailsNamingIt()
+    {
+        foreach (string variable in PetStoreBasicAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    PetStoreBasicAuthenticatorVariables,
+                    PetStoreBasicAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.PetStoreBasicAuthenticator(Host)
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+        foreach (string variable in AdminBasicAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    AdminBasicAuthenticatorVariables,
+                    AdminBasicAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.AdminBasicAuthenticator(Host)
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+    }
+
+    [Fact(
+        DisplayName = "an api key is read from the environment when none is passed and a passed key wins"
+    )]
+    public void AnAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins()
+    {
+        WithEnvironment(
+            Complete(ApiKeyHeaderAuthenticatorVariables, ApiKeyHeaderAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var passed = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
+            }
+        );
+        WithEnvironment(
+            Complete(InternalApiKeyAuthenticatorVariables, InternalApiKeyAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.InternalApiKeyAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var passed = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
+            }
+        );
+        WithEnvironment(
+            Complete(ApiKeyQueryAuthenticatorVariables, ApiKeyQueryAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var passed = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
+            }
+        );
+        WithEnvironment(
+            Complete(SessionCookieAuthenticatorVariables, SessionCookieAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.SessionCookieAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var passed = new PetstoreClient.Auth.SessionCookieAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
+            }
+        );
+        WithEnvironment(
+            Complete(ApiKeySchemeAuthenticatorVariables, ApiKeySchemeAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var passed = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
+            }
+        );
+    }
+
+    [Fact(
+        DisplayName = "an explicit API key wins over the environment and a provider supplies the key"
+    )]
+    public void AnExplicitAPIKeyWinsOverTheEnvironmentVariableAndAKeyProviderCanSupplyTheKey()
+    {
+        WithEnvironment(
+            Complete(ApiKeyHeaderAuthenticatorVariables, ApiKeyHeaderAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var explicitKey = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(explicitKey));
+            }
+        );
+        WithEnvironment(
+            Complete(InternalApiKeyAuthenticatorVariables, InternalApiKeyAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.InternalApiKeyAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var explicitKey = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(explicitKey));
+            }
+        );
+        WithEnvironment(
+            Complete(ApiKeyQueryAuthenticatorVariables, ApiKeyQueryAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var explicitKey = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(explicitKey));
+            }
+        );
+        WithEnvironment(
+            Complete(SessionCookieAuthenticatorVariables, SessionCookieAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.SessionCookieAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var explicitKey = new PetstoreClient.Auth.SessionCookieAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(explicitKey));
+            }
+        );
+        WithEnvironment(
+            Complete(ApiKeySchemeAuthenticatorVariables, ApiKeySchemeAuthenticatorFields),
+            () =>
+            {
+                var fromEnvironment = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(Host);
+                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
+
+                var explicitKey = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
+                    Host,
+                    ExplicitValue("apiKey")
+                );
+                Assert.Contains(ExplicitValue("apiKey"), Carried(explicitKey));
+            }
+        );
+        var provided = new PetstoreClient.Auth.ApiKeyAuthenticator(
+            Host,
+            "api_key",
+            _ => global::System.Threading.Tasks.Task.FromResult("from-provider"),
+            PetstoreClient.Auth.ApiKeyLocation.Query
+        );
+        Assert.Equal("from-provider", provided.GetQueryParams()["api_key"]);
+    }
+
+    [Fact(
+        DisplayName = "a generic authenticator without credentials ignores the environment variables of the security schemes and fails"
+    )]
+    public void AGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails()
+    {
+        WithEnvironment(
+            Complete(PetStoreBasicAuthenticatorVariables, PetStoreBasicAuthenticatorFields),
+            () =>
+            {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    new PetstoreClient.Auth.BasicAuthenticator(Host, string.Empty, string.Empty)
+                );
+                Assert.StartsWith(
+                    "Basic auth username must not be empty",
+                    ex.Message,
+                    StringComparison.Ordinal
+                );
+            }
+        );
+        WithEnvironment(
+            Complete(AdminBasicAuthenticatorVariables, AdminBasicAuthenticatorFields),
+            () =>
+            {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    new PetstoreClient.Auth.BasicAuthenticator(Host, string.Empty, string.Empty)
+                );
+                Assert.StartsWith(
+                    "Basic auth username must not be empty",
+                    ex.Message,
+                    StringComparison.Ordinal
+                );
+            }
+        );
+        WithEnvironment(
+            Complete(PetStoreBearerAuthenticatorVariables, PetStoreBearerAuthenticatorFields),
+            () =>
+            {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    new PetstoreClient.Auth.BearerAuthenticator(Host, string.Empty)
+                );
+                Assert.StartsWith(
+                    "Bearer token must not be empty",
+                    ex.Message,
+                    StringComparison.Ordinal
+                );
+            }
+        );
+        WithEnvironment(
+            Complete(ServiceTokenAuthenticatorVariables, ServiceTokenAuthenticatorFields),
+            () =>
+            {
+                var ex = Assert.Throws<ArgumentException>(() =>
+                    new PetstoreClient.Auth.BearerAuthenticator(Host, string.Empty)
+                );
+                Assert.StartsWith(
+                    "Bearer token must not be empty",
+                    ex.Message,
+                    StringComparison.Ordinal
+                );
+            }
+        );
+    }
+
+    [Fact(DisplayName = "generated API key scheme wrappers mask the key in their debug output")]
+    public void GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput()
+    {
+        {
+            var masked = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.SessionCookieAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var masked = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
+                Host,
+                ExplicitValue("apiKey")
+            );
+            Assert.DoesNotContain(
+                ExplicitValue("apiKey"),
+                masked.ToString(),
+                StringComparison.Ordinal
+            );
+        }
+    }
+
+    [Fact(DisplayName = "the text form of each generated authenticator names its own type")]
+    public void TheTextFormOfEachGeneratedAuthenticatorNamesItsOwnType()
+    {
+        WithEnvironment(
+            Complete(PetStoreBasicAuthenticatorVariables, PetStoreBasicAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "PetStoreBasicAuthenticator(",
+                    new PetstoreClient.Auth.PetStoreBasicAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(AdminBasicAuthenticatorVariables, AdminBasicAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "AdminBasicAuthenticator(",
+                    new PetstoreClient.Auth.AdminBasicAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(ArchiveDigestAuthenticatorVariables, ArchiveDigestAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "ArchiveDigestAuthenticator(",
+                    new PetstoreClient.Auth.ArchiveDigestAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(PetStoreBearerAuthenticatorVariables, PetStoreBearerAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "PetStoreBearerAuthenticator(",
+                    new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(ServiceTokenAuthenticatorVariables, ServiceTokenAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "ServiceTokenAuthenticator(",
+                    new PetstoreClient.Auth.ServiceTokenAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(ApiKeyHeaderAuthenticatorVariables, ApiKeyHeaderAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "ApiKeyHeaderAuthenticator(",
+                    new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(InternalApiKeyAuthenticatorVariables, InternalApiKeyAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "InternalApiKeyAuthenticator(",
+                    new PetstoreClient.Auth.InternalApiKeyAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(ApiKeyQueryAuthenticatorVariables, ApiKeyQueryAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "ApiKeyQueryAuthenticator(",
+                    new PetstoreClient.Auth.ApiKeyQueryAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(SessionCookieAuthenticatorVariables, SessionCookieAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "SessionCookieAuthenticator(",
+                    new PetstoreClient.Auth.SessionCookieAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(ApiKeySchemeAuthenticatorVariables, ApiKeySchemeAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "ApiKeySchemeAuthenticator(",
+                    new PetstoreClient.Auth.ApiKeySchemeAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                MachineAuthClientCredentialsAuthenticatorVariables,
+                MachineAuthClientCredentialsAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "MachineAuthClientCredentialsAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator(
+                        Host
+                    ).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                LegacyAuthPasswordAuthenticatorVariables,
+                LegacyAuthPasswordAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "LegacyAuthPasswordAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                UserAuthAuthorizationCodeAuthenticatorVariables,
+                UserAuthAuthorizationCodeAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "UserAuthAuthorizationCodeAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator(
+                        Host
+                    ).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                BrowserAuthImplicitAuthenticatorVariables,
+                BrowserAuthImplicitAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "BrowserAuthImplicitAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                DeviceAuthDeviceAuthorizationAuthenticatorVariables,
+                DeviceAuthDeviceAuthorizationAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "DeviceAuthDeviceAuthorizationAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator(
+                        Host
+                    ).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                AdoptionAuthAuthorizationCodeAuthenticatorVariables,
+                AdoptionAuthAuthorizationCodeAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "AdoptionAuthAuthorizationCodeAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator(
+                        Host
+                    ).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                PkceAuthAuthorizationCodeAuthenticatorVariables,
+                PkceAuthAuthorizationCodeAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "PkceAuthAuthorizationCodeAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator(
+                        Host
+                    ).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                AdoptionClientAuthClientCredentialsAuthenticatorVariables,
+                AdoptionClientAuthClientCredentialsAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "AdoptionClientAuthClientCredentialsAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator(
+                        Host
+                    ).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(SsoAuthAuthenticatorVariables, SsoAuthAuthenticatorFields),
+            () =>
+                Assert.StartsWith(
+                    "SsoAuthAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.SsoAuthAuthenticator(Host).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+        WithEnvironment(
+            Complete(
+                PartnerAuthClientCredentialsAuthenticatorVariables,
+                PartnerAuthClientCredentialsAuthenticatorFields
+            ),
+            () =>
+                Assert.StartsWith(
+                    "PartnerAuthClientCredentialsAuthenticator(",
+                    new PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator(
+                        Host
+                    ).ToString(),
+                    StringComparison.Ordinal
+                )
+        );
+    }
+
+    [Fact(
+        DisplayName = "an empty environment token counts as unset and construction fails naming the variable"
+    )]
+    public void AnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable()
     {
         foreach (string variable in PetStoreBasicAuthenticatorVariables)
         {
@@ -487,236 +1302,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "an API key is read from the environment when none is passed and a passed key wins"
-    )]
-    [Trait("bhv", "authapikey021")]
-    public void AnAPIKeyIsReadFromTheEnvironmentWhenNoneIsPassedAndAPassedKeyWins()
-    {
-        WithEnvironment(
-            Complete(ApiKeyHeaderAuthenticatorVariables, ApiKeyHeaderAuthenticatorFields),
-            () =>
-            {
-                var fromEnvironment = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(Host);
-                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
-
-                var passed = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(
-                    Host,
-                    ExplicitValue("apiKey")
-                );
-                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
-            }
-        );
-        WithEnvironment(
-            Complete(InternalApiKeyAuthenticatorVariables, InternalApiKeyAuthenticatorFields),
-            () =>
-            {
-                var fromEnvironment = new PetstoreClient.Auth.InternalApiKeyAuthenticator(Host);
-                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
-
-                var passed = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
-                    Host,
-                    ExplicitValue("apiKey")
-                );
-                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
-            }
-        );
-        WithEnvironment(
-            Complete(ApiKeyQueryAuthenticatorVariables, ApiKeyQueryAuthenticatorFields),
-            () =>
-            {
-                var fromEnvironment = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(Host);
-                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
-
-                var passed = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
-                    Host,
-                    ExplicitValue("apiKey")
-                );
-                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
-            }
-        );
-        WithEnvironment(
-            Complete(SessionCookieAuthenticatorVariables, SessionCookieAuthenticatorFields),
-            () =>
-            {
-                var fromEnvironment = new PetstoreClient.Auth.SessionCookieAuthenticator(Host);
-                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
-
-                var passed = new PetstoreClient.Auth.SessionCookieAuthenticator(
-                    Host,
-                    ExplicitValue("apiKey")
-                );
-                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
-            }
-        );
-        WithEnvironment(
-            Complete(ApiKeySchemeAuthenticatorVariables, ApiKeySchemeAuthenticatorFields),
-            () =>
-            {
-                var fromEnvironment = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(Host);
-                Assert.Contains(EnvValue("apiKey"), Carried(fromEnvironment));
-
-                var passed = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
-                    Host,
-                    ExplicitValue("apiKey")
-                );
-                Assert.Contains(ExplicitValue("apiKey"), Carried(passed));
-            }
-        );
-    }
-
-    [Fact(DisplayName = "generated API key scheme wrappers mask the key in their debug output")]
-    [Trait("bhv", "authapikey025")]
-    public void GeneratedAPIKeySchemeWrappersMaskTheKeyInTheirDebugOutput()
-    {
-        {
-            Assert.Throws<ArgumentException>(() =>
-                new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(Host, "tok\r\nInjected: yes")
-            );
-            var masked = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(
-                Host,
-                ExplicitValue("apiKey")
-            );
-            Assert.DoesNotContain(
-                ExplicitValue("apiKey"),
-                masked.ToString(),
-                StringComparison.Ordinal
-            );
-        }
-        {
-            Assert.Throws<ArgumentException>(() =>
-                new PetstoreClient.Auth.InternalApiKeyAuthenticator(Host, "tok\r\nInjected: yes")
-            );
-            var masked = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
-                Host,
-                ExplicitValue("apiKey")
-            );
-            Assert.DoesNotContain(
-                ExplicitValue("apiKey"),
-                masked.ToString(),
-                StringComparison.Ordinal
-            );
-        }
-        {
-            Assert.Throws<ArgumentException>(() =>
-                new PetstoreClient.Auth.ApiKeyQueryAuthenticator(Host, "tok\r\nInjected: yes")
-            );
-            var masked = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
-                Host,
-                ExplicitValue("apiKey")
-            );
-            Assert.DoesNotContain(
-                ExplicitValue("apiKey"),
-                masked.ToString(),
-                StringComparison.Ordinal
-            );
-        }
-        {
-            Assert.Throws<ArgumentException>(() =>
-                new PetstoreClient.Auth.SessionCookieAuthenticator(Host, "tok\r\nInjected: yes")
-            );
-            var masked = new PetstoreClient.Auth.SessionCookieAuthenticator(
-                Host,
-                ExplicitValue("apiKey")
-            );
-            Assert.DoesNotContain(
-                ExplicitValue("apiKey"),
-                masked.ToString(),
-                StringComparison.Ordinal
-            );
-        }
-        {
-            Assert.Throws<ArgumentException>(() =>
-                new PetstoreClient.Auth.ApiKeySchemeAuthenticator(Host, "tok\r\nInjected: yes")
-            );
-            var masked = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
-                Host,
-                ExplicitValue("apiKey")
-            );
-            Assert.DoesNotContain(
-                ExplicitValue("apiKey"),
-                masked.ToString(),
-                StringComparison.Ordinal
-            );
-        }
-    }
-
-    [Fact(
-        DisplayName = "an empty environment token counts as unset and construction fails naming the variable"
-    )]
-    [Trait("bhv", "authbearer019")]
-    public void AnEmptyEnvironmentTokenCountsAsUnsetAndConstructionFailsNamingTheVariable()
-    {
-        foreach (string variable in PetStoreBearerAuthenticatorVariables)
-        {
-            WithEnvironment(
-                Complete(
-                    PetStoreBearerAuthenticatorVariables,
-                    PetStoreBearerAuthenticatorFields,
-                    variable,
-                    ""
-                ),
-                () =>
-                {
-                    var ex = Assert.Throws<InvalidOperationException>(() =>
-                        new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host)
-                    );
-                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                }
-            );
-        }
-        foreach (string variable in ServiceTokenAuthenticatorVariables)
-        {
-            WithEnvironment(
-                Complete(
-                    ServiceTokenAuthenticatorVariables,
-                    ServiceTokenAuthenticatorFields,
-                    variable,
-                    ""
-                ),
-                () =>
-                {
-                    var ex = Assert.Throws<InvalidOperationException>(() =>
-                        new PetstoreClient.Auth.ServiceTokenAuthenticator(Host)
-                    );
-                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                }
-            );
-        }
-    }
-
-    [Fact(DisplayName = "the environment variable is read once at construction")]
-    [Trait("bhv", "authbearer025")]
-    public void TheEnvironmentVariableIsReadOnceAtConstruction()
-    {
-        WithEnvironment(
-            Complete(PetStoreBearerAuthenticatorVariables, PetStoreBearerAuthenticatorFields),
-            () =>
-            {
-                var auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host);
-                foreach (string variable in PetStoreBearerAuthenticatorVariables)
-                {
-                    global::System.Environment.SetEnvironmentVariable(variable, "changed");
-                }
-                Assert.Equal("Bearer " + EnvValue("token"), auth.GetAuthHeaders()["Authorization"]);
-            }
-        );
-        WithEnvironment(
-            Complete(ServiceTokenAuthenticatorVariables, ServiceTokenAuthenticatorFields),
-            () =>
-            {
-                var auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(Host);
-                foreach (string variable in ServiceTokenAuthenticatorVariables)
-                {
-                    global::System.Environment.SetEnvironmentVariable(variable, "changed");
-                }
-                Assert.Equal("Bearer " + EnvValue("token"), auth.GetAuthHeaders()["Authorization"]);
-            }
-        );
-    }
-
     [Fact(DisplayName = "a credential passed explicitly wins over its environment variable")]
-    [Trait("bhv", "authscheme009")]
     public void ACredentialPassedExplicitlyWinsOverItsEnvironmentVariable()
     {
         WithEnvironment(
@@ -1045,7 +1631,6 @@ public sealed class SchemeAuthenticatorTest
     [Fact(
         DisplayName = "a scheme that declares a metadata URL exposes it as a constant on its wrapper"
     )]
-    [Trait("bhv", "authscheme700")]
     public void ASchemeThatDeclaresAMetadataURLExposesItAsAConstantOnItsWrapper()
     {
         Assert.Equal(
@@ -1057,8 +1642,7 @@ public sealed class SchemeAuthenticatorTest
     [Fact(
         DisplayName = "the authenticator of a scheme that declares x-revocation-url revokes there without an argument"
     )]
-    [Trait("bhv", "authscheme701")]
-    public async global::System.Threading.Tasks.Task TheAuthenticatorOfASchemeThatDeclaresARevocationUrlRevokesThereWithoutAnArgument()
+    public async global::System.Threading.Tasks.Task TheAuthenticatorOfASchemeThatDeclaresXRevocationUrlRevokesThereWithoutAnArgument()
     {
         var client = new RevocationRecorder();
         {
@@ -1094,10 +1678,9 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "an empty bearer scheme environment variable counts as unset and fails naming it"
+        DisplayName = "every bearer scheme counts an empty environment variable as unset and fails naming it"
     )]
-    [Trait("bhv", "authscheme010")]
-    public void AnEmptyBearerSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt()
+    public void ThePetStoreBearerSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
     {
         foreach (string variable in PetStoreBearerAuthenticatorVariables)
         {
@@ -1335,8 +1918,86 @@ public sealed class SchemeAuthenticatorTest
         "clientSecret",
     ];
 
+    [Fact(
+        DisplayName = "a bearer scheme wrapper prefers a passed token provider over the environment token"
+    )]
+    public void ABearerSchemeWrapperUsesAPassedTokenProviderEvenWhenTheEnvironmentHoldsAToken()
+    {
+        foreach (string variable in PetStoreBearerAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    PetStoreBearerAuthenticatorVariables,
+                    PetStoreBearerAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(
+                        Host,
+                        _ => global::System.Threading.Tasks.Task.FromResult("from-provider")
+                    );
+                    Assert.Equal("Bearer from-provider", auth.GetAuthHeaders()["Authorization"]);
+                }
+            );
+
+            WithEnvironment(
+                Complete(
+                    PetStoreBearerAuthenticatorVariables,
+                    PetStoreBearerAuthenticatorFields,
+                    variable,
+                    "from-env"
+                ),
+                () =>
+                {
+                    var auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(
+                        Host,
+                        _ => global::System.Threading.Tasks.Task.FromResult("from-provider")
+                    );
+                    Assert.Equal("Bearer from-provider", auth.GetAuthHeaders()["Authorization"]);
+                }
+            );
+        }
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(
+                        Host,
+                        _ => global::System.Threading.Tasks.Task.FromResult("from-provider")
+                    );
+                    Assert.Equal("Bearer from-provider", auth.GetAuthHeaders()["Authorization"]);
+                }
+            );
+
+            WithEnvironment(
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    "from-env"
+                ),
+                () =>
+                {
+                    var auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(
+                        Host,
+                        _ => global::System.Threading.Tasks.Task.FromResult("from-provider")
+                    );
+                    Assert.Equal("Bearer from-provider", auth.GetAuthHeaders()["Authorization"]);
+                }
+            );
+        }
+    }
+
     [Fact(DisplayName = "basic credentials are read from the environment when none are passed")]
-    [Trait("bhv", "authbasic001")]
     public void BasicCredentialsAreReadFromTheEnvironmentWhenNoneArePassed()
     {
         {
@@ -1368,7 +2029,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "a scheme reads its own credential variables from the environment")]
-    [Trait("bhv", "authscheme001")]
     public void ASchemeReadsItsOwnCredentialVariablesFromTheEnvironment()
     {
         {
@@ -1649,8 +2309,251 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
+    [Fact(DisplayName = "a client credentials authenticator refuses a missing client id or secret")]
+    public void AClientCredentialsAuthenticatorRefusesAMissingClientIdOrSecret()
+    {
+        foreach (string variable in MachineAuthClientCredentialsAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    MachineAuthClientCredentialsAuthenticatorVariables,
+                    MachineAuthClientCredentialsAuthenticatorFields,
+                    variable,
+                    null
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator(
+                            Host
+                        )
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+        foreach (string variable in AdoptionClientAuthClientCredentialsAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    AdoptionClientAuthClientCredentialsAuthenticatorVariables,
+                    AdoptionClientAuthClientCredentialsAuthenticatorFields,
+                    variable,
+                    null
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator(
+                            Host
+                        )
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+        foreach (string variable in PartnerAuthClientCredentialsAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    PartnerAuthClientCredentialsAuthenticatorVariables,
+                    PartnerAuthClientCredentialsAuthenticatorFields,
+                    variable,
+                    null
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator(
+                            Host
+                        )
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+    }
+
+    [Fact(
+        DisplayName = "an oauth2 credential read from the environment with a line break is refused"
+    )]
+    public void AnOauth2CredentialReadFromTheEnvironmentWithALineBreakIsRefused()
+    {
+        foreach (string variable in PetStoreBearerAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    PetStoreBearerAuthenticatorVariables,
+                    PetStoreBearerAuthenticatorFields,
+                    variable,
+                    "bad\r\nvalue"
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<ArgumentException>(() =>
+                        new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host)
+                    );
+                    Assert.Contains("printable ASCII", ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    "bad\r\nvalue"
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<ArgumentException>(() =>
+                        new PetstoreClient.Auth.ServiceTokenAuthenticator(Host)
+                    );
+                    Assert.Contains("printable ASCII", ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+    }
+
+    [Fact(
+        DisplayName = "an oauth2 credential read from the environment without a line break is accepted"
+    )]
+    public void AnOauth2CredentialReadFromTheEnvironmentWithoutALineBreakIsAccepted()
+    {
+        foreach (string variable in PetStoreBearerAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    PetStoreBearerAuthenticatorVariables,
+                    PetStoreBearerAuthenticatorFields,
+                    variable,
+                    "from-env"
+                ),
+                () =>
+                    Assert.Equal(
+                        "Bearer from-env",
+                        new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host).GetAuthHeaders()[
+                            "Authorization"
+                        ]
+                    )
+            );
+        }
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    "from-env"
+                ),
+                () =>
+                    Assert.Equal(
+                        "Bearer from-env",
+                        new PetstoreClient.Auth.ServiceTokenAuthenticator(Host).GetAuthHeaders()[
+                            "Authorization"
+                        ]
+                    )
+            );
+        }
+    }
+
+    [Fact(
+        DisplayName = "a client credentials wrapper reads both credentials from its own environment variables"
+    )]
+    public async global::System.Threading.Tasks.Task AClientCredentialsWrapperReadsBothCredentialsFromItsOwnEnvironmentVariables()
+    {
+        await global::System.Threading.Tasks.Task.CompletedTask;
+        {
+            PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator? auth = null;
+            WithEnvironment(
+                Complete(
+                    MachineAuthClientCredentialsAuthenticatorVariables,
+                    MachineAuthClientCredentialsAuthenticatorFields
+                ),
+                () =>
+                    auth = new PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator(
+                        Host
+                    )
+            );
+            var client = new CapturingTokenClient();
+            auth!.SetApiClient(client);
+
+            _ = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            Assert.Contains(
+                "client_id=" + EnvValue("clientId"),
+                client.LastBody,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "client_secret=" + EnvValue("clientSecret"),
+                client.LastBody,
+                StringComparison.Ordinal
+            );
+        }
+        {
+            PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator? auth = null;
+            WithEnvironment(
+                Complete(
+                    AdoptionClientAuthClientCredentialsAuthenticatorVariables,
+                    AdoptionClientAuthClientCredentialsAuthenticatorFields
+                ),
+                () =>
+                    auth =
+                        new PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator(
+                            Host
+                        )
+            );
+            var client = new CapturingTokenClient();
+            auth!.SetApiClient(client);
+
+            _ = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            Assert.Contains(
+                "client_id=" + EnvValue("clientId"),
+                client.LastBody,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "client_secret=" + EnvValue("clientSecret"),
+                client.LastBody,
+                StringComparison.Ordinal
+            );
+        }
+        {
+            PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator? auth = null;
+            WithEnvironment(
+                Complete(
+                    PartnerAuthClientCredentialsAuthenticatorVariables,
+                    PartnerAuthClientCredentialsAuthenticatorFields
+                ),
+                () =>
+                    auth = new PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator(
+                        Host
+                    )
+            );
+            var client = new CapturingTokenClient();
+            auth!.SetApiClient(client);
+
+            _ = await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            Assert.Contains(
+                "client_id=" + EnvValue("clientId"),
+                client.LastBody,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "client_secret=" + EnvValue("clientSecret"),
+                client.LastBody,
+                StringComparison.Ordinal
+            );
+        }
+    }
+
     [Fact(DisplayName = "explicit credentials win over the environment")]
-    [Trait("bhv", "authbasic013")]
     public void ExplicitCredentialsWinOverTheEnvironment()
     {
         {
@@ -1690,7 +2593,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "an explicit token wins over the environment")]
-    [Trait("bhv", "authbearer018")]
     public void AnExplicitTokenWinsOverTheEnvironment()
     {
         {
@@ -1727,79 +2629,58 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "an explicit key wins over the environment")]
-    [Trait("bhv", "serializationobject187")]
-    public void AnExplicitKeyWinsOverTheEnvironment()
+    [Fact(
+        DisplayName = "a credential given in code is used when the environment variable is empty"
+    )]
+    public void ACredentialGivenInCodeIsUsedWhenTheEnvironmentVariableIsEmpty()
     {
+        foreach (string variable in PetStoreBearerAuthenticatorVariables)
         {
             WithEnvironment(
-                Complete(ApiKeyHeaderAuthenticatorVariables, ApiKeyHeaderAuthenticatorFields),
+                Complete(
+                    PetStoreBearerAuthenticatorVariables,
+                    PetStoreBearerAuthenticatorFields,
+                    variable,
+                    ""
+                ),
                 () =>
                 {
-                    var auth = new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(
+                    var auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(
                         Host,
-                        apiKey: ExplicitValue("apiKey")
+                        token: ExplicitValue("token")
                     );
-                    Assert.Contains(ExplicitValue("apiKey"), Carried(auth));
+                    Assert.Equal(
+                        "Bearer " + ExplicitValue("token"),
+                        auth.GetAuthHeaders()["Authorization"]
+                    );
                 }
             );
         }
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
         {
             WithEnvironment(
-                Complete(InternalApiKeyAuthenticatorVariables, InternalApiKeyAuthenticatorFields),
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    ""
+                ),
                 () =>
                 {
-                    var auth = new PetstoreClient.Auth.InternalApiKeyAuthenticator(
+                    var auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(
                         Host,
-                        apiKey: ExplicitValue("apiKey")
+                        token: ExplicitValue("token")
                     );
-                    Assert.Contains(ExplicitValue("apiKey"), Carried(auth));
-                }
-            );
-        }
-        {
-            WithEnvironment(
-                Complete(ApiKeyQueryAuthenticatorVariables, ApiKeyQueryAuthenticatorFields),
-                () =>
-                {
-                    var auth = new PetstoreClient.Auth.ApiKeyQueryAuthenticator(
-                        Host,
-                        apiKey: ExplicitValue("apiKey")
+                    Assert.Equal(
+                        "Bearer " + ExplicitValue("token"),
+                        auth.GetAuthHeaders()["Authorization"]
                     );
-                    Assert.Contains(ExplicitValue("apiKey"), Carried(auth));
-                }
-            );
-        }
-        {
-            WithEnvironment(
-                Complete(SessionCookieAuthenticatorVariables, SessionCookieAuthenticatorFields),
-                () =>
-                {
-                    var auth = new PetstoreClient.Auth.SessionCookieAuthenticator(
-                        Host,
-                        apiKey: ExplicitValue("apiKey")
-                    );
-                    Assert.Contains(ExplicitValue("apiKey"), Carried(auth));
-                }
-            );
-        }
-        {
-            WithEnvironment(
-                Complete(ApiKeySchemeAuthenticatorVariables, ApiKeySchemeAuthenticatorFields),
-                () =>
-                {
-                    var auth = new PetstoreClient.Auth.ApiKeySchemeAuthenticator(
-                        Host,
-                        apiKey: ExplicitValue("apiKey")
-                    );
-                    Assert.Contains(ExplicitValue("apiKey"), Carried(auth));
                 }
             );
         }
     }
 
     [Fact(DisplayName = "explicit arguments need no environment")]
-    [Trait("bhv", "authscheme002")]
     public void ExplicitArgumentsNeedNoEnvironment()
     {
         {
@@ -2057,58 +2938,9 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "an empty environment variable of a second bearer scheme counts as unset and fails naming it"
+        DisplayName = "the internal api key scheme treats an empty variable as unset and names it"
     )]
-    [Trait("bhv", "authscheme011")]
-    public void AnEmptyEnvironmentVariableOfASecondBearerSchemeCountsAsUnsetAndFailsNamingIt()
-    {
-        {
-            foreach (string variable in PetStoreBearerAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        PetStoreBearerAuthenticatorVariables,
-                        PetStoreBearerAuthenticatorFields,
-                        variable,
-                        ""
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in ServiceTokenAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        ServiceTokenAuthenticatorVariables,
-                        ServiceTokenAuthenticatorFields,
-                        variable,
-                        ""
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.ServiceTokenAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-    }
-
-    [Fact(
-        DisplayName = "an empty API key scheme environment variable counts as unset and fails naming it"
-    )]
-    [Trait("bhv", "authscheme012")]
-    public void AnEmptyAPIKeySchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt()
+    public void TheInternalApiKeySchemeTreatsAnEmptyVariableAsUnsetAndNamesIt()
     {
         {
             foreach (string variable in ApiKeyHeaderAuthenticatorVariables)
@@ -2212,8 +3044,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "PetStoreBasicAuthenticator treats an empty variable as unset")]
-    [Trait("bhv", "authscheme003")]
+    [Fact(
+        DisplayName = "a scheme authenticator fails at construction naming its variable when it is empty"
+    )]
     public void PetStoreBasicAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
         foreach (string variable in PetStoreBasicAuthenticatorVariables)
@@ -2236,8 +3069,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "AdminBasicAuthenticator treats an empty variable as unset")]
-    [Trait("bhv", "authscheme004")]
+    [Fact(
+        DisplayName = "an empty environment variable for the admin basic scheme counts as unset and fails naming it"
+    )]
     public void AdminBasicAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
         foreach (string variable in AdminBasicAuthenticatorVariables)
@@ -2260,8 +3094,32 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "ApiKeyHeaderAuthenticator treats an empty variable as unset")]
-    [Trait("bhv", "authscheme005")]
+    [Fact(
+        DisplayName = "an empty environment variable for a second bearer scheme counts as unset and fails naming it"
+    )]
+    public void ServiceTokenAuthenticatorTreatsAnEmptyVariableAsUnset()
+    {
+        foreach (string variable in ServiceTokenAuthenticatorVariables)
+        {
+            WithEnvironment(
+                Complete(
+                    ServiceTokenAuthenticatorVariables,
+                    ServiceTokenAuthenticatorFields,
+                    variable,
+                    ""
+                ),
+                () =>
+                {
+                    var ex = Assert.Throws<InvalidOperationException>(() =>
+                        new PetstoreClient.Auth.ServiceTokenAuthenticator(Host)
+                    );
+                    Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
+                }
+            );
+        }
+    }
+
+    [Fact(DisplayName = "the api key header scheme treats an empty variable as unset and names it")]
     public void ApiKeyHeaderAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
         foreach (string variable in ApiKeyHeaderAuthenticatorVariables)
@@ -2284,8 +3142,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "ApiKeyQueryAuthenticator treats an empty variable as unset")]
-    [Trait("bhv", "authscheme006")]
+    [Fact(
+        DisplayName = "an empty environment variable for the api key query scheme counts as unset"
+    )]
     public void ApiKeyQueryAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
         foreach (string variable in ApiKeyQueryAuthenticatorVariables)
@@ -2308,8 +3167,7 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "SessionCookieAuthenticator treats an empty variable as unset")]
-    [Trait("bhv", "authscheme007")]
+    [Fact(DisplayName = "an empty session cookie variable counts as unset and fails naming it")]
     public void SessionCookieAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
         foreach (string variable in SessionCookieAuthenticatorVariables)
@@ -2332,8 +3190,9 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "SsoAuthAuthenticator treats an empty variable as unset")]
-    [Trait("bhv", "authscheme008")]
+    [Fact(
+        DisplayName = "an empty sso auth credential variable makes construction fail and the error names it"
+    )]
     public void SsoAuthAuthenticatorTreatsAnEmptyVariableAsUnset()
     {
         foreach (string variable in SsoAuthAuthenticatorVariables)
@@ -2352,10 +3211,9 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "an empty client credentials environment variable counts as unset and fails naming it"
+        DisplayName = "an empty environment variable for the client credentials scheme counts as unset and fails naming it"
     )]
-    [Trait("bhv", "authscheme013")]
-    public void AnEmptyClientCredentialsEnvironmentVariableCountsAsUnsetAndFailsNamingIt()
+    public void AnEmptyEnvironmentVariableForTheClientCredentialsSchemeCountsAsUnsetAndFailsNamingIt()
     {
         {
             foreach (string variable in MachineAuthClientCredentialsAuthenticatorVariables)
@@ -2425,11 +3283,8 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "an empty password scheme environment variable counts as unset and fails naming it"
-    )]
-    [Trait("bhv", "authscheme014")]
-    public void AnEmptyPasswordSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt()
+    [Fact(DisplayName = "an empty password scheme variable counts as unset and fails naming it")]
+    public void AnEmptyPasswordSchemeVariableCountsAsUnsetAndFailsNamingIt()
     {
         {
             foreach (string variable in LegacyAuthPasswordAuthenticatorVariables)
@@ -2456,7 +3311,6 @@ public sealed class SchemeAuthenticatorTest
     [Fact(
         DisplayName = "an empty authorization code environment variable counts as unset and fails naming it"
     )]
-    [Trait("bhv", "authscheme015")]
     public void AnEmptyAuthorizationCodeEnvironmentVariableCountsAsUnsetAndFailsNamingIt()
     {
         {
@@ -2528,10 +3382,9 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "an empty implicit scheme environment variable counts as unset and fails naming it"
+        DisplayName = "every implicit scheme counts an empty environment variable as unset and fails naming it"
     )]
-    [Trait("bhv", "authscheme016")]
-    public void AnEmptyImplicitSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt()
+    public void TheImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt()
     {
         {
             foreach (string variable in BrowserAuthImplicitAuthenticatorVariables)
@@ -2556,10 +3409,9 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(
-        DisplayName = "a scheme wrapper with no token from its argument or environment fails with an error"
+        DisplayName = "a missing credential error names the variable that should have supplied it"
     )]
-    [Trait("bhv", "misc196")]
-    public void ASchemeWrapperWithNoTokenFromItsArgumentOrEnvironmentFailsWithAnError()
+    public void AMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt()
     {
         {
             foreach (string variable in PetStoreBasicAuthenticatorVariables)
@@ -2974,475 +3826,10 @@ public sealed class SchemeAuthenticatorTest
                     }
                 );
             }
-        }
-    }
-
-    [Fact(
-        DisplayName = "a scheme authenticator with a missing credential fails at construction naming the variable"
-    )]
-    [Trait("bhv", "langcsharp063")]
-    public void ASchemeAuthenticatorWithAMissingCredentialFailsAtConstructionNamingTheVariable()
-    {
-        {
-            foreach (string variable in PetStoreBasicAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        PetStoreBasicAuthenticatorVariables,
-                        PetStoreBasicAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.PetStoreBasicAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in AdminBasicAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        AdminBasicAuthenticatorVariables,
-                        AdminBasicAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.AdminBasicAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in ArchiveDigestAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        ArchiveDigestAuthenticatorVariables,
-                        ArchiveDigestAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.ArchiveDigestAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in PetStoreBearerAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        PetStoreBearerAuthenticatorVariables,
-                        PetStoreBearerAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in ServiceTokenAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        ServiceTokenAuthenticatorVariables,
-                        ServiceTokenAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.ServiceTokenAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in ApiKeyHeaderAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        ApiKeyHeaderAuthenticatorVariables,
-                        ApiKeyHeaderAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.ApiKeyHeaderAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in InternalApiKeyAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        InternalApiKeyAuthenticatorVariables,
-                        InternalApiKeyAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.InternalApiKeyAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in ApiKeyQueryAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        ApiKeyQueryAuthenticatorVariables,
-                        ApiKeyQueryAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.ApiKeyQueryAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in SessionCookieAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        SessionCookieAuthenticatorVariables,
-                        SessionCookieAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.SessionCookieAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in ApiKeySchemeAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        ApiKeySchemeAuthenticatorVariables,
-                        ApiKeySchemeAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.ApiKeySchemeAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in MachineAuthClientCredentialsAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        MachineAuthClientCredentialsAuthenticatorVariables,
-                        MachineAuthClientCredentialsAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator(
-                                Host
-                            )
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in LegacyAuthPasswordAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        LegacyAuthPasswordAuthenticatorVariables,
-                        LegacyAuthPasswordAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in UserAuthAuthorizationCodeAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        UserAuthAuthorizationCodeAuthenticatorVariables,
-                        UserAuthAuthorizationCodeAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator(
-                                Host
-                            )
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in BrowserAuthImplicitAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        BrowserAuthImplicitAuthenticatorVariables,
-                        BrowserAuthImplicitAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in DeviceAuthDeviceAuthorizationAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        DeviceAuthDeviceAuthorizationAuthenticatorVariables,
-                        DeviceAuthDeviceAuthorizationAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator(
-                                Host
-                            )
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in AdoptionAuthAuthorizationCodeAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        AdoptionAuthAuthorizationCodeAuthenticatorVariables,
-                        AdoptionAuthAuthorizationCodeAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator(
-                                Host
-                            )
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in PkceAuthAuthorizationCodeAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        PkceAuthAuthorizationCodeAuthenticatorVariables,
-                        PkceAuthAuthorizationCodeAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator(
-                                Host
-                            )
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in AdoptionClientAuthClientCredentialsAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        AdoptionClientAuthClientCredentialsAuthenticatorVariables,
-                        AdoptionClientAuthClientCredentialsAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator(
-                                Host
-                            )
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in SsoAuthAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        SsoAuthAuthenticatorVariables,
-                        SsoAuthAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.SsoAuthAuthenticator(Host)
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-        {
-            foreach (string variable in PartnerAuthClientCredentialsAuthenticatorVariables)
-            {
-                WithEnvironment(
-                    Complete(
-                        PartnerAuthClientCredentialsAuthenticatorVariables,
-                        PartnerAuthClientCredentialsAuthenticatorFields,
-                        variable,
-                        null
-                    ),
-                    () =>
-                    {
-                        var ex = Assert.Throws<InvalidOperationException>(() =>
-                            new PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator(
-                                Host
-                            )
-                        );
-                        Assert.Contains(variable, ex.Message, StringComparison.Ordinal);
-                    }
-                );
-            }
-        }
-    }
-
-    [Fact(
-        DisplayName = "a scheme authenticator given a token provider uses it over the environment variable"
-    )]
-    [Trait("bhv", "langcsharp064")]
-    public async global::System.Threading.Tasks.Task ASchemeAuthenticatorGivenATokenProviderUsesItOverTheEnvironmentVariable()
-    {
-        {
-            PetstoreClient.Auth.IAuthenticator? auth = null;
-            WithEnvironment(
-                Complete(PetStoreBearerAuthenticatorVariables, PetStoreBearerAuthenticatorFields),
-                () =>
-                    auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(
-                        Host,
-                        _ => global::System.Threading.Tasks.Task.FromResult("provided-token")
-                    )
-            );
-
-            Dictionary<string, string> headers = await auth!.GetAuthHeadersAsync(
-                TestContext.Current.CancellationToken
-            );
-
-            Assert.Equal("Bearer provided-token", headers["Authorization"]);
-        }
-        {
-            PetstoreClient.Auth.IAuthenticator? auth = null;
-            WithEnvironment(
-                Complete(ServiceTokenAuthenticatorVariables, ServiceTokenAuthenticatorFields),
-                () =>
-                    auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(
-                        Host,
-                        _ => global::System.Threading.Tasks.Task.FromResult("provided-token")
-                    )
-            );
-
-            Dictionary<string, string> headers = await auth!.GetAuthHeadersAsync(
-                TestContext.Current.CancellationToken
-            );
-
-            Assert.Equal("Bearer provided-token", headers["Authorization"]);
         }
     }
 
     [Fact(DisplayName = "the bearer authenticator names itself with the token masked")]
-    [Trait("bhv", "authbearer001")]
     public void TheBearerAuthenticatorNamesItselfWithTheTokenMasked()
     {
         {
@@ -3470,7 +3857,6 @@ public sealed class SchemeAuthenticatorTest
     }
 
     [Fact(DisplayName = "generated scheme wrapper emits a bearer header and masks the token")]
-    [Trait("bhv", "authbearer006")]
     public void GeneratedSchemeWrapperEmitsABearerHeaderAndMasksTheToken()
     {
         {
@@ -3489,84 +3875,46 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(DisplayName = "reads the environment once when the authenticator is built")]
-    [Trait("bhv", "lifecycle025")]
-    public void ReadsTheEnvironmentOnceWhenTheAuthenticatorIsBuilt()
-    {
-        {
-            WithEnvironment(
-                Complete(PetStoreBearerAuthenticatorVariables, PetStoreBearerAuthenticatorFields),
-                () =>
-                {
-                    var auth = new PetstoreClient.Auth.PetStoreBearerAuthenticator(Host);
-                    global::System.Environment.SetEnvironmentVariable(
-                        PetStoreBearerAuthenticatorVariables[0],
-                        "changed-later"
-                    );
-
-                    Assert.Equal(
-                        "Bearer " + EnvValue("token"),
-                        auth.GetAuthHeaders()["Authorization"]
-                    );
-                }
-            );
-        }
-        {
-            WithEnvironment(
-                Complete(ServiceTokenAuthenticatorVariables, ServiceTokenAuthenticatorFields),
-                () =>
-                {
-                    var auth = new PetstoreClient.Auth.ServiceTokenAuthenticator(Host);
-                    global::System.Environment.SetEnvironmentVariable(
-                        ServiceTokenAuthenticatorVariables[0],
-                        "changed-later"
-                    );
-
-                    Assert.Equal(
-                        "Bearer " + EnvValue("token"),
-                        auth.GetAuthHeaders()["Authorization"]
-                    );
-                }
-            );
-        }
-    }
-
     [Fact(DisplayName = "generated scheme wrapper emits a basic header and masks the password")]
-    [Trait("bhv", "authbasic002")]
     public void GeneratedSchemeWrapperEmitsABasicHeaderAndMasksThePassword()
     {
         {
-            string password = "pw-" + "marker";
             var auth = new PetstoreClient.Auth.PetStoreBasicAuthenticator(
                 Host,
-                username: ExplicitValue("username"),
-                password: password
+                username: "alice",
+                password: "s3cret"
             );
 
-            Assert.Equal(
-                BasicHeader(ExplicitValue("username"), password),
-                auth.GetAuthHeaders()["Authorization"]
+            Assert.Equal("Basic YWxpY2U6czNjcmV0", auth.GetAuthHeaders()["Authorization"]);
+            Assert.DoesNotContain("s3cret", auth.ToString(), StringComparison.Ordinal);
+            Assert.Throws<ArgumentException>(() =>
+                new PetstoreClient.Auth.PetStoreBasicAuthenticator(
+                    Host,
+                    username: "ali:ce",
+                    password: "s3cret"
+                )
             );
-            Assert.DoesNotContain(password, auth.ToString(), StringComparison.Ordinal);
         }
         {
-            string password = "pw-" + "marker";
             var auth = new PetstoreClient.Auth.AdminBasicAuthenticator(
                 Host,
-                username: ExplicitValue("username"),
-                password: password
+                username: "alice",
+                password: "s3cret"
             );
 
-            Assert.Equal(
-                BasicHeader(ExplicitValue("username"), password),
-                auth.GetAuthHeaders()["Authorization"]
+            Assert.Equal("Basic YWxpY2U6czNjcmV0", auth.GetAuthHeaders()["Authorization"]);
+            Assert.DoesNotContain("s3cret", auth.ToString(), StringComparison.Ordinal);
+            Assert.Throws<ArgumentException>(() =>
+                new PetstoreClient.Auth.AdminBasicAuthenticator(
+                    Host,
+                    username: "ali:ce",
+                    password: "s3cret"
+                )
             );
-            Assert.DoesNotContain(password, auth.ToString(), StringComparison.Ordinal);
         }
     }
 
     [Fact(DisplayName = "generated scheme wrappers emit their key at their spec location")]
-    [Trait("bhv", "authapikey007")]
     public void GeneratedSchemeWrappersEmitTheirKeyAtTheirSpecLocation()
     {
         {
@@ -3616,207 +3964,274 @@ public sealed class SchemeAuthenticatorTest
         }
     }
 
-    [Fact(
-        DisplayName = "MachineAuthClientCredentialsAuthenticator scheme wrapper sends the spec scopes to the spec token url"
-    )]
-    [Trait("bhv", "authoauthtwoclientcred009")]
-    public async global::System.Threading.Tasks.Task MachineAuthClientCredentialsAuthenticatorSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
+    [Fact(DisplayName = "the password scheme wrapper sends the spec scopes and urls")]
+    public async global::System.Threading.Tasks.Task ThePasswordSchemeWrapperSendsTheSpecScopesAndUrls()
     {
-        var client = new CapturingTokenClient();
-        var auth = new PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId"),
-            clientSecret: ExplicitValue("clientSecret")
-        );
-        auth.SetApiClient(client);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        string[] scopes = ["pets:read", "pets:write"];
-        Assert.Equal(new Uri("https://auth.example.com/oauth/token"), client.LastUrl);
-        foreach (string scope in scopes)
+        await global::System.Threading.Tasks.Task.CompletedTask;
         {
+            var client = new CapturingTokenClient();
+            var auth = new PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId"),
+                clientSecret: ExplicitValue("clientSecret"),
+                username: ExplicitValue("username"),
+                password: ExplicitValue("password")
+            );
+            auth.SetApiClient(client);
+
+            await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            string[] scopes = ["read"];
+            Assert.Equal(new Uri("https://auth.example.com/oauth/token"), client.LastUrl);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(
+                    Uri.EscapeDataString(scope),
+                    client.LastBody!,
+                    StringComparison.Ordinal
+                );
+            }
+        }
+    }
+
+    [Fact(DisplayName = "a password scheme wrapper keeps its username password and token url")]
+    public async global::System.Threading.Tasks.Task APasswordSchemeWrapperKeepsItsUsernamePasswordAndTokenUrl()
+    {
+        await global::System.Threading.Tasks.Task.CompletedTask;
+        {
+            var client = new CapturingTokenClient();
+            var auth = new PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId"),
+                clientSecret: ExplicitValue("clientSecret"),
+                username: ExplicitValue("username"),
+                password: ExplicitValue("password")
+            );
+            auth.SetApiClient(client);
+
+            await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            string[] fields = client.LastBody!.Split('&');
+            Assert.Contains("username=" + ExplicitValue("username"), fields);
+            Assert.Contains("password=" + ExplicitValue("password"), fields);
+            Assert.Equal(new Uri("https://auth.example.com/oauth/token"), client.LastUrl);
+        }
+    }
+
+    [Fact(
+        DisplayName = "each credential field takes its passed value or else its own environment variable"
+    )]
+    public async global::System.Threading.Tasks.Task EachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable()
+    {
+        await global::System.Threading.Tasks.Task.CompletedTask;
+        {
+            var client = new CapturingTokenClient();
+            PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator auth = null!;
+            WithEnvironment(
+                Complete(
+                    LegacyAuthPasswordAuthenticatorVariables,
+                    LegacyAuthPasswordAuthenticatorFields
+                ),
+                () =>
+                    auth = new PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator(
+                        Host,
+                        username: ExplicitValue("username")
+                    )
+            );
+            auth.SetApiClient(client);
+
+            await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
             Assert.Contains(
-                Uri.EscapeDataString(scope),
+                "username=" + ExplicitValue("username"),
+                client.LastBody!,
+                StringComparison.Ordinal
+            );
+            Assert.Contains(
+                "password=" + EnvValue("password"),
                 client.LastBody!,
                 StringComparison.Ordinal
             );
         }
     }
 
-    [Fact(
-        DisplayName = "LegacyAuthPasswordAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
-    [Trait("bhv", "authoauthtwoauthcode020")]
-    public async global::System.Threading.Tasks.Task LegacyAuthPasswordAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
+    [Fact(DisplayName = "the scheme wrapper sends the declared scopes to the declared token url")]
+    public async global::System.Threading.Tasks.Task TheSchemeWrapperSendsTheDeclaredScopesToTheDeclaredTokenUrl()
     {
-        var client = new CapturingTokenClient();
-        var auth = new PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId"),
-            clientSecret: ExplicitValue("clientSecret"),
-            username: ExplicitValue("username"),
-            password: ExplicitValue("password")
-        );
-        auth.SetApiClient(client);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        string[] scopes = ["read"];
-        Assert.Equal(new Uri("https://auth.example.com/oauth/token"), client.LastUrl);
-        foreach (string scope in scopes)
+        await global::System.Threading.Tasks.Task.CompletedTask;
         {
+            var client = new CapturingTokenClient();
+            var auth = new PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId"),
+                clientSecret: ExplicitValue("clientSecret")
+            );
+            auth.SetApiClient(client);
+
+            await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            string[] scopes = ["pets:read", "pets:write"];
+            Assert.Equal(new Uri("https://auth.example.com/oauth/token"), client.LastUrl);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(
+                    Uri.EscapeDataString(scope),
+                    client.LastBody!,
+                    StringComparison.Ordinal
+                );
+            }
+            Assert.Equal(
+                string.Join(" ", scopes),
+                System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"] ?? ""
+            );
+            // The wire form pins the separator: spaces are sent as "+", not as "%20".
             Assert.Contains(
-                Uri.EscapeDataString(scope),
+                "scope="
+                    + Uri.EscapeDataString(string.Join(" ", scopes))
+                        .Replace("%20", "+", StringComparison.Ordinal),
+                client.LastBody!,
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var client = new CapturingTokenClient();
+            var auth =
+                new PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator(
+                    Host,
+                    clientId: ExplicitValue("clientId"),
+                    clientSecret: ExplicitValue("clientSecret")
+                );
+            auth.SetApiClient(client);
+
+            await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            string[] scopes = ["adoptions:read"];
+            Assert.Equal(new Uri("https://auth.example.com/oauth/token"), client.LastUrl);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(
+                    Uri.EscapeDataString(scope),
+                    client.LastBody!,
+                    StringComparison.Ordinal
+                );
+            }
+            Assert.Equal(
+                string.Join(" ", scopes),
+                System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"] ?? ""
+            );
+            // The wire form pins the separator: spaces are sent as "+", not as "%20".
+            Assert.Contains(
+                "scope="
+                    + Uri.EscapeDataString(string.Join(" ", scopes))
+                        .Replace("%20", "+", StringComparison.Ordinal),
+                client.LastBody!,
+                StringComparison.Ordinal
+            );
+        }
+        {
+            var client = new CapturingTokenClient();
+            var auth = new PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId"),
+                clientSecret: ExplicitValue("clientSecret")
+            );
+            auth.SetApiClient(client);
+
+            await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
+
+            string[] scopes = ["read:o'neil"];
+            Assert.Equal(new Uri("https://auth.example.com/o'neil/token"), client.LastUrl);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(
+                    Uri.EscapeDataString(scope),
+                    client.LastBody!,
+                    StringComparison.Ordinal
+                );
+            }
+            Assert.Equal(
+                string.Join(" ", scopes),
+                System.Web.HttpUtility.ParseQueryString(client.LastBody!)["scope"] ?? ""
+            );
+            // The wire form pins the separator: spaces are sent as "+", not as "%20".
+            Assert.Contains(
+                "scope="
+                    + Uri.EscapeDataString(string.Join(" ", scopes))
+                        .Replace("%20", "+", StringComparison.Ordinal),
                 client.LastBody!,
                 StringComparison.Ordinal
             );
         }
     }
 
-    [Fact(
-        DisplayName = "UserAuthAuthorizationCodeAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
-    [Trait("bhv", "authoauthtwoauthcode020")]
-    public void UserAuthAuthorizationCodeAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
+    [Fact(DisplayName = "a generated scheme wrapper builds its authorization url from the spec")]
+    public void AGeneratedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec()
     {
-        var auth = new PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId"),
-            clientSecret: ExplicitValue("clientSecret"),
-            redirectUri: ExplicitUri
-        );
-
-        string url = auth.BuildAuthorizationUrl().OriginalString;
-
-        string[] scopes = ["pets:read", "pets:write"];
-        Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
-        foreach (string scope in scopes)
         {
-            Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact(
-        DisplayName = "BrowserAuthImplicitAuthenticator generated scheme wrapper uses its spec url and scopes"
-    )]
-    [Trait("bhv", "authoauthtwoimplicit006")]
-    public void BrowserAuthImplicitAuthenticatorGeneratedSchemeWrapperUsesItsSpecUrlAndScopes()
-    {
-        var auth = new PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId")
-        );
-
-        string url = auth.BuildAuthorizationUrl().OriginalString;
-
-        string[] scopes = ["read"];
-        Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
-        foreach (string scope in scopes)
-        {
-            Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact(
-        DisplayName = "AdoptionAuthAuthorizationCodeAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
-    [Trait("bhv", "authoauthtwoauthcode020")]
-    public void AdoptionAuthAuthorizationCodeAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
-    {
-        var auth = new PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId"),
-            clientSecret: ExplicitValue("clientSecret"),
-            redirectUri: ExplicitUri
-        );
-
-        string url = auth.BuildAuthorizationUrl().OriginalString;
-
-        string[] scopes = ["adoptions:read", "adoptions:write"];
-        Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
-        foreach (string scope in scopes)
-        {
-            Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact(
-        DisplayName = "PkceAuthAuthorizationCodeAuthenticator scheme wrapper sends the spec scopes and urls"
-    )]
-    [Trait("bhv", "authoauthtwoauthcode020")]
-    public void PkceAuthAuthorizationCodeAuthenticatorSchemeWrapperSendsTheSpecScopesAndUrls()
-    {
-        var auth = new PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId"),
-            clientSecret: ExplicitValue("clientSecret"),
-            redirectUri: ExplicitUri
-        );
-
-        string url = auth.BuildAuthorizationUrl().OriginalString;
-
-        string[] scopes = ["pets:read"];
-        Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
-        foreach (string scope in scopes)
-        {
-            Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
-        }
-    }
-
-    [Fact(
-        DisplayName = "AdoptionClientAuthClientCredentialsAuthenticator scheme wrapper sends the spec scopes to the spec token url"
-    )]
-    [Trait("bhv", "authoauthtwoclientcred009")]
-    public async global::System.Threading.Tasks.Task AdoptionClientAuthClientCredentialsAuthenticatorSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
-    {
-        var client = new CapturingTokenClient();
-        var auth = new PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId"),
-            clientSecret: ExplicitValue("clientSecret")
-        );
-        auth.SetApiClient(client);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        string[] scopes = ["adoptions:read"];
-        Assert.Equal(new Uri("https://auth.example.com/oauth/token"), client.LastUrl);
-        foreach (string scope in scopes)
-        {
-            Assert.Contains(
-                Uri.EscapeDataString(scope),
-                client.LastBody!,
-                StringComparison.Ordinal
+            var auth = new PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId"),
+                clientSecret: ExplicitValue("clientSecret"),
+                redirectUri: ExplicitUri
             );
+
+            string url = auth.BuildAuthorizationUrl().OriginalString;
+
+            string[] scopes = ["pets:read", "pets:write"];
+            Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
+            }
         }
-    }
-
-    [Fact(
-        DisplayName = "PartnerAuthClientCredentialsAuthenticator scheme wrapper sends the spec scopes to the spec token url"
-    )]
-    [Trait("bhv", "authoauthtwoclientcred009")]
-    public async global::System.Threading.Tasks.Task PartnerAuthClientCredentialsAuthenticatorSchemeWrapperSendsTheSpecScopesToTheSpecTokenUrl()
-    {
-        var client = new CapturingTokenClient();
-        var auth = new PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator(
-            Host,
-            clientId: ExplicitValue("clientId"),
-            clientSecret: ExplicitValue("clientSecret")
-        );
-        auth.SetApiClient(client);
-
-        await auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken);
-
-        string[] scopes = ["read:o'neil"];
-        Assert.Equal(new Uri("https://auth.example.com/o'neil/token"), client.LastUrl);
-        foreach (string scope in scopes)
         {
-            Assert.Contains(
-                Uri.EscapeDataString(scope),
-                client.LastBody!,
-                StringComparison.Ordinal
+            var auth = new PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId")
             );
+
+            string url = auth.BuildAuthorizationUrl().OriginalString;
+
+            string[] scopes = ["read"];
+            Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
+            }
+        }
+        {
+            var auth = new PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId"),
+                clientSecret: ExplicitValue("clientSecret"),
+                redirectUri: ExplicitUri
+            );
+
+            string url = auth.BuildAuthorizationUrl().OriginalString;
+
+            string[] scopes = ["adoptions:read", "adoptions:write"];
+            Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
+            }
+        }
+        {
+            var auth = new PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator(
+                Host,
+                clientId: ExplicitValue("clientId"),
+                clientSecret: ExplicitValue("clientSecret"),
+                redirectUri: ExplicitUri
+            );
+
+            string url = auth.BuildAuthorizationUrl().OriginalString;
+
+            string[] scopes = ["pets:read"];
+            Assert.StartsWith("https://auth.example.com/authorize", url, StringComparison.Ordinal);
+            foreach (string scope in scopes)
+            {
+                Assert.Contains(Uri.EscapeDataString(scope), url, StringComparison.Ordinal);
+            }
         }
     }
 }

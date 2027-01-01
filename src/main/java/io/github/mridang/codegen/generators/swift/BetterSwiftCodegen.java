@@ -703,27 +703,26 @@ public class BetterSwiftCodegen extends AbstractBetterCodegen {
     private final List<Map<String, Object>> perSchemeAuthEntries = new ArrayList<>();
 
     /**
-     * The behaviour token of the empty-variable failure test, one per scheme class: the catalogue
-     * ids authscheme003 to authscheme016. A scheme the table does not name keeps an unnumbered
-     * test name. Each scheme gets exactly one such test, so no two tests share a name.
+     * The case name of the empty-variable failure test, one per scheme class. A scheme the table
+     * does not name gets no such test. Each scheme gets at most one, so no two tests share a name.
      */
-    private static final java.util.Map<String, String> EMPTY_VARIABLE_BHV =
+    private static final java.util.Map<String, String> EMPTY_VARIABLE_CASE =
             java.util.Map.ofEntries(
-                    java.util.Map.entry("PetStoreBasicAuthenticator", "authscheme003"),
-                    java.util.Map.entry("AdminBasicAuthenticator", "authscheme004"),
-                    java.util.Map.entry("ApiKeyHeaderAuthenticator", "authscheme005"),
-                    java.util.Map.entry("ApiKeyQueryAuthenticator", "authscheme006"),
-                    java.util.Map.entry("SessionCookieAuthenticator", "authscheme007"),
-                    java.util.Map.entry("SsoAuthAuthenticator", "authscheme008"),
-                    java.util.Map.entry("PetStoreBearerAuthenticator", "authscheme010"),
-                    java.util.Map.entry("ServiceTokenAuthenticator", "authscheme011"),
-                    java.util.Map.entry("InternalApiKeyAuthenticator", "authscheme012"),
+                    java.util.Map.entry("PetStoreBasicAuthenticator", "petStoreBasic"),
+                    java.util.Map.entry("AdminBasicAuthenticator", "adminBasic"),
+                    java.util.Map.entry("ApiKeyHeaderAuthenticator", "apiKeyHeader"),
+                    java.util.Map.entry("ApiKeyQueryAuthenticator", "apiKeyQuery"),
+                    java.util.Map.entry("SessionCookieAuthenticator", "sessionCookie"),
+                    java.util.Map.entry("SsoAuthAuthenticator", "ssoAuth"),
+                    java.util.Map.entry("PetStoreBearerAuthenticator", "petStoreBearer"),
+                    java.util.Map.entry("ServiceTokenAuthenticator", "secondBearer"),
+                    java.util.Map.entry("InternalApiKeyAuthenticator", "internalApiKey"),
                     java.util.Map.entry(
-                            "MachineAuthClientCredentialsAuthenticator", "authscheme013"),
-                    java.util.Map.entry("LegacyAuthPasswordAuthenticator", "authscheme014"),
+                            "MachineAuthClientCredentialsAuthenticator", "clientCredentials"),
+                    java.util.Map.entry("LegacyAuthPasswordAuthenticator", "password"),
                     java.util.Map.entry(
-                            "UserAuthAuthorizationCodeAuthenticator", "authscheme015"),
-                    java.util.Map.entry("BrowserAuthImplicitAuthenticator", "authscheme016"));
+                            "UserAuthAuthorizationCodeAuthenticator", "authorizationCode"),
+                    java.util.Map.entry("BrowserAuthImplicitAuthenticator", "implicit"));
 
     @Override
     protected String renderSchemeAuthenticator(SchemeAuthSpec spec) {
@@ -750,19 +749,19 @@ public class BetterSwiftCodegen extends AbstractBetterCodegen {
         entry.put("className", className);
         entry.put("baseClass", spec.baseClass());
         entry.put("isBearerScheme", spec.kind() == SchemeKind.BEARER);
-        /* Only the first bearer-kind scheme carries the bearer catalogue id, so the id stays unique. */
+        /* Only the first bearer-kind scheme carries the bearer test name, so the name stays unique. */
         entry.put("isFirstBearerScheme", spec.kind() == SchemeKind.BEARER
                 && perSchemeAuthEntries.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("isBearerScheme"))));
         entry.put("isBasicScheme", spec.kind() == SchemeKind.BASIC);
         final boolean apiKey = spec.kind() == SchemeKind.API_KEY;
         entry.put("isApiKeyScheme", apiKey);
-        /* One catalogue id per behaviour: the id-carrying tests name only the first scheme of
-         * their kind, and the empty-variable failure carries the id of the scheme it is named for. */
-        /* D190: authscheme700 reads the metadata URL of the first scheme that declares one. */
+        /* One test name per behaviour: the behaviour-specific tests name only the first scheme of
+         * their kind, and the empty-variable failure carries the case of the scheme it is named for. */
+        /* D190: the metadata URL test reads the metadata URL of the first scheme that declares one. */
         entry.put("metadataUrlTest", Boolean.TRUE.equals(ctx.get("hasOAuth2MetadataUrl"))
                 && perSchemeAuthEntries.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("metadataUrlTest"))));
         entry.put("oauth2MetadataUrl", ctx.get("oauth2MetadataUrl"));
-        /* authscheme701 revokes through the first scheme that declares a revocation URL. */
+        /* The revocation test revokes through the first scheme that declares a revocation URL. */
         entry.put("revocationUrlTests", OptionalBlock.of(perSchemeAuthEntries.stream()
                 .noneMatch(e -> OptionalBlock.isSet(e.get("revocationUrlTests")))
                 ? ctx.get("revocationUrlLiteral") : null));
@@ -770,10 +769,10 @@ public class BetterSwiftCodegen extends AbstractBetterCodegen {
                 .noneMatch(e -> Boolean.TRUE.equals(e.get("isApiKeyScheme"))));
         entry.put("isFirstBearerScheme", spec.kind() == SchemeKind.BEARER
                 && perSchemeAuthEntries.stream().noneMatch(e -> Boolean.TRUE.equals(e.get("isBearerScheme"))));
-        entry.put("emptyVariableBhv", EMPTY_VARIABLE_BHV.getOrDefault(className, ""));
-        /* A scheme without its own empty-variable id (the device flow) gets no such test: a
-         * test without a catalogue id fails the parity check. */
-        entry.put("hasEmptyVariableBhv", EMPTY_VARIABLE_BHV.containsKey(className));
+        entry.put("emptyVariableName", emptyVariableTestName(EMPTY_VARIABLE_CASE.getOrDefault(className, "")));
+        /* A scheme without its own empty-variable case (the device flow) gets no such test: a
+         * test without a case name fails the parity check. */
+        entry.put("hasEmptyVariableBhv", EMPTY_VARIABLE_CASE.containsKey(className));
         entry.put("envVars", ctx.get("envVars"));
         perSchemeAuthEntries.add(entry);
         additionalProperties.put("perSchemeAuthEntries", perSchemeAuthEntries);

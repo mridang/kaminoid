@@ -799,6 +799,9 @@ Fails when a dependency has a known vulnerability (`pip-audit --skip-editable`, 
 - Name: `petstore-client`
 - Version: `2.4.1`
 - License: Apache-2.0
+- Homepage: https://example.com/support
+- Documentation: https://docs.example.com/petstore
+- Issue tracker: https://git.example.com/acme/petstore-client/issues
 
 ## Platform notes
 
@@ -823,8 +826,7 @@ Fails when a dependency has a known vulnerability (`pip-audit --skip-editable`, 
 | `string`, `format: uuid`           | `uuid.UUID`                       |
 | `string`, `format: byte/binary`    | `bytes`                           |
 
-`Strict*` types reject lax coercion (`"1"` → `1`, `1.0` → `1`, etc.),
-matching the strict-type-coercion contract of the other SDKs.
+`Strict*` types reject lax coercion (`"1"` → `1`, `1.0` → `1`, etc.).
 `AwareDatetime` rejects naive datetimes — RFC 3339 mandates a timezone
 offset.
 

@@ -59,7 +59,7 @@ final class KotlinApiViews {
         final Map<String, Object> out = new LinkedHashMap<>();
         final boolean selects = call.callSelectsContentType();
         out.put("metadataName", metadataName(Objects.toString(op.operationId, "")));
-        out.put("metadataDocLines", metadataDocLines(view.get("metadataDocLines")));
+        out.put("metadataDocLines", metadataDocLines(op, view.get("metadataDocLines")));
         out.put("selects", OptionalBlock.when(selects));
         out.put("selectsDocs", OptionalBlock.of(selects
                 ? "@param requestContentType one of the declared request content-types; when null the first declared"
@@ -141,8 +141,11 @@ final class KotlinApiViews {
         return SNAKE_BOUNDARY.matcher(operationId).replaceAll("_").toUpperCase(Locale.ROOT) + "_METADATA";
     }
 
-    /** The metadata block of the documentation as a KDoc list, with the blank line that opens it. */
-    private List<String> metadataDocLines(@Nullable Object lines) {
+    /**
+     * The metadata block of the documentation as a KDoc list, with the blank line that opens it. The HTTP method and
+     * path of the operation follow in a paragraph of their own.
+     */
+    private List<String> metadataDocLines(CodegenOperation op, @Nullable Object lines) {
         final List<String> out = new ArrayList<>();
         for (final Object item : list(lines)) {
             if (out.isEmpty()) {
@@ -150,6 +153,8 @@ final class KotlinApiViews {
             }
             out.add("* - " + line.apply(Objects.toString(item)));
         }
+        out.add("*");
+        out.add("* " + line.apply(op.httpMethod + " " + op.path));
         return out;
     }
 

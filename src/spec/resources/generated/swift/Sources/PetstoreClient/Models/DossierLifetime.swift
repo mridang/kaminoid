@@ -90,3 +90,5 @@ public struct DossierLifetime: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.channels), forKey: .channels)
   }
 }
+
+extension DossierLifetime: JSONObjectModel {}

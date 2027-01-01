@@ -376,9 +376,6 @@ public class BetterDartCodegen extends AbstractBetterCodegen implements BarrelFi
                             "dev_dependencies.mustache",
                             ".openapi-generator",
                             "DEV-DEPENDENCIES");
-            // Declares every behaviour id the tests carry as a tag, so the runner does not
-            // warn about undeclared tags.
-            filePlan.add("dart_test.mustache", "", "dart_test.yaml");
             filePlan.add(
                             "test/default_api_client_unit_test.mustache",
                             "test",
@@ -860,10 +857,10 @@ public class BetterDartCodegen extends AbstractBetterCodegen implements BarrelFi
         additionalProperties.put("deviceSchemes", deviceSchemes);
     }
 
-    /** The first per-scheme device authorization authenticator, for authoauthtwodevice706 (D191). */
+    /** The first per-scheme device authorization authenticator (D191). */
     private final List<Map<String, Object>> deviceSchemes = new ArrayList<>();
 
-    /** The first per-scheme authenticator that declares an oauth2MetadataUrl, for authscheme700. */
+    /** The first per-scheme authenticator that declares an oauth2MetadataUrl (D190). */
     private final List<Map<String, Object>> metadataUrlSchemes = new ArrayList<>();
 
     /**
@@ -956,54 +953,44 @@ public class BetterDartCodegen extends AbstractBetterCodegen implements BarrelFi
     }
 
     /**
-     * The catalogue case an OAuth or OpenID Connect scheme carries (authscheme 008, 013 to 016):
-     * the test name, the variable that is set to an empty value, and the map literal that sets
+     * The case an OAuth or OpenID Connect scheme carries (SSO, client credentials,
+     * password, authorization code or implicit): the test name, the variable that is set to an empty value, and the map literal that sets
      * the other variables. A scheme of another kind carries none.
      *
-     * @return the three entries to merge into the scheme, or {@code null} when it has no case
+     * @return the entries to merge into the scheme, or {@code null} when it has no case
      */
     @Nullable
     static Map<String, Object> authSchemeTest(
             final String className, final List<Map<String, Object>> fields) {
         final String baseClass = String.valueOf(fields.getFirst().get("baseClass"));
-        final String id;
+        final String caseName;
         final String emptyField;
-        final String description;
         switch (baseClass) {
             case "OpenIdConnectAuthenticator" -> {
-                id = "008";
+                caseName = "ssoAuth";
                 emptyField = "clientId";
-                description = "the " + className
-                        + " treats an empty environment variable as unset and names it";
             }
             case "OAuth2ClientCredentialsAuthenticator" -> {
-                id = "013";
+                caseName = "clientCredentials";
                 emptyField = "clientSecret";
-                description = "an empty environment variable for the client credentials scheme"
-                        + " credential is treated as unset and fails naming the variable";
             }
             case "OAuth2PasswordAuthenticator" -> {
-                id = "014";
+                caseName = "password";
                 emptyField = "username";
-                description = "an empty environment variable for the password scheme credential"
-                        + " is treated as unset and fails naming the variable";
             }
             case "OAuth2AuthorizationCodeAuthenticator" -> {
-                id = "015";
+                caseName = "authorizationCode";
                 emptyField = "clientId";
-                description = "an empty environment variable for the authorization code scheme"
-                        + " credential is treated as unset and fails naming the variable";
             }
             case "OAuth2ImplicitAuthenticator" -> {
-                id = "016";
+                caseName = "implicit";
                 emptyField = "clientId";
-                description = "an empty environment variable for the implicit scheme credential"
-                        + " is treated as unset and fails naming the variable";
             }
             default -> {
                 return null;
             }
         }
+        final String description = AbstractBetterCodegen.emptyVariableTestName(caseName);
         String emptyName = null;
         for (final Map<String, Object> field : fields) {
             if (emptyField.equals(field.get("field"))) {
@@ -1015,7 +1002,6 @@ public class BetterDartCodegen extends AbstractBetterCodegen implements BarrelFi
         }
         final Map<String, Object> out = new HashMap<>();
         out.put("authSchemeTestName", description);
-        out.put("authSchemeTestId", "authscheme" + id);
         out.put("emptyVariable", emptyName);
         out.put("emptyEnvironment", environmentLiteral(fields, emptyName));
         return out;
@@ -1512,7 +1498,7 @@ public class BetterDartCodegen extends AbstractBetterCodegen implements BarrelFi
     protected String renderSchemeAuthenticator(SchemeAuthSpec spec) {
         final List<String> imports = DartSchemeArguments.IMPORTS.of(spec);
         final String constructorSig = DartSchemeArguments.SIGNATURE.joined(spec);
-        /* D191: authoauthtwodevice706 builds the first device authorization wrapper. */
+        /* D191: the first device authorization wrapper is built here. */
         if (spec.kind() == SchemeKind.DEVICE_AUTHORIZATION && claimFirstScheme("device", spec)) {
             final Map<String, Object> entry = new HashMap<>();
             entry.put("className", baseSchemeContext(spec).get("className"));
@@ -1527,7 +1513,7 @@ public class BetterDartCodegen extends AbstractBetterCodegen implements BarrelFi
         if (metadataUrl != null) {
             final String literal = "'" + DartModelDescriptor.DESCRIPTOR.stringBody(String.valueOf(metadataUrl)) + "'";
             ctx.put("metadataUrlLiteral", literal);
-            /* D190: authscheme700 reads the metadata URL of the first scheme that declares one. */
+            /* D190: the metadata URL test reads the metadata URL of the first scheme that declares one. */
             if (claimFirstScheme("metadata_url", spec)) {
                 final Map<String, Object> entry = new HashMap<>();
                 entry.put("className", ctx.get("className"));

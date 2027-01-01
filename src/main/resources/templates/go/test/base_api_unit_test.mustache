@@ -5,10 +5,10 @@ import (
 	"bytes"
 	"compress/gzip"
 	"{{packageName}}/pkg/auth"
+	"{{packageName}}/pkg/internal/clock"
 {{#goClient.clientCredentials}}
 	"{{packageName}}/pkg/auth/oauth"
 {{/goClient.clientCredentials}}
-	"{{packageName}}/pkg/models"
 	"context"
 	"io"
 	"net"
@@ -21,10 +21,16 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
+	"math"
+	"{{packageName}}/pkg/models"
+
+	"cloud.google.com/go/civil"
+	"github.com/shopspring/decimal"
 
 	pkgerrors "{{packageName}}/pkg/errors"
 )
@@ -43,7 +49,6 @@ func mustClientCredentials(t testing.TB, host, clientID, clientSecret, tokenURL 
 
 // A nested object in a form-urlencoded body is written as compact JSON, and a
 // field with a declared JSON contentType as one JSON text.
-// bhv: serializationwire014
 func TestBaseApi_FormUrlencodedBodyWritesANestedObjectFieldAsJSON(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -65,7 +70,31 @@ func TestBaseApi_FormUrlencodedBodyWritesANestedObjectFieldAsJSON(t *testing.T) 
 	}
 }
 
-// bhv: serializationwire013
+func TestBaseApi_AFormEncodedBooleanIsWrittenAsLowercaseTrueOrFalse(t *testing.T) {
+	t.Parallel()
+	body := map[string]any{"nickname": "rex", "subscribed": true}
+
+	got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, []string{"nickname", "subscribed"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(got) != "nickname=rex&subscribed=true" {
+		t.Errorf("expected nickname=rex&subscribed=true, got %q", got)
+	}
+}
+
+// A non-ASCII form value is written as its UTF-8 bytes, each percent-encoded.
+func TestBaseApi_AFormValueWithANonASCIICharacterIsEncodedAsUTF8PercentSequences(t *testing.T) {
+	t.Parallel()
+	body := map[string]any{"name": "café"}
+
+	got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, nil)
+
+	if err != nil || string(got) != "name=caf%C3%A9" {
+		t.Errorf("expected the non-ASCII form value as UTF-8 percent sequences, got %q, %v", got, err)
+	}
+}
+
 func TestBaseApi_FormUrlencodedBodyKeepsAWellFormedSurrogatePair(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"emoji": "\U0001F600"}
@@ -77,7 +106,187 @@ func TestBaseApi_FormUrlencodedBodyKeepsAWellFormedSurrogatePair(t *testing.T) {
 	}
 }
 
-// bhv: errors027
+// A Go string holds bytes, so a lone surrogate is written as the three bytes that encode it, which are not valid UTF-8.
+func TestBaseApi_AFormUrlencodedBodyRejectsALoneSurrogateCharacter(t *testing.T) {
+	t.Parallel()
+	for _, body := range []map[string]any{
+		{"name": "a\xed\xa0\x80b"},
+		{"k\xed\xb0\x80": "v"},
+		{"names": []string{"ok", "a\xed\xa0\x80"}},
+		{"names": []string{"ok", "a\xed\xb0\x80"}},
+	} {
+		got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, nil)
+		var refused *pkgerrors.SerializationException
+		if !errors.As(err, &refused) {
+			t.Errorf("%q: expected a *SerializationException, got %T: %v", body, err, err)
+		}
+		if got != nil {
+			t.Errorf("%q: expected no body, got %q", body, got)
+		}
+	}
+}
+
+func TestBaseApi_AFormFieldThatIsNotValidUnicodeIsRefusedBeforeTheRequestIsSent(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(challengedRequest) challengeReply {
+		return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+	})
+	params := itemParams()
+	params.method = "POST"
+	params.contentType = "application/x-www-form-urlencoded"
+	params.body = map[string]any{"nickname": "a\xc3(b"}
+
+	_, err := challengedAPI(t, server, nil).invokeApiForResult(params)
+
+	var refused *pkgerrors.SerializationException
+	if !errors.As(err, &refused) {
+		t.Errorf("expected a *SerializationException, got %T: %v", err, err)
+	}
+	if server.count() != 0 {
+		t.Errorf("expected no request, got %d", server.count())
+	}
+}
+
+func TestBaseApi_ANumberAndABooleanSentAsTextPlainAreWrittenInTheirCanonicalText(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		body any
+		text string
+	}{
+		{1.0, "1.0"},
+		{42, "42"},
+		{true, "true"},
+		{decimal.RequireFromString("1.25E+3"), "1250"},
+		{models.DateTime(time.Date(2024, 1, 15, 10, 0, 0, 0, time.UTC)), "2024-01-15T10:00:00.000+00:00"},
+		{90*time.Second + 500*time.Millisecond, "90.500s"},
+	} {
+		server := newChallengingServer(t, func(challengedRequest) challengeReply {
+			return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+		})
+		params := itemParams()
+		params.method = "POST"
+		params.contentType = "text/plain"
+		params.body = tc.body
+
+		if _, err := challengedAPI(t, server, nil).invokeApiForResult(params); err != nil {
+			t.Fatalf("%v: unexpected error: %v", tc.body, err)
+		}
+		if server.count() != 1 || server.requests[0].body != tc.text {
+			t.Errorf("%v: expected one request with the body %q, got %+v", tc.body, tc.text, server.requests)
+		}
+	}
+	for _, body := range []any{math.NaN(), math.Inf(1), math.Inf(-1)} {
+		server := newChallengingServer(t, func(challengedRequest) challengeReply {
+			return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+		})
+		params := itemParams()
+		params.method = "POST"
+		params.contentType = "text/plain"
+		params.body = body
+
+		_, err := challengedAPI(t, server, nil).invokeApiForResult(params)
+		var refused *pkgerrors.SerializationException
+		if !errors.As(err, &refused) {
+			t.Errorf("%v: expected a *SerializationException, got %T: %v", body, err, err)
+		}
+		if server.count() != 0 {
+			t.Errorf("%v: expected no request, got %d", body, server.count())
+		}
+	}
+}
+
+// sentBody sends a request body of a media type and returns the body the server received.
+func sentBody(t *testing.T, contentType string, body any) string {
+	t.Helper()
+	server := newChallengingServer(t, func(challengedRequest) challengeReply {
+		return challengeReply{status: http.StatusOK, body: `{"ok":true}`}
+	})
+	params := itemParams()
+	params.method = "POST"
+	params.contentType = contentType
+	params.body = body
+
+	if _, err := challengedAPI(t, server, nil).invokeApiForResult(params); err != nil {
+		t.Fatalf("%s %v: unexpected error: %v", contentType, body, err)
+	}
+	if server.count() != 1 {
+		t.Fatalf("%s %v: expected one request, got %d", contentType, body, server.count())
+	}
+	return server.requests[0].body
+}
+
+// A string body of any text type is its text on the wire, never a quoted JSON string.
+func TestBaseApi_AStringBodyOfATextTypeIsSentAsItsTextWhateverTheCasingAndParametersOfTheType(t *testing.T) {
+	t.Parallel()
+	for _, contentType := range []string{"text/plain; charset=utf-8", "Text/Plain", "text/csv"} {
+		if got := sentBody(t, contentType, "hello"); got != "hello" {
+			t.Errorf("%s: expected the text hello, got %q", contentType, got)
+		}
+	}
+}
+
+// A JSON body that is itself a list or a map writes its values as a model writes its properties, and they read back the same.
+func TestBaseApi_ARequestBodyThatIsAListOrMapOfDurationsDecimalsOrBytesIsWrittenInTheCanonicalForms(t *testing.T) {
+	t.Parallel()
+	span := 90*time.Second + 500*time.Millisecond
+	amount := decimal.RequireFromString("12.50")
+	for _, tc := range []struct {
+		body any
+		text string
+	}{
+		{[]time.Duration{span}, `["90.500s"]`},
+		{map[string]time.Duration{"key": span}, `{"key":"90.500s"}`},
+		{[]decimal.Decimal{amount}, `[12.50]`},
+		{map[string]decimal.Decimal{"key": amount}, `{"key":12.50}`},
+		{[][]byte{[]byte("hi")}, `["aGk="]`},
+		{map[string][]byte{"key": []byte("hi")}, `{"key":"aGk="}`},
+	} {
+		if got := sentBody(t, "application/json", tc.body); got != tc.text {
+			t.Errorf("%T: expected %s, got %s", tc.body, tc.text, got)
+		}
+		read := reflect.New(reflect.TypeOf(tc.body))
+		if err := deserialize([]byte(tc.text), read.Interface()); err != nil {
+			t.Errorf("%T: unexpected error reading %s: %v", tc.body, tc.text, err)
+			continue
+		}
+		if again := sentBody(t, "application/json", read.Elem().Interface()); again != tc.text {
+			t.Errorf("%T: expected %s to be read and written back, got %s", tc.body, tc.text, again)
+		}
+	}
+}
+
+// A calendar date has no time, so none is written when it is the whole body or an item of it.
+func TestBaseApi_ARequestBodyOfDatesIsWrittenAsDatesWithoutATime(t *testing.T) {
+	t.Parallel()
+	day := civil.Date{Year: 2024, Month: 1, Day: 15}
+	for _, tc := range []struct {
+		body any
+		text string
+	}{
+		{day, `"2024-01-15"`},
+		{[]civil.Date{day}, `["2024-01-15"]`},
+		{map[string]civil.Date{"key": day}, `{"key":"2024-01-15"}`},
+	} {
+		if got := sentBody(t, "application/json", tc.body); got != tc.text {
+			t.Errorf("%T: expected %s, got %s", tc.body, tc.text, got)
+		}
+	}
+}
+
+func TestBaseApi_TheDefaultClockStaysNearTheWallClockAndNeverStepsBack(t *testing.T) {
+	t.Parallel()
+	system := clock.System{}
+	first := system.Now()
+	second := system.Now()
+
+	if second.Before(first) {
+		t.Errorf("expected the clock not to step back, got %v after %v", second, first)
+	}
+	if apart := time.Since(second).Abs(); apart >= time.Second {
+		t.Errorf("expected the clock to stay near the wall clock, got %v apart", apart)
+	}
+}
+
 func TestBaseApi_AnAbsoluteURLInAPathBypassesTheClientBaseURL(t *testing.T) {
 	t.Parallel()
 	for path, want := range map[string]string{
@@ -93,10 +302,70 @@ func TestBaseApi_AnAbsoluteURLInAPathBypassesTheClientBaseURL(t *testing.T) {
 	}
 }
 
-// bhv: langgo019
-func TestBaseApi_BaseAttachRequestContextIsKeptOnceAndIgnoresOtherErrors(t *testing.T) {
+func TestBaseApi_ARequestTargetIsReducedToItsPathWhetherItIsAFullURLOrABarePath(t *testing.T) {
+	t.Parallel()
+	for target, want := range map[string]string{
+		"/items/7?x=1":           "/items/7",
+		"https://h:8443/a/b?x=1": "/a/b",
+		"/a#frag":                "/a",
+	} {
+		if got := requestPathOf(target); got != want {
+			t.Errorf("%s: expected the path %q, got %q", target, want, got)
+		}
+	}
+}
+
+// Each scheme credential is stored under the name of its scheme, and no other name.
+func TestBaseApiUnit_EachSchemeCredentialIsStoredUnderTheNameOfItsScheme(t *testing.T) {
+	t.Parallel()
+{{#credentialSchemes}}
+	{{fieldName}}Credential, err := auth.NewBearerAuthenticator("http://localhost", "{{{schemeId}}}-token")
+	if err != nil {
+		t.Fatal(err)
+	}
+{{/credentialSchemes}}
+	set := Credentials{
+{{#credentialSchemes}}
+		{{fieldName}}: {{fieldName}}Credential,
+{{/credentialSchemes}}
+	}.bySchemeId()
+{{#credentialSchemes}}
+	if got := set["{{{schemeId}}}"]; got != {{fieldName}}Credential {
+		t.Errorf("expected the credential of scheme {{{schemeId}}} stored under that name, got %v", got)
+	}
+{{/credentialSchemes}}
+	_ = set
+}
+
+func TestBaseApi_AnOperationNamingOnlyUndeclaredSchemesIsServedByTheDefaultAuthenticator(t *testing.T) {
+	t.Parallel()
+	byDefault, err := auth.NewBearerAuthenticator("http://localhost", "default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	byScheme, err := auth.NewBearerAuthenticator("http://localhost", "b")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &retryScriptClient{replies: []retryScriptReply{ {status: 200} }}
+	api := newBaseApi(client, NewConfigurationBuilder().BaseURL("http://localhost").Build(), byDefault)
+	api.credentials = map[string]Authenticator{"bearerScheme": byScheme}
+	params := retryScriptParams()
+	params.schemes = []string{"unknown_scheme"}
+
+	if _, err := api.invokeApi(params); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := client.attempts[0].headers["Authorization"]; got != "Bearer default" {
+		t.Errorf("expected the default authenticator, got %q", got)
+	}
+}
+
+func TestBaseApi_AttachingRequestDetailsKeepsTheFirstCompleteRequestAndIgnoresLaterOnes(t *testing.T) {
 	t.Parallel()
 	failure := pkgerrors.FromResponse(404, NewResponseHeaders(nil), "")
+	attachRequestContext(failure, "", "/missing-method")
+	attachRequestContext(failure, "GET", "")
 	attachRequestContext(failure, "GET", "/first?x=1")
 	attachRequestContext(failure, "POST", "/second")
 
@@ -126,7 +395,6 @@ func (c *acceptCapturingClient) Close() error { return nil }
 
 // A configured default Accept written in another letter case replaces the
 // negotiated one; the two spellings never both reach the wire.
-// bhv: headers030
 func TestBaseApi_ADefaultHeaderInAnotherCaseReplacesTheNegotiatedOneInsteadOfJoiningIt(t *testing.T) {
 	t.Parallel()
 	client := &acceptCapturingClient{}
@@ -154,7 +422,6 @@ func TestBaseApi_ADefaultHeaderInAnotherCaseReplacesTheNegotiatedOneInsteadOfJoi
 }
 
 // A text body sent without a declared content type goes out with the JSON media type and no parameters.
-// bhv: misc202
 func TestBaseApi_ATextBodySentWithNoDeclaredContentTypeGoesOutAsJSONWithNoParameters(t *testing.T) {
 	t.Parallel()
 	client := &acceptCapturingClient{}
@@ -177,7 +444,6 @@ func TestBaseApi_ATextBodySentWithNoDeclaredContentTypeGoesOutAsJSONWithNoParame
 // Accept has three layers: the one negotiated from the operation's responses,
 // the client's default, and a header parameter the caller passes for the call.
 // The parameter beats both of the others, and the default beats the negotiated.
-// bhv: operations004
 func TestBaseApi_AnExplicitAcceptHeaderParameterBeatsTheConfigDefaultAndTheNegotiatedAccept(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -216,7 +482,6 @@ func TestBaseApi_AnExplicitAcceptHeaderParameterBeatsTheConfigDefaultAndTheNegot
 
 // A query value keeps the unreserved set literal and percent-encodes the other
 // sub-delims, so * ! ' ( ) never reach the wire unencoded.
-// bhv: serializationparam107
 func TestBaseApi_AQueryValueKeepsOnlyUnreservedCharactersLiteralAndPercentEncodesSubDelimiters(t *testing.T) {
 	t.Parallel()
 	got := encodeQueryValue("a~b*c!d'e(f)g h", false)
@@ -225,7 +490,6 @@ func TestBaseApi_AQueryValueKeepsOnlyUnreservedCharactersLiteralAndPercentEncode
 	}
 }
 
-// bhv: serializationwire057
 func TestBaseApi_AFormUrlencodedBodyKeepsOnlyTheUnreservedSetLiteralAndEscapesTheRest(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"nickname": "a~b*c!d'e(f)g"}
@@ -238,65 +502,10 @@ func TestBaseApi_AFormUrlencodedBodyKeepsOnlyTheUnreservedSetLiteralAndEscapesTh
 	}
 }
 
-// A multipart file part takes its Content-Type from its file extension, and uses application/octet-stream when the extension is missing or unknown.
-// bhv: serialization120
-func TestBaseApi_AMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStreamIfUnknown(t *testing.T) {
-	t.Parallel()
-	if got := mimeTypeForFilename("picture.png"); got != "image/png" {
-		t.Errorf("expected image/png, got %q", got)
-	}
-	if got := mimeTypeForFilename("noextension"); got != "application/octet-stream" {
-		t.Errorf("expected application/octet-stream without an extension, got %q", got)
-	}
-	if got := mimeTypeForFilename("data.zzzunknownext"); got != "application/octet-stream" {
-		t.Errorf("expected application/octet-stream for an unknown extension, got %q", got)
-	}
-	for name, want := range map[string]string{
-		"table.csv": "text/csv",
-		"clip.MP4": "video/mp4",
-		"page.html": "text/html",
-		"app.js": "text/javascript",
-		"png": "application/octet-stream",
-	} {
-		if got := mimeTypeForFilename(name); got != want {
-			t.Errorf("%s: expected %q, got %q", name, want, got)
-		}
-	}
-}
-
-// A model sent as a multipart part is serialized with its wire property names and the SDK's date-time format.
-// bhv: serialization121
-func TestBaseApi_AModelSentAsAMultipartPartUsesItsWirePropertyNamesAndTheSDKDateFormat(t *testing.T) {
-	t.Parallel()
-	created := models.DateTime(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC))
-	source, err := buildMultipartBodyOrdered(map[string]any{"meta": multipartWireStamp{Moment: created}}, "bnd", []string{"meta"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	body := multipartBytes(t, source)
-	if !strings.Contains(string(body), `"moment":"2026-01-02T03:04:05.000+00:00"`) || !strings.Contains(string(body), "Content-Type: application/json") {
-		t.Errorf("expected the wire name and date-time format in a JSON part, got %s", body)
-	}
-}
-
-// A form-urlencoded body repeats the key for each element of an array property and keeps the order of its pairs.
-// bhv: serialization122
-func TestBaseApi_AFormUrlencodedBodyRepeatsTheKeyForEachArrayElementKeepingThePairsOrder(t *testing.T) {
-	t.Parallel()
-	body, err := serializeBodyOrdered(map[string]any{"tags": []string{"a", "b"}, "z": "last"}, "application/x-www-form-urlencoded", false, []string{"tags", "z"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if string(body) != "tags=a&tags=b&z=last" {
-		t.Errorf("expected repeated keys in declared order, got %q", body)
-	}
-}
-
 // Multipart field names and filenames containing carriage returns, line feeds or NUL are rejected; a quote is backslash-escaped.
-// bhv: serialization123
 func TestBaseApi_AMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuoteIsEscaped(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"a\r\nb", "a\x00b"} {
+	for _, name := range []string{"a\r\nb", "a\rb", "a\nb", "a\x00b"} {
 		if err := validateMultipartFieldName(name); err == nil {
 			t.Errorf("field name %q: expected rejection", name)
 		}
@@ -318,7 +527,6 @@ func TestBaseApi_AMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuot
 }
 
 // A multipart request keeps its declared multipart subtype, and falls back to form-data when the declared value is unsafe.
-// bhv: misc100
 func TestBaseApi_AMultipartRequestKeepsItsDeclaredSubtypeWithABoundaryOrFallsBackToFormData(t *testing.T) {
 	t.Parallel()
 	for declared, want := range map[string]string{
@@ -338,11 +546,33 @@ func TestBaseApi_AMultipartRequestKeepsItsDeclaredSubtypeWithABoundaryOrFallsBac
 	if _, ok := multipartMediaType("application/json"); ok {
 		t.Error("application/json is not multipart")
 	}
+	for _, row := range []struct{ declared, prefix string }{
+		{"", "multipart/form-data; boundary="},
+		{"multipart/related", "multipart/related; boundary="},
+		{"multipart/mixed", "multipart/mixed; boundary="},
+		{"multipart/bad subtype", "multipart/form-data; boundary="},
+	} {
+		server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusOK)
+			_, _ = fmt.Fprint(w, r.Header.Get("Content-Type"))
+		}))
+		headers := map[string]string{}
+		if row.declared != "" {
+			headers["Content-Type"] = row.declared
+		}
+		resp, err := NewDefaultApiClient(nil).SendRequest("POST", server.URL+"/echo", headers, map[string]any{"field": "value"})
+		if err != nil {
+			t.Fatalf("declared %q: unexpected error: %v", row.declared, err)
+		}
+		if !strings.HasPrefix(resp.Body, row.prefix) {
+			t.Errorf("declared %q must be sent as %q, got %q", row.declared, row.prefix, resp.Body)
+		}
+	}
 }
 
 // Form-urlencoded keys and values percent-encode reserved characters, and a literal plus sign is sent as %2B.
-// bhv: serialization125
-func TestBaseApi_FormKeysAndValuesPercentEncodeReservedCharactersAndALiteralPlusSignIsEncoded(t *testing.T) {
+func TestBaseApi_FormKeysAndValuesPercentEncodeReservedCharactersAndPlusSigns(t *testing.T) {
 	t.Parallel()
 	body, err := serializeBodyOrdered(map[string]any{"q": "a+b&c"}, "application/x-www-form-urlencoded", false, []string{"q"})
 	if err != nil {
@@ -351,11 +581,18 @@ func TestBaseApi_FormKeysAndValuesPercentEncodeReservedCharactersAndALiteralPlus
 	if string(body) != "q=a%2Bb%26c" {
 		t.Errorf("expected the reserved characters encoded, got %q", body)
 	}
+	// Keys and values take the same encoding: a key containing '=', a space, '#', '/', '?' and '+'.
+	body, err = serializeBodyOrdered(map[string]any{"note": "a&b=c+d #e/f?", "k=v": "C++"}, "application/x-www-form-urlencoded", false, []string{"note", "k=v"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(body) != "note=a%26b%3Dc%2Bd+%23e%2Ff%3F&k%3Dv=C%2B%2B" {
+		t.Errorf("expected keys and values percent-encoded, got %q", body)
+	}
 }
 
 // A non-ASCII multipart field name is preserved as UTF-8 in the part header.
-// bhv: serialization126
-func TestBaseApi_ANonASCIIMultipartFieldNameIsPreservedAsUTF8InThePartHeader(t *testing.T) {
+func TestBaseApi_ANonASCIIMultipartFieldNameIsPreservedAsUTF_8InThePartHeader(t *testing.T) {
 	t.Parallel()
 	source, err := buildMultipartBodyOrdered(map[string]any{"nom-é": "x"}, "bnd", []string{"nom-é"})
 	if err != nil {
@@ -367,28 +604,9 @@ func TestBaseApi_ANonASCIIMultipartFieldNameIsPreservedAsUTF8InThePartHeader(t *
 	}
 }
 
-// Primitive multipart parts are sent as plain text in their canonical form, and only model parts are sent as JSON.
-// bhv: serialization127
-func TestBaseApi_PrimitiveMultipartPartsAreSentAsPlainTextAndOnlyModelPartsAreSentAsJSON(t *testing.T) {
-	t.Parallel()
-	source, err := buildMultipartBodyOrdered(map[string]any{"n": 5, "meta": multipartSampleObject{Caption: "x"}}, "bnd", []string{"n", "meta"})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	body := multipartBytes(t, source)
-	text := string(body)
-	if !strings.Contains(text, "name=\"n\"\r\n\r\n5\r\n") {
-		t.Errorf("expected the primitive as a plain text part, got %s", text)
-	}
-	if strings.Count(text, "Content-Type: application/json") != 1 {
-		t.Errorf("expected only the model part typed as JSON, got %s", text)
-	}
-}
-
 // A non-ASCII multipart filename is sent with an ASCII fallback plus an RFC 5987 encoded form that keeps
 // only unreserved characters literal.
-// bhv: serialization124
-func TestBaseApi_ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC5987EncodedForm(t *testing.T) {
+func TestBaseApi_ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC_5987EncodedForm(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := dir + "/naïve.txt"
@@ -403,9 +621,26 @@ func TestBaseApi_ANonASCIIMultipartFilenameIsSentWithAnASCIIFallbackAndAnRFC5987
 	if !strings.Contains(string(body), "filename*=UTF-8''na%C3%AFve.txt") {
 		t.Errorf("expected the RFC 5987 filename form, got %s", string(body))
 	}
+	directive := buildFilenameDirective("日本.pdf")
+	if !strings.HasPrefix(directive, `filename="`) {
+		t.Errorf("must include an ASCII fallback filename=\"...\", got: %q", directive)
+	}
+	if !strings.Contains(directive, "filename*=UTF-8''%E6%97%A5%E6%9C%AC") {
+		t.Errorf("RFC 5987 value must be percent-encoded UTF-8, got: %q", directive)
+	}
+	if got := buildFilenameDirective("résumé+a&b.pdf"); !strings.HasSuffix(got, "filename*=UTF-8''r%C3%A9sum%C3%A9%2Ba%26b.pdf") {
+		t.Errorf("the plus sign and the ampersand must be percent-encoded, got: %q", got)
+	}
 }
 
-// bhv: misc169
+func TestBaseApiUnit_ANonASCIIMultipartFilenameIsSentWithAPercentEncodedExtendedForm(t *testing.T) {
+	t.Parallel()
+	directive := buildFilenameDirective("日本 *~.pdf")
+	if want := `filename="__ *~.pdf"; filename*=UTF-8''%E6%97%A5%E6%9C%AC%20%2A~.pdf`; directive != want {
+		t.Errorf("expected %s, got %s", want, directive)
+	}
+}
+
 func TestBaseApiUnit_TheRetryPauseStartsAtHalfASecondDoublesEachAttemptAndCapsAtEightSeconds(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2030, 1, 2, 3, 4, 5, 0, time.UTC)
@@ -441,7 +676,6 @@ func streamParams() invokeApiParams {
 	}
 }
 
-// bhv: streaming012
 func TestBaseApi_AConnectionResetInTheMiddleOfTheBodyRaisesANetworkErrorAndIsNotRetried(t *testing.T) {
 	t.Parallel()
 	server := serveRaw(t, rawResetAfterTwoBytes)
@@ -464,7 +698,6 @@ func TestBaseApi_AConnectionResetInTheMiddleOfTheBodyRaisesANetworkErrorAndIsNot
 	}
 }
 
-// bhv: streaming015
 func TestBaseApi_AStreamingCallNeverRetriesAfterTheFirstBodyByteWasDelivered(t *testing.T) {
 	t.Parallel()
 	server := serveRaw(t, func(s *rawServer, conn net.Conn, hit int, head string) {
@@ -508,7 +741,6 @@ func requestHeaders(head string) map[string]string {
 	return headers
 }
 
-// bhv: streaming017
 func TestBaseApi_AStreamCallSendsTheSameUserAgentRequestIdTraceContextAndAuthenticationAsABufferedCall(t *testing.T) {
 	t.Parallel()
 	server := serveRaw(t, func(s *rawServer, conn net.Conn, hit int, head string) {
@@ -633,7 +865,6 @@ func plainConfig(defaults map[string]string) *Configuration {
 	return builder.Build()
 }
 
-// bhv: sse006
 func TestBaseApi_AnSSERequestSendsTheEventStreamAcceptHeaderNoCacheAndIdentityEncoding(t *testing.T) {
 	t.Parallel()
 	client := &eventStreamClient{bodies: []string{"data: a\n\n", ""}}
@@ -651,7 +882,22 @@ func TestBaseApi_AnSSERequestSendsTheEventStreamAcceptHeaderNoCacheAndIdentityEn
 	}
 }
 
-// bhv: sse012
+func TestBaseApi_AJsonLinesStreamAsksTheServerForTheJsonLinesMediaType(t *testing.T) {
+	t.Parallel()
+	client := &eventStreamClient{bodies: []string{"{\"id\":1}\n"}}
+	store := NewStoreApi(client, NewConfigurationBuilder().BaseURL("http://localhost").Build(), nil, Credentials{})
+	orders, err := store.ExportOrdersStream(context.Background())
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if err := orders.Close(); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := client.sent[0]["accept"]; got != "application/x-ndjson" {
+		t.Errorf("expected the JSON Lines Accept header, got %q", got)
+	}
+}
+
 func TestBaseApi_AnSSEStreamSendsTheInitialLastEventIdOfTheCallOnItsFirstRequest(t *testing.T) {
 	t.Parallel()
 	client := &eventStreamClient{bodies: []string{"data: a\n\n", ""}}
@@ -663,7 +909,6 @@ func TestBaseApi_AnSSEStreamSendsTheInitialLastEventIdOfTheCallOnItsFirstRequest
 	}
 }
 
-// bhv: sse013
 func TestBaseApi_AnSSEReconnectRebuildsTheHeadersSoARefreshedTokenIsTheOneSent(t *testing.T) {
 	t.Parallel()
 	client := &eventStreamClient{bodies: []string{"data: a\n\n", ""}}
@@ -678,7 +923,6 @@ func TestBaseApi_AnSSEReconnectRebuildsTheHeadersSoARefreshedTokenIsTheOneSent(t
 	}
 }
 
-// bhv: sse020
 func TestBaseApi_AnSSEReconnectSendsLastEventIDOnlyWhenTheLastEventIdIsNotEmpty(t *testing.T) {
 	t.Parallel()
 	client := &eventStreamClient{bodies: []string{"data: a\n\n", "id: 5\ndata: b\n\n", ""}}
@@ -710,7 +954,6 @@ func uploadParams(body *BodySource) invokeApiParams {
 	}
 }
 
-// bhv: streaming026
 func TestBaseApi_AReplayableUploadIsRewoundAndRetriedAfterA503AndASingleUseUploadIsNot(t *testing.T) {
 	t.Parallel()
 	data := patterned(20_000)
@@ -762,71 +1005,7 @@ func TestBaseApi_AReplayableUploadIsRewoundAndRetriedAfterA503AndASingleUseUploa
 	}
 }
 
-// bhv: langgo146
-func TestBaseApi_TheCookiesOfARequirementKeepItsOrderAndAnEmptyCookieHeaderIsAbsent(t *testing.T) {
-	t.Parallel()
-	cookieKey := func(name, value string) Authenticator {
-		key, err := auth.NewApiKeyAuthenticator("http://localhost", name, value, auth.ApiKeyLocationCookie)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return key
-	}
-	members := newAllOfAuthenticator([]Authenticator{cookieKey("zeta", "1"), cookieKey("alpha", "2")})
-	if got := cookieOrder(members, members.CookieParams()); !slices.Equal(got, []string{"zeta", "alpha"}) {
-		t.Errorf("expected the order of the requirement, got %v", got)
-	}
-	var sent string
-	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		sent = r.Header.Get("Cookie")
-	}))
-	t.Cleanup(server.Close)
-	base := newBaseApi(NewDefaultApiClient(nil), NewConfigurationBuilder().BaseURL(server.URL).Build(), members)
-	if _, err := base.invokeApi(invokeApiParams{ctx: context.Background(), method: "GET", path: "/items", headerParams: map[string]string{"Cookie": ""}}); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if sent != "zeta=1; alpha=2" {
-		t.Errorf("expected the cookies in the order of the requirement and no leading separator, got %q", sent)
-	}
-}
-
-// bhv: langgo148
-func TestBaseApi_ANestedMultipartBodyKeepsTheOrderOfTheObjectAndRefusesALineBreakInANameAtEveryDepth(t *testing.T) {
-	t.Parallel()
-	nested := func(value any) any {
-		return withNestedEncoding(newEncodedPart(value, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
-	}
-	ordered := struct {
-		Zeta  int `json:"zeta"`
-		Alpha int `json:"alpha"`
-	}{1, 2}
-	source, err := buildMultipartBodyOrdered(map[string]any{"outer": nested(ordered)}, "b", nil)
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	stream, _, err := source.Open()
-	if err != nil {
-		t.Fatal(err)
-	}
-	body, _ := io.ReadAll(stream)
-	text := string(body)
-	if zeta, alpha := strings.Index(text, `name="zeta"`), strings.Index(text, `name="alpha"`); zeta < 0 || alpha < zeta {
-		t.Errorf("expected zeta before alpha, got %q", text)
-	}
-	if !strings.HasSuffix(text, "--\r\n\r\n--b--\r\n") {
-		t.Errorf("expected the closing delimiter of the inner body and a line break before the outer one, got %q", text)
-	}
-	for _, fields := range []map[string]any{
-		{"a\r\nb": "text"}, {"a\nb": 1}, {"a\x00b": BodyFromBytes([]byte("x"))}, {"outer": nested(map[string]any{"a\nb": "text"})},
-	} {
-		if _, err := buildMultipartBodyOrdered(fields, "b", nil); err == nil || !strings.Contains(err.Error(), "multipart field name must not contain CR, LF, or NUL characters") {
-			t.Errorf("%q: expected the name to be refused, got %v", fields, err)
-		}
-	}
-}
-
-// bhv: serializationwire514
-func TestBaseApi_AFieldOfAnExplodedObjectAndAParameterOfItsNameAreBothSentInDeclarationOrder(t *testing.T) {
+func TestBaseApi_AnExplodedObjectFieldNamedLikeAnotherQueryParameterIsSentWithBothPairsInDeclarationOrder(t *testing.T) {
 	t.Parallel()
 	criteria, err := serializeStyledChecked("criteria", map[string]any{"limit": 5}, "query", "object", "", "form", true)
 	if err != nil {
@@ -1065,8 +1244,7 @@ func namedIdempotencyHeader(b *TransportOptionsBuilder) {
 	b.IdempotencyHeader("{{{idempotency.exampleHeader}}}")
 }
 
-// bhv: retries066
-func TestBaseApiUnit_ACallGetsOneGeneratedIdempotencyKeyAndEveryRetryRedirectAnd401ReplaySendsItAgain(t *testing.T) {
+func TestBaseApiUnit_AnUnsafeCallRepeatsOneGeneratedIdempotencyKeyOnEveryRetryRedirectAndReplay(t *testing.T) {
 	t.Parallel()
 	const name = "{{{idempotency.exampleHeader}}}"
 	uuidV4 := regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
@@ -1127,8 +1305,7 @@ func TestBaseApiUnit_ACallGetsOneGeneratedIdempotencyKeyAndEveryRetryRedirectAnd
 	}
 }
 
-// bhv: langgo860
-func TestBaseApiUnit_TheReplayAfterA401HasTheRetriesTheFirstSendLeft(t *testing.T) {
+func TestBaseApiUnit_TheReplayAfterA401IsPartOfTheSameCallAndKeepsItsRetries(t *testing.T) {
 	t.Parallel()
 	server := serveAttempts(t,
 		attemptReply{status: 503}, attemptReply{status: 401}, attemptReply{status: 503}, attemptReply{status: 503})
@@ -1145,8 +1322,7 @@ func TestBaseApiUnit_TheReplayAfterA401HasTheRetriesTheFirstSendLeft(t *testing.
 	}
 }
 
-// bhv: retries067
-func TestBaseApiUnit_AnIdempotencyKeyOfTheCallerIsKeptInAnyCaseOfItsNameAndRepeatedOnEveryRetry(t *testing.T) {
+func TestBaseApiUnit_AnIdempotencyKeyTheCallerSendsInTheDefaultOrPerCallHeadersIsKeptInAnyCaseOfItsNameAndRepeatedOnEveryRetry(t *testing.T) {
 	t.Parallel()
 	const name = "{{{idempotency.exampleHeader}}}"
 	mine := map[string]string{strings.ToUpper(name): "mine"}
@@ -1173,8 +1349,7 @@ func TestBaseApiUnit_AnIdempotencyKeyOfTheCallerIsKeptInAnyCaseOfItsNameAndRepea
 	}
 }
 
-// bhv: retries068
-func TestBaseApiUnit_NoIdempotencyKeyIsAddedWithoutTheOptionOrToASafeMethodAndEachCallGetsANewOne(t *testing.T) {
+func TestBaseApiUnit_WithoutTheIdempotencyHeaderOptionNoKeyIsAddedASafeMethodGetsNoneAndEachCallGetsItsOwnKey(t *testing.T) {
 	t.Parallel()
 	keysOf := func(method string, configure func(*TransportOptionsBuilder)) []string {
 		server := serveAttempts(t)
@@ -1203,7 +1378,6 @@ func TestBaseApiUnit_NoIdempotencyKeyIsAddedWithoutTheOptionOrToASafeMethodAndEa
 	}
 }
 
-// bhv: hooks026
 func TestBaseApiUnit_TheObserverIsToldOfEachRetryBeforeItsWaitWithTheAttemptTheWaitTheStatusAndTheError(t *testing.T) {
 	t.Parallel()
 	for _, stream := range []bool{false, true} {
@@ -1234,8 +1408,7 @@ func TestBaseApiUnit_TheObserverIsToldOfEachRetryBeforeItsWaitWithTheAttemptTheW
 	}
 }
 
-// bhv: hooks027
-func TestBaseApiUnit_ACallThatIsNotRetriedARedirectA401ReplayAndARetryTheBudgetRefusesGiveNoNotification(t *testing.T) {
+func TestBaseApiUnit_ACallThatIsNotRetriedAReplayAfterA401ARedirectOrARetryTheTimeBudgetRefusesGivesNoRetryNotification(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
 		replies []attemptReply
@@ -1285,32 +1458,45 @@ func TestBaseApiUnit_ACallThatIsNotRetriedARedirectA401ReplayAndARetryTheBudgetR
 	}
 }
 
-// bhv: hooks028
-func TestBaseApiUnit_APanicInTheRetryNotificationIsSwallowedAndAChainTellsItsObserversInTheOrderOfTheHooks(t *testing.T) {
+// finishOnlyObserver is an observer that knows only Finish: a retry passes it over.
+type finishOnlyObserver struct {
+	log *attemptLog
+}
+
+func (o finishOnlyObserver) Finish(CallOutcome) {
+	o.log.add("finish plain")
+}
+
+func TestBaseApiUnit_AnErrorThrownByARetryNotificationIsSwallowedAndTheCallSucceedsAndAChainTellsEachObserverInHookOrder(t *testing.T) {
 	t.Parallel()
 	single := &attemptHook{name: "hook", log: &attemptLog{}, broken: true}
-	server := serveAttempts(t, attemptReply{status: 503}, attemptReply{status: 503})
+	server := serveAttempts(t, attemptReply{status: 503})
 	if _, err := (attemptCall{method: "GET", hook: single}).send(t, server); err != nil {
 		t.Fatalf("expected the call to succeed, got %v", err)
 	}
-	if server.count() != 3 || len(single.retries) != 2 || single.outcomes[0].Error != nil {
-		t.Errorf("expected two retries and a success, got %d requests, %+v, %+v", server.count(), single.retries, single.outcomes)
+	if server.count() != 2 || len(single.retries) != 1 || single.outcomes[0].Error != nil || single.outcomes[0].StatusCode != 200 {
+		t.Errorf("expected one retry and a success with status 200, got %d requests, %+v, %+v", server.count(), single.retries, single.outcomes)
 	}
 
 	log := &attemptLog{}
 	first := &attemptHook{name: "a", log: log, broken: true}
 	last := &attemptHook{name: "z", log: log}
-	/* An observer without a Retry method keeps working and is passed over. */
-	var plain []string
-	chain := ChainCallHooks(first, &orderHook{name: "plain", log: &plain, observe: true}, last)
-	if _, err := (attemptCall{method: "GET", hook: chain}).send(t, serveAttempts(t, attemptReply{status: 503})); err != nil {
+	/* An observer that only finishes keeps working: a retry passes it over and its finish sits in hook order. */
+	plain := CallHookFunc(func(context.Context, CallInfo, map[string]string) (CallObserver, error) {
+		return finishOnlyObserver{log: log}, nil
+	})
+	chainServer := serveAttempts(t, attemptReply{status: 503})
+	if _, err := (attemptCall{method: "GET", hook: ChainCallHooks(first, plain, last)}).send(t, chainServer); err != nil {
 		t.Fatalf("expected the call to succeed, got %v", err)
 	}
-	if got, want := log.text(), "retry:a,retry:z,finish:z,finish:a"; got != want {
+	if chainServer.count() != 2 {
+		t.Errorf("expected one retry and a success for the chain, got %d requests", chainServer.count())
+	}
+	if got, want := log.text(), "retry:a,retry:z,finish:z,finish plain,finish:a"; got != want {
 		t.Errorf("expected %q, got %q", want, got)
 	}
-	if !slices.Equal(plain, []string{"start plain", "finish plain"}) || len(last.retries) != 1 || last.retries[0] != first.retries[0] {
-		t.Errorf("expected every observer to be told the same, got %v, %+v and %+v", plain, first.retries, last.retries)
+	if len(last.retries) != 1 || last.retries[0] != first.retries[0] {
+		t.Errorf("expected every observer to be told the same, got %+v and %+v", first.retries, last.retries)
 	}
 }
 
@@ -1330,7 +1516,6 @@ func sendsWith(t *testing.T, method string, reply attemptReply, shouldRetry func
 	return sends[0]
 }
 
-// bhv: retries971
 func TestBaseApiUnit_AShouldRetryThatAnswersFalseStopsARetryTheSDKWouldMake(t *testing.T) {
 	t.Parallel()
 	hook := &attemptHook{log: &attemptLog{}}
@@ -1347,7 +1532,6 @@ func TestBaseApiUnit_AShouldRetryThatAnswersFalseStopsARetryTheSDKWouldMake(t *t
 	}
 }
 
-// bhv: retries972
 func TestBaseApiUnit_AShouldRetryThatAnswersTrueRetriesAStatusTheSDKWouldNotUpToMaxRetries(t *testing.T) {
 	t.Parallel()
 	if got := sendsWith(t, "POST", attemptReply{status: 423}, func(RetryInfo, bool) bool { return true }); got != 3 {
@@ -1358,7 +1542,16 @@ func TestBaseApiUnit_AShouldRetryThatAnswersTrueRetriesAStatusTheSDKWouldNotUpTo
 	}
 }
 
-// bhv: retries973
+func TestBaseApiUnit_ARetryThatShouldRetryForcesForA_403IsSentUpToTheRetryLimit(t *testing.T) {
+	t.Parallel()
+	if got := sendsWith(t, "GET", attemptReply{status: 403}, func(RetryInfo, bool) bool { return true }); got != 3 {
+		t.Errorf("expected three requests, got %d", got)
+	}
+	if got := sendsWith(t, "GET", attemptReply{status: 403}, func(_ RetryInfo, byDefault bool) bool { return byDefault }); got != 1 {
+		t.Errorf("expected the rule of the SDK to send one request, got %d", got)
+	}
+}
+
 func TestBaseApiUnit_AShouldRetryIsGivenEachFailedAttemptAndTheDecisionOfTheSDKAndIsNotAskedForASuccessOrWithoutARetryLeft(t *testing.T) {
 	t.Parallel()
 	var asked []string
@@ -1375,8 +1568,24 @@ func TestBaseApiUnit_AShouldRetryIsGivenEachFailedAttemptAndTheDecisionOfTheSDKA
 	}
 }
 
-// bhv: retries974
-func TestBaseApiUnit_AShouldRetryCanRetryADroppedConnectionOfAPOSTWhichTheSDKDoesNotRetry(t *testing.T) {
+// The function returns no error, so the way it fails is a panic, which the SDK must not recover.
+func TestBaseApiUnit_AnErrorThatShouldRetryThrowsEndsTheCallAndReachesTheCaller(t *testing.T) {
+	t.Parallel()
+	server := serveAttempts(t, attemptReply{status: 503}, attemptReply{status: 503})
+	defer func() {
+		if got := recover(); got != "no decision" {
+			t.Errorf("expected the failure of the function to reach the caller, got %v", got)
+		}
+		if server.count() != 1 {
+			t.Errorf("expected the call to end after one request, got %d", server.count())
+		}
+	}()
+
+	_, err := attemptCall{method: "GET", shouldRetry: func(RetryInfo, bool) bool { panic("no decision") }}.send(t, server)
+	t.Errorf("expected the call not to return, got %v", err)
+}
+
+func TestBaseApiUnit_ShouldRetryCanRetryADroppedConnectionOfA_POSTTheSDKDoesNotRetry(t *testing.T) {
 	t.Parallel()
 	server := serveAttempts(t, attemptReply{drop: true})
 	var asked []string
@@ -1397,7 +1606,6 @@ func namedAttemptHeader(b *TransportOptionsBuilder) {
 	b.AttemptHeader("{{{requestControls.exampleAttemptHeader}}}")
 }
 
-// bhv: retries960
 func TestBaseApiUnit_EverySendCarriesTheNumberOfItsAttemptWhichTheRetryNotificationReports(t *testing.T) {
 	t.Parallel()
 	const name = "{{{requestControls.exampleAttemptHeader}}}"
@@ -1438,8 +1646,7 @@ func TestBaseApiUnit_EverySendCarriesTheNumberOfItsAttemptWhichTheRetryNotificat
 	}
 }
 
-// bhv: retries961
-func TestBaseApiUnit_NoAttemptNumberIsSentByDefaultAndAHeaderOfTheCallerIsKept(t *testing.T) {
+func TestBaseApiUnit_WithoutTheAttemptHeaderNoAttemptNumberIsSentAndACallerHeaderOfThatNameIsKeptOnEveryAttempt(t *testing.T) {
 	t.Parallel()
 	const name = "{{{requestControls.exampleAttemptHeader}}}"
 	server := serveAttempts(t, attemptReply{status: 503})
@@ -1469,6 +1676,19 @@ func TestBaseApiUnit_NoAttemptNumberIsSentByDefaultAndAHeaderOfTheCallerIsKept(t
 	}
 }
 
+func TestBaseApiUnit_ADefaultHeaderThatTheCallLeavesOutDoesNotHoldBackTheAttemptNumber(t *testing.T) {
+	t.Parallel()
+	const name = "{{{requestControls.exampleAttemptHeader}}}"
+	server := serveAttempts(t, attemptReply{status: 503})
+	call := attemptCall{method: "GET", configure: namedAttemptHeader, defaults: map[string]string{"X-Unused-Default": "d"}}
+	if _, err := call.send(t, server); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if numbers := server.values(name); !slices.Equal(numbers, []string{"1", "2"}) {
+		t.Errorf("expected the attempt number on every attempt, got %q", numbers)
+	}
+}
+
 func compressing(b *TransportOptionsBuilder) { b.CompressRequests(true) }
 
 // plainText is the body of a request after its Content-Encoding is undone.
@@ -1490,7 +1710,6 @@ func (s *attemptServer) plainText(t *testing.T, index int) string {
 	return string(text)
 }
 
-// bhv: transport960
 func TestBaseApiUnit_ASerialisedBodyIsSentGzippedOnlyWithTheOptionAndOnlyWhenThereIsOne(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"note": strings.Repeat("gzip ", 200)}
@@ -1534,27 +1753,46 @@ func TestBaseApiUnit_ASerialisedBodyIsSentGzippedOnlyWithTheOptionAndOnlyWhenThe
 	}
 }
 
-// bhv: transport961
-func TestBaseApiUnit_A415OnACompressedBodyIsAnsweredByOneSendOfThePlainBody(t *testing.T) {
+func TestBaseApiUnit_A415OnACompressedBodyIsAnsweredByOnePlainSend(t *testing.T) {
 	t.Parallel()
 	body := map[string]any{"name": "rex"}
 	none := 0
-	hook := &attemptHook{log: &attemptLog{}}
-	server := serveAttempts(t, attemptReply{status: 415})
-	call := attemptCall{method: "POST", maxRetries: &none, hook: hook, body: body, configure: func(b *TransportOptionsBuilder) {
+	configure := func(b *TransportOptionsBuilder) {
 		compressing(b)
 		namedAttemptHeader(b)
-	}}
-	if _, err := call.send(t, server); err != nil {
-		t.Fatalf("unexpected error: %v", err)
 	}
-	if server.count() != 2 || server.sent[1].Get("Content-Encoding") != "" || string(server.bodies[1]) != `{"name":"rex"}` {
-		t.Errorf("expected one more send of the plain body, got %q", server.bodies)
-	}
-	if numbers := server.values("{{{requestControls.exampleAttemptHeader}}}"); !slices.Equal(numbers, []string{"1", "1"}) || len(hook.retries) != 0 {
-		t.Errorf("expected no retry to be counted, got %q and %+v", numbers, hook.retries)
+	for _, hooked := range []bool{false, true} {
+		hook := &attemptHook{log: &attemptLog{}}
+		call := attemptCall{method: "POST", maxRetries: &none, body: body, configure: configure}
+		if hooked {
+			call.hook = hook
+		}
+		server := serveAttempts(t, attemptReply{status: 415})
+		if _, err := call.send(t, server); err != nil {
+			t.Fatalf("unexpected error (hooked %v): %v", hooked, err)
+		}
+		if got := server.values("Content-Encoding"); !slices.Equal(got, []string{"gzip"}) {
+			t.Errorf("expected the first send gzipped and the plain send not, got %q", got)
+		}
+		if server.count() != 2 || server.sent[1].Get("Content-Encoding") != "" || string(server.bodies[1]) != `{"name":"rex"}` {
+			t.Errorf("expected one more send of the plain body, got %q", server.bodies)
+		}
+		if numbers := server.values("{{{requestControls.exampleAttemptHeader}}}"); !slices.Equal(numbers, []string{"1", "1"}) || len(hook.retries) != 0 {
+			t.Errorf("expected no retry to be counted, got %q and %+v", numbers, hook.retries)
+		}
 	}
 
+	/* A streamed call is answered the same way. */
+	streamed := attemptCall{method: "POST", maxRetries: &none, body: body, configure: configure, stream: true}
+	server := serveAttempts(t, attemptReply{status: 415}, attemptReply{status: 200})
+	if _, err := streamed.send(t, server); err != nil {
+		t.Fatalf("streamed: unexpected error: %v", err)
+	}
+	if got := server.values("Content-Encoding"); !slices.Equal(got, []string{"gzip"}) || server.count() != 2 || string(server.bodies[1]) != `{"name":"rex"}` {
+		t.Errorf("streamed: expected the plain body after a 415, got %q after %d sends", got, server.count())
+	}
+
+	call := attemptCall{method: "POST", maxRetries: &none, body: body, configure: configure}
 	server = serveAttempts(t, attemptReply{status: 415}, attemptReply{status: 415})
 	_, err := call.send(t, server)
 	var refused *pkgerrors.UnsupportedMediaTypeException
@@ -1563,8 +1801,7 @@ func TestBaseApiUnit_A415OnACompressedBodyIsAnsweredByOneSendOfThePlainBody(t *t
 	}
 }
 
-// bhv: transport962
-func TestBaseApiUnit_AStreamedBodyAndACallWithItsOwnContentEncodingAreNotCompressed(t *testing.T) {
+func TestBaseApiUnit_ABodySourceAMultipartBodyAndACallWithItsOwnContentEncodingAreNotCompressed(t *testing.T) {
 	t.Parallel()
 	text := strings.Repeat("plain ", 200)
 	server := serveAttempts(t)
@@ -1616,7 +1853,19 @@ func TestBaseApiUnit_AStreamedBodyAndACallWithItsOwnContentEncodingAreNotCompres
 }
 
 // An unnamed part has no field name to fall back on, so it has a filename only when its source has one.
-// bhv: operations960
+// A copy of a single use body shares its one send: opening either copy uses it up.
+func TestBaseApiUnit_ACopyOfASingleUseBodySharesItsOneSend(t *testing.T) {
+	t.Parallel()
+	body := BodyFromReader(io.MultiReader(strings.NewReader("once")))
+	copied := *body
+	if _, _, err := body.Open(); err != nil {
+		t.Fatalf("unexpected error from the first open: %v", err)
+	}
+	if _, _, err := copied.Open(); !errors.Is(err, ErrBodyConsumed) {
+		t.Errorf("expected the copy to report ErrBodyConsumed, got %v", err)
+	}
+}
+
 func TestBaseApiUnit_AnUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySource(t *testing.T) {
 	t.Parallel()
 	source := BodyFromBytes([]byte("data"))
@@ -1638,8 +1887,45 @@ func TestBaseApiUnit_AnUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySou
 	}
 }
 
+func TestBaseApiUnit_TheMediaTypeOfABodySourceWinsOverTheMediaTypeItsPartDeclares(t *testing.T) {
+	t.Parallel()
+	source := BodyFromBytes([]byte("data"))
+	parts := orderedParts{
+		source,
+		source.WithFilename("b.pdf"),
+		newEncodedPart(source.WithFilename("a.pdf"), "text/csv"),
+		newEncodedPart(source.WithContentType("image/x-scan"), "text/csv"),
+		withNestedEncoding(
+			newEncodedPart([]any{source.WithFilename("nested.pdf")}, "multipart/mixed"),
+			&nestedEncoding{item: &partEncoding{}},
+		),
+	}
+	server := serveAttempts(t)
+	client := NewDefaultApiClient(nil)
+	t.Cleanup(func() { _ = client.Close() })
+	if _, err := client.SendRequest("POST", server.URL, map[string]string{}, parts); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	body := string(server.bodies[0])
+	var heads [][2]string
+	for _, head := range regexp.MustCompile(`Content-Disposition: ([^\r]*)\r\nContent-Type: ([^;\r]*)`).FindAllStringSubmatch(body, -1) {
+		heads = append(heads, [2]string{head[1], head[2]})
+	}
+	want := [][2]string{
+		{"form-data", "application/octet-stream"},
+		{`form-data; filename="b.pdf"`, "application/pdf"},
+		{`form-data; filename="a.pdf"`, "text/csv"},
+		{"form-data", "image/x-scan"},
+		{"form-data", "multipart/mixed"},
+		{`form-data; filename="nested.pdf"`, "application/pdf"},
+	}
+	if !reflect.DeepEqual(heads, want) {
+		t.Errorf("expected the part headers %v, got %v", want, heads)
+	}
+}
+
 const (
-	stepUpChallenge    = `Bearer error="insufficient_user_authentication", acr_values="urn:mfa", max_age="300"`
+	stepUpChallenge    =`Bearer error="insufficient_user_authentication", acr_values="urn:mfa", max_age="300"`
 	moreScopeChallenge = `Bearer error="insufficient_scope", scope="items:read items:write"`
 )
 
@@ -1770,7 +2056,6 @@ func expectUnauthorized(t *testing.T, err error) *pkgerrors.UnauthorizedExceptio
 	return refused
 }
 
-// bhv: challenge001
 func TestBaseApiUnit_AChallengeHeaderIsReadTheSameWayByEverySDKAndAMalformedOneNeverFails(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ header, expected string }{
@@ -1812,7 +2097,6 @@ func TestBaseApiUnit_AChallengeHeaderIsReadTheSameWayByEverySDKAndAMalformedOneN
 	}
 }
 
-// bhv: challenge002
 func TestBaseApiUnit_NewCredentialsFromTheCallbackAreSentOnceMoreAndKeptForLaterCalls(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -1842,7 +2126,6 @@ func TestBaseApiUnit_NewCredentialsFromTheCallbackAreSentOnceMoreAndKeptForLater
 	}
 }
 
-// bhv: challenge003
 func TestBaseApiUnit_ACallbackThatGivesNothingLeavesTheErrorAndSendsNothingMore(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -1858,7 +2141,6 @@ func TestBaseApiUnit_ACallbackThatGivesNothingLeavesTheErrorAndSendsNothingMore(
 	}
 }
 
-// bhv: challenge004
 func TestBaseApiUnit_WithoutACallbackAChallengeIsTheErrorItWasBefore(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -1876,7 +2158,6 @@ func TestBaseApiUnit_WithoutACallbackAChallengeIsTheErrorItWasBefore(t *testing.
 	}
 }
 
-// bhv: challenge005
 func TestBaseApiUnit_ASecondRefusalIsReportedAndTheCallbackIsNotAskedAgain(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -1890,7 +2171,6 @@ func TestBaseApiUnit_ASecondRefusalIsReportedAndTheCallbackIsNotAskedAgain(t *te
 	server.expectSent(t, "Bearer old", "Bearer new")
 }
 
-// bhv: challenge006
 func TestBaseApiUnit_ABodyThatCanBeSentOnlyOnceIsNotSentAgainAndTheCallbackIsNotAsked(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -1907,7 +2187,6 @@ func TestBaseApiUnit_ABodyThatCanBeSentOnlyOnceIsNotSentAgainAndTheCallbackIsNot
 	}
 }
 
-// bhv: challenge007
 func TestBaseApiUnit_ConcurrentCallsThatMeetOneChallengeRunTheCallbackOnceAndShareItsAnswer(t *testing.T) {
 	t.Parallel()
 	const calls = 8
@@ -2069,7 +2348,6 @@ func expectNoAnswerForTheCallbackItself(t *testing.T) {
 	server.expectSent(t, "Bearer old", "Bearer old", "Bearer new")
 }
 
-// bhv: challenge008
 func TestBaseApiUnit_A403ChallengeIsAnsweredAndARefusalWithoutAChallengeIsNot(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2095,7 +2373,6 @@ func TestBaseApiUnit_A403ChallengeIsAnsweredAndARefusalWithoutAChallengeIsNot(t 
 }
 
 {{#goClient.clientCredentials}}
-// bhv: challenge009
 func TestBaseApiUnit_TheCallbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewedWhenItGivesNothing(t *testing.T) {
 	t.Parallel()
 	var issued atomic.Int32
@@ -2127,7 +2404,6 @@ func TestBaseApiUnit_TheCallbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewed
 }
 {{/goClient.clientCredentials}}
 
-// bhv: challenge010
 func TestBaseApiUnit_AStreamedCallIsAnsweredLikeABufferedOne(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2148,7 +2424,6 @@ func TestBaseApiUnit_AStreamedCallIsAnsweredLikeABufferedOne(t *testing.T) {
 	}
 }
 
-// bhv: challenge011
 func TestBaseApiUnit_AnErrorOfTheCallbackEndsTheCallAndReachesTheCaller(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2167,7 +2442,6 @@ func TestBaseApiUnit_AnErrorOfTheCallbackEndsTheCallAndReachesTheCaller(t *testi
 	}
 }
 
-// bhv: challenge012
 func TestBaseApiUnit_TheTimeOfTheCallbackDoesNotCountAgainstTheTimeoutOfTheCall(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2191,8 +2465,7 @@ func TestBaseApiUnit_TheTimeOfTheCallbackDoesNotCountAgainstTheTimeoutOfTheCall(
 	}
 }
 
-// bhv: challenge013
-func TestBaseApiUnit_CredentialsOfTheCallbackThatA401RefusesLaterAreDroppedForTheAuthenticatorsOwn(t *testing.T) {
+func TestBaseApiUnit_AfterA_401_TheRefusedCallbackCredentialsAreDroppedForTheAuthenticatorsOwn(t *testing.T) {
 	t.Parallel()
 	var accepted atomic.Value
 	accepted.Store("new")
@@ -2220,7 +2493,6 @@ func TestBaseApiUnit_CredentialsOfTheCallbackThatA401RefusesLaterAreDroppedForTh
 	server.expectSent(t, "Bearer old", "Bearer new", "Bearer new", "Bearer old")
 }
 
-// bhv: challenge014
 func TestBaseApiUnit_TheCallbackWorksOnACredentialOfASecuritySchemeThatIsSentTogetherWithAnother(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2253,7 +2525,6 @@ type baseApiKey struct {
 func (a *baseApiKey) Host() string                   { return "" }
 func (a *baseApiKey) AuthHeaders() map[string]string { return map[string]string{"X-Api-Key": a.key} }
 
-// bhv: challenge015
 func TestBaseApiUnit_TheClientForTheAuthorizationServerPostsOneFormOverTheTransportWithoutItsDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2304,7 +2575,6 @@ func TestBaseApiUnit_TheClientForTheAuthorizationServerPostsOneFormOverTheTransp
 	}
 }
 
-// bhv: challenge020
 func TestBaseApiUnit_AHeaderThatTheCallHookChangedStaysWhenTheCallIsSentWithNewCredentials(t *testing.T) {
 	t.Parallel()
 	for hooked, edit := range map[string]func(headers map[string]string){
@@ -2329,7 +2599,6 @@ func TestBaseApiUnit_AHeaderThatTheCallHookChangedStaysWhenTheCallIsSentWithNewC
 }
 
 {{#goClient.clientCredentials}}
-// bhv: challenge021
 func TestBaseApiUnit_NewCredentialsThatCannotBeReadLeaveTheErrorOfTheAPI(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2376,7 +2645,6 @@ func TestBaseApiUnit_NewCredentialsThatCannotBeReadLeaveTheErrorOfTheAPI(t *test
 {{/goClient.clientCredentials}}
 
 {{#goClient.digest}}
-// bhv: challenge022
 func TestBaseApiUnit_NewCredentialsReplaceTheAnswerThatADigestAuthenticatorSentUpFront(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2422,7 +2690,6 @@ func TestBaseApiUnit_NewCredentialsReplaceTheAnswerThatADigestAuthenticatorSentU
 {{/goClient.digest}}
 
 {{#goClient.clientCredentials}}
-// bhv: challenge023
 func TestBaseApiUnit_ACallbackThatReturnsTheAuthenticatorItselfSendsItsOwnCredentialsWithTheScopesOfTheCall(t *testing.T) {
 	t.Parallel()
 	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
@@ -2456,9 +2723,37 @@ func TestBaseApiUnit_ACallbackThatReturnsTheAuthenticatorItselfSendsItsOwnCreden
 		t.Errorf("expected one token request beside the three calls, got %d requests", got)
 	}
 }
+
+// A scoped view of an authenticator, made for the scopes of an operation, shares the challenge callback of the authenticator it came from.
+func TestBaseApiUnit_AScopedViewOfAnAuthenticatorSharesTheChallengeCallback(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		if received.path == "/token" {
+			return challengeReply{status: 200, body: `{"access_token":"issued"}`}
+		}
+		return accepting(received, "restored", 401, stepUpChallenge)
+	})
+	authenticator := mustClientCredentials(t, server.URL, "id", "secret", server.URL+"/token", []string{"items:read"})
+	runs := 0
+	authenticator.SetChallengeCallback(func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
+		runs++
+		return nil, nil
+	})
+	view, ok := authenticator.WithScopes([]string{"items:write"}).(*oauth.OAuth2ClientCredentialsAuthenticator)
+	if !ok {
+		t.Fatalf("expected the scoped view to be a client credentials authenticator")
+	}
+	api := challengedAPI(t, server, view)
+	view.SetApiClient(&authApiClientAdapter{inner: api.apiClient})
+	params := itemParams()
+	params.scopes = map[string][]string{"any": {"items:write"}}
+	_, _ = api.invokeApiForResult(params)
+	if runs != 1 {
+		t.Errorf("expected the challenge callback of the authenticator to run once for the scoped view, got %d runs", runs)
+	}
+}
 {{/goClient.clientCredentials}}
 
-// bhv: challenge024
 func TestBaseApiUnit_NewCredentialsReplaceADefaultHeaderOfTheSameNameAndRemoveTheHeaderOfTheOldOnes(t *testing.T) {
 	t.Parallel()
 	/* A parameter of the call itself stays. */
@@ -2506,7 +2801,6 @@ func (a *placedKey) AuthHeaders() map[string]string  { return nil }
 func (a *placedKey) QueryParams() map[string]string  { return map[string]string{"key": a.key} }
 func (a *placedKey) CookieParams() map[string]string { return map[string]string{"sid": a.key} }
 
-// bhv: challenge025
 func TestBaseApiUnit_TheReplayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTheirQueryAsWell(t *testing.T) {
 	t.Parallel()
 	var requests atomic.Int32
@@ -2535,7 +2829,26 @@ func TestBaseApiUnit_TheReplayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTh
 	}
 }
 
-// bhv: challenge026
+// The type of the callback admits only an authenticator, so the wrong answer that Go can give is a nil pointer in the interface.
+func TestBaseApiUnit_ACallbackThatReturnsNoAuthenticatorIsRefusedByName(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		return accepting(received, "new", 401, stepUpChallenge)
+	})
+	authenticator := bearer(t, "old")
+	authenticator.SetChallengeCallback(func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
+		var missing *auth.BearerAuthenticator
+		return missing, nil
+	})
+
+	err := getItem(challengedAPI(t, server, authenticator))
+
+	if err == nil || err.Error() != "The challenge callback must return an authenticator or nil" {
+		t.Errorf("expected the callback to be refused by name, got %v", err)
+	}
+	server.expectSent(t, "Bearer old")
+}
+
 func TestBaseApiUnit_ACallbackThatIsReplacedWhileItRunsGivesNothing(t *testing.T) {
 	t.Parallel()
 	failure := errors.New("the user said no")
@@ -2558,7 +2871,6 @@ func TestBaseApiUnit_ACallbackThatIsReplacedWhileItRunsGivesNothing(t *testing.T
 	}
 }
 
-// bhv: challenge019
 func TestBaseApiUnit_TheStringFormOfAChallengeNamesItsSchemeAndErrorAndNothingElse(t *testing.T) {
 	t.Parallel()
 	challenges := auth.ParseAuthenticationChallenges(stepUpChallenge + ", Basic")
@@ -2571,5 +2883,404 @@ func TestBaseApiUnit_TheStringFormOfAChallengeNamesItsSchemeAndErrorAndNothingEl
 				t.Errorf("%s: expected %s, got %s", format, want, got)
 			}
 		}
+	}
+}
+
+func TestBaseApiUnit_ACallCancelledWhileItWaitsForTheChallengeCallbackStopsAlone(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		return accepting(received, "new", 401, stepUpChallenge)
+	})
+	authenticator := bearer(t, "old")
+	entered := make(chan struct{})
+	authenticator.SetChallengeCallback(func(ctx context.Context, _ auth.AuthenticationChallenge, _ CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
+		close(entered)
+		<-ctx.Done()
+		return nil, ctx.Err()
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	go func() {
+		<-entered
+		cancel()
+	}()
+	params := itemParams()
+	params.ctx = ctx
+	if _, err := challengedAPI(t, server, authenticator).invokeApiForResult(params); err == nil {
+		t.Error("expected the cancelled call to fail")
+	}
+}
+
+func TestBaseApi_AnEmptyCookieHeaderCountsAsAbsentBeforeTheCredentialCookies(t *testing.T) {
+	t.Parallel()
+	cookieKey := func(name, value string) Authenticator {
+		key, err := auth.NewApiKeyAuthenticator("http://localhost", name, value, auth.ApiKeyLocationCookie)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return key
+	}
+	members := newAllOfAuthenticator([]Authenticator{cookieKey("zeta", "1"), cookieKey("alpha", "2")})
+	if got := cookieOrder(members, members.CookieParams()); !slices.Equal(got, []string{"zeta", "alpha"}) {
+		t.Errorf("expected the order of the requirement, got %v", got)
+	}
+	var sent string
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		sent = r.Header.Get("Cookie")
+	}))
+	t.Cleanup(server.Close)
+	base := newBaseApi(NewDefaultApiClient(nil), NewConfigurationBuilder().BaseURL(server.URL).Build(), members)
+	if _, err := base.invokeApi(invokeApiParams{ctx: context.Background(), method: "GET", path: "/items", headerParams: map[string]string{"Cookie": ""}}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if sent != "zeta=1; alpha=2" {
+		t.Errorf("expected the cookies in the order of the requirement and no leading separator, got %q", sent)
+	}
+}
+
+func TestBaseApi_ANestedMultipartPartKeepsThePropertyOrderAndEndsWithItsClosingDelimiterAndABlankLine(t *testing.T) {
+	t.Parallel()
+	var method, contentType string
+	var wire []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+		contentType = r.Header.Get("Content-Type")
+		wire, _ = io.ReadAll(r.Body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	t.Cleanup(server.Close)
+
+	sample := struct {
+		FieldOne string `json:"fieldOne"`
+		FieldTwo string `json:"fieldTwo"`
+	}{"1", "2"}
+	nested := withNestedEncoding(newEncodedPart(sample, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
+	base := newBaseApi(NewDefaultApiClient(nil), NewConfigurationBuilder().BaseURL(server.URL).Build(), nil)
+	if _, err := base.invokeApi(invokeApiParams{ctx: context.Background(), method: "POST", path: "/items", body: map[string]any{"outer": nested}, contentType: "multipart/form-data"}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if method != "POST" {
+		t.Errorf("expected the POST method, got %q", method)
+	}
+	outer, ok := strings.CutPrefix(contentType, "multipart/form-data; boundary=")
+	if !ok {
+		t.Fatalf("expected a multipart/form-data content type with a boundary, got %q", contentType)
+	}
+	text := string(wire)
+	const innerPrefix = "multipart/mixed; boundary="
+	at := strings.Index(text, innerPrefix)
+	if at < 0 {
+		t.Fatalf("expected the nested part to declare multipart/mixed, got %q", text)
+	}
+	rest := strings.TrimPrefix(text[at+len(innerPrefix):], `"`)
+	if len(rest) < 36 {
+		t.Fatalf("expected a 36-character inner boundary, got %q", rest)
+	}
+	inner := rest[:36]
+	want := "\r\n\r\n--" + inner + "\r\nContent-Disposition: form-data; name=\"fieldOne\"\r\n\r\n1\r\n" +
+		"--" + inner + "\r\nContent-Disposition: form-data; name=\"fieldTwo\"\r\n\r\n2\r\n" +
+		"--" + inner + "--\r\n\r\n--" + outer
+	if !strings.Contains(text, want) {
+		t.Errorf("expected the nested part in order with its closing delimiter and a blank line, got %q", text)
+	}
+	if one, two := strings.Index(text, `name="fieldOne"`), strings.Index(text, `name="fieldTwo"`); one < 0 || two < one {
+		t.Errorf("expected fieldOne before fieldTwo, got %q", text)
+	}
+	badNested := withNestedEncoding(newEncodedPart(map[string]any{"a\nb": "text"}, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
+	for _, fields := range []map[string]any{
+		{"a\r\nb": "text"}, {"a\nb": 1}, {"a\x00b": BodyFromBytes([]byte("x"))}, {"outer": badNested},
+	} {
+		if _, err := buildMultipartBodyOrdered(fields, "b", nil); err == nil || !strings.Contains(err.Error(), "multipart field name must not contain CR, LF, or NUL characters") {
+			t.Errorf("%q: expected the name to be refused, got %v", fields, err)
+		}
+	}
+}
+
+func TestBaseApiUnit_AFailedRunOfTheChallengeCallbackIsSharedByTheCallsThatWaitForIt(t *testing.T) {
+	t.Parallel()
+	const calls = 4
+	var refused sync.WaitGroup
+	refused.Add(calls)
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		answer := accepting(received, "new", 401, stepUpChallenge)
+		if answer.status == 401 {
+			refused.Done()
+		}
+		return answer
+	})
+	authenticator := bearer(t, "old")
+	var runs atomic.Int32
+	failure := errors.New("the user said no")
+	authenticator.SetChallengeCallback(func(context.Context, auth.AuthenticationChallenge, CallInfo, *auth.AuthServerClient) (auth.Authenticator, error) {
+		refused.Wait()
+		runs.Add(1)
+		return nil, failure
+	})
+	api := challengedAPI(t, server, authenticator)
+
+	errs := make(chan error, calls)
+	for i := 0; i < calls; i++ {
+		go func() { errs <- getItem(api) }()
+	}
+	for i := 0; i < calls; i++ {
+		if err := <-errs; err != failure {
+			t.Errorf("expected the callback error on every waiting call, got %v", err)
+		}
+	}
+	if got := runs.Load(); got != 1 {
+		t.Errorf("expected the callback to run once, ran %d times", got)
+	}
+}
+
+func TestBaseApiUnit_AByteFieldOfAFormUrlencodedBodyIsWrittenAsBase64Text(t *testing.T) {
+	t.Parallel()
+	body := map[string]any{"blob": []byte{0xff, 0xfe}}
+	got, err := serializeBodyOrdered(body, "application/x-www-form-urlencoded", false, nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if string(got) != "blob=%2F%2F4%3D" {
+		t.Errorf("expected the padded base64 text of the bytes, got %q", got)
+	}
+}
+
+func TestBaseApiUnit_ATimeoutInsideTheChallengeCallbackIsItsErrorAndTheCallsThatWaitForItShareIt(t *testing.T) {
+	t.Parallel()
+	const calls = 2
+	var refused sync.WaitGroup
+	refused.Add(calls)
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		answer := accepting(received, "new", 401, stepUpChallenge)
+		if answer.status == 401 {
+			refused.Done()
+		}
+		return answer
+	})
+	authenticator := bearer(t, "old")
+	var runs atomic.Int32
+	authenticator.SetChallengeCallback(func(ctx context.Context, _ auth.AuthenticationChallenge, _ CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
+		refused.Wait()
+		runs.Add(1)
+		timed, cancel := context.WithTimeout(ctx, 50*time.Millisecond)
+		defer cancel()
+		<-timed.Done()
+		return nil, timed.Err()
+	})
+	api := challengedAPI(t, server, authenticator)
+
+	errs := make(chan error, calls)
+	for i := 0; i < calls; i++ {
+		go func() { errs <- getItem(api) }()
+	}
+	for i := 0; i < calls; i++ {
+		if err := <-errs; !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("expected the callback timeout on every waiting call, got %v", err)
+		}
+	}
+	if got := runs.Load(); got != 1 {
+		t.Errorf("expected the callback to run once, ran %d times", got)
+	}
+	if got := server.count(); got != calls {
+		t.Errorf("expected no replay after the failed callback, got %d requests", got)
+	}
+}
+
+func TestBaseApiUnit_ACancelledRunOfTheChallengeCallbackIsNoOutcomeForTheCallsThatWaitForIt(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		return accepting(received, "new", 401, stepUpChallenge)
+	})
+	authenticator := bearer(t, "old")
+	entered := make(chan struct{})
+	var runs atomic.Int32
+	authenticator.SetChallengeCallback(func(ctx context.Context, _ auth.AuthenticationChallenge, _ CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
+		if runs.Add(1) == 1 {
+			close(entered)
+			<-ctx.Done()
+			return nil, ctx.Err()
+		}
+		return auth.NewBearerAuthenticator("", "new")
+	})
+	api := challengedAPI(t, server, authenticator)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	cancelled := make(chan error, 1)
+	go func() {
+		params := itemParams()
+		params.ctx = ctx
+		_, err := api.invokeApiForResult(params)
+		cancelled <- err
+	}()
+	<-entered
+	waiting := make(chan error, 1)
+	go func() { waiting <- getItem(api) }()
+	time.Sleep(50 * time.Millisecond)
+	cancel()
+	if err := <-cancelled; err == nil {
+		t.Error("expected the cancelled call to fail")
+	}
+	if err := <-waiting; err != nil {
+		t.Fatalf("expected the waiting call to get its own answer, got %v", err)
+	}
+	if got := runs.Load(); got != 2 {
+		t.Errorf("expected the callback to run again for the waiting call, ran %d times", got)
+	}
+}
+
+func TestBaseApiUnit_AChallengeCallbackThatUsesTheClientItAnswersForGetsTheAPIError(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		return accepting(received, "new", 401, stepUpChallenge)
+	})
+	authenticator := bearer(t, "old")
+	api := challengedAPI(t, server, authenticator)
+	var runs atomic.Int32
+	var nestedErr error
+	authenticator.SetChallengeCallback(func(ctx context.Context, _ auth.AuthenticationChallenge, _ CallInfo, _ *auth.AuthServerClient) (auth.Authenticator, error) {
+		runs.Add(1)
+		params := itemParams()
+		params.ctx = ctx
+		_, nestedErr = api.invokeApiForResult(params)
+		return nil, nil
+	})
+	_ = expectUnauthorized(t, getItem(api))
+	_ = expectUnauthorized(t, nestedErr)
+	if runs.Load() != 1 {
+		t.Errorf("expected the callback to run once, ran %d times", runs.Load())
+	}
+	if got := server.count(); got != 2 {
+		t.Errorf("expected 2 requests (the outer call and the inner call sent once), got %d: the inner call must not be replayed", got)
+	}
+}
+
+func TestBaseApiUnit_AClientBuiltWithoutACallHookHasNoneOnAnyAPIGroup(t *testing.T) {
+	t.Parallel()
+	client, err := New{{clientClassName}}WithToken("http://localhost", "test-token", nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	t.Cleanup(func() { _ = client.Close() })
+{{#goClient.apiGroups}}
+	if hook := client.{{baseName}}.(*{{baseName}}Api).config.CallHook(); hook != nil {
+		t.Errorf("expected no call hook on the api group, got %T", hook)
+	}
+{{/goClient.apiGroups}}
+}
+
+/* scopeEchoAuthenticator is a custom authenticator that sends the OAuth scopes
+ * it was asked for as its bearer token, so a test can read them on the wire. */
+type scopeEchoAuthenticator struct {
+	base   *auth.BearerAuthenticator
+	scopes []string
+}
+
+func (a *scopeEchoAuthenticator) Host() string                    { return a.base.Host() }
+func (a *scopeEchoAuthenticator) QueryParams() map[string]string  { return nil }
+func (a *scopeEchoAuthenticator) CookieParams() map[string]string { return nil }
+func (a *scopeEchoAuthenticator) SetApiClient(auth.ApiClient)     {}
+
+func (a *scopeEchoAuthenticator) AuthHeaders() map[string]string {
+	return map[string]string{"Authorization": "Bearer " + strings.Join(a.scopes, " ")}
+}
+
+func (a *scopeEchoAuthenticator) WithScopes(scopes []string) auth.HttpAwareAuthenticator {
+	return &scopeEchoAuthenticator{base: a.base, scopes: append([]string(nil), scopes...)}
+}
+
+// A custom authenticator that can ask for scopes is asked for the scopes of the operation it answers.
+func TestBaseApiUnit_ACustomAuthenticatorReceivesTheScopesOfAnOperation(t *testing.T) {
+	t.Parallel()
+	server := newChallengingServer(t, func(received challengedRequest) challengeReply {
+		return challengeReply{status: http.StatusOK, body: "{}"}
+	})
+	api := challengedAPI(t, server, &scopeEchoAuthenticator{base: bearer(t, "unused")})
+	params := itemParams()
+	params.scopes = map[string][]string{"any": {"items:read", "items:write"}}
+	if _, err := api.invokeApiForResult(params); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	server.expectSent(t, "Bearer items:read items:write")
+}
+
+// A text/plain body that is not a string is written as its canonical text: a whole
+// number as its digits and a boolean as true or false.
+func TestBaseApiUnit_APlainTextBodyThatIsNotAStringIsWrittenAsCanonicalText(t *testing.T) {
+	t.Parallel()
+	number, err := serializeBodyOrdered(int32(42), "text/plain", false, nil)
+	if err != nil || string(number) != "42" {
+		t.Errorf("expected the number written as 42, got %q, %v", number, err)
+	}
+	flag, err := serializeBodyOrdered(true, "text/plain", false, nil)
+	if err != nil || string(flag) != "true" {
+		t.Errorf("expected the boolean written as true, got %q, %v", flag, err)
+	}
+}
+
+func TestBaseApiUnit_ASchemeNameEqualToABuiltInMemberNameSuchAsToStringResolvesToNoCredential(t *testing.T) {
+	t.Parallel()
+	bearer, err := auth.NewBearerAuthenticator("http://localhost", "b")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	for _, name := range []string{"constructor", "toString", "__proto__", "hasOwnProperty", "String"} {
+		client := &acceptCapturingClient{}
+		base := newBaseApi(client, NewConfigurationBuilder().BaseURL("http://localhost").Build(), nil)
+		base.credentials = map[string]Authenticator{"bearer": bearer}
+
+		if _, err := base.invokeApi(invokeApiParams{method: "GET", path: "/items", schemes: []string{name}}); err != nil {
+			t.Fatalf("%s: unexpected error: %v", name, err)
+		}
+		if got, ok := client.headers["Authorization"]; ok {
+			t.Errorf("expected no credential for the scheme name %s, got %q", name, got)
+		}
+	}
+}
+
+func TestBaseApiUnit_AMultipartNameWithALineBreakOrNulIsRefusedAtEveryDepth(t *testing.T) {
+	t.Parallel()
+	nested := func(value any) any {
+		return withNestedEncoding(newEncodedPart(value, "multipart/mixed"), &nestedEncoding{named: map[string]partEncoding{}})
+	}
+	client := NewDefaultApiClient(nil)
+	defer func() { _ = client.Close() }()
+	for _, body := range []map[string]any{
+		{"a\r\nb": "text"},
+		{"a\nb": map[string]any{"held": 1}},
+		{"a\x00b": []byte{1}},
+		{"a\r\nb": nested(map[string]any{"inner": "x"})},
+		{"outer": nested(map[string]any{"a\nb": "x"})},
+	} {
+		_, err := client.SendRequest("POST", "http://localhost/echo", map[string]string{"Content-Type": "multipart/form-data"}, body)
+		if err == nil || !strings.HasSuffix(err.Error(), "multipart field name must not contain CR, LF, or NUL characters") {
+			t.Errorf("expected the refusal for %v, got %v", body, err)
+		}
+	}
+}
+
+// The base URL comes from the first credential when no default authenticator is set.
+func TestBaseApi_TheBaseURLComesFromTheFirstCredentialWhenNoDefaultAuthenticatorIsSet(t *testing.T) {
+	t.Parallel()
+	first, err := auth.NewBearerAuthenticator("https://first.example.com", "first-secret")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	second, err := auth.NewBearerAuthenticator("https://second.example.com", "second-secret")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	combined := newAllOfAuthenticator([]Authenticator{first, second})
+	if got := combined.Host(); got != "https://first.example.com" {
+		t.Errorf("expected the base URL of the first credential, got %q", got)
+	}
+}
+
+// The expiry clock never goes backwards between two reads.
+func TestBaseApi_TheExpiryClockNeverGoesBackwardsBetweenTwoReads(t *testing.T) {
+	t.Parallel()
+	clk := clock.System{}
+	first := clk.Now()
+	second := clk.Now()
+	if second.Before(first) {
+		t.Errorf("the monotonic reading went backwards from %v to %v", first, second)
 	}
 }

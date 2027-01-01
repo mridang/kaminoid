@@ -33,9 +33,20 @@ public class PaginatorTest
         public string GetHost() => "";
 
         public Dictionary<string, string> GetAuthHeaders() =>
-            new() { ["Authorization"] = "Bearer t" + Interlocked.Increment(ref _counter) };
+            new() { ["Authorization"] = "Bearer token-" + Interlocked.Increment(ref _counter) };
 
         public Dictionary<string, string> GetQueryParams() => [];
+
+        public Dictionary<string, string> GetCookieParams() => [];
+    }
+
+    private sealed class KeyedAuthenticator : IAuthenticator
+    {
+        public string GetHost() => "";
+
+        public Dictionary<string, string> GetAuthHeaders() => [];
+
+        public Dictionary<string, string> GetQueryParams() => new() { ["api_key"] = "k1" };
 
         public Dictionary<string, string> GetCookieParams() => [];
     }
@@ -364,7 +375,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a paged operation reads no page until the first item or page is requested"
     )]
-    [Trait("bhv", "pagination001")]
     public async global::System.Threading.Tasks.Task APagedOperationReadsNoPageUntilTheFirstItemOrPageIsRequested()
     {
         using PagedServer server = CatalogServer(2, 2);
@@ -384,7 +394,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a token cursor operation yields every item of every page in order sending each next cursor"
     )]
-    [Trait("bhv", "pagination002")]
     public async global::System.Threading.Tasks.Task ATokenCursorOperationYieldsEveryItemOfEveryPageInOrderSendingEachNextCursor()
     {
         using PagedServer server = CatalogServer(3, 2);
@@ -397,7 +406,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "the next request is sent only when the consumer asks for more items")]
-    [Trait("bhv", "pagination003")]
     public async global::System.Threading.Tasks.Task TheNextRequestIsSentOnlyWhenTheConsumerAsksForMoreItems()
     {
         using PagedServer server = CatalogServer(3, 2);
@@ -413,10 +421,9 @@ public class PaginatorTest
     }
 
     [Fact(
-        DisplayName = "a request url is the first page only and the next pages are found as the document says"
+        DisplayName = "a request url on a pages method is the first page only, and the next pages are requested as the document says"
     )]
-    [Trait("bhv", "pagination960")]
-    public async global::System.Threading.Tasks.Task ARequestURLIsTheFirstPageOnlyAndTheNextPagesAreFoundAsTheDocumentSays()
+    public async global::System.Threading.Tasks.Task ARequestUrlOnAPagesMethodIsTheFirstPageOnlyAndTheNextPagesAreRequestedAsTheDocumentSays()
     {
         using PagedServer server = CatalogServer(3, 1);
         Paginator<Pet, string?> pages = PetApiFor(server)
@@ -455,7 +462,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "an offset and limit operation advances the offset by the items received and ends on an empty page"
     )]
-    [Trait("bhv", "pagination004")]
     public async global::System.Threading.Tasks.Task AnOffsetAndLimitOperationAdvancesTheOffsetByTheItemsReceivedAndEndsOnAnEmptyPage()
     {
         using PagedServer server = OffsetServer();
@@ -468,7 +474,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "a page number operation starts at the supplied page and increments it")]
-    [Trait("bhv", "pagination005")]
     public async global::System.Threading.Tasks.Task APageNumberOperationStartsAtTheSuppliedPageAndIncrementsIt()
     {
         using PagedServer server = PageNumberServer();
@@ -481,7 +486,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "an id cursor operation ends when has more is false")]
-    [Trait("bhv", "pagination006")]
     public async global::System.Threading.Tasks.Task AnIdCursorOperationEndsWhenHasMoreIsFalse()
     {
         using PagedServer server = AfterServer();
@@ -494,8 +498,7 @@ public class PaginatorTest
         Assert.Equal(3, server.Seen.Count);
     }
 
-    [Fact(DisplayName = "a link header operation follows rel next and ends when it is absent")]
-    [Trait("bhv", "pagination007")]
+    [Fact(DisplayName = "a Link header operation follows rel next and ends when it is absent")]
     public async global::System.Threading.Tasks.Task ALinkHeaderOperationFollowsRelNextAndEndsWhenItIsAbsent()
     {
         using PagedServer server = SameOriginFeed(3);
@@ -521,18 +524,16 @@ public class PaginatorTest
         Assert.Null(LinkHeader.Next("not a link header"));
     }
 
-    [Fact(DisplayName = "a link relation list is split on any white space")]
-    [Trait("bhv", "langcsharp083")]
-    public void ALinkRelationListIsSplitOnAnyWhiteSpace()
+    [Fact(DisplayName = "the relations of a link are split on any white space")]
+    public void TheRelationsOfALinkAreSplitOnAnyWhiteSpace()
     {
         Assert.Equal("/first", LinkHeader.Next("</first>; rel=\"prev\fnext\""));
         Assert.Equal("/first", LinkHeader.Next("</first>; rel=\"prev\nnext\""));
     }
 
     [Fact(
-        DisplayName = "a link next URL on another origin is refused and no credentials are sent to it"
+        DisplayName = "a Link next URL on another origin is refused and no credentials are sent to it"
     )]
-    [Trait("bhv", "pagination008")]
     public async global::System.Threading.Tasks.Task ALinkNextURLOnAnotherOriginIsRefusedAndNoCredentialsAreSentToIt()
     {
         using PagedServer elsewhere = new((_, _) => Reply.Ok("[" + PetJson("stolen") + "]"));
@@ -567,7 +568,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "an empty page with a next cursor continues and an absent null or empty cursor ends iteration"
     )]
-    [Trait("bhv", "pagination009")]
     public async global::System.Threading.Tasks.Task AnEmptyPageWithANextCursorContinuesAndAnAbsentNullOrEmptyCursorEndsIteration()
     {
         foreach (string end in new[] { "", ",\"next_cursor\":null", ",\"next_cursor\":\"\"" })
@@ -589,7 +589,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "pages yield one page per response with its items status headers body and next cursor"
     )]
-    [Trait("bhv", "pagination010")]
     public async global::System.Threading.Tasks.Task PagesYieldOnePagePerResponseWithItsItemsStatusHeadersBodyAndNextCursor()
     {
         using PagedServer server = new(
@@ -632,7 +631,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "the cursor passed to the paged method is the starting position and the first request sends it"
     )]
-    [Trait("bhv", "pagination011")]
     public async global::System.Threading.Tasks.Task TheCursorPassedToThePagedMethodIsTheStartingPositionAndTheFirstRequestSendsIt()
     {
         using PagedServer server = CatalogServer(3, 1);
@@ -650,7 +648,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "resuming with the next cursor of a page continues with the following page"
     )]
-    [Trait("bhv", "pagination012")]
     public async global::System.Threading.Tasks.Task ResumingWithTheNextCursorOfAPageContinuesWithTheFollowingPage()
     {
         using PagedServer server = CatalogServer(3, 1);
@@ -675,7 +672,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "every other parameter including the page size is repeated unchanged on each page request"
     )]
-    [Trait("bhv", "pagination013")]
     public async global::System.Threading.Tasks.Task EveryOtherParameterIncludingThePageSizeIsRepeatedUnchangedOnEachPageRequest()
     {
         using PagedServer server = CatalogServer(3, 1);
@@ -706,7 +702,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a repeated cursor or an offset that does not advance raises a pagination error not a loop"
     )]
-    [Trait("bhv", "pagination014")]
     public async global::System.Threading.Tasks.Task ARepeatedCursorOrAnOffsetThatDoesNotAdvanceRaisesAPaginationErrorNotALoop()
     {
         using PagedServer server = new(
@@ -733,7 +728,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "an error on a later page is raised after the earlier items are delivered and ends iteration"
     )]
-    [Trait("bhv", "pagination015")]
     public async global::System.Threading.Tasks.Task AnErrorOnALaterPageIsRaisedAfterTheEarlierItemsAreDeliveredAndEndsIteration()
     {
         using PagedServer server = new(
@@ -759,10 +753,7 @@ public class PaginatorTest
         Assert.Equal(2, server.Seen.Count);
     }
 
-    [Fact(
-        DisplayName = "a 503 on the second page is retried under the retry rules and iteration continues"
-    )]
-    [Trait("bhv", "pagination016")]
+    [Fact(DisplayName = "a 503 on the second page is retried and iteration continues")]
     public async global::System.Threading.Tasks.Task A503OnTheSecondPageIsRetriedUnderTheRetryRulesAndIterationContinues()
     {
         using PagedServer server = new(
@@ -778,7 +769,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "the per call timeout headers and retry count apply to each page request")]
-    [Trait("bhv", "pagination017")]
     public async global::System.Threading.Tasks.Task ThePerCallTimeoutHeadersAndRetryCountApplyToEachPageRequest()
     {
         using (
@@ -820,7 +810,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "stopping early sends no further request and leaves nothing to close")]
-    [Trait("bhv", "pagination018")]
     public async global::System.Threading.Tasks.Task StoppingEarlySendsNoFurtherRequestAndLeavesNothingToClose()
     {
         using PagedServer server = CatalogServer(3, 2);
@@ -849,7 +838,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "cancelling mid iteration aborts the in flight page request and is not a timeout"
     )]
-    [Trait("bhv", "pagination019")]
     public async global::System.Threading.Tasks.Task CancellingMidIterationAbortsTheInFlightPageRequestAndIsNotATimeout()
     {
         using PagedServer server = new(
@@ -885,7 +873,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "iterating a second time starts again from the starting position")]
-    [Trait("bhv", "pagination020")]
     public async global::System.Threading.Tasks.Task IteratingASecondTimeStartsAgainFromTheStartingPosition()
     {
         using PagedServer server = CatalogServer(2, 2);
@@ -902,7 +889,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a page that does not decode fails with a serialization error after the earlier items"
     )]
-    [Trait("bhv", "pagination021")]
     public async global::System.Threading.Tasks.Task APageThatDoesNotDecodeFailsWithASerializationErrorAfterTheEarlierItems()
     {
         using PagedServer server = new(
@@ -924,7 +910,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "a refreshed credential is used for the next page")]
-    [Trait("bhv", "pagination022")]
     public async global::System.Threading.Tasks.Task ARefreshedCredentialIsUsedForTheNextPage()
     {
         using PagedServer server = CatalogServer(3, 1);
@@ -932,15 +917,22 @@ public class PaginatorTest
 
         _ = await NamesAsync(api.ListPetCatalogPagesAsync());
 
-        Assert.Equal("Bearer t1", server.Seen[0].Header("Authorization"));
-        Assert.Equal("Bearer t2", server.Seen[1].Header("Authorization"));
-        Assert.Equal("Bearer t3", server.Seen[2].Header("Authorization"));
+        Assert.Equal("Bearer token-1", server.Seen[0].Header("Authorization"));
+        Assert.Equal("Bearer token-2", server.Seen[1].Header("Authorization"));
+        Assert.Equal("Bearer token-3", server.Seen[2].Header("Authorization"));
+
+        using PagedServer feed = SameOriginFeed(2);
+        PetApi keyed = PetApiFor(feed, authenticator: new KeyedAuthenticator());
+
+        _ = await NamesAsync(keyed.ListPetFeedPagesAsync());
+
+        Assert.Equal("k1", feed.Seen[1].Param("api_key"));
+        Assert.Equal("1", feed.Seen[1].Param("page"));
     }
 
     [Fact(
-        DisplayName = "an error from a link driven page request carries the path without the query"
+        DisplayName = "an error from a Link driven page request carries the path without the query"
     )]
-    [Trait("bhv", "pagination023")]
     public async global::System.Threading.Tasks.Task AnErrorFromALinkDrivenPageRequestCarriesThePathWithoutTheQuery()
     {
         using PagedServer server = new(
@@ -973,8 +965,7 @@ public class PaginatorTest
     [Fact(
         DisplayName = "an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method"
     )]
-    [Trait("bhv", "pagination024")]
-    public void AnOperationWithAmbiguousCursorsSeveralArraysOrANonGETMethodGetsNoPagedMethod()
+    public void AnOperationWithTwoCandidateCursorsTwoArrayPropertiesANonGetMethodOrSeveral2xxBodiesGetsNoPagedMethod()
     {
         HashSet<string> paged =
         [
@@ -1005,7 +996,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a paged method has the same parameters in the same order as the base method"
     )]
-    [Trait("bhv", "pagination025")]
     public void APagedMethodHasTheSameParametersInTheSameOrderAsTheBaseMethod()
     {
         foreach (
@@ -1040,7 +1030,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "the generator option overrides inference and can switch an operation or the feature off"
     )]
-    [Trait("bhv", "pagination026")]
     public void TheGeneratorOptionOverridesInferenceAndCanSwitchAnOperationOrTheFeatureOff()
     {
         HashSet<string> names = [.. typeof(PetApi).GetMethods().Select(m => m.Name)];
@@ -1053,7 +1042,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "headers and options given to the paged method are sent on every page request"
     )]
-    [Trait("bhv", "pagination027")]
     public async global::System.Threading.Tasks.Task HeadersAndOptionsGivenToThePagedMethodAreSentOnEveryPageRequest()
     {
         using PagedServer server = SameOriginFeed(3);
@@ -1077,7 +1065,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "the next pages cursor comes from the accepted response never from a retried attempt"
     )]
-    [Trait("bhv", "pagination028")]
     public async global::System.Threading.Tasks.Task TheNextPagesCursorComesFromTheAcceptedResponseNeverFromARetriedAttempt()
     {
         using PagedServer server = new(
@@ -1101,7 +1088,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a next URL in the body is followed and a next URL on another origin is refused"
     )]
-    [Trait("bhv", "pagination029")]
     public async global::System.Threading.Tasks.Task ANextURLInTheBodyIsFollowedAndANextURLOnAnotherOriginIsRefused()
     {
         using PagedServer server = NextUrlServer(3);
@@ -1140,7 +1126,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a Link header on several lines is read whole and a rel next on the second line is followed"
     )]
-    [Trait("bhv", "pagination033")]
     public async global::System.Threading.Tasks.Task ALinkHeaderOnSeveralLinesIsReadWholeAndARelNextOnTheSecondLineIsFollowed()
     {
         List<string?> asked = [];
@@ -1172,7 +1157,6 @@ public class PaginatorTest
     [Theory(DisplayName = "an empty or blank next URL in the body ends the list after one request")]
     [InlineData("")]
     [InlineData("  ")]
-    [Trait("bhv", "pagination034")]
     public async global::System.Threading.Tasks.Task AnEmptyOrBlankNextURLInTheBodyEndsTheListAfterOneRequest(
         string next
     )
@@ -1200,7 +1184,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "the first rel parameter of a link decides its relation types even when it is empty"
     )]
-    [Trait("bhv", "pagination036")]
     public void TheFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty()
     {
         Assert.Null(
@@ -1216,7 +1199,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "white space around a next link is trimmed, line breaks included")]
-    [Trait("bhv", "pagination035")]
     public async global::System.Threading.Tasks.Task WhiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded()
     {
         List<string?> asked = [];
@@ -1254,7 +1236,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a vendor extension on an operation is read as a hint and the override option wins over it"
     )]
-    [Trait("bhv", "pagination030")]
     public void AVendorExtensionOnAnOperationIsReadAsAHintAndTheOverrideOptionWinsOverIt()
     {
         Assert.Contains(typeof(PetApi).GetMethods(), m => m.Name == "ListPetNotesPagesAsync");
@@ -1263,7 +1244,6 @@ public class PaginatorTest
     [Fact(
         DisplayName = "a repeated cursor failure is a pagination error and is not a network error or an API error"
     )]
-    [Trait("bhv", "pagination031")]
     public async global::System.Threading.Tasks.Task ARepeatedCursorFailureIsAPaginationErrorAndIsNotANetworkErrorOrAnAPIError()
     {
         Assert.Equal(typeof(OpenAPIException), typeof(PaginationException).BaseType);
@@ -1282,7 +1262,6 @@ public class PaginatorTest
     }
 
     [Fact(DisplayName = "an operation that is streamed is never also given a paged method")]
-    [Trait("bhv", "pagination032")]
     public void AnOperationThatIsStreamedIsNeverAlsoGivenAPagedMethod()
     {
         Assert.DoesNotContain(
@@ -1290,5 +1269,12 @@ public class PaginatorTest
             m => m.Name.EndsWith("PagesAsync", StringComparison.Ordinal)
         );
         Assert.Contains(typeof(StoreApi).GetMethods(), m => m.Name == "ExportOrdersStreamAsync");
+    }
+
+    [Fact(DisplayName = "the first rel parameter of a link counts even when it is empty")]
+    public void TheFirstRelParameterOfALinkCountsEvenWhenItIsEmpty()
+    {
+        Assert.Null(LinkHeader.Next("</a>; rel=\"\"; rel=\"next\""));
+        Assert.Equal("/b", LinkHeader.Next("</a>; rel=\"\", </b>; rel=\"next\""));
     }
 }

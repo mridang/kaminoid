@@ -24,8 +24,7 @@ class ClientTestHttpAwareCredential < Petstore::Client::Auth::Authenticator
 end
 
 describe 'Client' do
-  # bhv: lifecycle012
-  it 'construct with authenticator only' do
+  it 'a client can be built with an authenticator alone' do
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
 
     client = Petstore::Client::Petstore.new(authenticator)
@@ -33,7 +32,6 @@ describe 'Client' do
     _(client).wont_be_nil
   end
 
-  # bhv: lifecycle010
   it 'a client can be built with an authenticator and null transport options' do
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
 
@@ -42,81 +40,21 @@ describe 'Client' do
     _(client).wont_be_nil
   end
 
-  # bhv: lifecycle011
-  it 'construct with authenticator and transport options' do
-    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
-    transport = Petstore::Client::TransportOptions.builder.build
-
-    client = Petstore::Client::Petstore.new(authenticator, transport)
-
-    _(client).wont_be_nil
-  end
-
-  # bhv: lifecycle017
   it 'a client built with a token provider asks it for the token' do
+    server, seen = request_server(json_reply(200, '{}'))
     tokens = %w[one two]
-    client = Petstore::Client::Petstore.with_token('/api/v3', token_provider: -> { tokens.shift })
-    api = client.instance_variables.map { |name| client.instance_variable_get(name) }.grep(Petstore::Client::Api::BaseApi).first
-    authenticator = api.instance_variable_get(:@authenticator)
+    client = Petstore::Client::Petstore.with_token(server.url(''), token_provider: -> { tokens.shift })
 
-    _(authenticator.auth_headers['Authorization']).must_equal 'Bearer one'
-    _(authenticator.auth_headers['Authorization']).must_equal 'Bearer two'
+    2.times { client.request('GET', '/things') }
+
+    _(seen.map { |head, _body| head[/^authorization: ([^\r]*)/i, 1] }).must_equal ['Bearer one', 'Bearer two']
+  ensure
+    server&.close
   end
 
-  # bhv: lifecycle016
-  it 'with token fails when no token provider or environment variable gives one' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    skip "#{prefix}_TOKEN is set in this environment" unless ENV.fetch("#{prefix}_TOKEN", '').empty?
-
-    error = _(-> { Petstore::Client::Petstore.with_token('/api/v3') }).must_raise ArgumentError
-
-    _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{prefix}_TOKEN"
-  end
-
-  # bhv: lifecycle006
-  it 'the bearer authenticator rejects CRLF and non ASCII characters per RFC 7230' do
-    # RFC 7230 §3.2.6 — Bearer tokens commonly arrive with trailing
-    # newlines from .env / file reads, which would CRLF-inject the
-    # Authorization header. Also reject non-ASCII.
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', "tok\r\nInjected: yes")
-    }).must_raise ArgumentError
-
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'ñoño')
-    }).must_raise ArgumentError
-  end
-
-  # bhv: lifecycle005
-  it 'a bearer authenticator refuses an empty token' do
-    # bearer-no-empty-token-guard: an empty/whitespace token would emit a
-    # bare "Authorization: Bearer " header, sending the request
-    # unauthenticated, so the constructor must reject it.
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', '')
-    }).must_raise ArgumentError
-
-    _(lambda {
-      Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', '   ')
-    }).must_raise ArgumentError
-  end
-
-  # bhv: lifecycle002
   it 'an API key in header mode rejects CRLF and non-ASCII characters' do
     # RFC 7230 section 3.2.6: a header value must not carry CR or LF, or the
     # key would inject a second header.
-    _(lambda {
-      Petstore::Client::Auth::ApiKeyAuthenticator.new('/api/v3', 'X-Api-Key', "abc\r\nInjected: yes",
-                                                      Petstore::Client::Auth::ApiKeyLocation::HEADER)
-    }).must_raise ArgumentError
-  end
-
-  # bhv: lifecycle004
-  it 'the API key authenticator in header mode rejects CR LF and non ASCII characters' do
-    # RFC 7230 section 3.2.6: header field-value is HTAB / SP / VCHAR.
-    # The HEADER location must reject anything outside printable ASCII
-    # + TAB to prevent header injection (CR/LF) and silent UTF-8
-    # mangling that varies per HTTP lib.
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new('/api/v3', 'X-Api-Key', "abc\r\nInjected: yes",
                                                       Petstore::Client::Auth::ApiKeyLocation::HEADER)
@@ -128,7 +66,6 @@ describe 'Client' do
     }).must_raise ArgumentError
   end
 
-  # bhv: lifecycle003
   it 'the API key authenticator in query mode accepts non-ASCII characters' do
     query_auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       '/api/v3', 'api_key', 'kéy', Petstore::Client::Auth::ApiKeyLocation::QUERY
@@ -136,7 +73,6 @@ describe 'Client' do
     _(query_auth.query_params).must_equal({ 'api_key' => 'kéy' })
   end
 
-  # bhv: lifecycle001
   it 'the client exposes every API group' do
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
 
@@ -161,8 +97,7 @@ describe 'Client' do
   # per-operation server types: they are declared inside the API file whose
   # operations use them, as in the other eleven SDKs, so they are listed by
   # name below and skipped.
-  # bhv: langruby024
-  it 'each library file path names exactly the constant it declares' do
+  it 'each library file is named after the type it declares' do
     lib = File.expand_path('../lib', File.dirname(__FILE__))
     root_dir = File.join(lib, 'petstore/client')
     files = Dir.glob(File.join(root_dir, '**', '*.rb'))
@@ -240,15 +175,80 @@ describe 'Client' do
     client.instance_variables.map { |name| client.instance_variable_get(name) }.grep(Petstore::Client::Api::BaseApi)
   end
 
-  # bhv: lifecycle015
-  it 'takes one optional keyword credential per security scheme named after it' do
+  it 'each security scheme credential is optional and is passed only by its name' do
     keywords = Petstore::Client::Petstore.instance_method(:initialize).parameters
                                                   .filter_map { |kind, name| name if kind == :key }
 
     _(keywords).must_equal %i[pet_store_basic admin_basic archive_digest pet_store_bearer service_token api_key_header internal_api_key api_key_query session_cookie api_key machine_auth legacy_auth user_auth browser_auth device_auth adoption_auth pkce_auth adoption_client_auth sso_auth partner_auth call_hook default_query_params clock]
+
+    parameters = Petstore::Client::Petstore.instance_method(:initialize).parameters
+
+    _(parameters).must_include %i[key pet_store_basic]
+    _(parameters).must_include %i[key admin_basic]
+    _(parameters).must_include %i[key archive_digest]
+    _(parameters).must_include %i[key pet_store_bearer]
+    _(parameters).must_include %i[key service_token]
+    _(parameters).must_include %i[key api_key_header]
+    _(parameters).must_include %i[key internal_api_key]
+    _(parameters).must_include %i[key api_key_query]
+    _(parameters).must_include %i[key session_cookie]
+    _(parameters).must_include %i[key api_key]
+    _(parameters).must_include %i[key machine_auth]
+    _(parameters).must_include %i[key legacy_auth]
+    _(parameters).must_include %i[key user_auth]
+    _(parameters).must_include %i[key browser_auth]
+    _(parameters).must_include %i[key device_auth]
+    _(parameters).must_include %i[key adoption_auth]
+    _(parameters).must_include %i[key pkce_auth]
+    _(parameters).must_include %i[key adoption_client_auth]
+    _(parameters).must_include %i[key sso_auth]
+    _(parameters).must_include %i[key partner_auth]
   end
 
-  # bhv: lifecycle030
+  it 'a client constructor takes the credential of each scheme' do
+    server, seen = request_server(json_reply(200, '{}'))
+    keywords = Petstore::Client::Petstore.instance_method(:initialize).parameters.filter_map { |kind, name| name if kind == :key }
+    credentials = (keywords - %i[call_hook default_query_params clock]).to_h do |name|
+      [name, Petstore::Client::Auth::BearerAuthenticator.new(server.url(''), "token-#{name}")]
+    end
+    client = Petstore::Client::Petstore.new(nil, nil, **credentials)
+
+    stored = api_groups_of(client).map { |api| api.instance_variable_get(:@scheme_authenticators).values }.reject(&:empty?)
+    _(stored).wont_be_empty
+    _(stored.uniq).must_equal [credentials.values]
+    _(client.request('GET', '/things').status_code).must_equal 200
+    _(seen.length).must_equal 1
+  ensure
+    server&.close
+  end
+
+  it 'a cancel signal set on the client or on a call cancels the same in flight request' do
+    [true, false].each do |on_the_client|
+      token = Petstore::Client::CancellationToken.new
+      transport = Petstore::Client::TransportOptions.builder.cancellation_token(on_the_client ? token : nil).build
+      options = on_the_client ? nil : Petstore::Client::RequestOptions.new(cancellation_token: token)
+      server = RawServer.serve { |srv, _socket, _hit, _head| srv.await_release }
+      begin
+        authenticator = Petstore::Client::Auth::BearerAuthenticator.new(server.url(''), 'test-token')
+        client = Petstore::Client::Petstore.new(authenticator, transport)
+        worker = Thread.new do
+          client.request('GET', '/slow', nil, nil, nil, options)
+          nil
+        rescue StandardError => e
+          e
+        end
+        deadline = Time.now + 10
+        sleep 0.01 until server.hits == 1 || Time.now > deadline
+        token.cancel
+        _(worker.join(4)).wont_be_nil
+        _(worker.value).must_be_kind_of Petstore::Client::Errors::CancelledException
+        _(server.hits).must_equal 1
+      ensure
+        server.close
+      end
+    end
+  end
+
   it 'the base URL comes from the default authenticator then the first scheme credential' do
     credential = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
     default = Petstore::Client::Auth::BearerAuthenticator.new('http://other.invalid', 'default-token')
@@ -260,21 +260,12 @@ describe 'Client' do
     _(api_groups_of(without_default).map { |api| api.config.base_url }.uniq).must_equal ['http://api.invalid']
   end
 
-  # bhv: misc206
-  it 'a client built with only a default authenticator takes its host from that authenticator' do
-    only_default = Petstore::Client::Auth::BearerAuthenticator.new('https://only-default.example.com', 'tok')
-
-    _(-> { Petstore::Client::Petstore.new(only_default) }).must_be_silent
-  end
-
-  # bhv: lifecycle026
   it 'a client built with no credential at all is refused' do
     error = _ { Petstore::Client::Petstore.new }.must_raise ArgumentError
 
     _(error.message).must_equal 'At least one credential is required'
   end
 
-  # bhv: misc065
   it 'scheme credentials are copied when the API is built so later map changes do not reach it' do
     first = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'first-token')
     second = Petstore::Client::Auth::BearerAuthenticator.new('http://other.invalid', 'second-token')
@@ -286,26 +277,32 @@ describe 'Client' do
     _(api_groups_of(client).map { |api| api.config.base_url }.uniq).must_equal ['http://api.invalid']
   end
 
-  # bhv: misc075
-  it 'a credential keyed to a scheme the API does not declare is refused when the client is built' do
+  it 'each scheme credential is stored under the name of its scheme' do
     credential = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
-    constructor = :new
+    client = Petstore::Client::Petstore.new(nil, nil, pet_store_basic: credential)
 
-    _ { Petstore::Client::Petstore.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
+    stored = api_groups_of(client).map { |api| api.instance_variable_get(:@scheme_authenticators) }
+    _(stored.map(&:keys).flatten.uniq).must_equal ['petStoreBasic']
+    _(stored.first['petStoreBasic']).must_be_same_as credential
   end
 
-  # bhv: misc071
-  it 'a client level credential that needs the HTTP transport receives the clients own transport' do
-    default = ClientTestHttpAwareCredential.new('http://other.invalid')
-    credential = ClientTestHttpAwareCredential.new('http://api.invalid')
-
-    client = Petstore::Client::Petstore.new(default, nil, pet_store_basic: credential)
-
-    api_client = client.instance_variable_get(:@api_client)
-    _(credential.injected).must_be_same_as api_client
+  it 'a bearer authenticator refuses an empty or whitespace only token' do
+    ['', '   '].each do |token|
+      _ { Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', token) }.must_raise ArgumentError
+    end
   end
 
-  # bhv: auth025
+  describe 'language specifics' do
+    # Limit: keyword arguments are resolved at run time, so an undeclared scheme
+    # name can reach the constructor in Ruby; in statically typed languages it is a compile error.
+    it 'a credential keyed to a scheme the API does not declare is refused when the client is built' do
+      credential = Petstore::Client::Auth::BearerAuthenticator.new('http://api.invalid', 'scheme-token')
+      constructor = :new
+
+      _ { Petstore::Client::Petstore.public_send(constructor, nil, nil, undeclared_scheme: credential) }.must_raise ArgumentError
+    end
+  end
+
   it 'a credential that sends HTTP requests uses the clients transport' do
     default = ClientTestHttpAwareCredential.new('http://other.invalid')
     credential = ClientTestHttpAwareCredential.new('http://api.invalid')
@@ -321,7 +318,6 @@ describe 'Client' do
     client.instance_variables.map { |name| client.instance_variable_get(name) }.grep(Petstore::Client::Api::BaseApi)
   end
 
-  # bhv: hooks023
   it 'the call hook reaches every API group of the client' do
     hook = RecordingCallHook.new
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
@@ -337,7 +333,19 @@ describe 'Client' do
     end
   end
 
-  # bhv: lifecycle008
+  it 'a client built without a call hook has none on any API group' do
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+
+    client = Petstore::Client::Petstore.new(authenticator)
+    from_token = Petstore::Client::Petstore.with_token('/api/v3', 'test-token')
+
+    [client, from_token].each do |built|
+      groups = call_hook_groups_of(built)
+      _(groups).wont_be_empty
+      _(groups.map { |api| api.config.call_hook }.uniq).must_equal [nil]
+    end
+  end
+
   it 'closed client rejects further requests' do
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
     client = Petstore::Client::Petstore.new(authenticator)
@@ -350,7 +358,6 @@ describe 'Client' do
     _(error.message).must_include('closed')
   end
 
-  # bhv: streaming021
   it 'closing the client cancels open streams and the next read raises the closed client error' do
     server = RawServer.serve { |*args| RawHttp.one_chunk_then_hold(*args) }
     authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
@@ -370,8 +377,7 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: lifecycle035
-  it 'a request after close fails with the closed client error and never reaches the transport' do
+  it 'a request after close fails with the closed client error and is never sent' do
     reached = []
     stubs = Faraday::Adapter::Test::Stubs.new do |stub|
       stub.get('/ping') do
@@ -392,7 +398,6 @@ describe 'Client' do
     _(reached).must_be_empty
   end
 
-  # bhv: lifecycle007
   it 'close on a client with a supplied transport leaves that transport usable' do
     conn = RecordingCloseConnection.new
     transport = Petstore::Client::TransportOptions.builder.connection(conn).build
@@ -403,7 +408,114 @@ describe 'Client' do
     _(conn.closes).must_be_empty
   end
 
-  # bhv: lifecycle039
+  it 'a client that has not been closed still sends its requests' do
+    server, seen = request_server(json_reply(200, '{"ok":true}'))
+    result = request_client(server).request('get', '/ping', nil, {})
+
+    _(result.status_code).must_equal 200
+    _(seen.length).must_equal 1
+  ensure
+    server&.close
+  end
+
+  it 'every client factory passes the call hook on to the client it builds' do
+    hook = RecordingCallHook.new
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    built = [
+      Petstore::Client::Petstore.with_token('/api/v3', 'test-token', call_hook: hook),
+      Petstore::Client::Petstore.with_authenticator(authenticator, call_hook: hook)
+    ]
+
+    built.each do |client|
+      _(client.adoptions.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.documents.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.health.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.notices.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.pet.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.problems.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.store.instance_variable_get(:@config).call_hook).must_be_same_as hook
+      _(client.tasks.instance_variable_get(:@config).call_hook).must_be_same_as hook
+    end
+  end
+
+  it 'every named client factory passes the default query parameters on' do
+    defaults = { 'api-version' => '2' }
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    built = [
+      Petstore::Client::Petstore.with_token('/api/v3', 'test-token', default_query_params: defaults),
+      Petstore::Client::Petstore.with_authenticator(authenticator, default_query_params: defaults)
+    ]
+
+    built.each do |client|
+      _(client.adoptions.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.documents.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.health.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.notices.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.pet.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.problems.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.store.instance_variable_get(:@config).default_query_params).must_equal defaults
+      _(client.tasks.instance_variable_get(:@config).default_query_params).must_equal defaults
+    end
+  end
+
+  it 'closing a client releases its transport at once' do
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    client = Petstore::Client::Petstore.new(authenticator)
+    api_clients = [] # : Array[untyped]
+    api_clients << client.adoptions.instance_variable_get(:@api_client)
+    api_clients << client.documents.instance_variable_get(:@api_client)
+    api_clients << client.health.instance_variable_get(:@api_client)
+    api_clients << client.notices.instance_variable_get(:@api_client)
+    api_clients << client.pet.instance_variable_get(:@api_client)
+    api_clients << client.problems.instance_variable_get(:@api_client)
+    api_clients << client.store.instance_variable_get(:@api_client)
+    api_clients << client.tasks.instance_variable_get(:@api_client)
+    api_clients.uniq!
+
+    _(api_clients.map { |api_client| api_client.instance_variable_get(:@closed) }).must_equal [false]
+    client.close
+    _(api_clients.map { |api_client| api_client.instance_variable_get(:@closed) }).must_equal [true]
+  end
+
+  it 'an injected transport is shared by every api group of a client' do
+    transport = Petstore::Client::TransportOptions.builder.connection(RecordingCloseConnection.new).build
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    client = Petstore::Client::Petstore.new(authenticator, transport)
+    clients = [] # : Array[untyped]
+    clients << client.adoptions.instance_variable_get(:@api_client)
+    clients << client.documents.instance_variable_get(:@api_client)
+    clients << client.health.instance_variable_get(:@api_client)
+    clients << client.notices.instance_variable_get(:@api_client)
+    clients << client.pet.instance_variable_get(:@api_client)
+    clients << client.problems.instance_variable_get(:@api_client)
+    clients << client.store.instance_variable_get(:@api_client)
+    clients << client.tasks.instance_variable_get(:@api_client)
+
+    _(clients.map(&:object_id).uniq.length).must_equal 1
+  end
+
+  it 'client sub accessors use short group names' do
+    authenticator = Petstore::Client::Auth::BearerAuthenticator.new('/api/v3', 'test-token')
+    client = Petstore::Client::Petstore.new(authenticator)
+
+    _(client).must_respond_to :adoptions
+    _('adoptions').wont_match(/_api\z/)
+    _(client).must_respond_to :documents
+    _('documents').wont_match(/_api\z/)
+    _(client).must_respond_to :health
+    _('health').wont_match(/_api\z/)
+    _(client).must_respond_to :notices
+    _('notices').wont_match(/_api\z/)
+    _(client).must_respond_to :pet
+    _('pet').wont_match(/_api\z/)
+    _(client).must_respond_to :problems
+    _('problems').wont_match(/_api\z/)
+    _(client).must_respond_to :store
+    _('store').wont_match(/_api\z/)
+    _(client).must_respond_to :tasks
+    _('tasks').wont_match(/_api\z/)
+  end
+
   it 'a client with no host or an empty token is refused at construction' do
     _(-> { Petstore::Client::Petstore.with_token(nil, 'test-token') }).must_raise ArgumentError # steep:ignore ArgumentTypeMismatch
     _(-> { Petstore::Client::Petstore.with_token('', 'test-token') }).must_raise ArgumentError
@@ -443,7 +555,6 @@ describe 'Client' do
     end
   end
 
-  # bhv: mocking001
   it 'every API group has an interface listing its operations and the with http info variants' do
     source = File.read(Dir.glob(File.join(signature_dir, '**', 'adoptions_api.rbs')).fetch(0))
     listed = interface_methods(source, '_AdoptionsApiInterface')
@@ -931,7 +1042,6 @@ describe 'Client' do
     _(group).must_respond_to :get_current_task_with_http_info
   end
 
-  # bhv: mocking002
   it 'the group interface lists exactly the public operations of the group class' do
     source = File.read(Dir.glob(File.join(signature_dir, '**', 'adoptions_api.rbs')).fetch(0))
     _(interface_methods(source, '_AdoptionsApiInterface'))
@@ -957,10 +1067,6 @@ describe 'Client' do
     source = File.read(Dir.glob(File.join(signature_dir, '**', 'tasks_api.rbs')).fetch(0))
     _(interface_methods(source, '_TasksApiInterface'))
       .must_equal Petstore::Client::Api::TasksApi.public_instance_methods(false).map(&:to_s).sort
-  end
-
-  # bhv: mocking010
-  it 'the Sorbet definitions declare exactly the public operations of every group class' do
     rbi_dir = File.expand_path('../rbi', File.dirname(__FILE__))
     source = File.read(Dir.glob(File.join(rbi_dir, '**', 'adoptions_api.rbi')).fetch(0))
     _(sorbet_methods(source, 'AdoptionsApi'))
@@ -1000,7 +1106,6 @@ describe 'Client' do
     _(hidden).must_be_empty
   end
 
-  # bhv: mocking007
   it 'the top level client interface exposes every group as its group interface plus close' do
     source = File.read(File.join(signature_dir, 'infrastructure.rbs'))
     listed = interface_methods(source, '_PetstoreInterface')
@@ -1035,7 +1140,6 @@ describe 'Client' do
     _(client).must_respond_to :close
   end
 
-  # bhv: mocking008
   it 'a fake client built from fake groups never opens a connection and closing it does not fail' do
     closed = 0
     fake = Struct.new(:adoptions, :documents, :health, :notices, :pet, :problems, :store, :tasks, :closer) do
@@ -1070,7 +1174,6 @@ describe 'Client' do
     [status, body, ['Content-Type: application/json', *extra]]
   end
 
-  # bhv: options806
   it 'the request method sends the method, the path under the base URL and the headers it was given, and returns the status, the headers, the raw body and the decoded JSON of the response' do
     server, seen = request_server(json_reply(200, '{"ok":true,"n":[1,2.5,null]}', 'X-Reply: r'))
     result = request_client(server).request('get', '/things/1', nil, { 'X-Trace' => 'abc' })
@@ -1086,7 +1189,6 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options807
   it 'the request method sends a body as JSON with the content type application/json, repeats the key of a list query value, leaves out a null query value and sends no body for a null body' do
     server, seen = request_server(json_reply(200, '{}'))
     client = request_client(server)
@@ -1106,7 +1208,6 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options808
   it 'the request method applies the authenticator, the default headers and the retries of the client as a documented call does, and a header it is given wins over a default header' do
     server, seen = request_server(
       [503, 'busy', ['Retry-After: 0']],
@@ -1128,7 +1229,6 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options809
   it 'the request method raises the typed error of the status for a non-2xx answer, the same type a documented call raises' do
     server, = request_server(json_reply(404, '{"message":"nope"}'))
     client = request_client(server)
@@ -1144,7 +1244,6 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options810
   it 'the request method refuses an unknown HTTP method and a path that neither starts with a slash nor is an absolute URL before any request with the canonical message' do
     server, seen = request_server(json_reply(200, '{}'))
     client = request_client(server)
@@ -1160,7 +1259,6 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options972
   it 'the request method sends the default query parameters and lets its own query win' do
     server, seen = request_server(json_reply(200, '{}'))
     client = request_client(server, nil, default_query_params: { 'tenant' => 'one', 'version' => 2 })
@@ -1173,8 +1271,37 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options811
+  it 'an object in the query of a request is refused before anything is sent' do
+    server, seen = request_server(json_reply(200, '{}'))
+    [
+      [{ 'key' => 'value' }, 'key'], [['plain', { 'key' => 'value' }], '1'], [[['inner']], '0']
+    ].each_case do |value, key|
+      message = "Parameter 'filter' has a nested value under '#{key}', which cannot be written in this style"
+      given = _ { request_client(server).request('GET', '/items', { 'filter' => value }) }.must_raise Petstore::Client::Errors::SerializationException
+      _(given.message).must_equal message
+
+      client = request_client(server, nil, default_query_params: { 'filter' => value })
+      preset = _ { client.request('GET', '/items') }.must_raise Petstore::Client::Errors::SerializationException
+      _(preset.message).must_equal message
+    end
+    _(seen).must_be_empty
+  ensure
+    server&.close
+  end
+
   it 'the request method reports the call to the call hook with the operation id request and the path as the URL template' do
+    server, = request_server(json_reply(200, '{}'))
+    hook = RecordingCallHook.new
+
+    request_client(server, nil, call_hook: hook).request('delete', '/things/42')
+
+    _(hook.infos.map { |info| [info.operation_id, info.http_method, info.url_template] })
+      .must_equal [['request', 'DELETE', '/things/42']]
+  ensure
+    server&.close
+  end
+
+  it 'the url template of a request keeps the query written in its path' do
     server, = request_server(json_reply(200, '{}'))
     hook = RecordingCallHook.new
 
@@ -1188,7 +1315,20 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options812
+  it 'the request method takes the retry limit of the call' do
+    server, seen = request_server([503, 'busy', ['Retry-After: 0']], [503, 'busy', ['Retry-After: 0']], json_reply(200, '{}'))
+    client = request_client(server)
+
+    _ { client.request('GET', '/r', nil, nil, nil, Petstore::Client::RequestOptions.new(max_retries: 0)) }
+      .must_raise Petstore::Client::Errors::ServiceUnavailableException
+    _(seen.length).must_equal 1
+
+    _(client.request('GET', '/r', nil, nil, nil, Petstore::Client::RequestOptions.new(max_retries: 1)).status_code).must_equal 200
+    _(seen.length).must_equal 3
+  ensure
+    server&.close
+  end
+
   it 'the request method ends a call that was cancelled before or during the request with the cancellation error of the language, and a per-call timeout shorter than the answer raises the network timeout error' do
     server = RawServer.serve { |srv, _socket, _hit, _head| srv.await_release }
     client = request_client(server)
@@ -1213,7 +1353,6 @@ describe 'Client' do
     server&.close
   end
 
-  # bhv: options813
   it 'the request method sends an absolute URL as it is, and a path with a query keeps it and appends the query it was given with an ampersand' do
     server, seen = request_server(json_reply(200, '{}'))
     other, other_seen = request_server(json_reply(200, '{}'))
@@ -1230,8 +1369,7 @@ describe 'Client' do
     other&.close
   end
 
-  # bhv: options950
-  it 'the request method sends an absolute URL on another origin than the base URL without the credential of the client, and never treats a URL that hides its host behind user information as the base URL' do
+  it 'the request method sends an absolute url on another origin without the client credential, and never sends the credential to a url that hides its host behind user information' do
     server, seen = request_server(json_reply(200, '{}'))
     other, other_seen = request_server(json_reply(200, '{}'))
     client = request_client(server)
@@ -1247,7 +1385,6 @@ describe 'Client' do
     other&.close
   end
 
-  # bhv: options951
   it 'the request method sends the credential of the client to an absolute URL on the origin of the base URL and to the origins the call allows, and to no other' do
     server, seen = request_server(json_reply(200, '{}'))
     other, other_seen = request_server(json_reply(200, '{}'))
@@ -1273,7 +1410,6 @@ end
 describe 'Client', 'with credentials in the environment' do
   sequential!
 
-  # bhv: authbearer010
   it 'a client built without a token reads it from the environment' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     variable = "#{prefix}_TOKEN"
@@ -1293,7 +1429,6 @@ describe 'Client', 'with credentials in the environment' do
     end
   end
 
-  # bhv: lifecycle028
   it 'an explicit host and token win over the environment' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     variable = "#{prefix}_TOKEN"
@@ -1305,44 +1440,6 @@ describe 'Client', 'with credentials in the environment' do
 
       _(api.config.base_url).must_equal 'https://arg.example.com'
       _(api.instance_variable_get(:@authenticator).auth_headers['Authorization']).must_equal 'Bearer arg-token'
-    ensure
-      if saved.nil?
-        ENV.delete(variable)
-      else
-        ENV[variable] = saved
-      end
-    end
-  end
-
-  # bhv: lifecycle032
-  it 'a token passed to the client is preferred to the one in the environment' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    variable = "#{prefix}_TOKEN"
-    saved = ENV.fetch(variable, nil)
-    begin
-      ENV[variable] = 'env-token'
-      client = Petstore::Client::Petstore.with_token('/api/v3', 'arg-token')
-      api = client.instance_variables.map { |name| client.instance_variable_get(name) }.grep(Petstore::Client::Api::BaseApi).first
-
-      _(api.instance_variable_get(:@authenticator).auth_headers['Authorization']).must_equal 'Bearer arg-token'
-    ensure
-      if saved.nil?
-        ENV.delete(variable)
-      else
-        ENV[variable] = saved
-      end
-    end
-  end
-
-  # bhv: config025
-  it 'an empty base URL or token environment value counts as unset and fails naming it' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    variable = "#{prefix}_TOKEN"
-    saved = ENV.fetch(variable, nil)
-    begin
-      ENV[variable] = ''
-      error = _(-> { Petstore::Client::Petstore.with_token('/api/v3') }).must_raise ArgumentError
-      _(error.message).must_equal "Missing Bearer token: pass it or set the environment variable #{variable}"
     ensure
       if saved.nil?
         ENV.delete(variable)

@@ -79,7 +79,7 @@ func (o TicketSettingsPace) MarshalJSON() ([]byte, error) {
 	case TicketMood, TicketTempo:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of TicketSettingsPace", o.value)
+	return nil, fmt.Errorf("TicketSettingsPace holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

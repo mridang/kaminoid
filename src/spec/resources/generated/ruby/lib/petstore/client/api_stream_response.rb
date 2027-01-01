@@ -75,7 +75,8 @@ module Petstore::Client
     private
 
     # The first +max_bytes+ of the body, or what could be read of it when the
-    # stream fails.
+    # stream fails. Only a failure of the stream is held back: a cancellation, or
+    # any other error raised into the reading thread, reaches the caller.
     def read_up_to(max_bytes)
       buffer = ''.b
       while buffer.bytesize < max_bytes
@@ -85,7 +86,7 @@ module Petstore::Client
         buffer << chunk
       end
       buffer
-    rescue StandardError
+    rescue Errors::ApiException, IOError, SystemCallError
       buffer || ''.b
     end
 

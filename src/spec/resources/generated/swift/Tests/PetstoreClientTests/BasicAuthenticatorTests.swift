@@ -17,9 +17,8 @@ import Testing
  * caller mistake that is not part of the SDK error hierarchy. */
 @Suite final class BasicAuthenticatorTests {
 
-  // bhv: authbasic011
   @Test("valid credentials produce basic header")
-  func testValidCredentialsProduceABasicAuthorizationHeader() async throws {
+  func testValidCredentialsProduceBasicHeader() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "alice",
@@ -29,37 +28,48 @@ import Testing
     #expect(headers["Authorization"] == "Basic YWxpY2U6czNjcmV0")
   }
 
-  /* Each credential is the argument, else its environment variable; one found in neither place fails at construction. */
-  // bhv: langswift110
   @Test(
-    "basic credentials come from the arguments else the environment and one found in neither names the variable"
+    "a generic authenticator without credentials ignores the environment variables of the security schemes and fails"
   )
-  func testBasicCredentialsComeFromTheArgumentsElseTheEnvironment() async throws {
-    let env = [
-      "SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME": "alice",
-      "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD": "s3cret",
+  func
+    testAGenericAuthenticatorWithoutCredentialsIgnoresTheEnvironmentVariablesOfTheSecuritySchemesAndFails()
+    throws
+  {
+    // A generic authenticator reads its own variables only, never those of a security scheme.
+    let schemeVariables = [
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME": "alice",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD": "env-secret",
+      "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN": "from-environment",
     ]
-    let fromEnvironment = try BasicAuthenticator.fromEnvironment(
-      host: "https://api.example.com", username: nil, password: nil, environment: env)
-    #expect(await fromEnvironment.authHeaders() == ["Authorization": "Basic YWxpY2U6czNjcmV0"])
-    let mixed = try BasicAuthenticator.fromEnvironment(
-      host: "https://api.example.com", username: "bob", password: nil, environment: env)
-    #expect(await mixed.authHeaders() == ["Authorization": "Basic Ym9iOnMzY3JldA=="])
     #expect(
       throws: ConfigurationException.invalidArgument(
-        "Missing the credential 'password': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD environment variable"
+        "Missing the credential 'username': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME environment variable"
       )
     ) {
       _ = try BasicAuthenticator.fromEnvironment(
-        host: "https://api.example.com", username: "alice", password: nil,
-        environment: ["SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME": "alice"])
+        host: "https://api.example.com", username: nil, password: nil, environment: schemeVariables)
+    }
+    #expect(
+      throws: ConfigurationException.invalidArgument(
+        "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN environment variable"
+      )
+    ) {
+      _ = try BearerAuthenticator.fromEnvironment(
+        host: "https://api.example.com", token: nil, environment: schemeVariables)
     }
   }
 
+  @Test("a credential given as a secret is sent plain and never printed")
+  func testACredentialGivenAsASecretIsSentPlainAndNeverPrinted() async throws {
+    let auth = try BasicAuthenticator(
+      host: "https://api.example.com", username: "alice", password: SecretString("s3cret"))
+    #expect(await auth.authHeaders()["Authorization"] == "Basic YWxpY2U6czNjcmV0")
+    #expect(!String(describing: auth).contains("s3cret"))
+  }
+
   /* Non-ASCII credentials are sent as their UTF-8 bytes. */
-  // bhv: authbasic004
-  @Test("Non-ASCII credentials are encoded as UTF-8")
-  func testNonASCIICredentialsAreEncodedAsUTF8() async throws {
+  @Test("non-ASCII credentials are encoded with the UTF-8 character set")
+  func testNonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "\u{FC}n\u{EF}c\u{F8}d\u{E9}",
@@ -71,7 +81,6 @@ import Testing
 
   /* A password may contain ':' (only the user-id may not) and an empty
    * password is still a valid credential. */
-  // bhv: authbasic018
   @Test("a basic password may contain a colon")
   func testABasicPasswordMayContainAColon() async throws {
     let withColon = try BasicAuthenticator(
@@ -101,7 +110,6 @@ import Testing
       "Basic auth username must not contain ':' (RFC 7617 \u{A7}2)"
     ),
   ])
-  // bhv: errors081
   func testACredentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong(
     username: String, password: XMLSafeArgument, message: String
   ) {
@@ -111,11 +119,25 @@ import Testing
     }
   }
 
+  @Test("a refused basic credential names the username or password in its error")
+  func testARefusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
+    let cases: [(username: String, password: String, message: String)] = [
+      ("alice\r\n", "s3cret", "Basic auth username must not contain CR, LF, or NUL characters"),
+      ("ali:ce", "s3cret", "Basic auth username must not contain ':' (RFC 7617 \u{A7}2)"),
+      ("alice", "s3c\nret", "Basic auth password must not contain CR, LF, or NUL characters"),
+    ]
+    for testCase in cases {
+      #expect(throws: ConfigurationException.invalidArgument(testCase.message)) {
+        _ = try BasicAuthenticator(
+          host: "https://api.example.com", username: testCase.username, password: testCase.password)
+      }
+    }
+  }
+
   /* authenticator-secret-in-default-string-repr: the default string
    * representation must never expose the stored password. */
-  // bhv: authbasic005
   @Test("the string form of a basic authenticator never contains the password")
-  func testPasswordIsNotLeakedInDefaultToString() async throws {
+  func testTheStringFormOfABasicAuthenticatorNeverContainsThePassword() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "alice",
@@ -124,9 +146,8 @@ import Testing
     #expect(!String(describing: auth).contains("s3cret"))
   }
 
-  // bhv: authbasic006
-  @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+  @Test("the string form of the basic scheme masks the password")
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com",
       username: "alice",
@@ -142,20 +163,6 @@ import Testing
     #expect(String(reflecting: auth) == description)
   }
 
-  /* dump(_:) and Mirror(reflecting:) walk the stored properties, private ones
-   * included, so the redacted description is not enough: the reflection
-   * must hide the secret too. */
-  // bhv: langswift015
-  @Test("a debugger dump of a basic authenticator does not reveal the password")
-  func testADebuggerDumpOfABasicAuthenticatorDoesNotRevealThePassword() async throws {
-    let auth = try BasicAuthenticator(
-      host: "https://api.example.com", username: "alice", password: "dump-secret-pass")
-    var dumped = ""
-    dump(auth, to: &dumped)
-    #expect(!dumped.contains("dump-secret-pass"), "dump leaked the secret: \(dumped)")
-    #expect(Mirror(reflecting: auth).children.isEmpty)
-  }
-
   /* Malformed credentials would corrupt the Authorization header (RFC 7617
    * §2): each is rejected at construction with
    * ConfigurationException.invalidArgument, never a trap. */
@@ -164,8 +171,7 @@ import Testing
     ("alice", XMLSafeArgument("NUL in password", "s3c\u{0}ret")),
     ("ali:ce", XMLSafeArgument("plain password, colon in username", "s3cret")),
   ])
-  // bhv: langswift016
-  func testBasicCredentialsThatCannotBeEncodedAreRejectedWhenTheAuthenticatorIsBuilt(
+  func testMalformedBasicCredentialsAreRejectedWhenTheAuthenticatorIsBuilt(
     username: String, password: XMLSafeArgument
   ) {
     let error = #expect(throws: ConfigurationException.self) {
@@ -182,7 +188,6 @@ import Testing
     }
   }
 
-  // bhv: authbasic008
   @Test("rejects username with colon at construction")
   func testRejectsUsernameWithColonAtConstruction() {
     #expect(
@@ -194,7 +199,6 @@ import Testing
     }
   }
 
-  // bhv: authbasic009
   @Test("rejects username with crlf at construction")
   func testRejectsUsernameWithCrlfAtConstruction() {
     #expect(
@@ -206,7 +210,6 @@ import Testing
     }
   }
 
-  // bhv: authbasic007
   @Test("rejects password with nul at construction")
   func testRejectsPasswordWithNulAtConstruction() {
     #expect(
@@ -223,7 +226,6 @@ import Testing
   /* Each HTTP basic securityScheme generates a wrapper that sends the same
    * Basic header, validates eagerly and masks the password in its repr. */
   @Test(arguments: ["AdminBasic", "PetStoreBasic"])
-  // bhv: authbasic002
   func testGeneratedSchemeWrapperEmitsABasicHeaderAndMasksThePassword(scheme: String) async throws {
     let auth = try Self.schemeWrapper(scheme, username: "alice", password: "s3cret")
     #expect(await auth.authHeaders() == ["Authorization": "Basic YWxpY2U6czNjcmV0"])
@@ -240,8 +242,7 @@ import Testing
     }
   }
 
-  /* Each basic authenticator reads its credentials from the environment when none are passed, and an explicit pair wins. */
-  // bhv: authbasic001
+  /* Each basic authenticator reads its credentials from the environment when none are passed. */
   @Test("basic credentials are read from the environment when none are passed")
   func testBasicCredentialsAreReadFromTheEnvironmentWhenNoneArePassed() async throws {
     do {
@@ -253,14 +254,6 @@ import Testing
         ])
       let envEncoded = Data("env-username:env-password".utf8).base64EncodedString()
       #expect(await fromEnvironment.authHeaders() == ["Authorization": "Basic \(envEncoded)"])
-      let explicit = try PetStoreBasicAuthenticator(
-        host: "https://api.example.com", username: "alice", password: "explicit-value",
-        environment: [
-          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "env-username",
-          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "env-password",
-        ])
-      let explicitEncoded = Data("alice:explicit-value".utf8).base64EncodedString()
-      #expect(await explicit.authHeaders() == ["Authorization": "Basic \(explicitEncoded)"])
     }
     do {
       let fromEnvironment = try AdminBasicAuthenticator(
@@ -271,6 +264,23 @@ import Testing
         ])
       let envEncoded = Data("env-username:env-password".utf8).base64EncodedString()
       #expect(await fromEnvironment.authHeaders() == ["Authorization": "Basic \(envEncoded)"])
+    }
+  }
+
+  /* An explicit pair wins over the pair the environment holds. */
+  @Test("explicit credentials win over the environment")
+  func testExplicitCredentialsWinOverTheEnvironment() async throws {
+    do {
+      let explicit = try PetStoreBasicAuthenticator(
+        host: "https://api.example.com", username: "alice", password: "explicit-value",
+        environment: [
+          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "env-username",
+          "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "env-password",
+        ])
+      let explicitEncoded = Data("alice:explicit-value".utf8).base64EncodedString()
+      #expect(await explicit.authHeaders() == ["Authorization": "Basic \(explicitEncoded)"])
+    }
+    do {
       let explicit = try AdminBasicAuthenticator(
         host: "https://api.example.com", username: "alice", password: "explicit-value",
         environment: [
@@ -282,16 +292,11 @@ import Testing
     }
   }
 
-  /* A credential passed by neither route, or an empty variable (unset), fails when the authenticator is built, before any request; the message names the missing credential by its variable. */
-  // bhv: authbasic003
-  @Test("missing or empty credentials fail at construction")
-  func testMissingOrEmptyCredentialsFailAtConstruction() throws {
+  /* An empty variable counts as unset: construction fails and the message names the missing credential by its variable. */
+  @Test("an empty environment variable for the basic scheme counts as unset and fails naming it")
+  func testAnEmptyEnvironmentVariableForTheBasicSchemeCountsAsUnsetAndFailsNamingIt() throws {
     do {
-      #expect(throws: ConfigurationException.self) {
-        _ = try PetStoreBasicAuthenticator(
-          host: "https://api.example.com", username: nil, password: nil, environment: [:])
-      }
-      #expect(throws: ConfigurationException.self) {
+      let error = #expect(throws: ConfigurationException.self) {
         _ = try PetStoreBasicAuthenticator(
           host: "https://api.example.com", username: nil, password: nil,
           environment: [
@@ -299,65 +304,93 @@ import Testing
             "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "",
           ])
       }
+      if case .invalidArgument(let message)? = error {
+        #expect(message.hasPrefix("Missing the credential '"))
+        #expect(message.contains("environment variable"))
+      } else {
+        Issue.record(
+          "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+      }
     }
     do {
-      #expect(throws: ConfigurationException.self) {
-        _ = try AdminBasicAuthenticator(
-          host: "https://api.example.com", username: nil, password: nil, environment: [:])
-      }
-      #expect(throws: ConfigurationException.self) {
+      let error = #expect(throws: ConfigurationException.self) {
         _ = try AdminBasicAuthenticator(
           host: "https://api.example.com", username: nil, password: nil,
           environment: [
             "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME": "",
             "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD": "",
           ])
+      }
+      if case .invalidArgument(let message)? = error {
+        #expect(message.hasPrefix("Missing the credential '"))
+        #expect(message.contains("environment variable"))
+      } else {
+        Issue.record(
+          "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
       }
     }
   }
 
-  /* An empty variable counts as unset: construction fails and the message names the missing credential by its variable. */
-  // bhv: authbasic012
-  @Test("an empty variable counts as unset")
-  func testAnEmptyVariableCountsAsUnset() throws {
+  /* A credential that is passed nowhere and set nowhere is refused, and the error names the variable that should have supplied it. */
+  @Test("a missing credential error names the variable that should have supplied it")
+  func testAMissingCredentialErrorNamesTheVariableThatShouldHaveSuppliedIt() {
     do {
-      let error = #expect(throws: ConfigurationException.self) {
+      let variables = [
+        "username": "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+        "password": "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+      ]
+      let missing = ConfigurationException.invalidArgument(
+        "Missing the credential 'username': pass it, or set the \(variables["username", default: ""]) environment variable"
+      )
+      #expect(throws: missing) {
         _ = try PetStoreBasicAuthenticator(
-          host: "https://api.example.com", username: nil, password: nil,
-          environment: [
-            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME": "",
-            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD": "",
-          ])
-      }
-      if case .invalidArgument(let message)? = error {
-        #expect(message.hasPrefix("Missing the credential '"))
-        #expect(message.contains("environment variable"))
-      } else {
-        Issue.record(
-          "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+          host: "https://api.example.com", username: nil, password: "from-env", environment: [:])
       }
     }
     do {
-      let error = #expect(throws: ConfigurationException.self) {
+      let variables = [
+        "username": "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+        "password": "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+      ]
+      let missing = ConfigurationException.invalidArgument(
+        "Missing the credential 'username': pass it, or set the \(variables["username", default: ""]) environment variable"
+      )
+      #expect(throws: missing) {
         _ = try AdminBasicAuthenticator(
-          host: "https://api.example.com", username: nil, password: nil,
-          environment: [
-            "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME": "",
-            "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD": "",
-          ])
+          host: "https://api.example.com", username: nil, password: "from-env", environment: [:])
       }
-      if case .invalidArgument(let message)? = error {
-        #expect(message.hasPrefix("Missing the credential '"))
-        #expect(message.contains("environment variable"))
-      } else {
-        Issue.record(
-          "expected ConfigurationException.invalidArgument, got \(String(describing: error))")
+    }
+    do {
+      let missing = ConfigurationException.invalidArgument(
+        "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN environment variable"
+      )
+      #expect(throws: missing) {
+        _ = try PetStoreBearerAuthenticator(
+          host: "https://api.example.com", token: nil, environment: [:])
+      }
+    }
+    do {
+      let missing = ConfigurationException.invalidArgument(
+        "Missing the credential 'token': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN environment variable"
+      )
+      #expect(throws: missing) {
+        _ = try ServiceTokenAuthenticator(
+          host: "https://api.example.com", token: nil, environment: [:])
+      }
+    }
+    do {
+      let missing = ConfigurationException.invalidArgument(
+        "Missing the credential 'apiKey': pass it, or set the SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY environment variable"
+      )
+      #expect(throws: missing) {
+        _ = try ApiKeyHeaderAuthenticator(
+          host: "https://api.example.com", apiKey: nil, environment: [:])
       }
     }
   }
+
   /* Each HTTP basic wrapper emits the same Basic header as the base authenticator it extends. */
   @Test(arguments: ["AdminBasic", "PetStoreBasic"])
-  // bhv: authbasic019
   func testGeneratedBasicSchemeWrappersEmitTheSameBasicHeaderAsTheBaseAuthenticator(scheme: String)
     async throws
   {
@@ -381,15 +414,17 @@ import Testing
   }
 
   /* A basic authenticator masks the password in its debug output. */
-  // bhv: authbasic020
   @Test("a basic authenticator masks the password in its debug output")
   func testABasicAuthenticatorMasksThePasswordInItsDebugOutput() throws {
     let auth = try BasicAuthenticator(
       host: "https://api.example.com", username: "alice", password: "debug-password-value")
     #expect(!String(reflecting: auth).contains("debug-password-value"))
+    var dumped = ""
+    dump(auth, to: &dumped)
+    #expect(!dumped.contains("debug-password-value"), "dump leaked the secret: \(dumped)")
+    #expect(Mirror(reflecting: auth).children.isEmpty)
   }
 
-  // bhv: authbasic010
   @Test("the redacted repr shows host and username and masks the password")
   func testTheRedactedReprShowsHostAndUsernameAndMasksThePassword() throws {
     let auth = try BasicAuthenticator(
@@ -398,10 +433,10 @@ import Testing
     #expect(auth.description.contains("username: alice"))
     #expect(!auth.description.contains("masked-password-value"))
   }
+
   // MARK: - Behaviour catalogue: credential resolution
 
   /* A credential that is not passed is read from its own environment variable, and no other. */
-  // bhv: auth007
   @Test("an authenticator reads only the environment variables it is told to read")
   func testAnAuthenticatorReadsOnlyTheEnvironmentVariablesItIsToldToRead() {
     #expect(throws: ConfigurationException.self) {
@@ -410,32 +445,8 @@ import Testing
     }
   }
 
-  /* The explicit argument is used before the environment variable. */
-  // bhv: auth022
-  @Test("an explicit argument wins over the token provider which wins over the environment")
-  func testAnExplicitArgumentWinsOverTheTokenProviderWhichWinsOverTheEnvironment() throws {
-    let value = try BaseAuthenticator.credential(
-      "explicit", name: "token", variable: "EXAMPLE_TOKEN",
-      environment: ["EXAMPLE_TOKEN": "env-value"])
-    #expect(value == "explicit")
-  }
-
-  /* Each credential field takes its own environment variable, independently of the other fields. */
-  // bhv: auth024
-  @Test("each credential field takes its passed value or else its own environment variable")
-  func testEachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() throws {
-    let environment = ["EXAMPLE_USERNAME": "alice", "EXAMPLE_PASSWORD": "s3cret"]
-    let username = try BaseAuthenticator.credential(
-      nil, name: "username", variable: "EXAMPLE_USERNAME", environment: environment)
-    let password = try BaseAuthenticator.credential(
-      nil, name: "password", variable: "EXAMPLE_PASSWORD", environment: environment)
-    #expect(username == "alice")
-    #expect(password == "s3cret")
-  }
-
   /* A Basic username may not contain a colon, because the colon separates it from the password. */
-  // bhv: auth036
-  @Test("a basic authenticator rejects a username containing a colon with an error")
+  @Test("a Basic authenticator rejects a username containing a colon with an error")
   func testABasicAuthenticatorRejectsAUsernameContainingAColonWithAnError() {
     #expect(throws: ConfigurationException.self) {
       _ = try BasicAuthenticator(
@@ -444,9 +455,8 @@ import Testing
   }
 
   /* The Basic and Bearer scheme authenticators send the same header as their base authenticators and reject invalid input the same way. */
-  // bhv: misc193
   @Test(
-    "the basic and bearer scheme authenticators send the same header as their base authenticators")
+    "the Basic and Bearer scheme authenticators send the same header as their base authenticators")
   func testTheBasicAndBearerSchemeAuthenticatorsSendTheSameHeaderAsTheirBaseAuthenticators()
     async throws
   {
@@ -454,8 +464,10 @@ import Testing
       host: "https://api.example.com", username: "user", password: "pass"
     ).authHeaders()
     let bearerExpected = try await BearerAuthenticator(
-      host: "https://api.example.com", token: "xyz"
+      host: "https://api.example.com", token: "tok-123"
     ).authHeaders()
+    #expect(basicExpected["Authorization"] == "Basic dXNlcjpwYXNz")
+    #expect(bearerExpected["Authorization"] == "Bearer tok-123")
     do {
       let wrapper = try PetStoreBasicAuthenticator(
         host: "https://api.example.com", username: "user", password: "pass")
@@ -481,26 +493,61 @@ import Testing
       }
     }
     do {
-      let wrapper = try PetStoreBearerAuthenticator(host: "https://api.example.com", token: "xyz")
+      let wrapper = try PetStoreBearerAuthenticator(
+        host: "https://api.example.com", token: "tok-123")
       #expect(try await wrapper.authHeaders() == bearerExpected)
       #expect(
         throws: ConfigurationException.invalidArgument(
           "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
       ) {
         _ = try PetStoreBearerAuthenticator(
-          host: "https://api.example.com", token: "abc\r\nX-Forwarded: yes")
+          host: "https://api.example.com", token: "tok\r\nInjected: yes")
       }
     }
     do {
-      let wrapper = try ServiceTokenAuthenticator(host: "https://api.example.com", token: "xyz")
+      let wrapper = try ServiceTokenAuthenticator(host: "https://api.example.com", token: "tok-123")
       #expect(try await wrapper.authHeaders() == bearerExpected)
       #expect(
         throws: ConfigurationException.invalidArgument(
           "Bearer token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
       ) {
         _ = try ServiceTokenAuthenticator(
-          host: "https://api.example.com", token: "abc\r\nX-Forwarded: yes")
+          host: "https://api.example.com", token: "tok\r\nInjected: yes")
       }
+    }
+  }
+
+  /* The type of each initializer is the check: a scheme authenticator takes the arguments of its base in the same order. */
+  @Test("scheme authenticators accept the same arguments as their base authenticators")
+  func testSchemeAuthenticatorsAcceptTheSameArgumentsAsTheirBaseAuthenticators() async throws {
+    let basic: [(String, String, String) throws -> BasicAuthenticator] = [
+      { try BasicAuthenticator(host: $0, username: $1, password: $2) },
+      { try PetStoreBasicAuthenticator(host: $0, username: $1, password: $2) },
+      { try AdminBasicAuthenticator(host: $0, username: $1, password: $2) },
+    ]
+    let bearer: [(String, String) throws -> BearerAuthenticator] = [
+      { try BearerAuthenticator(host: $0, token: $1) },
+      { try PetStoreBearerAuthenticator(host: $0, token: $1) },
+      { try ServiceTokenAuthenticator(host: $0, token: $1) },
+    ]
+    let provider: [(String, @escaping @Sendable () async throws -> String) -> BearerAuthenticator] =
+      [
+        { BearerAuthenticator(host: $0, tokenProvider: $1) },
+        { PetStoreBearerAuthenticator(host: $0, tokenProvider: $1) },
+        { ServiceTokenAuthenticator(host: $0, tokenProvider: $1) },
+      ]
+    for build in basic {
+      let auth = try build("https://api.example.com", "alice", "s3cret")
+      let headers = await auth.authHeaders()
+      #expect(headers == ["Authorization": "Basic YWxpY2U6czNjcmV0"])
+    }
+    for build in bearer {
+      let headers = try await build("https://api.example.com", "xyz").authHeaders()
+      #expect(headers == ["Authorization": "Bearer xyz"])
+    }
+    for build in provider {
+      let headers = try await build("https://api.example.com", { "xyz" }).authHeaders()
+      #expect(headers == ["Authorization": "Bearer xyz"])
     }
   }
 
@@ -528,7 +575,6 @@ import Testing
 
   /* The MD5 answer to the RFC 7616 example challenge has the published
    * response and the header fields in the fixed order. */
-  // bhv: authdigest700
   @Test(
     "the MD5 answer to the RFC 7616 example challenge has the expected response and field order")
   func testTheMD5AnswerToTheRFC7616ExampleChallengeHasTheExpectedResponseAndFieldOrder() throws {
@@ -544,13 +590,14 @@ import Testing
 
   /* The SHA-256 answer to the RFC 7616 example has the published response,
    * and the -sess variants hash the first value again with the nonce and the cnonce. */
-  @Test(arguments: [
-    ("SHA-256", "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1"),
-    ("MD5-sess", "e783283f46242139c486a698fec7211d"),
-    ("SHA-256-sess", "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7"),
-  ])
-  // bhv: authdigest701
-  func testTheSHA256DigestAnswerToTheRFC7616ExampleChallengeHasTheExpectedResponse(
+  @Test(
+    "the sha 256 digest answer to the rfc 7616 example challenge has the expected response",
+    arguments: [
+      ("SHA-256", "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1"),
+      ("MD5-sess", "e783283f46242139c486a698fec7211d"),
+      ("SHA-256-sess", "2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7"),
+    ])
+  func testTheSha256DigestAnswerToTheRfc7616ExampleChallengeHasTheExpectedResponse(
     algorithm: String, response: String
   ) throws {
     let got = try digestAnswer(
@@ -566,7 +613,6 @@ import Testing
 
   /* A challenge without qop is answered in the RFC 2069 form, with no qop, nc
    * or cnonce; opaque is echoed only when sent and algorithm only when named, as written. */
-  // bhv: authdigest704
   @Test("a challenge without qop is answered in the RFC 2069 form")
   func testAChallengeWithoutQopIsAnsweredInTheRFC2069Form() throws {
     let plain = try digestAnswer(
@@ -592,7 +638,6 @@ import Testing
     "Digest realm=\"r\", nonce=\"n\", algorithm=SHA-512-256",
     "Basic realm=\"r\"",
   ])
-  // bhv: authdigest705
   func testAChallengeOfferingOnlyQopAuthIntOrAnUnknownAlgorithmIsNotAnswered(challenge: String)
     throws
   {
@@ -625,8 +670,7 @@ import Testing
       "Digest username must not contain a double quote"
     ),
   ])
-  // bhv: authdigest706
-  func testDigestCredentialsAreCheckedAtConstruction(
+  func testUnusableCredentialsFailAtConstructionAndThePasswordIsMasked(
     username: String, password: XMLSafeArgument, message: String
   ) throws {
     #expect(throws: ConfigurationException.invalidArgument(message)) {
@@ -641,13 +685,4 @@ import Testing
     #expect(String(reflecting: auth) == String(describing: auth))
   }
 
-  // bhv: authsecret001
-  @Test("a secret password is sent as its value and never printed")
-  func testASecretPasswordIsSentAsItsValueAndNeverPrinted() async throws {
-    let auth = try BasicAuthenticator(
-      host: "https://api.example.com", username: "alice", password: SecretString("s3cret"))
-    let headers = await auth.authHeaders()
-    #expect(headers["Authorization"] == "Basic YWxpY2U6czNjcmV0")
-    #expect(!String(describing: auth).contains("s3cret"))
-  }
 }

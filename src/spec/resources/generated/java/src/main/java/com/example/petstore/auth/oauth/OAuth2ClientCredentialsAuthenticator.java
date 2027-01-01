@@ -94,7 +94,7 @@ public class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
     this.host = host;
     this.clientId = requireNoControlCharacters("client id", clientId);
     this.clientSecret = new SecretString(requireNoControlCharacters("client secret", clientSecret));
-    this.tokenUrl = tokenUrl;
+    this.tokenUrl = java.util.Objects.requireNonNull(tokenUrl, "tokenUrl");
     this.scopes = List.copyOf(scopes);
     this.clientAuthMethod = clientAuthMethod;
     this.tokenManager = new OAuth2TokenManager();

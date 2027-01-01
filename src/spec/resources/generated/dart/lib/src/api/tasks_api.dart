@@ -73,6 +73,8 @@ class TasksApi extends BaseApi implements TasksApiInterface {
   /// - Tags: tasks
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /tasks/current`
   @override
   Future<Task> getCurrentTask(GetCurrentTaskOptions? options) async {
     final result = await getCurrentTaskWithHttpInfo(options);
@@ -98,6 +100,8 @@ class TasksApi extends BaseApi implements TasksApiInterface {
   ///
   /// - Tags: tasks
   ///
+  ///
+  /// `GET /tasks/current`
   @override
   Future<ApiResult<Task>> getCurrentTaskWithHttpInfo(
     GetCurrentTaskOptions? options,

@@ -123,7 +123,6 @@ describe Petstore::Client::Paginator do
     Petstore::Client::Api::Options::ListPetCatalogOptions.new(**members)
   end
 
-  # bhv: pagination001
   it 'a paged operation reads no page until the first item or page is requested' do
     server = catalog_server(2, 2)
     list = pet_api_for(server).list_pet_catalog_pages
@@ -136,7 +135,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination002
   it 'a token cursor operation yields every item of every page in order sending each next cursor' do
     server = catalog_server(3, 2)
     _(names(pet_api_for(server).list_pet_catalog_pages)).must_equal %w[p0-0 p0-1 p1-0 p1-1 p2-0 p2-1]
@@ -145,7 +143,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination003
   it 'the next request is sent only when the consumer asks for more items' do
     server = catalog_server(3, 2)
     items = pet_api_for(server).list_pet_catalog_pages.items
@@ -157,7 +154,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination004
   it 'an offset and limit operation advances the offset by the items received and ends on an empty page' do
     server = offset_server
     _(names(pet_api_for(server).list_pet_offsets_pages)).must_equal %w[p0 p1 p2 p3 p4]
@@ -166,7 +162,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination005
   it 'a page number operation starts at the supplied page and increments it' do
     server = page_number_server
     _(names(pet_api_for(server).list_pet_page_numbers_pages)).must_equal %w[p0 p1 p2 p3 p4]
@@ -175,7 +170,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination006
   it 'an id cursor operation ends when has more is false' do
     server = after_server
     _(names(pet_api_for(server).list_pets_after_pages)).must_equal %w[p0 p1 p2 p3 p4]
@@ -184,7 +178,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination007
   it 'a Link header operation follows rel next and ends when it is absent' do
     server = same_origin_feed(3)
     _(names(pet_api_for(server).list_pet_feed_pages)).must_equal %w[f0 f1 f2]
@@ -194,7 +187,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination008
   it 'a Link next URL on another origin is refused and no credentials are sent to it' do
     elsewhere = PagedServer.new { |_request, _number| PagedReply.ok("[#{pet_json('stolen')}]") }
     origin = PagedServer.new do |_request, _number|
@@ -212,7 +204,6 @@ describe Petstore::Client::Paginator do
     origin&.close
   end
 
-  # bhv: pagination009
   it 'an empty page with a next cursor continues and an absent null or empty cursor ends iteration' do
     ['', ',"next_cursor":null', ',"next_cursor":""'].each_case do |ending|
       server = PagedServer.new do |request, _number|
@@ -229,7 +220,6 @@ describe Petstore::Client::Paginator do
     end
   end
 
-  # bhv: pagination010
   it 'pages yield one page per response with its items status headers body and next cursor' do
     server = PagedServer.new do |request, _number|
       page = page_of(request)
@@ -247,7 +237,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination011
   it 'the cursor passed to the paged method is the starting position and the first request sends it' do
     server = catalog_server(3, 1)
     _(names(pet_api_for(server).list_pet_catalog_pages(catalog_options(cursor: 'c1')))).must_equal %w[p1-0 p2-0]
@@ -256,7 +245,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination012
   it 'resuming with the next cursor of a page continues with the following page' do
     server = catalog_server(3, 1)
     api = pet_api_for(server)
@@ -267,7 +255,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination013
   it 'every other parameter including the page size is repeated unchanged on each page request' do
     server = catalog_server(3, 1)
     names(pet_api_for(server).list_pet_catalog_pages(catalog_options(limit: 1, headers: { 'X-Keep' => 'yes' })))
@@ -281,7 +268,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination014
   it 'a repeated cursor or an offset that does not advance raises a pagination error not a loop' do
     server = PagedServer.new { |_request, number| PagedReply.ok(%({"items":[#{pet_json("p#{number}")}],"next_cursor":"c1"})) }
     delivered, failure = read_until_error(pet_api_for(server).list_pet_catalog_pages, Petstore::Client::Errors::PaginationException)
@@ -292,7 +278,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination015
   it 'an error on a later page is raised after the earlier items are delivered and ends iteration' do
     server = PagedServer.new do |request, _number|
       request.param('cursor').nil? ? PagedReply.ok(catalog_body(0, 2, 3)) : PagedReply.new(404, '{}', {}, 0)
@@ -305,8 +290,7 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination016
-  it 'a 503 on the second page is retried under the retry rules and iteration continues' do
+  it 'a 503 on the second page is retried and iteration continues' do
     server = PagedServer.new do |_request, number|
       page = number == 1 ? 0 : 1
       number == 2 ? PagedReply.status(503) : PagedReply.ok(catalog_body(page, 1, 2))
@@ -318,7 +302,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination017
   it 'the per call timeout headers and retry count apply to each page request' do
     server = PagedServer.new do |_request, number|
       page = number == 2 ? 0 : 1
@@ -341,7 +324,6 @@ describe Petstore::Client::Paginator do
     slow&.close
   end
 
-  # bhv: pagination018
   it 'stopping early sends no further request and leaves nothing to close' do
     server = catalog_server(3, 2)
     _(pet_api_for(server).list_pet_catalog_pages.items.first.name).must_equal 'p0-0'
@@ -353,7 +335,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination019
   it 'cancelling mid iteration aborts the in flight page request and is not a timeout' do
     cancelled = Class.new(StandardError)
     server = PagedServer.new do |request, _number|
@@ -378,7 +359,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination020
   it 'iterating a second time starts again from the starting position' do
     server = catalog_server(2, 2)
     list = pet_api_for(server).list_pet_catalog_pages
@@ -389,7 +369,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination021
   it 'a page that does not decode fails with a serialization error after the earlier items' do
     server = PagedServer.new do |_request, number|
       PagedReply.ok(number == 1 ? catalog_body(0, 1, 2) : '{"items":[{"id":"not a number","name":"x","photoUrls":[]}]}')
@@ -400,7 +379,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination022
   it 'a refreshed credential is used for the next page' do
     server = catalog_server(3, 1)
     names(pet_api_for(server, authenticator: PagedRotatingAuthenticator.new).list_pet_catalog_pages)
@@ -411,7 +389,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination023
   it 'an error from a Link driven page request carries the path without the query' do
     server = PagedServer.new do |request, _number|
       if request.param('page')
@@ -429,7 +406,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination024
   it 'an operation with two candidate cursors, two array properties, a non-GET method or several 2xx bodies gets no paged method' do
     paged = Petstore::Client::Api::PetApi.public_instance_methods(false).grep(/_pages\z/).sort
     _(paged).must_equal %i[
@@ -439,7 +415,6 @@ describe Petstore::Client::Paginator do
     _(Petstore::Client::Api::PetApi.public_method_defined?(:list_pet_matches)).must_equal true
   end
 
-  # bhv: pagination025
   it 'a paged method has the same parameters in the same order as the base method' do
     server = catalog_server(1, 1)
     %i[list_pet_catalog list_pet_events list_pet_feed list_pet_next_url list_pet_notes list_pet_offsets list_pet_page_numbers list_pets_after].each_case do |base|
@@ -451,7 +426,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination026
   it 'the generator option overrides inference and can switch an operation or the feature off' do
     api = Petstore::Client::Api::PetApi
     _(api.public_method_defined?(:list_pet_events_pages)).must_equal true
@@ -459,7 +433,6 @@ describe Petstore::Client::Paginator do
     _(api.public_method_defined?(:list_pet_archive)).must_equal true
   end
 
-  # bhv: pagination027
   it 'headers and options given to the paged method are sent on every page request' do
     server = same_origin_feed(3)
     options = Petstore::Client::Api::Options::ListPetFeedOptions.new(limit: 1, headers: { 'X-Keep' => 'yes' })
@@ -471,7 +444,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination028
   it 'the next pages cursor comes from the accepted response never from a retried attempt' do
     server = PagedServer.new do |request, number|
       if number == 1
@@ -487,7 +459,6 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination033
   it 'a Link header on several lines is read whole and a rel next on the second line is followed' do
     asked = []
     fetch = lambda do |url|
@@ -501,7 +472,6 @@ describe Petstore::Client::Paginator do
     _(asked).must_equal [nil, 'http://localhost/items?page=2']
   end
 
-  # bhv: pagination035
   it 'white space around a next link is trimmed, line breaks included' do
     asked = []
     fetch = lambda do |url|
@@ -515,7 +485,6 @@ describe Petstore::Client::Paginator do
     _(asked).must_equal [nil, 'http://localhost/items?page=2']
   end
 
-  # bhv: pagination034
   it 'an empty or blank next URL in the body ends the list after one request' do
     ['', '  '].each do |following|
       requests = 0
@@ -531,7 +500,6 @@ describe Petstore::Client::Paginator do
     end
   end
 
-  # bhv: pagination029
   it 'a next URL in the body is followed and a next URL on another origin is refused' do
     server = next_url_server(3)
     _(names(pet_api_for(server).list_pet_next_url_pages)).must_equal %w[f0 f1 f2]
@@ -552,12 +520,10 @@ describe Petstore::Client::Paginator do
     origin&.close
   end
 
-  # bhv: pagination030
   it 'a vendor extension on an operation is read as a hint and the override option wins over it' do
     _(Petstore::Client::Api::PetApi.public_method_defined?(:list_pet_notes_pages)).must_equal true
   end
 
-  # bhv: pagination031
   it 'a repeated cursor failure is a pagination error and is not a network error or an API error' do
     error_class = Petstore::Client::Errors::PaginationException
     _(error_class.superclass).must_equal ::Petstore::Client::Errors::OpenAPIException
@@ -568,8 +534,7 @@ describe Petstore::Client::Paginator do
     server&.close
   end
 
-  # bhv: pagination960
-  it 'a request url is the first page only and the next pages are found as the document says' do
+  it 'a request url on a pages method is the first page only, and the next pages are requested as the document says' do
     server = catalog_server(3, 1)
     paginator = pet_api_for(server).list_pet_catalog_pages(catalog_options(request_url: "#{server.url}/saved/list?cursor=c1"))
     # Every read starts again from the URL.
@@ -595,15 +560,13 @@ describe Petstore::Client::Paginator do
     links&.close
   end
 
-  # bhv: pagination032
   it 'an operation that is streamed is never also given a paged method' do
     store = Petstore::Client::Api::StoreApi
     _(store.public_instance_methods(false).grep(/_pages\z/)).must_be_empty
     _(store.public_method_defined?(:export_orders_stream)).must_equal true
   end
 
-  # bhv: langruby107
-  it 'the text form of a page shows the item count and the status and no item cursor or body' do
+  it 'the text form of a page shows its item count and status and never its items or body' do
     result = Petstore::Client::ApiResult.new(status_code: 200, data: nil, raw_body: 'private-body', headers: {})
     page = Petstore::Client::Page.new(items: %w[private-a private-b], next_cursor: 'private-c', result: result)
 
@@ -611,12 +574,36 @@ describe Petstore::Client::Paginator do
     _(page.to_s).must_equal page.inspect
   end
 
-  # bhv: pagination036
   it 'the first rel parameter of a link counts even when it is empty' do
     {
       '</items?page=2>; rel=""; rel="next"' => ['i1'],
       '</items?page=2>; rel="next"; rel="prev"' => %w[i1 i2],
       "</items?page=2>; rel=\"last\u000bnext\"" => %w[i1 i2]
+    }.each_case do |header, read|
+      asked = []
+      fetch = lambda do |url|
+        asked << url
+        links = url.nil? ? { 'Link' => header } : {}
+        Petstore::Client::ApiResult.new(status_code: 200, data: ["i#{asked.size}"], raw_body: '', headers: links)
+      end
+      pages = Petstore::Client::Paginator.of_link(base_url: 'http://localhost/items', fetch: fetch,
+                                                  items: :itself.to_proc, request_path: '/items')
+      _(pages.to_a).must_equal read
+    end
+  end
+
+  it 'the first rel parameter of a link decides its relation types even when it is empty' do
+    _(Petstore::Client::LinkHeader.next_target('<https://api.example.com/items?page=2>; rel=""; rel="next"')).must_be_nil
+    _(Petstore::Client::LinkHeader.next_target('<https://api.example.com/items?page=2>; rel="prev"; rel="next"')).must_be_nil
+    _(Petstore::Client::LinkHeader.next_target("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""))
+      .must_equal 'https://api.example.com/items?page=2'
+  end
+
+  it 'the relations of a link are split on any white space' do
+    {
+      "</items?page=2>; rel=\"prev\tnext\"" => %w[i1 i2],
+      '</items?page=2>; rel="prev   next"' => %w[i1 i2],
+      "</items?page=2>; rel=\"prev\u000bnext\"" => %w[i1 i2]
     }.each_case do |header, read|
       asked = []
       fetch = lambda do |url|

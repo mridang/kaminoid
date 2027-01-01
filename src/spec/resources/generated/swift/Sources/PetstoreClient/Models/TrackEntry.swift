@@ -106,3 +106,5 @@ public struct TrackEntry: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.medium), forKey: .medium)
   }
 }
+
+extension TrackEntry: JSONObjectModel {}

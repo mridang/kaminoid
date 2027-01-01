@@ -77,12 +77,12 @@ class ConstUnion {
         'Cannot serialize ConstUnion: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is ConstChildA || v is ConstChildB || false)) {
       throw SerializationException(
-        'Cannot serialize ConstUnion: ${v.runtimeType} is not a variant of ConstUnion',
+        'ConstUnion holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {
@@ -94,7 +94,7 @@ class ConstUnion {
   factory ConstUnion.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw SerializationException(
-        'Data does not match any oneOf schemas for ConstUnion',
+        'Expected a JSON object for ConstUnion, got ${jsonTypeName(json)}',
       );
     }
     final disc = json['object'];

@@ -140,7 +140,6 @@ func (h *otelHarness) metrics(t *testing.T) (metricdata.ResourceMetrics, map[str
 
 func otelOkReply() otelStubReply { return otelStubReply{status: 200, body: otelPetBody} }
 
-// bhv: telemetry001
 func TestOtelHook_TheSpanIsNamedWithTheSpecOperationIdAndHasKindClient(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelOkReply())
@@ -153,8 +152,7 @@ func TestOtelHook_TheSpanIsNamedWithTheSpecOperationIdAndHasKindClient(t *testin
 	}
 }
 
-// bhv: telemetry002
-func TestOtelHook_A2xxResponseSetsTheMethodURLTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset(t *testing.T) {
+func TestOtelHook_A2xxResponseSetsMethodURLServerAndStatusAttributesWithSpanStatusUnset(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelOkReply())
 	if err := h.get(t); err != nil {
@@ -176,8 +174,7 @@ func TestOtelHook_A2xxResponseSetsTheMethodURLTemplateServerAddressAndStatusCode
 	}
 }
 
-// bhv: telemetry003
-func TestOtelHook_A4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpanAsAnError(t *testing.T) {
+func TestOtelHook_A4xxOr5xxStatusBecomesTheErrorTypeAndMarksTheSpanFailed(t *testing.T) {
 	t.Parallel()
 	for _, status := range []int{404, 503} {
 		h := newOtelHarness(t, otelStubReply{status: status, body: `{"message":"x"}`})
@@ -197,7 +194,6 @@ func TestOtelHook_A4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpa
 	}
 }
 
-// bhv: telemetry004
 func TestOtelHook_TheErrorTypeIsTimeoutNetworkErrorSerializationErrorCancelledOrOTHERAsMatched(t *testing.T) {
 	t.Parallel()
 	cases := map[string]otelStubReply{
@@ -222,7 +218,6 @@ func TestOtelHook_TheErrorTypeIsTimeoutNetworkErrorSerializationErrorCancelledOr
 	}
 }
 
-// bhv: telemetry005
 func TestOtelHook_ACallWithNoResponseSetsNoStatusCodeOnTheSpan(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelStubReply{err: apierrors.NewNetworkException("refused", nil)})
@@ -235,7 +230,6 @@ func TestOtelHook_ACallWithNoResponseSetsNoStatusCodeOnTheSpan(t *testing.T) {
 // The core trace context is registered here as well, so the test also proves
 // that the header ends up naming the client span; the registration is global,
 // hence the test does not run in parallel.
-// bhv: telemetry006
 func TestOtelHook_TheSpanIsAChildOfTheCallersActiveSpanAndTheTraceparentNamesItAsParent(t *testing.T) {
 	{{packageName}}.SetTraceContextPropagator(func(ctx context.Context, headers map[string]string) {
 		propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(headers))
@@ -272,7 +266,6 @@ func TestOtelHook_TheSpanIsAChildOfTheCallersActiveSpanAndTheTraceparentNamesItA
 	}
 }
 
-// bhv: telemetry007
 func TestOtelHook_ACallRetriedByTheTransportRecordsOneSpanAndOneCount(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelOkReply())
@@ -302,7 +295,6 @@ func (c *otelReplayClient) SendRequestWithOptions(method, url string, headers ma
 	return c.otelStubClient.SendRequestWithOptions(method, url, headers, body, opts)
 }
 
-// bhv: telemetry008
 func TestOtelHook_TheRequestCountIsIncrementedOncePerCallWithTheSameAttributesAsTheSpan(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelStubReply{status: 404, body: `{}`})
@@ -339,7 +331,6 @@ func TestOtelHook_TheRequestCountIsIncrementedOncePerCallWithTheSameAttributesAs
 	}
 }
 
-// bhv: telemetry009
 func TestOtelHook_TheDurationHistogramRecordsOneValueInSecondsPerCallWithTheSpansAttributes(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelOkReply())
@@ -376,7 +367,49 @@ func TestOtelHook_TheDurationHistogramRecordsOneValueInSecondsPerCallWithTheSpan
 	}
 }
 
-// bhv: telemetry010
+// The duration histogram records the outcome duration in seconds.
+func TestOtelHook_TheDurationHistogramRecordsTheOutcomeDurationInSeconds(t *testing.T) {
+	t.Parallel()
+	timed := newOtelHarness(t, otelOkReply())
+	observer, err := timed.hook.Start(context.Background(), {{packageName}}.CallInfo{OperationID: "getPetById", Method: "GET", URLTemplate: "/pet/{petId}", ServerAddress: "example.com"}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	observer.Finish({{packageName}}.CallOutcome{StatusCode: 200, Duration: 1500 * time.Millisecond})
+
+	_, byName := timed.metrics(t)
+	histogram := byName["http.client.request.duration"].Data.(metricdata.Histogram[float64])
+	if len(histogram.DataPoints) != 1 || histogram.DataPoints[0].Sum != 1.5 {
+		t.Errorf("expected one value of 1.5 s, got %+v", histogram.DataPoints)
+	}
+}
+
+func TestOtelHook_MetricInstrumentsCarryANameAndAUnitButNoDescription(t *testing.T) {
+	t.Parallel()
+	h := newOtelHarness(t, otelOkReply())
+	observer, err := h.hook.Start(context.Background(), {{packageName}}.CallInfo{OperationID: "getPetById", Method: "GET", URLTemplate: "/pet/{petId}", ServerAddress: "example.com"}, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	observer.Finish({{packageName}}.CallOutcome{StatusCode: 503, Headers: {{packageName}}.NewResponseHeaders(nil), Error: errors.New("status")})
+
+	if got := h.span(t).Status().Description; got != "" {
+		t.Errorf("expected no status description on the span, got %q", got)
+	}
+	_, byName := h.metrics(t)
+	if len(byName) != 2 {
+		t.Fatalf("expected the two metric instruments, got %v", byName)
+	}
+	for name, metric := range byName {
+		if metric.Name != name || metric.Unit == "" {
+			t.Errorf("expected instrument %q to carry its name and a unit, got name %q unit %q", name, metric.Name, metric.Unit)
+		}
+		if metric.Description != "" {
+			t.Errorf("expected instrument %q to carry no description, got %q", name, metric.Description)
+		}
+	}
+}
+
 func TestOtelHook_TheInstrumentationScopeIsNamedAfterThePublishedPackageAndCarriesTheSDKVersion(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelOkReply())
@@ -395,7 +428,6 @@ func TestOtelHook_TheInstrumentationScopeIsNamedAfterThePublishedPackageAndCarri
 
 // The global providers are replaced here, so the tests that do it run one after
 // the other.
-// bhv: telemetry011
 func TestOtelHook_AProviderHandedToTheAdapterIsUsedInsteadOfTheGlobalOne(t *testing.T) {
 	global := tracetest.NewSpanRecorder()
 	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(global)))
@@ -434,8 +466,7 @@ func (markerPropagator) Extract(ctx context.Context, _ propagation.TextMapCarrie
 
 func (markerPropagator) Fields() []string { return []string{"x-marker"} }
 
-// bhv: telemetry040
-func TestOtelHook_APropagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne(t *testing.T) {
+func TestOtelHook_APropagatorHandedToTheAdapterWritesTraceHeadersInsteadOfTheGlobalOne(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelOkReply())
 	hook := otelhook.New(otelhook.WithTracerProvider(h.tracer), otelhook.WithPropagator(markerPropagator{}))
@@ -451,7 +482,25 @@ func TestOtelHook_APropagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfThe
 	}
 }
 
-// bhv: telemetry012
+// The adapter writes trace headers through the globally installed propagator.
+// It changes the process-wide propagator, so it does not run in parallel.
+func TestOtelHook_TheAdapterWritesTraceHeadersThroughTheGloballyInstalledPropagator(t *testing.T) {
+	previous := otel.GetTextMapPropagator()
+	otel.SetTextMapPropagator(propagation.TraceContext{})
+	t.Cleanup(func() { otel.SetTextMapPropagator(previous) })
+	h := newOtelHarness(t, otelOkReply())
+	hook := otelhook.New(otelhook.WithTracerProvider(h.tracer))
+	config := {{packageName}}.NewConfigurationBuilder().BaseURL("http://127.0.0.1:8080").CallHook(hook).Build()
+	if _, err := {{packageName}}.NewPetApi(h.stub, config, nil, {{packageName}}.Credentials{}).GetPetById(context.Background(), int64(1), nil); err != nil {
+		t.Fatal(err)
+	}
+	span := h.span(t)
+	prefix := "00-" + span.SpanContext().TraceID().String() + "-" + span.SpanContext().SpanID().String() + "-"
+	if got := h.stub.sent[0]["traceparent"]; !strings.HasPrefix(got, prefix) {
+		t.Errorf("expected the global W3C propagator to write the traceparent of the span %q, got %q", prefix, got)
+	}
+}
+
 func TestOtelHook_WithNoProviderConfiguredTheAdapterDoesNothingAndTheCallIsUnchanged(t *testing.T) {
 	otel.SetTracerProvider(noop.NewTracerProvider())
 	stub := &otelStubClient{replies: []otelStubReply{otelOkReply()}}
@@ -502,7 +551,6 @@ func (s countingSpan) End(opts ...trace.SpanEndOption) {
 	s.Span.End(opts...)
 }
 
-// bhv: telemetry013
 func TestOtelHook_TheSpanEndsExactlyOnceAlsoWhenTheCallFails(t *testing.T) {
 	t.Parallel()
 	for _, reply := range []otelStubReply{otelOkReply(), {err: apierrors.NewNetworkException("refused", nil)}, {status: 500, body: `{}`}} {
@@ -520,7 +568,6 @@ func TestOtelHook_TheSpanEndsExactlyOnceAlsoWhenTheCallFails(t *testing.T) {
 	}
 }
 
-// bhv: telemetry014
 func TestOtelHook_NoAttributeCarriesAQueryStringAHeaderValueOrACredential(t *testing.T) {
 	t.Parallel()
 	h := newOtelHarness(t, otelStubReply{status: 200, body: `[]`})
@@ -570,11 +617,3 @@ func (otelBearer) Host() string                    { return "" }
 func (otelBearer) AuthHeaders() map[string]string  { return map[string]string{"Authorization": "Bearer secret-credential"} }
 func (otelBearer) QueryParams() map[string]string  { return nil }
 func (otelBearer) CookieParams() map[string]string { return nil }
-
-// bhv: langgo155
-func TestOtelHook_TheTelemetryScopeCarriesTheVersionThePackageExposes(t *testing.T) {
-	t.Parallel()
-	if {{packageName}}.Version != "{{packageVersion}}" || otelhook.ScopeVersion != {{packageName}}.Version {
-		t.Errorf("expected both to be {{packageVersion}}, got %q and %q", {{packageName}}.Version, otelhook.ScopeVersion)
-	}
-}

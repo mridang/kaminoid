@@ -107,6 +107,7 @@ final class LinkHeader {
                         }
                     }
                 }
+                /* The first rel parameter counts, even an empty one (RFC 8288 section 3.3). */
                 if (name.equals("rel") && !seenRel) {
                     seenRel = true;
                     for (String relation : value.toString().trim().split("\\s+", -1)) {

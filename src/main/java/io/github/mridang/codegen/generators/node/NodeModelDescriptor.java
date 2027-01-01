@@ -49,6 +49,9 @@ public final class NodeModelDescriptor {
             }
         }
         for (final DecidedModel.Field field : model.fields()) {
+            if (NodeModelBlocks.refusesNullDespiteDefault(field)) {
+                uses.add("missingField");
+            }
             final Shape s = field.shape();
             if (s == null) {
                 continue;
@@ -473,8 +476,8 @@ public final class NodeModelDescriptor {
         final String orNull = "%{nullable?, true})";
         return ShapeCodec.declare()
                 .rule("decode", "secret", "(x: unknown) => ObjectSerializer.deserializeSecret(x%{nullable?, true})")
-                .rule("decode", "list", "(x: unknown) => ObjectSerializer.deserializeArray(x, %{item:decode})")
-                .rule("decode", "map", "(x: unknown) => ObjectSerializer.deserializeMap(x, %{item:decode})")
+                .rule("decode", "list", "(x: unknown) => %{nullable?x === null ? null : }ObjectSerializer.deserializeArray(x, %{item:decode})")
+                .rule("decode", "map", "(x: unknown) => %{nullable?x === null ? null : }ObjectSerializer.deserializeMap(x, %{item:decode})")
                 .rule("decode", "decimal", "(x: unknown) => ObjectSerializer.deserializeDecimal(x, %{decimalString?true}%{!decimalString?false}" + orNull)
                 .rule("decode", "enumeration", "(x: unknown) => ObjectSerializer.deserializeEnum<%{type}>(x, %{type} as unknown as Record<string, unknown>)")
                 .rule("decode", "bytes", leaf + "Uint8Array>(x, 'byte'" + orNull)

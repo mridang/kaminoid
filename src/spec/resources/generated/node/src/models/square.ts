@@ -93,6 +93,9 @@ export class Square extends Shape {
         throw missingField(this.side, "side", "side is required");
       }
     }
+    if (this.shapeType === null) {
+      throw missingField(this.shapeType, "shapeType", "shapeType is required");
+    }
     if (this.shapeType != null && typeof this.shapeType !== "string") {
       throw invalidField(
         ["shapeType"],

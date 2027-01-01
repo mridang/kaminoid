@@ -76,3 +76,5 @@ public struct Memo: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.quota), forKey: .quota)
   }
 }
+
+extension Memo: JSONObjectModel {}

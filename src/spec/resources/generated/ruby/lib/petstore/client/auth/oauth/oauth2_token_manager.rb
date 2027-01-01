@@ -64,6 +64,7 @@ module Petstore::Client
           @api_client = nil
           @clock = ::Petstore::Client::SystemClock.new
           @access_token = nil
+          @refused_token = nil
           @refresh_token = nil
           @token_expiry = nil
           # The id_token of the last token response: nil when it carried none,
@@ -146,6 +147,7 @@ module Petstore::Client
             raise_if_stopped
             raise ArgumentError, 'No revocation URL is configured; pass one when revoking the token' if url.empty?
 
+            drop_refused_token
             form = revocation_form
             post_token_form(url, form.merge(params), extra_headers) unless form.empty?
             @access_token = nil
@@ -210,6 +212,7 @@ module Petstore::Client
         def get_access_token(token_url, params, extra_headers = {}, refresh_url: nil)
           @mutex.synchronize do
             raise_if_stopped
+            drop_refused_token
             return @access_token if token_still_valid?
 
             refreshed = params['grant_type'] != 'refresh_token' && try_refresh_token(refresh_url || token_url, params, extra_headers)
@@ -331,17 +334,23 @@ module Petstore::Client
 
         # Drop the cached access token only when it is still +refused_token+, the
         # one a request was refused with. A newer token that another call has
-        # obtained meanwhile is kept.
+        # obtained meanwhile is kept. It never waits for a token request in flight,
+        # which holds the mutex: the refusal is noted and the next token request
+        # acts on it.
         #
         # @param refused_token [String]
         # @return [void]
         def invalidate_refused_token(refused_token)
-          @mutex.synchronize { @scoped.values }.each { |manager| manager.invalidate_refused_token(refused_token) }
-          @mutex.synchronize do
-            if @access_token == refused_token
-              @access_token = nil
-              @token_expiry = nil
-            end
+          # A copy, so that a scope set added meanwhile does not disturb the walk.
+          managers = @scoped.values
+          managers.each { |manager| manager.invalidate_refused_token(refused_token) }
+          @refused_token = refused_token
+          return unless @mutex.try_lock
+
+          begin
+            drop_refused_token
+          ensure
+            @mutex.unlock
           end
         end
 
@@ -356,6 +365,17 @@ module Petstore::Client
         alias to_s inspect
 
         private
+
+        # Forget the cached access token when it is the one a request was refused
+        # with. The caller holds the mutex.
+        def drop_refused_token
+          refused = @refused_token
+          @refused_token = nil
+          return if refused.nil? || @access_token != refused
+
+          @access_token = nil
+          @token_expiry = nil
+        end
 
         # +params+, where a refresh grant carries the refresh token held now. The
         # caller read its own before it waited for the mutex, and a refresh, a restore
@@ -452,7 +472,8 @@ module Petstore::Client
           fetch_token(token_url, build_refresh_params(refresh, params), extra_headers)
           !@access_token.nil?
         rescue ::Petstore::Client::Errors::OpenAPIException
-          false # refresh failed; caller will retry the original grant. A cancellation raised into the thread is not rescued.
+          # The caller goes on with the original grant. A cancellation raised into the thread is not rescued.
+          false
         end
 
         def build_refresh_params(refresh, original_params)
@@ -550,7 +571,7 @@ module Petstore::Client
         def parse_raw_expires_in(raw)
           case raw
           when Integer
-            raw
+            raw unless raw.negative?
           when Float
             return nil if raw.nan? || raw.infinite?
 

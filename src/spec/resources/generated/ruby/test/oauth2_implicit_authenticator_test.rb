@@ -24,7 +24,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
     )
   end
 
-  # bhv: authoauthtwoimplicit017
   it 'a client id with a control character is refused when the implicit authenticator is built' do
     refused = assert_raises(ArgumentError) do
       Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator.new(
@@ -34,76 +33,62 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
     _(refused.message).must_equal 'OAuth2 client id must not contain CR, LF, or NUL characters'
   end
 
-  # bhv: auth049
-  it 'the implicit flow builds an exact authorize URL with response type token and scopes separated by %20' do
+  it 'the implicit flow builds an exact authorize URL with response type token and percent encoded scopes' do
     url = auth.build_authorization_url
     _(url.split('?').first).must_equal 'https://auth.example.com/authorize'
     _(url).must_include 'scope=read%20write'
     _(URI.decode_www_form(URI(url).query.to_s).to_h).must_equal({ 'response_type' => 'token', 'client_id' => 'my_client_id', 'scope' => 'read write' })
   end
 
-  # bhv: authoauthtwoimplicit003
   it 'builds authorization url with response type token' do
     url = auth.build_authorization_url
     _(url).must_include 'https://auth.example.com/authorize?'
     _(url).must_include 'response_type=token'
   end
 
-  # bhv: authoauthtwoimplicit002
   it 'builds authorization url with client id' do
     url = auth.build_authorization_url
     _(url).must_include 'client_id=my_client_id'
   end
 
-  # bhv: authoauthtwoimplicit004
   it 'builds authorization url with scopes' do
     url = auth.build_authorization_url
     _(url).must_include 'scope=read%20write'
   end
 
-  # bhv: authoauthtwoauthcode007
-  it 'builds authorization url with state' do
-    url = auth.build_authorization_url('csrf_state_456')
-    _(url).must_include 'state=csrf_state_456'
+  it 'the authorization url carries the state value' do
+    url = auth.build_authorization_url('my-state')
+    _(url).must_include 'state=my-state'
   end
 
-  # bhv: authoauthtwoauthcode018
   it 'omits an empty state from the authorization url' do
     url = auth.build_authorization_url('')
     _(url).wont_include 'state'
     _(url).must_equal auth.build_authorization_url
   end
 
-  # bhv: misc069
-  it 'a token response with an empty or non string access token or a non object body is refused' do
-    auth.access_token = ''
-    err = assert_raises(RuntimeError) { auth.auth_headers }
-    _(err.message).must_equal 'Must set the access token before making API requests'
-  end
-
-  # bhv: authoauthtwoimplicit007
   it 'get auth headers returns bearer after set access token' do
     auth.access_token = 'implicit_tok_abc'
     headers = auth.auth_headers
     _(headers['Authorization']).must_equal 'Bearer implicit_tok_abc'
   end
 
-  # bhv: authoauthtwoimplicit012
   it 'a request fails when the access token is not set' do
     err = assert_raises(RuntimeError) do
       auth.auth_headers
     end
     _(err).must_be_instance_of RuntimeError
     _(err.message).must_include 'Must set the access token before making API requests'
+    auth.access_token = ''
+    err = assert_raises(RuntimeError) { auth.auth_headers }
+    _(err.message).must_equal 'Must set the access token before making API requests'
   end
 
-  # bhv: authoauthtwoauthcode014
-  it 'get host returns configured host' do
+  it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
-  # bhv: authbasic006
-  it 'the implicit authenticator hides its secrets when printed' do
+  it 'the string form of the implicit scheme masks the access token' do
     auth = Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator.new(
       'https://api.example.com',
       'my_client_id',
@@ -117,27 +102,23 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
     _(auth.to_s).must_include '***'
   end
 
-  # bhv: authoauthtwoimplicit014
   it 'rejects a non ASCII access token with the RFC 7230 message' do
     err = assert_raises(ArgumentError) { auth.access_token = "t\u00F6ken" }
     _(err.message).must_equal 'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
   end
 
-  # bhv: authoauthtwoimplicit016
   it 'an implicit access token may contain a tab' do
     auth.access_token = "abc\tdef"
     _(auth.auth_headers['Authorization']).must_equal "Bearer abc\tdef"
   end
 
-  # bhv: authoauthtwoauthcode004
   it 'the implicit authorization URL percent encodes reserved punctuation and keeps tilde' do
     url = auth.build_authorization_url("state~*!'()")
     _(url).must_include 'state=state~%2A%21%27%28%29'
   end
 
-  # bhv: authoauthtwoimplicit013
-  it 'an empty access token is refused' do
-    ["abc\r\nInjected: yes", "abc\ndef", "abc\0def", "t\u00F6ken", "abc\u007Fdef"].each_case do |token|
+  it 'an access token with a character outside printable ASCII is refused when it is set' do
+    ["abc\r\nInjected: yes", "abc\ndef", "abc\0def", "abc\u007Fdef", "t\u00F6ken"].each do |token|
       err = assert_raises(ArgumentError) { auth.access_token = token }
       _(err.message).must_equal 'Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)'
       err = assert_raises(RuntimeError) { auth.auth_headers }
@@ -145,7 +126,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
     end
   end
 
-  # bhv: authoauthtwoauthcode025
+  it 'an empty access token is refused' do
+    auth.access_token = ''
+    err = assert_raises(RuntimeError) { auth.auth_headers }
+    _(err.message).must_equal 'Must set the access token before making API requests'
+  end
+
   it 'the redacted repr shows the non secret fields' do
     auth.access_token = 'leaky_token'
     _(auth.inspect).must_equal(
@@ -154,7 +140,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2ImplicitAuthenticator do
     )
   end
 
-  # bhv: misc001
   it 'replacing the access token while others read headers is race free and each read sees one token' do
     first = "token-#{'a' * 40}"
     second = "token-#{'b' * 40}"

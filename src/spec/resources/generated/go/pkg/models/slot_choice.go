@@ -79,7 +79,7 @@ func (o SlotChoice) MarshalJSON() ([]byte, error) {
 	case TextChoice, NumberChoice:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of SlotChoice", o.value)
+	return nil, fmt.Errorf("SlotChoice holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

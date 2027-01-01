@@ -10,8 +10,9 @@ public class ApiResultTest
 {
     private static readonly string[] SetCookieValues = { "a=1", "b=2" };
 
+    private sealed record Payload(int Id, string Name);
+
     [Fact(DisplayName = "exposes status code data raw body and headers")]
-    [Trait("bhv", "results003")]
     public void ExposesStatusCodeDataRawBodyAndHeaders()
     {
         var headers = new Dictionary<string, string>
@@ -30,8 +31,7 @@ public class ApiResultTest
     }
 
     [Fact(DisplayName = "an API result allows null data for an empty response")]
-    [Trait("bhv", "results001")]
-    public void AllowsNilDataForEmptyResponses()
+    public void AnApiResultAllowsNullDataForAnEmptyResponse()
     {
         var result = new ApiResult<string>(
             204,
@@ -46,9 +46,17 @@ public class ApiResultTest
         Assert.Empty(result.Headers.Names);
     }
 
+    [Fact(DisplayName = "a result built without headers has an empty header collection")]
+    public void AResultBuiltWithoutHeadersHasAnEmptyHeaderCollection()
+    {
+        var result = new ApiResult<string>(200, null, "", ResponseHeaders.Empty);
+
+        Assert.Same(ResponseHeaders.Empty, result.Headers);
+        Assert.Empty(result.Headers.GetValues("X-Request-Id"));
+    }
+
     [Fact(DisplayName = "an API result exposes the response headers it was built with")]
-    [Trait("bhv", "results002")]
-    public void ExposesHeaders()
+    public void AnApiResultExposesTheResponseHeadersItWasBuiltWith()
     {
         var source = new Dictionary<string, string> { ["X-Key"] = "value" };
         var result = new ApiResult<int>(200, 42, "42", ResponseHeaders.From(source));
@@ -62,8 +70,18 @@ public class ApiResultTest
         Assert.Null((result.Headers.GetValues("X-New") is [var first8, ..] ? first8 : null));
     }
 
+    [Fact(DisplayName = "building a result leaves the caller's own header map unchanged")]
+    public void BuildingAResultLeavesTheCallersOwnHeaderMapUnchanged()
+    {
+        var headers = new Dictionary<string, string> { ["Content-Type"] = "application/json" };
+
+        var result = new ApiResult<string>(200, null, "", ResponseHeaders.From(headers));
+
+        Assert.Equal(new Dictionary<string, string> { ["Content-Type"] = "application/json" }, headers);
+        Assert.Equal("application/json", result.Headers.FirstValue("Content-Type"));
+    }
+
     [Fact(DisplayName = "an API result exposes the deserialized data")]
-    [Trait("bhv", "results004")]
     public void AnAPIResultExposesTheDeserializedData()
     {
         var result = new ApiResult<string>(200, "payload", "\"payload\"", ResponseHeaders.Empty);
@@ -71,26 +89,19 @@ public class ApiResultTest
         Assert.Equal("payload", result.Data);
     }
 
-    [Fact(DisplayName = "a result exposes the raw response body")]
-    [Trait("bhv", "results005")]
-    public void AResultExposesTheRawResponseBody()
+    [Fact(DisplayName = "an API result exposes the deserialized model as its data")]
+    public void AnAPIResultExposesTheDeserializedModelAsItsData()
     {
-        var result = new ApiResult<string>(200, null, "{\"id\":1}", ResponseHeaders.Empty);
+        var headers = new Dictionary<string, string> { ["Location"] = "/resources/7" };
+        var result = new ApiResult<Payload>(201, new Payload(7, "rex"), "", ResponseHeaders.From(headers));
 
-        Assert.Equal("{\"id\":1}", result.RawBody);
-    }
-
-    [Fact(DisplayName = "a typed value carries its data unchanged")]
-    [Trait("bhv", "langcsharp073")]
-    public void ATypedValueCarriesItsDataUnchanged()
-    {
-        var result = new ApiResult<int>(200, 42, "42", ResponseHeaders.Empty);
-
-        Assert.Equal(42, result.Data);
+        Assert.Equal(201, result.StatusCode);
+        Assert.Equal(7, result.Data!.Id);
+        Assert.Equal("rex", result.Data.Name);
+        Assert.Equal("/resources/7", result.Headers.FirstValue("Location"));
     }
 
     [Fact(DisplayName = "the headers of an API result are a read only copy taken when the result is built")]
-    [Trait("bhv", "results006")]
     public void TheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt()
     {
         var source = new Dictionary<string, string> { ["x-trace"] = "abc" };
@@ -102,21 +113,9 @@ public class ApiResultTest
         Assert.Equal("abc", (result.Headers.GetValues("x-trace") is [var first9, ..] ? first9 : null)!);
         Assert.Null((result.Headers.GetValues("x-evil") is [var first10, ..] ? first10 : null));
     }
-    [Fact(DisplayName = "a result returns the payload raw body and response headers together exactly as supplied")]
-    [Trait("bhv", "results007")]
-    public void AResultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied()
-    {
-        var headers = new Dictionary<string, string> { ["X-Request-Id"] = "42" };
-        var result = new ApiResult<SerializerProbeModel>(200, new SerializerProbeModel { Name = "x" }, "{\"name\":\"x\"}", ResponseHeaders.From(headers));
 
-        Assert.Equal("x", result.Data!.Name);
-        Assert.Equal("{\"name\":\"x\"}", result.RawBody);
-        Assert.Equal("42", (result.Headers.GetValues("X-Request-Id") is [var first11, ..] ? first11 : null)!);
-    }
-
-    [Fact(DisplayName = "the response headers give the first value of a header in any letter case")]
-    [Trait("bhv", "langcsharp082")]
-    public void TheResponseHeadersGiveTheFirstValueOfAHeaderInAnyLetterCase()
+    [Fact(DisplayName = "the response headers give the first value of a header whatever the letter case of its name")]
+    public void TheResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName()
     {
         var headers = ResponseHeaders.From(new List<KeyValuePair<string, IEnumerable<string>>>
         {
@@ -125,5 +124,53 @@ public class ApiResultTest
 
         Assert.Equal("a=1", headers.FirstValue("SET-COOKIE"));
         Assert.Null(headers.FirstValue("x-missing"));
+    }
+
+    [Fact(DisplayName = "an api result cannot be changed after it is built")]
+
+    public void AnApiResultCannotBeChangedAfterItIsBuilt()
+    {
+        var property = typeof(ApiResult<object>).GetProperty("StatusCode");
+
+        Assert.NotNull(property);
+        Assert.Null(property!.SetMethod);
+    }
+
+    [Fact(DisplayName = "the response headers list their names in lower case")]
+    public void TheResponseHeadersListTheirNamesInLowerCase()
+    {
+        var headers = ResponseHeaders.From(new List<KeyValuePair<string, string>>
+        {
+            new("X-Second", "2"),
+            new("Content-Type", "application/json"),
+            new("X-First", "1"),
+        });
+
+        Assert.Equal(["x-second", "content-type", "x-first"], headers.Names);
+    }
+
+    [Fact(DisplayName = "the response headers say whether they are empty and give a copy without the named headers")]
+    public void TheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders()
+    {
+        Assert.Empty(ResponseHeaders.Empty.Names);
+
+        var headers = ResponseHeaders.From(new Dictionary<string, string> { ["X-Keep"] = "k", ["X-Drop"] = "d" });
+        Assert.NotEmpty(headers.Names);
+
+        ResponseHeaders trimmed = headers.Without("X-Drop");
+        Assert.Equal(["x-keep"], trimmed.Names);
+        Assert.Equal("d", headers.FirstValue("X-Drop"));
+    }
+
+    [Fact(DisplayName = "the header collection matches names without regard to letter case")]
+    public void TheHeaderCollectionMatchesNamesWithoutRegardToLetterCase()
+    {
+        var headers = ResponseHeaders.From(new Dictionary<string, string> { ["X-Token"] = "abc" });
+
+        Assert.Equal("abc", headers.FirstValue("x-token"));
+        Assert.Equal("abc", headers.FirstValue("X-TOKEN"));
+        Assert.True(headers.TryGetValues("x-TOKEN", out IEnumerable<string> values));
+        Assert.Equal(["abc"], values);
+        Assert.Null(headers.FirstValue("X-Missing"));
     }
 }

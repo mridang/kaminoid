@@ -100,7 +100,7 @@ class AuditShelvesResponse(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "AuditShelvesResponse has no actualInstance to serialize",
+                        "AuditShelvesResponse holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -154,7 +154,7 @@ class AuditShelvesResponse(
                 }
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported AuditShelvesResponse variant: ${instance::class.simpleName}",
+                "AuditShelvesResponse holds a value that is not one of its variants",
             )
         }
 

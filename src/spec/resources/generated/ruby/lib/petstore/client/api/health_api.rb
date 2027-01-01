@@ -42,6 +42,8 @@ module Petstore::Client
       # pong
       # @return [String]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /health/ping</tt>
       def ping_health(options = nil)
         result = ping_health_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -150,6 +152,8 @@ module Petstore::Client
       # ok
       # @return [String]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>GET /health/probe/{probe}</tt>
       def probe_health(probe, options = nil)
         result = probe_health_with_http_info(probe, options)
         # This operation declares a non-void return type. When the server

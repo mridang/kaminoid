@@ -2,8 +2,10 @@
 package {{packageName}}
 
 import (
+	"bytes"
 	"context"
 	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"net/http"
@@ -64,9 +66,53 @@ var ErrInvalidMaxRedirects = errors.New("invalid maxRedirects")
 const DefaultMaxRetries = {{transportDefaults.maxRetries}}
 
 // ErrInvalidCACertificate is returned by TransportOptionsBuilder.Build when the
-// CA certificate file cannot be read or contains no PEM certificate. Match it
-// with errors.Is.
+// CA certificate file cannot be read or contains no certificate. Match it with
+// errors.Is.
 var ErrInvalidCACertificate = errors.New("invalid CA certificate")
+
+// parseCABundle reads every certificate block of a CA file. It returns the pool,
+// or the reason the whole file is refused: a damaged certificate block is never
+// skipped, because the caller would then believe it is trusted (D79). A file with
+// no PEM marker at all is read as one DER certificate, and reads "no PEM blocks
+// found" when it is not one; one with blocks but no certificate reads "no X.509
+// certificate found in a PEM block".
+func parseCABundle(data []byte) (*x509.CertPool, string) {
+	if !bytes.Contains(data, []byte("-----BEGIN ")) {
+		cert, err := x509.ParseCertificate(data)
+		if err != nil {
+			return nil, "no PEM blocks found"
+		}
+		pool := x509.NewCertPool()
+		pool.AddCert(cert)
+		return pool, ""
+	}
+	pool := x509.NewCertPool()
+	certificates := 0
+	rest := data
+	for {
+		var block *pem.Block
+		block, rest = pem.Decode(rest)
+		if block == nil {
+			if bytes.Contains(rest, []byte("-----BEGIN ")) {
+				return nil, "a PEM block has no END line or a malformed body"
+			}
+			break
+		}
+		if block.Type != "CERTIFICATE" {
+			continue
+		}
+		cert, err := x509.ParseCertificate(block.Bytes)
+		if err != nil {
+			return nil, fmt.Sprintf("invalid certificate block: %v", err)
+		}
+		pool.AddCert(cert)
+		certificates++
+	}
+	if certificates == 0 {
+		return nil, "no X.509 certificate found in a PEM block"
+	}
+	return pool, ""
+}
 
 // caCertificateError carries the canonical CA message the other SDKs use while
 // still matching ErrInvalidCACertificate (and the underlying cause, when there
@@ -395,7 +441,7 @@ func (b *TransportOptionsBuilder) Http1Only(val bool) *TransportOptionsBuilder {
 
 // CACertPath sets the path to a custom CA certificate bundle.
 //
-// The val is the file path to a PEM-encoded CA certificate, or empty. An
+// The val is the file path to a PEM or DER encoded CA certificate, or empty. An
 // unreadable file is reported by Build as ErrInvalidCACertificate.
 func (b *TransportOptionsBuilder) CACertPath(val string) *TransportOptionsBuilder {
 	b.caCertPath = val
@@ -420,9 +466,13 @@ func (b *TransportOptionsBuilder) Proxy(val string) *TransportOptionsBuilder {
 	b.proxyErr = nil
 	parsed, err := url.Parse(val)
 	shown := redactProxyUserinfo(val)
+	/* The query string and the fragment may hold a token, so the message leaves them out. */
+	if i := strings.IndexAny(shown, "?#"); i >= 0 {
+		shown = shown[:i]
+	}
 	switch {
 	case err != nil:
-		// A *url.Error repeats the raw URL, so only its cause is shown.
+		/* A *url.Error repeats the raw URL, so only its cause is shown. */
 		var urlErr *url.Error
 		if errors.As(err, &urlErr) {
 			err = urlErr.Err
@@ -639,7 +689,7 @@ func (b *TransportOptionsBuilder) Context(ctx context.Context) *TransportOptions
 //
 // It returns ErrInvalidProxyURL when the proxy URL is invalid, and
 // ErrInvalidCACertificate when the CA certificate file cannot be read or holds
-// no PEM certificate. Both are caller mistakes, reported here rather than on
+// no certificate. Both are caller mistakes, reported here rather than on
 // the first request.
 func (b *TransportOptionsBuilder) Build() (*TransportOptions, error) {
 	if b.proxyErr != nil {
@@ -705,12 +755,13 @@ func (b *TransportOptionsBuilder) Build() (*TransportOptions, error) {
 				cause:   err,
 			}
 		}
-		caCertPool = x509.NewCertPool()
-		if !caCertPool.AppendCertsFromPEM(caCert) {
+		pool, reason := parseCABundle(caCert)
+		if reason != "" {
 			return nil, &caCertificateError{
-				message: fmt.Sprintf("failed to parse CA certificate from %q: no PEM blocks found", b.caCertPath),
+				message: fmt.Sprintf("failed to parse CA certificate from %q: %s", b.caCertPath, reason),
 			}
 		}
+		caCertPool = pool
 	}
 	headers := make(map[string]string, len(b.defaultHeaders))
 	for k, v := range b.defaultHeaders {
@@ -767,19 +818,17 @@ func defaultTransportOptions() *TransportOptions {
 // String returns a representation that masks the proxy password and the
 // secrets held in the default headers, so credentials never leak into logs.
 func (t TransportOptions) String() string {
-	return fmt.Sprintf(
-		"TransportOptions{verifySsl: %t, http1Only: %t, caCertPath: %q, proxy: %s, followRedirects: %t, defaultHeaders: %s, injectRequestID: %t, idempotencyHeader: %q, attemptHeader: %q, compressRequests: %t, maxRetries: %d, maxResponseBytes: %s, contentDecoders: %v}",
-		t.verifySsl, t.http1Only, t.caCertPath, redactedProxy(t.proxy), t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, shownMaxResponseBytes(t.maxResponseBytes), t.decoderNames,
-	)
-}
-
-// shownMaxResponseBytes is the response size limit as String shows it: the
-// number of bytes, or nil when there is no limit.
-func shownMaxResponseBytes(limit *int64) string {
-	if limit == nil {
-		return "nil"
+	timeout, maxResponseBytes := "nil", "nil"
+	if t.timeout != nil {
+		timeout = fmt.Sprintf("%d", *t.timeout)
 	}
-	return fmt.Sprintf("%d", *limit)
+	if t.maxResponseBytes != nil {
+		maxResponseBytes = fmt.Sprintf("%d", *t.maxResponseBytes)
+	}
+	return fmt.Sprintf(
+		"TransportOptions{verifySsl: %t, http1Only: %t, caCertPath: %q, proxy: %s, timeout: %s, followRedirects: %t, defaultHeaders: %s, injectRequestID: %t, idempotencyHeader: %q, attemptHeader: %q, compressRequests: %t, maxRetries: %d, maxResponseBytes: %s, contentDecoders: %v}",
+		t.verifySsl, t.http1Only, t.caCertPath, redactedProxy(t.proxy), timeout, t.followRedirects, redactedHeaders(t.defaultHeaders), t.injectRequestID, t.idempotencyHeader, t.attemptHeader, t.compressRequests, t.maxRetries, maxResponseBytes, t.decoderNames,
+	)
 }
 
 // GoString redacts the same secrets for the %#v verb, which would otherwise

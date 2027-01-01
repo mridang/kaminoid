@@ -103,6 +103,8 @@ public struct {{modelName}}: Codable, Sendable, Equatable, Hashable {
 {{>models/struct_coding}}
 {{/coded}}
 }
+
+extension {{modelName}}: JSONObjectModel {}
 {{/structs}}
 {{#when.hasPassword}}
 

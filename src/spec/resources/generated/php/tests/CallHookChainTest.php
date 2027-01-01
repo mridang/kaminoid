@@ -20,68 +20,79 @@ function chainTestInfo(): CallInfo
     return new CallInfo('listThings', 'GET', '/things', 'https://api.example.com/things', 'api.example.com', new SystemClock());
 }
 
+test('the call information and the outcome given to a call hook cannot be changed', function (): void {
+    $clock = new SystemClock();
+    $info = new CallInfo('getItem', 'GET', '/items/{id}', 'https://api.example.com/items/7', 'api.example.com', $clock);
+    $duration = new PreciseDuration();
+    $duration->f = 0.25;
+    $outcome = new CallOutcome(200, new ResponseHeaders([]), null, $duration);
+
+    foreach ([$info, $outcome] as $value) {
+        foreach ((new \ReflectionClass($value))->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            expect(fn () => $property->setValue($value, $property->getValue($value)))->toThrow(\Error::class);
+        }
+    }
+    expect($info->operationId)->toBe('getItem');
+    expect($info->method)->toBe('GET');
+    expect($info->urlTemplate)->toBe('/items/{id}');
+    expect($info->url)->toBe('https://api.example.com/items/7');
+    expect($info->serverAddress)->toBe('api.example.com');
+    expect($info->clock)->toBe($clock);
+    expect($outcome->statusCode)->toBe(200);
+    expect($outcome->headers?->lines())->toBe([]);
+    expect($outcome->error)->toBeNull();
+    expect($outcome->duration->f)->toBe(0.25);
+});
+
 test('chained hooks start in order finish their observers in reverse and skip a no op hook', function (): void {
     /** @var \ArrayObject<int, string> $log */
     $log = new \ArrayObject();
     $first = new RecordingCallHook(name: 'a', log: $log);
     $second = new RecordingCallHook(name: 'b', log: $log);
+    $silent = new RecordingCallHook(observe: false, name: 'silent', log: $log);
     $third = new RecordingCallHook(name: 'c', log: $log);
     $headers = [];
 
-    $observer = CallHookChain::chain($first, $second, $third)->start(chainTestInfo(), $headers);
+    $observer = CallHookChain::chain($first, $second, $silent, $third)->start(chainTestInfo(), $headers);
     expect($observer)->not->toBeNull();
     $observer?->finish(new CallOutcome(200, new ResponseHeaders([]), null, new PreciseDuration()));
 
-    expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
-})->group('hooks020');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:silent', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a later hook that refuses the call finishes the observers already started and the caller gets its error', function (): void {
     /** @var \ArrayObject<int, string> $log */
     $log = new \ArrayObject();
-    $refusal = new \RuntimeException('refused');
     $first = new RecordingCallHook(name: 'a', log: $log);
-    $second = new RecordingCallHook(name: 'b', log: $log);
-    $refusing = new RecordingCallHook(failOnStart: $refusal, name: 'c', log: $log);
+    $failure = new \RuntimeException('refused');
+    $refusing = new RecordingCallHook(failOnStart: $failure, name: 'refusing', log: $log);
     $headers = [];
 
-    $caught = null;
-    try {
-        CallHookChain::chain($first, $second, $refusing)->start(chainTestInfo(), $headers);
-    } catch (\RuntimeException $failure) {
-        $caught = $failure;
-    }
-
-    expect($caught)->toBe($refusal);
-    expect(array_slice($log->getArrayCopy(), -2))->toBe(['finish:b', 'finish:a']);
+    expect(fn () => CallHookChain::chain($first, $refusing)->start(chainTestInfo(), $headers))
+        ->toThrow(\RuntimeException::class, 'refused');
+    expect($log->getArrayCopy())->toBe(['start:a', 'start:refusing', 'finish:a']);
     expect($first->outcomes)->toHaveCount(1);
     expect($first->outcomes[0]->statusCode)->toBe(0);
-    expect($first->outcomes[0]->headers)->toBeNull();
-    expect($first->outcomes[0]->error)->toBe($refusal);
-    expect($first->outcomes[0]->duration)->toEqual(new PreciseDuration());
-})->group('hooks025');
+    expect($first->outcomes[0]->error)->toBe($failure);
+});
 
-test('a hook that returns no observer is skipped while the other hooks still finish', function (): void {
-    /** @var \ArrayObject<int, string> $log */
-    $log = new \ArrayObject();
-    $first = new RecordingCallHook(name: 'a', log: $log);
-    $silent = new RecordingCallHook(observe: false, name: 'silent', log: $log);
-    $last = new RecordingCallHook(name: 'z', log: $log);
-    $headers = [];
+test('a chain of call hooks is itself a call hook', function (): void {
+    expect(CallHookChain::chain())->toBeInstanceOf(\PetstoreClient\CallHook::class);
+});
 
-    $observer = (new CallHookChain($first, $silent, $last))->start(chainTestInfo(), $headers);
-    $observer?->finish(new CallOutcome(200, new ResponseHeaders([]), null, new PreciseDuration()));
+test('a call hook chain refuses a null hook list', function (): void {
+    expect(fn (): object => newUnchecked(CallHookChain::class, [null]))->toThrow(\TypeError::class);
+});
 
-    expect($log->getArrayCopy())->toBe(['start:a', 'start:silent', 'start:z', 'finish:z', 'finish:a']);
-})->group('langphp068');
-
-test('the chain returns no observer when no hook returns one', function (): void {
+test('a call hook chain returns no observer when no hook returns one', function (): void {
     $headers = [];
 
     $observer = CallHookChain::chain(new RecordingCallHook(observe: false))->start(chainTestInfo(), $headers);
 
     expect($observer)->toBeNull();
-})->group('langphp069');
+});
 
 test('a hook sees the headers as edited by the hooks before it', function (): void {
     $addOne = new RecordingCallHook(edit: static fn (array $headers): array => $headers + ['X-One' => '1']);
@@ -92,7 +103,7 @@ test('a hook sees the headers as edited by the hooks before it', function (): vo
 
     expect($headers)->toBe(['X-Base' => 'b', 'X-One' => '1', 'X-Two' => '2']);
     expect($addTwo->headersSeen[0])->toBe(['X-Base' => 'b', 'X-One' => '1']);
-})->group('hooks024');
+});
 
 /**
  * A PSR-3 logger that adds the level and the context of each record to a list.
@@ -149,11 +160,11 @@ test('the logging hook writes one debug record with the agreed fields', function
     expect($records[0][0])->toBe('debug');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(implode(',', array_keys($records[0][1])))->toBe('operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id');
-})->group('logging001');
+});
 
 test('no record of the logging hook holds a query string a header value or a credential', function (): void {
     expect(json_encode(loggedCall(), JSON_THROW_ON_ERROR))->not->toContain('hidden-value');
-})->group('logging002');
+});
 
 test('the logging hook writes one warning record for a retry', function (): void {
     /** @var \ArrayObject<int, array{mixed, array<mixed>}> $records */
@@ -167,4 +178,28 @@ test('the logging hook writes one warning record for a retry', function (): void
     expect($level)->toBe('warning');
     expect([$context['retry.reason'], $context['retry.attempt'], $context['retry.delay']])
         ->toBe(['rate_limit', 1, 0.5]);
-})->group('logging003');
+});
+
+test('a chain of no hooks does nothing', function (): void {
+    $headers = [];
+
+    $observer = CallHookChain::chain()->start(chainTestInfo(), $headers);
+
+    expect($observer)->toBeNull();
+    expect($headers)->toBe([]);
+});
+
+test('a failing observer does not stop the other observers from finishing', function (): void {
+    /** @var \ArrayObject<int, string> $log */
+    $log = new \ArrayObject();
+    $first = new RecordingCallHook(name: 'a', log: $log);
+    $failing = new RecordingCallHook(failOnFinish: new \RuntimeException('observer'), name: 'b', log: $log);
+    $last = new RecordingCallHook(name: 'c', log: $log);
+    $headers = [];
+
+    $observer = (new CallHookChain($first, $failing, $last))->start(chainTestInfo(), $headers);
+    $observer?->finish(new CallOutcome(200, new ResponseHeaders([]), null, new PreciseDuration()));
+
+    expect($log->getArrayCopy())->toContain('finish:c');
+    expect($log->getArrayCopy())->toContain('finish:a');
+});

@@ -150,6 +150,7 @@ template rust/test/object_serializer_test.mustache
 template rust/test/openid_connect_authenticator_test.mustache
 template rust/test/raw_server.mustache
 template rust/test/scheme_authenticator_test.mustache
+template rust/test/scheme_authenticator_test_basic_expectation.mustache
 template rust/test/server_configuration_test.mustache
 template rust/test/server_variable_test.mustache
 template rust/test/testcontainers_helper.mustache
@@ -221,6 +222,12 @@ loop rustClient.constraintModels
 loop rustClient.contactEmails
 loop rustClient.contactNames
 loop rustClient.contactUrls
+loop rustClient.declaredOrderRowLines
+loop rustClient.decimalNameLines
+loop rustClient.objectModelRowLines
+loop rustClient.plainUnionRowLines
+loop rustClient.requiredDefaultRowLines
+loop rustClient.timeRowLines
 loop rustClient.documentationUrls
 loop rustClient.exampleGroups
 loop rustClient.closeStatementLines

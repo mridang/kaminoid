@@ -6,6 +6,7 @@ rust-version = "1.89"
 license = "Apache-2.0"
 description = "A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, \"quoted\" text, it's $USD and #{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds \"\"\" triple quotes."
 authors = ["Petstore API support <support@example.com>"]
+documentation = "https://docs.example.com/petstore"
 
 # Lint configuration for the generated crate.
 #
@@ -64,8 +65,9 @@ rust_decimal = { version = "1", default-features = false, features = ["std", "se
 regex = "1"
 encoding_rs = "0.8"
 # Gzip in pure Rust (its default miniz_oxide backend): the request bodies on every
-# target, and the responses of a native build. The `gzip` feature.
-flate2 = { version = "1", optional = true }
+# target, and the responses of a native build. The `gzip` feature. From 1.2 it refuses
+# a deflate body that stops before its end.
+flate2 = { version = "1.2", optional = true }
 
 # The transport differs by target (`src/platform_native.rs` and `src/platform_wasm.rs`).
 # A native build runs reqwest on hyper and Tokio's multi-threaded runtime with

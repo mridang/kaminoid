@@ -92,7 +92,10 @@ final class RubySupportValues {
         data.put("rubySummary", quoted(text(read.apply("appNameBase")) + " Ruby Gem"));
         final boolean spdx = isSet(read.apply("licenseIsSpdx"));
         data.put("rubyLicense", spdx ? text(read.apply("licenseId")) : "Nonstandard");
-        url("rubyHomepages", "homepageUrl");
+        final Object homepage = read.apply("homepageUrl");
+        final Object contactUrl = read.apply("infoContactUrl");
+        data.put("rubyHomepages", OptionalBlock.of(isSet(homepage) ? text(read.apply("homepageUrlLiteral"))
+                : isSet(contactUrl) ? RubyModelDescriptor.DESCRIPTOR.stringBody(text(contactUrl)) : null));
         url("rubyRepositories", "repositoryUrl");
         url("rubyDocumentations", "documentationUrl");
         url("rubyIssueTrackers", "issueTrackerUrl");

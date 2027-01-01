@@ -79,7 +79,7 @@ func (o Shape) MarshalJSON() ([]byte, error) {
 	case Circle, Square:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of Shape", o.value)
+	return nil, fmt.Errorf("Shape holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

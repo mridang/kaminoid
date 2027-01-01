@@ -1,8 +1,7 @@
 defmodule PetstoreClient.PageTest do
   use ExUnit.Case, async: true
 
-  @tag bhv: "langelixir117"
-  test "the text form of a page shows the count of its items and the status and nothing of the data" do
+  test "the text form of a page shows its item count and status and never its items or body" do
     result = %PetstoreClient.ApiResult{
       status_code: 200,
       data: ["secret-item", "other-item"],

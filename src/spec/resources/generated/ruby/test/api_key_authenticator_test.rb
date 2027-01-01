@@ -13,18 +13,6 @@ require 'minitest/autorun'
 require 'petstore_client'
 
 describe Petstore::Client::Auth::ApiKeyAuthenticator do
-  # bhv: misc205
-  it 'when a credential is found nowhere the error names the variable that should supply it' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    error = _(lambda do
-      Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-Api-Key', nil,
-                                                      Petstore::Client::Auth::ApiKeyLocation::HEADER, env: {})
-    end).must_raise ArgumentError
-
-    _(error.message).must_equal "Missing API key for 'X-Api-Key': pass it or set the environment variable #{prefix}_API_KEY"
-  end
-
-  # bhv: auth005
   it 'a key from a provider function is obtained again for each request' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     { HEADER: :auth_headers, QUERY: :query_params, COOKIE: :cookie_params }.each do |place, reader|
@@ -40,8 +28,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
-  # bhv: langruby104
-  it 'an API key and a key provider passed together are refused and a provided key is checked' do
+  it 'a key that a provider function returns is refused when it is unusable' do
     location = Petstore::Client::Auth::ApiKeyLocation::HEADER
     error = _(lambda do
       Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-Api-Key', 'given', location,
@@ -56,31 +43,44 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
-  # bhv: misc189
-  it 'the API key query wrapper sends its key as the api key query parameter on the wire' do
-    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'api_key', 'abc123',
-                                                           Petstore::Client::Auth::ApiKeyLocation::QUERY)
-
-    _(auth.query_params).must_equal({ 'api_key' => 'abc123' })
-  end
-
-  # bhv: misc190
   it 'printed output of the authenticator hides the secret' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-API-Key', 'abc123',
                                                            Petstore::Client::Auth::ApiKeyLocation::HEADER)
 
     _(auth.inspect).wont_include 'abc123'
+
+    bearer = Petstore::Client::Auth::BearerAuthenticator.new('https://api.example.com', 'super-secret-token')
+    _(bearer.to_s).must_equal("#<#{bearer.class.name} host=\"https://api.example.com\" token=\"***\">")
+    _(bearer.to_s).wont_include 'super-secret-token'
+
+    basic = Petstore::Client::Auth::BasicAuthenticator.new('https://api.example.com', 'admin', 'secret-password')
+    _(basic.to_s).must_equal(
+      "#<#{basic.class.name} host=\"https://api.example.com\" username=\"admin\" password=\"***\">"
+    )
+    _(basic.to_s).wont_include 'secret-password'
   end
 
-  # bhv: authapikey014
-  it 'a valid header API key is accepted at construction' do
+  it 'printing dumping or debugging an authenticator never reveals its secret' do
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'X-API-Key', 'abc123',
+                                                           Petstore::Client::Auth::ApiKeyLocation::HEADER)
+    _(auth.inspect).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+
+    cookie = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'SESSION_ID', 's3cr3t-value',
+                                                             Petstore::Client::Auth::ApiKeyLocation::COOKIE)
+    _(cookie.inspect).wont_include 's3cr3t-value'
+    _(cookie.to_s).wont_include 's3cr3t-value'
+    _(cookie.to_s).wont_include 's3cr3t-value'
+  end
+
+  it 'a valid header api key is sent in the request headers' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-API-Key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::HEADER
     )
     _(auth.auth_headers).must_equal({ 'X-API-Key' => 'abc123' })
   end
 
-  # bhv: authapikey015
   it 'a valid query API key is exposed in the query parameters and not in the headers' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::QUERY
@@ -88,7 +88,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.query_params).must_equal({ 'api_key' => 'abc123' })
   end
 
-  # bhv: authapikey013
   it 'a valid cookie API key is added to the request cookies' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'session', 'abc123', Petstore::Client::Auth::ApiKeyLocation::COOKIE
@@ -96,7 +95,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.cookie_params).must_equal({ 'session' => 'abc123' })
   end
 
-  # bhv: authapikey005
   it 'an empty header API key is refused at construction' do
     err = _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -106,7 +104,22 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(err.message).must_include 'must not be empty'
   end
 
-  # bhv: authapikey006
+  it 'an api key header authenticator reads a non empty value from its own environment variable' do
+    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER,
+      env: { "#{prefix}_API_KEY" => 'from-env' }
+    )
+    _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-env' })
+
+    _(lambda {
+      Petstore::Client::Auth::ApiKeyAuthenticator.new(
+        'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER,
+        env: { "#{prefix}_API_KEY" => '' }
+      )
+    }).must_raise ArgumentError
+  end
+
   it 'an empty query API key is refused at construction' do
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -115,7 +128,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey004
   it 'an empty cookie API key is refused at construction' do
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -124,7 +136,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey017
   it 'an API key made only of whitespace is refused at construction' do
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -133,7 +144,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey011
   it 'rejects a key made only of ASCII whitespace such as a vertical tab' do
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -142,7 +152,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey001
   it 'a Unicode space is not blank and is a valid query key' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', "\u00A0\u2003", Petstore::Client::Auth::ApiKeyLocation::QUERY
@@ -151,7 +160,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   end
 
   # CR/LF/NUL are forbidden control characters in ALL locations.
-  # bhv: authapikey003
   it 'a CR or LF in a query API key is refused at construction' do
     err = _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -161,7 +169,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(err.message).must_include 'forbidden control'
   end
 
-  # bhv: authapikey002
   it 'a CR or LF in a cookie API key is refused at construction' do
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -170,7 +177,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey018
   it 'rejects a CR in a header API key value at construction' do
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -182,7 +188,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   # RFC 7230 §3.2.6 — the HEADER location must reject non-ASCII to prevent
   # silent UTF-8 mangling that varies per HTTP lib. Non-header locations
   # accept arbitrary chars.
-  # bhv: authapikey008
   it 'HEADER location rejects a non ASCII key' do
     _(lambda {
       Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -191,7 +196,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey009
   it 'the query location accepts a non-ASCII API key' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', 'kéy', Petstore::Client::Auth::ApiKeyLocation::QUERY
@@ -202,18 +206,17 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
   # authenticator-secret-in-default-string-repr: the default object
   # representation must mask the stored API key — the secret value must be
   # absent and a *** redaction marker present.
-  # bhv: authapikey010
   it 'the string form of an API key authenticator masks the key' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'X-Api-Key', 'super-secret-key', Petstore::Client::Auth::ApiKeyLocation::HEADER
+      'https://api.example.com', 'X-API-Key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::HEADER
     )
-    _(auth.inspect).wont_include 'super-secret-key'
-    _(auth.to_s).wont_include 'super-secret-key'
-    _(auth.to_s).wont_include 'super-secret-key'
+    _(auth.inspect).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+    _(auth.to_s).wont_include 'abc123'
+    _([auth].inspect).wont_include 'abc123'
     _(auth.inspect).must_include '***'
   end
 
-  # bhv: auth012
   it 'each rejected credential raises a message that states why it was refused' do
     location = Petstore::Client::Auth::ApiKeyLocation
     # @type var cases: Array[untyped]
@@ -230,7 +233,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
-  # bhv: authapikey023
   it 'a cookie key accepts a non ASCII value' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'session', 'kéy', Petstore::Client::Auth::ApiKeyLocation::COOKIE
@@ -238,7 +240,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.cookie_params).must_equal({ 'session' => 'kéy' })
   end
 
-  # bhv: misc057
   it 'an API key configured for one location is never sent at another location' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Api-Key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::HEADER
@@ -248,7 +249,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.cookie_params).must_be_empty
   end
 
-  # bhv: authapikey022
   it 'an API key is sent only at its own location and not at the other two' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Api-Key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::HEADER
@@ -258,7 +258,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.cookie_params).must_be_empty
   end
 
-  # bhv: authapikey012
   it 'the redacted repr shows the non secret fields and masks the key' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Api-Key', 'super-secret-key', Petstore::Client::Auth::ApiKeyLocation::HEADER
@@ -270,8 +269,7 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     )
   end
 
-  # bhv: authapikey021
-  it 'an API key is read from the environment when none is passed and a passed key wins' do
+  it 'an api key is read from the environment when none is passed and a passed key wins' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER,
@@ -279,33 +277,13 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     )
 
     _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-env' })
-  end
-
-  # bhv: serializationobject187
-  it 'an explicit key wins over the environment' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+    passed = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Api-Key', 'explicit', Petstore::Client::Auth::ApiKeyLocation::HEADER,
       env: { "#{prefix}_API_KEY" => 'from-env' }
     )
-
-    _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'explicit' })
+    _(passed.auth_headers).must_equal({ 'X-Api-Key' => 'explicit' })
   end
 
-  # bhv: langruby015
-  it 'an API key authenticator with no key and no environment key fails at construction' do
-    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
-    error = _(lambda {
-      Petstore::Client::Auth::ApiKeyAuthenticator.new(
-        'https://api.example.com', 'X-Api-Key', nil, Petstore::Client::Auth::ApiKeyLocation::HEADER,
-        env: { "#{prefix}_API_KEY" => '' }
-      )
-    }).must_raise ArgumentError
-
-    _(error.message).must_equal "Missing API key for 'X-Api-Key': pass it or set the environment variable #{prefix}_API_KEY"
-  end
-
-  # bhv: auth007
   it 'an authenticator reads only the environment variables it is told to read' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
@@ -316,7 +294,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.auth_headers).must_equal({ 'X-Api-Key' => 'from-other' })
   end
 
-  # bhv: auth031
   it 'an API key sender puts its key in the fixed header name and value exactly on the wire' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'X-Custom-Key', 'k-123', Petstore::Client::Auth::ApiKeyLocation::HEADER
@@ -324,7 +301,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.auth_headers).must_equal({ 'X-Custom-Key' => 'k-123' })
   end
 
-  # bhv: auth032
   it 'the session cookie authenticator sends the SESSION ID cookie with exact name and value' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'SESSION_ID', 'sess-456', Petstore::Client::Auth::ApiKeyLocation::COOKIE
@@ -332,7 +308,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     _(auth.cookie_params).must_equal({ 'SESSION_ID' => 'sess-456' })
   end
 
-  # bhv: auth034
   it 'an API key authenticator rejects an empty or blank key at construction' do
     ['', " \t "].each do |key|
       _(lambda {
@@ -343,7 +318,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
-  # bhv: auth035
   it 'a header value with a control or non ASCII character is rejected with an error' do
     location = Petstore::Client::Auth::ApiKeyLocation
     [["abc\r\n", location::QUERY], ["abc\0def", location::COOKIE], ['kéy', location::HEADER]].each do |key, where|
@@ -353,7 +327,6 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     end
   end
 
-  # bhv: auth042
   it 'an explicitly passed empty value is rejected by its own validation not the environment' do
     prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
     _(lambda {
@@ -364,20 +337,43 @@ describe Petstore::Client::Auth::ApiKeyAuthenticator do
     }).must_raise ArgumentError
   end
 
-  # bhv: authapikey016
-  it 'a valid query API key is added to the query parameters' do
-    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
-      'https://api.example.com', 'api_key', 'abc123', Petstore::Client::Auth::ApiKeyLocation::QUERY
-    )
-    _(auth.query_params).must_equal({ 'api_key' => 'abc123' })
-  end
-
-  # bhv: authsecret001
-  it 'a secret key is accepted like the plain key and sent as its value' do
+  it 'a credential given as a secret is sent plain and never printed' do
     auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
       'https://api.example.com', 'api_key', Petstore::Client::SecretString.new('abc123'), Petstore::Client::Auth::ApiKeyLocation::QUERY
     )
     _(auth.query_params).must_equal({ 'api_key' => 'abc123' })
     _(auth.inspect).wont_include 'abc123'
+  end
+
+  it 'a query key from a provider function is obtained once per call' do
+    calls = 0
+    provider = lambda do
+      calls += 1
+      "key-#{calls}"
+    end
+    auth = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'api_key', nil, Petstore::Client::Auth::ApiKeyLocation::QUERY,
+      api_key_provider: provider, env: {}
+    )
+
+    _(calls).must_equal 0
+    _(auth.query_params).must_equal({ 'api_key' => 'key-1' })
+    _(calls).must_equal 1
+  end
+
+  it 'an explicit API key wins over the environment and a provider supplies the key' do
+    prefix = Petstore::Client::Auth::BaseAuthenticator::ENV_PREFIX
+    env = { "#{prefix}_API_KEY" => 'from-environment' }
+
+    explicit = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'api_key', 'explicit', :query, env: env)
+    _(explicit.query_params).must_equal({ 'api_key' => 'explicit' })
+
+    from_env = Petstore::Client::Auth::ApiKeyAuthenticator.new('https://api.example.com', 'api_key', nil, :query, env: env)
+    _(from_env.query_params).must_equal({ 'api_key' => 'from-environment' })
+
+    provided = Petstore::Client::Auth::ApiKeyAuthenticator.new(
+      'https://api.example.com', 'api_key', nil, :query, api_key_provider: -> { 'from-provider' }, env: env
+    )
+    _(provided.query_params).must_equal({ 'api_key' => 'from-provider' })
   end
 end

@@ -60,3 +60,5 @@ public struct Department: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.lead), forKey: .lead)
   }
 }
+
+extension Department: JSONObjectModel {}

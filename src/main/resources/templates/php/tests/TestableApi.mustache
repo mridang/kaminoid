@@ -132,7 +132,7 @@ class TestableApi extends BaseApi
      * the operation, so a test can see which scheme credential is applied.
      *
      * @param array<string> $accepts
-     * @param list<list<string>> $securityRequirements
+     * @param array<array-key, mixed> $securityRequirements
      */
     public function callWithRequirements(array $accepts, array $securityRequirements): mixed
     {

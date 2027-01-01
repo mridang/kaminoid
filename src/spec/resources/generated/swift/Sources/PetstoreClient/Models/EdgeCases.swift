@@ -197,3 +197,5 @@ public struct EdgeCases: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.slug), forKey: .slug)
   }
 }
+
+extension EdgeCases: JSONObjectModel {}

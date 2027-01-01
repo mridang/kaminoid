@@ -12,11 +12,11 @@ package com.example.petstore.auth.oauth
 import com.example.petstore.ApiClient
 import com.example.petstore.ApiHttpResponse
 import com.example.petstore.ResponseHeaders
+import com.example.petstore.auth.BasicAuthenticator
 import com.example.petstore.auth.CredentialEnvironment
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.util.LinkedList
 
@@ -63,8 +63,43 @@ class OAuth2PasswordAuthenticatorTest {
             scopes = listOf("read", "write"),
         )
 
+    // Launders a null through an erased type parameter, the way a null crosses the Java/Kotlin boundary.
+    private fun <T> forceNull(): T = null as T
+
     @Test
-    @Tag("authoauthtwopassword004")
+    @DisplayName("a password authenticator refuses a missing token url username or password")
+    fun aPasswordAuthenticatorRefusesAMissingTokenUrlUsernameOrPassword() {
+        for (missing in listOf("tokenUrl", "username", "password")) {
+            val ex =
+                assertThrows(NullPointerException::class.java) {
+                    OAuth2PasswordAuthenticator(
+                        host = "https://api.example.com",
+                        clientId = "my_client_id",
+                        clientSecret = "my_client_secret",
+                        tokenUrl = if (missing == "tokenUrl") forceNull() else "https://auth.example.com/token",
+                        username = if (missing == "username") forceNull() else "testuser",
+                        password = if (missing == "password") forceNull() else "testpass",
+                        scopes = emptyList(),
+                    )
+                }
+            assertTrue(ex.message.orEmpty().endsWith("parameter $missing"), ex.message)
+        }
+    }
+
+    @Test
+    @DisplayName("the credentials of an authenticator cannot be reassigned")
+    fun theCredentialsOfAnAuthenticatorCannotBeReassigned() {
+        for (name in listOf("clientId", "clientSecret", "tokenUrl", "username", "password")) {
+            val field = OAuth2PasswordAuthenticator::class.java.getDeclaredField(name)
+            assertTrue(
+                java.lang.reflect.Modifier
+                    .isFinal(field.modifiers),
+                "$name must be final",
+            )
+        }
+    }
+
+    @Test
     @DisplayName("invalidate access token keeps the refresh token and refreshes with it")
     fun invalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt() {
         val client = FakeApiClient()
@@ -84,23 +119,22 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword017")
     @DisplayName("the first grant goes to token url and the refresh grant to refresh url")
     fun theFirstGrantGoesToTokenUrlAndTheRefreshGrantToRefreshUrl() {
         // refreshUrl comes after scopes and defaults to null (like the
         // authorization-code authenticator and the other SDKs), so the required
         // arguments can be passed positionally without it.
         val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","refresh_token":"r1","expires_in":0}""")
+        client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
         val auth =
             OAuth2PasswordAuthenticator(
                 "https://api.example.com",
-                "id",
-                "secret",
+                "my-client-id",
+                "my-client-secret",
                 "https://auth.example.com/token",
-                "user",
-                "pw",
+                "testuser",
+                "testpass",
                 listOf("read"),
                 "https://auth.example.com/refresh",
             )
@@ -108,12 +142,13 @@ class OAuth2PasswordAuthenticatorTest {
 
         runBlocking { auth.getAuthHeaders() }
         assertEquals("https://auth.example.com/token", client.lastUrl)
+        assertTrue(client.lastBody!!.startsWith("grant_type=password&"), client.lastBody)
         runBlocking { auth.getAuthHeaders() }
         assertEquals("https://auth.example.com/refresh", client.lastUrl)
+        assertTrue(client.lastBody!!.startsWith("grant_type=refresh_token&"), client.lastBody)
     }
 
     @Test
-    @Tag("authoauthtwopassword951")
     @DisplayName("a client id, client secret, username or password with a control character is refused when the authenticator is built")
     fun aClientIdClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
         for (
@@ -143,57 +178,8 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword014")
-    @DisplayName("the token request uses the password grant type")
-    fun sendsPasswordGrantType() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertNotNull(client.lastBody)
-        assertTrue(client.lastBody!!.contains("grant_type=password"))
-    }
-
-    @Test
-    @Tag("authoauthtwopassword016")
-    @DisplayName("the token request carries the username and password")
-    fun sendsUsernameAndPassword() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertTrue(client.lastBody!!.contains("username=testuser"))
-        assertTrue(client.lastBody!!.contains("password=testpass"))
-    }
-
-    @Test
-    @Tag("authoauthtwoclientcred011")
-    @DisplayName("the token request sends the client id and secret")
-    fun sendsClientIdAndSecret() {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-
-        runBlocking { auth.getAuthHeaders() }
-
-        assertTrue(client.lastBody!!.contains("client_id=my-client-id"))
-        assertTrue(client.lastBody!!.contains("client_secret=my-client-secret"))
-    }
-
-    @Test
-    @Tag("authoauthtwoclientcred008")
-    @DisplayName("returns authorization bearer header")
-    fun returnsAuthorizationBearerHeader() {
+    @DisplayName("the access token is returned as a bearer authorization header")
+    fun theAccessTokenIsReturnedAsABearerAuthorizationHeader() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok-pwd","expires_in":3600}""")
 
@@ -206,17 +192,10 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth058")
     @DisplayName("a request that needs a new token uses the refresh grant first when a refresh token is held")
     fun aRequestThatNeedsANewTokenUsesTheRefreshGrantFirstWhenARefreshTokenIsHeld() = usesRefreshTokenOnSubsequentCalls()
 
     @Test
-    @Tag("langkotlin054")
-    @DisplayName("a password grant wrapper whose refresh is rejected falls back to the original grant")
-    fun aPasswordGrantWrapperWhoseRefreshIsRejectedFallsBackToTheOriginalGrant() = rejectedRefreshReRunsThePasswordGrant()
-
-    @Test
-    @Tag("authoauthtwopassword019")
     @DisplayName("uses refresh token on subsequent calls")
     fun usesRefreshTokenOnSubsequentCalls() {
         val client = FakeApiClient()
@@ -236,16 +215,14 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoauthcode014")
-    @DisplayName("the authenticator host is the configured host")
-    fun getHostReturnsConfiguredHost() {
+    @DisplayName("the authenticator reports the host it was configured with")
+    fun theAuthenticatorReportsTheHostItWasConfiguredWith() {
         val auth = createAuthenticator()
 
         assertEquals("https://api.example.com", auth.getHost())
     }
 
     @Test
-    @Tag("authoauthtwoclientcred002")
     @DisplayName("basic auth url encodes client id and secret")
     fun basicAuthUrlEncodesClientIdAndSecret() {
         // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -287,9 +264,8 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authbasic006")
-    @DisplayName("the string form of a password authenticator masks the client secret and the password")
-    fun redactsSecret() {
+    @DisplayName("the string form of the password scheme masks the client secret and the password")
+    fun theStringFormOfThePasswordSchemeMasksTheClientSecretAndThePassword() {
         val auth = createAuthenticator()
         val rendered = auth.toString()
         assertFalse(rendered.contains("my-client-secret"))
@@ -298,7 +274,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoauthcode025")
     @DisplayName("the redacted repr shows the non secret fields")
     fun theRedactedReprShowsTheNonSecretFields() {
         assertEquals(
@@ -310,7 +285,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoclientcred006")
     @DisplayName("the password token body keeps tilde literal and percent encodes reserved punctuation")
     fun thePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() {
         val client = FakeApiClient()
@@ -338,9 +312,8 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword006")
     @DisplayName("the password refresh grant goes to the refresh URL and falls back to the token URL")
-    fun refreshGrantFallsBackToTheTokenUrlWithoutARefreshUrl() {
+    fun thePasswordRefreshGrantGoesToTheRefreshUrlAndFallsBackToTheTokenUrl() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","refresh_token":"r1","expires_in":0}""")
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
@@ -365,7 +338,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword020")
     @DisplayName("without a refresh url the refresh grant also goes to token url")
     fun withoutARefreshUrlTheRefreshGrantAlsoGoesToTokenUrl() {
         val client = FakeApiClient()
@@ -382,7 +354,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwoclientcred001")
     @DisplayName("basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
     fun basicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation() {
         // RFC 6749 section 2.3.1 plus the shared unreserved set: '-._~' stay
@@ -418,7 +389,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword015")
     @DisplayName("sends scopes with spaces as plus in the token body")
     fun sendsScopesWithSpacesAsPlusInTheTokenBody() {
         val client = FakeApiClient()
@@ -433,7 +403,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword009")
     @DisplayName("refresh in body mode carries the client credentials")
     fun refreshInBodyModeCarriesTheClientCredentials() {
         val client = FakeApiClient()
@@ -453,7 +422,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword008")
     @DisplayName("refresh in basic mode carries the basic header and no client id")
     fun refreshInBasicModeCarriesTheBasicHeaderAndNoClientId() {
         val client = FakeApiClient()
@@ -481,7 +449,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword010")
     @DisplayName("rejected refresh re runs the password grant")
     fun rejectedRefreshReRunsThePasswordGrant() {
         val client = FakeApiClient()
@@ -501,7 +468,6 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword022")
     @DisplayName("the password wrapper sends the first grant to the token URL and refreshes at its URL")
     fun thePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL() {
         val client = FakeApiClient()
@@ -522,7 +488,37 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("auth051")
+    @DisplayName("a password scheme authenticator keeps its credentials and the urls the spec declares")
+    fun aPasswordSchemeAuthenticatorKeepsItsCredentialsAndTheUrlsTheSpecDeclares() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
+        val auth = createAuthenticator()
+        auth.setApiClient(client)
+
+        assertEquals("https://api.example.com", auth.getHost())
+        runBlocking { auth.getAuthHeaders() }
+        assertEquals("https://auth.example.com/token", client.lastUrl)
+        assertTrue(client.lastBody!!.split("&").contains("username=testuser"), client.lastBody)
+        assertTrue(client.lastBody!!.split("&").contains("password=testpass"), client.lastBody)
+    }
+
+    @Test
+    @DisplayName("a password scheme wrapper keeps its username password and token url")
+    fun aPasswordSchemeWrapperKeepsItsUsernamePasswordAndTokenUrl() {
+        val client = FakeApiClient()
+        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
+
+        val auth =
+            LegacyAuthPasswordAuthenticator("https://api.example.com", "id", "secret", "user", "pass")
+        auth.setApiClient(client)
+
+        runBlocking { auth.getAuthHeaders() }
+        assertTrue(client.lastBody!!.split("&").contains("username=user"), client.lastBody)
+        assertTrue(client.lastBody!!.split("&").contains("password=pass"), client.lastBody)
+        assertEquals("https://auth.example.com/oauth/token", client.lastUrl)
+    }
+
+    @Test
     @DisplayName("the password grant posts to the token URL and refreshes at the refresh URL")
     fun thePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() = thePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL()
 
@@ -540,9 +536,8 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("langkotlin035")
-    @DisplayName("a generated OAuth2 password wrapper reads every credential from its own variable")
-    fun aGeneratedOAuth2PasswordWrapperReadsEveryCredentialFromItsOwnVariable() {
+    @DisplayName("each credential field takes its passed value or else its own environment variable")
+    fun eachCredentialFieldTakesItsPassedValueOrElseItsOwnEnvironmentVariable() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok","expires_in":3600}""")
         val env =
@@ -559,10 +554,13 @@ class OAuth2PasswordAuthenticatorTest {
         runBlocking { auth.getAuthHeaders() }
         assertTrue(client.lastBody!!.contains("username=arg-user"), client.lastBody)
         assertTrue(client.lastBody!!.contains("env-pw"), client.lastBody)
+
+        val basic =
+            withEnvironment(mapOf("SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD" to "pw")) { BasicAuthenticator("https://api.example.com", "alice") }
+        assertEquals("Basic YWxpY2U6cHc=", runBlocking { basic.getAuthHeaders() }["Authorization"])
     }
 
     @Test
-    @Tag("authoauthtwoauthcode020")
     @DisplayName("the password scheme wrapper sends the spec scopes and urls")
     fun thePasswordSchemeWrapperSendsTheSpecScopesAndUrls() {
         val env =
@@ -580,9 +578,8 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authscheme014")
-    @DisplayName("an empty password scheme environment variable counts as unset and fails naming it")
-    fun anEmptyPasswordSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt() {
+    @DisplayName("an empty password scheme variable counts as unset and fails naming it")
+    fun anEmptyPasswordSchemeVariableCountsAsUnsetAndFailsNamingIt() {
         val env =
             mapOf(
                 "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID" to "env-id",
@@ -600,9 +597,8 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword021")
     @DisplayName("the password grant token request body uses a fixed parameter order")
-    fun tokenBodyUsesAFixedParameterOrder() {
+    fun thePasswordGrantTokenRequestBodyUsesAFixedParameterOrder() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
         val auth = createAuthenticator()
@@ -616,9 +612,8 @@ class OAuth2PasswordAuthenticatorTest {
     }
 
     @Test
-    @Tag("authoauthtwopassword950")
     @DisplayName("the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication")
-    fun sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() =
+    fun thePasswordAuthenticatorSendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesItWithItsOwnClientAuthentication() =
         runBlocking<Unit> {
             val client = FakeApiClient()
             client.enqueue("""{"access_token":"tok1","expires_in":3600}""")

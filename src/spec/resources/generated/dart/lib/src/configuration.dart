@@ -183,7 +183,7 @@ class ConfigurationBuilder {
     ServerConfiguration server, [
     Map<String, String>? variables,
   ]) {
-    _baseUrl = server.url(variables);
+    _baseUrl = server.url(variables ?? const {});
     return this;
   }
 

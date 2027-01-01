@@ -129,3 +129,5 @@ public struct EnumFlags: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.name), forKey: .name)
   }
 }
+
+extension EnumFlags: JSONObjectModel {}

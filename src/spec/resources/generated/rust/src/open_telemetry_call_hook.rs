@@ -508,7 +508,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry001 */
     fn the_span_is_named_with_the_spec_operation_id_and_has_kind_client() {
         let h = harness();
         run(&h, 200, None);
@@ -520,9 +519,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry002 */
-    fn a_2xx_response_sets_the_method_url_template_server_address_and_status_code_on_the_span_and_leaves_the_span_status_unset(
-    ) {
+    fn a_2xx_response_sets_method_url_server_and_status_attributes_with_span_status_unset() {
         let h = harness();
         run(&h, 200, None);
 
@@ -537,9 +534,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry003 */
-    fn a_4xx_or_5xx_response_sets_the_error_type_to_the_status_code_and_marks_the_span_as_an_error()
-    {
+    fn a_4xx_or_5xx_status_becomes_the_error_type_and_marks_the_span_failed() {
         for status in [404u16, 503] {
             let h = harness();
             let failure = ApiException::new(status, "failed".to_string(), None, None);
@@ -559,7 +554,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry004 */
     fn the_error_type_is_timeout_network_error_serialization_error_cancelled_or_other_as_matched() {
         let timeout = NetworkTimeoutException::from(
             NetworkException::try_from(ApiException::new(0, "timed out".to_string(), None, None))
@@ -595,7 +589,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry005 */
     fn a_call_with_no_response_sets_no_status_code_on_the_span() {
         let h = harness();
         let failure = network_error();
@@ -605,7 +598,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry006 */
     fn the_span_is_a_child_of_the_callers_active_span_and_the_traceparent_names_it_as_parent() {
         let h = harness();
         let _serial = crate::trace_context_util::PROPAGATOR_LOCK
@@ -674,8 +666,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: langrust108 */
-    fn the_trace_headers_are_written_through_the_propagator_the_application_installed() {
+    fn the_adapter_writes_trace_headers_through_the_globally_installed_propagator() {
         let _serial = crate::trace_context_util::PROPAGATOR_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -710,8 +701,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry040 */
-    fn a_propagator_handed_to_the_adapter_writes_the_trace_headers_instead_of_the_global_one() {
+    fn a_propagator_handed_to_the_adapter_writes_trace_headers_instead_of_the_global_one() {
         let _serial = crate::trace_context_util::PROPAGATOR_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -744,7 +734,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: telemetry007 */
     async fn a_call_retried_by_the_transport_records_one_span_and_one_count() {
         let h = harness();
 
@@ -763,7 +752,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry008 */
     fn the_request_count_is_incremented_once_per_call_with_the_same_attributes_as_the_span() {
         let h = harness();
         run(&h, 200, None);
@@ -780,7 +768,62 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry009 */
+    fn metric_instruments_carry_a_name_and_a_unit_but_no_description() {
+        let h = harness();
+        let error = std::io::Error::other("status");
+        run(&h, 503, Some(&error));
+
+        assert_eq!(
+            opentelemetry::trace::Status::error(""),
+            finished(&h)[0].status,
+            "the status has no description"
+        );
+        let found = points(&h);
+        assert_eq!(
+            2,
+            found.len(),
+            "one count and one duration point are expected"
+        );
+        for point in &found {
+            assert!(!point.name.is_empty(), "every instrument has a name");
+            assert!(
+                !point.unit.is_empty(),
+                "every instrument has a unit: {}",
+                point.name
+            );
+            assert_eq!(
+                "", point.description,
+                "no instrument carries a description: {}",
+                point.name
+            );
+        }
+    }
+
+    #[test]
+    fn the_duration_histogram_records_the_outcome_duration_in_seconds() {
+        let h = harness();
+        let mut headers = HashMap::new();
+        let observer = h.hook.start(&info(), &mut headers).expect("an observer");
+        observer.finish(&CallOutcome {
+            status_code: 200,
+            headers: None,
+            error: None,
+            duration: chrono::TimeDelta::milliseconds(1500),
+            request_body_size: None,
+        });
+
+        let durations: Vec<_> = points(&h)
+            .into_iter()
+            .filter(|p| p.name == "http.client.request.duration")
+            .collect();
+        assert_eq!(1, durations.len());
+        assert_eq!(
+            1.5, durations[0].sum,
+            "the outcome duration is recorded in seconds"
+        );
+    }
+
+    #[test]
     fn the_duration_histogram_records_one_value_in_seconds_per_call_with_the_spans_attributes() {
         let h = harness();
         run(&h, 200, None);
@@ -822,7 +865,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry010 */
     fn the_instrumentation_scope_is_named_after_the_published_package_and_carries_the_sdk_version()
     {
         let h = harness();
@@ -841,7 +883,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: telemetry011 */
     fn a_provider_handed_to_the_adapter_is_used_instead_of_the_global_one() {
         let h = harness();
         let global = OpenTelemetryCallHook::new();
@@ -869,7 +910,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: telemetry012 */
     async fn with_no_provider_configured_the_adapter_does_nothing_and_the_call_is_unchanged() {
         let h = harness();
         let config = ConfigurationBuilder::new()
@@ -889,7 +929,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: telemetry013 */
     async fn the_span_ends_exactly_once_also_when_the_call_fails() {
         let h = harness();
         api(&h, vec![200], false)
@@ -923,7 +962,6 @@ mod tests {
     }
 
     #[tokio::test]
-    /* bhv: telemetry014 */
     async fn no_attribute_carries_a_query_string_a_header_value_or_a_credential() {
         let h = harness();
         api(&h, vec![200], false)

@@ -398,6 +398,8 @@ class DecidedModelTest {
         assertEquals("Base64", goField(new TypeNode.ListOf(TypeNode.Scalar.of(TypeNode.ScalarKind.BYTES, TypeNode.Wire.JSON_STRING), false)).wireCheck());
         assertEquals("Uuid", goField(TypeNode.Scalar.of(TypeNode.ScalarKind.UUID, TypeNode.Wire.JSON_STRING)).wireCheck());
         assertEquals(null, goField(new TypeNode.ListOf(TypeNode.Scalar.of(TypeNode.ScalarKind.UUID, TypeNode.Wire.JSON_STRING), false)).wireCheck());
+        assertEquals("TimeOfDay", goField(TypeNode.Scalar.of(TypeNode.ScalarKind.TIME, TypeNode.Wire.JSON_STRING)).wireCheck());
+        assertEquals("TimeOfDay", goField(new TypeNode.ListOf(TypeNode.Scalar.of(TypeNode.ScalarKind.TIME, TypeNode.Wire.JSON_STRING), false)).wireCheck());
     }
 
     @Test

@@ -348,6 +348,13 @@ class RustClientViewTest {
     }
 
     @Test
+    void theReadmeListsTheContactOfTheSpecificationWithoutConfiguredAuthors() {
+        data.put("infoContactName", "Support");
+        data.put("infoContactEmail", "support@example.com");
+        assertEquals(List.of("- Authors: Support <support@example.com>"), view.authorsReadmeLines());
+    }
+
+    @Test
     void theCredentialsModuleIsDeclaredForAnEnvironmentCredential() {
         data.put("hasSecuritySchemeEnvVars", true);
         assertEquals(List.of("pub mod credentials;"), view.credentialsModuleLines());

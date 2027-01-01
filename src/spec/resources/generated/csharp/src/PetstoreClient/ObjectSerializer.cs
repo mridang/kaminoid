@@ -32,6 +32,12 @@ internal interface IOneOfWrapper
 }
 
 /// <summary>
+/// Implemented by every generated union without a discriminator, whose variants can be an array or a
+/// scalar. Every other generated class decodes from a JSON object only.
+/// </summary>
+internal interface IOpenUnion { }
+
+/// <summary>
 /// Handles JSON serialization and deserialization for API requests and responses.
 /// All serde operations in the generated client route through this class.
 /// The parameter encoding methods provide consistent value conversion for
@@ -89,7 +95,7 @@ internal partial class ObjectSerializer
             if (!wrapper.HoldsVariant)
             {
                 throw new SerializationException(
-                    $"A value of type {wrapper.ActualInstance?.GetType().Name ?? "null"} is not a variant of the {value.GetType().Name} union"
+                    $"{value.GetType().Name} holds a value that is not one of its variants"
                 );
             }
             value = wrapper.ActualInstance;
@@ -203,6 +209,7 @@ internal partial class ObjectSerializer
             json = json[1..];
         }
         RejectExcessiveDepth(json);
+        RejectNonObject(json, typeof(T));
         T? result;
         try
         {
@@ -225,7 +232,7 @@ internal partial class ObjectSerializer
                never leak the BCL parse failure: it is a wire-shape error. */
             throw new SerializationException($"Failed to deserialize JSON: {e.Message}", e);
         }
-        RejectNullModelElements(result, typeof(T));
+        NullModelElements(result, typeof(T));
         return result;
     }
 
@@ -279,24 +286,47 @@ internal partial class ObjectSerializer
     }
 
     /// <summary>
-    /// A null element in an array or map of models is not an object, so it is
-    /// rejected rather than handed to the caller: the generated element type
-    /// cannot say whether the items schema is nullable, so null model
-    /// elements are always refused.
+    /// A model and a union with a discriminator are JSON objects, so any other JSON type is refused here,
+    /// before the platform decoder words the failure. The text names the type and never the payload.
     /// </summary>
-    private static void RejectNullModelElements(object? value, System.Type targetType)
+    private static void RejectNonObject(string json, System.Type targetType)
     {
-        System.Type? elementType = null;
-        if (targetType.IsGenericType)
+        if (!IsModelType(targetType) || typeof(IOpenUnion).IsAssignableFrom(targetType))
         {
-            System.Type[] arguments = targetType.GetGenericArguments();
-            elementType = arguments[^1];
+            return;
         }
-        else if (targetType.IsArray)
+        ReadOnlySpan<char> text = json.AsSpan().TrimStart(" \t\r\n");
+        string? found = text.IsEmpty
+            ? null
+            : text[0] switch
+            {
+                '[' => "array",
+                '"' => "string",
+                't' or 'f' => "boolean",
+                '-' or (>= '0' and <= '9') => "number",
+                _ => null,
+            };
+        if (found is not null)
         {
-            elementType = targetType.GetElementType();
+            throw new SerializationException(
+                $"Failed to deserialize JSON: Expected a JSON object for {targetType.Name}, got {found}"
+            );
         }
-        if (elementType is null || !IsModelType(elementType))
+    }
+
+    /// <summary>
+    /// A null element in an array or map of models, or of a list or map nested in
+    /// another one, is not an object, so it is rejected rather than handed to the
+    /// caller: the generated element type cannot say whether the items schema is
+    /// nullable, so null elements are always refused.
+    /// </summary>
+    private static void NullModelElements(object? value, System.Type targetType)
+    {
+        System.Type? elementType = CollectionElementType(targetType);
+        if (
+            elementType is null
+            || !(IsModelType(elementType) || CollectionElementType(elementType) is not null)
+        )
         {
             return;
         }
@@ -305,6 +335,7 @@ internal partial class ObjectSerializer
             foreach (DictionaryEntry entry in dictionary)
             {
                 RejectNullModelElement(entry.Value, entry.Key, elementType);
+                NullModelElements(entry.Value, elementType);
             }
         }
         else if (value is IEnumerable elements)
@@ -313,9 +344,28 @@ internal partial class ObjectSerializer
             foreach (object? element in elements)
             {
                 RejectNullModelElement(element, index, elementType);
+                NullModelElements(element, elementType);
                 index++;
             }
         }
+    }
+
+    private static System.Type? CollectionElementType(System.Type type)
+    {
+        if (type == typeof(string) || !typeof(IEnumerable).IsAssignableFrom(type))
+        {
+            return null;
+        }
+        if (type.IsArray)
+        {
+            return type.GetElementType();
+        }
+        if (type.IsGenericType)
+        {
+            System.Type[] arguments = type.GetGenericArguments();
+            return arguments[^1];
+        }
+        return null;
     }
 
     private static void RejectNullModelElement(
@@ -344,7 +394,7 @@ internal partial class ObjectSerializer
     /// <see cref="TimeOnly"/> uses HH:mm:ss, plus .fff only when the millisecond
     /// part is non-zero (OAS <c>format:time</c>),
     /// <see cref="TimeSpan"/> uses protobuf-JSON duration form (OAS <c>format:duration</c>),
-    /// and null values return an empty string.
+    /// a list is written as its JSON text, and null values return an empty string.
     /// </summary>
     public static string Stringify(object? value)
     {
@@ -373,7 +423,14 @@ internal partial class ObjectSerializer
                 "yyyy-MM-dd'T'HH:mm:ss.fffzzz",
                 System.Globalization.CultureInfo.InvariantCulture
             ),
+            System.Uri uri => uri.OriginalString,
             Enum e => StringifyEnum(e),
+            double d when !double.IsFinite(d) => throw new SerializationException(
+                $"'{d.ToString(null, System.Globalization.CultureInfo.InvariantCulture)}' is not representable as a finite JSON number"
+            ),
+            float fl when !float.IsFinite(fl) => throw new SerializationException(
+                $"'{fl.ToString(null, System.Globalization.CultureInfo.InvariantCulture)}' is not representable as a finite JSON number"
+            ),
             double d => FormatRealNumber(
                 d,
                 ((IFormattable)d).ToString(null, System.Globalization.CultureInfo.InvariantCulture)
@@ -383,6 +440,7 @@ internal partial class ObjectSerializer
                 ((IFormattable)fl).ToString(null, System.Globalization.CultureInfo.InvariantCulture)
             ),
             IFormattable f => f.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+            IList list => new ObjectSerializer().Serialize(list),
             _ => value.ToString() ?? "",
         };
     }
@@ -624,6 +682,7 @@ internal partial class ObjectSerializer
         options.Converters.Add(new LiteralStringConverter());
         options.Converters.Add(new FiniteDoubleConverter());
         options.Converters.Add(new FiniteSingleConverter());
+        options.Converters.Add(new BigIntegerConverter());
         options.Converters.Add(new HashSetJsonConverter<decimal>());
         options.Converters.Add(
             new HashSetJsonConverter<global::PetstoreClient.Models.AllowanceBadge>()
@@ -2149,6 +2208,37 @@ internal sealed class FiniteSingleConverter : JsonConverter<float>
 }
 
 /// <summary>
+/// Writes a <c>BigInteger</c> of a free-form value as a plain JSON integer and refuses one outside the
+/// signed 64-bit range. System.Text.Json would otherwise write its properties as a JSON object.
+/// </summary>
+internal sealed class BigIntegerConverter : JsonConverter<System.Numerics.BigInteger>
+{
+    public override System.Numerics.BigInteger Read(
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options
+    )
+    {
+        return reader.TokenType == JsonTokenType.Number && reader.TryGetInt64(out long value)
+            ? value
+            : throw new JsonException("Expected an integer in the signed 64-bit range.");
+    }
+
+    public override void Write(
+        Utf8JsonWriter writer,
+        System.Numerics.BigInteger value,
+        JsonSerializerOptions options
+    )
+    {
+        if (value < long.MinValue || value > long.MaxValue)
+        {
+            throw new JsonException("An integer is outside the signed 64-bit range.");
+        }
+        writer.WriteNumberValue((long)value);
+    }
+}
+
+/// <summary>
 /// Writes a <c>HashSet{T}</c> as a JSON array in a defined sorted order: strings in
 /// code point order, numbers numerically, and any other element by its serialized
 /// text. A set has no enumeration order, so the wire form must not depend on the
@@ -2330,7 +2420,7 @@ internal sealed class GeoPointTupleConverter : JsonConverter<(double, double, st
     }
 
     /* A null element of a non-nullable type is refused by the element's own converter. */
-    private static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
+    internal static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
     {
         try
         {
@@ -2389,7 +2479,7 @@ internal sealed class LetterRouteTupleConverter : JsonConverter<(string, int)>
     }
 
     /* A null element of a non-nullable type is refused by the element's own converter. */
-    private static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
+    internal static T ReadElement<T>(JsonElement array, int index, JsonSerializerOptions options)
     {
         try
         {

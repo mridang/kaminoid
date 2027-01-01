@@ -17,7 +17,10 @@ namespace PetstoreClient.Models;
 /// A numeric or textual reference, with no discriminator
 /// </summary>
 [JsonConverter(typeof(ReferenceConverter))]
-public class Reference(object value) : IEquatable<Reference>, global::PetstoreClient.IOneOfWrapper
+public class Reference(object value)
+    : IEquatable<Reference>,
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -159,9 +162,7 @@ public class Reference(object value) : IEquatable<Reference>, global::PetstoreCl
         {
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
-                throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the Reference union"
-                );
+                throw new JsonException("Reference holds a value that is not one of its variants");
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(
                 writer,

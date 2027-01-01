@@ -584,6 +584,14 @@ class BaseApi {
     final given = challenged.given;
     if (answered) {
       prepared.credentials = _currentCredentials(challenged.configured);
+      /* A Digest authenticator the callback gave has not seen this challenge yet:
+       * it takes the challenge, so the replay carries its answer (D192). */
+      final current = prepared.credentials;
+      if (current is DigestAuthenticator) {
+        current.acceptChallenge(
+          response.headers.values('www-authenticate').join(', '),
+        );
+      }
     } else if (response.statusCode == 401 && given != null) {
       challenged.responder.forget(given);
     }
@@ -594,7 +602,11 @@ class BaseApi {
   /// (query parameters, headers, cookies) is built afresh, so a replay or a
   /// retry is a new request that carries current authentication, never a copy
   /// of the previous one. [number] is the number of the attempt.
-  Future<_Attempt> _buildAttempt(_PreparedCall prepared, int number) async {
+  Future<_Attempt> _buildAttempt(
+    _PreparedCall prepared,
+    int number, [
+    Map<String, String>? renewed,
+  ]) async {
     final _PreparedCall(:call, :tokens, :credentials, auth: effectiveAuth) =
         prepared;
     final OperationCall(:queryParams, :headerParams, :callHeaders, :body) =
@@ -645,10 +657,19 @@ class BaseApi {
          credentials, password, authorization-code) perform their token fetch
          and contribute a real Authorization header; non-token schemes fall
          through to the synchronous authHeaders via the default implementation. */
-      final authHeaders = await raceCancellation(
-        credentials.authHeadersAsync(cancellationToken: call.cancellationToken),
-        tokens,
-      );
+      /* A replay after a 401 already obtained its credentials (see the renewal
+       * in the send loop), so they are used rather than fetched a second time. */
+      final Map<String, String> authHeaders;
+      if (renewed != null) {
+        authHeaders = renewed;
+      } else {
+        authHeaders = await raceCancellation(
+          credentials.authHeadersAsync(
+            cancellationToken: call.cancellationToken,
+          ),
+          tokens,
+        );
+      }
       _mergeHeaders(headers, authHeaders);
       authNames.addAll(authHeaders.keys.map((name) => name.toLowerCase()));
       /* HTTP Digest (D192): the answer to the remembered challenge, for
@@ -827,10 +848,14 @@ class BaseApi {
     var answered = false;
     /* The failure that led to a retry or a replay, null for the first attempt. */
     ApiException? earlier;
+    /* The credentials a 401 replay obtained, used by the next attempt only. */
+    Map<String, String>? renewed;
     Future<ApiHttpResponse> sendOnce() async {
       final _Attempt built;
       try {
-        built = await _buildAttempt(prepared, attempt);
+        final replayWith = renewed;
+        renewed = null;
+        built = await _buildAttempt(prepared, attempt, replayWith);
       } on OpenAPIException {
         /* A failed re-authentication before a retry leaves the failure that
          * led to it as the answer. An error that is not one of the SDK is
@@ -1033,7 +1058,7 @@ class BaseApi {
             earlier = refused;
             _dropRefusedToken(invalidating, sentHeaders);
             try {
-              await raceCancellation(
+              renewed = await raceCancellation(
                 effectiveAuth!.authHeadersAsync(
                   cancellationToken: cancellationToken,
                 ),
@@ -1600,18 +1625,13 @@ class BaseApi {
   }
 
   /// The values of an untyped query as text, without the absent ones: a null
-  /// value, or a null item of a list.
+  /// value, or a null item of a list. An object or a nested list is refused with
+  /// a [SerializationException].
   static Map<String, Object?> _presentQuery(Map<String, Object?> query) {
     final present = <String, Object?>{};
     query.forEach((name, value) {
-      if (value is List<Object?>) {
-        present[name] = <String>[
-          for (final item in value)
-            if (item != null) stringify(item),
-        ];
-      } else if (value != null) {
-        present[name] = stringify(value);
-      }
+      final text = untypedQueryValue(name, value);
+      if (text != null) present[name] = text;
     });
     return present;
   }
@@ -1768,7 +1788,8 @@ class BaseApi {
   /// any case. [path] starts with `/` (it is joined to the base URL) or is an absolute http or https URL,
   /// and is sent as written; to an origin that is not allowed it goes out
   /// without the credential. A value of [query] is a string, a number, a
-  /// boolean or a list of those (the key repeats); a null value is left out. [headers]
+  /// boolean or a list of those (the key repeats); a null value is left out, and
+  /// an object or a nested list is refused with a [SerializationException]. [headers]
   /// win over the default headers. [body] is any JSON value, sent as JSON with
   /// `Content-Type: application/json` unless [headers] names its own; a null
   /// body sends none. A method or path that is not accepted is refused with an
@@ -1856,10 +1877,10 @@ class BaseApi {
     Map<String, String> headers,
     Map<String, String> extra,
   ) {
-    extra.forEach((name, value) {
-      headers.removeWhere((k, _) => k.toLowerCase() == name.toLowerCase());
-      headers[name] = value;
-    });
+    for (final name in extra.keys.toList()..sort()) {
+      headers.removeWhere((key, _) => key.toLowerCase() == name.toLowerCase());
+      headers[name] = extra[name]!;
+    }
   }
 
   /// Time left of the end-to-end timeout of [budgetMs] milliseconds, never
@@ -2006,20 +2027,20 @@ class BaseApi {
            * to the return type and surfacing a raw TypeError. */
           data = null;
         } else if (returnsBytes &&
-            _headerSelector.isJsonMime(responseContentType)) {
-          /* Top-level `format: byte` response carried as application/json: the
-           * body is a JSON string LITERAL, e.g. `"dGVzdC1pbWFnZQ=="` (quotes
-           * included). JSON-parse it first to recover the inner base64 string,
-           * then base64-decode to raw bytes. Decoding the raw body directly
-           * would either choke on the quotes or (via the utf8 fallback) return
-           * the bytes of the quoted literal — both wrong. */
-          final inner = parseJson(response.body);
-          if (inner is String) {
-            data = decodeBase64(inner) as T?;
+            (responseContentType.isEmpty ||
+                _headerSelector.isJsonMime(responseContentType))) {
+          /* A `format: byte` result under a JSON type, or under none, is a JSON
+           * string of base64. A body that does not start with a quote is handed
+           * over as the bytes that arrived, JSON or not. */
+          if (response.body.trimLeft().startsWith('"')) {
+            data = decodeBase64(parseJson(response.body) as String) as T?;
           } else {
-            /* Any other JSON document is handed over as the bytes that arrived. */
             data = Uint8List.fromList(utf8.encode(response.body)) as T?;
           }
+        } else if (returnsBytes && _isTextContentType(responseContentType)) {
+          /* The transport carries a text body as text, so its bytes are the
+           * UTF-8 of that text; it is never read as base64. */
+          data = Uint8List.fromList(utf8.encode(response.body)) as T?;
         } else if (returnsBytes) {
           try {
             /* Body may be either base64 (the DefaultApiClient path) or a
@@ -2112,7 +2133,17 @@ class BaseApi {
   /// Only the RFC 3986 unreserved set `A-Za-z0-9-._~` stays literal, so
   /// `! ' ( ) *` are percent-encoded like in every other SDK.
   String _encodeFormComponent(String s) =>
-      encodeRfc3986QueryComponent(s, spaceToPlus: true);
+      encodeRfc3986QueryComponent(_wellFormed(s), spaceToPlus: true);
+
+  /* A lone surrogate has no UTF-8 form: it is refused, not replaced. */
+  String _wellFormed(String text) {
+    if (text.runes.any((rune) => rune >= 0xD800 && rune <= 0xDFFF)) {
+      throw const SerializationException(
+        'A form field holds a lone surrogate character, which has no UTF-8 form',
+      );
+    }
+    return text;
+  }
 
   /// Builds the query string from [queryParams], omitting null values.
   String _buildQueryString(Map<String, Object?> queryParams) {
@@ -2186,7 +2217,8 @@ class BaseApi {
   /// Serialize the request body based on content type.
   ///
   /// Binary content types (image/* or application/octet-stream) pass the body
-  /// through as bytes, `text/plain` is stringified, and
+  /// through as bytes, a scalar under any `text/*` type, whatever its case and
+  /// parameters, is written in the canonical text of [stringify], and
   /// `application/x-www-form-urlencoded` is encoded field by field. All other
   /// content types are JSON-serialized. multipart/form-data bodies are
   /// assembled separately by [_buildMultipartBody], so this returns null for
@@ -2227,8 +2259,8 @@ class BaseApi {
       if (body is String) return Uint8List.fromList(utf8.encode(body));
     }
 
-    if (contentType == 'text/plain') {
-      return Uint8List.fromList(utf8.encode('$body'));
+    if (contentType.trimLeft().toLowerCase().startsWith('text/')) {
+      return Uint8List.fromList(utf8.encode(_formText(body)));
     }
 
     if (contentType == 'application/x-www-form-urlencoded') {
@@ -2255,7 +2287,7 @@ class BaseApi {
             allowReserved = true;
           }
           final encode = allowReserved
-              ? encodeQueryAllowingReserved
+              ? (String text) => encodeQueryAllowingReserved(_wellFormed(text))
               : _encodeFormComponent;
           /* An object field styled by its Encoding Object (style form,
            * explode true) contributes one field per property. */
@@ -2284,31 +2316,12 @@ class BaseApi {
     return Uint8List.fromList(utf8.encode(serialize(body)));
   }
 
-  /// The text of one `application/x-www-form-urlencoded` field value: a scalar
-  /// in its canonical form, and a model, map or nested array as compact JSON,
-  /// the default contentType of the specification for such a value.
+  /// The text of a text body or of one `application/x-www-form-urlencoded`
+  /// field value: a scalar in its canonical form, and a model, map or nested
+  /// array as compact JSON, the default contentType of the specification for
+  /// such a value.
   String _formText(Object value) =>
-      _wellFormed(_isScalar(value) ? stringify(value) : serialize(value));
-
-  /// Refuses text that is not valid Unicode: a lone surrogate would be written
-  /// as a replacement character, which sends different data.
-  String _wellFormed(String text) {
-    final units = text.codeUnits;
-    for (var i = 0; i < units.length; i++) {
-      final unit = units[i];
-      final high = unit >= 0xD800 && unit <= 0xDBFF;
-      final low = unit >= 0xDC00 && unit <= 0xDFFF;
-      if (high &&
-          i + 1 < units.length &&
-          units[i + 1] >= 0xDC00 &&
-          units[i + 1] <= 0xDFFF) {
-        i++;
-      } else if (high || low) {
-        throw SerializationException('A form field is not valid Unicode');
-      }
-    }
-    return text;
-  }
+      _isScalar(value) ? stringify(value) : serialize(value);
 
   /// Reports whether [value] is a primitive that [stringify] renders in its
   /// canonical text form (string, number, decimal, secret, boolean, date-time, duration,

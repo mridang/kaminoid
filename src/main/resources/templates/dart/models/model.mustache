@@ -195,6 +195,13 @@
       throw missingField(json, '{{{wireLiteral}}}', '{{classname}}');
     }
 {{/valueChecks}}
+{{#filledReads}}
+    /* A required property with a default takes the default when its key is
+       absent; an explicit null is still rejected. */
+    if (json.containsKey('{{{wireLiteral}}}') && json['{{{wireLiteral}}}'] == null) {
+      throw missingField(json, '{{{wireLiteral}}}', '{{classname}}');
+    }
+{{/filledReads}}
 {{/modelFields}}
     try {
     return {{classname}}(
@@ -202,6 +209,9 @@
 {{#requiredReads}}
       {{name}}: decodeAt('{{{wireLiteral}}}', () => {{{coded.read}}}),
 {{/requiredReads}}
+{{#filledReads}}
+      {{name}}: json.containsKey('{{{wireLiteral}}}') ? decodeAt('{{{wireLiteral}}}', () => {{{coded.read}}}) : {{{.}}},
+{{/filledReads}}
 {{#defaultedReads}}
       /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
@@ -373,14 +383,14 @@ class {{classname}} {
       throw SerializationException('Cannot serialize {{classname}}: it holds no variant');
     }
 {{/typeChecks}}
-    if (v is Map || v is List) return wireValue(v);
 {{#typeChecks}}
     if (!({{#variants}}v is {{{typeText}}} || {{/variants}}false)) {
       throw SerializationException(
-        'Cannot serialize {{classname}}: ${v.runtimeType} is not a variant of {{classname}}',
+        '{{classname}} holds a value that is not one of its variants',
       );
     }
 {{/typeChecks}}
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 
@@ -470,14 +480,14 @@ class {{classname}} {
       throw SerializationException('Cannot serialize {{classname}}: it holds no variant');
     }
 {{/typeChecks}}
-    if (v is Map || v is List) return wireValue(v);
 {{#typeChecks}}
     if (!({{#variants}}v is {{{typeText}}} || {{/variants}}false)) {
       throw SerializationException(
-        'Cannot serialize {{classname}}: ${v.runtimeType} is not a variant of {{classname}}',
+        '{{classname}} holds a value that is not one of its variants',
       );
     }
 {{/typeChecks}}
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {
@@ -496,10 +506,16 @@ class {{classname}} {
 {{/unkeyed}}
 {{/variants}}
 {{/triedDecoders}}
+{{#triedDecoders}}
     if (json is! Map<String, dynamic>) {
       throw SerializationException('Data does not match any oneOf schemas for {{classname}}');
     }
+{{/triedDecoders}}
 {{#mappedDecoders}}
+    if (json is! Map<String, dynamic>) {
+      throw SerializationException(
+          'Expected a JSON object for {{classname}}, got ${jsonTypeName(json)}');
+    }
     final disc = json['{{{discriminatorLiteral}}}'];
 {{#requiredDiscriminators}}
     if (disc == null) {
@@ -629,14 +645,14 @@ class {{classname}} {
       throw SerializationException('Cannot serialize {{classname}}: it holds no variant');
     }
 {{/typeChecks}}
-    if (v is Map || v is List) return wireValue(v);
 {{#typeChecks}}
     if (!({{#variants}}v is {{{typeText}}} || {{/variants}}false)) {
       throw SerializationException(
-        'Cannot serialize {{classname}}: ${v.runtimeType} is not a variant of {{classname}}',
+        '{{classname}} holds a value that is not one of its variants',
       );
     }
 {{/typeChecks}}
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 
@@ -753,9 +769,9 @@ class {{classname}} {
     }
 {{#typeChecks}}
     for (final v in _values) {
-      if (v is! Map && !({{#variants}}v is {{{typeText}}} || {{/variants}}false)) {
+      if (!({{#variants}}v is {{{typeText}}} || {{/variants}}false)) {
         throw SerializationException(
-          'Cannot serialize {{classname}}: ${v.runtimeType} is not a variant of {{classname}}',
+          '{{classname}} holds a value that is not one of its variants',
         );
       }
     }

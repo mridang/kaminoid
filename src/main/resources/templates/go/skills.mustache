@@ -367,6 +367,7 @@ Every failure the SDK produces satisfies the `{{rootErrorClassName}}` interface,
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `MaxResponseBytes`)
 
 {{#goDocs.firstApis}}
 ```go file
@@ -389,7 +390,7 @@ import (
 func {{#firstOperations}}{{vendorExtensions.decided.opLocalName}}OrReport(ctx context.Context, client *{{packageName}}.{{clientClassName}}{{#vendorExtensions.go.snippetParameters}}, {{#paths}}{{{name}}} {{{type}}}{{/paths}}{{#bodies}}{{{name}}} {{{typeText}}}{{/bodies}}{{#options}}options *opts.{{{type}}}{{/options}}{{#servers}}server {{packageName}}.{{{type}}}{{/servers}}{{/vendorExtensions.go.snippetParameters}}){{/firstOperations}} {
 	{{#firstOperations}}{{{vendorExtensions.go.resultDiscard}}}{{/firstOperations}}err := client.{{baseName}}.{{#firstOperations}}{{operationId}}(ctx{{#vendorExtensions.decided.opSignatureArgs}}, {{paramName}}{{/vendorExtensions.decided.opSignatureArgs}}){{/firstOperations}}
 	var notFound *{{packageName}}.NotFoundException
-	var clientErr *{{packageName}}.{{clientClassName}}Exception
+	var clientErr *{{packageName}}.ClientException
 	var serverErr *{{packageName}}.ServerException
 	var apiErr *{{packageName}}.ApiException
 	var root {{packageName}}.{{rootErrorClassName}}

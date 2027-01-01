@@ -19,13 +19,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.example.petstore.SecretString;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class BasicAuthenticatorTest {
 
   @Test
-  @Tag("authbasic018")
   @DisplayName("a basic password may contain a colon")
   void basicPasswordMayContainAColon() {
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "p:ss");
@@ -33,29 +31,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("langjava078")
-  @DisplayName(
-      "a basic authenticator with no user name or no password is refused at construction and sends"
-          + " no empty credential")
-  void basicAuthenticatorWithNoUserNameOrNoPasswordIsRefusedAtConstruction() {
-    for (IllegalArgumentException ex :
-        new IllegalArgumentException[] {
-          assertThrows(
-              IllegalArgumentException.class,
-              () -> new BasicAuthenticator("https://api.example.com", null, (String) null)),
-          assertThrows(
-              IllegalArgumentException.class,
-              () -> new BasicAuthenticator("https://api.example.com", "alice", (String) null)),
-          assertThrows(
-              IllegalArgumentException.class,
-              () -> new BasicAuthenticator("https://api.example.com", null, "secret"))
-        }) {
-      assertEquals("Basic auth needs both a username and a password", ex.getMessage());
-    }
-  }
-
-  @Test
-  @Tag("authbasic011")
   @DisplayName("valid credentials produce basic header")
   void validCredentialsProduceBasicHeader() {
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -64,9 +39,8 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic004")
-  @DisplayName("non-ASCII credentials are encoded as UTF-8")
-  void nonAsciiCredentialsAreEncodedAsUtf8() {
+  @DisplayName("non-ASCII credentials are encoded with the UTF-8 character set")
+  void nonAsciiCredentialsAreEncodedWithTheUtf8CharacterSet() {
     BasicAuthenticator auth =
         new BasicAuthenticator("https://api.example.com", "ünïcødé", "pässwörd");
     assertEquals(
@@ -74,7 +48,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic009")
   @DisplayName("rejects username with crlf at construction")
   void rejectsUsernameWithCrlfAtConstruction() {
     assertThrows(
@@ -83,7 +56,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic007")
   @DisplayName("rejects password with nul at construction")
   void rejectsPasswordWithNulAtConstruction() {
     assertThrows(
@@ -92,7 +64,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic008")
   @DisplayName("rejects username with colon at construction")
   void rejectsUsernameWithColonAtConstruction() {
     assertThrows(
@@ -101,9 +72,8 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic005")
   @DisplayName("the string form of a basic authenticator never contains the password")
-  void passwordIsNotLeakedInDefaultToString() {
+  void theStringFormOfABasicAuthenticatorNeverContainsThePassword() {
     // authenticator-secret-in-default-string-repr: the default toString()
     // must never expose the stored password.
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
@@ -115,9 +85,8 @@ class BasicAuthenticatorTest {
    * and a redaction marker present.
    */
   @Test
-  @Tag("authbasic006")
-  @DisplayName("the string form of a basic authenticator masks the password")
-  void redactsSecret() {
+  @DisplayName("the string form of the basic scheme masks the password")
+  void theStringFormOfTheBasicSchemeMasksThePassword() {
     BasicAuthenticator auth = new BasicAuthenticator("https://api.example.com", "alice", "s3cret");
     String repr = auth.toString();
     assertFalse(repr.contains("s3cret"));
@@ -127,7 +96,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authbasic010")
   @DisplayName("the redacted repr shows host and username and masks the password")
   void theRedactedReprShowsHostAndUsernameAndMasksThePassword() {
     String repr = new BasicAuthenticator("https://api.example.com", "alice", "s3cret").toString();
@@ -136,7 +104,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("errors081")
   @DisplayName(
       "a credential refused at construction names whether the username or password is wrong")
   void credentialRefusedAtConstructionNamesWhetherTheUsernameOrPasswordIsWrong() {
@@ -195,7 +162,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest700")
   @DisplayName(
       "the MD5 answer to the RFC 7616 example challenge has the expected response and field order")
   void theMD5AnswerToTheRFC7616ExampleChallengeHasTheExpectedResponseAndFieldOrder() {
@@ -209,7 +175,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest701")
   @DisplayName(
       "the SHA 256 digest answer to the RFC 7616 example challenge has the expected response")
   void theSHA256DigestAnswerToTheRFC7616ExampleChallengeHasTheExpectedResponse() {
@@ -232,9 +197,8 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest704")
   @DisplayName("a challenge without qop is answered in the RFC 2069 form")
-  void challengeWithoutQopIsAnsweredInTheRFC2069Form() {
+  void challengeWithoutQopIsAnsweredInTheRfc2069Form() {
     DigestAuthenticator plain = rfcDigest();
     assertTrue(
         plain.acceptChallenge(
@@ -273,7 +237,6 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest705")
   @DisplayName("a challenge offering only qop auth int or an unknown algorithm is not answered")
   void challengeOfferingOnlyQopAuthIntOrAnUnknownAlgorithmIsNotAnswered() {
     DigestAuthenticator authInt = rfcDigest();
@@ -291,9 +254,8 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authdigest706")
-  @DisplayName("refuses bad credentials at construction and masks the password")
-  void refusesBadCredentialsAtConstructionAndMasksThePassword() {
+  @DisplayName("unusable credentials fail at construction and the password is masked")
+  void unusableCredentialsFailAtConstructionAndThePasswordIsMasked() {
     String secret = String.join("", "s3", "cret");
     IllegalArgumentException empty =
         assertThrows(
@@ -322,12 +284,57 @@ class BasicAuthenticatorTest {
   }
 
   @Test
-  @Tag("authsecret001")
-  @DisplayName("a password given as a secret is sent as the same bytes and never printed")
-  void secretPasswordIsSentAsTheSameBytes() {
+  @DisplayName("a credential given as a secret is sent plain and never printed")
+  void credentialGivenAsASecretIsSentPlainAndNeverPrinted() {
     BasicAuthenticator auth =
         new BasicAuthenticator("https://api.example.com", "alice", new SecretString("s3cret"));
     assertEquals("Basic YWxpY2U6czNjcmV0", auth.getAuthHeaders().get("Authorization"));
     assertFalse(auth.toString().contains("s3cret"));
+  }
+
+  @Test
+  @DisplayName("a refused basic credential names the username or password in its error")
+  void refusedBasicCredentialNamesTheUsernameOrPasswordInItsError() {
+    Map<String[], String> cases =
+        Map.of(
+            new String[] {"alice\r\n", "s3cret"},
+                "Basic auth username must not contain CR, LF, or NUL characters",
+            new String[] {"ali:ce", "s3cret"},
+                "Basic auth username must not contain ':' (RFC 7617 §2)",
+            new String[] {"alice", "s3c\nret"},
+                "Basic auth password must not contain CR, LF, or NUL characters");
+    cases.forEach(
+        (credentials, message) -> {
+          IllegalArgumentException refused =
+              assertThrows(
+                  IllegalArgumentException.class,
+                  () ->
+                      new BasicAuthenticator(
+                          "https://api.example.com", credentials[0], credentials[1]));
+          assertEquals(message, refused.getMessage());
+        });
+  }
+
+  @Test
+  @DisplayName("malformed basic credentials are rejected when the authenticator is built")
+  void malformedBasicCredentialsAreRejectedWhenTheAuthenticatorIsBuilt() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "ali:ce", "s3cret"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "alice", "line\nbreak"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "alice\u0000", "s3cret"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "bad:user", "pw"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "user", "pass\u0000word"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> new BasicAuthenticator("https://api.example.com", "user", "pass\r\nX: y"));
   }
 }

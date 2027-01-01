@@ -134,6 +134,7 @@ internal static class LinkHeader
                 }
                 if (string.Equals(name, "rel", StringComparison.OrdinalIgnoreCase) && !seenRel)
                 {
+                    /* The first rel parameter counts, even an empty one (RFC 8288 section 3.3). */
                     seenRel = true;
                     foreach (
                         string relation in value

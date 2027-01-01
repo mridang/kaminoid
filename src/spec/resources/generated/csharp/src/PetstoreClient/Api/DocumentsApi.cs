@@ -61,6 +61,7 @@ public class DocumentsApi : BaseApi, IDocumentsApi
     /// <summary>
     ///
     /// <para>Tags: documents</para>
+    /// <para><![CDATA[GET /search/documents]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -109,6 +110,7 @@ public class DocumentsApi : BaseApi, IDocumentsApi
     /// <summary>
     /// The SearchDocuments operation, with its status code, headers and body.
     /// <para>Tags: documents</para>
+    /// <para><![CDATA[GET /search/documents]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -189,6 +191,7 @@ public class DocumentsApi : BaseApi, IDocumentsApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: documents</para>
+    /// <para><![CDATA[GET /search/documents]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -212,6 +215,7 @@ public class DocumentsApi : BaseApi, IDocumentsApi
     /// Performs the <c>SearchDocuments</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: documents</para>
+    /// <para><![CDATA[GET /search/documents]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>

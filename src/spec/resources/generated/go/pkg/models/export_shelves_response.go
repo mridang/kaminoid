@@ -79,7 +79,7 @@ func (o ExportShelvesResponse) MarshalJSON() ([]byte, error) {
 	case []byte, ReservationReceipt:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of ExportShelvesResponse", o.value)
+	return nil, fmt.Errorf("ExportShelvesResponse holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

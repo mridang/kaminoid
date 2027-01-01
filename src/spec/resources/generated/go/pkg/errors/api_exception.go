@@ -241,8 +241,8 @@ func decodeErrorBody(body string) any {
 	if body == "" {
 		return nil
 	}
-	// Depth-capped parse: a deeply-nested error body must not be able to
-	// stack-overflow the process (see unmarshalErrorBody).
+	/* Depth-capped parse: a deeply-nested error body must not be able to
+	 * stack-overflow the process (see unmarshalErrorBody). */
 	var decoded any
 	if err := unmarshalErrorBody([]byte(body), &decoded); err != nil {
 		return nil
@@ -457,8 +457,8 @@ func compactHeadersJSON(headers ResponseHeaders) string {
 				masked[i] = "***"
 			}
 		}
-		// A header sent once is a string; a repeated header is an array holding
-		// every value, so no value is joined or dropped.
+		/* A header sent once is a string; a repeated header is an array holding
+		 * every value, so no value is joined or dropped. */
 		if len(masked) == 1 {
 			shown[name] = masked[0]
 		} else {

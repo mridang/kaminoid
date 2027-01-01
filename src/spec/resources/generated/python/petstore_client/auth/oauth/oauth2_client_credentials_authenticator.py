@@ -59,6 +59,7 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
     )
 
     def __post_init__(self) -> None:
+        # A missing or empty credential is refused when the authenticator is built.
         if not self.client_id or not self.client_secret:
             raise ValueError(
                 "OAuth2 client credentials need both a client id and a client secret"

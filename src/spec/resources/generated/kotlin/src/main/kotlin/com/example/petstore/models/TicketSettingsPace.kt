@@ -132,7 +132,7 @@ class TicketSettingsPace(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "TicketSettingsPace has no actualInstance to serialize",
+                        "TicketSettingsPace holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -186,7 +186,7 @@ class TicketSettingsPace(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported TicketSettingsPace variant: ${instance::class.simpleName}",
+                "TicketSettingsPace holds a value that is not one of its variants",
             )
         }
 

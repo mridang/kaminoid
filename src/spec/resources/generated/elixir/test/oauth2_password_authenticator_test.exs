@@ -49,7 +49,38 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
   end
 
   describe "OAuth2PasswordAuthenticator" do
-    @tag bhv: "authoauthtwopassword951"
+    test "a password authenticator refuses a missing token url username or password" do
+      credentials = ["https://api.example.com", "my_client_id", "my_client_secret"]
+
+      for {arguments, arity} <- [
+            {credentials, 3},
+            {credentials ++ ["https://auth.example.com/token", "testuser"], 5}
+          ] do
+        assert_raise UndefinedFunctionError, ~r/OAuth2PasswordAuthenticator\.new\/#{arity}/, fn ->
+          apply(PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator, :new, arguments)
+        end
+      end
+
+      for {username, password, field} <- [
+            {nil, "testpass", "username"},
+            {"testuser", nil, "password"}
+          ] do
+        assert_raise ArgumentError,
+                     "Missing the credential '#{field}': pass it as an argument",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.new(
+                         "https://api.example.com",
+                         "my_client_id",
+                         "my_client_secret",
+                         "https://auth.example.com/token",
+                         username,
+                         password,
+                         []
+                       )
+                     end
+      end
+    end
+
     test "a client id, client secret, username or password with a control character is refused when the authenticator is built" do
       for {id, secret, user, pass, credential} <- [
             {"a\r\nb", "secret", "user", "pass", "client id"},
@@ -73,7 +104,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       end
     end
 
-    @tag bhv: "authoauthtwoauthcode020"
     test "the password scheme wrapper sends the spec scopes and urls" do
       auth =
         PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator.new(
@@ -87,91 +117,59 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert auth.scopes == ["read"]
     end
 
-    # The authenticator generated for the spec's password scheme passes its
-    # token and refresh URLs to the flow in the right places.
-    @tag bhv: "langelixir018"
-    test "a password scheme authenticator keeps its credentials and the endpoint URLs declared" do
-      auth =
-        PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator.new(
-          "https://api.example.com",
-          "my-client-id",
-          "my-client-secret",
-          "alice",
-          "s3cret"
-        )
-
-      assert auth.username == "alice"
-      assert auth.password == "s3cret"
-      assert auth.token_url == "https://auth.example.com/oauth/token"
-      assert auth.refresh_url == "https://auth.example.com/oauth/refresh"
-    end
-
-    @tag bhv: "authoauthtwopassword014"
-    test "the token request uses the password grant type" do
-      fake_client =
+    test "a password scheme wrapper keeps its username password and token url" do
+      client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
             status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+            body: ~s({"access_token":"tok1","expires_in":3600})
           }
         ])
 
-      auth = create_authenticator()
+      PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator.new(
+        "https://api.example.com",
+        "id",
+        "secret",
+        "user",
+        "pass"
+      )
+      |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(client)
+      |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers()
 
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
-
-      PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
-
-      last_body = FakeApiClient.last_body(fake_client)
-      assert String.contains?(last_body, "grant_type=password")
+      sent = URI.decode_query(FakeApiClient.last_body(client))
+      assert sent["username"] == "user"
+      assert sent["password"] == "pass"
+      assert FakeApiClient.last_url(client) == "https://auth.example.com/oauth/token"
     end
 
-    @tag bhv: "authoauthtwopassword016"
-    test "the token request carries the username and password" do
-      fake_client =
+    # The password flow sends the client and user credentials to the token URL
+    # and reports the host the authenticator was built with.
+    test "a password scheme authenticator keeps its credentials and the urls the spec declares" do
+      client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
             status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
+            body: ~s({"access_token":"tok1","expires_in":3600})
           }
         ])
 
-      auth = create_authenticator()
-
       auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
+        create_authenticator()
+        |> PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(client)
+
+      assert PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.host(auth) ==
+               "https://api.example.com"
 
       PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
 
-      last_body = FakeApiClient.last_body(fake_client)
-      assert String.contains?(last_body, "username=testuser")
-      assert String.contains?(last_body, "password=testpass")
+      assert FakeApiClient.last_url(client) == "https://auth.example.com/token"
+      sent = URI.decode_query(FakeApiClient.last_body(client))
+      assert sent["client_id"] == "my-client-id"
+      assert sent["client_secret"] == "my-client-secret"
+      assert sent["username"] == "testuser"
+      assert sent["password"] == "testpass"
     end
 
-    @tag bhv: "authoauthtwoclientcred011"
-    test "the token request carries the client id and client secret" do
-      fake_client =
-        FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{"access_token" => "tok1", "expires_in" => 3600})
-          }
-        ])
-
-      auth = create_authenticator()
-
-      auth =
-        PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.set_api_client(auth, fake_client)
-
-      PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator.auth_headers(auth)
-
-      last_body = FakeApiClient.last_body(fake_client)
-      assert String.contains?(last_body, "client_id=my-client-id")
-      assert String.contains?(last_body, "client_secret=my-client-secret")
-    end
-
-    @tag bhv: "authoauthtwoclientcred008"
     test "the access token is returned as a bearer authorization header" do
       fake_client =
         FakeApiClient.new([
@@ -191,7 +189,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert headers["Authorization"] == "Bearer tok-pwd"
     end
 
-    @tag bhv: "authoauthtwopassword019"
     test "uses refresh token on subsequent calls" do
       fake_client =
         FakeApiClient.new([
@@ -225,7 +222,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert String.contains?(last_body, "refresh_token=ref1")
     end
 
-    @tag bhv: "authoauthtwopassword009"
     test "refresh in body mode carries the client credentials" do
       fake_client =
         FakeApiClient.new([
@@ -260,7 +256,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
              }
     end
 
-    @tag bhv: "authoauthtwopassword008"
     test "refresh in basic mode carries the basic header and no client id" do
       fake_client =
         FakeApiClient.new([
@@ -306,7 +301,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert Base.decode64!(encoded) == "my-client-id:my-client-secret"
     end
 
-    @tag bhv: "authoauthtwopassword022"
     test "the password wrapper sends the first grant to the token URL and refreshes at its URL" do
       fake_client =
         FakeApiClient.new([
@@ -344,8 +338,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/oauth/refresh"
     end
 
-    @tag bhv: "authoauthtwopassword017"
-    test "the first grant goes to token Url and the refresh grant to refresh Url" do
+    test "the first grant goes to token url and the refresh grant to refresh url" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{
@@ -385,7 +378,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/refresh"
     end
 
-    @tag bhv: "authoauthtwopassword006"
     test "the password refresh grant goes to the refresh URL and falls back to the token URL" do
       fake_client =
         FakeApiClient.new([
@@ -425,7 +417,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert String.contains?(FakeApiClient.last_body(fake_client), "grant_type=refresh_token")
     end
 
-    @tag bhv: "authoauthtwopassword010"
     test "rejected refresh re runs the password grant" do
       fake_client =
         FakeApiClient.new([
@@ -477,7 +468,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert URI.decode_query(retry)["grant_type"] == "password"
     end
 
-    @tag bhv: "authoauthtwopassword021"
     test "the password grant token request body uses a fixed parameter order" do
       fake_client =
         FakeApiClient.new([
@@ -514,7 +504,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
                "grant_type=refresh_token&refresh_token=ref1&client_id=my-client-id&client_secret=my-client-secret"
     end
 
-    @tag bhv: "authoauthtwopassword015"
     test "sends scopes with spaces as plus in the token body" do
       fake_client =
         FakeApiClient.new([
@@ -545,7 +534,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert String.contains?(last_body, "client_id=id~%2A%21%27%28%29")
     end
 
-    @tag bhv: "authoauthtwoclientcred006"
     test "the password token body keeps tilde literal and percent encodes reserved punctuation" do
       fake_client =
         FakeApiClient.new([
@@ -577,7 +565,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert String.contains?(last_body, "password=pass~%2A%21%27%28%29")
     end
 
-    @tag bhv: "authoauthtwoclientcred001"
     test "basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation" do
       fake_client =
         FakeApiClient.new([
@@ -608,7 +595,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert Base.decode64!(encoded) == "id~%2A%21%27%28%29:secret~%2A%21%27%28%29"
     end
 
-    @tag bhv: "authoauthtwoauthcode014"
     test "the authenticator reports the host it was configured with" do
       auth = create_authenticator()
 
@@ -616,7 +602,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
                "https://api.example.com"
     end
 
-    @tag bhv: "authoauthtwoclientcred002"
     test "basic auth url encodes client id and secret" do
       # Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
       # client_id and client_secret MUST be application/x-www-form-
@@ -658,7 +643,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff"
     end
 
-    @tag bhv: "authoauthtwopassword004"
     test "invalidate access token keeps the refresh token and refreshes with it" do
       fake_client =
         FakeApiClient.new([
@@ -701,8 +685,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert second =~ "refresh_token=ref1"
     end
 
-    @tag bhv: "authbasic006"
-    test "the string form of the authenticator masks its secret" do
+    test "the string form of the password scheme masks the client secret and the password" do
       auth = create_authenticator()
 
       refute inspect(auth) =~ "my-client-secret"
@@ -711,7 +694,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert inspect(auth) =~ ~s(password: "***")
     end
 
-    @tag bhv: "authoauthtwoauthcode025"
     test "the redacted repr shows the non secret fields" do
       shown = create_authenticator() |> inspect()
 
@@ -720,7 +702,6 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert shown =~ ~s(username: "testuser")
     end
 
-    @tag bhv: "auth051"
     test "the password grant posts to the token URL and refreshes at the refresh URL" do
       fake_client =
         FakeApiClient.new([
@@ -742,8 +723,19 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticatorTest do
       assert String.contains?(FakeApiClient.last_body(fake_client), "scope=read+write")
     end
 
-    @tag bhv: "authoauthtwopassword950"
-    test "the password authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication" do
+    # Elixir data is immutable: an update makes a new struct and the authenticator keeps its own.
+    test "the credentials of an authenticator cannot be reassigned" do
+      auth = create_authenticator()
+      fields = [:client_id, :client_secret, :token_url, :username, :password]
+      kept = Map.take(auth, fields)
+      changed = Enum.reduce(fields, auth, &Map.replace!(&2, &1, "other"))
+
+      assert Map.take(changed, fields) != kept
+      assert Map.take(auth, fields) == kept
+      assert auth.username == "testuser"
+    end
+
+    test "the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication" do
       fake_client =
         FakeApiClient.new([
           %PetstoreClient.ApiHttpResponse{

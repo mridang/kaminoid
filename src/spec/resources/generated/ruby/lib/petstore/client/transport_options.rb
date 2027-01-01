@@ -217,10 +217,10 @@ module Petstore::Client
       begin
         uri = URI.parse(val)
       rescue URI::InvalidURIError
-        raise ArgumentError, mask_userinfo("Invalid proxy URL: #{val}")
+        raise ArgumentError, "Invalid proxy URL: #{mask_userinfo(val)}"
       end
-      raise ArgumentError, mask_userinfo("Invalid proxy URL (must use http or https scheme): #{val}") unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
-      raise ArgumentError, mask_userinfo("Invalid proxy URL (missing host): #{val}") unless uri.host && !uri.host.empty?
+      raise ArgumentError, "Invalid proxy URL (must use http or https scheme): #{mask_userinfo(val)}" unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
+      raise ArgumentError, "Invalid proxy URL (missing host): #{mask_userinfo(val)}" unless uri.host && !uri.host.empty?
     end
 
     # Validate a timeout: +nil+ (no timeout) or a positive number of
@@ -376,13 +376,14 @@ module Petstore::Client
       val
     end
 
-    # +text+ with the userinfo of every URL in it replaced by +***@+, so an
-    # error message never carries a proxy user name or password (D79).
+    # +text+ with the userinfo of every URL in it replaced by +***@+ and the
+    # query string and fragment, which may hold a token, left out, so an error
+    # message never carries a proxy credential (D79).
     # @api private
     # @param text [String] a message that may embed a URL
     # @return [String]
     def self.mask_userinfo(text)
-      text.gsub(%r{([A-Za-z][A-Za-z0-9+.-]*://)[^/?#\s"']*@}, '\\1***@')
+      text.gsub(%r{([A-Za-z][A-Za-z0-9+.-]*://)[^/?#\s"']*@}, '\\1***@').sub(/[?#].*\z/m, '')
     end
 
     # Fail fast when a caller-supplied connection is combined with the SDK's own

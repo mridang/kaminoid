@@ -16,15 +16,18 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.example.petstore.auth.Authenticator;
+import com.example.petstore.errors.ApiException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.Nullable;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.event.Level;
 import org.slf4j.event.LoggingEvent;
@@ -68,7 +71,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("hooks024")
   @DisplayName("a hook sees the headers as edited by the hooks before it")
   void hookSeesTheHeadersAsEditedByTheHooksBeforeIt() {
     CallHook first =
@@ -89,7 +91,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("hooks020")
   @DisplayName(
       "chained hooks start in order finish their observers in reverse and skip a no op hook")
   void chainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() {
@@ -119,7 +120,13 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("hooks025")
+  @DisplayName("a call hook chain refuses a null hook list")
+  @SuppressWarnings("NullAway")
+  void callHookChainRefusesANullHookList() {
+    assertThrows(NullPointerException.class, () -> CallHook.chain((CallHook[]) null));
+  }
+
+  @Test
   @DisplayName(
       "a later hook that refuses the call finishes the observers already started and the caller"
           + " gets its error")
@@ -153,6 +160,77 @@ class CallHookTest {
     assertSame(refused, caught);
     assertEquals(List.of("start a", "start b", "finish b", "finish a"), events);
     assertEquals(List.of(new CallOutcome(0, null, refused, Duration.ZERO)), outcomes);
+  }
+
+  /**
+   * A transport that answers every request with an empty JSON object, so the hook is the only thing
+   * observed.
+   */
+  private static final class AnsweringClient implements ApiClient {
+    @Override
+    public ApiHttpResponse sendRequest(
+        String method, String url, Map<String, String> headers, @Nullable Object body) {
+      return new ApiHttpResponse(
+          200,
+          "{}",
+          ApiHttpResponse.ResponseHeaders.of(Map.of("Content-Type", List.of("application/json"))));
+    }
+  }
+
+  /** The API under test: its call paths are opened to this test by the overrides below. */
+  private static final class HookedApi extends com.example.petstore.api.BaseApi {
+    HookedApi(Configuration config) {
+      super(new AnsweringClient(), config);
+    }
+
+    <T> @Nullable T call(
+        String method,
+        String path,
+        Map<String, Object> queryParams,
+        Map<String, String> headerParams,
+        @Nullable Object body,
+        String[] accepts,
+        String contentType,
+        @Nullable java.lang.reflect.Type returnType,
+        @Nullable Authenticator auth)
+        throws ApiException {
+      return invokeApi(
+          "echoOperation",
+          method,
+          path,
+          queryParams,
+          headerParams,
+          body,
+          accepts,
+          contentType,
+          returnType,
+          auth);
+    }
+
+    @Override
+    public ApiResult<Object> invokeRequest(
+        String method,
+        String path,
+        @Nullable Map<String, Object> query,
+        @Nullable Map<String, String> headers,
+        @Nullable Object body,
+        @Nullable Integer timeoutMillis,
+        @Nullable Integer maxRetries,
+        List<String> credentialOrigins,
+        @Nullable List<String> omitHeaders,
+        @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+      return super.invokeRequest(
+          method,
+          path,
+          query,
+          headers,
+          body,
+          timeoutMillis,
+          maxRetries,
+          credentialOrigins,
+          omitHeaders,
+          shouldRetry);
+    }
   }
 
   /** A SLF4J logger that keeps the events it is given. */
@@ -263,7 +341,6 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("logging001")
   @DisplayName("the logging hook writes one debug record with the agreed fields")
   void theLoggingHookWritesOneDebugRecordWithTheAgreedFields() {
     RecordingLogger logger = logged(Level.DEBUG);
@@ -275,14 +352,12 @@ class CallHookTest {
   }
 
   @Test
-  @Tag("logging002")
   @DisplayName("no record of the logging hook holds a query string a header value or a credential")
   void noRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() {
     assertFalse(logged(Level.TRACE).records().toString().contains("hidden-value"));
   }
 
   @Test
-  @Tag("logging003")
   @DisplayName("the logging hook writes one warning record for a retry")
   void theLoggingHookWritesOneWarningRecordForARetry() {
     RecordingLogger logger = new RecordingLogger(Level.DEBUG);
@@ -296,5 +371,141 @@ class CallHookTest {
     assertEquals(
         List.of("rate_limit", 1, 0.5),
         List.of(pairs.get("retry.reason"), pairs.get("retry.attempt"), pairs.get("retry.delay")));
+  }
+
+  @Test
+  @DisplayName("a call hook chain returns no observer when no hook returns one.")
+  void callHookChainReturnsNoObserverWhenNoHookReturnsOne() {
+    CallHook silent = (info, headers) -> null;
+    assertNull(CallHook.chain(silent, silent).start(INFO, new HashMap<>()));
+  }
+
+  @Test
+  @DisplayName("a chain of no hooks does nothing")
+  void chainOfNoHooksDoesNothing() {
+    assertNull(CallHook.chain().start(INFO, new HashMap<>()));
+  }
+
+  @Test
+  @DisplayName("a chain of call hooks is itself a call hook")
+  void chainOfCallHooksIsItselfACallHook() {
+    CallHook chained = CallHook.chain();
+    assertNotNull(chained);
+    assertNull(CallHook.chain(chained).start(INFO, new HashMap<>()));
+  }
+
+  @Test
+  @DisplayName("a failing observer does not stop the other observers from finishing")
+  void failingObserverDoesNotStopTheOtherObserversFromFinishing() {
+    List<String> events = new ArrayList<>();
+    CallHook failing =
+        (info, headers) ->
+            outcome -> {
+              throw new IllegalStateException("observer failed");
+            };
+    CallObserver observer =
+        CallHook.chain(failing, recording("a", events)).start(INFO, new HashMap<>());
+    assertNotNull(observer);
+    try {
+      observer.finish(
+          new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ZERO));
+    } catch (IllegalStateException expected) {
+      /* the failing observer may surface its error after the others have finished */
+    }
+    assertTrue(events.contains("finish a"));
+  }
+
+  @Test
+  @DisplayName("call info reads the host without port userinfo or brackets")
+  void callInfoReadsTheHostWithoutPortUserinfoOrBrackets() throws ApiException {
+    List<CallInfo> seen = new ArrayList<>();
+    CallHook hook =
+        (info, headers) -> {
+          seen.add(info);
+          return null;
+        };
+    HookedApi api =
+        new HookedApi(
+            Configuration.builder()
+                .baseUrl("https://user:secret@[::1]:8443")
+                .callHook(hook)
+                .build());
+
+    api.call(
+        "GET",
+        "/items/7",
+        Map.of(),
+        new HashMap<>(),
+        null,
+        new String[] {"application/json"},
+        "application/json",
+        null,
+        null);
+
+    assertEquals(1, seen.size());
+    assertEquals("::1", seen.get(0).serverAddress());
+  }
+
+  @Test
+  @DisplayName(
+      "a call that names no spec operation falls back to the operation name and request path")
+  void callThatNamesNoSpecOperationFallsBackToTheOperationNameAndRequestPath() throws ApiException {
+    List<CallInfo> seen = new ArrayList<>();
+    CallHook hook =
+        (info, headers) -> {
+          seen.add(info);
+          return null;
+        };
+    HookedApi api =
+        new HookedApi(
+            Configuration.builder().baseUrl("https://api.example.com").callHook(hook).build());
+
+    api.invokeRequest("GET", "/items/7", null, null, null, null, null, List.of(), null, null);
+
+    assertEquals(1, seen.size());
+    assertEquals("request", seen.get(0).operationId());
+    assertEquals("/items/7", seen.get(0).urlTemplate());
+  }
+
+  @Test
+  @DisplayName("the call information and the outcome given to a call hook cannot be changed")
+  void theCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged()
+      throws NoSuchFieldException {
+    for (Class<?> record : List.of(CallInfo.class, CallOutcome.class)) {
+      for (java.lang.reflect.RecordComponent component : record.getRecordComponents()) {
+        int modifiers = record.getDeclaredField(component.getName()).getModifiers();
+        assertTrue(
+            java.lang.reflect.Modifier.isFinal(modifiers),
+            record.getSimpleName() + "." + component.getName());
+      }
+    }
+    ManualClock clock = new ManualClock();
+    CallInfo info =
+        new CallInfo(
+            "getItem",
+            "GET",
+            "/items/{id}",
+            "https://api.example.com/items/7",
+            "api.example.com",
+            clock,
+            List.of("items"),
+            "",
+            false,
+            List.of(),
+            Map.of());
+    assertEquals("getItem", info.operationId());
+    assertEquals("GET", info.method());
+    assertEquals("/items/{id}", info.urlTemplate());
+    assertEquals("https://api.example.com/items/7", info.url());
+    assertEquals("api.example.com", info.serverAddress());
+    assertSame(clock, info.clock());
+    assertThrows(UnsupportedOperationException.class, () -> info.tags().add("changed"));
+
+    CallOutcome outcome =
+        new CallOutcome(200, ApiHttpResponse.ResponseHeaders.empty(), null, Duration.ofMillis(250));
+    assertEquals(200, outcome.statusCode());
+    assertEquals(ApiHttpResponse.ResponseHeaders.empty(), outcome.headers());
+    assertNull(outcome.error());
+    assertEquals(Duration.ofMillis(250), outcome.duration());
   }
 }

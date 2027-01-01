@@ -55,8 +55,15 @@ defmodule {{moduleName}}.ConstraintValidator do
 {{/ex.constraintModels}}
 {{#decided.clientWhen.hasConstraintModels}}
 
-  # Runs the checks of one property; a nil (absent) value is not checked.
+  # Larger than every float, so it stands for an infinity in a comparison.
+  @infinity Integer.pow(10, 400)
+
+  # Runs the checks of one property; a nil (absent) value is not checked. A decimal is checked as the
+  # number it holds, because `<` and `>` order two terms of different types by their type.
   defp check_field(nil, _path, _checks), do: :ok
+  defp check_field(%Decimal{coef: :NaN}, path, checks), do: Enum.each([-@infinity, @infinity], &checks.(&1, path))
+  defp check_field(%Decimal{coef: :inf, sign: sign}, path, checks), do: checks.(sign * @infinity, path)
+  defp check_field(%Decimal{} = field, path, checks), do: checks.(Decimal.to_float(field), path)
 {{#elixirView.absentFieldClauses}}
   {{{.}}}
 {{/elixirView.absentFieldClauses}}
@@ -90,7 +97,9 @@ defmodule {{moduleName}}.ConstraintValidator do
 {{/ex.when.elixirConstraintHasPattern}}
 {{#ex.when.elixirConstraintHasMultipleOf}}
 
-  # Whether the value divided by the limit is a whole number, within 1e-9.
+  # Whether the value divided by the limit is a whole number, within 1e-9. An infinity is a multiple of nothing.
+  defp multiple_of?(value, _limit) when abs(value) >= @infinity, do: false
+
   defp multiple_of?(value, limit) do
     quotient = value / limit
     abs(quotient - round(quotient)) < 1.0e-9

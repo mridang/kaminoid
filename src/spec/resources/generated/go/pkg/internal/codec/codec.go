@@ -16,10 +16,12 @@
 package codec
 
 import (
+	"bufio"
 	"compress/gzip"
 	"compress/zlib"
 	"io"
 	"slices"
+	"strings"
 	"sync"
 )
 
@@ -37,8 +39,14 @@ var (
 	}
 )
 
+// openGzip refuses a body too short for a gzip header that does not start like
+// one: gzip.NewReader reports it as cut short, and it is not gzip at all.
 func openGzip(body io.Reader) (io.ReadCloser, error) {
-	reader, err := gzip.NewReader(body)
+	buffered := bufio.NewReader(body)
+	if start, err := buffered.Peek(2); (err == nil || err == io.EOF) && !strings.HasPrefix("\x1f\x8b", string(start)) {
+		return nil, gzip.ErrHeader
+	}
+	reader, err := gzip.NewReader(buffered)
 	if err != nil {
 		return nil, err
 	}

@@ -17,6 +17,7 @@
         <IsAotCompatible>true</IsAotCompatible>
         <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
         <Authors>Petstore API support</Authors>
+        <PackageProjectUrl>https://example.com/support</PackageProjectUrl>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <PackageReadmeFile>README.md</PackageReadmeFile>
         <Deterministic>true</Deterministic>

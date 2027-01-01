@@ -461,3 +461,9 @@ loop security
 loop requirements
 loop scopes
 loop extensions
+loop swiftClient.requiredBodies
+loop swiftClient.objectChecks
+loop swiftClient.keyedUnionNames
+loop swiftClient.plainUnionNames
+loop swiftClient.inclusiveUnionNames
+loop holdings

@@ -55,3 +55,5 @@ public struct Runtime: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.path), forKey: .path)
   }
 }
+
+extension Runtime: JSONObjectModel {}

@@ -55,3 +55,5 @@ public struct ReservedWordFields: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self._default), forKey: ._default)
   }
 }
+
+extension ReservedWordFields: JSONObjectModel {}

@@ -61,3 +61,5 @@ public struct MemberNotFound: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.detail), forKey: .detail)
   }
 }
+
+extension MemberNotFound: JSONObjectModel {}

@@ -92,7 +92,129 @@ class _ScriptedApiClient(DefaultApiClient):
 
 
 class TestOAuth2TokenManager:
-    @pytest.mark.bhv("authoauthtwotokenmgr042")
+    def test_a_call_that_waited_for_a_failed_exchange_is_served_the_kept_session(
+        self,
+    ) -> None:
+        arrived = threading.Event()
+        release = threading.Event()
+        errors: list[BaseException] = []
+        results: list[str] = []
+
+        def answer(
+            _method: str,
+            _url: str,
+            _headers: Dict[str, str],
+            body: Any,
+            **_kwargs: object,
+        ) -> ApiHttpResponse:
+            if "bad" in str(body):
+                arrived.set()
+                assert release.wait(10)
+                return ApiHttpResponse(
+                    status_code=400,
+                    body='{"error":"invalid_grant"}',
+                    headers=ResponseHeaders({"content-type": "application/json"}),
+                )
+            return ApiHttpResponse(
+                status_code=200,
+                body='{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}',
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+
+        api_client = _ScriptedApiClient(answer)
+        manager = OAuth2TokenManager()
+        manager.set_api_client(api_client)
+        url = "https://auth.example.com/token"
+        manager.exchange(url, {"grant_type": "authorization_code", "code": "ok"})
+
+        def fail_exchange() -> None:
+            try:
+                manager.exchange(
+                    url, {"grant_type": "authorization_code", "code": "bad"}
+                )
+            except BaseException as error:
+                errors.append(error)
+
+        failing = threading.Thread(target=fail_exchange)
+        failing.start()
+        assert arrived.wait(10)
+        waiter = threading.Thread(
+            target=lambda: results.append(
+                manager.get_access_token(url, {"grant_type": "authorization_code"})
+            )
+        )
+        waiter.start()
+        time.sleep(0.05)
+        assert len(api_client.requests) == 2, "the call must wait for the exchange"
+        release.set()
+        failing.join(10)
+        waiter.join(10)
+
+        assert len(errors) == 1, "the failed exchange raises its own error"
+        assert results == ["tok1"], "the waiting call is served the kept session"
+        assert len(api_client.requests) == 2, "the waiting call sends no request"
+        assert manager.refresh_token == "ref1"
+
+    def test_a_call_that_waited_for_a_failed_exchange_with_no_session_fetches_its_own_token(
+        self,
+    ) -> None:
+        arrived = threading.Event()
+        release = threading.Event()
+        requests: list[str] = []
+        errors: list[BaseException] = []
+        results: list[str] = []
+
+        def answer(
+            _method: str,
+            _url: str,
+            _headers: Dict[str, str],
+            body: Any,
+            **_kwargs: object,
+        ) -> ApiHttpResponse:
+            if "authorization_code" in str(body):
+                requests.append("exchange")
+                arrived.set()
+                assert release.wait(10)
+                return ApiHttpResponse(
+                    status_code=400,
+                    body='{"error":"invalid_grant"}',
+                    headers=ResponseHeaders({"content-type": "application/json"}),
+                )
+            requests.append("fetch")
+            return ApiHttpResponse(
+                status_code=200,
+                body='{"access_token":"fetched","expires_in":3600}',
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+
+        manager = OAuth2TokenManager()
+        manager.set_api_client(_ScriptedApiClient(answer))
+        url = "https://auth.example.com/token"
+
+        def fail_exchange() -> None:
+            try:
+                manager.exchange(url, {"grant_type": "authorization_code"})
+            except BaseException as error:
+                errors.append(error)
+
+        failing = threading.Thread(target=fail_exchange)
+        failing.start()
+        assert arrived.wait(10)
+        waiter = threading.Thread(
+            target=lambda: results.append(
+                manager.get_access_token(url, {"grant_type": "client_credentials"})
+            )
+        )
+        waiter.start()
+        time.sleep(0.05)
+        release.set()
+        failing.join(10)
+        waiter.join(10)
+
+        assert len(errors) == 1
+        assert results == ["fetched"]
+        assert requests == ["exchange", "fetch"]
+
     def test_a_token_server_error_shows_the_words_of_the_server_as_its_message(
         self,
     ) -> None:
@@ -118,7 +240,6 @@ class TestOAuth2TokenManager:
             )
         assert str(exc_info.value) == ("refresh token expired")
 
-    @pytest.mark.bhv("misc185")
     def test_stopping_a_token_manager_twice_is_a_no_op_and_a_later_token_request_fails_with_a_typed_error(
         self,
     ) -> None:
@@ -136,7 +257,6 @@ class TestOAuth2TokenManager:
         assert str(exc_info.value) == "The token manager has been stopped."
         assert api_client.requests == []
 
-    @pytest.mark.bhv("authoauthtwotokenmgr043")
     def test_the_token_request_body_is_serialised_with_its_parameters_in_one_fixed_key_order(
         self,
     ) -> None:
@@ -168,7 +288,6 @@ class TestOAuth2TokenManager:
             "&scope=a+b&audience=x&code_verifier=v&resource=r"
         )
 
-    @pytest.mark.bhv("authoauthtwotokenmgr045")
     def test_a_padded_decimal_expires_in_string_is_accepted_as_a_lifetime(self) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient(
@@ -186,28 +305,42 @@ class TestOAuth2TokenManager:
 
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("auth056")
-    def test_an_expires_in_value_is_honoured_only_as_a_decimal_number_otherwise_the_token_is_stale(
+    def test_expires_in_is_honoured_only_as_a_decimal_otherwise_the_token_is_stale(
         self,
     ) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient(
             ApiHttpResponse(
                 status_code=200,
-                body=json.dumps({"access_token": "pad-tok", "expires_in": "  3600  "}),
+                body=json.dumps({"access_token": "sfx1", "expires_in": "3600d"}),
                 headers=ResponseHeaders({"content-type": "application/json"}),
-            )
+            ),
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps({"access_token": "sfx2", "expires_in": "3600d"}),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            ),
         )
         manager.set_api_client(api_client)
         params = {"grant_type": "client_credentials"}
 
-        manager.get_access_token("https://auth.example.com/token", params)
-        manager.get_access_token("https://auth.example.com/token", params)
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params) == "sfx1"
+        )
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params) == "sfx2"
+        )
+        assert len(api_client.requests) == 2, (
+            "an expires_in with a type suffix must not produce a cached expiry"
+        )
 
-        assert len(api_client.requests) == 1
+        for text in ["3600.", ".5", "1e3", "-1", "0x10", "NaN", ""]:
+            assert OAuth2TokenManager._parse_expires_in(text) == 0, text
+        assert OAuth2TokenManager._parse_expires_in("3600") == 3600
+        assert OAuth2TokenManager._parse_expires_in("3600.5") == 3600
+        assert OAuth2TokenManager._parse_expires_in(" 12 ") == 12
 
     @pytest.mark.parametrize("raw", ["0x1000", "1e4", "1_000_000", "3600d", "-5"])
-    @pytest.mark.bhv("authoauthtwotokenmgr046")
     def test_an_expires_in_string_outside_the_plain_decimal_grammar_leaves_the_token_stale(
         self,
         raw: str,
@@ -237,7 +370,27 @@ class TestOAuth2TokenManager:
             == "second"
         )
 
-    @pytest.mark.bhv("authoauthtwotokenmgr014")
+    def test_an_oversized_lifetime_is_clamped_rather_than_overflowing(self) -> None:
+        manager = OAuth2TokenManager()
+        api_client = _ScriptedApiClient(
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps(
+                    {"access_token": "a1", "expires_in": 99999999999999999}
+                ),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+        )
+        manager.set_api_client(api_client)
+        params = {"grant_type": "client_credentials"}
+
+        for _ in range(2):
+            assert (
+                manager.get_access_token("https://auth.example.com/token", params)
+                == "a1"
+            )
+        assert len(api_client.requests) == 1
+
     def test_extracts_access_token_from_response(self) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient(
@@ -263,7 +416,6 @@ class TestOAuth2TokenManager:
 
         assert token == "my_access_token"
 
-    @pytest.mark.bhv("authoauthtwotokenmgr028")
     def test_the_token_manager_stores_the_refresh_token_from_a_token_response(
         self,
     ) -> None:
@@ -293,7 +445,6 @@ class TestOAuth2TokenManager:
 
         assert manager.refresh_token == "refresh456"
 
-    @pytest.mark.bhv("authoauthtwotokenmgr025")
     def test_returns_cached_token_when_not_expired(self) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient(
@@ -318,48 +469,6 @@ class TestOAuth2TokenManager:
         assert second == "tok1"
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr021")
-    def test_an_expired_token_is_fetched_again_on_the_next_call(self) -> None:
-        manager = OAuth2TokenManager()
-        api_client = _ScriptedApiClient()
-
-        # First response: token that expires immediately
-        api_client.replies = [
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "token_first",
-                        "expires_in": 0,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            ),
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps(
-                    {
-                        "access_token": "token_second",
-                        "expires_in": 3600,
-                    }
-                ),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            ),
-        ]
-        manager.set_api_client(api_client)
-
-        params = {"grant_type": "client_credentials"}
-        first_token = manager.get_access_token("https://auth.example.com/token", params)
-        assert first_token == "token_first"
-
-        # Token should be expired (expires_in=0 minus 30s buffer means it's already expired)
-        second_token = manager.get_access_token(
-            "https://auth.example.com/token", params
-        )
-        assert second_token == "token_second"
-        assert len(api_client.requests) == 2
-
-    @pytest.mark.bhv("authoauthtwotokenmgr026")
     def test_set_access_token_bypasses_endpoint(self) -> None:
         manager = OAuth2TokenManager()
         manager.set_access_token("manual-token")
@@ -372,7 +481,6 @@ class TestOAuth2TokenManager:
 
         assert token == "manual-token"
 
-    @pytest.mark.bhv("authoauthtwotokenmgr018")
     def test_invalidate_access_token_forces_refetch(self) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient(
@@ -408,8 +516,39 @@ class TestOAuth2TokenManager:
         assert second == "tok2"
         assert len(api_client.requests) == 2
 
-    @pytest.mark.bhv("authoauthtwotokenmgr030")
-    def test_raises_when_no_api_client_injected(self) -> None:
+    def test_an_invalidate_during_a_refresh_keeps_the_new_token_with_its_expiry(
+        self,
+    ) -> None:
+        manager = OAuth2TokenManager()
+        api_client = _ScriptedApiClient(
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps({"access_token": "tok1", "expires_in": 3600}),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            ),
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps({"access_token": "tok2", "expires_in": 3600}),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            ),
+        )
+        manager.set_api_client(api_client)
+
+        params = {"grant_type": "client_credentials"}
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params) == "tok1"
+        )
+        manager.invalidate_access_token()
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params) == "tok2"
+        )
+        # The refreshed token kept its one-hour expiry, so the next call is served from the cache.
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params) == "tok2"
+        )
+        assert len(api_client.requests) == 2
+
+    def test_a_call_without_an_injected_api_client_raises_an_error(self) -> None:
         manager = OAuth2TokenManager()
 
         # A wrong call order is a programming error: the invalid-state
@@ -422,7 +561,6 @@ class TestOAuth2TokenManager:
         assert type(exc_info.value) is RuntimeError
         assert not isinstance(exc_info.value, OpenAPIException)
 
-    @pytest.mark.bhv("authoauthtwotokenmgr049")
     def test_only_the_refused_token_is_dropped_and_a_newer_one_is_kept(self) -> None:
         def answer(token: str) -> ApiHttpResponse:
             return ApiHttpResponse(
@@ -445,7 +583,6 @@ class TestOAuth2TokenManager:
 
         assert served == ["tok1", "tok1", "tok2", "tok2"]
 
-    @pytest.mark.bhv("authoauthtwotokenmgr027")
     def test_single_flight_refresh_coalesces_concurrent_callers(self) -> None:
         # 10 threads all see no cached token and race into get_access_token.
         # The lock + cache check must coalesce them into exactly ONE network
@@ -490,7 +627,6 @@ class TestOAuth2TokenManager:
             "all callers must observe the same token"
         )
 
-    @pytest.mark.bhv("authoauthtwotokenmgr048")
     def test_an_exchange_waits_for_a_refresh_in_flight_and_its_session_is_kept(
         self,
     ) -> None:
@@ -544,8 +680,9 @@ class TestOAuth2TokenManager:
         assert manager.get_access_token(url, params) == "new-session"
         assert manager.refresh_token == "new-refresh"
 
-    @pytest.mark.bhv("authoauthtwotokenmgr013")
-    def test_expires_in_short_lived_token_does_not_storm(self) -> None:
+    def test_a_token_with_a_very_short_expires_in_is_not_refetched_on_every_call(
+        self,
+    ) -> None:
         # Gap CM: a short-lived token (expires_in < 30s safety buffer) must
         # only trigger ONE network call from a single get_access_token call,
         # not a storm of retries inside the manager.
@@ -567,33 +704,10 @@ class TestOAuth2TokenManager:
         assert token == "short"
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr010")
-    def test_expires_in_long_lived_token_applies_full_buffer(self) -> None:
-        # Gap CM: a long-lived token gets the full 30s safety buffer.
-        # A second call inside the same instant must serve from cache.
-        manager = OAuth2TokenManager()
-        api_client = _ScriptedApiClient(
-            ApiHttpResponse(
-                status_code=200,
-                body=json.dumps({"access_token": "long", "expires_in": 3600}),
-                headers=ResponseHeaders({"content-type": "application/json"}),
-            )
-        )
-        manager.set_api_client(api_client)
-
-        params = {"grant_type": "client_credentials"}
-        first = manager.get_access_token("https://auth.example.com/token", params)
-        second = manager.get_access_token("https://auth.example.com/token", params)
-
-        assert first == "long"
-        assert second == "long"
-        assert len(api_client.requests) == 1
-
     @pytest.mark.parametrize(
         "expires_in,expected_fetches",
         [(0, 2), (30, 1), (60, 1), (90, 1), (120, 1)],
     )
-    @pytest.mark.bhv("authoauthtwotokenmgr007")
     def test_expires_in_applies_one_margin_capped_at_half_the_lifetime(
         self, expires_in: int, expected_fetches: int
     ) -> None:
@@ -612,7 +726,6 @@ class TestOAuth2TokenManager:
 
         assert len(client.requests) == expected_fetches
 
-    @pytest.mark.bhv("authoauthtwotokenmgr004")
     def test_a_token_with_a_60_second_lifetime_is_reused_and_not_fetched_on_every_call(
         self,
     ) -> None:
@@ -627,7 +740,6 @@ class TestOAuth2TokenManager:
         assert (first, second) == ("short", "short")
         assert len(client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr012")
     def test_expires_in_of_zero_is_stale_at_once(self) -> None:
         manager = OAuth2TokenManager()
         client = _ScriptedApiClient(
@@ -643,7 +755,26 @@ class TestOAuth2TokenManager:
         assert (first, second) == ("zero1", "zero2")
         assert len(client.requests) == 2
 
-    @pytest.mark.bhv("authoauthtwotokenmgr960")
+    def test_the_expiry_clock_never_goes_backwards_between_two_reads(self) -> None:
+        from petstore_client.clock import SystemClock
+
+        first = SystemClock().now()
+        second = SystemClock().now()
+        assert second >= first, f"second read {second} is before first read {first}"
+
+    def test_the_default_clock_stays_near_the_wall_clock_and_never_steps_back(
+        self,
+    ) -> None:
+        from petstore_client.clock import SystemClock
+
+        clock = SystemClock()
+        first, first_elapsed = clock.now(), clock.monotonic()
+        second, second_elapsed = clock.now(), clock.monotonic()
+
+        assert second >= first
+        assert second_elapsed >= first_elapsed
+        assert abs(second.timestamp() - time.time()) < 1.0
+
     def test_a_cached_token_expires_by_elapsed_time_so_a_step_of_the_wall_clock_changes_nothing(
         self, fake_clock: Any
     ) -> None:
@@ -676,7 +807,6 @@ class TestOAuth2TokenManager:
         )
         assert len(client.requests) == 2
 
-    @pytest.mark.bhv("authoauthtwotokenmgr800")
     def test_an_injected_clock_decides_when_a_cached_token_expires(
         self, fake_clock: Any
     ) -> None:
@@ -711,7 +841,6 @@ class TestOAuth2TokenManager:
         )
         assert len(client.requests) == 2
 
-    @pytest.mark.bhv("authoauthtwotokenmgr024")
     def test_refresh_token_empty_string_preserves_existing(self) -> None:
         # Gap A3 (RFC 6749 §6): an empty refresh_token in a refresh response
         # MUST NOT clobber the cached refresh_token.
@@ -753,7 +882,6 @@ class TestOAuth2TokenManager:
             "empty refresh_token in refresh response must not overwrite cached refresh_token"
         )
 
-    @pytest.mark.bhv("authoauthtwotokenmgr009")
     def test_expires_in_as_json_string_is_accepted(self) -> None:
         # D1: RFC 6749 §5.1 — providers like Salesforce send expires_in as a
         # quoted string. The manager must accept it and cache the token; a
@@ -776,7 +904,6 @@ class TestOAuth2TokenManager:
         assert second == "str-tok"
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr008")
     def test_expires_in_as_float_is_floored(self) -> None:
         # D1: some providers send expires_in as a JSON float (e.g. 3600.5).
         # The manager must floor it and cache the token.
@@ -798,8 +925,7 @@ class TestOAuth2TokenManager:
         assert second == "flt-tok"
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr011")
-    def test_expires_in_negative_skips_caching(self) -> None:
+    def test_a_token_response_with_a_negative_lifetime_is_not_cached(self) -> None:
         # D1: a negative expires_in (e.g. -1) must mark the token as
         # immediately stale so the very next call refetches.
         manager = OAuth2TokenManager()
@@ -824,8 +950,9 @@ class TestOAuth2TokenManager:
         assert first == "neg1"
         assert second == "neg2"
         assert len(api_client.requests) == 2
+        for lifetime in (-5, -5.5, "-30"):
+            assert OAuth2TokenManager._parse_expires_in(lifetime) == 0
 
-    @pytest.mark.bhv("authoauthtwotokenmgr031")
     def test_a_failed_token_request_raises_an_error(self) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient(
@@ -846,7 +973,6 @@ class TestOAuth2TokenManager:
         except OpenAPIException:
             pass
 
-    @pytest.mark.bhv("authoauthtwotokenmgr036")
     def test_a_token_response_without_an_access_token_raises_the_typed_token_error(
         self,
     ) -> None:
@@ -871,7 +997,6 @@ class TestOAuth2TokenManager:
         except OAuth2TokenException:
             pass
 
-    @pytest.mark.bhv("authoauthtwotokenmgr001")
     def test_a_2xx_token_response_that_is_not_json_raises_the_oauth2_token_error(
         self,
     ) -> None:
@@ -903,8 +1028,13 @@ class TestOAuth2TokenManager:
                 '{"refresh_token": "x"}',
                 "Token response missing or empty access_token field",
             ),
+            ("{}", "Token response missing or empty access_token field"),
             (
                 '{"access_token": ""}',
+                "Token response missing or empty access_token field",
+            ),
+            (
+                '{"access_token": 42}',
                 "Token response missing or empty access_token field",
             ),
             (
@@ -917,7 +1047,6 @@ class TestOAuth2TokenManager:
             ),
         ],
     )
-    @pytest.mark.bhv("authoauthtwotokenmgr040")
     def test_unusable_token_response_has_the_canonical_message_and_no_cause(
         self, body: str, message: str
     ) -> None:
@@ -937,9 +1066,9 @@ class TestOAuth2TokenManager:
                 {"grant_type": "client_credentials"},
             )
         assert str(exc_info.value) == message
+        assert exc_info.value.__cause__ is None
 
-    @pytest.mark.bhv("authoauthtwotokenmgr041")
-    def test_a_2xx_token_response_that_is_not_a_json_object_is_refused_and_its_body_is_not_echoed(
+    def test_a_2xx_token_response_not_holding_a_json_object_is_refused_without_echoing_it(
         self,
     ) -> None:
         # A form-encoded 2xx answer carries the token itself; the error must
@@ -962,7 +1091,6 @@ class TestOAuth2TokenManager:
             )
         assert str(exc_info.value) == "Token response is not valid JSON"
 
-    @pytest.mark.bhv("authoauthtwotokenmgr038")
     def test_token_type_other_than_bearer_is_refused_without_echoing_it(self) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient(
@@ -990,7 +1118,6 @@ class TestOAuth2TokenManager:
         assert "SuperMacToken" not in str(exc_info.value)
 
     @pytest.mark.parametrize("token_type", ["bearer", "Bearer", "BEARER", None])
-    @pytest.mark.bhv("authoauthtwotokenmgr002")
     def test_a_bearer_or_absent_token_type_is_accepted(self, token_type: Any) -> None:
         manager = OAuth2TokenManager()
         api_client = _ScriptedApiClient()
@@ -1011,7 +1138,24 @@ class TestOAuth2TokenManager:
         )
         assert token == "tok"
 
-    @pytest.mark.bhv("authoauthtwotokenmgr032")
+    def test_a_bearer_token_type_is_accepted_in_any_letter_case(self) -> None:
+        for token_type in ["BEARER", "Bearer", "bEaReR"]:
+            manager = OAuth2TokenManager()
+            api_client = _ScriptedApiClient()
+            api_client.replies = [
+                ApiHttpResponse(
+                    status_code=200,
+                    body=json.dumps({"access_token": "at", "token_type": token_type}),
+                    headers=ResponseHeaders({"content-type": "application/json"}),
+                )
+            ]
+            manager.set_api_client(api_client)
+
+            token = manager.get_access_token(
+                "https://auth.example.com/token", {"grant_type": "client_credentials"}
+            )
+            assert token == "at", token_type
+
     def test_token_endpoint_error_response_parsed_to_typed_error(self) -> None:
         # RFC 6749 §5.2: a 4xx response with a JSON error object must surface
         # as a typed OAuth2ServerException carrying code/description/uri.
@@ -1043,7 +1187,6 @@ class TestOAuth2TokenManager:
             assert err.description == "refresh token expired"
             assert err.uri == "https://docs.example.com/errors/invalid_grant"
 
-    @pytest.mark.bhv("authoauthtwotokenmgr034")
     def test_token_post_requests_no_redirect_from_transport(self) -> None:
         """3.2: the OAuth2 token POST must be issued with ``no_redirect=True``
         so the transport refuses to follow a 307/308 redirect that would
@@ -1075,7 +1218,6 @@ class TestOAuth2TokenManager:
             f"OAuth2 token POST must pass no_default_headers=True; got call={call!r}"
         )
 
-    @pytest.mark.bhv("authoauthtwotokenmgr033")
     def test_token_endpoint_redirect_is_rejected(self) -> None:
         """3.2: RFC 6749 §3.2 forbids redirects at the token endpoint. The
         manager must refuse the whole 300-399 range (302 and 307 both checked
@@ -1104,7 +1246,6 @@ class TestOAuth2TokenManager:
             except OAuth2ServerException as err:
                 assert err.status_code == status
 
-    @pytest.mark.bhv("authoauthtwotokenmgr019")
     def test_invalidate_access_token_triggers_single_refetch_under_concurrency(
         self,
     ) -> None:
@@ -1192,7 +1333,6 @@ def _form(call: _SentRequest) -> dict[str, list[str]]:
 
 
 class TestRefreshGrant:
-    @pytest.mark.bhv("authoauthtwotokenmgr022")
     def test_refresh_grant_carries_the_refresh_token_and_the_client_credentials_only(
         self,
     ) -> None:
@@ -1214,7 +1354,6 @@ class TestRefreshGrant:
             "client_secret": ["sec"],
         }
 
-    @pytest.mark.bhv("authoauthtwotokenmgr016")
     def test_failed_refresh_falls_back_to_the_original_grant(self) -> None:
         manager, client = _manager_replying(
             _token_reply(access_token="a1", refresh_token="r1", expires_in=0),
@@ -1235,7 +1374,6 @@ class TestRefreshGrant:
         assert _form(calls[1])["grant_type"] == ["refresh_token"]
         assert _form(calls[2]) == {key: [value] for key, value in _FIRST_GRANT.items()}
 
-    @pytest.mark.bhv("authoauthtwotokenmgr003")
     def test_a_refresh_response_without_expires_in_clears_the_stale_expiry(
         self,
     ) -> None:
@@ -1254,18 +1392,23 @@ class TestRefreshGrant:
         assert len(client.requests) == 2
         assert manager.exchanged is False
 
-    @pytest.mark.bhv("authoauthtwotokenmgr035")
     def test_token_request_is_a_form_post_accepting_json(self) -> None:
-        manager, client = _manager_replying(
-            _token_reply(access_token="a1", expires_in=3600),
-        )
+        grants = [
+            {"grant_type": "authorization_code", "code": "abc"},
+            {"grant_type": "client_credentials"},
+            {"grant_type": "password", "username": "user", "password": "pass"},
+        ]
+        for params in grants:
+            manager, client = _manager_replying(
+                _token_reply(access_token="a1", expires_in=3600),
+            )
 
-        manager.get_access_token(_TOKEN_URL, _FIRST_GRANT)
+            manager.get_access_token(_TOKEN_URL, params)
 
-        call = client.requests[-1]
-        assert call.method == "POST"
-        assert call.headers["Content-Type"] == "application/x-www-form-urlencoded"
-        assert call.headers["Accept"] == "application/json"
+            call = client.requests[-1]
+            assert call.method == "POST"
+            assert call.headers["Content-Type"] == "application/x-www-form-urlencoded"
+            assert call.headers["Accept"] == "application/json"
 
     @pytest.mark.parametrize(
         "expires_in,expected_fetches",
@@ -1278,7 +1421,6 @@ class TestRefreshGrant:
             ('"1e400"', 2),
         ],
     )
-    @pytest.mark.bhv("authoauthtwotokenmgr005")
     def test_an_expires_in_beyond_one_year_is_clamped_to_one_year(
         self, expires_in: str, expected_fetches: int
     ) -> None:
@@ -1299,46 +1441,69 @@ class TestRefreshGrant:
         assert manager.get_access_token(_TOKEN_URL, _FIRST_GRANT) == "huge"
         assert len(client.requests) == expected_fetches
 
-    @pytest.mark.bhv("authoauthtwotokenmgr029")
     def test_the_refresh_grant_goes_to_the_refresh_url(self) -> None:
         manager, client = _manager_replying(
-            _token_reply(access_token="a1", refresh_token="r1", expires_in=0),
+            _token_reply(access_token="a1", refresh_token="R", expires_in=0),
             _token_reply(access_token="a2", expires_in=3600),
         )
+        params = {
+            "grant_type": "client_credentials",
+            "client_id": "my-client",
+            "client_secret": "my-secret",
+        }
         headers = {"Authorization": "Basic abc"}
-        manager.get_access_token(
-            _TOKEN_URL, _FIRST_GRANT, headers, refresh_url=_REFRESH_URL
+        manager.get_access_token(_TOKEN_URL, params, headers, refresh_url=_REFRESH_URL)
+
+        token = manager.get_access_token(
+            _TOKEN_URL, params, headers, refresh_url=_REFRESH_URL
         )
 
-        manager.get_access_token(
-            _TOKEN_URL, _FIRST_GRANT, headers, refresh_url=_REFRESH_URL
-        )
-
+        assert token == "a2"
         first, second = client.requests
         assert first.url == _TOKEN_URL
         assert second.url == _REFRESH_URL
+        assert _form(first) == {
+            "grant_type": ["client_credentials"],
+            "client_id": ["my-client"],
+            "client_secret": ["my-secret"],
+        }
+        assert _form(second) == {
+            "grant_type": ["refresh_token"],
+            "refresh_token": ["R"],
+            "client_id": ["my-client"],
+            "client_secret": ["my-secret"],
+        }
         assert second.headers["Authorization"] == "Basic abc"
 
-    @pytest.mark.bhv("auth057")
     def test_a_rejected_unreachable_or_malformed_refresh_falls_back_to_the_original_grant(
         self,
     ) -> None:
-        manager, client = _manager_replying(
-            _token_reply(access_token="a1", refresh_token="r1", expires_in=0),
-            _invalid_grant(),
-            _token_reply(access_token="a2", expires_in=3600),
+        malformed_refresh = ApiHttpResponse(
+            status_code=200,
+            body="not json at all",
+            headers=ResponseHeaders({"content-type": "application/json"}),
         )
-        manager.get_access_token(_TOKEN_URL, _FIRST_GRANT, refresh_url=_REFRESH_URL)
-
-        assert (
+        for refresh_reply in [_invalid_grant(), malformed_refresh]:
+            manager, client = _manager_replying(
+                _token_reply(access_token="a1", refresh_token="r1", expires_in=0),
+                refresh_reply,
+                _token_reply(access_token="a2", expires_in=3600),
+            )
             manager.get_access_token(_TOKEN_URL, _FIRST_GRANT, refresh_url=_REFRESH_URL)
-            == "a2"
-        )
 
-        urls = [call.url for call in client.requests]
-        assert urls == [_TOKEN_URL, _REFRESH_URL, _TOKEN_URL]
+            assert (
+                manager.get_access_token(
+                    _TOKEN_URL, _FIRST_GRANT, refresh_url=_REFRESH_URL
+                )
+                == "a2"
+            )
 
-    @pytest.mark.bhv("authoauthtwotokenmgr023")
+            urls = [call.url for call in client.requests]
+            assert urls == [_TOKEN_URL, _REFRESH_URL, _TOKEN_URL]
+            assert _form(client.requests[2]) == {
+                key: [value] for key, value in _FIRST_GRANT.items()
+            }
+
     def test_refresh_grant_in_the_params_is_posted_exactly_once(self) -> None:
         manager, client = _manager_replying(
             _token_reply(access_token="a1", refresh_token="r1", expires_in=0),
@@ -1365,7 +1530,6 @@ _REFRESH_URL = "https://auth.example.com/refresh"
 
 
 class TestRefreshFailures:
-    @pytest.mark.bhv("auth026")
     def test_when_refresh_and_the_fallback_grant_both_fail_the_caller_gets_the_fallback_grants_error(
         self,
     ) -> None:
@@ -1402,7 +1566,6 @@ class TestRefreshFailures:
         assert str(exc_info.value) == "bad secret"
         assert len(api_client.requests) == 3
 
-    @pytest.mark.bhv("auth027")
     def test_a_cancelled_token_refresh_is_rethrown_and_the_original_grant_is_not_run_as_a_fallback(
         self,
     ) -> None:
@@ -1428,7 +1591,6 @@ class TestRefreshFailures:
 
 
 class TestTokenRequestDetails:
-    @pytest.mark.bhv("auth010")
     def test_the_token_endpoint_request_never_carries_the_transports_default_headers(
         self,
     ) -> None:
@@ -1468,7 +1630,6 @@ class TestTokenRequestDetails:
         assert "X-Default" not in pool.sent
         assert pool.sent["Accept"] == "application/json"
 
-    @pytest.mark.bhv("auth017")
     def test_a_form_token_request_writes_a_space_as_plus_and_encodes_other_reserved_punctuation(
         self,
     ) -> None:
@@ -1489,6 +1650,29 @@ class TestTokenRequestDetails:
 
         assert api_client.requests[-1].body == (
             "grant_type=client_credentials&scope=a+b-c.d_e~f%2Fg%3Ah%40i%26j%3Dk%2A%21%27%28%29"
+        )
+
+    def test_a_token_request_body_encodes_non_ascii_form_values_in_the_utf_8_character_set(
+        self,
+    ) -> None:
+        manager = OAuth2TokenManager()
+        api_client = _ScriptedApiClient(
+            ApiHttpResponse(
+                status_code=200,
+                body=json.dumps({"access_token": "a1"}),
+                headers=ResponseHeaders({"content-type": "application/json"}),
+            )
+        )
+        manager.set_api_client(api_client)
+
+        manager.get_access_token(
+            "https://auth.example.com/token",
+            {"grant_type": "client_credentials", "scope": "caf\u00e9 \u00fc"},
+        )
+
+        assert (
+            api_client.requests[-1].body
+            == "grant_type=client_credentials&scope=caf%C3%A9+%C3%BC"
         )
 
     @pytest.mark.parametrize(
@@ -1518,7 +1702,6 @@ class TestTokenRequestDetails:
             ({"error": "", "error_description": "expired"}, None, None, None),
         ],
     )
-    @pytest.mark.bhv("errors082")
     def test_a_token_error_keeps_a_valid_error_code_when_its_optional_fields_are_malformed(
         self,
         body: dict[str, Any],
@@ -1545,8 +1728,7 @@ class TestTokenRequestDetails:
         assert exc_info.value.description == description
         assert exc_info.value.uri == uri
 
-    @pytest.mark.bhv("misc172")
-    def test_a_token_endpoint_request_is_sent_once_and_not_retried_even_when_the_server_answers_503(
+    def test_a_token_endpoint_request_is_sent_once_and_not_retried_even_when_the_server_answers_with_a_503_status(
         self,
     ) -> None:
         class _Reply:
@@ -1588,7 +1770,6 @@ class TestTokenRequestDetails:
 
 
 class TestConcurrentTokenAccess:
-    @pytest.mark.bhv("auth030")
     def test_token_state_set_and_read_from_several_threads_never_shows_a_value_that_was_not_set(
         self,
     ) -> None:
@@ -1626,7 +1807,6 @@ class TestConcurrentTokenAccess:
 
 
 class TestExchange:
-    @pytest.mark.bhv("authoauthtwotokenmgr006")
     def test_exchange_bypasses_the_cached_token_and_the_refresh_token(self) -> None:
         manager, client = _manager_replying(
             _token_reply(access_token="a1", refresh_token="r1", expires_in=3600),
@@ -1643,7 +1823,6 @@ class TestExchange:
         assert manager.refresh_token == "r2"
         assert manager.exchanged is True
 
-    @pytest.mark.bhv("auth053")
     def test_exchanging_a_code_discards_any_refresh_token_previously_held(self) -> None:
         manager, _ = _manager_replying(
             _token_reply(access_token="a1", refresh_token="r1", expires_in=3600),
@@ -1655,7 +1834,6 @@ class TestExchange:
 
         assert manager.refresh_token is None
 
-    @pytest.mark.bhv("authoauthtwotokenmgr015")
     def test_failed_exchange_restores_the_previous_session(self) -> None:
         manager, client = _manager_replying(
             _token_reply(access_token="a1", refresh_token="r1", expires_in=3600),
@@ -1671,7 +1849,6 @@ class TestExchange:
         assert manager.exchanged is True
         assert len(client.requests) == 2
 
-    @pytest.mark.bhv("auth028")
     def test_when_the_first_code_exchange_fails_no_session_is_recorded(self) -> None:
         manager, _ = _manager_replying(_invalid_grant())
 
@@ -1679,10 +1856,10 @@ class TestExchange:
             manager.exchange(_TOKEN_URL, _FIRST_GRANT)
 
         assert manager.exchanged is False
+        assert manager.refresh_token is None
 
 
 class TestTokenWithoutExpiresIn:
-    @pytest.mark.bhv("authoauthtwotokenmgr039")
     def test_token_without_expires_in_is_cached_indefinitely(self) -> None:
         manager, client = _manager_replying(_token_reply(access_token="forever"))
 
@@ -1693,7 +1870,6 @@ class TestTokenWithoutExpiresIn:
         assert len(client.requests) == 1
 
     @pytest.mark.parametrize("lifetime", ["NaN", "Infinity", "-Infinity", "1e999"])
-    @pytest.mark.bhv("misc059")
     def test_a_token_whose_lifetime_is_not_a_finite_number_is_not_cached_so_the_next_call_fetches_one(
         self, lifetime: str
     ) -> None:
@@ -1712,7 +1888,6 @@ class TestTokenWithoutExpiresIn:
     @pytest.mark.parametrize(
         "body", ['{"access_token": 42}', '{"access_token": ["x"]}']
     )
-    @pytest.mark.bhv("misc069")
     def test_a_token_response_with_an_empty_or_non_string_access_token_or_a_non_object_body_is_refused(
         self, body: str
     ) -> None:
@@ -1730,7 +1905,6 @@ class TestTokenWithoutExpiresIn:
 
 class TestNonStringRefreshToken:
     @pytest.mark.parametrize("value", [12345, True, ["r"], {"a": 1}])
-    @pytest.mark.bhv("authoauthtwotokenmgr020")
     def test_non_string_refresh_token_is_ignored(self, value: object) -> None:
         manager, _ = _manager_replying(
             _token_reply(access_token="a1", refresh_token=value, expires_in=3600)
@@ -1739,8 +1913,14 @@ class TestNonStringRefreshToken:
         assert manager.get_access_token(_TOKEN_URL, _FIRST_GRANT) == "a1"
         assert manager.refresh_token is None
 
-    @pytest.mark.bhv("authoauthtwotokenmgr017")
     def test_ignores_non_string_refresh_token(self) -> None:
+        manager, _ = _manager_replying(
+            _token_reply(access_token="at", refresh_token=12345, expires_in=3600),
+        )
+        manager.get_access_token(_TOKEN_URL, {"grant_type": "client_credentials"})
+
+        assert manager.refresh_token is None
+
         manager, _ = _manager_replying(
             _token_reply(access_token="a1", refresh_token="r1", expires_in=0),
             _token_reply(access_token="a2", refresh_token=12345, expires_in=3600),
@@ -1753,7 +1933,6 @@ class TestNonStringRefreshToken:
 
 
 class TestTokenTransportFailure:
-    @pytest.mark.bhv("authoauthtwotokenmgr037")
     def test_a_transport_failure_during_the_token_request_surfaces_as_a_network_error(
         self,
     ) -> None:
@@ -1767,7 +1946,6 @@ class TestTokenTransportFailure:
 
         assert excinfo.value is failure
 
-    @pytest.mark.bhv("auth055")
     def test_a_network_failure_during_a_token_request_reaches_the_caller_unchanged(
         self,
     ) -> None:
@@ -1807,8 +1985,7 @@ class _PausedReply:
 
 
 class TestSavedTokens:
-    @pytest.mark.bhv("authoauthtwotokenmgr950")
-    def test_the_token_parameters_a_caller_sets_are_sent_with_every_token_request_refreshes_included_after_the_fields_of_the_grant_and_never_replace_one_of_them(
+    def test_token_parameters_set_by_the_caller_are_sent_after_the_grant_fields_on_each_token_and_refresh_request_and_do_not_replace_grant_fields(
         self,
     ) -> None:
         manager, api_client = _manager_replying(
@@ -1829,8 +2006,7 @@ class TestSavedTokens:
             "grant_type=refresh_token&refresh_token=ref1&client_id=id&audience=https%3A%2F%2Fapi.example.com",
         ]
 
-    @pytest.mark.bhv("authoauthtwotokenmgr951")
-    def test_the_token_listener_is_given_every_token_that_a_grant_or_a_refresh_obtains_with_its_refresh_token_and_expiry_and_is_not_told_of_a_cached_token(
+    def test_the_token_listener_is_given_each_token_a_grant_or_a_refresh_obtains_with_its_refresh_token_and_expiry_and_no_cached_token(
         self, fake_clock: Any
     ) -> None:
         started = fake_clock.now()
@@ -1858,8 +2034,7 @@ class TestSavedTokens:
         assert second == OAuth2Token(SecretString("tok2"), SecretString("ref1"))
         assert "tok1" not in repr(first) and "ref1" not in repr(first)
 
-    @pytest.mark.bhv("authoauthtwotokenmgr952")
-    def test_a_restored_token_is_used_without_a_token_request_until_it_expires_and_its_refresh_token_then_obtains_the_next_one(
+    def test_a_restored_token_is_used_with_no_token_request_until_it_expires_then_its_refresh_token_obtains_the_next_token(
         self, fake_clock: Any
     ) -> None:
         api_client = _ScriptedApiClient(
@@ -1892,8 +2067,7 @@ class TestSavedTokens:
             "grant_type=refresh_token&refresh_token=saved-refresh"
         ]
 
-    @pytest.mark.bhv("authoauthtwotokenmgr953")
-    def test_an_error_of_the_token_listener_fails_the_call_and_keeps_the_token_and_the_original_grant_is_not_run_again(
+    def test_a_token_listener_error_fails_the_call_and_the_obtained_token_is_kept(
         self,
     ) -> None:
         manager, api_client = _manager_replying(
@@ -1918,8 +2092,40 @@ class TestSavedTokens:
         )
         assert len(api_client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwotokenmgr954")
-    def test_revoking_posts_the_refresh_token_or_the_access_token_when_no_refresh_token_is_held_with_the_client_authentication_and_forgets_the_session_and_a_refused_revocation_keeps_it(
+    def test_a_call_that_joined_a_token_request_gets_its_token_when_the_listener_fails(
+        self,
+    ) -> None:
+        def fail(token: OAuth2Token) -> None:
+            raise OSError("the disk is full")
+
+        # A call that joined the request uses the token: the error belongs to the call that sent it.
+        def slow(*_args: Any, **_kwargs: Any) -> ApiHttpResponse:
+            time.sleep(0.05)
+            return _token_reply(access_token="tok1", expires_in=3600)
+
+        shared, shared_client = _manager_replying(slow)
+        shared.set_token_listener(fail)
+        outcomes: List[str] = []
+
+        def call() -> None:
+            try:
+                outcomes.append(
+                    shared.get_access_token(
+                        _TOKEN_URL, {"grant_type": "client_credentials"}
+                    )
+                )
+            except OSError as error:
+                outcomes.append(str(error))
+
+        threads = [threading.Thread(target=call) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert sorted(outcomes) == ["the disk is full", "tok1"]
+        assert len(shared_client.requests) == 1
+
+    def test_revoking_posts_the_refresh_token_or_the_access_token_when_none_is_held_and_forgets_the_session_while_a_refused_revocation_keeps_it(
         self,
     ) -> None:
         manager, api_client = _manager_replying(
@@ -1949,8 +2155,7 @@ class TestSavedTokens:
             call.no_redirect and call.no_default_headers for call in api_client.requests
         )
 
-    @pytest.mark.bhv("authoauthtwotokenmgr955")
-    def test_a_scope_set_shares_the_token_parameters_and_the_listener_of_its_manager_and_its_token_is_saved_restored_and_revoked_with_its_scopes(
+    def test_a_scope_set_passes_on_the_managers_token_parameters_and_listener_saves_its_token_with_sorted_scopes_and_restores_and_revokes_that_token(
         self,
     ) -> None:
         manager, api_client = _manager_replying(
@@ -1983,8 +2188,7 @@ class TestSavedTokens:
             "token=tok1&token_type_hint=access_token"
         ]
 
-    @pytest.mark.bhv("authoauthtwotokenmgr956")
-    def test_a_token_restored_while_a_token_request_is_in_flight_is_the_session_that_is_kept_and_the_answer_of_that_request_does_not_replace_it(
+    def test_a_token_restored_while_a_token_request_is_in_flight_is_kept_the_in_flight_call_returns_its_own_answer_and_that_answer_does_not_replace_the_restored_token(
         self,
     ) -> None:
         late = _PausedReply('{"access_token":"late","refresh_token":"late-refresh"}')
@@ -2006,7 +2210,6 @@ class TestSavedTokens:
         assert manager.get_access_token(_TOKEN_URL, grant) == "restored"
         assert manager.refresh_token is None
 
-    @pytest.mark.bhv("authoauthtwotokenmgr957")
     def test_a_call_that_waited_for_a_revocation_does_not_refresh_with_the_revoked_refresh_token(
         self,
     ) -> None:
@@ -2034,7 +2237,6 @@ class TestSavedTokens:
         )
         assert [call.url for call in api_client.requests] == [_REVOCATION_URL]
 
-    @pytest.mark.bhv("authoauthtwotokenmgr958")
     def test_a_revocation_with_no_url_uses_the_one_set_on_the_authenticator_and_an_argument_wins_over_it(
         self,
     ) -> None:
@@ -2053,7 +2255,6 @@ class TestSavedTokens:
             "https://auth.example.com/other",
         ]
 
-    @pytest.mark.bhv("authoauthtwotokenmgr959")
     def test_a_revocation_with_no_url_at_all_is_refused_before_anything_is_sent_and_the_token_is_kept(
         self,
     ) -> None:
@@ -2124,7 +2325,6 @@ def _authorization(interval: int, expires_in: int = 600) -> DeviceAuthorization:
 
 
 class TestOAuth2DeviceAuthorizationAuthenticator:
-    @pytest.mark.bhv("authoauthtwodevice951")
     def test_a_client_id_with_a_control_character_is_refused_when_the_device_authenticator_is_built(
         self,
     ) -> None:
@@ -2140,7 +2340,6 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
                 scopes=["read"],
             )
 
-    @pytest.mark.bhv("authoauthtwodevice700")
     def test_the_device_authorization_request_posts_the_client_id_and_space_separated_scopes(
         self,
     ) -> None:
@@ -2194,8 +2393,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             ),
         ],
     )
-    @pytest.mark.bhv("authoauthtwodevice701")
-    def test_an_unusable_device_authorization_response_fails_with_the_exact_oauth2_token_error(
+    def test_an_unusable_device_authorization_response_is_a_token_error(
         self, body: str, message: str
     ) -> None:
         auth = _device_authenticator(_replies((200, body)))
@@ -2206,10 +2404,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         assert type(excinfo.value) is OAuth2TokenException
         assert str(excinfo.value) == message
 
-    @pytest.mark.bhv("authoauthtwodevice701")
-    def test_a_non_2xx_device_authorization_answer_fails_with_the_oauth2_server_error(
-        self,
-    ) -> None:
+    def test_a_non_success_device_authorization_answer_is_a_server_error(self) -> None:
         auth = _device_authenticator(_replies((400, '{"error":"invalid_client"}')))
 
         with pytest.raises(OAuth2ServerException) as excinfo:
@@ -2218,7 +2413,6 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         assert type(excinfo.value) is OAuth2ServerException
         assert excinfo.value.code == "invalid_client"
 
-    @pytest.mark.bhv("authoauthtwodevice702")
     def test_polling_posts_the_device_code_grant_and_keeps_polling_while_authorization_is_pending(
         self, fake_clock: Any
     ) -> None:
@@ -2235,7 +2429,6 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         )
         assert auth.get_auth_headers() == {"Authorization": "Bearer device-token"}
 
-    @pytest.mark.bhv("authoauthtwodevice703")
     def test_a_slow_down_answer_adds_five_seconds_to_the_polling_interval(
         self, fake_clock: Any
     ) -> None:
@@ -2249,22 +2442,24 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
 
         assert fake_clock.sleeps == [5, 10, 10]
 
-    @pytest.mark.parametrize("code", ["access_denied", "expired_token"])
-    @pytest.mark.bhv("authoauthtwodevice704")
-    def test_a_refused_grant_ends_polling_with_the_oauth2_server_error(
+    @pytest.mark.parametrize(
+        "code", ["access_denied", "expired_token", "invalid_grant"]
+    )
+    def test_a_refused_grant_or_other_token_error_ends_polling_with_the_oauth2_server_error(
         self, fake_clock: Any, code: str
     ) -> None:
-        auth = _device_authenticator(
-            _replies(_PENDING, (400, json.dumps({"error": code})), clock=fake_clock)
+        client = _replies(
+            _PENDING, (400, json.dumps({"error": code})), clock=fake_clock
         )
+        auth = _device_authenticator(client)
 
         with pytest.raises(OAuth2ServerException) as excinfo:
             auth.poll_for_token(_authorization(5))
 
         assert type(excinfo.value) is OAuth2ServerException
         assert excinfo.value.code == code
+        assert len(client.requests) == 2
 
-    @pytest.mark.bhv("authoauthtwodevice704")
     def test_polling_past_expires_in_ends_with_the_oauth2_token_error(
         self, fake_clock: Any
     ) -> None:
@@ -2281,8 +2476,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         )
         assert len(client.requests) == 2
 
-    @pytest.mark.bhv("langpython232")
-    def test_cancelling_the_token_given_to_the_poll_ends_the_wait_with_the_cancelled_error(
+    def test_cancelling_a_device_poll_ends_the_wait_with_the_cancelled_error(
         self, fake_clock: Any
     ) -> None:
         cancellation = CancellationToken()
@@ -2307,25 +2501,36 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             auth.poll_for_token(_authorization(5), cancellation)
         assert len(client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwodevice708")
-    def test_a_negative_or_malformed_interval_is_five_seconds_and_a_lifetime_of_that_kind_is_zero(
+    def test_a_negative_or_malformed_device_interval_is_five_seconds_and_such_a_lifetime_is_zero(
         self, fake_clock: Any
     ) -> None:
         answer = '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":%s,"interval":%s}'
-        for raw in ("-1", "-1.5", '"-1"', '"3600."', '".5"', '"abc"', "true"):
+        for raw in (
+            "-1",
+            "-0.5",
+            "-1.5",
+            '"-1"',
+            '"3600."',
+            '".5"',
+            '"soon"',
+            '"abc"',
+            "true",
+        ):
             auth = _device_authenticator(
                 _replies((200, answer % (raw, raw)), clock=fake_clock)
             )
             authorization = auth.request_device_authorization()
-            assert (authorization.expires_in, authorization.interval) == (0, 5)
+            assert (authorization.interval, authorization.expires_in) == (5, 0), raw
 
-        auth = _device_authenticator(
-            _replies((200, answer % (600, 0)), _GRANTED, clock=fake_clock)
+        for interval in (-1, 0):
+            auth = _device_authenticator(
+                _replies((200, answer % (600, interval)), _GRANTED, clock=fake_clock)
+            )
+            auth.poll_for_token(auth.request_device_authorization())
+        assert fake_clock.sleeps == [5, 0], (
+            "a negative interval waits the default and a real zero does not wait"
         )
-        auth.poll_for_token(auth.request_device_authorization())
-        assert fake_clock.sleeps == [0]
 
-    @pytest.mark.bhv("authoauthtwodevice705")
     def test_before_polling_completes_the_authenticator_refuses_and_afterwards_sends_the_token(
         self, fake_clock: Any
     ) -> None:
@@ -2343,7 +2548,6 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         assert auth.get_auth_headers() == {"Authorization": "Bearer device-token"}
         assert "device-token" not in repr(auth)
 
-    @pytest.mark.bhv("authoauthtwodevice707")
     def test_an_expired_device_token_with_no_refresh_token_fails_locally_and_sends_nothing(
         self, fake_clock: Any
     ) -> None:
@@ -2362,8 +2566,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
         )
         assert len(client.requests) == 1
 
-    @pytest.mark.bhv("authoauthtwodevice950")
-    def test_a_restored_token_lets_the_device_authorization_authenticator_authenticate_without_a_poll_and_a_revoked_one_needs_a_new_approval(
+    def test_a_restored_token_authenticates_without_a_poll_and_a_revoked_one_needs_a_new_approval(
         self,
     ) -> None:
         client = _replies((200, ""))
@@ -2382,8 +2585,7 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             str(raised.value) == "Must call poll_for_token() before making API requests"
         )
 
-    @pytest.mark.bhv("authoauthtwodevice706")
-    def test_DeviceAuthDeviceAuthorizationAuthenticator_the_generated_device_scheme_wrapper_passes_the_spec_urls_and_scopes_in_declared_order(
+    def test_the_generated_device_scheme_wrapper_passes_the_spec_urls_and_scopes_in_declared_order(
         self, fake_clock: Any
     ) -> None:
         from petstore_client.auth.oauth.device_auth_device_authorization_authenticator import (
@@ -2410,3 +2612,57 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             "https://auth.example.com/oauth/token",
         ]
         assert parse_qs(client.requests[0].body)["scope"] == ["pets:read pets:write"]
+
+
+class TestSharedTokenRequestOrdering:
+    def test_a_call_waits_as_long_as_the_token_request_in_flight_takes(self) -> None:
+        def slow(
+            method: str, url: str, headers: Any, body: Any, no_redirect: bool = False
+        ) -> Any:
+            time.sleep(0.3)
+            return _token_reply(access_token="slow-tok", expires_in=3600)
+
+        manager, _ = _manager_replying(slow)
+        assert (
+            manager.get_access_token(_TOKEN_URL, {"grant_type": "client_credentials"})
+            == "slow-tok"
+        )
+
+    def test_two_exchanges_at_the_same_time_run_one_after_the_other(self) -> None:
+        state = {"active": 0, "peak": 0, "sent": 0}
+        guard = threading.Lock()
+
+        def reply(
+            method: str, url: str, headers: Any, body: Any, no_redirect: bool = False
+        ) -> Any:
+            with guard:
+                state["active"] += 1
+                state["peak"] = max(state["peak"], state["active"])
+                state["sent"] += 1
+                sent = state["sent"]
+            time.sleep(0.05)
+            with guard:
+                state["active"] -= 1
+            return _token_reply(access_token=f"token-{sent}", expires_in=3600)
+
+        manager, _ = _manager_replying(reply)
+        grants = [
+            _FIRST_GRANT,
+            {"grant_type": "password", "username": "u", "password": "p"},
+        ]
+        results: list[object] = []
+
+        def exchange(grant: Dict[str, str]) -> None:
+            try:
+                results.append(manager.exchange(_TOKEN_URL, dict(grant)))
+            except BaseException as error:
+                results.append(error)
+
+        threads = [threading.Thread(target=exchange, args=(grant,)) for grant in grants]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert state["peak"] == 1
+        assert state["sent"] == 2
+        assert sorted(str(result) for result in results) == ["token-1", "token-2"]

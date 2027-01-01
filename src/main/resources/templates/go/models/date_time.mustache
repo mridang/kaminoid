@@ -65,8 +65,8 @@ func (d *DateTime) UnmarshalText(text []byte) error {
 	if !rfc3339DateTime.Match(text) {
 		return fmt.Errorf("date-time: %q is not an RFC 3339 date-time", string(text))
 	}
-	// RFC3339Nano's fraction ("9"s) is optional on parse, so it also covers
-	// values with no fraction and with 3, 6 or 9 digits.
+	/* RFC3339Nano's fraction ("9"s) is optional on parse, so it also covers
+	 * values with no fraction and with 3, 6 or 9 digits. */
 	t, err := time.Parse(time.RFC3339Nano, strings.ToUpper(string(text)))
 	if err != nil {
 		return fmt.Errorf("date-time: %q is not an RFC 3339 date-time: %w", string(text), err)

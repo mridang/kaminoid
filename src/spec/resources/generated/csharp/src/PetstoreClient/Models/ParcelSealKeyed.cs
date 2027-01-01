@@ -60,6 +60,13 @@ public record ParcelSealKeyed : global::System.Text.Json.Serialization.IJsonOnDe
     /// </summary>
     void global::System.Text.Json.Serialization.IJsonOnDeserialized.OnDeserialized()
     {
+        if (this.Kind is null)
+        {
+            throw global::PetstoreClient.DecodePath.Refuse(
+                "kind",
+                "Required property 'kind' on ParcelSealKeyed was null"
+            );
+        }
         if (_key is null)
         {
             throw global::PetstoreClient.DecodePath.Refuse(

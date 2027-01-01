@@ -750,10 +750,10 @@ public final class OAuth2TokenManager: @unchecked Sendable {
       return n < 0 ? nil : Int(min(n, Int64(maxExpiresInSeconds)))
     }
     if let d = raw as? Double {
-      return clampedSeconds(d)
+      return d < 0 ? nil : clampedSeconds(d)
     }
     if let n = raw as? NSNumber {
-      return clampedSeconds(n.doubleValue)
+      return n.doubleValue < 0 ? nil : clampedSeconds(n.doubleValue)
     }
     if let s = raw as? String {
       /* Plain decimal digits with an optional fraction only: Swift's

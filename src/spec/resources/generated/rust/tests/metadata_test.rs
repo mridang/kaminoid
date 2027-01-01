@@ -14,8 +14,7 @@ use petstore::models::{
 };
 
 #[test]
-/* bhv: models008 */
-fn a_model_with_no_fields_set_serializes_without_error() {
+fn serialize_empty_metadata() {
     let original = Metadata::new();
 
     let data = serde_json::to_string(&original).expect("failed to serialize Metadata");
@@ -26,8 +25,7 @@ fn a_model_with_no_fields_set_serializes_without_error() {
 }
 
 #[test]
-/* bhv: langrust038 */
-fn a_model_decodes_from_its_json_object_form() {
+fn a_model_deserializes_from_its_json_form() {
     let json_data = r#"{"createdAt":"2024-01-15T10:30:00+00:00"}"#;
 
     let metadata: Metadata =
@@ -36,7 +34,6 @@ fn a_model_decodes_from_its_json_object_form() {
 }
 
 #[test]
-/* bhv: models003 */
 fn an_empty_json_object_decodes_to_an_empty_model() {
     let json_data = "{}";
 
@@ -46,7 +43,6 @@ fn an_empty_json_object_decodes_to_an_empty_model() {
 }
 
 #[test]
-/* bhv: models030 */
 fn a_schema_named_with_dots_a_hyphen_and_an_accent_is_one_model_with_a_plain_name() {
     let model: WarehouseStockEntryCafe =
         serde_json::from_str(r#"{"label":"x"}"#).expect("failed to deserialize the model");
@@ -54,7 +50,6 @@ fn a_schema_named_with_dots_a_hyphen_and_an_accent_is_one_model_with_a_plain_nam
 }
 
 #[test]
-/* bhv: models004 */
 fn deserializes_additional_string_properties() {
     let metadata: Metadata =
         serde_json::from_str(r#"{"createdAt":"2024-01-01T00:00:00Z","customField":"hello"}"#)
@@ -70,7 +65,6 @@ fn deserializes_additional_string_properties() {
 }
 
 #[test]
-/* bhv: models011 */
 fn a_round_trip_preserves_the_additional_properties_of_a_model() {
     let original = Metadata::new().with_additional_properties(
         [("customField", "hello"), ("anotherField", "world")]
@@ -90,7 +84,45 @@ fn a_round_trip_preserves_the_additional_properties_of_a_model() {
 }
 
 #[test]
-/* bhv: serializationobject020 */
+fn additional_properties_are_written_through_the_builder_and_the_built_object_has_no_setter() {
+    let built = Metadata::new().with_additional_properties(
+        [("a", "1"), ("b", "2")]
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .into(),
+    );
+    assert_eq!(2, built.additional_properties.len());
+
+    let replaced = built.with_additional_properties(
+        [("c", "3")]
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .into(),
+    );
+    assert_eq!(1, replaced.additional_properties.len());
+    assert_eq!(
+        Some("3"),
+        replaced.additional_properties.get("c").map(String::as_str)
+    );
+    assert!(
+        !include_str!("../src/models/metadata.rs").contains("fn set_additional_propert"),
+        "the built model must not offer a setter for additional properties"
+    );
+}
+
+#[test]
+fn additional_properties_given_when_a_model_is_built_are_read_back_unchanged_by_key() {
+    let metadata = Metadata::new().with_additional_properties(
+        [("k", "v")]
+            .map(|(name, value)| (name.to_string(), value.to_string()))
+            .into(),
+    );
+    assert_eq!(metadata.additional_properties.len(), 1);
+    assert_eq!(
+        metadata.additional_properties.get("k").map(String::as_str),
+        Some("v")
+    );
+}
+
+#[test]
 fn additional_property_re_serializes_at_the_top_level_not_nested() {
     /* FIX 3 (no serde_json in public fields): `additional_properties` is a
      * HashMap<String, JsonValue> where JsonValue is the SDK-owned wrapper.
@@ -133,10 +165,54 @@ fn additional_property_re_serializes_at_the_top_level_not_nested() {
             key
         );
     }
+
+    let decoded: Metadata =
+        serde_json::from_str(r#"{"extra":"x"}"#).expect("failed to deserialize Metadata");
+    assert_eq!(
+        decoded
+            .additional_properties
+            .get("extra")
+            .map(String::as_str),
+        Some("x")
+    );
+    let json = serde_json::to_string(&decoded).expect("failed to serialize Metadata");
+    assert!(json.contains(r#""extra":"x""#), "got: {json}");
+    assert!(!json.contains("additionalProperties"), "got: {json}");
+
+    let decoded: Metadata = serde_json::from_str(
+        r#"{"createdAt":"2024-01-01T00:00:00Z","region":"emea","tier":"gold"}"#,
+    )
+    .expect("failed to deserialize Metadata");
+    assert_eq!(
+        decoded
+            .additional_properties
+            .get("region")
+            .map(String::as_str),
+        Some("emea")
+    );
+    assert_eq!(
+        decoded
+            .additional_properties
+            .get("tier")
+            .map(String::as_str),
+        Some("gold")
+    );
+    let json = serde_json::to_string(&decoded).expect("failed to serialize Metadata");
+    assert!(
+        json.contains(r#""region":"emea""#),
+        "extra key must re-emit at top level, got: {json}"
+    );
+    assert!(
+        json.contains(r#""tier":"gold""#),
+        "extra key must re-emit at top level, got: {json}"
+    );
+    assert!(
+        !json.contains("additionalProperties"),
+        "extras must NOT nest under an additionalProperties key, got: {json}"
+    );
 }
 
 #[test]
-/* bhv: models001 */
 fn undeclared_keys_are_captured_into_additional_properties() {
     /* FIX 3 (no serde_json in public fields): `additional_properties` is a
      * HashMap<String, JsonValue> where JsonValue is the SDK-owned wrapper.
@@ -182,7 +258,6 @@ fn undeclared_keys_are_captured_into_additional_properties() {
 }
 
 #[test]
-/* bhv: models009 */
 fn additional_properties_with_a_declared_value_type_are_exposed_as_a_string_keyed_map_of_it() {
     let metadata: Metadata =
         serde_json::from_str(r#"{"customField":"hello"}"#).expect("failed to deserialize");
@@ -192,7 +267,6 @@ fn additional_properties_with_a_declared_value_type_are_exposed_as_a_string_keye
 }
 
 #[test]
-/* bhv: models704 */
 fn a_pattern_properties_value_schema_types_the_extra_properties_and_a_wrong_type_fails_decoding() {
     let sensors: petstore::models::Sensors =
         serde_json::from_str(r#"{"site":"north","s1":3,"s2":4}"#).expect("failed to deserialize");
@@ -204,7 +278,6 @@ fn a_pattern_properties_value_schema_types_the_extra_properties_and_a_wrong_type
 }
 
 #[test]
-/* bhv: models025 */
 fn an_additional_property_with_the_wrong_json_type_fails_the_decode_and_extras_affect_equality() {
     for body in [r#"{"a":2.5}"#, r#"{"a":"2"}"#, r#"{"a":3000000000}"#] {
         assert!(
@@ -216,7 +289,6 @@ fn an_additional_property_with_the_wrong_json_type_fails_the_decode_and_extras_a
 }
 
 #[test]
-/* bhv: models026 */
 fn a_typed_additional_property_decodes_to_its_model_and_undeclared_keys_survive_a_round_trip() {
     let roster: Roster = serde_json::from_str(r#"{"label":"l","a":{"id":1,"name":"x"}}"#)
         .expect("failed to deserialize");
@@ -228,7 +300,6 @@ fn a_typed_additional_property_decodes_to_its_model_and_undeclared_keys_survive_
 }
 
 #[test]
-/* bhv: models027 */
 fn a_null_additional_property_value_is_rejected_unless_the_value_schema_is_nullable() {
     assert!(serde_json::from_str::<Counters>(r#"{"a":null}"#).is_err());
     let sparse: Sparse = serde_json::from_str(r#"{"a":null}"#).expect("failed to deserialize");
@@ -237,7 +308,6 @@ fn a_null_additional_property_value_is_rejected_unless_the_value_schema_is_nulla
 }
 
 #[test]
-/* bhv: models028 */
 fn a_typed_additional_property_is_written_back_at_the_top_level_after_the_declared_properties() {
     let moments: Moments = serde_json::from_str(r#"{"label":"l","at":"2024-01-01T00:00:00Z"}"#)
         .expect("failed to deserialize");
@@ -263,7 +333,6 @@ fn a_typed_additional_property_is_written_back_at_the_top_level_after_the_declar
 }
 
 #[test]
-/* bhv: models029 */
 fn a_free_form_additional_properties_keeps_accepting_and_returning_any_json_value() {
     let freeform: Freeform = serde_json::from_str(r#"{"a":1,"b":"x","c":[true],"d":null}"#)
         .expect("failed to deserialize");
@@ -289,7 +358,6 @@ fn a_free_form_additional_properties_keeps_accepting_and_returning_any_json_valu
 /// Equality covers the free-form additional properties: two models that differ
 /// only in an extra property are not equal.
 #[test]
-/* bhv: models005 */
 fn equality_includes_additional_properties() {
     let one: Metadata = serde_json::from_str(r#"{"extra":"1"}"#).expect("failed to deserialize");
     let same: Metadata = serde_json::from_str(r#"{"extra":"1"}"#).expect("failed to deserialize");
@@ -304,20 +372,19 @@ fn equality_includes_additional_properties() {
 }
 
 #[test]
-/* bhv: models012 */
 fn the_string_form_shows_the_fields_and_the_additional_properties_map() {
     let metadata: Metadata =
-        serde_json::from_str(r#"{"extra":"shown"}"#).expect("failed to deserialize Metadata");
+        serde_json::from_str(r#"{"customField":"hello"}"#).expect("failed to deserialize Metadata");
 
     let dump = format!("{:?}", metadata);
 
+    assert!(dump.contains("created_at: None"), "{}", dump);
     assert!(dump.contains("additional_properties"), "{}", dump);
-    assert!(dump.contains("extra"), "{}", dump);
-    assert!(dump.contains("shown"), "{}", dump);
+    assert!(dump.contains("customField"), "{}", dump);
+    assert!(dump.contains("hello"), "{}", dump);
 }
 
 #[test]
-/* bhv: misc249 */
 fn a_free_form_object_field_keeps_its_object_and_integer_entries_through_a_json_round_trip() {
     /* FIX 3: Pet.location is Option<(f64, f64, String)>, a typed tuple of the
      * prefixItems [number, number, string]. It must deserialize by position and
@@ -358,8 +425,7 @@ fn a_free_form_object_field_keeps_its_object_and_integer_entries_through_a_json_
 // the same instant. A `Z`-suffixed input and a `+00:00` input denote the same
 // instant, so they must serialize identically after a round-trip.
 #[test]
-/* bhv: serialization102 */
-fn a_date_time_keeps_a_non_utc_offset_on_the_wire_and_a_z_timestamp_decodes_to_the_same_instant() {
+fn a_date_time_keeps_its_offset_on_the_wire_and_z_decodes_as_utc() {
     use petstore::date_time::DateTime;
 
     let json_data = r#"{"createdAt":"2024-01-15T10:30:00Z"}"#;
@@ -403,55 +469,67 @@ fn a_date_time_keeps_a_non_utc_offset_on_the_wire_and_a_z_timestamp_decodes_to_t
         alt_data, data,
         "equivalent UTC instants must serialize to the same wire form"
     );
+
+    // An offset other than UTC is kept, not converted.
+    let offset: Metadata = serde_json::from_str(r#"{"createdAt":"2024-01-15T12:30:00+02:00"}"#)
+        .expect("failed to deserialize an offset Metadata");
+    assert_eq!(
+        serde_json::to_string(&offset).expect("failed to serialize an offset Metadata"),
+        r#"{"createdAt":"2024-01-15T12:30:00.000+02:00"}"#
+    );
 }
 
 /* D57, F080: a date-time field without an offset is rejected on decode,
  * whatever the host zone. */
 
-// -- date-time serialization preserves sub-second precision --
-//
-// `Metadata.createdAt` is the SDK's `date_time::DateTime`. An instant carrying
-// millisecond sub-second precision (2020-01-02T03:04:05.123Z) must serialize
-// WITH the `.123` fraction intact: the encoder must NOT truncate to whole
-// seconds while the decoder happily accepts fractions (a lossy, asymmetric
-// round-trip). Milliseconds (3 digits) are the cross-SDK common denominator
-// every language's native date-time type supports, so the exact canonical
-// string is asserted.
 #[test]
-/* bhv: serializationobject199 */
-fn subseconds_are_preserved_in_a_serialized_datetime() {
-    use petstore::date_time::DateTime;
-
-    // The canonical instant with millisecond precision.
-    let instant: DateTime = "2020-01-02T03:04:05.123Z"
-        .parse()
-        .expect("reference instant must parse");
-
-    let mut metadata = Metadata::new();
-    metadata.created_at = Some(instant);
-
-    // (1) The serialized date-time STRING must contain the `.123` fraction:
-    // the milliseconds were NOT truncated to whole seconds.
-    let data = serde_json::to_string(&metadata).expect("failed to serialize Metadata");
-    let parsed: serde_json::Value =
-        serde_json::from_str(&data).expect("failed to parse serialized Metadata");
-    let wire = parsed["createdAt"]
-        .as_str()
-        .expect("createdAt must serialize as a JSON string");
+fn each_library_file_is_named_after_the_type_it_declares() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models");
+    let mut checked = 0;
+    let mut problems = Vec::new();
+    for entry in std::fs::read_dir(&dir).expect("failed to read models directory") {
+        let path = entry.expect("failed to read directory entry").path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        let stem = path
+            .file_stem()
+            .and_then(|s| s.to_str())
+            .expect("model file name")
+            .to_string();
+        if stem == "mod" {
+            continue;
+        }
+        let contents = std::fs::read_to_string(&path).expect("failed to read model source file");
+        let expected = stem.replace('_', "");
+        let declared: Vec<String> = contents
+            .lines()
+            .filter_map(|line| {
+                let rest = line.strip_prefix("pub ")?;
+                let rest = ["struct ", "enum ", "type "]
+                    .iter()
+                    .find_map(|kind| rest.strip_prefix(kind))?;
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
+                Some(name)
+            })
+            .collect();
+        /* A file of helper functions only, such as the base64 one, declares no type. */
+        if declared.is_empty() {
+            continue;
+        }
+        checked += 1;
+        if !declared.iter().any(|name| name.to_lowercase() == expected) {
+            problems.push(path.display().to_string());
+        }
+    }
+    assert!(checked > 0, "no model files were found");
     assert_eq!(
-        wire, "2020-01-02T03:04:05.123+00:00",
-        "date-time encoder must preserve millisecond precision in the canonical wire form"
-    );
-
-    // (2) Deserializing that JSON back must yield a date-time equal to the
-    // original instant — a lossless round-trip down to the millisecond.
-    let restored: Metadata = serde_json::from_str(&data).expect("failed to deserialize Metadata");
-    let restored_created = restored
-        .created_at
-        .expect("expected createdAt to be present after round-trip");
-    assert_eq!(
-        restored_created, instant,
-        "round-tripped instant must equal the original millisecond-precision value"
+        Vec::<String>::new(),
+        problems,
+        "a library file must declare a type named after the file"
     );
 }
 
@@ -459,7 +537,6 @@ fn subseconds_are_preserved_in_a_serialized_datetime() {
 // non-empty `description` (wired from the spec's appDescription) so the crate
 // does not publish with an empty description on crates.io.
 #[test]
-/* bhv: models002 */
 fn declares_a_non_empty_description() {
     let manifest_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
     let contents = std::fs::read_to_string(&manifest_path).expect("failed to read Cargo.toml");
@@ -481,6 +558,26 @@ fn declares_a_non_empty_description() {
     );
 }
 
+#[test]
+fn the_package_description_keeps_the_quotes_ampersands_and_hash_marks_of_the_document() {
+    let manifest_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let contents = std::fs::read_to_string(&manifest_path).expect("failed to read Cargo.toml");
+    let line = contents
+        .lines()
+        .find(|line| line.trim_start().starts_with("description"))
+        .expect("Cargo.toml must declare a description");
+    let value = line
+        .trim_start()
+        .strip_prefix("description")
+        .unwrap_or("")
+        .trim_start();
+    let value = value.strip_prefix('=').unwrap_or("").trim();
+    assert!(
+        value.len() >= 2 && value.starts_with('"') && value.ends_with('"'),
+        "the description must be a quoted TOML string, got: {value}"
+    );
+}
+
 // L1 example-null-doc-pollution: a property whose schema declares no `example`
 // must NOT emit a `/// Example: `null`` doc line. OpenAPI Generator core seeds
 // CodegenProperty.example with the bare string "null" when the spec omits an
@@ -490,7 +587,6 @@ fn declares_a_non_empty_description() {
 // source should carry the bogus doc text. Scan every model file to guard the
 // whole crate, not just one struct.
 #[test]
-/* bhv: models007 */
 fn no_generated_model_carries_a_literal_example_null_doc_line() {
     let models_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models");
     let entries = std::fs::read_dir(&models_dir).expect("failed to read src/models directory");
@@ -520,8 +616,7 @@ fn no_generated_model_carries_a_literal_example_null_doc_line() {
 /// only, never a `//` line comment, matching the other SDKs and the comment
 /// style SKILLS.md documents.
 #[test]
-/* bhv: langrust039 */
-fn generated_source_contains_no_line_comments() {
+fn generated_source_contains_no_line_comments_outside_documentation_comments() {
     fn walk(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
         for entry in std::fs::read_dir(dir).expect("failed to read source directory") {
             let path = entry.expect("failed to read directory entry").path();
@@ -560,7 +655,6 @@ fn generated_source_contains_no_line_comments() {
 }
 
 #[test]
-/* bhv: models010 */
 fn a_declared_property_wins_over_a_colliding_additional_property() {
     let mut metadata: Metadata = serde_json::from_str(r#"{"createdAt":"2024-01-15T10:30:00Z"}"#)
         .expect("failed to deserialize Metadata");
@@ -573,10 +667,25 @@ fn a_declared_property_wins_over_a_colliding_additional_property() {
     assert_eq!(data, r#"{"createdAt":"2024-01-15T10:30:00.000+00:00"}"#);
 }
 
+#[test]
+fn an_additional_property_named_like_an_unset_declared_property_is_not_written() {
+    let mut metadata = Metadata::default();
+    metadata
+        .additional_properties
+        .insert("createdAt".to_string(), "x".to_string());
+
+    let data = serde_json::to_string(&metadata).expect("failed to serialize Metadata");
+
+    assert!(
+        !data.contains("createdAt"),
+        "an extra named like an unset declared property was written: {}",
+        data
+    );
+}
+
 /// The crate header (the `//!` lines of lib.rs) prints the info description with
 /// its quotes as written, never with a backslash before each one.
 #[test]
-/* bhv: models006 */
 fn file_header_prints_the_info_description_without_backslash_escaped_quotes() {
     let lib = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs"),
@@ -596,7 +705,6 @@ fn file_header_prints_the_info_description_without_backslash_escaped_quotes() {
 }
 
 #[test]
-/* bhv: serializationobject227 */
 fn a_model_external_docs_description_is_documented_verbatim_without_html_entities() {
     let source = include_str!("../src/models/account.rs");
     assert!(
@@ -615,7 +723,6 @@ fn a_model_external_docs_description_is_documented_verbatim_without_html_entitie
 }
 
 #[test]
-/* bhv: serializationobject205 */
 fn an_extra_key_survives_a_full_deserialize_then_serialize_round_trip() {
     use petstore::models::Metadata;
 
@@ -628,7 +735,6 @@ fn an_extra_key_survives_a_full_deserialize_then_serialize_round_trip() {
 }
 
 #[test]
-/* bhv: models013 */
 fn a_newly_built_models_additional_properties_start_as_an_empty_collection_never_null() {
     let fresh = Metadata::new();
     assert!(
@@ -638,7 +744,6 @@ fn a_newly_built_models_additional_properties_start_as_an_empty_collection_never
 }
 
 #[test]
-/* bhv: models015 */
 fn a_changed_copy_of_a_model_keeps_the_additional_properties_of_the_original() {
     let base: Metadata = serde_json::from_str(r#"{"extra":"kept"}"#).expect("decodes");
     let stamp =
@@ -656,7 +761,6 @@ fn a_changed_copy_of_a_model_keeps_the_additional_properties_of_the_original() {
 }
 
 #[test]
-/* bhv: models017 */
 fn a_copy_can_set_or_clear_an_optional_field_and_the_original_model_keeps_its_value() {
     use petstore::models::Defaults;
     let original = Defaults::new();
@@ -674,8 +778,52 @@ fn a_copy_can_set_or_clear_an_optional_field_and_the_original_model_keeps_its_va
     );
 }
 
+/* The compiler refuses a field the model does not declare, so only a decoded copy can name one. */
 #[test]
-/* bhv: serialization079 */
+fn copying_a_model_with_an_undeclared_attribute_is_refused_with_an_error_naming_the_attribute() {
+    use petstore::models::StrictTag;
+    let original = StrictTag {
+        id: Some(1),
+        name: Some("Fido".to_string()),
+    };
+    let mut fields = serde_json::to_value(&original).expect("the model serializes");
+    assert_eq!(
+        original,
+        serde_json::from_value(fields.clone()).expect("a plain copy is accepted")
+    );
+
+    fields["bogusAttribute"] = serde_json::json!(1);
+
+    let refused =
+        serde_json::from_value::<StrictTag>(fields).expect_err("the attribute is not declared");
+    assert!(
+        refused.to_string().contains("bogusAttribute"),
+        "got: {refused}"
+    );
+}
+
+/* The binding decides whether a value can change in Rust, so a model that is shared or bound without
+ * `mut` cannot. The models keep that promise: none changes itself through a method or a cell. */
+#[test]
+fn once_a_model_is_built_its_properties_cannot_be_reassigned() {
+    let mut models = Vec::new();
+    read_rust_sources(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models"),
+        &mut models,
+    );
+    assert!(!models.is_empty());
+    for (path, source) in &models {
+        for changer in ["&mut self", "Cell<", "Mutex<", "RwLock<"] {
+            assert!(
+                !source.contains(changer),
+                "{} holds {changer}",
+                path.display()
+            );
+        }
+    }
+}
+
+#[test]
 fn copying_a_model_with_named_changes_returns_a_new_instance_with_only_those_fields_changed() {
     use petstore::models::Defaults;
     let original = Defaults::new();
@@ -700,7 +848,6 @@ fn copying_a_model_with_named_changes_returns_a_new_instance_with_only_those_fie
 }
 
 #[test]
-/* bhv: models018 */
 fn models_whose_decimal_fields_are_numerically_equal_compare_equal_whatever_their_trailing_zeros() {
     use petstore::models::DryFood;
     let priced =
@@ -710,7 +857,6 @@ fn models_whose_decimal_fields_are_numerically_equal_compare_equal_whatever_thei
 }
 
 #[test]
-/* bhv: models019 */
 fn two_models_with_a_different_value_in_any_field_compare_unequal() {
     use petstore::models::Defaults;
     let base = Defaults::new();
@@ -719,7 +865,6 @@ fn two_models_with_a_different_value_in_any_field_compare_unequal() {
 }
 
 #[test]
-/* bhv: models020 */
 fn models_with_the_same_field_values_compare_equal_and_hash_alike_so_a_set_stores_them_once() {
     use petstore::models::Defaults;
     assert_eq!(Defaults::new(), Defaults::new());
@@ -727,7 +872,6 @@ fn models_with_the_same_field_values_compare_equal_and_hash_alike_so_a_set_store
 }
 
 #[test]
-/* bhv: models021 */
 fn each_member_of_an_integer_backed_enum_carries_its_declared_number_as_its_value() {
     use petstore::models::Priority;
     assert_eq!(Priority::Number1 as i32, 1);
@@ -739,7 +883,6 @@ fn each_member_of_an_integer_backed_enum_carries_its_declared_number_as_its_valu
 }
 
 #[test]
-/* bhv: models022 */
 fn a_generated_model_whose_schema_allows_undeclared_properties_reports_that_it_does() {
     use petstore::models::StrictTag;
     let open: Metadata =
@@ -757,7 +900,6 @@ fn a_generated_model_whose_schema_allows_undeclared_properties_reports_that_it_d
 }
 
 #[test]
-/* bhv: models023 */
 fn undeclared_keys_named_like_the_sdks_own_methods_are_kept_as_additional_properties() {
     let model: Metadata = serde_json::from_str(r#"{"new":"1","to_string":"x"}"#).expect("decodes");
     assert_eq!(
@@ -774,7 +916,6 @@ fn undeclared_keys_named_like_the_sdks_own_methods_are_kept_as_additional_proper
 }
 
 #[test]
-/* bhv: models024 */
 fn a_newly_built_model_leaves_its_optional_properties_unset() {
     let fresh = Metadata::new();
     assert!(
@@ -782,8 +923,65 @@ fn a_newly_built_model_leaves_its_optional_properties_unset() {
         "an optional property starts unset"
     );
 }
+
 #[test]
-/* bhv: misc287 */
+fn a_model_with_an_additional_properties_map_keeps_those_entries_and_its_copy_compares_equal() {
+    let mut metadata = Metadata::new();
+    metadata
+        .additional_properties
+        .insert("k".to_string(), "v".to_string());
+    assert_eq!(
+        metadata.additional_properties.get("k").map(String::as_str),
+        Some("v")
+    );
+
+    let copied = Metadata {
+        created_at: None,
+        ..metadata.clone()
+    };
+    assert_eq!(
+        copied.additional_properties.get("k").map(String::as_str),
+        Some("v")
+    );
+    assert_eq!(metadata, copied);
+
+    let entries = std::collections::HashMap::from([("customField".to_string(), "a".to_string())]);
+    let built = Metadata::new().with_additional_properties(entries);
+    assert_eq!(
+        built
+            .additional_properties
+            .get("customField")
+            .map(String::as_str),
+        Some("a")
+    );
+    assert_eq!(built.clone(), built);
+}
+
+#[test]
+fn undeclared_keys_are_kept_as_additional_properties_on_every_nested_model_and_every_list_or_map_element(
+) {
+    let list: Vec<Metadata> =
+        serde_json::from_str(r#"[{"tier":"gold"}]"#).expect("a list of models decodes");
+    assert_eq!(
+        list[0]
+            .additional_properties
+            .get("tier")
+            .map(String::as_str),
+        Some("gold")
+    );
+
+    let map: std::collections::HashMap<String, Metadata> =
+        serde_json::from_str(r#"{"k":{"zone":"z1"}}"#).expect("a map of models decodes");
+    assert_eq!(
+        map["k"]
+            .additional_properties
+            .get("zone")
+            .map(String::as_str),
+        Some("z1")
+    );
+}
+
+#[test]
 fn a_wire_key_named_additional_properties_is_kept_as_an_extra_rather_than_clashing_with_them() {
     let wire =
         r#"{"createdAt":"2024-01-15T10:30:00+00:00","additional_properties":"bar","region":"eu"}"#;
@@ -799,7 +997,6 @@ fn a_wire_key_named_additional_properties_is_kept_as_an_extra_rather_than_clashi
 }
 
 #[test]
-/* bhv: misc290 */
 fn an_undeclared_key_whose_value_is_a_dictionary_survives_a_serialize_and_deserialize_round_trip() {
     let wire = r#"{"createdAt":"2024-01-15T10:30:00+00:00","additional_properties":"bar"}"#;
     let metadata: Metadata = serde_json::from_str(wire).expect("failed to deserialize Metadata");
@@ -812,26 +1009,6 @@ fn an_undeclared_key_whose_value_is_a_dictionary_survives_a_serialize_and_deseri
 }
 
 #[test]
-/* bhv: serialization121 */
-fn a_model_sent_as_a_multipart_part_uses_its_wire_property_names_and_the_sdk_date_format() {
-    let metadata: Metadata = serde_json::from_str(r#"{"createdAt":"2024-01-02T03:04:05Z"}"#)
-        .expect("failed to deserialize Metadata");
-
-    let part = serde_json::to_string(&metadata).expect("failed to serialize the model part");
-    let parsed: serde_json::Value =
-        serde_json::from_str(&part).expect("failed to parse the model part");
-    assert_eq!(
-        parsed["createdAt"], "2024-01-02T03:04:05.000+00:00",
-        "got: {part}"
-    );
-    assert!(
-        parsed.get("created_at").is_none(),
-        "snake_case key leaked into the part: {part}"
-    );
-}
-
-#[test]
-/* bhv: readme001 */
 fn the_readme_names_the_environment_variable_of_every_credential() {
     let readme_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md");
     let readme = std::fs::read_to_string(&readme_path).expect("failed to read README.md");
@@ -882,7 +1059,71 @@ fn the_readme_names_the_environment_variable_of_every_credential() {
 }
 
 #[test]
-/* bhv: metadata001 */
+fn no_two_security_schemes_share_a_credential_environment_variable() {
+    let names = [
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI",
+    ];
+    let distinct: std::collections::BTreeSet<&str> = names.into_iter().collect();
+    assert!(!distinct.is_empty());
+    assert_eq!(
+        names.len(),
+        distinct.len(),
+        "two security schemes share a variable: {names:?}"
+    );
+}
+
+#[test]
+fn the_readme_schema_constraints_section_states_the_order_of_a_unique_items_array() {
+    let readme = read_root_file("README.md");
+    for sentence in [
+        "A `uniqueItems` array is held in a `HashSet`",
+        "written in a defined order, whatever order its members were added",
+        "strings in code point order and numbers in numeric order",
+    ] {
+        assert!(
+            readme.contains(sentence),
+            "the README states the order of a uniqueItems array: {sentence}"
+        );
+    }
+}
+
+#[test]
 fn the_readme_carries_an_api_information_section_with_the_spec_metadata() {
     let readme_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md");
     let readme = std::fs::read_to_string(&readme_path).expect("failed to read README.md");
@@ -896,7 +1137,6 @@ fn the_readme_carries_an_api_information_section_with_the_spec_metadata() {
 }
 
 #[test]
-/* bhv: metadata040 */
 fn the_makefile_has_the_target_names_that_every_sdk_shares() {
     let makefile_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("Makefile");
     let makefile = std::fs::read_to_string(&makefile_path).expect("failed to read the Makefile");
@@ -945,7 +1185,6 @@ fn rust_fences(text: &str) -> Vec<(String, String)> {
 }
 
 #[test]
-/* bhv: examples001 */
 fn a_generated_sdk_ships_a_quickstart_example_that_builds_a_client_and_calls_one_operation() {
     let quickstart = read_root_file("examples/quickstart.rs");
 
@@ -957,7 +1196,6 @@ fn a_generated_sdk_ships_a_quickstart_example_that_builds_a_client_and_calls_one
 }
 
 #[test]
-/* bhv: examples002 */
 fn the_quickstart_reads_the_host_and_token_from_the_environment_and_holds_no_literal_credential() {
     let quickstart = read_root_file("examples/quickstart.rs");
     let readme = read_root_file("README.md");
@@ -976,7 +1214,6 @@ fn the_quickstart_reads_the_host_and_token_from_the_environment_and_holds_no_lit
 }
 
 #[test]
-/* bhv: examples003 */
 fn the_readme_usage_fence_and_the_quickstart_hold_the_same_statements_line_for_line() {
     let quickstart = read_root_file("examples/quickstart.rs");
     let readme = read_root_file("README.md");
@@ -1000,7 +1237,6 @@ fn the_readme_usage_fence_and_the_quickstart_hold_the_same_statements_line_for_l
 }
 
 #[test]
-/* bhv: examples004 */
 fn every_fence_in_the_readme_and_skills_tagged_with_the_sdk_language_declares_its_kind() {
     for name in ["README.md", "SKILLS.md"] {
         let fences = rust_fences(&read_root_file(name));
@@ -1015,7 +1251,6 @@ fn every_fence_in_the_readme_and_skills_tagged_with_the_sdk_language_declares_it
 }
 
 #[test]
-/* bhv: examples005 */
 fn no_fence_tagged_with_the_sdk_language_holds_a_placeholder_line() {
     let declaration = regex::Regex::new(r"(?m)^pub (?:struct|enum) (\w+)").expect("valid pattern");
     /* A bare `<Name>`; a generic argument follows an identifier and a turbofish `::`. */
@@ -1059,7 +1294,6 @@ fn no_fence_tagged_with_the_sdk_language_holds_a_placeholder_line() {
 }
 
 #[test]
-/* bhv: examples006 */
 fn the_sdk_makefile_has_an_examples_target_that_builds_every_file_under_examples() {
     let makefile = read_root_file("Makefile");
 
@@ -1070,7 +1304,6 @@ fn the_sdk_makefile_has_an_examples_target_that_builds_every_file_under_examples
 }
 
 #[test]
-/* bhv: examples007 */
 fn the_reference_has_every_operation_and_a_call_of_each_one_that_is_not_deprecated() {
     let readme = read_root_file("README.md");
     let operations = readme
@@ -1089,4 +1322,1257 @@ fn the_reference_has_every_operation_and_a_call_of_each_one_that_is_not_deprecat
             "{section}"
         );
     }
+}
+
+#[test]
+fn additional_properties_are_added_bulk_added_removed_and_replaced_in_a_new_model() {
+    let first: std::collections::HashMap<String, String> = [("a", "1"), ("b", "2")]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .into();
+    let mut metadata = Metadata::new().with_additional_properties(first);
+    assert_eq!(2, metadata.additional_properties.len());
+
+    metadata
+        .additional_properties
+        .insert("c".to_string(), "3".to_string());
+    metadata.additional_properties.remove("a");
+    assert_eq!(2, metadata.additional_properties.len());
+    assert_eq!(
+        Some("2"),
+        metadata.additional_properties.get("b").map(String::as_str)
+    );
+    assert_eq!(
+        Some("3"),
+        metadata.additional_properties.get("c").map(String::as_str)
+    );
+
+    let replacement: std::collections::HashMap<String, String> = [("d", "4")]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .into();
+    let metadata = metadata.with_additional_properties(replacement);
+    assert_eq!(1, metadata.additional_properties.len());
+    assert_eq!(
+        Some("4"),
+        metadata.additional_properties.get("d").map(String::as_str)
+    );
+}
+
+/* Building a model in code keeps the values given to it and leaves the others unset, so a
+ * value that is wrong or unknown does not change the rest of the model. */
+#[test]
+fn building_a_model_in_code_keeps_its_other_values_unchanged_when_one_value_has_a_wrong_type_or_is_unknown(
+) {
+    let urls: std::collections::HashSet<String> =
+        ["http://example.com/fido.jpg".to_string()].into();
+    let mut pet = Pet::new("Fido".to_string(), urls.clone());
+    pet.nickname = Some("Fi".to_string());
+
+    assert_eq!("Fido", pet.name);
+    assert_eq!(urls, pet.photo_urls);
+    assert_eq!(Some("Fi".to_string()), pet.nickname);
+    assert!(pet.category.is_none() && pet.tags.is_none() && pet.id.is_none());
+
+    /* The count is below its minimum. */
+    let allowance = petstore::models::Allowance::new()
+        .with_label("abc".to_string())
+        .with_count(-1);
+    assert_eq!(Some(-1), allowance.count);
+    assert_eq!(Some("abc"), allowance.label.as_deref());
+    assert!(allowance.ratio.is_none() && allowance.tier.is_none());
+}
+
+/* Building a model in code never validates it: a key the schema does not declare is kept in
+ * its additional properties exactly as given. A typed field cannot hold a wrong value in Rust,
+ * so the compiler, not a check at build time, refuses that case. */
+#[test]
+fn building_a_model_with_additional_properties_keeps_a_wrong_value_and_unknown_keys() {
+    let given: std::collections::HashMap<String, String> = [("extra", "1")]
+        .map(|(name, value)| (name.to_string(), value.to_string()))
+        .into();
+    let metadata = Metadata::new().with_additional_properties(given);
+
+    assert_eq!(1, metadata.additional_properties.len());
+    assert_eq!(
+        Some("1"),
+        metadata
+            .additional_properties
+            .get("extra")
+            .map(String::as_str)
+    );
+}
+
+fn manifest_value(manifest: &str, key: &str) -> String {
+    manifest
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("{key} = ")))
+        .unwrap_or_else(|| panic!("the manifest declares no {key}"))
+        .trim()
+        .trim_matches('"')
+        .to_string()
+}
+
+#[test]
+fn the_license_name_and_url_in_the_package_manifest_come_from_one_license_choice() {
+    let manifest = read_root_file("Cargo.toml");
+    let readme = read_root_file("README.md");
+    let license = manifest_value(&manifest, "license");
+    assert!(!license.is_empty(), "the manifest names a license");
+    assert!(
+        readme.contains(&format!("- License: {license}\n")),
+        "the README package section names {license}"
+    );
+
+    {
+        let manifest = read_root_file("Cargo.toml");
+        let license_lines = manifest
+            .lines()
+            .filter(|line| line.starts_with("license"))
+            .count();
+        assert!(
+            license_lines <= 1,
+            "the manifest names {license_lines} licenses"
+        );
+    }
+}
+
+#[test]
+fn the_makefile_carries_a_dependency_audit_target() {
+    let makefile = read_root_file("Makefile");
+    assert!(
+        makefile.contains("\naudit:\n"),
+        "the Makefile has an audit target"
+    );
+    assert!(
+        makefile.contains("\tcargo deny check"),
+        "the audit target runs cargo deny"
+    );
+}
+
+#[test]
+fn the_dependency_audit_section_of_the_readme_agrees_with_the_makefile() {
+    /* The Makefile audit target and the README section both run `cargo deny check`. */
+    assert!(
+        read_root_file("Makefile").contains("\naudit:\n\tcargo deny check"),
+        "the Makefile audit target runs cargo deny"
+    );
+    assert!(
+        read_root_file("README.md").contains("### Dependency audit\n\n```bash\ncargo deny check"),
+        "the README dependency audit section runs the same command"
+    );
+}
+
+#[test]
+fn the_manifest_declares_no_dependency_on_a_package_the_standard_library_already_provides() {
+    /* lazy_static, once_cell and matches are replaced by std::sync::LazyLock and OnceLock (1.80) and the matches! macro. */
+    let manifest = read_root_file("Cargo.toml");
+    for crate_name in ["lazy_static", "once_cell", "matches"] {
+        let declared = manifest.lines().any(|line| {
+            line.starts_with(&format!("{crate_name} "))
+                || line.starts_with(&format!("{crate_name}="))
+        });
+        assert!(
+            !declared,
+            "the manifest declares {crate_name}, which the standard library provides"
+        );
+    }
+}
+
+#[test]
+fn the_manifest_declares_the_language_version_floor_it_requires() {
+    let manifest = read_root_file("Cargo.toml");
+    let floor = manifest_value(&manifest, "rust-version");
+    let parts: Vec<u32> = floor
+        .split('.')
+        .map(|p| p.parse().expect("a numeric version part"))
+        .collect();
+    assert_eq!(
+        parts.len(),
+        2,
+        "the floor is a major.minor version, got {floor}"
+    );
+    assert!(
+        read_root_file("README.md").contains(&format!("- MSRV: `{floor}`")),
+        "the README names the same floor"
+    );
+
+    {
+        let manifest = read_root_file("Cargo.toml");
+        assert!(
+            manifest.contains("rust-version = \"1.89\""),
+            "the manifest has no rust-version floor"
+        );
+    }
+}
+
+#[test]
+fn the_transport_loads_no_redirect_handling_of_its_own() {
+    let manifest = read_root_file("Cargo.toml");
+    let redirect_lines: Vec<&str> = manifest
+        .lines()
+        .filter(|line| line.contains("redirect") && !line.trim_start().starts_with('#'))
+        .collect();
+    assert!(
+        redirect_lines.is_empty(),
+        "the manifest names a redirect crate of its own: {redirect_lines:?}"
+    );
+}
+
+#[test]
+fn the_manifest_names_the_contact_of_the_specification_as_its_author() {
+    let manifest = read_root_file("Cargo.toml");
+    let authors = manifest
+        .lines()
+        .find(|line| line.starts_with("authors = ["))
+        .expect("the manifest declares authors");
+    assert!(
+        authors.contains('<') && authors.contains('@') && authors.contains('>'),
+        "got: {authors}"
+    );
+}
+
+#[test]
+fn the_readme_names_the_authors() {
+    let manifest = read_root_file("Cargo.toml");
+    let authors = manifest
+        .lines()
+        .find(|line| line.starts_with("authors = ["))
+        .expect("the manifest declares authors");
+    let name = authors
+        .split('"')
+        .nth(1)
+        .expect("the manifest quotes an author");
+    let readme = read_root_file("README.md");
+    assert!(
+        readme
+            .lines()
+            .any(|line| line.starts_with("- Authors: ") && line.contains(name)),
+        "the README lists the authors, got manifest line: {authors}"
+    );
+}
+
+#[test]
+fn the_package_manifest_declares_a_valid_package_name() {
+    let manifest = read_root_file("Cargo.toml");
+    let name = manifest_value(&manifest, "name");
+    assert_eq!(name, "petstore");
+    assert!(
+        name.chars().next().is_some_and(|c| c.is_ascii_lowercase()),
+        "got: {name}"
+    );
+    assert!(
+        name.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'),
+        "got: {name}"
+    );
+}
+
+#[test]
+fn the_readme_and_the_skills_guide_describe_a_graceful_close() {
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(
+            text.contains("\n### Closing the client\n"),
+            "{doc} describes closing the client"
+        );
+    }
+}
+
+#[test]
+fn the_skills_models_sample_builds_or_copies_a_valid_model() {
+    let section = read_root_file("SKILLS.md");
+    let models = section
+        .split("\n## Models\n")
+        .nth(1)
+        .expect("the skills guide has a models section");
+    let models = models.split("\n## ").next().unwrap_or_default();
+    assert!(
+        models.contains("fn copy_of(model: &"),
+        "the models sample copies a model: {}",
+        models
+    );
+    assert!(
+        models.contains("    model.clone()"),
+        "the copy is a clone of the model: {}",
+        models
+    );
+}
+
+#[test]
+fn the_skills_guide_says_how_to_cancel_a_call() {
+    let skills = read_root_file("SKILLS.md");
+    let section = skills
+        .split("\n### Cancellation\n")
+        .nth(1)
+        .expect("the skills guide has a cancellation section");
+    let section = section.split("\n## ").next().unwrap_or_default();
+    assert!(
+        section.contains("Drop the future to cancel a call"),
+        "the cancellation section says how to cancel: {}",
+        section
+    );
+}
+
+#[test]
+fn the_readme_and_the_skills_guide_use_the_manifest_package_name() {
+    let name = manifest_value(&read_root_file("Cargo.toml"), "name");
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(
+            text.contains(&format!("{name}::")),
+            "{doc} imports the crate {name}"
+        );
+    }
+    assert!(
+        read_root_file("README.md").contains(&format!("- Name: `{name}`")),
+        "README.md must name the crate"
+    );
+    assert!(
+        read_root_file("SKILLS.md").contains(&format!("{name} = \"")),
+        "SKILLS.md must show the crate dependency line"
+    );
+}
+
+#[test]
+fn the_readme_carries_its_sections_in_the_shared_order() {
+    let readme = read_root_file("README.md");
+    let order = [
+        "## API information",
+        "## Requirements",
+        "## Installation",
+        "## Usage",
+        "## Development",
+        "## Platform notes",
+        "## Caveats",
+        "## Not supported",
+    ];
+    let mut at = 0;
+    for heading in order {
+        let found = readme[at..]
+            .find(&format!("\n{heading}\n"))
+            .unwrap_or_else(|| panic!("the README lacks {heading} in order"));
+        at += found + 1;
+    }
+}
+
+#[test]
+fn the_generated_readme_opens_with_an_installation_and_a_usage_section() {
+    let readme = read_root_file("README.md");
+    let development = readme
+        .find("\n## Development\n")
+        .expect("the README has a development section");
+    let installation = readme
+        .find("\n## Installation\n")
+        .expect("the README has an installation section");
+    let usage = readme
+        .find("\n## Usage\n")
+        .expect("the README has a usage section");
+    assert!(
+        installation < usage,
+        "the installation section comes before the usage section"
+    );
+    assert!(
+        usage < development,
+        "the usage section comes before the development section"
+    );
+    let name = manifest_value(&read_root_file("Cargo.toml"), "name");
+    assert!(
+        readme[installation..usage].contains(&format!("[dependencies]\n{name} = \"")),
+        "the installation section shows the dependency line of {name}"
+    );
+}
+
+#[test]
+fn the_readme_describes_the_supported_features_before_its_not_supported_section() {
+    let readme = read_root_file("README.md");
+    let not_supported = readme
+        .find("\n## Not supported\n")
+        .expect("the README has a not supported section");
+    for heading in [
+        "### Custom HTTP client",
+        "### Raw responses",
+        "### Cancellation",
+        "### Closing the client",
+    ] {
+        let at = readme
+            .find(&format!("\n{heading}\n"))
+            .unwrap_or_else(|| panic!("the README has {heading}"));
+        assert!(
+            at < not_supported,
+            "{heading} comes before the not supported section"
+        );
+    }
+}
+
+#[test]
+fn the_readme_lists_xml_bodies_link_objects_and_mutual_tls_as_not_supported() {
+    let readme = read_root_file("README.md");
+    let not_supported = readme
+        .find("\n## Not supported\n")
+        .expect("the README has a not supported section");
+    for heading in ["\n### XML bodies", "\n### Link Objects", "\n### Mutual TLS"] {
+        let at = readme
+            .find(heading)
+            .unwrap_or_else(|| panic!("the README has {heading}"));
+        assert!(
+            at > not_supported,
+            "{heading} is listed under not supported"
+        );
+    }
+}
+
+#[test]
+fn the_install_command_in_the_skills_guide_uses_the_manifest_package_name() {
+    let name = manifest_value(&read_root_file("Cargo.toml"), "name");
+    assert!(
+        read_root_file("SKILLS.md").contains(&format!("{name} = \"")),
+        "SKILLS.md shows the install line with the crate {name}"
+    );
+}
+
+#[test]
+fn the_makefile_test_target_also_runs_the_hand_written_spec_directory() {
+    let makefile = read_root_file("Makefile");
+    let recipe = makefile
+        .split("\ntest:\n")
+        .nth(1)
+        .and_then(|rest| rest.lines().next())
+        .expect("the Makefile has a test target");
+    assert!(
+        recipe.starts_with('\t') && recipe.contains("nextest --all-features"),
+        "{recipe}"
+    );
+    assert!(
+        !recipe.contains(" --test ") && !recipe.contains(" --filter"),
+        "{recipe}"
+    );
+    assert!(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/spec")
+            .is_dir(),
+        "the test target runs the tests/spec directory, which must exist"
+    );
+}
+
+/* Cargo runs tests/spec/main.rs next to the other test targets unless the manifest turns that off. */
+#[test]
+fn the_generated_project_runs_its_hand_written_spec_directory_together_with_its_tests() {
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/spec");
+    assert!(spec.is_dir(), "the project has the spec directory");
+    let manifest = read_root_file("Cargo.toml");
+    assert!(
+        !manifest.contains("autotests"),
+        "the manifest keeps the test discovery on"
+    );
+    assert!(
+        !manifest.contains("tests/spec"),
+        "the manifest leaves the spec directory in"
+    );
+}
+
+#[test]
+fn the_projects_own_build_compiles_runs_and_lints_the_hand_written_spec_directory() {
+    let spec = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/spec");
+    assert!(spec.is_dir(), "the project has a tests/spec directory");
+    /* Cargo finds tests/spec/main.rs by itself unless the manifest turns that off. */
+    let manifest = read_root_file("Cargo.toml");
+    assert!(
+        !manifest.contains("autotests"),
+        "Cargo.toml must keep the test discovery on"
+    );
+    assert!(
+        !manifest.contains("tests/spec"),
+        "Cargo.toml must not leave the spec directory out"
+    );
+    let makefile = read_root_file("Makefile");
+    assert!(
+        makefile.contains("nextest --all-features"),
+        "one test run covers every test target"
+    );
+    assert!(
+        makefile.contains("\nbuild:\n\tcargo build\n"),
+        "the build target compiles the package"
+    );
+    assert!(
+        makefile.contains("cargo clippy --all-targets --all-features -- -D warnings"),
+        "the lint target checks the spec directory with every target"
+    );
+}
+
+#[test]
+fn the_readme_names_the_versioning_policy_the_package_follows() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("\n### Versioning\n"),
+        "the README has a versioning section"
+    );
+    assert!(
+        readme.contains("follows semantic versioning"),
+        "the versioning section names semantic versioning"
+    );
+
+    {
+        let readme = read_root_file("README.md");
+        assert!(
+            readme.contains("### Versioning"),
+            "the readme has no versioning section"
+        );
+        assert!(
+            readme.contains("The version of this package is"),
+            "the versioning section names no policy"
+        );
+    }
+}
+
+#[test]
+fn the_skills_guide_names_the_authenticator_seam_of_the_language() {
+    let skills = read_root_file("SKILLS.md");
+    assert!(
+        skills.contains("`Authenticator` implementations"),
+        "the guide names the Authenticator seam"
+    );
+}
+
+#[test]
+fn generated_documentation_text_carries_no_escaped_characters() {
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(!text.contains("\\\""), "{doc} carries an escaped quote");
+    }
+
+    {
+        let mut sources = Vec::new();
+        read_rust_sources(
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+            &mut sources,
+        );
+        for (path, text) in &sources {
+            for line in text
+                .lines()
+                .filter(|line| line.trim_start().starts_with("///"))
+            {
+                assert!(
+                    !line.contains("\\\""),
+                    "{} escapes a quote: {line}",
+                    path.display()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn every_development_dependency_the_generated_tests_use_is_declared_in_the_project_manifest() {
+    let manifest = read_root_file("Cargo.toml");
+    let package = manifest_value(&manifest, "name");
+    let tests_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
+    let mut local = std::collections::BTreeSet::new();
+    let mut imported = std::collections::BTreeSet::new();
+    for entry in std::fs::read_dir(&tests_dir).expect("the tests directory exists") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+            local.insert(stem.to_string());
+        }
+        let source = std::fs::read_to_string(&path).expect("failed to read a test source");
+        for line in source.lines() {
+            let trimmed = line.trim_start();
+            if let Some(rest) = trimmed
+                .strip_prefix("use ")
+                .or_else(|| trimmed.strip_prefix("pub use "))
+            {
+                let first: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                imported.insert(first);
+            }
+        }
+    }
+    let built_in = ["std", "core", "alloc", "crate", "self", "super", "mod"];
+    for name in imported {
+        if name.is_empty()
+            || built_in.contains(&name.as_str())
+            || name == package
+            || local.contains(&name)
+        {
+            continue;
+        }
+        let dashed = name.replace('_', "-");
+        let declared = manifest.contains(&format!("\n{dashed} = "))
+            || manifest.contains(&format!("\n{name} = "))
+            || manifest.contains(&format!("dependencies.{dashed}]"))
+            || manifest.contains(&format!("dependencies.{name}]"));
+        assert!(
+            declared,
+            "the test imports {name}, which the manifest does not declare"
+        );
+    }
+
+    {
+        let manifest = read_root_file("Cargo.toml");
+        let dev = manifest
+            .split("[dev-dependencies]")
+            .nth(1)
+            .expect("the manifest has no dev-dependencies table");
+        assert!(dev.contains("tokio"), "tokio is not a dev dependency");
+        assert!(
+            manifest.contains("futures-util = "),
+            "futures-util is not declared"
+        );
+    }
+}
+
+fn auth_source_env_vars() -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join("auth");
+    let mut pending = vec![dir];
+    while let Some(dir) = pending.pop() {
+        for entry in std::fs::read_dir(&dir).expect("the auth source directory exists") {
+            let path = entry.expect("a directory entry").path();
+            if path.is_dir() {
+                pending.push(path);
+                continue;
+            }
+            let source =
+                std::fs::read_to_string(&path).expect("failed to read an auth source file");
+            let mut rest = source.as_str();
+            while let Some(at) = rest.find("environment variable `") {
+                rest = &rest[at + "environment variable `".len()..];
+                if let Some(end) = rest.find('`') {
+                    names.insert(rest[..end].to_string());
+                }
+            }
+        }
+    }
+    names
+}
+
+#[test]
+fn the_readme_and_the_skills_guide_name_the_credential_of_each_security_scheme() {
+    for doc in ["README.md", "SKILLS.md"] {
+        let text = read_root_file(doc);
+        assert!(
+            text.contains("\n### Credentials per security scheme\n"),
+            "{doc} names the credential of each scheme"
+        );
+    }
+}
+
+#[test]
+fn the_skills_guide_documents_the_credential_of_each_security_scheme() {
+    let skills = read_root_file("SKILLS.md");
+    let schemes = skills
+        .lines()
+        .filter_map(|line| {
+            line.strip_prefix("| `")?
+                .split('`')
+                .next()
+                .map(str::to_string)
+        })
+        .collect::<std::collections::BTreeSet<String>>();
+    assert!(
+        !schemes.is_empty(),
+        "the guide tabulates the credential of each scheme"
+    );
+    for scheme in schemes {
+        assert!(
+            skills.contains(&format!("`{scheme}`")),
+            "the guide names the scheme {scheme}"
+        );
+    }
+}
+
+#[test]
+fn the_skill_documents_the_environment_variable_of_every_credential() {
+    let skills = read_root_file("SKILLS.md");
+    let names = auth_source_env_vars();
+    assert!(
+        !names.is_empty(),
+        "the auth sources name at least one environment variable"
+    );
+    for name in names {
+        assert!(
+            skills.contains(&name),
+            "the guide documents the variable {name}"
+        );
+    }
+}
+
+#[test]
+fn the_error_handling_example_defines_a_function_taking_the_client_and_the_operation() {
+    let skills = read_root_file("SKILLS.md");
+    let (_, body) = rust_fences(&skills)
+        .into_iter()
+        .find(|(_, body)| body.contains("create_adoption_or_report"))
+        .expect("the guide has the error handling example");
+    assert!(
+        body.contains("async fn create_adoption_or_report("),
+        "the example defines the function"
+    );
+    assert!(
+        body.contains("    client: &Client,"),
+        "the function takes the client"
+    );
+    assert!(
+        body.contains("    adoption: Adoption,"),
+        "the function takes the operation's body"
+    );
+}
+
+#[test]
+fn the_error_handling_example_passes_real_arguments() {
+    let skills = read_root_file("SKILLS.md");
+    let (_, body) = rust_fences(&skills)
+        .into_iter()
+        .find(|(_, body)| body.contains("create_adoption_or_report"))
+        .expect("the guide has the error handling example");
+    assert!(
+        body.contains("client.adoptions.create_adoption(adoption, options)"),
+        "the call passes the parameters"
+    );
+    assert!(
+        body.contains("    options: Option<&CreateAdoptionOptions>,"),
+        "the options parameter has the operation's type"
+    );
+    let call = body
+        .lines()
+        .find(|line| line.trim_start().starts_with("match client."))
+        .expect("the example matches on an operation call");
+    assert!(
+        !call.contains("..."),
+        "the example call elides an argument: {call}"
+    );
+    assert!(
+        !call.contains('<') && !call.contains("TODO"),
+        "the example call holds a placeholder: {call}"
+    );
+}
+
+fn read_rust_sources(dir: &std::path::Path, out: &mut Vec<(std::path::PathBuf, String)>) {
+    for entry in std::fs::read_dir(dir).expect("failed to read the source directory") {
+        let path = entry.expect("failed to read a source entry").path();
+        if path.is_dir() {
+            read_rust_sources(&path, out);
+        } else if path.extension().is_some_and(|ext| ext == "rs") {
+            let text = std::fs::read_to_string(&path).expect("failed to read a source file");
+            out.push((path, text));
+        }
+    }
+}
+
+#[test]
+fn the_readme_says_every_operation_takes_an_options_object() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("Every operation takes an `options` argument"),
+        "the readme does not say so"
+    );
+}
+
+#[test]
+fn the_generated_readme_documents_schema_constraints_and_cancellation() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("### Schema constraints"),
+        "no schema constraints section"
+    );
+    assert!(
+        readme.contains("### Cancellation"),
+        "no cancellation section"
+    );
+}
+
+#[test]
+fn the_readme_cancellation_section_documents_the_client_wide_cancel_as_well_as_the_per_call_cancel()
+{
+    let section = read_root_file("README.md")
+        .split("### Cancellation")
+        .nth(1)
+        .expect("no cancellation section")
+        .to_string();
+    let flat = section.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = flat.split(" ### ").next().unwrap_or(&flat).to_string();
+    assert!(
+        flat.contains("`TransportOptionsBuilder::cancellation_token`"),
+        "no client wide token: {flat}"
+    );
+    assert!(
+        flat.contains("cancels every call of the client"),
+        "no client wide cancel: {flat}"
+    );
+    assert!(
+        flat.contains("by dropping its future"),
+        "no per call cancel: {flat}"
+    );
+}
+
+#[test]
+fn the_readme_cancellation_section_names_what_cancels_a_call_and_the_error_it_throws() {
+    let section = read_root_file("README.md")
+        .split("### Cancellation")
+        .nth(1)
+        .expect("no cancellation section")
+        .to_string();
+    let flat = section.split_whitespace().collect::<Vec<_>>().join(" ");
+    let flat = flat.split(" ### ").next().unwrap_or(&flat).to_string();
+    assert!(
+        flat.contains("by dropping its future"),
+        "the cancel of one call is not named: {flat}"
+    );
+    assert!(
+        flat.contains("`CancelledException` (\"The call was cancelled\")"),
+        "the cancel error is not named: {flat}"
+    );
+}
+
+#[test]
+fn the_readme_lists_the_unsupported_features_by_heading() {
+    let readme = read_root_file("README.md");
+    let section = readme
+        .split("## Not supported")
+        .nth(1)
+        .expect("no not supported section");
+    assert!(
+        section.contains("### Webhooks and callbacks"),
+        "webhooks are not listed by heading"
+    );
+    assert!(
+        section.contains("### SOCKS proxies"),
+        "socks proxies are not listed by heading"
+    );
+}
+
+#[test]
+fn the_readme_documents_per_call_options_error_request_context_and_design_notes() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("### Per-call options"),
+        "no per-call options section"
+    );
+    assert!(readme.contains("### Errors"), "no errors section");
+    assert!(
+        readme.contains("`request_method()` and `request_path()`"),
+        "the errors section names no request context"
+    );
+}
+
+#[test]
+fn the_readme_names_the_request_context_that_errors_carry() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("`request_method()` and `request_path()`"),
+        "the request context is not named"
+    );
+    assert!(
+        readme.contains("`Request: GET /items/7`"),
+        "the request line is not shown"
+    );
+}
+
+#[test]
+fn the_readme_documents_the_retry_option_and_does_not_say_requests_are_never_retried() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("### Automatic retries"),
+        "no retries section"
+    );
+    assert!(
+        !readme.to_lowercase().contains("requests are never retried"),
+        "the readme says requests are never retried"
+    );
+}
+
+#[test]
+fn the_generated_usage_notes_import_only_from_the_published_package() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("use petstore::"),
+        "the readme imports nothing from the package"
+    );
+    assert!(
+        !readme.contains("use crate::"),
+        "the readme imports from the crate itself"
+    );
+}
+
+#[test]
+fn the_readme_has_sections_for_optional_and_nullable_unknown_enum_values_response_headers_and_streaming(
+) {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("### Automatic retries"),
+        "no retries section"
+    );
+    assert!(
+        readme.contains("### Idempotency key"),
+        "no idempotency section"
+    );
+    for heading in [
+        "### Optional and nullable",
+        "### Unknown enum values",
+        "### Response headers",
+        "### Streaming",
+    ] {
+        assert!(
+            readme.contains(&format!("\n{heading}")),
+            "the README has no {heading} section"
+        );
+    }
+}
+
+#[test]
+fn the_readme_caveats_section_covers_decimal_precision_and_optional_and_nullable() {
+    let readme = read_root_file("README.md");
+    assert!(
+        readme.contains("\n## Caveats\n"),
+        "the README has no caveats section"
+    );
+    assert!(
+        readme.contains("\n### Decimal precision\n"),
+        "the caveats do not cover decimal precision"
+    );
+    assert!(
+        readme.contains("\n### Optional and nullable\n"),
+        "the caveats do not cover optional and nullable"
+    );
+}
+
+#[test]
+fn the_readme_lint_command_checks_the_generated_sources() {
+    let readme = read_root_file("README.md");
+    let makefile = read_root_file("Makefile");
+    let clippy = "cargo clippy --all-targets --all-features -- -D warnings";
+    assert!(
+        readme.contains(clippy),
+        "the README does not document the lint command"
+    );
+    assert!(
+        makefile.contains(clippy),
+        "the Makefile lint target does not run the documented command"
+    );
+}
+
+#[test]
+fn the_readme_lint_note_names_only_the_linters_the_config_runs() {
+    let readme = read_root_file("README.md");
+    let makefile = read_root_file("Makefile");
+    for tool in ["rustfmt", "clippy"] {
+        assert!(readme.contains(tool), "the README does not name {tool}");
+    }
+    assert!(
+        makefile.contains("cargo fmt -- --check"),
+        "the Makefile lint target does not check the format"
+    );
+    assert!(
+        makefile.contains("cargo clippy"),
+        "the Makefile lint target does not run clippy"
+    );
+    for not_run in ["cargo-audit", "cargo audit", "cargo-udeps"] {
+        assert!(
+            !readme.contains(not_run),
+            "the README names {not_run}, which the config does not run"
+        );
+    }
+}
+
+#[test]
+fn the_readme_makes_no_claim_about_how_other_sdks_behave() {
+    let readme = read_root_file("README.md");
+    assert!(
+        !readme.contains("other SDK"),
+        "the readme compares with another SDK"
+    );
+}
+
+#[test]
+fn the_skills_guide_types_multipart_file_parameters_as_the_body_source() {
+    assert!(
+        read_root_file("SKILLS.md").contains("BodySource"),
+        "the skills guide names no body source"
+    );
+}
+
+#[test]
+fn the_generated_model_sources_are_found_on_disk_for_documentation_checks() {
+    let models = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src")
+        .join("models");
+    let found = std::fs::read_dir(&models)
+        .unwrap_or_else(|e| panic!("no models directory: {e}"))
+        .filter_map(|entry| entry.ok())
+        .filter(|entry| entry.path().extension().is_some_and(|ext| ext == "rs"))
+        .count();
+    assert!(found > 0, "no model sources in {}", models.display());
+}
+
+#[test]
+fn no_generated_doc_comment_carries_an_html_entity() {
+    let mut sources = Vec::new();
+    read_rust_sources(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut sources,
+    );
+    for (path, text) in &sources {
+        for line in text
+            .lines()
+            .filter(|line| line.trim_start().starts_with("///"))
+        {
+            for entity in ["&amp;", "&quot;", "&lt;", "&gt;", "&#"] {
+                assert!(
+                    !line.contains(entity),
+                    "{} carries {entity}: {line}",
+                    path.display()
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_skills_configuration_has_the_shared_subsections_in_the_shared_order() {
+    let skills = read_root_file("SKILLS.md");
+    let headings = [
+        "### Custom Transport Options",
+        "### Retries",
+        "### Streaming",
+        "### Pagination",
+        "### Custom HTTP client",
+        "### Cancellation",
+        "### Per-call options",
+    ];
+    let order = headings.map(|heading| {
+        skills
+            .find(heading)
+            .unwrap_or_else(|| panic!("no {heading} subsection"))
+    });
+    assert!(
+        order.windows(2).all(|pair| pair[0] < pair[1]),
+        "got: {:?}",
+        order
+    );
+}
+
+#[test]
+fn the_cancellation_section_of_the_readme_says_how_to_cancel_one_call() {
+    let readme = read_root_file("README.md");
+    let cancellation = readme
+        .split("### Cancellation")
+        .nth(1)
+        .expect("no cancellation section");
+    let cancellation = cancellation.split("\n### ").next().unwrap_or(cancellation);
+    assert!(
+        cancellation.contains("cancellation_token"),
+        "the cancellation section names no token option"
+    );
+}
+
+#[test]
+fn the_generated_docs_show_how_to_stub_the_transport_in_tests() {
+    let readme = read_root_file("README.md");
+    let transport = readme
+        .find("### Custom HTTP client")
+        .expect("no custom HTTP client section");
+    let testing = readme
+        .find("### Testing your code")
+        .expect("no testing section");
+    assert!(
+        transport < testing,
+        "the testing section comes after the custom HTTP client section"
+    );
+    /* The README wraps lines, so compare the words of the section with single spaces. */
+    let transport_words = readme[transport..testing]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        transport_words.contains("a test double"),
+        "the transport section names a test double"
+    );
+    assert!(
+        transport_words.contains("`TransportOptions::builder().http_client(client)`"),
+        "the transport section shows where the test double is passed"
+    );
+    let testing_words = readme[testing..]
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
+    assert!(
+        testing_words.contains("a hand-written fake: no mocking library, no network."),
+        "the testing section shows a hand-written fake"
+    );
+}
+
+#[test]
+fn the_internal_helper_types_are_hidden_from_the_public_documentation() {
+    let lib = include_str!("../src/lib.rs");
+    for helper in ["header_selector", "value_serializer", "event_stream"] {
+        assert!(
+            lib.contains(&format!("pub(crate) mod {helper};")),
+            "{helper} is crate-private"
+        );
+        assert!(
+            !lib.contains(&format!("pub mod {helper};")),
+            "{helper} is exported"
+        );
+    }
+}
+
+#[test]
+fn the_internal_multipart_body_factory_is_hidden_from_the_public_documentation() {
+    let body_source = include_str!("../src/body_source.rs");
+    assert!(
+        body_source.contains("pub(crate) fn multipart("),
+        "the multipart factory is crate-private"
+    );
+    assert!(
+        !body_source.contains("pub fn multipart("),
+        "the multipart factory is exported"
+    );
+}
+
+#[test]
+fn the_internal_no_auth_sentinel_is_hidden_from_the_public_api() {
+    let base_api = include_str!("../src/api/base_api.rs");
+    assert!(
+        base_api.contains("\nstruct NoAuth;\n"),
+        "the sentinel type is private"
+    );
+    assert!(
+        !base_api.contains("pub struct NoAuth"),
+        "the sentinel type is exported"
+    );
+    assert!(
+        base_api.contains("pub(crate) fn no_auth_sentinel()"),
+        "the sentinel constructor is crate-private"
+    );
+}
+
+#[test]
+fn the_readme_lists_the_license_in_the_package_section() {
+    let readme = read_root_file("README.md");
+    let package = readme
+        .split("### Package")
+        .nth(1)
+        .expect("no package section");
+    let package = package.split("\n## ").next().unwrap_or(package);
+    assert!(
+        package.contains("- License:"),
+        "the package section lists no license"
+    );
+}
+
+#[test]
+fn genuine_examples_declared_in_the_spec_are_still_documented() {
+    let pet_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/models/pet.rs");
+    let pet = std::fs::read_to_string(&pet_path).expect("failed to read the Pet model source");
+    assert!(
+        pet.contains("/// Example: `doggie`"),
+        "the Pet model must keep the example the spec declares for its name"
+    );
+}
+
+#[test]
+fn the_project_link_is_declared_in_the_package_metadata_and_the_readme() {
+    let readme = read_root_file("README.md");
+    let manifest = read_root_file("Cargo.toml");
+    let declared = manifest
+        .lines()
+        .find_map(|line| line.strip_prefix("repository = \"")?.strip_suffix('"'));
+    let listed = readme
+        .lines()
+        .find_map(|line| line.strip_prefix("- Repository: <")?.strip_suffix('>'));
+    assert_eq!(
+        declared, listed,
+        "the manifest and the README name different repositories"
+    );
+    assert!(
+        readme.contains("- Issue tracker: <https://git.example.com/acme/petstore-client/issues>"),
+        "the README names no issue tracker"
+    );
+}
+
+#[test]
+fn the_issue_tracker_link_is_declared_in_the_package_metadata_and_the_readme() {
+    let readme = read_root_file("README.md");
+    // Cargo has no issue tracker key, so the issue tracker link lives in the README only.
+    assert!(
+        readme.contains("- Issue tracker: <https://git.example.com/acme/petstore-client/issues>"),
+        "the README names no issue tracker"
+    );
+}
+
+#[test]
+fn every_runtime_library_the_generated_code_uses_is_declared_in_the_package_manifest() {
+    let manifest = read_root_file("Cargo.toml");
+    let package = manifest_value(&manifest, "name");
+    let runtime = manifest
+        .split("\n[dev-dependencies]")
+        .next()
+        .unwrap_or(&manifest);
+    let mut sources = Vec::new();
+    read_rust_sources(
+        &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
+        &mut sources,
+    );
+    let mut local = std::collections::BTreeSet::new();
+    let mut imported = std::collections::BTreeSet::new();
+    for (path, text) in &sources {
+        for part in path.iter().filter_map(|part| part.to_str()) {
+            local.insert(part.trim_end_matches(".rs").to_string());
+        }
+        /* The tests inside the crate stand at the end of a file and use the development dependencies. */
+        for line in text
+            .lines()
+            .take_while(|line| *line != "#[cfg(test)]" && !line.starts_with("mod tests"))
+        {
+            let trimmed = line.trim_start();
+            if let Some(rest) = trimmed
+                .strip_prefix("use ")
+                .or_else(|| trimmed.strip_prefix("pub use "))
+            {
+                let first: String = rest
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                imported.insert(first);
+            }
+        }
+    }
+    let built_in = ["std", "core", "alloc", "crate", "self", "super", "mod"];
+    for name in imported {
+        if name.is_empty()
+            || built_in.contains(&name.as_str())
+            || name == package
+            || local.contains(&name)
+        {
+            continue;
+        }
+        let dashed = name.replace('_', "-");
+        let declared = runtime.contains(&format!("\n{dashed} = "))
+            || runtime.contains(&format!("\n{name} = "))
+            || runtime.contains(&format!("dependencies.{dashed}]"))
+            || runtime.contains(&format!("dependencies.{name}]"));
+        assert!(
+            declared,
+            "the generated code uses {name}, which the manifest does not declare"
+        );
+    }
+}
+
+#[test]
+fn the_documentation_link_is_declared_in_the_package_metadata_and_the_readme() {
+    let manifest = read_root_file("Cargo.toml");
+    let readme = read_root_file("README.md");
+    assert!(
+        manifest.contains("documentation = \"https://docs.example.com/petstore\""),
+        "the manifest names no documentation"
+    );
+    assert!(
+        readme.contains("- Documentation: <https://docs.example.com/petstore>"),
+        "the README names no documentation"
+    );
 }

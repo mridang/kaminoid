@@ -9,7 +9,7 @@ public sealed class ListPetFeedResponseHeaders
 {
     private ListPetFeedResponseHeaders() { }
 
-    /// <summary>The next page as rel=\"next\", when there is one</summary>
+    /// <summary>The next page as rel="next", when there is one</summary>
     public string? Link { get; private init; }
 
     /// <summary>

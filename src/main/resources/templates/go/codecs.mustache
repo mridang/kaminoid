@@ -11,7 +11,9 @@
 package codecs
 
 import (
+	"bufio"
 	"io"
+	"strings"
 
 	"github.com/andybalholm/brotli"
 	"github.com/klauspost/compress/zstd"
@@ -24,7 +26,20 @@ func init() {
 		return io.NopCloser(brotli.NewReader(body)), nil
 	})
 	codec.Register("zstd", func(body io.Reader) (io.ReadCloser, error) {
-		reader, err := zstd.NewReader(body)
+		buffered := bufio.NewReader(body)
+		/* The decoder reports a body shorter than a magic number as cut short,
+		 * also when it does not start like a frame and so is not zstd at all. */
+		if start, err := buffered.Peek(4); err == io.EOF {
+			/* A first byte of 0x50 to 0x5f begins a skippable frame. */
+			begins := strings.HasPrefix("\x28\xb5\x2f\xfd", string(start))
+			if len(start) > 0 && start[0]&0xf0 == 0x50 {
+				begins = strings.HasPrefix("\x2a\x4d\x18", string(start[1:]))
+			}
+			if !begins {
+				return nil, zstd.ErrMagicMismatch
+			}
+		}
+		reader, err := zstd.NewReader(buffered)
 		if err != nil {
 			return nil, err
 		}

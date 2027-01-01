@@ -69,8 +69,7 @@ defmodule {{moduleName}}.Models.{{classname}} do
   # The discriminator is read by key, which only a JSON object supports; any
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
-    raise {{moduleName}}.Errors.SerializationException,
-          message: "Expected a JSON object for {{classname}}, got #{inspect(data)}"
+    {{moduleName}}.ObjectSerializer.expected_object!(__MODULE__, data)
   end
 
   {{/when.exDiscriminated}}
@@ -108,6 +107,8 @@ defmodule {{moduleName}}.Models.{{classname}} do
   @doc false
   @spec serialize(term()) :: term()
   def serialize(value) do
+    :ok = {{moduleName}}.ObjectSerializer.check_union!(value, __MODULE__)
+
     cond do
       byte_union?() ->
         encode_byte_variant(value)

@@ -37,6 +37,7 @@ from urllib.parse import quote, quote_plus, urlencode, urlsplit, urlunsplit
 
 from pydantic import BaseModel
 
+from .._types import resolve_exact_numbers
 from ..api_client import ApiClient, StreamingApiClient
 from ..clock import clock_of
 from ..api_http_response import ApiHttpResponse
@@ -50,6 +51,7 @@ from ..sse_stream import SseStream
 from ..stream_options import StreamOptions
 from ..default_api_client import (
     DefaultApiClient,
+    _Deadline,
     _IDEMPOTENT_METHODS,
     _has_header,
     _is_tls_failure,
@@ -162,14 +164,16 @@ _REQUEST_METHODS = frozenset(
 
 
 def _present_query(query: Mapping[str, Any]) -> Dict[str, Any]:
-    """The query values by name without the absent ones: a ``None`` value, or a ``None`` item of a list."""
-    present: Dict[str, Any] = {}
-    for key, value in query.items():
-        if isinstance(value, (list, tuple)):
-            present[key] = [item for item in value if item is not None]
-        elif value is not None:
-            present[key] = value
-    return present
+    """The query values by name without the absent ones: a ``None`` value, or a ``None`` item of a list.
+
+    Raises:
+        SerializationException: If a value or an item is an object, or an item is a list.
+    """
+    values = {
+        key: ValueSerializer.untyped_query_value(key, value)
+        for key, value in query.items()
+    }
+    return {key: value for key, value in values.items() if value is not None}
 
 
 def _append_query(url: str, query: Optional[str]) -> str:
@@ -183,15 +187,19 @@ def _append_query(url: str, query: Optional[str]) -> str:
 
 
 def _raw_json(value: Any) -> str:
-    """The compact JSON text of an untyped value, a mapping keeping the order it was written in."""
+    """The compact JSON text of an untyped value, a mapping keeping the order it was written in.
+
+    A value JSON has no type for, such as a date or a duration, is written as in a documented body.
+    """
     try:
-        return json.dumps(
+        text = json.dumps(
             value,
-            default=str,
+            default=ObjectSerializer._sanitize_for_serialization,
             ensure_ascii=False,
             allow_nan=False,
             separators=(",", ":"),
         )
+        return resolve_exact_numbers(text)
     except (TypeError, ValueError) as error:
         raise SerializationException(
             f"Failed to serialize object to JSON: {error}", error
@@ -622,7 +630,7 @@ class BaseApi:
         self._config = config or Configuration.default_configuration()
         self._api_client = api_client or DefaultApiClient()
         self._authenticator = authenticator
-        self._scheme_authenticators: Mapping[str, Authenticator] = (
+        self._scheme_authenticators: Mapping[str, Authenticator] = dict(
             scheme_authenticators or {}
         )
         self._object_serializer = ObjectSerializer()
@@ -835,17 +843,23 @@ class BaseApi:
         answerable = _challenged_of(effective_auth)
         if effective_auth is not None:
             effective_auth = self._current_credentials(effective_auth)
-            query_params.update(effective_auth.get_query_params())
-
-        # A URL of the server may carry a query of its own.
-        query_string = self._encode_query(query_params)
-        if query_string:
-            url += ("&" if "?" in url else "?") + query_string
 
         raw_query = options.raw_query if options is not None else None
-        url = self._with_default_query(url, raw_query)
-        # The per-call raw query rides after the encoded query exactly as written (D208).
-        url = _append_query(url, raw_query)
+
+        def url_with(credential_query: Mapping[str, Any]) -> str:
+            """The URL with its whole query: that of the call, of the credential and the defaults."""
+            whole = url
+            # A URL of the server may carry a query of its own.
+            query_string = self._encode_query({**query_params, **credential_query})
+            if query_string:
+                whole += ("&" if "?" in whole else "?") + query_string
+            whole = self._with_default_query(whole, raw_query)
+            # The per-call raw query rides after the encoded query exactly as written (D208).
+            return _append_query(whole, raw_query)
+
+        auth_query = (
+            effective_auth.get_query_params() if effective_auth is not None else {}
+        )
 
         # The per-call raw body is merged into a JSON object body, or is the whole body of a call
         # that has none (D405). Any other body is refused before anything is sent.
@@ -895,8 +909,11 @@ class BaseApi:
             again rather than reused. The edits of the call hook are applied
             again, except that the fresh authentication headers of a replay
             replace a hook header of the same name. ``attempt`` is the number the
-            attempt header carries (D962).
+            attempt header carries (D962). A retry asks for the credential of the
+            query again too, and renews the URL with it.
             """
+            if attempt > 1 and auth_query and effective_auth is not None:
+                prepared.url = url_with(effective_auth.get_query_params())
             auth_names: set[str] = set()
             headers = self._header_selector.select_headers(
                 call.accepts, content_type or "", is_multipart
@@ -960,7 +977,7 @@ class BaseApi:
                     credentials, ChallengeAuthenticator
                 ):
                     answer = credentials.authorization(
-                        call.method.upper(), _request_target(url)
+                        call.method.upper(), _request_target(prepared.url)
                     )
                     if answer is not None:
                         auth_names.add("authorization")
@@ -996,7 +1013,7 @@ class BaseApi:
         prepared = _PreparedCall(
             call=call,
             method=call.method,
-            url=url,
+            url=url_with(auth_query),
             body=body,
             content_type=content_type,
             raw_body=raw_body,
@@ -1143,9 +1160,17 @@ class BaseApi:
                 serialized_body = binary_part if binary_part is not None else body
             else:
                 serialized_body = body
-        elif content_type == "text/plain":
+        elif (
+            content_type is not None
+            and content_type.strip().lower().startswith("text/")
+            and not ValueSerializer.is_nested(getattr(body, "actual_instance", body))
+        ):
+            # Any text/* type, whatever its casing and parameters, is sent as its text; an object or a list
+            # has no text of its own, so it stays JSON.
             # The shared stringify writes a bool as `true` and a date and a number in their canonical form.
-            serialized_body = ObjectSerializer.stringify(body)
+            serialized_body = ObjectSerializer.stringify(
+                getattr(body, "actual_instance", body)
+            )
         elif content_type == "application/x-www-form-urlencoded":
             # Build a (key, value) pair list so array values become
             # repeated keys (`tags=a&tags=b`) rather than a single
@@ -1189,16 +1214,23 @@ class BaseApi:
                         else self._object_serializer.stringify(form_item)
                     )
                     form_pairs.append((form_key, form_text, form_reserved))
-            serialized_body = "&".join(
-                quote_plus(pair_key)
-                + "="
-                + (
-                    ValueSerializer.encode_query_allowing_reserved(pair_text)
-                    if pair_reserved
-                    else quote_plus(pair_text)
+            try:
+                serialized_body = "&".join(
+                    quote_plus(pair_key)
+                    + "="
+                    + (
+                        ValueSerializer.encode_query_allowing_reserved(pair_text)
+                        if pair_reserved
+                        else quote_plus(pair_text)
+                    )
+                    for pair_key, pair_text, pair_reserved in form_pairs
                 )
-                for pair_key, pair_text, pair_reserved in form_pairs
-            )
+            except UnicodeEncodeError:
+                # A lone surrogate has no UTF-8 form: it is refused, not replaced. The cause holds the
+                # value of the field, so it is not chained.
+                raise SerializationException(
+                    "A form field is not valid Unicode"
+                ) from None
         else:
             serialized_body = self._object_serializer.serialize(body)
             if prepared.call_raw_body:
@@ -1284,7 +1316,7 @@ class BaseApi:
             )
         prepared = self._prepare(call)
         # The path of the request without its query, named on every error.
-        request_path = urlsplit(prepared.url).path
+        request_path = urlsplit(prepared.url).path or "/"
 
         headers = await prepared.build_headers()
 
@@ -1379,12 +1411,13 @@ class BaseApi:
                             data = call.decode_success(
                                 response.status_code, f'"{response.body}"'
                             )
+                        elif call.return_type == "bytes" and self._is_text_media_type(
+                            resp_content_type
+                        ):
+                            # The transport decoded a text body, so the result is the bytes of that text.
+                            data = response.body.encode("utf-8")
                         elif call.return_type == "bytes":
-                            data = (
-                                base64.b64decode(response.body)
-                                if response.body
-                                else b""
-                            )
+                            data = base64.b64decode(response.body)
                         elif call.return_type in (
                             "str",
                             "StrictStr",
@@ -1409,18 +1442,12 @@ class BaseApi:
                                 f"Unexpected response Content-Type '{resp_content_type}' "
                                 f"for {self._operation_label(call.operation_name)}: expected a JSON body"
                             )
-                    elif call.return_type == "bytes" and not isinstance(
-                        ObjectSerializer.parse_json(response.body), str
-                    ):
-                        # A binary operation that may also answer application/json (content
-                        # negotiation) gets a JSON document that is not a base64 string:
-                        # hand back the raw body bytes, the same as every SDK that returns
-                        # the bytes of whatever body arrived.
-                        data = (
-                            response.body.encode("utf-8")
-                            if isinstance(response.body, str)
-                            else response.body
-                        )
+                    elif call.return_type == "bytes" and not response.body.lstrip(
+                        "\ufeff \t\r\n"
+                    ).startswith('"'):
+                        # Only a JSON string holds base64. Any other body, JSON or not, is
+                        # handed over as the bytes that arrived, so nothing is lost.
+                        data = response.body.encode("utf-8")
                     elif call.decode_success is not None:
                         data = call.decode_success(response.status_code, response.body)
                     else:
@@ -1475,7 +1502,8 @@ class BaseApi:
                 An absolute URL gets the credential of the client only when its scheme,
                 host and port are those of the base URL or of one of ``credential_origins``.
             query: Query values, each a string, number, boolean or a list of those; a
-                ``None`` value is left out and a list repeats its key.
+                ``None`` value is left out and a list repeats its key. An object or a
+                nested list is refused.
             headers: Headers that win over the default headers.
             body: Any JSON value, sent as JSON with ``Content-Type: application/json``
                 unless ``headers`` names its own content type; ``None`` sends no body.
@@ -1488,6 +1516,7 @@ class BaseApi:
 
         Raises:
             ValueError: If the method or the path is not accepted.
+            SerializationException: If the query holds an object or a nested list.
             ApiException: The typed error of the status of a non-2xx answer.
         """
         verb = method.upper() if isinstance(method, str) else ""
@@ -1650,7 +1679,7 @@ class BaseApi:
         replayable = _is_replayable(prepared.payload.plain)
         max_retries = 0
         timeout = prepared.timeout
-        deadline: Optional[float] = None
+        deadline: Optional[_Deadline] = None
         if isinstance(client, DefaultApiClient):
             options = client.transport_options
             if replayable:
@@ -1661,7 +1690,7 @@ class BaseApi:
             max_retries = prepared.max_retries
         clock = clock_of(client)
         if timeout is not None:
-            deadline = clock.monotonic() + timeout / 1000.0
+            deadline = _Deadline(clock.monotonic() + timeout / 1000.0, timeout)
         sent = headers
         attempts = _Attempts()
 
@@ -1686,7 +1715,7 @@ class BaseApi:
                 raise
             # A person may have had to answer, so the wait is no part of the time of the call.
             if deadline is not None:
-                deadline += clock.monotonic() - asked_at
+                deadline = deadline.later(clock.monotonic() - asked_at)
             if answered:
                 try:
                     fresh_headers = await prepared.build_headers()

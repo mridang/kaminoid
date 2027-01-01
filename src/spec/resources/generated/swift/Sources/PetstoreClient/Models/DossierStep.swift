@@ -126,3 +126,5 @@ public struct DossierStep: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.tag), forKey: .tag)
   }
 }
+
+extension DossierStep: JSONObjectModel {}

@@ -94,6 +94,9 @@ export class EpisodeEntry {
         );
       }
     }
+    if (this.type === null) {
+      throw missingField(this.type, "type", "type is required");
+    }
     if (this.legacyCode != null && typeof this.legacyCode !== "string") {
       throw invalidField(
         ["legacyCode"],

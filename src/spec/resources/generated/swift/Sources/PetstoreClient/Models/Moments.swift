@@ -81,6 +81,8 @@ public struct Moments: Codable, Sendable, Equatable, Hashable {
   }
 }
 
+extension Moments: JSONObjectModel {}
+
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
   var stringValue: String

@@ -70,3 +70,5 @@ public struct Audit: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.payload), forKey: .payload)
   }
 }
+
+extension Audit: JSONObjectModel {}

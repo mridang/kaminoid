@@ -495,7 +495,7 @@ public class BaseApi: @unchecked Sendable {
     private static func presentQuery(_ query: [String: AnyCodable]) throws -> OrderedParams<Any?> {
         var present = OrderedParams<Any?>()
         for name in query.keys.sorted() {
-            if let value = try requestQueryValue(query[name]) {
+            if let value = try requestQueryValue(name, query[name]) {
                 present[name] = value
             }
         }
@@ -522,9 +522,13 @@ public class BaseApi: @unchecked Sendable {
 
     /// A query value of ``invokeRequest(method:path:query:headers:body:options:)`` as the query
     /// builder takes it: the text of a string, number or boolean, a list of those
-    /// (the key repeats), or nil for a null value, which is left out.
-    private static func requestQueryValue(_ raw: AnyCodable?) throws -> Any? {
+    /// (the key repeats), or nil for a null value, which is left out. A query has no
+    /// text for an object or a nested list, so either throws ``SerializationException``.
+    private static func requestQueryValue(_ name: String, _ raw: AnyCodable?) throws -> Any? {
         guard let raw = raw, !(raw.value is NSNull) else { return nil }
+        if let failure = ValueSerializer.nestedQueryValue(raw.value, of: name) {
+            throw failure
+        }
         if let items = raw.value as? [Any] {
             return try items.compactMap { item -> String? in
                 let inner = (item as? AnyCodable)?.value ?? item
@@ -570,7 +574,7 @@ public class BaseApi: @unchecked Sendable {
         let media = contentType.lowercased()
         let notJson = rawBody || body is BodySource || media.hasPrefix("multipart/")
             || media.hasPrefix("image/") || media == "application/octet-stream"
-            || media == "text/plain" || media == "application/x-www-form-urlencoded"
+            || isTextMediaType(contentType) || media == "application/x-www-form-urlencoded"
         guard !notJson, let data = try serializeBody(body, contentType: contentType) else {
             throw ConfigurationException.invalidRequest("{{{undocumented.rawBodyMessage}}}")
         }
@@ -640,7 +644,7 @@ public class BaseApi: @unchecked Sendable {
         var headers = call.headers
         let requestURL = call.url
         /* A deadline spent while the credential was being obtained is a timeout: the
-         * request never reaches the transport (misc030). */
+         * request never reaches the transport. */
         if let timeout = params.timeout,
             clock.uptime() - callStart >= .milliseconds(timeout)
         {
@@ -1047,18 +1051,30 @@ public class BaseApi: @unchecked Sendable {
          * everything below sees the real ones (D1124). */
         let challenged = Challenged(configuredAuth)
         let effectiveAuth = challenged.map { currentCredentials($0.configured) } ?? configuredAuth
-        if let auth = effectiveAuth {
-            for (k, v) in auth.queryParams() {
-                queryParams[k] = v
-            }
-        }
-
         /* An object-valued parameter that holds a nested field cannot be sent. */
         for (_, value) in queryParams {
             let inner = (value as? ValueSerializer.AllowReservedValue)?.value ?? value
             if let object = inner as? ValueSerializer.ObjectParameter, let failure = object.failure {
                 throw failure
             }
+        }
+        for (_, field) in Self.formFields(params.body) ?? [:] {
+            if let object = ValueSerializer.unwrapFormField(field).value as? ValueSerializer.ObjectParameter,
+                let failure = object.failure
+            {
+                throw failure
+            }
+        }
+
+        /* The headers are asked for first: an authenticator with a key provider reads the key of this
+         * request there, and its query and cookie parameters carry that key. */
+        var credential: [String: String] = [:]
+        if let auth = effectiveAuth {
+            credential = try await auth.authHeaders()
+        }
+        let authQuery = effectiveAuth?.queryParams() ?? [:]
+        for (k, v) in authQuery {
+            queryParams[k] = v
         }
 
         /* Build query string */
@@ -1069,6 +1085,25 @@ public class BaseApi: @unchecked Sendable {
         requestURL = try withDefaultQuery(requestURL, rawQuery: params.rawQuery)
         /* The per-call raw query goes after everything the SDK encoded, as written. */
         requestURL = Self.appendRawQuery(requestURL, params.rawQuery)
+        /* A retry asks the authenticator for its query parameters again, and each one takes the place of the
+         * one that was sent. */
+        let refreshURL: (@Sendable () throws -> String)? = authQuery.isEmpty ? nil : try effectiveAuth.map { auth in
+            let entries = try queryParams.map { (name: $0.0, text: try Self.buildQueryString([$0.0: $0.1])) }
+            let sentURL = requestURL
+            let start = sentURL.range(
+                of: queryString, range: (sentURL.firstIndex(of: "?") ?? sentURL.startIndex)..<sentURL.endIndex)
+            let before = start.map { String(sentURL[..<$0.lowerBound]) } ?? sentURL
+            let after = start.map { String(sentURL[$0.upperBound...]) } ?? ""
+            return {
+                let fresh = auth.queryParams()
+                let query = try entries.map { entry -> String in
+                    guard authQuery[entry.name] != nil else { return entry.text }
+                    guard let value = fresh[entry.name] else { return "" }
+                    return try Self.buildQueryString([entry.name: value])
+                }
+                return before + query.filter { !$0.isEmpty }.joined(separator: "&") + after
+            }
+        }
 
         /* Select headers */
         let isMultipart = params.contentType.lowercased().hasPrefix("multipart/")
@@ -1086,10 +1121,8 @@ public class BaseApi: @unchecked Sendable {
 
         /* Merge auth headers. The credential is kept as the authenticator produced it: a hook
          * may replace a header, which says nothing about the token a 401 refused. */
-        var credential: [String: String] = [:]
         var credentialHeaders: [String] = []
         if let auth = effectiveAuth {
-            credential = try await auth.authHeaders()
             credentialHeaders = Array(credential.keys)
             headers = Self.mergeHeaders(headers, overriding: credential)
             /* A challenge authenticator (HTTP Digest) answers the challenge it
@@ -1118,13 +1151,22 @@ public class BaseApi: @unchecked Sendable {
         /* Per-call headers go on last: they replace a header of the same name
          * from every other layer, whatever its casing. */
         if let perCall = params.requestHeaders {
-            headers = Self.mergeHeaders(headers, overriding: perCall)
+            var overriding = perCall
+            /* A per-call Cookie header is joined with the cookies already set, as in every SDK, and replaces nothing. */
+            if let cookieName = perCall.keys.first(where: { $0.caseInsensitiveCompare("Cookie") == .orderedSame }),
+               let callCookie = perCall[cookieName], !callCookie.isEmpty,
+               let existing = headers.first(where: { $0.key.caseInsensitiveCompare("Cookie") == .orderedSame })?.value,
+               !existing.isEmpty {
+                overriding[cookieName] = callCookie + "; " + existing
+            }
+            headers = Self.mergeHeaders(headers, overriding: overriding)
         }
 
         /* Inject trace context */
         TraceContextUtil.injectTraceContext(headers: &headers)
         addIdempotencyKey(method: params.method, to: &headers, omitting: omitted)
         var controls = RequestControls(omitHeaders: omitted)
+        controls.refreshURL = refreshURL
         let attemptHeader = addAttemptNumber(to: &headers, omitting: omitted)
         let unhooked = headers
         try run.begin(info: callInfo(params, url: requestURL), headers: &headers)
@@ -1331,6 +1373,7 @@ public class BaseApi: @unchecked Sendable {
 
         if response.statusCode < 200 || response.statusCode >= 300 {
             let failed = await response.readBounded(maxBytes: Self.streamErrorBodyLimit)
+            if {{builtin.Task}}.isCancelled { throw CancellationError() }
             throw ApiException.fromResponse(
                 statusCode: failed.statusCode,
                 headers: failed.headers,
@@ -1512,28 +1555,8 @@ public class BaseApi: @unchecked Sendable {
         let isJsonResponse = responseContentType.isEmpty || headerSelector.isJsonMime(responseContentType)
         var data: T? = nil
         do {
-            if type == Data.self && !isJsonResponse && !response.body.isEmpty {
-                /* Binary transport (`format: binary`, e.g. image/jpeg, octet-stream):
-                   the transport base64-encodes binary response bodies into the
-                   String `response.body`, so decode it back to the original bytes
-                   here (mirroring the other SDKs). Fall back to the raw utf8 bytes
-                   if the body isn't valid base64 (e.g. a server that wrote raw
-                   bytes), so we never lose the payload.
-
-                   A `format: byte` response carried as `application/json` is NOT
-                   handled here — it is a JSON string literal (`"dGVzdC1pbWFnZQ=="`)
-                   and must be JSON-parsed before base64-decoding. That case falls
-                   through to the JSON branch below, where Foundation's JSONDecoder
-                   decodes the quoted base64 string into `Data` automatically. */
-                data = (Data(base64Encoded: response.body) ?? response.body.data(using: .utf8) ?? Data()) as? T
-            } else if type == Data.self,
-                let first = response.body.drop(while: { $0.isWhitespace }).first,
-                first != "\""
-            {
-                /* A binary operation answered with a JSON document that is not a string (an object, an
-                   array, a number, true, false or null; content negotiation): the caller gets its raw
-                   bytes, never a decode error. */
-                data = Data(response.body.utf8) as? T
+            if type == Data.self {
+                data = try BaseApi.decodeBody(response, as: type)
             } else if !response.body.isEmpty {
                 /* Default to JSON when Content-Type is missing — matches the other
                    11 SDKs which all assume JSON for empty/missing Content-Type. Some
@@ -1599,7 +1622,7 @@ public class BaseApi: @unchecked Sendable {
         let (response, requestPath) = try await invokeAPIWithPath(params, run: run)
         let data: T?
         do {
-            data = response.body.isEmpty ? nil : try decode(BaseApi.byteValue(of: response))
+            data = response.body.isEmpty ? nil : try decode(response)
         } catch let error as SerializationException {
             throw error.withResponse(
                 statusCode: response.statusCode, headers: response.headers, body: response.body,
@@ -1613,15 +1636,37 @@ public class BaseApi: @unchecked Sendable {
         )
     }
 
-    /// The response with a binary body as the JSON string of a `format: byte` value, which decodes to
-    /// the bytes; the transport carries such a body as base64 text. Any other response is unchanged.
-    private static func byteValue(of response: ApiHttpResponse) -> ApiHttpResponse {
-        let contentType = response.headers.value(forName: "content-type") ?? ""
-        if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) || isTextContentType(contentType) {
-            return response
+    /// Decodes a body as the schema of the status that arrived. The bytes of a `format: byte` result are nil
+    /// for an empty body. Under a JSON or absent Content-Type a body that starts with a quote is a JSON string
+    /// of strict base64, and any other body, JSON or not, is handed over as it arrived. A text body is its own
+    /// UTF-8 bytes and is never read as base64. The transport carries any other body as base64 text, which is
+    /// turned back into the bytes the server sent.
+    static func decodeBody<T: Decodable>(_ response: ApiHttpResponse, as type: T.Type) throws -> T? {
+        if type == Data.self {
+            guard !response.body.isEmpty else { return nil }
+            let contentType = response.headers.value(forName: "content-type") ?? ""
+            if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) {
+                guard response.body.first(where: { !$0.isWhitespace }) == "\"" else {
+                    return Data(response.body.utf8) as? T
+                }
+                return try ObjectSerializer.deserialize(response.body, as: Data.self) as? T
+            }
+            if isTextContentType(contentType) {
+                return Data(response.body.utf8) as? T
+            }
+            return (Data(base64Encoded: response.body) ?? Data(response.body.utf8)) as? T
         }
-        return ApiHttpResponse(
-            statusCode: response.statusCode, body: "\"\(response.body)\"", headers: response.headers)
+        return try ObjectSerializer.deserialize(response.body, as: type)
+    }
+
+    /// Decodes the body of an undeclared success status as one of the declared schemas. Bytes match a JSON body
+    /// only when it is a JSON string, so that they never take the body of another schema.
+    static func decodeCandidate<T: Decodable>(_ response: ApiHttpResponse, as type: T.Type) throws -> T? {
+        let contentType = response.headers.value(forName: "content-type") ?? ""
+        if contentType.isEmpty || HeaderSelector().isJsonMime(contentType) {
+            return try ObjectSerializer.deserialize(response.body, as: type)
+        }
+        return try decodeBody(response, as: type)
     }
 
     /// Whether a response Content-Type is text-class: `text/*`,
@@ -1733,6 +1778,12 @@ public class BaseApi: @unchecked Sendable {
         return parts.joined(separator: "&")
     }
 
+    /// Whether a request media type is a `text/*` type, whatever its casing and
+    /// parameters. A body of one is sent as its text and never as quoted JSON.
+    static func isTextMediaType(_ contentType: String) -> Bool {
+        return contentType.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("text/")
+    }
+
     /// Serialize a request body according to its content type.
     ///
     /// - Parameters:
@@ -1767,8 +1818,13 @@ public class BaseApi: @unchecked Sendable {
             }
         }
 
-        if contentType == "text/plain" {
-            return "\(body)".data(using: .utf8)
+        if isTextMediaType(contentType), !ValueSerializer.isNested(body) {
+            /* The canonical text of a parameter: a date with its offset, a decimal in plain notation, and
+               a number that is not finite is refused. An object or a list has no text, so it stays JSON. */
+            if let failure = ValueSerializer.nonFiniteNumber(body) {
+                throw failure
+            }
+            return Data(try ObjectSerializer.stringify(body).utf8)
         }
 
         if contentType == "application/x-www-form-urlencoded" {
@@ -1816,6 +1872,9 @@ public class BaseApi: @unchecked Sendable {
                     if unwrapped.part?.contentType?.lowercased().contains("json") == true {
                         parts.append("\(key)=\(encodeValue(try ObjectSerializer.serialize(rawValue)))")
                         continue
+                    }
+                    if let failure = ValueSerializer.nonFiniteNumber(rawValue) {
+                        throw failure
                     }
                     let elements: [Any] = (rawValue as? [Any]) ?? [rawValue]
                     if !elements.allSatisfy({ isFormScalar($0) }) {
@@ -2019,6 +2078,9 @@ public class BaseApi: @unchecked Sendable {
                width, date-time, duration, uuid, enum) is a plain text part with no part
                Content-Type, its body the canonical stringify form; only models
                and maps become application/json parts. */
+            if let failure = ValueSerializer.nonFiniteNumber(value) {
+                throw failure
+            }
             let text = try ObjectSerializer.stringify(value)
             body.append(Data("--\(boundary)\r\nContent-Disposition: \(dispositionName)\(partHeaders(nil))\r\n\r\n\(text)\r\n".utf8))
         } else {
@@ -2059,7 +2121,7 @@ public class BaseApi: @unchecked Sendable {
         for header in headers {
             lines += "\r\n\(header.name): \(header.value)"
         }
-        body.append(Data("--\(boundary)\r\n\(dispositionName)\(lines)\r\n\r\n".utf8))
+        body.append(Data("--\(boundary)\r\nContent-Disposition: \(dispositionName)\(lines)\r\n\r\n".utf8))
         if !nested.prefix.isEmpty || nested.item != nil {
             guard let items = value as? [Any] else {
                 throw ConfigurationException.invalidArgument("a nested positional encoding needs a list value")
@@ -2124,7 +2186,7 @@ public class BaseApi: @unchecked Sendable {
     static func sanitizeQuotedHeaderValue(_ value: String) throws -> String {
         for scalar in value.unicodeScalars {
             if scalar == "\r" || scalar == "\n" || scalar.value == 0 {
-                throw ConfigurationException.invalidArgument("value contains CR, LF, or NUL characters")
+                throw ConfigurationException.invalidArgument("value must not contain CR, LF, or NUL characters")
             }
         }
         var escaped = ""

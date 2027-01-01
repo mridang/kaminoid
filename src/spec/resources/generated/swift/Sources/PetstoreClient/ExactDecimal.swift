@@ -116,6 +116,13 @@ public struct ExactDecimal: Sendable, Hashable, Comparable, Codable, CustomStrin
   }
 
   public func encode(to encoder: Encoder) throws {
+    guard !decimalValue.isNaN else {
+      throw EncodingError.invalidValue(
+        self,
+        EncodingError.Context(
+          codingPath: encoder.codingPath,
+          debugDescription: "NaN is not representable as a JSON number"))
+    }
     var container = encoder.singleValueContainer()
     if let mark = ObjectSerializer.decimalMark {
       try container.encode(mark + description)

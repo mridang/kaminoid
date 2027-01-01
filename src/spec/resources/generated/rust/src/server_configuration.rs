@@ -218,12 +218,13 @@ pub(crate) fn expand_placeholders(template: &str, values: &[(&str, &str)]) -> St
 #[cfg(test)]
 mod tests {
     use super::expand_placeholders;
+    use super::{ServerConfiguration, ServerVariable};
+    use std::collections::HashMap;
 
     /* F1118: a value that carries a placeholder is written as is; the other
      * variable's placeholder in the template is still substituted, in either
      * order of the values. */
     #[test]
-    /* bhv: servers005 */
     fn does_not_expand_a_placeholder_that_a_substituted_value_introduces() {
         let template = "https://{region}.example.com/{channel}/v1";
         for values in [
@@ -235,10 +236,53 @@ mod tests {
                 expand_placeholders(template, &values)
             );
         }
+
+        let declared = HashMap::from([
+            (
+                "env".to_string(),
+                ServerVariable::new("prod".to_string(), String::new(), Vec::new()),
+            ),
+            (
+                "version".to_string(),
+                ServerVariable::new("v1".to_string(), String::new(), Vec::new()),
+            ),
+        ]);
+        let server = ServerConfiguration::new(
+            "https://{env}.api.example.com/{version}".to_string(),
+            String::new(),
+            declared,
+        );
+        let overrides = HashMap::from([
+            ("env".to_string(), "{version}".to_string()),
+            ("version".to_string(), "v2".to_string()),
+        ]);
+        assert_eq!(
+            "https://{version}.api.example.com/v2",
+            server.url(&overrides).unwrap()
+        );
+
+        let declared = HashMap::from([
+            (
+                "env".to_string(),
+                ServerVariable::new("{version}".to_string(), String::new(), Vec::new()),
+            ),
+            (
+                "version".to_string(),
+                ServerVariable::new("v2".to_string(), String::new(), Vec::new()),
+            ),
+        ]);
+        let server = ServerConfiguration::new(
+            "https://{env}.api.example.com/{version}".to_string(),
+            String::new(),
+            declared,
+        );
+        assert_eq!(
+            "https://{version}.api.example.com/v2",
+            server.url(&HashMap::new()).unwrap()
+        );
     }
 
     #[test]
-    /* bhv: servers007 */
     fn leaves_an_unknown_placeholder_in_the_template_untouched() {
         assert_eq!(
             "https://a.example.com/{other}/{ x/{",

@@ -258,3 +258,5 @@ public struct Allowance: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.badges), forKey: .badges)
   }
 }
+
+extension Allowance: JSONObjectModel {}

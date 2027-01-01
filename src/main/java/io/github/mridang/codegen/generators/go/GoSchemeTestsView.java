@@ -16,8 +16,8 @@ import javax.annotation.Nullable;
  * What the template of the per-scheme authenticator tests prints, as prepared lists. The template
  * reads it as {@code goSchemeTests} and only loops.
  *
- * <p>Each behaviour id names one test, so the first scheme of a kind owns a test of its own and the
- * others run as subtests of the single test that carries the id. Which block a scheme is printed in
+ * <p>Each behaviour names one test, so the first scheme of a kind owns a test of its own and the
+ * others run as subtests of the single test of that behaviour. Which block a scheme is printed in
  * is decided here, once, as a list of one item or none on the scheme's row.
  */
 public final class GoSchemeTestsView {
@@ -93,8 +93,8 @@ public final class GoSchemeTestsView {
         final boolean firstEnvScheme = isSet(scheme.get("firstEnvScheme"));
         final boolean bearer = isSet(scheme.get("isBearer"));
         final boolean apiKey = isSet(scheme.get("isApiKey"));
-        final Object failsId = scheme.get("failsId");
-        final Object failsNamingId = scheme.get("failsNamingId");
+        final Object failsCase = scheme.get("failsCase");
+        final Object failsNamingCase = scheme.get("failsNamingCase");
         row.put("basics", OptionalBlock.when(isSet(scheme.get("isBasic"))));
         row.put("bearers", OptionalBlock.when(bearer));
         row.put("apiKeys", OptionalBlock.when(apiKey));
@@ -104,8 +104,6 @@ public final class GoSchemeTestsView {
         row.put("firstApiKeys", OptionalBlock.when(firstApiKey));
         row.put("firstEnvSchemes", OptionalBlock.when(firstEnvScheme));
         row.put("laterBearers", OptionalBlock.when(bearer && !firstBearer));
-        row.put("laterApiKeys", OptionalBlock.when(apiKey && !firstApiKey));
-        row.put("bearerBhv", (firstBearer ? "// bhv: auth004" : "") + (!firstBearer ? "// bhv: langgo116" : ""));
         row.put("neitherFirstBasicNorFirstEnv", OptionalBlock.when(!firstBasic && !firstEnvScheme));
         row.put("kindPreferenceRunLines", OptionalBlock.of(!firstBasic && !firstBearer && !firstApiKey
                 ? subtestLine(scheme.get("className"), "PrefersTheArguments") : null));
@@ -113,10 +111,10 @@ public final class GoSchemeTestsView {
                 ? subtestLine(scheme.get("className"), "PrefersTheArguments") : null));
         row.put("modeFailureRunLines", OptionalBlock.of(!firstBearer
                 ? subtestLine(scheme.get("className"), "FailsByMode") : null));
-        row.put("unnamedFailures", OptionalBlock.when(!firstBasic && !firstBearer && !isSet(failsNamingId)));
-        row.put("unidentifiedFailures", OptionalBlock.when(!isSet(failsId)));
-        row.put("failsIds", failsId != null && isSet(failsId) ? List.of(failsId) : List.of());
-        row.put("failsNamingIds", failsNamingId != null && isSet(failsNamingId) ? List.of(failsNamingId) : List.of());
+        row.put("unnamedFailures", OptionalBlock.when(!firstBasic && !firstBearer && !isSet(failsNamingCase)));
+        row.put("unidentifiedFailures", OptionalBlock.when(!isSet(failsCase)));
+        row.put("failsIds", failsCase != null && isSet(failsCase) ? List.of(failsCase) : List.of());
+        row.put("failsNamingIds", failsNamingCase != null && isSet(failsNamingCase) ? List.of(failsNamingCase) : List.of());
         row.put("metadataUrls", OptionalBlock.of(isSet(scheme.get("metadataUrlTest"))
                 ? quote.apply(String.valueOf(scheme.get("oauth2MetadataUrl"))) : null));
         final List<Map<String, Object>> variables = new ArrayList<>();

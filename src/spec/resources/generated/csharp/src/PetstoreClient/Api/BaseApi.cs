@@ -35,7 +35,7 @@ public abstract class BaseApi
     protected IAuthenticator? Authenticator { get; }
 
     /// <summary>The credential the client holds for each security scheme, keyed by the scheme name.</summary>
-    private readonly IReadOnlyDictionary<string, IAuthenticator> _schemeAuthenticators;
+    private readonly Dictionary<string, IAuthenticator> _schemeAuthenticators;
 
     /// <summary>
     /// Create an API instance with the default configuration and default transport.
@@ -88,7 +88,10 @@ public abstract class BaseApi
         Config = config;
         Serializer = new ObjectSerializer();
         Authenticator = authenticator;
-        _schemeAuthenticators = schemeAuthenticators ?? new Dictionary<string, IAuthenticator>();
+        /* A copy, so a later change to the caller's dictionary does not reach this API. */
+        _schemeAuthenticators = schemeAuthenticators is null
+            ? new Dictionary<string, IAuthenticator>()
+            : new Dictionary<string, IAuthenticator>(schemeAuthenticators);
     }
 
     /// <summary>
@@ -207,7 +210,7 @@ public abstract class BaseApi
     /// </summary>
     /// <param name="method">The HTTP method.</param>
     /// <param name="path">The request path, or a full URL for a per-operation server.</param>
-    /// <param name="queryParams">The query parameters; authentication parameters are added to it.</param>
+    /// <param name="queryParams">The query parameters.</param>
     /// <param name="headerParams">The operation's header parameters.</param>
     /// <param name="body">The request body, or null.</param>
     /// <param name="accepts">The response media types the operation declares.</param>
@@ -1349,22 +1352,40 @@ public abstract class BaseApi
             url = baseUrl + path;
         }
 
-        if (effectiveAuth is not null)
+        /* The end-to-end budget starts before the credentials are obtained, so their time counts against it. */
+        long budgetStart = ApiClient.TimeProvider.GetTimestamp();
+        string urlWithoutQuery = url;
+        string UrlWith(Dictionary<string, string> credentialQuery)
         {
-            foreach (KeyValuePair<string, string> param in effectiveAuth.GetQueryParams())
+            Dictionary<string, object?> allParams = new(queryParams);
+            foreach (KeyValuePair<string, string> param in credentialQuery)
             {
-                queryParams[param.Key] = param.Value;
+                allParams[param.Key] = param.Value;
             }
+            string whole = urlWithoutQuery;
+            string query = BuildQueryString(allParams);
+            if (!string.IsNullOrEmpty(query))
+            {
+                whole += (whole.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
+            }
+            whole = WithDefaultQuery(whole, rawQuery);
+            /* D208: the raw query goes after the encoded query exactly as written. */
+            return AppendQuery(whole, rawQuery);
         }
 
-        string query = BuildQueryString(queryParams);
-        if (!string.IsNullOrEmpty(query))
+        /* A credential in the query is part of the URL, so each retry asks for it again and is sent to
+           the URL that holds the new value. The transport asks for that URL before it asks for the
+           headers, so a header that signs the URL signs the new one, and a transport that does not
+           ask keeps both the first URL and its signature. */
+        IAuthenticator? queryAuth = effectiveAuth;
+        Dictionary<string, string> authQuery = queryAuth?.GetQueryParams() ?? [];
+        url = UrlWith(authQuery);
+        Uri RetryUrl()
         {
-            url += (url.Contains('?', StringComparison.Ordinal) ? "&" : "?") + query;
+            url = UrlWith(queryAuth?.GetQueryParams() ?? []);
+            return ToRequestUri(url);
         }
-        url = WithDefaultQuery(url, rawQuery);
-        /* D208: the raw query goes after the encoded query exactly as written. */
-        url = AppendQuery(url, rawQuery);
+        Func<Uri>? refreshUrl = authQuery.Count > 0 ? RetryUrl : null;
 
         /* Every multipart/* body (form-data, mixed, ...) is a form-style
            Dictionary sent as parts. Only multipart/form-data leaves the
@@ -1411,16 +1432,17 @@ public abstract class BaseApi
             );
 
             foreach (
-                KeyValuePair<string, string> header in DefaultApiClient.WithoutHeaders(
-                    Config.DefaultHeaders,
-                    omitHeaders
+                KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(
+                    DefaultApiClient.WithoutHeaders(Config.DefaultHeaders, omitHeaders)
                 )
             )
             {
                 SetHeaderIgnoringCase(built, header.Key, header.Value);
             }
 
-            foreach (KeyValuePair<string, string> header in headerParams)
+            foreach (
+                KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(headerParams)
+            )
             {
                 SetHeaderIgnoringCase(built, header.Key, header.Value);
             }
@@ -1430,7 +1452,9 @@ public abstract class BaseApi
                 Dictionary<string, string> authHeaders = await effectiveAuth
                     .GetAuthHeadersAsync(cancellationToken)
                     .ConfigureAwait(false);
-                foreach (KeyValuePair<string, string> header in authHeaders)
+                foreach (
+                    KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(authHeaders)
+                )
                 {
                     SetHeaderIgnoringCase(built, header.Key, header.Value);
                     _ = authKeys.Add(header.Key);
@@ -1488,7 +1512,11 @@ public abstract class BaseApi
                request, so they replace any header of the same name. */
             if (extraHeaders is not null)
             {
-                foreach (KeyValuePair<string, string> header in extraHeaders)
+                foreach (
+                    KeyValuePair<string, string> header in DefaultApiClient.InNameOrder(
+                        extraHeaders
+                    )
+                )
                 {
                     foreach (string existing in built.Keys.ToList())
                     {
@@ -1544,8 +1572,6 @@ public abstract class BaseApi
             return BuildHeadersAsync(false);
         }
 
-        /* The end-to-end budget starts before the credentials are obtained, so their time counts against it. */
-        long budgetStart = ApiClient.TimeProvider.GetTimestamp();
         Dictionary<string, string> headers = await BuildHeadersAsync(false).ConfigureAwait(false);
         long callElapsedMs = (long)
             ApiClient.TimeProvider.GetElapsedTime(budgetStart).TotalMilliseconds;
@@ -1610,9 +1636,12 @@ public abstract class BaseApi
                     requestBody = body;
                 }
                 else if (
-                    string.Equals(contentType, "text/plain", StringComparison.OrdinalIgnoreCase)
+                    contentType.TrimStart().StartsWith("text/", StringComparison.OrdinalIgnoreCase)
+                    && !ValueSerializer.IsNested(body)
                 )
                 {
+                    /* Every text type, whatever its casing and parameters, takes the value as its text
+                       and not as a JSON string. An object or a list has no text and stays JSON. */
                     requestBody = ObjectSerializer.Stringify(body);
                 }
                 else if (
@@ -1803,6 +1832,7 @@ public abstract class BaseApi
                         requestBody,
                         omitHeaders,
                         BuildRetryHeadersAsync,
+                        refreshUrl,
                         timeout,
                         maxRetries,
                         idleTimeout,
@@ -1828,6 +1858,7 @@ public abstract class BaseApi
                         requestBody,
                         omitHeaders,
                         BuildRetryHeadersAsync,
+                        refreshUrl,
                         timeout,
                         maxRetries,
                         CountRetry,
@@ -1919,6 +1950,8 @@ public abstract class BaseApi
             if (replayHeaders is not null)
             {
                 headers = replayHeaders;
+                /* A retry may have renewed the credential in the query. */
+                requestUri = ToRequestUri(url);
                 if (openStream is not null)
                 {
                     /* The refused response is closed unread before the replay. */
@@ -1938,6 +1971,7 @@ public abstract class BaseApi
                             requestBody,
                             omitHeaders,
                             BuildRetryHeadersAsync,
+                            refreshUrl,
                             replayTimeout,
                             replayRetries,
                             idleTimeout,
@@ -1963,6 +1997,7 @@ public abstract class BaseApi
                             requestBody,
                             omitHeaders,
                             BuildRetryHeadersAsync,
+                            refreshUrl,
                             replayTimeout,
                             replayRetries,
                             onRetry,
@@ -2028,12 +2063,15 @@ public abstract class BaseApi
 
                     if (
                         typeof(T) == typeof(byte[])
-                        && responseContentType != null
-                        && HeaderSelector.IsJsonMime(responseContentType)
+                        && (
+                            string.IsNullOrWhiteSpace(responseContentType)
+                            || HeaderSelector.IsJsonMime(responseContentType)
+                        )
                         && response.Body.TrimStart().StartsWith('"')
                     )
                     {
-                        /* A top-level `format: byte` response carried as application/json
+                        /* A top-level `format: byte` response carried as application/json, or
+                           without a content type, which counts as JSON,
                            arrives as a JSON string literal (e.g. "dGVzdC1pbWFnZQ==").
                            JSON-parse it to the inner string, then base64-decode to the
                            raw bytes — never the UTF-8 bytes of the quoted literal, and
@@ -2209,6 +2247,13 @@ public abstract class BaseApi
     /// </summary>
     private static Uri ToRequestUri(string path)
     {
+        /* Without its canonicalization the URI keeps an empty path before a query, which no request line can hold. */
+        int scheme = path.IndexOf("://", StringComparison.Ordinal);
+        int end = scheme < 0 ? -1 : path.IndexOfAny(['/', '?', '#'], scheme + 3);
+        if (end >= 0 && path[end] != '/')
+        {
+            path = path.Insert(end, "/");
+        }
         UriCreationOptions asWritten = new()
         {
             DangerousDisablePathAndQueryCanonicalization = true,
@@ -2348,6 +2393,7 @@ public abstract class BaseApi
         object? requestBody,
         IReadOnlyList<string> omitHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>> refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         Action<RetryInfo>? onRetry,
@@ -2372,6 +2418,7 @@ public abstract class BaseApi
                     onRetry,
                     plainBody,
                     shouldRetry,
+                    refreshUrl,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -2418,6 +2465,7 @@ public abstract class BaseApi
         object? requestBody,
         IReadOnlyList<string> omitHeaders,
         Func<global::System.Threading.Tasks.Task<Dictionary<string, string>>> refreshHeaders,
+        Func<Uri>? refreshUrl,
         int? timeout,
         int? maxRetries,
         int? idleTimeout,
@@ -2443,6 +2491,7 @@ public abstract class BaseApi
                     onRetry,
                     plainBody,
                     shouldRetry,
+                    refreshUrl,
                     cancellationToken
                 )
                 .ConfigureAwait(false);
@@ -2614,13 +2663,31 @@ public abstract class BaseApi
     /// </summary>
     private static string FormUrlEncode(string value)
     {
+        RequireWellFormed(value);
         return Uri.EscapeDataString(value).Replace("%20", "+", StringComparison.Ordinal);
+    }
+
+    /* A lone surrogate has no UTF-8 form: it is refused, not replaced. */
+    private static void RequireWellFormed(string value)
+    {
+        try
+        {
+            _ = new System.Text.UTF8Encoding(false, true).GetByteCount(value);
+        }
+        catch (System.Text.EncoderFallbackException e)
+        {
+            throw new SerializationException(
+                "A form field holds a lone surrogate character, which has no UTF-8 form",
+                e
+            );
+        }
     }
 
     /* Encodes a form field value: the allowReserved query encoder when the
      * field's Encoding Object sets allowReserved, form encoding otherwise. */
     private static string FormValueEncode(string value, bool allowReserved)
     {
+        RequireWellFormed(value);
         return allowReserved
             ? ValueSerializer.EncodeQueryAllowingReserved(value)
             : FormUrlEncode(value);
@@ -2709,6 +2776,7 @@ public abstract class BaseApi
     /// <summary>
     /// The query values by name without the absent ones: a null value, or a null item of a list.
     /// </summary>
+    /// <exception cref="SerializationException">When a value is an object, or an item of a list is an object or a list (D47).</exception>
     private protected static Dictionary<string, object?> PresentQuery(
         IEnumerable<KeyValuePair<string, object?>> query
     )
@@ -2716,34 +2784,13 @@ public abstract class BaseApi
         Dictionary<string, object?> present = [];
         foreach (KeyValuePair<string, object?> entry in query)
         {
-            object? value = QueryValue(entry.Value);
+            object? value = ValueSerializer.QueryValue(entry.Key, entry.Value);
             if (value is not null)
             {
                 present[entry.Key] = value;
             }
         }
         return present;
-    }
-
-    private static object? QueryValue(object? value)
-    {
-        if (value is null)
-        {
-            return null;
-        }
-        if (value is System.Collections.IEnumerable items && !ObjectSerializer.IsScalar(value))
-        {
-            List<string> texts = [];
-            foreach (object? item in items)
-            {
-                if (item is not null)
-                {
-                    texts.Add(ObjectSerializer.Stringify(item));
-                }
-            }
-            return texts;
-        }
-        return ObjectSerializer.Stringify(value);
     }
 
     private static string BuildQueryString(Dictionary<string, object?> queryParams)

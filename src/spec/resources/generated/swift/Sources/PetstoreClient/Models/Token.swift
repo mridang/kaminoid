@@ -55,3 +55,5 @@ public struct Token: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.token), forKey: .token)
   }
 }
+
+extension Token: JSONObjectModel {}

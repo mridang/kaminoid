@@ -56,3 +56,5 @@ public struct WeeklyRestriction: Codable, Sendable, Equatable, Hashable {
       ObjectSerializer.ordered(self.startDayOfWeek), forKey: .startDayOfWeek)
   }
 }
+
+extension WeeklyRestriction: JSONObjectModel {}

@@ -60,3 +60,5 @@ public struct PetEventPage: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.upto), forKey: .upto)
   }
 }
+
+extension PetEventPage: JSONObjectModel {}

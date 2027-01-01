@@ -123,7 +123,7 @@ test('an operation uses the first scheme of its security requirement that the cl
     $headers = $captured['headers'];
     \assert(is_array($headers));
     expect($headers['Authorization'] ?? null)->toStartWith('Basic ');
-})->group('operations148');
+});
 
 test('an operation without parameters or security takes per call headers', function (): void {
     [$api, $captured] = newHeaderCapturingStoreApi();
@@ -131,7 +131,7 @@ test('an operation without parameters or security takes per call headers', funct
     $api->getInventory(new GetInventoryOptions(headers: ['X-Tenant' => 't1']));
 
     expect($captured->headers['X-Tenant'] ?? null)->toBe('t1');
-})->group('operations096');
+});
 
 test('an options object for an operation with no parameters accepts timeout headers and retries', function (): void {
     [$api, $captured] = newHeaderCapturingStoreApi();
@@ -139,15 +139,44 @@ test('an options object for an operation with no parameters accepts timeout head
     $api->getInventory();
 
     expect($captured->headers)->not->toHaveKey('X-Tenant');
-})->group('misc011');
+});
 
-test('an invalid per call timeout retry count or header set is refused with an argument error', function (): void {
+test('a per call options object carries the call settings and no authenticator', function (): void {
+    $options = new GetInventoryOptions(timeout: 2500, headers: ['X-Tenant' => 'a'], maxRetries: 0);
+
+    expect($options->timeout)->toBe(2500);
+    expect($options->headers)->toBe(['X-Tenant' => 'a']);
+    expect($options->maxRetries)->toBe(0);
+    expect((new \ReflectionClass($options))->hasProperty('auth'))->toBeFalse();
+});
+
+test('when the same per call option is given more than once the last one given takes effect', function (): void {
+    $first = ['timeout' => 1000];
+    $options = new GetInventoryOptions(...[...$first, 'timeout' => 2500]);
+
+    expect($options->timeout)->toBe(2500);
+});
+
+test('an invalid per call timeout retry count or header set raises an argument error', function (): void {
     expect(fn () => new GetInventoryOptions(timeout: 0))
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\InvalidArgumentException::class, 'Invalid timeout: must be a positive number of milliseconds (got 0)');
     expect(fn () => new GetInventoryOptions(maxRetries: -1))
         ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
-})->group('misc055');
+    foreach ([0, -5] as $timeout) {
+        expect(fn () => new \PetstoreClient\RequestOptions(timeout: $timeout))
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            ->toThrow(\InvalidArgumentException::class, "Invalid timeout: must be a positive number of milliseconds (got $timeout)");
+    }
+    expect(fn () => new \PetstoreClient\RequestOptions(maxRetries: -1))
+        ->toThrow(\InvalidArgumentException::class, 'Invalid maxRetries: must be a non-negative integer (got -1)');
+});
+
+test('a map operation that receives a bare JSON null body raises an API error', function (): void {
+    $api = newStoreApiForMock(200, 'application/json', 'null');
+
+    expect(fn (): mixed => $api->getInventory())->toThrow(\PetstoreClient\Errors\ApiException::class);
+});
 
 // -- Integration tests via Chasm --
 
@@ -159,7 +188,7 @@ test('getting the inventory returns the counts by status', function (): void {
     // `additionalProperties: { type: integer }`, so the typed return
     // is a Ds\Map keyed by status string.
     expect($result)->toBeInstanceOf(\Ds\Map::class);
-})->group('operations102');
+});
 
 test('get inventory with http info returns the full result with its status code', function (): void {
     $result = $this->api->getInventoryWithHttpInfo();
@@ -168,14 +197,14 @@ test('get inventory with http info returns the full result with its status code'
     expect($result->statusCode)->toBeGreaterThanOrEqual(200);
     expect($result->statusCode)->toBeLessThan(300);
     expect($result->data)->not->toBeNull();
-})->group('operations103');
+});
 
 test('getting an order by id returns that order', function (): void {
     $result = $this->api->getOrderById(1);
 
     expect($result)->toBeInstanceOf(Order::class);
     expect($result->id)->not->toBeNull();
-})->group('operations104');
+});
 
 test('get order by id with http info returns the full result with its status code', function (): void {
     $result = $this->api->getOrderByIdWithHttpInfo(1);
@@ -184,7 +213,7 @@ test('get order by id with http info returns the full result with its status cod
     expect($result->statusCode)->toBeGreaterThanOrEqual(200);
     expect($result->statusCode)->toBeLessThan(300);
     expect($result->data)->toBeInstanceOf(Order::class);
-})->group('operations105');
+});
 
 test('place order with http info returns the full result with its status code', function (): void {
     $order = new Order(
@@ -202,7 +231,7 @@ test('place order with http info returns the full result with its status code', 
     expect($result->statusCode)->toBeGreaterThanOrEqual(200);
     expect($result->statusCode)->toBeLessThan(300);
     expect($result->data)->toBeInstanceOf(Order::class);
-})->group('operations119');
+});
 
 test('place order without an argument sends no body', function (): void {
     /** @var \ArrayObject<string, mixed> $captured */
@@ -234,7 +263,7 @@ test('place order without an argument sends no body', function (): void {
 
     expect($captured['body'])->toBeNull();
     expect($captured['headers'])->not->toHaveKey('Content-Type');
-})->group('operations126');
+});
 
 test('placing an order returns the placed order', function (): void {
     $order = new Order(
@@ -250,13 +279,13 @@ test('placing an order returns the placed order', function (): void {
 
     expect($result)->toBeInstanceOf(Order::class);
     expect($result->id)->not->toBeNull();
-})->group('operations117');
+});
 
 test('deleting an order sends the delete request', function (): void {
     $this->api->deleteOrder(1);
 
     expect(true)->toBeTrue();
-})->group('operations099');
+});
 
 // -- nested-container deserialization --
 //
@@ -288,7 +317,7 @@ test('get grouped categories deserializes nested leaves to typed models', functi
     expect($cats)->toBeInstanceOf(Category::class);
     expect($cats->id)->toBe(2);
     expect($cats->name)->toBe('Cats');
-})->group('operations101');
+});
 
 // -- Mock-based error handling tests --
 
@@ -296,7 +325,7 @@ test('getting an order that is not found raises the not found error', function (
     $api = newStoreApiForMock(404, 'application/json', '{"message":"Order not found"}');
 
     expect(fn () => $api->getOrderById(99999))->toThrow(NotFoundException::class);
-})->group('operations106');
+});
 
 test('placing an order that fails with a server error raises the server error', function (): void {
     $order = new Order(
@@ -311,10 +340,18 @@ test('placing an order that fails with a server error raises the server error', 
     $api = newStoreApiForMock(500, 'application/json', '{"message":"Internal server error"}');
 
     expect(fn () => $api->placeOrder($order))->toThrow(ServerException::class);
-})->group('operations118');
+});
+
+test('a null required argument raises an argument error naming it and sends nothing', function (): void {
+    [$api, $captured] = newCapturingStoreApi();
+
+    expect(fn (): mixed => callUnchecked($api, 'createAccount', null))
+        ->toThrow(\TypeError::class, '$account');
+    expect($captured->url)->toBe('');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('get Order By Id picks the status specific error class for each typed status route', function (int $status, string $expectedClass): void {
+test('getOrderById picks the status specific error class for each typed status route', function (int $status, string $expectedClass): void {
     /* The typed mock routes answer getOrderById with each status and a JSON
      * body, so the error is decoded through the real operation. */
     $config = Configuration::builder()
@@ -329,7 +366,7 @@ test('get Order By Id picks the status specific error class for each typed statu
         expect($e::class)->toBe($expectedClass);
         expect($e->getCode())->toBe($status);
     });
-})->group('operations110')->with([
+})->with([
     [400, BadRequestException::class],
     [401, UnauthorizedException::class],
     [403, ForbiddenException::class],
@@ -339,7 +376,7 @@ test('get Order By Id picks the status specific error class for each typed statu
     [502, BadGatewayException::class],
 ]);
 
-test('reserve Stock decodes a 201 body as the new receipt', function (
+test('reserve stock decodes a 201 body as the new receipt', function (
     int $status,
     string $expected
 ): void {
@@ -352,12 +389,12 @@ test('reserve Stock decodes a 201 body as the new receipt', function (
     expect($union)->toBeInstanceOf(ReserveStockResponse::class);
     assert(class_exists($expected));
     expect($union->getActualInstance())->toBeInstanceOf($expected);
-})->group('operations120')->with([
+})->with([
     'the 200 body is a Reservation' => [200, Reservation::class],
     'the 201 body is a ReservationReceipt' => [201, ReservationReceipt::class],
 ]);
 
-test('a 200 response from reserve Stock decodes as the existing reservation', function (): void {
+test('a 200 response from reserve stock decodes as the existing reservation', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '{"reservationId":31,"quantity":4}');
 
     $union = $api->reserveStock();
@@ -367,7 +404,7 @@ test('a 200 response from reserve Stock decodes as the existing reservation', fu
     expect($union->asReservation()?->reservationId)->toBe(31);
     expect($union->asReservation()?->quantity)->toBe(4);
     expect($union->asReservationReceipt())->toBeNull();
-})->group('operations129');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the response status selects which declared variant decodes a response and a misfit is refused', function (): void {
@@ -375,9 +412,18 @@ test('the response status selects which declared variant decodes a response and 
 
     expect(fn () => $api->reserveStock())
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('unions036');
+});
 
-test('each union variant has a typed constructor or factory and a typed accessor that identify it', function (): void {
+test('a status keyed result identifies the variant it holds through its typed accessors', function (): void {
+    $reservation = ReserveStockResponse::fromReservation(new Reservation(reservationId: 1, quantity: 2));
+
+    expect($reservation->isReservation())->toBeTrue();
+    expect($reservation->asReservationReceipt())->toBeNull();
+    expect($reservation->asReservation()?->reservationId)->toBe(1);
+});
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('each variant of a union has a typed constructor or factory and a typed accessor that identify the variant', function (): void {
     $reservation = new Reservation(reservationId: 7, quantity: 2);
     $union = ReserveStockResponse::fromReservation($reservation);
 
@@ -385,7 +431,7 @@ test('each union variant has a typed constructor or factory and a typed accessor
     expect($union->isReservationReceipt())->toBeFalse();
     expect($union->asReservation())->toBe($reservation);
     expect($union->asReservationReceipt())->toBeNull();
-})->group('unions044');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a content query parameter that cannot be serialized raises a serialization error sending nothing', function (): void {
@@ -398,19 +444,25 @@ test('a content query parameter that cannot be serialized raises a serialization
     expect(fn () => $api->searchStore(new \PetstoreClient\Api\Options\SearchStoreOptions(q: $photo)))
         ->toThrow(\PetstoreClient\Errors\SerializationException::class);
     expect($client->capturedUrl)->toBe('');
-})->group('operations128');
+
+    // A self referencing array has no wire form and is refused by the serializer too.
+    $cyclic = [];
+    $cyclic['self'] = &$cyclic;
+    expect(fn () => \PetstoreClient\ObjectSerializer::serialize($cyclic))
+        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+});
 
 test('a malformed 2xx JSON body propagates the deserialization error', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[1,2');
 
     expect(fn () => $api->getOrderById(1))->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('operations130');
+});
 
 test('deleting an order that is not found raises the not found error', function (): void {
     $api = newStoreApiForMock(404, 'application/json', '{"message":"Order not found"}');
 
     expect(fn () => $api->deleteOrder(99999))->toThrow(NotFoundException::class);
-})->group('operations100');
+});
 
 /**
  * Builds a StoreApi backed by a fake client that records the request URL and
@@ -469,9 +521,9 @@ test('content json query param is the object serializer output', function (): vo
     }
 
     expect($captured->url)->toContain('q=%7B%22caption%22%3A%22a%2Fb%3C%C3%A9%22%7D');
-})->group('operations097');
+});
 
-test('search Store sends the content header X Filter as the object serializer JSON', function (): void {
+test('search store sends the content header x filter as the object serializer JSON', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     try {
@@ -483,7 +535,14 @@ test('search Store sends the content header X Filter as the object serializer JS
     }
 
     expect($captured->headers['X-Filter'] ?? null)->toBe('{"k":"a/b<"}');
-})->group('operations121');
+});
+
+test('an exact decimal query parameter is written with every digit', function (): void {
+    $maxFee = \Brick\Math\BigDecimal::of('10.12345678901234567890123');
+
+    expect(\PetstoreClient\ValueSerializer::serializeStyled('maxFee', $maxFee, 'query', 'number', null, 'form', true))
+        ->toBe('10.12345678901234567890123');
+});
 
 test('get by swatch sends the enum wire value in the path, query and header', function (): void {
     [$api, $captured] = newCapturingStoreApi();
@@ -498,16 +557,16 @@ test('get by swatch sends the enum wire value in the path, query and header', fu
 
     expect($captured->url)->toBe('http://api.invalid/store/by-swatch/red?querySwatch=green');
     expect($captured->headers['Preferred-Swatch'] ?? null)->toBe('blue');
-})->group('operations122');
+});
 
-test('get By Swatch omits the optional query parameter and header when they are not set', function (): void {
+test('get by swatch omits the optional query parameter and header when they are not set', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     $api->getBySwatch(\PetstoreClient\Models\Swatch::BLUE);
 
     expect($captured->url)->toBe('http://api.invalid/store/by-swatch/blue');
     expect($captured->headers)->not->toHaveKey('Preferred-Swatch');
-})->group('operations107');
+});
 
 test('test get order by tracking id puts the lowercase uuid in the path', function (): void {
     [$api, $captured] = newCapturingStoreApi();
@@ -522,9 +581,13 @@ test('test get order by tracking id puts the lowercase uuid in the path', functi
 
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($captured->url)->toStartWith('http://api.invalid/store/order/by-tracking/123e4567-e89b-12d3-a456-426614174000?');
-})->group('operations124');
 
-test('get Order By Tracking Id rejects a malformed uuid before sending a request', function (): void {
+    // An uppercase uuid is written in lowercase wherever the serializer reads it.
+    $uuid = \PetstoreClient\ObjectSerializer::parseUuid('0F8FAD5B-D9CB-469F-A165-70867728950E');
+    expect($uuid->toRfc4122())->toBe('0f8fad5b-d9cb-469f-a165-70867728950e');
+});
+
+test('getOrderByTrackingId rejects a malformed uuid before sending a request', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     $options = new GetOrderByTrackingIdOptions(
@@ -535,9 +598,9 @@ test('get Order By Tracking Id rejects a malformed uuid before sending a request
     expect(fn () => $api->getOrderByTrackingId(\Symfony\Component\Uid\Uuid::fromString('not-a-uuid'), $options))
         ->toThrow(\InvalidArgumentException::class);
     expect($captured->url)->toBe('');
-})->group('operations111');
+});
 
-test('create Account sends the write Only password and decodes the read Only id', function (): void {
+test('create account sends the write only password and decodes the read only id', function (): void {
     [$api, $captured] = newCapturingStoreApi();
 
     try {
@@ -552,17 +615,17 @@ test('create Account sends the write Only password and decodes the read Only id'
     expect($captured->headers)->not->toHaveKey('Authorization');
     expect($captured->body)->toContain('"username":"ada"');
     expect($captured->body)->toContain('"password":"hunter2"');
-})->group('operations098');
+});
 
 // -- response-shape operations: the generated method picks the return type --
 
-test('get Swatch decodes a bare enum', function (): void {
+test('get swatch decodes a bare enum', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '"red"');
 
     expect($api->getSwatch())->toBe(\PetstoreClient\Models\Swatch::RED);
-})->group('operations113');
+});
 
-test('get swatch groups decodes enum leaves into Swatch', function (): void {
+test('get swatch groups decodes enum leaves into swatch', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[{"a":"red","b":"blue"},{"c":"green"}]');
 
     $groups = $api->getSwatchGroups();
@@ -575,9 +638,9 @@ test('get swatch groups decodes enum leaves into Swatch', function (): void {
     expect($first->get('a'))->toBe(\PetstoreClient\Models\Swatch::RED);
     expect($first->get('b'))->toBe(\PetstoreClient\Models\Swatch::BLUE);
     expect($second->get('c'))->toBe(\PetstoreClient\Models\Swatch::GREEN);
-})->group('operations114');
+});
 
-test('get timestamp groups decodes date time leaves into Date', function (): void {
+test('get timestamp groups decodes date time leaves into date', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[{"at":"2024-01-15T10:00:00Z"}]');
 
     $groups = $api->getTimestampGroups();
@@ -588,9 +651,9 @@ test('get timestamp groups decodes date time leaves into Date', function (): voi
     $at = $group->get('at');
     expect($at)->toBeInstanceOf(\DateTime::class);
     expect($at->getTimestamp())->toBe(1705312800);
-})->group('operations115');
+});
 
-test('get Department decodes the mutually recursive models', function (): void {
+test('get department decodes the mutually recursive models', function (): void {
     $api = newStoreApiForMock(
         200,
         'application/json',
@@ -604,9 +667,9 @@ test('get Department decodes the mutually recursive models', function (): void {
     expect($department->lead?->name)->toBe('Ada');
     expect($department->lead?->department)->toBeInstanceOf(\PetstoreClient\Models\Department::class);
     expect($department->lead?->department?->name)->toBe('Inner');
-})->group('operations108');
+});
 
-test('get Tree decodes the self recursive model', function (): void {
+test('get tree decodes the self recursive model', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '{"value":"root","child":{"value":"leaf"}}');
 
     $tree = $api->getTree();
@@ -614,13 +677,30 @@ test('get Tree decodes the self recursive model', function (): void {
     expect($tree->value)->toBe('root');
     expect($tree->child?->value)->toBe('leaf');
     expect($tree->child?->child)->toBeNull();
-})->group('operations116');
+});
+
+test('a success response with an empty body returns no data for any success status', function (): void {
+    $api = newStoreApiForMock(201, 'application/json', '');
+
+    $result = $api->reserveStockWithHttpInfo();
+
+    expect($result->statusCode)->toBe(201);
+    expect($result->data)->toBeNull();
+});
+
+test('an API group can be constructed with no arguments', function (): void {
+    expect(new StoreApi())->toBeInstanceOf(StoreApi::class);
+});
 
 test('an operation with no parameters can be called with no argument and returns its result', function (): void {
+    $inventory = newStoreApiForMock(200, 'application/json', '{"available":1}');
+
+    expect($inventory->getInventory())->toBeInstanceOf(\Ds\Map::class);
+
     $api = newStoreApiForMock(200, 'application/json', '{"retries":9}');
 
     expect($api->getDefaults()->retries)->toBe(9);
-})->group('misc013');
+});
 
 test('test get defaults applies the schema defaults to missing fields', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '{"retries":9}');
@@ -631,16 +711,25 @@ test('test get defaults applies the schema defaults to missing fields', function
     expect($defaults->ratio)->toBe(1.5);
     expect($defaults->ceiling)->toBe(9000000000);
     expect($defaults->label)->toBe('untitled');
-})->group('operations123');
+});
 
-test('get Matrix decodes an array of integer arrays', function (): void {
+test('a nested array response with an element of the wrong type raises a serialization error', function (): void {
+    foreach (['[[1,"2"]]', '[[1.5]]', '[[null]]'] as $bad) {
+        $api = newStoreApiForMock(200, 'application/json', $bad);
+
+        expect(fn () => $api->getMatrix())
+            ->toThrow(\PetstoreClient\Errors\SerializationException::class);
+    }
+});
+
+test('get matrix decodes an array of integer arrays', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '[[1,2],[3]]');
 
     $matrix = $api->getMatrix();
 
     expect($matrix->toArray()[0]->toArray())->toBe([1, 2]);
     expect($matrix->toArray()[1]->toArray())->toBe([3]);
-})->group('operations109');
+});
 
 test('get stock item decodes the int enum and the nested arrays', function (): void {
     $api = newStoreApiForMock(
@@ -655,14 +744,14 @@ test('get stock item decodes the int enum and the nested arrays', function (): v
     expect($item->availability)->toBe(\PetstoreClient\Models\Availability::ON_HOLD);
     expect($item->matrix?->toArray()[0]->toArray())->toBe([1, 2]);
     expect($item->matrix?->toArray()[1]->toArray())->toBe([3]);
-})->group('operations112');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a response body is checked only against the schema of its own status code', function (int $status, string $body): void {
     $api = newStoreApiForMock($status, 'application/json', $body);
 
     expect(fn () => $api->reserveStock())->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('operations154')->with([
+})->with([
     'a 201 body that only fits the 200 schema' => [201, '{"reservationId":31,"quantity":4}'],
     'a 201 body that fits neither schema' => [201, '{"unrelated":true}'],
 ]);
@@ -674,7 +763,7 @@ test('a request with no credential is sent with no Authorization header and is n
     $api->deleteOrder(1);
 
     expect($client->capturedHeaders)->not->toHaveKey('Authorization');
-})->group('auth021');
+});
 
 test('an operation whose parameters are all optional runs with no arguments and sends none', function (): void {
     /** @var \ArrayObject<string, mixed> $captured */
@@ -704,7 +793,7 @@ test('an operation whose parameters are all optional runs with no arguments and 
     $api->getInventory();
 
     expect($captured['url'])->not->toContain('?');
-})->group('misc003');
+});
 
 test('a success status no declared response names decodes as the operations union return type', function (): void {
     $api = newStoreApiForMock(202, 'application/json', '{"reservationId":7,"quantity":2}');
@@ -713,17 +802,7 @@ test('a success status no declared response names decodes as the operations unio
 
     expect($union)->toBeInstanceOf(ReserveStockResponse::class);
     expect($union->isReservation())->toBeTrue();
-})->group('misc048');
-
-test('operations declaring different body types per success status decode each by its own status', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $api = newStoreApiForMock(201, 'application/json', '{"receiptCode":"C1","expiresAt":"2030-01-01T00:00:00.000+00:00"}');
-
-    $union = $api->reserveStock();
-
-    expect($union->isReservationReceipt())->toBeTrue();
-    expect($union->asReservationReceipt()?->receiptCode)->toBe('C1');
-})->group('misc079');
+});
 
 test('a binary success body beside a JSON one is the bytes member of the union', function (): void {
     foreach ([200, 203] as $status) {
@@ -735,16 +814,7 @@ test('a binary success body beside a JSON one is the bytes member of the union',
         $accepted = newStoreApiForMock($status, 'application/json', '{"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}')->exportShelves();
         expect($accepted->isReservationReceipt())->toBeTrue();
     }
-})->group('serialization861');
-
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a response body is decoded with the schema of its own status code so other bodies are refused', function (): void {
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $api = newStoreApiForMock(200, 'application/json', '{"receiptCode":"C1","expiresAt":"2030-01-01T00:00:00.000+00:00"}');
-
-    expect(fn () => $api->reserveStock())
-        ->toThrow(\PetstoreClient\Errors\SerializationException::class);
-})->group('misc080');
+});
 
 test('a success response is decoded by the decoder for the status code actually received', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -754,7 +824,7 @@ test('a success response is decoded by the decoder for the status code actually 
 
     expect($union->isReservationReceipt())->toBeTrue();
     expect($union->asReservationReceipt()?->receiptCode)->toBe('C1');
-})->group('misc114');
+});
 
 test('a UUID not in canonical form is refused with a type error when built or as a parameter', function (): void {
     $api = newStoreApiForMock(200, 'application/json', '{}');
@@ -766,7 +836,7 @@ test('a UUID not in canonical form is refused with a type error when built or as
 
     expect(fn () => callUnchecked($api, 'getOrderByTrackingId', 'not-a-uuid', $options))->toThrow(\TypeError::class);
     expect(fn () => newUnchecked(Order::class, ['trackingId' => 'not-a-uuid']))->toThrow(\TypeError::class);
-})->group('misc085');
+});
 
 /**
  * Builds a StoreApi backed by a fake client that records the method and URL of
@@ -818,7 +888,7 @@ test('an operation under a path item with its own servers is sent to a server ch
     expect($memo->memoId)->toBe('m1');
     expect($recorded->urls)->toHaveCount(1);
     expect($recorded->urls[0])->toStartWith('https://memos.example.com/v1/store/memos/m1');
-})->group('servers031');
+});
 
 test('typed response headers read each declared header in its type leaving absent ones empty', function (): void {
     $headers = GetMemoResponseHeaders::from(new ResponseHeaders(['x-revision' => '7', 'X-LABELS' => 'a, b']));
@@ -826,7 +896,7 @@ test('typed response headers read each declared header in its type leaving absen
     expect($headers->xRevision)->toBe(7);
     expect($headers->xLabels)->toBe(['a', 'b']);
     expect($headers->xArchived)->toBeNull();
-})->group('headers501');
+});
 
 test('a response header that does not parse as its declared type raises a serialization error', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
@@ -835,19 +905,19 @@ test('a response header that does not parse as its declared type raises a serial
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): GetMemoResponseHeaders => GetMemoResponseHeaders::from(new ResponseHeaders(['x-revision' => '3000000000'])))
         ->toThrow(SerializationException::class, "Response header 'X-Revision' is not a valid integer: '3000000000'");
-})->group('headers502');
+});
 
 test('a date-time response header is read into the date-time type', function (): void {
     $headers = GetMemoResponseHeaders::from(new ResponseHeaders(['x-expires-at' => '2024-05-06T07:08:09.123+02:00']));
 
     expect($headers->xExpiresAt?->format('Uv'))->toBe('1714972089123');
-})->group('headers800');
+});
 
 test('a date-time response header that is not rfc3339 raises a serialization error', function (): void {
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(fn (): GetMemoResponseHeaders => GetMemoResponseHeaders::from(new ResponseHeaders(['x-expires-at' => 'soon'])))
         ->toThrow(SerializationException::class, "Response header 'X-Expires-At' is not a valid date-time: 'soon'");
-})->group('headers801');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty', function (): void {
@@ -857,7 +927,7 @@ test('a header declared on a 404 response is read in its declared type whatever 
     expect($headers->retryAfter)->toBe(7);
     expect(GetMemo404ResponseHeaders::from(new ResponseHeaders([]))->xRequestId)->toBeNull();
     expect(GetMemo404ResponseHeaders::from(new ResponseHeaders([]))->retryAfter)->toBeNull();
-})->group('headers802');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a header declared on a 5XX response is read in its declared type, and an absent one stays empty', function (): void {
@@ -865,7 +935,7 @@ test('a header declared on a 5XX response is read in its declared type, and an a
 
     expect($headers->xTraceId)->toBe('t1');
     expect(GetMemoServerResponseHeaders::from(new ResponseHeaders([]))->xTraceId)->toBeNull();
-})->group('headers803');
+});
 
 test('a PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method', function (): void {
     [$api, $recorded] = newMethodRecordingStoreApi();
@@ -876,7 +946,7 @@ test('a PATCH, HEAD, OPTIONS or TRACE operation is sent with its own HTTP method
     $api->traceMemo('m1');
 
     expect($recorded->methods)->toBe(['PATCH', 'HEAD', 'OPTIONS', 'TRACE']);
-})->group('operations166');
+});
 
 /**
  * A store API with the default retries on a transport that answers every request with a 503 that
@@ -913,7 +983,16 @@ test('an operation whose document turns retries off is sent once whatever max re
         new \PetstoreClient\Api\Options\CreateAccountOptions(maxRetries: 3, shouldRetry: static fn (): bool => true)
     ))->toThrow(\PetstoreClient\Errors\ServiceUnavailableException::class);
     expect(count($log))->toBe(1);
-})->group('retries976');
+});
+
+test('a request sent without options is sent once when the operation turns retries off', function (): void {
+    [$api, $log] = newUnavailableStoreApi();
+    $account = new \PetstoreClient\Models\Account('ada', null, new \PetstoreClient\SecretString('p'));
+
+    expect(fn () => $api->createAccount($account))
+        ->toThrow(\PetstoreClient\Errors\ServiceUnavailableException::class);
+    expect(count($log))->toBe(1);
+});
 
 test('the shouldRetry of the per call options decides for that call only', function (): void {
     [$api, $log] = newUnavailableStoreApi();
@@ -926,4 +1005,61 @@ test('the shouldRetry of the per call options decides for that call only', funct
 
     expect(fn () => $api->getBySwatch($swatch))->toThrow(\PetstoreClient\Errors\ServiceUnavailableException::class);
     expect(count($log))->toBe(4);
-})->group('retries977');
+});
+
+test('a call with an order sends the order as a json body', function (): void {
+    /** @var \ArrayObject<string, mixed> $captured */
+    $captured = new \ArrayObject(['body' => null, 'headers' => []]);
+
+    $client = new readonly class ($captured) implements \PetstoreClient\ApiClient {
+        /** @param \ArrayObject<string, mixed> $captured */
+        public function __construct(private \ArrayObject $captured)
+        {
+        }
+
+        public function close(): void
+        {
+        }
+
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        public function sendRequest(string $method, string $url, array $headers, mixed $body, bool $noRedirect = false, bool $noDefaultHeaders = false): \PetstoreClient\ApiHttpResponse
+        {
+            $this->captured['body'] = $body;
+            $this->captured['headers'] = $headers;
+
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            return new \PetstoreClient\ApiHttpResponse(200, '{"id":1}', new ResponseHeaders(['Content-Type' => 'application/json']));
+        }
+    };
+    $api = new StoreApi(apiClient: $client, config: Configuration::builder()->baseUrl('http://api.invalid')->build());
+    $order = new Order(
+        id: 1,
+        petId: 12345,
+        quantity: 1,
+        shipDate: new \DateTime(),
+        status: OrderStatusEnum::PLACED,
+        complete: false,
+    );
+
+    $api->placeOrder($order);
+
+    expect($captured['body'])->not->toBeNull();
+    $headers = $captured['headers'];
+    \assert(\is_array($headers));
+    expect($headers['Content-Type'] ?? null)->toBe('application/json');
+});
+
+test('a declared list header reads every line of a repeated header', function (): void {
+    $headers = GetMemoResponseHeaders::from(new ResponseHeaders(['X-LABELS' => ['a', 'b, c,']]));
+
+    expect($headers->xLabels)->toBe(['a', 'b', 'c', '']);
+});
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('operations without a request body do not mention a request content type selector in their docs.', function (): void {
+    $doc = (new \ReflectionMethod(StoreApi::class, 'getInventory'))->getDocComment();
+    expect($doc)->toBeString();
+    assert(is_string($doc));
+    expect(strtolower($doc))->not->toContain('content type');
+    expect(strtolower($doc))->not->toContain('content-type');
+});

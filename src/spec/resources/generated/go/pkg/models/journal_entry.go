@@ -90,11 +90,11 @@ func (o JournalEntry) MarshalJSON() ([]byte, error) {
 		switch instance.(type) {
 		case TextEntry, LinesEntry:
 		default:
-			return nil, fmt.Errorf("%T is not a variant of JournalEntry", instance)
+			return nil, fmt.Errorf("JournalEntry holds a value that is not one of its variants")
 		}
 	}
 	if len(o.matchedInstances) == 0 {
-		return nil, fmt.Errorf("%T is not a variant of JournalEntry", nil)
+		return nil, fmt.Errorf("JournalEntry holds a value that is not one of its variants")
 	}
 	return marshalMerged(o.matchedInstances)
 }
@@ -103,6 +103,9 @@ func (o JournalEntry) MarshalJSON() ([]byte, error) {
 // variant that decodes successfully rather than stopping at the first match,
 // so a payload satisfying several variants keeps all of their fields.
 func (o *JournalEntry) UnmarshalJSON(data []byte) error {
+	if kind := jsonKindName(data); kind != "" {
+		return notAnObjectError{model: "JournalEntry", kind: kind}
+	}
 	var matched []any
 	var textEntry TextEntry
 	if err := unmarshalValue(data, &textEntry); err == nil {

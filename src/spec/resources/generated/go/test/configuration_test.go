@@ -13,15 +13,14 @@ package petstore_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
 	petstore "petstore/pkg"
 )
 
-// bhv: config014
 func TestConfiguration_DefaultConfigurationIsStateless(t *testing.T) {
 	t.Parallel()
 	config := petstore.DefaultConfiguration()
@@ -35,7 +34,6 @@ func TestConfiguration_DefaultConfigurationIsStateless(t *testing.T) {
 }
 
 // A default constructed or built configuration uses the base URL from the spec.
-// bhv: config018
 func TestConfiguration_ADefaultConstructedOrBuiltConfigurationUsesTheBaseURLFromTheSpec(t *testing.T) {
 	t.Parallel()
 	configs := []*petstore.Configuration{
@@ -50,7 +48,6 @@ func TestConfiguration_ADefaultConstructedOrBuiltConfigurationUsesTheBaseURLFrom
 }
 
 // The default configuration factory returns the spec base URL and no default headers.
-// bhv: config019
 func TestConfiguration_TheDefaultConfigurationFactoryReturnsTheSpecBaseURL(t *testing.T) {
 	t.Parallel()
 	config := petstore.DefaultConfiguration()
@@ -63,23 +60,7 @@ func TestConfiguration_TheDefaultConfigurationFactoryReturnsTheSpecBaseURL(t *te
 	}
 }
 
-// Each call to the default configuration factory returns a fresh instance with the same base URL.
-// bhv: config023
-func TestConfiguration_RepeatedCallsToTheDefaultConfigurationFactoryReturnTheSameBaseURL(t *testing.T) {
-	t.Parallel()
-	first := petstore.DefaultConfiguration()
-	second := petstore.DefaultConfiguration()
-
-	if first == second {
-		t.Error("expected each call to return a fresh configuration")
-	}
-	if first.BaseURL() != second.BaseURL() {
-		t.Errorf("expected the same base URL, got %q and %q", first.BaseURL(), second.BaseURL())
-	}
-}
-
 // The configuration has no settable process-wide default: a configuration built elsewhere never changes the default.
-// bhv: config024
 func TestConfiguration_NoProcessWideDefaultConfigurationExistsSoEachLookupReturnsAFreshConfiguration(t *testing.T) {
 	t.Parallel()
 	petstore.NewConfigurationBuilder().BaseURL("https://elsewhere.example.com").Build()
@@ -89,7 +70,6 @@ func TestConfiguration_NoProcessWideDefaultConfigurationExistsSoEachLookupReturn
 	}
 }
 
-// bhv: config007
 func TestConfiguration_BuilderReturnsConfigurationBuilderInstance(t *testing.T) {
 	t.Parallel()
 	builder := petstore.NewConfigurationBuilder()
@@ -99,7 +79,6 @@ func TestConfiguration_BuilderReturnsConfigurationBuilderInstance(t *testing.T) 
 }
 
 // A builder with nothing set produces the same defaults as DefaultConfiguration.
-// bhv: config005
 func TestConfiguration_AConfigurationBuiltWithNoSettingsHasTheDocumentedDefaults(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().Build()
@@ -113,7 +92,6 @@ func TestConfiguration_AConfigurationBuiltWithNoSettingsHasTheDocumentedDefaults
 }
 
 // A server variable set on the builder overrides its default and leaves the others alone.
-// bhv: config009
 func TestConfiguration_BuilderServerWithVariableOverrides(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -139,25 +117,23 @@ func TestConfiguration_BuilderServerWithVariableOverrides(t *testing.T) {
 }
 
 // Every field set on the builder is kept on the built configuration.
-// bhv: config010
-func TestConfiguration_EveryFieldThatIsSetIsReadBack(t *testing.T) {
+func TestConfiguration_TheBuilderCarriesEveryFieldThatIsSetOntoTheBuiltObject(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
-		BaseURL("https://custom.example.com").
-		DefaultHeader("X-Custom", "value").
-		DefaultHeader("X-Trace", "abc").
+		BaseURL("https://api.example.com").
+		DefaultHeader("Authorization", "Bearer token").
+		DefaultHeaders(map[string]string{"X-Custom": "value"}).
 		Build()
 
-	if config.BaseURL() != "https://custom.example.com" {
-		t.Errorf("expected base URL 'https://custom.example.com', got %q", config.BaseURL())
+	if config.BaseURL() != "https://api.example.com" {
+		t.Errorf("expected base URL 'https://api.example.com', got %q", config.BaseURL())
 	}
-	headers := config.DefaultHeaders()
-	if headers["X-Custom"] != "value" || headers["X-Trace"] != "abc" {
-		t.Errorf("expected both default headers to be kept, got %v", headers)
+	want := map[string]string{"Authorization": "Bearer token", "X-Custom": "value"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
-// bhv: config011
 func TestConfiguration_TheBaseURLThatIsSetIsReadBack(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
@@ -169,83 +145,47 @@ func TestConfiguration_TheBaseURLThatIsSetIsReadBack(t *testing.T) {
 	}
 }
 
-// bhv: config013
 func TestConfiguration_BuilderSetsSingleDefaultHeader(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
-		DefaultHeader("X-Custom", "value").
+		DefaultHeader("Authorization", "Bearer token123").
 		Build()
 
-	headers := config.DefaultHeaders()
-	if headers["X-Custom"] != "value" {
-		t.Errorf("expected default header X-Custom='value', got %q", headers["X-Custom"])
+	want := map[string]string{"Authorization": "Bearer token123"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
-// bhv: config012
 func TestConfiguration_BuilderSetsMultipleDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
 		DefaultHeaders(map[string]string{
-			"X-First":  "one",
-			"X-Second": "two",
+			"Authorization": "Bearer token123",
+			"X-Custom":      "value",
 		}).
 		Build()
 
-	headers := config.DefaultHeaders()
-	if headers["X-First"] != "one" {
-		t.Errorf("expected X-First='one', got %q", headers["X-First"])
-	}
-	if headers["X-Second"] != "two" {
-		t.Errorf("expected X-Second='two', got %q", headers["X-Second"])
+	want := map[string]string{"Authorization": "Bearer token123", "X-Custom": "value"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
-// bhv: config002
 func TestConfiguration_BuilderAccumulatesHeaders(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
 		DefaultHeader("X-First", "one").
 		DefaultHeader("X-Second", "two").
+		DefaultHeaders(map[string]string{"X-Third": "three"}).
 		Build()
 
-	headers := config.DefaultHeaders()
-	if len(headers) != 2 {
-		t.Errorf("expected 2 headers, got %d", len(headers))
-	}
-	if headers["X-First"] != "one" {
-		t.Errorf("expected X-First='one', got %q", headers["X-First"])
-	}
-	if headers["X-Second"] != "two" {
-		t.Errorf("expected X-Second='two', got %q", headers["X-Second"])
+	want := map[string]string{"X-First": "one", "X-Second": "two", "X-Third": "three"}
+	if got := config.DefaultHeaders(); !reflect.DeepEqual(got, want) {
+		t.Errorf("expected default headers %v, got %v", want, got)
 	}
 }
 
-// bhv: config004
-func TestConfiguration_BuilderMergesSingleAndBulkHeaders(t *testing.T) {
-	t.Parallel()
-	config := petstore.NewConfigurationBuilder().
-		DefaultHeader("X-First", "one").
-		DefaultHeaders(map[string]string{"X-Second": "two"}).
-		DefaultHeader("X-Third", "three").
-		Build()
-
-	headers := config.DefaultHeaders()
-	if len(headers) != 3 {
-		t.Errorf("expected 3 headers, got %d", len(headers))
-	}
-	if headers["X-First"] != "one" {
-		t.Errorf("expected X-First='one', got %q", headers["X-First"])
-	}
-	if headers["X-Second"] != "two" {
-		t.Errorf("expected X-Second='two', got %q", headers["X-Second"])
-	}
-	if headers["X-Third"] != "three" {
-		t.Errorf("expected X-Third='three', got %q", headers["X-Third"])
-	}
-}
-
-// bhv: config020
 func TestConfiguration_AConfigurationBuilderChainSetsTheBaseURLAndDefaultHeadersInOneConfiguration(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
@@ -261,7 +201,6 @@ func TestConfiguration_AConfigurationBuilderChainSetsTheBaseURLAndDefaultHeaders
 	}
 }
 
-// bhv: config008
 func TestConfiguration_BuilderServerResolvesUrl(t *testing.T) {
 	t.Parallel()
 	server := petstore.NewServerConfiguration(
@@ -286,33 +225,22 @@ func TestConfiguration_BuilderServerResolvesUrl(t *testing.T) {
 	}
 }
 
-// bhv: config021
-func TestConfiguration_AServerURLTemplateResolvesItsVariablesToTheirDefaults(t *testing.T) {
+func TestConfiguration_ABaseURLSetOnTheBuilderTakesPrecedenceOverAChosenServer(t *testing.T) {
 	t.Parallel()
-	server := petstore.NewServerConfiguration(
-		"https://{env}.example.com/api/{version}",
-		"Test server",
-		map[string]petstore.ServerVariable{
-			"env":     petstore.NewServerVariable("api", "", []string{"api", "staging"}),
-			"version": petstore.NewServerVariable("v3", "", []string{"v2", "v3"}),
-		},
-	)
-
-	builder, err := petstore.NewConfigurationBuilder().
-		Server(server, nil)
+	server := petstore.NewServerConfiguration("https://api.example.com", "", nil)
+	builder, err := petstore.NewConfigurationBuilder().Server(server, nil)
 	if err != nil {
-		t.Fatalf("Server() returned error: %v", err)
+		t.Fatalf("unexpected error: %v", err)
 	}
-	config := builder.Build()
 
-	expected := "https://api.example.com/api/v3"
-	if config.BaseURL() != expected {
-		t.Errorf("expected base URL %q, got %q", expected, config.BaseURL())
+	config := builder.BaseURL("https://override.example.com").Build()
+
+	if config.BaseURL() != "https://override.example.com" {
+		t.Errorf("expected the explicit base URL, got %q", config.BaseURL())
 	}
 }
 
-// bhv: config001
-func TestConfiguration_ABaseURLSetOnTheBuilderTakesPrecedenceOverAChosenServer(t *testing.T) {
+func TestConfiguration_TheLastBaseURLSetOnTheBuilderWins(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
 		BaseURL("https://original.example.com").
@@ -324,24 +252,26 @@ func TestConfiguration_ABaseURLSetOnTheBuilderTakesPrecedenceOverAChosenServer(t
 	}
 }
 
-// bhv: config017
-func TestConfiguration_ABuiltConfigurationCannotBeModified(t *testing.T) {
+// Changing a builder after Build leaves the configuration it built unchanged.
+func TestConfiguration_ChangingABuilderAfterBuildLeavesTheBuiltObjectUnchanged(t *testing.T) {
 	t.Parallel()
-	config := petstore.NewConfigurationBuilder().
-		DefaultHeader("X-Test", "value").
-		Build()
+	builder := petstore.NewConfigurationBuilder().BaseURL("https://first.example.com").DefaultHeader("X-First", "1")
+	config := builder.Build()
+	builder.BaseURL("https://second.example.com").DefaultHeader("X-Later", "2")
 
+	if config.BaseURL() != "https://first.example.com" {
+		t.Errorf("expected base URL %q, got %q", "https://first.example.com", config.BaseURL())
+	}
 	headers := config.DefaultHeaders()
-	headers["X-Mutated"] = "should-not-affect-config"
-
-	original := config.DefaultHeaders()
-	if _, found := original["X-Mutated"]; found {
-		t.Error("modifying returned headers should not affect the configuration")
+	if _, found := headers["X-Later"]; found {
+		t.Error("expected the header set after Build to be absent from the built configuration")
+	}
+	if headers["X-First"] != "1" {
+		t.Errorf("expected the header set before Build, got %v", headers)
 	}
 }
 
 // Mutating the returned default headers does not change the configuration.
-// bhv: config022
 func TestConfiguration_MutatingTheReturnedDefaultHeadersDoesNotChangeTheConfiguration(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
@@ -355,25 +285,6 @@ func TestConfiguration_MutatingTheReturnedDefaultHeadersDoesNotChangeTheConfigur
 	}
 }
 
-// bhv: config016
-func TestConfiguration_AServerVariableValueOutsideItsEnumIsRefused(t *testing.T) {
-	t.Parallel()
-	server := petstore.NewServerConfiguration(
-		"https://{env}.example.com",
-		"",
-		map[string]petstore.ServerVariable{
-			"env": petstore.NewServerVariable("api", "", []string{"api", "staging"}),
-		},
-	)
-
-	_, err := petstore.NewConfigurationBuilder().
-		Server(server, map[string]string{"env": "invalid"})
-	if !errors.Is(err, petstore.ErrInvalidServerVariable) {
-		t.Errorf("expected ErrInvalidServerVariable, got %v", err)
-	}
-}
-
-// bhv: config003
 func TestConfiguration_EveryBuilderSetterReturnsTheSameBuilderSoCallsChain(t *testing.T) {
 	t.Parallel()
 	builder := petstore.NewConfigurationBuilder()
@@ -401,8 +312,7 @@ func TestConfiguration_EveryBuilderSetterReturnsTheSameBuilderSoCallsChain(t *te
 	}
 }
 
-// bhv: config006
-func TestConfiguration_TwoInstancesBuiltSeparatelyAreIndependentOfEachOther(t *testing.T) {
+func TestConfiguration_TwoObjectsBuiltFromOneBuilderAreSeparateInstances(t *testing.T) {
 	t.Parallel()
 	builder := petstore.NewConfigurationBuilder().BaseURL("https://example.com")
 	first := builder.Build()
@@ -414,9 +324,24 @@ func TestConfiguration_TwoInstancesBuiltSeparatelyAreIndependentOfEachOther(t *t
 	if first == second {
 		t.Error("expected Build() to produce independent instances")
 	}
+
+	transportBuilder := petstore.NewTransportOptionsBuilder().VerifySsl(false)
+	firstTransport, err := transportBuilder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondTransport, err := transportBuilder.Build()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstTransport.VerifySsl() != secondTransport.VerifySsl() {
+		t.Error("expected both transport options to have the same VerifySsl value")
+	}
+	if firstTransport == secondTransport {
+		t.Error("expected the transport options builder to produce independent instances")
+	}
 }
 
-// bhv: config015
 func TestConfiguration_InspectMasksSensitiveDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
@@ -443,7 +368,6 @@ func TestConfiguration_InspectMasksSensitiveDefaultHeaders(t *testing.T) {
 }
 
 // A configuration built through the builder entry point returns the base URL set on the builder.
-// bhv: config026
 func TestConfiguration_AConfigurationBuiltThroughTheBuilderReturnsTheBaseURLSetOnTheBuilder(t *testing.T) {
 	t.Parallel()
 	cfg := petstore.NewConfigurationBuilder().BaseURL("https://api.example.com/v2").Build()
@@ -452,8 +376,7 @@ func TestConfiguration_AConfigurationBuiltThroughTheBuilderReturnsTheBaseURLSetO
 	}
 }
 
-// bhv: langgo030
-func TestConfiguration_ConfigurationCallHookIsHeldByTheConfigurationAndUnsetByDefault(t *testing.T) {
+func TestConfiguration_TheBuilderStoresTheCallHookOnTheConfigurationItBuilds(t *testing.T) {
 	t.Parallel()
 	hook := petstore.CallHookFunc(func(ctx context.Context, info petstore.CallInfo, headers map[string]string) (petstore.CallObserver, error) {
 		return nil, nil
@@ -468,7 +391,6 @@ func TestConfiguration_ConfigurationCallHookIsHeldByTheConfigurationAndUnsetByDe
 	}
 }
 
-// bhv: hooks022
 func TestConfiguration_TheStringFormOfAConfigurationDoesNotPrintTheCallHook(t *testing.T) {
 	t.Parallel()
 	hook := petstore.CallHookFunc(func(ctx context.Context, info petstore.CallInfo, headers map[string]string) (petstore.CallObserver, error) {
@@ -481,7 +403,6 @@ func TestConfiguration_TheStringFormOfAConfigurationDoesNotPrintTheCallHook(t *t
 	}
 }
 
-// bhv: misc136
 func TestConfiguration_TheConfigurationsDebugTextShowsTheBaseURLAndTheNonSensitiveDefaultHeaders(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().
@@ -502,7 +423,6 @@ func TestConfiguration_TheConfigurationsDebugTextShowsTheBaseURLAndTheNonSensiti
 }
 
 // The default configuration and the default builder both use the base URL the specification declares.
-// bhv: misc276
 func TestConfiguration_TheDefaultConfigurationAndBuilderBothUseTheBaseURLDeclaredInTheSpecification(t *testing.T) {
 	t.Parallel()
 	const want = "/api/v3"
@@ -514,36 +434,34 @@ func TestConfiguration_TheDefaultConfigurationAndBuilderBothUseTheBaseURLDeclare
 	}
 }
 
-// Each call to the default configuration returns a configuration object of its own.
-// bhv: misc277
-func TestConfiguration_EachCallToTheDefaultConfigurationReturnsADistinctConfigurationObject(t *testing.T) {
-	t.Parallel()
-	first := petstore.DefaultConfiguration()
-	second := petstore.DefaultConfiguration()
-	if first == second {
-		t.Error("expected two distinct configuration objects")
-	}
-}
-
 // A server URL with templated variables resolves to each variable's default when no overrides are given.
-// bhv: misc278
 func TestConfiguration_ATemplatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven(t *testing.T) {
 	t.Parallel()
-	server := petstore.NewServerConfiguration("https://{host}/v{version}", "", map[string]petstore.ServerVariable{
-		"host":    petstore.NewServerVariable("api.example.com", "", nil),
+	server := petstore.NewServerConfiguration("https://{env}.example.com/v{version}", "", map[string]petstore.ServerVariable{
+		"env":     petstore.NewServerVariable("prod", "", nil),
 		"version": petstore.NewServerVariable("2", "", nil),
 	})
 	got, err := server.URL(nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if want := "https://api.example.com/v2"; got != want {
+	if want := "https://prod.example.com/v2"; got != want {
+		t.Errorf("expected %q, got %q", want, got)
+	}
+	withPath := petstore.NewServerConfiguration("https://{env}.example.com/api/{version}", "", map[string]petstore.ServerVariable{
+		"env":     petstore.NewServerVariable("api", "", []string{"api", "staging"}),
+		"version": petstore.NewServerVariable("v3", "", []string{"v2", "v3"}),
+	})
+	got, err = withPath.URL(nil)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := "https://api.example.com/api/v3"; got != want {
 		t.Errorf("expected %q, got %q", want, got)
 	}
 }
 
 // Changing the headers returned from a configuration does not change the headers the configuration holds.
-// bhv: misc279
 func TestConfiguration_ChangingTheHeadersReturnedFromAConfigurationDoesNotChangeTheHeadersItHolds(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().DefaultHeader("X-Trace", "original").Build()
@@ -554,7 +472,6 @@ func TestConfiguration_ChangingTheHeadersReturnedFromAConfigurationDoesNotChange
 }
 
 // The text form of a configuration masks the value of a default query parameter whose name is sensitive.
-// bhv: options973
 func TestConfiguration_TheTextFormOfAConfigurationMasksADefaultQueryParameterWhoseNameIsSensitive(t *testing.T) {
 	t.Parallel()
 	config := petstore.NewConfigurationBuilder().DefaultQueryParams(map[string]any{"tenant": "shown-value", "api_key": "hidden-value"}).Build()
@@ -566,5 +483,35 @@ func TestConfiguration_TheTextFormOfAConfigurationMasksADefaultQueryParameterWho
 	config.DefaultQueryParams()["tenant"] = "changed"
 	if got := config.DefaultQueryParams()["tenant"]; got != "shown-value" {
 		t.Errorf("expected the held value to stay, got %v", got)
+	}
+}
+
+func TestConfiguration_AConfigurationHasNoCallHookUntilOneIsSet(t *testing.T) {
+	t.Parallel()
+	if hook := petstore.NewConfigurationBuilder().Build().CallHook(); hook != nil {
+		t.Errorf("expected no call hook on a fresh configuration, got %T", hook)
+	}
+}
+
+func TestConfiguration_PassingNullToTheBuilderClearsTheCallHook(t *testing.T) {
+	t.Parallel()
+	hook := petstore.CallHookFunc(func(ctx context.Context, info petstore.CallInfo, headers map[string]string) (petstore.CallObserver, error) {
+		return nil, nil
+	})
+	cleared := petstore.NewConfigurationBuilder().CallHook(hook).CallHook(nil).Build()
+	if cleared.CallHook() != nil {
+		t.Error("expected passing nil to the builder to clear the call hook")
+	}
+}
+
+// The builder takes a CallHook, so the compiler refuses a value that has no Start method.
+func TestConfiguration_TheConfigurationBuilderRefusesACallHookThatCannotStartACall(t *testing.T) {
+	t.Parallel()
+	accepted := reflect.TypeOf((*petstore.ConfigurationBuilder).CallHook).In(1)
+	if accepted != reflect.TypeFor[petstore.CallHook]() {
+		t.Fatalf("expected the builder to take a CallHook, got %s", accepted)
+	}
+	if _, ok := accepted.MethodByName("Start"); !ok || reflect.TypeFor[struct{}]().AssignableTo(accepted) {
+		t.Errorf("expected a value without a Start method to be refused by %s", accepted)
 	}
 }

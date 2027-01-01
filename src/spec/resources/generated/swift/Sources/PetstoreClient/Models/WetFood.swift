@@ -66,3 +66,5 @@ public struct WetFood: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.volumeMl), forKey: .volumeMl)
   }
 }
+
+extension WetFood: JSONObjectModel {}

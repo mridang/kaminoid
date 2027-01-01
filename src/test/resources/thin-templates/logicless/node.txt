@@ -5,6 +5,7 @@ template node/abstract_api_client.mustache
 template node/api/apis.mustache
 template node/api/index.mustache
 template node/api/operation_doc_examples.mustache
+template node/api/operation_doc_route.mustache
 template node/api/operation_error_decoders.mustache
 template node/api/operation_page_param_docs.mustache
 template node/api/operation_param_docs.mustache
@@ -521,6 +522,15 @@ loop vendorExtensions.nodeView.parentNames
 loop vendorExtensions.nodeView.passwordTables
 loop vendorExtensions.nodeView.renameTables
 loop vendorExtensions.nodeView.requiredChecks
+loop vendorExtensions.nodeView.defaultedRequired
+loop model.vendorExtensions.nodeView.unionFieldTables
+loop model.vendorExtensions.nodeView.wrapperDiscriminators
+loop unionFieldRows
+loop nodeDecimalKeys
+loop nodeNullBodies
+loop nodeObjectModels
+loop nodeDiscriminatedUnions
+loop nodeOpenUnions
 loop vendorExtensions.nodeView.schemaDocs
 loop vendorExtensions.nodeView.textBlocks
 loop vendorExtensions.nodeView.textItemBlocks

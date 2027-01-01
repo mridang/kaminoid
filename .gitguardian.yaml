@@ -19,3 +19,9 @@ ignore-paths:
   - src/spec/resources/generated/ruby/lib/petstore/client/auth/
   - src/spec/resources/generated/rust/src/auth/
   - src/spec/resources/generated/swift/Sources/PetstoreClient/Auth/
+# The test templates build authenticators from placeholder credentials such as "alice" next to a
+# *_PASSWORD environment variable name, to check that an explicit empty value is not replaced from
+# the environment. The scanner reads the pair as a hardcoded username and password; they are
+# placeholders that open nothing.
+  - src/main/resources/templates/*/test/
+  - src/main/resources/templates/*/tests/

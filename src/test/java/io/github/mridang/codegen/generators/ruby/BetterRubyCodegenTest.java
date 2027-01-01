@@ -627,7 +627,8 @@ class BetterRubyCodegenTest {
                 "auth/base_authenticator.mustache", "auth/http_aware_authenticator.mustache",
                 "base_api.mustache", "api/api.mustache", "test/base_api_test.mustache")) {
             final String text = template(name);
-            assertFalse(text.contains("NotImplementedException"), name);
+            // The 501 error class is called NotImplementedException; the hook must not raise it.
+            assertFalse(text.replace("Errors::NotImplementedException", "").contains("NotImplementedException"), name);
             assertTrue(text.contains("NotImplementedError"), name);
         }
     }

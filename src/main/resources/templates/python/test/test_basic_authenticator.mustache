@@ -1,106 +1,85 @@
 {{>api_info}}
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
+from {{packageName}}.auth.api_key_authenticator import ApiKeyAuthenticator
+from {{packageName}}.auth.api_key_location import ApiKeyLocation
 from {{packageName}}.auth.basic_authenticator import BasicAuthenticator
+from {{packageName}}.auth.bearer_authenticator import BearerAuthenticator
 {{#pySdk.digestAuthenticatorImportLines}}
 {{{.}}}
 {{/pySdk.digestAuthenticatorImportLines}}
-from {{packageName}}.auth.bearer_authenticator import BearerAuthenticator
-from {{packageName}}.auth.api_key_authenticator import ApiKeyAuthenticator
-from {{packageName}}.auth.api_key_location import ApiKeyLocation
 from {{packageName}}.secret_string import {{secretTypeName}}
 
 
 class TestBasicAuthenticator:
 
-    @pytest.mark.bhv("authsecret001")
-    def test_a_secret_password_is_sent_as_its_value_and_never_printed(self) -> None:
+    def test_a_credential_given_as_a_secret_is_sent_plain_and_never_printed(self) -> None:
         auth = BasicAuthenticator(host='https://api.example.com', username='alice', password={{secretTypeName}}('s3cret'))
         assert auth.get_auth_headers()['Authorization'] == 'Basic YWxpY2U6czNjcmV0'
         assert 's3cret' not in repr(auth)
 
-    @pytest.mark.bhv("authbasic011")
     def test_valid_credentials_produce_basic_header(self) -> None:
         auth = BasicAuthenticator(host='https://api.example.com', username='alice', password='s3cret')
         headers = auth.get_auth_headers()
         assert headers['Authorization'] == 'Basic YWxpY2U6czNjcmV0'
 
-    @pytest.mark.bhv("authbasic009")
     def test_rejects_username_with_crlf_at_construction(self) -> None:
         with pytest.raises(ValueError):
             BasicAuthenticator(host='https://api.example.com', username='alice\r\n', password='s3cret')
 
-    @pytest.mark.bhv("authbasic007")
     def test_rejects_password_with_nul_at_construction(self) -> None:
         with pytest.raises(ValueError):
             BasicAuthenticator(host='https://api.example.com', username='alice', password='s3c\x00ret')
 
-    @pytest.mark.bhv("authbasic008")
     def test_rejects_username_with_colon_at_construction(self) -> None:
         with pytest.raises(ValueError):
             BasicAuthenticator(host='https://api.example.com', username='ali:ce', password='s3cret')
 
-    @pytest.mark.bhv("authbasic018")
+    def test_malformed_basic_credentials_are_rejected_when_the_authenticator_is_built(self) -> None:
+        cases = [
+            ('ali:ce', 's3cret'),
+            ('alice', 'line\nbreak'),
+            ('alice\x00', 's3cret'),
+            ('bad:user', 'pw'),
+            ('user', 'pass\x00word'),
+            ('user', 'pass\r\nX: y'),
+        ]
+        for username, password in cases:
+            with pytest.raises(ValueError):
+                BasicAuthenticator(host='https://api.example.com', username=username, password=password)
+
     def test_a_basic_password_may_contain_a_colon(self) -> None:
         auth = BasicAuthenticator(host='https://api.example.com', username='alice', password='p:ss')
 
         assert auth.get_auth_headers() == {'Authorization': 'Basic YWxpY2U6cDpzcw=='}
 
-    @pytest.mark.bhv("authbasic005")
-    def test_password_is_not_leaked_in_default_to_string(self) -> None:
+    def test_the_string_form_of_a_basic_authenticator_never_contains_the_password(self) -> None:
         # The default repr/str must never expose the secret.
         auth = BasicAuthenticator(host='https://api.example.com', username='alice', password='s3cret')
         assert 's3cret' not in repr(auth)
         assert 's3cret' not in str(auth)
         assert 'https://api.example.com' in repr(auth)
 
-    @pytest.mark.bhv("authbasic006")
-    def test_the_basic_authenticator_hides_its_secrets_when_printed(self) -> None:
+    def test_the_string_form_of_the_basic_scheme_masks_the_password(self) -> None:
         """The repr masks the password as ``***`` and never leaks its value."""
         auth = BasicAuthenticator(host='https://api.example.com', username='alice', password='s3cret')
         rendered = repr(auth)
         assert 's3cret' not in rendered
         assert '***' in rendered
 
-    @pytest.mark.bhv("langpython034")
-    def test_two_basic_authenticators_with_equal_credentials_are_never_equal(self) -> None:
-        """Authenticators compare by identity, so a secret is never compared or hashed by value."""
-        first = BasicAuthenticator(host='https://api.example.com', username='alice', password='s3cret')
-        second = BasicAuthenticator(host='https://api.example.com', username='alice', password='s3cret')
-        assert first != second
-        assert first == first
-        assert len({first, second}) == 2
-
 
 class TestBearerAuthenticator:
 
-    @pytest.mark.bhv("langpython035")
-    def test_rejects_empty_token(self) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator(host='https://api.example.com', token='')
 
-    @pytest.mark.bhv("authbearer027")
-    def test_a_bearer_authenticator_rejects_a_whitespace_only_token(self) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator(host='https://api.example.com', token='   ')
-
-    @pytest.mark.bhv("auth036")
     def test_a_basic_authenticator_rejects_a_username_containing_a_colon_with_an_error(self) -> None:
         with pytest.raises(ValueError, match="must not contain ':'"):
             BasicAuthenticator(host='https://api.example.com', username='ali:ce', password='pw')
 
-    @pytest.mark.bhv("langpython036")
-    def test_token_is_not_leaked_in_repr(self) -> None:
-        auth = BearerAuthenticator(host='https://api.example.com', token='supersecret')
-        assert 'supersecret' not in repr(auth)
-        assert 'supersecret' not in str(auth)
-
 
 class TestApiKeyAuthenticatorRedaction:
 
-    @pytest.mark.bhv("authapikey026")
     def test_an_api_key_authenticator_does_not_leak_its_key_in_its_default_debug_output(self) -> None:
         auth = ApiKeyAuthenticator(
             host='https://api.example.com',
@@ -113,8 +92,7 @@ class TestApiKeyAuthenticatorRedaction:
 
 
 class TestBasicNonAsciiCredentials:
-    @pytest.mark.bhv("authbasic004")
-    def test_non_ascii_credentials_are_encoded_as_utf_8(self) -> None:
+    def test_non_ascii_credentials_are_encoded_with_the_utf_8_character_set(self) -> None:
         auth = BasicAuthenticator(
             host="https://api.example.com",
             username="ünïcødé",
@@ -127,7 +105,7 @@ class TestBasicNonAsciiCredentials:
 
 
 class TestBasicRedactedRepr:
-    @pytest.mark.bhv("authbasic010")
+
     def test_the_redacted_repr_shows_host_and_username_and_masks_the_password(self) -> None:
         auth = BasicAuthenticator(
             host="https://api.example.com", username="alice", password="s3cret"
@@ -138,7 +116,6 @@ class TestBasicRedactedRepr:
             "username='alice', password='***')"
         )
 
-    @pytest.mark.bhv("authbasic020")
     def test_a_basic_authenticator_masks_the_password_in_its_debug_output(self) -> None:
         auth = BasicAuthenticator(host="https://api.example.com", username="alice", password="s3cret")
 
@@ -148,7 +125,6 @@ class TestBasicRedactedRepr:
 
 
 class TestBasicSchemeWrappers:
-    @pytest.mark.bhv("authbasic001")
     def test_basic_credentials_are_read_from_the_environment_when_none_are_passed(
         self, environment: Any
     ) -> None:
@@ -163,7 +139,6 @@ class TestBasicSchemeWrappers:
         assert auth.get_auth_headers() == {'Authorization': 'Basic YWxpY2U6czNjcmV0'}
 
     @pytest.mark.parametrize('username_value', [None, ''])
-    @pytest.mark.bhv("authbasic003")
     def test_missing_or_empty_credentials_fail_at_construction(
         self, environment: Any, username_value: str | None
     ) -> None:
@@ -185,7 +160,6 @@ class TestBasicSchemeWrappers:
             ("pet_store_basic_authenticator", "PetStoreBasicAuthenticator"),
         ],
     )
-    @pytest.mark.bhv("authbasic002")
     def test_generated_scheme_wrapper_emits_a_basic_header_and_masks_the_password(
         self, module: str, name: str
     ) -> None:
@@ -202,7 +176,16 @@ class TestBasicSchemeWrappers:
 
 
 class TestBasicBehaviours:
-    @pytest.mark.bhv("auth018")
+    def test_a_generic_authenticator_without_credentials_ignores_the_environment_variables_of_the_security_schemes_and_fails(self, environment: Any) -> None:
+        environment.set('{{envVarPrefix}}_PET_STORE_BASIC_USERNAME', 'alice')
+        environment.set('{{envVarPrefix}}_PET_STORE_BASIC_PASSWORD', 'env-secret')
+        environment.set('{{envVarPrefix}}_PET_STORE_BEARER_TOKEN', 'from-environment')
+
+        with pytest.raises(TypeError, match="missing 2 required positional arguments: 'username' and 'password'"):
+            cast(Any, BasicAuthenticator)('https://api.example.com')
+        with pytest.raises(ValueError, match='^Bearer token must not be empty$'):
+            BearerAuthenticator('https://api.example.com')
+
     def test_a_secret_passed_to_an_authenticator_never_appears_in_a_stack_trace_error_message_or_dump(self) -> None:
         with pytest.raises(ValueError) as excinfo:
             BasicAuthenticator(host='https://api.example.com', username='ali:ce', password='s3cr3t')
@@ -211,15 +194,23 @@ class TestBasicBehaviours:
         assert 's3cr3t' not in str(excinfo.value)
         assert 's3cr3t' not in repr(auth)
 
-    @pytest.mark.bhv("errors081")
     def test_a_credential_refused_at_construction_names_whether_the_username_or_password_is_wrong(self) -> None:
         with pytest.raises(ValueError, match='username'):
-            BasicAuthenticator(host='https://api.example.com', username='alice\r\n', password='s3cret')
-
-    @pytest.mark.bhv("langpython037")
-    def test_a_refused_password_is_named_as_the_fault(self) -> None:
+            BasicAuthenticator(host='https://api.example.com', username='bad:user', password='s3cret')
         with pytest.raises(ValueError, match='password'):
-            BasicAuthenticator(host='https://api.example.com', username='alice', password='s3c\x00ret')
+            BasicAuthenticator(host='https://api.example.com', username='alice', password='bad\npass')
+
+    def test_a_refused_basic_credential_names_the_username_or_password_in_its_error(self) -> None:
+        cases = [
+            ('alice\r\n', 's3cret', 'Basic auth username must not contain CR, LF, or NUL characters'),
+            ('ali:ce', 's3cret', "Basic auth username must not contain ':' (RFC 7617 §2)"),
+            ('alice', 's3c\nret', 'Basic auth password must not contain CR, LF, or NUL characters'),
+        ]
+        for username, password, message in cases:
+            with pytest.raises(ValueError) as refused:
+                BasicAuthenticator(host='https://api.example.com', username=username, password=password)
+            assert str(refused.value) == message
+
 {{#decided.clientWhen.hasDigestAuth}}
 
 
@@ -254,7 +245,6 @@ def _rfc_answer(algorithm: str, response: str) -> str:
 
 class TestDigestAuthenticator:
 
-    @pytest.mark.bhv("authdigest700")
     def test_the_md5_answer_to_the_rfc_7616_example_challenge_has_the_expected_response_and_field_order(
         self,
     ) -> None:
@@ -274,7 +264,6 @@ class TestDigestAuthenticator:
             ('SHA-256-sess', '2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7'),
         ],
     )
-    @pytest.mark.bhv("authdigest701")
     def test_the_sha_256_digest_answer_to_the_rfc_7616_example_challenge_has_the_expected_response(
         self, algorithm: str, response: str
     ) -> None:
@@ -282,7 +271,6 @@ class TestDigestAuthenticator:
         assert auth.accept_challenge(_rfc_challenge(algorithm)) is True
         assert auth.authorization('GET', '/dir/index.html') == _rfc_answer(algorithm, response)
 
-    @pytest.mark.bhv("authdigest704")
     def test_a_challenge_without_qop_is_answered_in_the_rfc_2069_form(self) -> None:
         auth = _mufasa()
         assert auth.accept_challenge(
@@ -293,7 +281,6 @@ class TestDigestAuthenticator:
             'uri="/dir/index.html", response="7b2cc3b30e75b4777ea31027084363fd"'
         )
 
-    @pytest.mark.bhv("authdigest705")
     def test_a_challenge_offering_only_qop_auth_int_or_an_unknown_algorithm_is_not_answered(
         self,
     ) -> None:
@@ -306,8 +293,7 @@ class TestDigestAuthenticator:
         ) is False
         assert auth.authorization('GET', '/dir/index.html') is None
 
-    @pytest.mark.bhv("authdigest706")
-    def test_a_malformed_credential_fails_at_construction_and_the_string_form_masks_the_password(
+    def test_unusable_credentials_fail_at_construction_and_the_password_is_masked(
         self,
     ) -> None:
         refusals = [

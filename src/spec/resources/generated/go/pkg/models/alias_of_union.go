@@ -79,7 +79,7 @@ func (o AliasOfUnion) MarshalJSON() ([]byte, error) {
 	case string, Note:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of AliasOfUnion", o.value)
+	return nil, fmt.Errorf("AliasOfUnion holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

@@ -173,7 +173,7 @@ $authenticator->exchangeCode('authorization-code');
 
 ### Credentials per security scheme
 
-The client takes one optional credential per security scheme, named after the scheme (`new Client(petStoreBasic: $credential)`): `petStoreBasic`, `adminBasic`, `archiveDigest`, `petStoreBearer`, `serviceToken`, `apiKeyHeader`, `internalApiKey`, `apiKeyQuery`, `sessionCookie`, `apiKey`, `machineAuth`, `legacyAuth`, `userAuth`, `browserAuth`, `deviceAuth`, `adoptionAuth`, `pkceAuth`, `adoptionClientAuth`, `ssoAuth`, `partnerAuth`. Each operation uses the scheme its security requirement names (the first alternative whose schemes are all configured; the schemes of one alternative are sent together) and sends no credential of another scheme. An operation has no per-call authenticator. The authenticator given first (`Client::withToken()`) is used for a secured operation only when no scheme credential is configured.
+The client takes one optional credential per security scheme, named after the scheme (`new Client(petStoreBasic: $credential)`): `petStoreBasic`, `adminBasic`, `archiveDigest`, `petStoreBearer`, `serviceToken`, `apiKeyHeader`, `internalApiKey`, `apiKeyQuery`, `sessionCookie`, `apiKey`, `machineAuth`, `legacyAuth`, `userAuth`, `browserAuth`, `deviceAuth`, `adoptionAuth`, `pkceAuth`, `adoptionClientAuth`, `ssoAuth`, `partnerAuth`. Each operation uses the scheme its security requirement names (the first alternative whose schemes are all configured, else the first one with a credential for some of its schemes; the schemes of one alternative are sent together) and sends no credential of another scheme. An operation has no per-call authenticator. The authenticator given first (`Client::withToken()`) is used for a secured operation that no scheme credential matches.
 
 ### Credentials from the environment
 
@@ -269,7 +269,7 @@ $authenticator = new OAuth2ClientCredentialsAuthenticator(
 
 ## Servers
 
-If the OpenAPI spec defines multiple servers, the generated `PetstoreClient\Servers` class exposes each as a `ServerConfiguration` static method (e.g., `Servers::server0()`, `Servers::server1()`, ...) plus a `Servers::all()` array. A server the spec gives a name is also found by that name with `Servers::byName('name')`, which fails with `\InvalidArgumentException` when no server has the name. Pass the desired server's URL to the client:
+If the OpenAPI spec defines multiple servers, the generated `PetstoreClient\Servers` class exposes each as a `ServerConfiguration` static method (e.g., `Servers::server0()`, `Servers::server1()`, `Servers::server2()`, ...) plus a `Servers::all()` array. A server the spec gives a name is also found by that name with `Servers::byName('name')`, which fails with `\InvalidArgumentException` when no server has the name. Pass the desired server's URL to the client:
 
 ```php statements
 use PetstoreClient\Client;
@@ -366,6 +366,7 @@ Every failure the SDK raises derives from `OpenAPIException`; catching it handle
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```php file
 use PetstoreClient\Client;

@@ -14,10 +14,17 @@ import 'package:test/test.dart';
 String _readme() => io.File('README.md').readAsStringSync();
 
 void main() {
+  group('the generated readme package section', () {
+    test('the readme lists the license in the package section', () {
+      final readme = io.File(
+        '${io.Directory.current.path}/README.md',
+      ).readAsStringSync();
+      expect(readme, contains('- **License:** '));
+    });
+  });
   group('README', () {
     test(
       'the README has a Testing your code section that names the interfaces and shows a fake',
-      tags: ['mocking009'],
       () {
         final readme = _readme();
         final start = readme.indexOf('\n### Testing your code\n');
@@ -28,6 +35,283 @@ void main() {
             : readme.substring(start, end);
         expect(section, contains('AdoptionsApiInterface'));
         expect(section, contains('ClientInterface'));
+      },
+    );
+
+    test('the generated docs show how to stub the transport in tests', () {
+      final readme = _readme();
+      final transport = readme.indexOf('\n### Custom HTTP client\n');
+      final testing = readme.indexOf('\n### Testing your code\n');
+      expect(transport, greaterThanOrEqualTo(0));
+      expect(testing, greaterThan(transport));
+      final end = readme.indexOf('\n### ', testing + 4);
+      final section = end < 0
+          ? readme.substring(testing)
+          : readme.substring(testing, end);
+      expect(
+        readme.substring(transport, testing),
+        contains('`TransportOptions.builder().httpClient(client)`'),
+      );
+      expect(
+        section,
+        contains('a hand-written fake: no mocking library, no network.'),
+      );
+    });
+  });
+  group('the generated readme sections', () {
+    String readmeText() =>
+        io.File('${io.Directory.current.path}/README.md').readAsStringSync();
+
+    test(
+      'the readme caveats section covers decimal precision and optional and nullable',
+      () {
+        final readme = readmeText();
+        expect(readme, contains('\n## Caveats\n'));
+        expect(readme, contains('### Decimal precision'));
+        expect(readme, contains('### Optional and nullable'));
+      },
+    );
+
+    test(
+      'the readme cancellation section names what cancels a call and the error it throws',
+      () {
+        final readme = readmeText();
+        final start = readme.indexOf('\n### Cancellation\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = readme.indexOf('\n### ', start + 4);
+        final section = end < 0
+            ? readme.substring(start)
+            : readme.substring(start, end);
+        expect(section, contains('`cancellationToken`'));
+        expect(section, contains('`CancelledException`'));
+      },
+    );
+
+    test(
+      'the cancellation section of the readme says how to cancel one call',
+      () {
+        final readme = readmeText();
+        final start = readme.indexOf('\n### Cancellation\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = readme.indexOf('\n### ', start + 4);
+        final section = end < 0
+            ? readme.substring(start)
+            : readme.substring(start, end);
+        expect(
+          section,
+          contains("Every operation's options take a `cancellationToken`"),
+        );
+        expect(section, contains('cancellationToken: cancellation'));
+        expect(section, contains('cancellation.cancel();'));
+        expect(
+          readme,
+          isNot(contains('Configuration.builder().cancellationToken')),
+        );
+      },
+    );
+
+    test(
+      'the readme cancellation section documents the client wide cancel as well as the per call cancel',
+      () {
+        final readme = readmeText();
+        final start = readme.indexOf('\n### Cancellation\n');
+        expect(start, greaterThanOrEqualTo(0));
+        final end = readme.indexOf('\n### ', start + 4);
+        final section =
+            (end < 0 ? readme.substring(start) : readme.substring(start, end))
+                .replaceAll(RegExp(r'\s+'), ' ');
+        expect(
+          section,
+          contains('`TransportOptions.builder().cancellationToken(...)`'),
+        );
+        expect(section, contains('client-level token'));
+      },
+    );
+
+    test(
+      'the license name and URL in the package manifest come from one license choice',
+      () {
+        final manifest = io.File(
+          '${io.Directory.current.path}/pubspec.yaml',
+        ).readAsStringSync();
+        final licence = RegExp(
+          r'^# SPDX-License-Identifier: (\S+)$',
+          multiLine: true,
+        ).firstMatch(manifest);
+        expect(
+          licence,
+          isNotNull,
+          reason: 'the manifest names its license by SPDX identifier',
+        );
+        expect(
+          readmeText(),
+          contains('(https://spdx.org/licenses/${licence!.group(1)}.html)'),
+        );
+      },
+    );
+
+    test('the README lint note names only the linters the config runs', () {
+      final readme = readmeText();
+      expect(readme, contains('`package:lints/recommended.yaml`'));
+      for (final notRun in [
+        'very_good_analysis',
+        'flutter_lints',
+        'pedantic',
+        'dart_code_metrics',
+      ]) {
+        expect(readme, isNot(contains(notRun)), reason: notRun);
+      }
+    });
+
+    test('the README lint command checks the generated sources', () {
+      expect(readmeText(), contains('`dart analyze`'));
+      final options = io.File(
+        '${io.Directory.current.path}/analysis_options.yaml',
+      ).readAsStringSync();
+      expect(options, isNot(contains('exclude:')));
+    });
+
+    test(
+      'the generated readme documents schema constraints and cancellation',
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Schema constraints'));
+        expect(readme, contains('### Cancellation'));
+        expect(readme, contains('`cancellationToken`'));
+        expect(readme, contains('uniqueItems'));
+      },
+    );
+
+    test(
+      'the generated readme opens with an installation and a usage section',
+      () {
+        final readme = readmeText();
+        expect(readme.indexOf('## Installation'), greaterThanOrEqualTo(0));
+        expect(
+          readme.indexOf('## Installation'),
+          lessThan(readme.indexOf('## Usage')),
+        );
+      },
+    );
+
+    test('the readme carries its sections in the shared order', () {
+      final readme = readmeText();
+      final positions = [
+        '## Requirements',
+        '## Installation',
+        '## Usage',
+        '## Development',
+        '## Platform notes',
+        '## Caveats',
+        '## Not supported',
+      ].map(readme.indexOf).toList();
+      expect(positions, everyElement(greaterThanOrEqualTo(0)));
+      expect(positions, equals(([...positions])..sort()));
+    });
+
+    test(
+      'the readme documents per call options error request context and design notes',
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Per-call options'));
+        expect(readme, contains('### Errors'));
+        expect(readme, contains('### Request id'));
+      },
+    );
+
+    test(
+      'the readme documents the retry option and does not say requests are never retried',
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Automatic retries'));
+        expect(readme, isNot(contains('never happen')));
+      },
+    );
+
+    test(
+      'the install command in the skills guide uses the manifest package name',
+      () {
+        final manifest = io.File(
+          '${io.Directory.current.path}/pubspec.yaml',
+        ).readAsStringSync();
+        final name = RegExp(
+          r'^name: (\S+)$',
+          multiLine: true,
+        ).firstMatch(manifest)!.group(1);
+        final skills = io.File(
+          '${io.Directory.current.path}/SKILLS.md',
+        ).readAsStringSync();
+        expect(skills, contains('  $name: ^'));
+      },
+    );
+
+    test(
+      'the readme describes the supported features before its not supported section',
+      () {
+        final readme = readmeText();
+        final notSupported = readme.indexOf('## Not supported');
+        expect(notSupported, greaterThanOrEqualTo(0));
+        for (final heading in [
+          '### Custom HTTP client',
+          '### Raw responses',
+          '### Cancellation',
+          '### Closing the client',
+        ]) {
+          expect(readme, contains(heading));
+          expect(
+            readme.indexOf(heading),
+            lessThan(notSupported),
+            reason: heading,
+          );
+        }
+      },
+    );
+
+    test('the readme lists the unsupported features by heading', () {
+      final readme = readmeText();
+      expect(readme, contains('uniqueItems'));
+      final notSupported = readme.indexOf('## Not supported');
+      expect(notSupported, greaterThanOrEqualTo(0));
+      for (final heading in [
+        '### XML bodies',
+        '### Link Objects',
+        '### Mutual TLS',
+      ]) {
+        expect(
+          readme.indexOf(heading),
+          greaterThan(notSupported),
+          reason: heading,
+        );
+      }
+    });
+
+    test('the readme makes no claim about how other sdks behave', () {
+      expect(readmeText(), isNot(contains('other SDKs')));
+    });
+
+    test('the readme names the request context that errors carry', () {
+      expect(readmeText(), contains('### Errors'));
+    });
+
+    test('the readme names the versioning policy the package follows', () {
+      expect(readmeText(), contains('### Versioning'));
+    });
+
+    test('the readme says every operation takes an options object', () {
+      expect(readmeText(), contains('Every operation takes an options object'));
+    });
+
+    test(
+      'the readme schema constraints section states the order of a unique items array',
+      () {
+        final readme = readmeText();
+        expect(readme, contains('### Schema constraints'));
+        expect(
+          readme,
+          contains(
+            'uniqueItems` array is held in a `Set` and written in a defined order',
+          ),
+        );
       },
     );
   });

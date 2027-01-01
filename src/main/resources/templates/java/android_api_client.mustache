@@ -339,6 +339,10 @@ final class AndroidApiClient extends AbstractApiClient {
                     throw new ResponseTooLargeException(
                             status, responseHeaders, maxResponseBytes, method, url);
                 }
+                if (e instanceof java.io.EOFException) {
+                    /* The body stopped inside its compressed data, so it did not arrive whole. */
+                    throw e;
+                }
                 /* A corrupt Content-Encoding body is not a transport failure: a response did
                  * arrive, so keep it out of NetworkException. */
                 throw new ApiException(

@@ -16,6 +16,7 @@ import java.util.function.UnaryOperator;
 import javax.annotation.Nullable;
 import org.openapitools.codegen.CodegenModel;
 import org.openapitools.codegen.CodegenOperation;
+import org.openapitools.codegen.CodegenProperty;
 import org.openapitools.codegen.model.ModelMap;
 
 /**
@@ -57,6 +58,7 @@ final class CSharpSupportingText {
         putServers(out);
         out.put("csTupleTypes", tupleTypes());
         putJsonTypes(out);
+        putWireRows(out);
         completeConstraints();
         out.put("csSchemeBlocks", when("hasClientSchemes"));
         out.put("csApiKeyBlocks", when("hasApiKeyHeaderNames"));
@@ -68,6 +70,89 @@ final class CSharpSupportingText {
                 ? List.of(errors.getFirst()) : List.of());
         completeSchemeTests();
         putDocs(out);
+    }
+
+    /**
+     * The rows of the tests that check every model and operation of the document: the models that are a
+     * JSON object, the unions with and without a discriminator, and the first required request body.
+     */
+    private void putWireRows(Map<String, Object> out) {
+        final List<Map<String, Object>> objects = new ArrayList<>();
+        final List<Map<String, Object>> closed = new ArrayList<>();
+        final List<Map<String, Object>> open = new ArrayList<>();
+        for (final Object entry : rows(lookup.apply("roundTripModels"))) {
+            final Map<?, ?> row = (Map<?, ?>) entry;
+            final CodegenModel model = Objects.requireNonNull((CodegenModel) row.get("model"));
+            if (!(model.vendorExtensions.get("decided") instanceof DecidedModel view) || view.enumeration()) {
+                continue;
+            }
+            if (view.object()) {
+                objects.add(objectRow(model));
+            }
+            final boolean takesAnyJson = !view.object() && BetterCSharpCodegen.isOpenUnion(model, view);
+            (takesAnyJson ? open : closed).add(Map.of("classname", model.classname));
+        }
+        out.put("csObjectModels", objects);
+        out.put("csClosedModels", closed);
+        out.put("csOpenUnions", open);
+        out.put("csFirstNullBodies", firstNullBody());
+        out.put("csLastDecimals", lastDecimal());
+    }
+
+    /** One object model: its wire names in declared order, and the properties whose null is written or refused. */
+    private static Map<String, Object> objectRow(CodegenModel model) {
+        final List<Map<String, Object>> declared = new ArrayList<>();
+        final List<Map<String, Object>> nulls = new ArrayList<>();
+        final List<Map<String, Object>> defaults = new ArrayList<>();
+        for (final CodegenProperty property : model.vars) {
+            final DecidedModel.Field field = (DecidedModel.Field) property.vendorExtensions.get("decided");
+            if (field == null) {
+                continue;
+            }
+            final Map<String, Object> row = Map.of("wire", field.wireLiteral(), "name", field.name());
+            declared.add(row);
+            if (field.writesNull()) {
+                nulls.add(row);
+            }
+            if (field.required() && !field.nullable() && field.defaultText() != null) {
+                defaults.add(row);
+            }
+        }
+        return Map.of("classname", model.classname, "declared", declared, "nulls", nulls, "defaults", defaults);
+    }
+
+    /** The first decimal property whose name sorts after the keys of the request body test, or none. */
+    private List<Map<String, Object>> lastDecimal() {
+        for (final Object entry : rows(lookup.apply("roundTripModels"))) {
+            for (final CodegenProperty property : Objects.requireNonNull((CodegenModel) ((Map<?, ?>) entry).get("model")).vars) {
+                final DecidedModel.Field field = (DecidedModel.Field) property.vendorExtensions.get("decided");
+                if (field != null && field.holdsDecimal() && field.wireName().compareTo("f") > 0) {
+                    return List.of(Map.of("wire", field.wireLiteral()));
+                }
+            }
+        }
+        return List.of();
+    }
+
+    /** The first operation of the document that refuses a null request body, or none. */
+    private List<Map<String, Object>> firstNullBody() {
+        final Object apiInfo = lookup.apply("apiInfo");
+        for (final Object api : rows(apiInfo instanceof Map<?, ?> info ? info.get("apis") : null)) {
+            final Object operations = ((Map<?, ?>) api).get("operations");
+            if (!(operations instanceof Map<?, ?> group)) {
+                continue;
+            }
+            for (final Object entry : rows(group.get("operation"))) {
+                final CodegenOperation op = (CodegenOperation) entry;
+                if (op.vendorExtensions.get("cs") instanceof BetterCSharpCodegen.OperationText text
+                        && text.refusesNullBody()) {
+                    return List.of(Map.of("apiClass", String.valueOf(group.get("classname")),
+                            "method", text.asyncName(), "argument", op.bodyParam.paramName,
+                            "message", String.valueOf(op.bodyParam.vendorExtensions.get("missingMessage"))));
+                }
+            }
+        }
+        return List.of();
     }
 
     /** The switches of the README and of SKILLS.md, each with the value that turns it on. */
@@ -341,7 +426,7 @@ final class CSharpSupportingText {
         out.put("csLicenseXml", licenseXml());
         out.put("csAuthors", when("authors"));
         out.put("csManifestAuthors", authors());
-        out.put("csHomepages", when("homepageUrl"));
+        out.put("csHomepages", homepages());
         out.put("csRepositories", when("repositoryUrl"));
         out.put("csGitHubRepositories", when("repositoryIsGitHub"));
     }
@@ -355,6 +440,19 @@ final class CSharpSupportingText {
         final Object named = OptionalBlock.isSet(given) ? given : lookup.apply("infoContactName");
         return OptionalBlock.isSet(named)
                 ? List.of(Map.of("authorsXml", DocText.Escape.XML.apply(String.valueOf(named))))
+                : List.of();
+    }
+
+    /**
+     * The homepage of the project file and the README as one row, or none. The homepageUrl option names it;
+     * with no option the contact URL of the specification does, as in java, kotlin and php.
+     */
+    private List<Map<String, Object>> homepages() {
+        final Object given = lookup.apply("homepageUrl");
+        final Object url = OptionalBlock.isSet(given) ? given : lookup.apply("infoContactUrl");
+        return OptionalBlock.isSet(url)
+                ? List.of(Map.of(
+                        "homepageUrl", url, "homepageXml", DocText.Escape.XML.apply(String.valueOf(url))))
                 : List.of();
     }
 

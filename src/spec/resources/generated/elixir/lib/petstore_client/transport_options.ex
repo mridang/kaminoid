@@ -200,7 +200,24 @@ defmodule PetstoreClient.TransportOptions do
           content_decoders: Enum.map(options.content_decoders, fn {name, _decoder} -> name end)
       }
 
-      Inspect.Any.inspect(masked, opts)
+      # The cancellation handle is left out by hand: a struct field that is nil still prints its name.
+      fields =
+        masked
+        |> Map.from_struct()
+        |> Map.drop([:cancellation_token])
+        |> Map.to_list()
+
+      Inspect.Algebra.container_doc(
+        "#{inspect(PetstoreClient.TransportOptions)}<",
+        fields,
+        ">",
+        opts,
+        fn {key, value}, inner ->
+          Inspect.Algebra.concat(["#{key}: ", Inspect.Algebra.to_doc(value, inner)])
+        end,
+        separator: ",",
+        break: :strict
+      )
     end
   end
 
@@ -218,10 +235,13 @@ defmodule PetstoreClient.TransportOptions do
   def redact_proxy(proxy), do: proxy
 
   # An error message names the offending proxy value, so its userinfo
-  # (`user:pass@`, with or without a scheme) is replaced by `***@`.
+  # (`user:pass@`, with or without a scheme) is replaced by `***@`. The query
+  # string and the fragment, which may hold a token, are left out.
   @spec mask_userinfo(String.t()) :: String.t()
   defp mask_userinfo(proxy) do
-    Regex.replace(~r{\A((?:[a-zA-Z][a-zA-Z0-9+.-]*://)?)[^/@]*@}, proxy, "\\1***@")
+    masked = Regex.replace(~r{\A((?:[a-zA-Z][a-zA-Z0-9+.-]*://)?)[^/?#]*@}, proxy, "\\1***@")
+
+    masked |> String.split(["?", "#"], parts: 2) |> hd()
   end
 
   @doc false

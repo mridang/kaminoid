@@ -251,10 +251,10 @@ module Petstore::Client
           super
           @message = arg
         end
-        # The method is shown in capitals and the path never carries its query
-        # string, which can hold a credential.
+        # The method is shown in capitals and a URL is reduced to its path, since
+        # its query string can hold a credential.
         @request_method = @request_method.to_s.upcase unless @request_method.nil?
-        @request_path = @request_path.to_s.split('?', 2).first unless @request_path.nil?
+        @request_path = path_of(@request_path.to_s) unless @request_path.nil?
         @response_headers = ResponseHeaders.wrap(@response_headers)
       end
 
@@ -289,15 +289,12 @@ module Petstore::Client
       end
 
       # The bare detail message, without the status, headers and body that
-      # #message appends. Falls back to the default text when the detail is
-      # nil or empty.
+      # #message appends. It is empty when the error was given none, where
+      # #message shows a default text.
       #
       # @return [String] the detail message
       def detail_message
-        detail = @message
-        return 'Error message: the server returns an error' if detail.nil? || detail.to_s.empty?
-
-        detail
+        @message.to_s
       end
 
       # The members of a JSON error body that hold a message, in the order they are read.
@@ -325,6 +322,7 @@ module Petstore::Client
       # #response_headers and #response_body.
       def message
         msg = detail_message
+        msg = 'Error message: the server returns an error' if msg.empty?
 
         msg += "\nHTTP status code: #{status_code}" if status_code && status_code != 0
         msg += "\nRequest: #{request_method} #{request_path}" if request_method && request_path
@@ -335,6 +333,14 @@ module Petstore::Client
       end
 
       private
+
+      # The path of +target+ without its scheme, host, query string and fragment.
+      #
+      # @return [String]
+      def path_of(target)
+        path = target.split(/[?#]/, 2).first.to_s.sub(%r{\A[A-Za-z][A-Za-z0-9+.-]*://[^/]*}, '')
+        path.empty? ? '/' : path
+      end
 
       # The response headers with every credential value replaced by +***+.
       # Every value of a credential header is masked, so each Set-Cookie line

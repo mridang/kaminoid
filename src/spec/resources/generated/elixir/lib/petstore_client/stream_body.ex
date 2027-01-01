@@ -330,8 +330,8 @@ defmodule PetstoreClient.StreamBody do
   defp decoder_for(encoding) do
     case encoding |> to_string() |> String.trim() |> String.downcase() do
       encoding when encoding in ["", "identity"] -> nil
-      encoding when encoding in ["gzip", "x-gzip"] -> {:zlib, encoding, 31}
-      "deflate" -> {:zlib, "deflate", 15}
+      encoding when encoding in ["gzip", "x-gzip"] -> {:zlib, encoding}
+      "deflate" -> {:zlib, "deflate"}
       other -> {:unsupported, other}
     end
   end
@@ -474,8 +474,13 @@ defmodule PetstoreClient.StreamBody do
       nil ->
         {:ok, state, data}
 
-      {:zlib, label, window_bits} ->
-        decode_zlib(state, label, window_bits, data)
+      {:zlib, "deflate" = label} ->
+        zstream = :zlib.open()
+        :ok = :zlib.inflateInit(zstream, 15)
+        inflate(%{state | decoder: {:open, label, zstream}}, label, zstream, data)
+
+      {:zlib, label} ->
+        gunzip(state, label, gzip_open(), data)
 
       {:unsupported, label} ->
         {:error,
@@ -483,13 +488,123 @@ defmodule PetstoreClient.StreamBody do
 
       {:open, label, zstream} ->
         inflate(state, label, zstream, data)
+
+      {:gzip, label, gzip} ->
+        gunzip(state, label, gzip, data)
     end
   end
 
-  defp decode_zlib(state, label, window_bits, data) do
+  defp gunzip(state, label, gzip, data) do
+    {gzip, parts} = gzip_feed(gzip, data, [], fn output, parts -> [parts, output] end)
+    {:ok, %{state | decoder: {:gzip, label, gzip}}, IO.iodata_to_binary(parts)}
+  rescue
+    error ->
+      {:error,
+       decode_error(
+         "Failed to decompress #{label} response body: #{Exception.message(error)}",
+         state,
+         error
+       )}
+  end
+
+  # A gzip body is one member or several (RFC 1952 section 2.2), and what follows the last one without the
+  # magic bytes 1F 8B is ignored. `:zlib` does not say where in its input a member ended, so the input is cut
+  # in front of every 1F 8B, and a member has ended with a piece when the last bytes of that piece are the
+  # trailer (checksum and size) of what the member decoded to.
+  @gzip_magic <<0x1F, 0x8B>>
+
+  # The shortest member: a header of 10 bytes, 2 of data and the trailer of 8.
+  @gzip_shortest 20
+
+  @doc false
+  # A decoder of a gzip body for `gzip_feed/4`. The caller closes its `zstream`.
+  @spec gzip_open() :: %{
+          zstream: reference(),
+          state: :member,
+          crc: 0,
+          size: 0,
+          fed: 0,
+          tail: <<>>
+        }
+  def gzip_open do
     zstream = :zlib.open()
-    :ok = :zlib.inflateInit(zstream, window_bits)
-    inflate(%{state | decoder: {:open, label, zstream}}, label, zstream, data)
+    :ok = :zlib.inflateInit(zstream, 31)
+    %{zstream: zstream, state: :member, crc: 0, size: 0, fed: 0, tail: <<>>}
+  end
+
+  @doc false
+  # Decodes the next bytes of a gzip body, wherever they were cut. `take` gets each piece of the output, at
+  # most one window of it, and the accumulator, so it can stop a body that grows too large by raising.
+  @spec gzip_feed(map(), binary(), acc, (iodata(), acc -> acc)) :: {map(), acc} when acc: term()
+  def gzip_feed(gzip, data, acc, take) do
+    data
+    |> gzip_pieces()
+    |> Enum.reduce({gzip, acc}, fn piece, {gzip, acc} -> gzip_piece(gzip, piece, acc, take) end)
+  end
+
+  defp gzip_pieces(data) do
+    cuts =
+      for {position, _length} <- :binary.matches(data, @gzip_magic), position > 0, do: position
+
+    [0 | cuts]
+    |> Enum.zip(cuts ++ [byte_size(data)])
+    |> Enum.map(fn {from, to} -> binary_part(data, from, to - from) end)
+  end
+
+  defp gzip_piece(%{state: :over} = gzip, _piece, acc, _take), do: {gzip, acc}
+
+  defp gzip_piece(%{state: :member} = gzip, piece, acc, take) do
+    fed = gzip.fed + byte_size(piece)
+    joined = gzip.tail <> piece
+    tail = binary_part(joined, byte_size(joined), -min(byte_size(joined), 9))
+
+    gzip_inflate(
+      %{gzip | fed: fed, tail: tail},
+      :zlib.safeInflate(gzip.zstream, piece),
+      acc,
+      take
+    )
+  end
+
+  # Between two members: `held` is what came after the last one, nothing or the first magic byte.
+  defp gzip_piece(%{state: {:ended, held}} = gzip, piece, acc, take) do
+    case held <> piece do
+      <<0x1F, 0x8B, _rest::binary>> = next ->
+        :ok = :zlib.inflateReset(gzip.zstream)
+        gzip_piece(%{gzip | state: :member, crc: 0, size: 0, fed: 0, tail: <<>>}, next, acc, take)
+
+      next when next in [<<>>, <<0x1F>>] ->
+        {%{gzip | state: {:ended, next}}, acc}
+
+      _not_gzip ->
+        {%{gzip | state: :over}, acc}
+    end
+  end
+
+  defp gzip_inflate(gzip, {more, output}, acc, take) do
+    gzip = %{
+      gzip
+      | crc: :erlang.crc32(gzip.crc, output),
+        size: gzip.size + IO.iodata_length(output)
+    }
+
+    acc = take.(output, acc)
+
+    if more == :continue,
+      do: gzip_inflate(gzip, :zlib.safeInflate(gzip.zstream, []), acc, take),
+      else: {gzip_ended(gzip), acc}
+  end
+
+  defp gzip_ended(%{fed: fed} = gzip) when fed < @gzip_shortest, do: gzip
+
+  defp gzip_ended(gzip) do
+    trailer = <<gzip.crc::32-little, gzip.size::32-little>>
+
+    cond do
+      String.ends_with?(gzip.tail, trailer) -> %{gzip | state: {:ended, <<>>}}
+      gzip.tail == trailer <> <<0x1F>> -> %{gzip | state: {:ended, <<0x1F>>}}
+      true -> gzip
+    end
   end
 
   defp inflate(state, label, zstream, data) do
@@ -535,9 +650,42 @@ defmodule PetstoreClient.StreamBody do
          PetstoreClient.Errors.StreamException.exception(message: truncated, status_code: 0)}
       )
     else
-      release_decoder(state)
-      %{state | terminal: :done, decoder: nil}
+      case decoded_whole(state) do
+        :ok ->
+          release_decoder(state)
+          %{state | terminal: :done, decoder: nil}
+
+        {:error, exception} ->
+          finish(state, {:error, exception})
+      end
     end
+  end
+
+  # An encoded body that stops before the end of its compressed data is a network error and never a short
+  # success (D1155), as for a buffered body: `:zlib.inflateEnd/1` raises when the data did not end. A body of no
+  # bytes passes through for any encoding, also when HTTP/2 ends it with an empty DATA frame.
+  defp decoded_whole(%{wire: 0}), do: :ok
+
+  defp decoded_whole(%{decoder: {:open, label, zstream}} = state),
+    do: decoded_whole(state, label, zstream)
+
+  defp decoded_whole(%{decoder: {:gzip, label, gzip}} = state),
+    do: decoded_whole(state, label, gzip.zstream)
+
+  defp decoded_whole(_state), do: :ok
+
+  defp decoded_whole(state, label, zstream) do
+    :zlib.inflateEnd(zstream)
+  rescue
+    error ->
+      {:error,
+       PetstoreClient.Errors.StreamException.exception(
+         message:
+           "Failed to decompress #{label} response body: it stops inside its compressed data",
+         status_code: 0,
+         cause: error,
+         response_headers: state.headers
+       )}
   end
 
   # Moves to an end state that was reached before the body did: the connection
@@ -552,6 +700,7 @@ defmodule PetstoreClient.StreamBody do
   end
 
   defp release_decoder(%{decoder: {:open, _label, zstream}}), do: :zlib.close(zstream)
+  defp release_decoder(%{decoder: {:gzip, _label, gzip}}), do: :zlib.close(gzip.zstream)
   defp release_decoder(_state), do: :ok
 
   defp abort(state) do

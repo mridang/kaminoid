@@ -121,7 +121,7 @@ class ConstUnion(
     internal object Serializer : kotlinx.serialization.KSerializer<ConstUnion> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("ConstUnion") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         override fun serialize(
@@ -136,7 +136,7 @@ class ConstUnion(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "ConstUnion has no actualInstance to serialize",
+                        "ConstUnion holds a value that is not one of its variants",
                     )
             // Dispatch on the concrete variant type and encode it as its own bare
             // object; the discriminator property lives on the variant itself.
@@ -154,7 +154,7 @@ class ConstUnion(
                             .encodeVariant(jsonEncoder.json, ConstChildA.serializer(), instance),
                     )
                 else -> throw kotlinx.serialization.SerializationException(
-                    "Unsupported ConstUnion variant: ${instance::class.simpleName}",
+                    "ConstUnion holds a value that is not one of its variants",
                 )
             }
         }
@@ -169,7 +169,9 @@ class ConstUnion(
             val obj =
                 element as? kotlinx.serialization.json.JsonObject
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for ConstUnion but found ${element::class.simpleName}",
+                        "Expected a JSON object for ConstUnion, got " +
+                            com.example.petstore.ObjectSerializer
+                                .jsonTypeOf(element),
                     )
             val discriminator =
                 (

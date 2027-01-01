@@ -55,3 +55,5 @@ public struct GetWorkspaceWindowParameter: Codable, Sendable, Equatable, Hashabl
     try container.encode(ObjectSerializer.ordered(self.from), forKey: .from)
   }
 }
+
+extension GetWorkspaceWindowParameter: JSONObjectModel {}

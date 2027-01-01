@@ -79,7 +79,7 @@ class PetProfileUpdate(ApiModel):
 
         The serializer drops every None value, but a required property that
         is nullable, and an optional nullable property with a schema default
-        (D222), must stay on the wire as an explicit null.
+        (D222), must stay on the wire as an explicit null, in its declared place.
         """
         data = handler(self)
         if "nickname" in self.model_fields_set:
@@ -112,7 +112,7 @@ class PetProfileUpdate(ApiModel):
             data.setdefault("treat" if info.by_alias else "treat", None)
         if "notes" in self.model_fields_set:
             data.setdefault("notes" if info.by_alias else "notes", None)
-        return data
+        return self._in_declared_order(data)
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs

@@ -328,6 +328,19 @@ class GoOperationViewTest {
   }
 
   @Test
+  void aRequiredBodyIsRefusedWhenItIsNilAndAnOptionalOrNullableOneIsNot() {
+    assertThat(view().requiredBodies()).isEmpty();
+    op.bodyParam = param("Pet", true);
+    op.vendorExtensions.put("op", Map.of("signatureArgs", List.of(Map.of("kind", "path", "paramName", "id"),
+        Map.of("kind", "body", "paramName", "pet"))));
+    assertThat(view().requiredBodies()).containsExactly(Map.of("argName", "pet", "missingName", "pet", "position", 1));
+    op.bodyParam.isNullable = true;
+    assertThat(view().requiredBodies()).isEmpty();
+    op.bodyParam = param("Pet", false);
+    assertThat(view().requiredBodies()).isEmpty();
+  }
+
+  @Test
   void contentTypeSelectionIsExactUnlessARangeIsDeclared() {
     assertEquals(OFF, view().when().getOrDefault("contentTypeSelections", java.util.List.of()));
     op.vendorExtensions.put("hasMultipleConsumes", true);

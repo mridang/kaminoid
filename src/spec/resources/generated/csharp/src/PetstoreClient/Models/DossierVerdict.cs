@@ -16,7 +16,8 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(DossierVerdictConverter))]
 public class DossierVerdict(object value)
     : IEquatable<DossierVerdict>,
-        global::PetstoreClient.IOneOfWrapper
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -161,7 +162,7 @@ public class DossierVerdict(object value)
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the DossierVerdict union"
+                    "DossierVerdict holds a value that is not one of its variants"
                 );
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(

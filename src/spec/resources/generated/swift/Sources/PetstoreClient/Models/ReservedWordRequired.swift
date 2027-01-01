@@ -60,3 +60,5 @@ public struct ReservedWordRequired: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.event), forKey: .event)
   }
 }
+
+extension ReservedWordRequired: JSONObjectModel {}

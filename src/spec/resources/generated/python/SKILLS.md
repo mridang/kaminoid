@@ -228,7 +228,7 @@ def make_authenticator() -> OAuth2ClientCredentialsAuthenticator:
 
 ## Servers
 
-If the OpenAPI spec defines multiple servers, the generated `petstore_client.servers` module exposes each as a `ServerConfiguration` (e.g., `SERVER_0`, `SERVER_1`, ...) plus an `ALL` list. A server the spec gives a name is also found by that name with `by_name("name")`, which fails with `ValueError` when no server has the name. Pass the desired server's URL to the client:
+If the OpenAPI spec defines multiple servers, the generated `petstore_client.servers` module exposes each as a `ServerConfiguration` (e.g., `SERVER_0`, `SERVER_1`, `SERVER_2`, ...) plus an `ALL` list. A server the spec gives a name is also found by that name with `by_name("name")`, which fails with `ValueError` when no server has the name. Pass the desired server's URL to the client:
 
 ```python file
 from petstore_client.servers import SERVER_0
@@ -342,7 +342,7 @@ async def create_adoption_or_report(client: Client, adoption: Adoption, options:
     except ApiException as e:
         print(f"API error: {e}")
     except OpenAPIException as e:
-        print(f"SDK error (serialization or OAuth2): {e}")
+        print(f"SDK error: {e}")
 ```
 
 ## Configuration

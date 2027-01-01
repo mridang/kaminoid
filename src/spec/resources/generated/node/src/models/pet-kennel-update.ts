@@ -9,7 +9,7 @@
 
 import { PetHousingUpdate } from "./pet-housing-update.js";
 import { Expose, Transform } from "class-transformer";
-import { invalidField } from "../decode-path.js";
+import { invalidField, missingField } from "../decode-path.js";
 import { decodeIntegerField } from "../object-serializer.js";
 
 export class PetKennelUpdate extends PetHousingUpdate {
@@ -96,6 +96,9 @@ export class PetKennelUpdate extends PetHousingUpdate {
    */
   __validate(): void {
     super.__validate();
+    if (this.kind === null) {
+      throw missingField(this.kind, "kind", "kind is required");
+    }
     if (this.kind != null && typeof this.kind !== "string") {
       throw invalidField(
         ["kind"],

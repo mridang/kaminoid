@@ -16,7 +16,7 @@ require 'uri'
 require 'petstore_client'
 
 class FakeAuthCodeClient
-  attr_reader :last_url, :last_body, :urls
+  attr_reader :last_method, :last_url, :last_body, :urls
 
   def initialize(responses)
     @responses = responses
@@ -24,8 +24,9 @@ class FakeAuthCodeClient
     @urls = []
   end
 
-  def send_request(_method, url, _headers, body, **_kwargs)
+  def send_request(method, url, _headers, body, **_kwargs)
     @urls << url
+    @last_method = method
     @last_url = url
     @last_body = body
     response = @responses[@call_index] || @responses.last
@@ -35,6 +36,21 @@ class FakeAuthCodeClient
       body: response[:body].to_json,
       headers: { 'content-type' => 'application/json' }
     )
+  end
+end
+
+# Records the url of every request and refuses each one, so a test can check
+# that nothing was sent.
+class RefusingAuthCodeClient
+  attr_reader :urls
+
+  def initialize
+    @urls = []
+  end
+
+  def send_request(_method, url, _headers, _body, **_kwargs)
+    @urls << url
+    raise 'nothing may be sent before the code is exchanged'
   end
 end
 
@@ -51,7 +67,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     )
   end
 
-  # bhv: authoauthtwoauthcode951
   it 'a client id or client secret with a control character is refused when the authenticator is built' do
     [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each_case do |id, secret, credential|
       refused = assert_raises(ArgumentError) do
@@ -64,7 +79,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     end
   end
 
-  # bhv: misc058
   it 'the configured authorization endpoint and redirect URI reach the URL exactly as configured' do
     url = auth.build_authorization_url
     _(url).must_include 'https://auth.example.com/authorize?'
@@ -74,7 +88,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).must_include 'scope=read%20write'
   end
 
-  # bhv: authoauthtwoauthcode006
   it 'builds authorization url with required params' do
     url = auth.build_authorization_url
     _(url).must_include 'https://auth.example.com/authorize?'
@@ -82,27 +95,33 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).must_include 'client_id=my_client_id'
     _(url).must_include 'redirect_uri='
     _(url).must_include 'scope=read%20write'
+
+    mixed = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+      'https://api.example.com', 'my-client-id', 'my-client-secret',
+      'https://Auth.Example.com:443/authorize', 'https://auth.example.com/token',
+      'https://MyApp.example.com:443/callback', %w[read]
+    )
+    mixed_url = mixed.build_authorization_url
+    _(mixed_url.start_with?('https://Auth.Example.com:443/authorize?')).must_equal true
+    _(URI.decode_www_form(URI(mixed_url).query.to_s).to_h['redirect_uri']).must_equal 'https://MyApp.example.com:443/callback'
   end
 
-  # bhv: authoauthtwoauthcode007
-  it 'builds authorization url with state' do
-    url = auth.build_authorization_url('csrf_state_123')
-    _(url).must_include 'state=csrf_state_123'
+  it 'the authorization url carries the state value' do
+    url = auth.build_authorization_url('csrf-state-123')
+    _(url).must_include 'state=csrf-state-123'
   end
 
-  # bhv: authoauthtwoauthcode018
   it 'omits an empty state from the authorization url' do
     url = auth.build_authorization_url('')
     _(url).wont_include 'state'
     _(url.sub(/&code_challenge=.*/, '')).must_equal auth.build_authorization_url.sub(/&code_challenge=.*/, '')
   end
 
-  # F858: PKCE S256 (RFC 7636, RFC 9700 section 2.1.1).
+  # PKCE S256 (RFC 7636, RFC 9700 section 2.1.1).
   def pkce_challenge_of(url)
     URI.decode_www_form(URI(url).query.to_s).to_h
   end
 
-  # bhv: authoauthtwoauthcode023
   it 'the authorization URL carries a PKCE S256 challenge that the code exchange proves' do
     params = pkce_challenge_of(auth.build_authorization_url('s'))
     _(params['code_challenge_method']).must_equal 'S256'
@@ -110,7 +129,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(params).wont_include 'nonce'
   end
 
-  # bhv: misc077
   it 'a generated PKCE verifier is 43 unreserved characters and differs on every call' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     auth.api_client = client
@@ -122,7 +140,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _([Digest::SHA256.digest(verifier)].pack('m0').tr('+/', '-_').delete('=')).must_equal challenge
   end
 
-  # bhv: authoauthtwoauthcode008
   it 'code exchange proves the challenge of the authorization url' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     auth.api_client = client
@@ -134,14 +151,21 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _([Digest::SHA256.digest(verifier)].pack('m0').tr('+/', '-_').delete('=')).must_equal challenge
   end
 
-  # bhv: authoauthtwoauthcode009
   it 'every authorization URL starts a new verifier' do
     first = pkce_challenge_of(auth.build_authorization_url)['code_challenge']
     second = pkce_challenge_of(auth.build_authorization_url)['code_challenge']
     _(first).wont_equal second
+
+    client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
+    auth.api_client = client
+    auth.exchange_code('auth_code_123')
+    verifier = URI.decode_www_form(client.last_body.to_s).to_h['code_verifier'].to_s
+    _([Digest::SHA256.digest(verifier)].pack('m0').tr('+/', '-_').delete('=')).must_equal second
+
+    auth.exchange_code('auth_code_123')
+    _(client.last_body).wont_include 'code_verifier'
   end
 
-  # bhv: authoauthtwoauthcode001
   it 'a code exchange without a built authorization url sends no code verifier' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     auth.api_client = client
@@ -150,8 +174,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).wont_include 'code_verifier'
   end
 
-  # bhv: auth020
-  it 'a PKCE code verifier is sent only with the first code exchange and never with a refresh' do
+  it 'a pkce code verifier is sent only on first code exchange, never on refresh' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     auth.api_client = client
 
@@ -160,9 +183,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(auth.pkce_verifier).must_be_nil
   end
 
-  # F855: a 401 drops the cached access token and keeps the refresh token.
-  # bhv: authoauthtwoauthcode016
-  it 'invalidateAccessToken drops the access token and keeps the refresh token' do
+  # A 401 drops the cached access token and keeps the refresh token.
+  it 'invalidate access token drops the access token and keeps the refresh token' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => 3600 } },
                                       { status: 200, body: { 'access_token' => 'tok_new', 'expires_in' => 3600 } }
@@ -177,7 +199,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).must_include 'refresh_token=ref_xyz'
   end
 
-  # bhv: authoauthtwoauthcode012
   it 'exchanges code with correct grant type' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => 3600 } }
@@ -185,13 +206,15 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     auth.api_client = client
 
     auth.exchange_code('auth_code_123')
+    _(client.urls.size).must_equal 1
+    _(client.last_method).must_equal :post
+    _(client.last_url).must_equal 'https://auth.example.com/token'
     _(client.last_body).must_include 'grant_type=authorization_code'
     _(client.last_body).must_include 'code=auth_code_123'
     _(client.last_body).must_include 'client_id=my_client_id'
     _(client.last_body).must_include 'client_secret=my_client_secret'
   end
 
-  # bhv: authoauthtwoauthcode032
   it 'the authorization code exchange body uses a fixed parameter order' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_abc', 'expires_in' => 3600 } }
@@ -202,21 +225,20 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).must_equal 'grant_type=authorization_code&code=auth_code_123&client_id=my_client_id&client_secret=my_client_secret&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback'
   end
 
-  # bhv: authoauthtwoauthcode015
   it 'includes refresh token on refresh' do
     client = FakeAuthCodeClient.new([
-                                      { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => -1 } },
-                                      { status: 200, body: { 'access_token' => 'tok_refreshed', 'expires_in' => 3600 } }
+                                      { status: 200, body: { 'access_token' => 'tok1', 'refresh_token' => 'ref1', 'expires_in' => 0 } },
+                                      { status: 200, body: { 'access_token' => 'tok2', 'expires_in' => 3600 } }
                                     ])
     auth.api_client = client
 
-    auth.exchange_code('auth_code_123')
+    auth.exchange_code('auth-code-xyz')
     headers = auth.auth_headers
-    _(headers['Authorization']).must_equal 'Bearer tok_refreshed'
-    _(client.last_body).must_include 'refresh_token=ref_xyz'
+    _(client.last_body).must_include 'refresh_token=ref1'
+    _(client.last_body).must_include 'grant_type=refresh_token'
+    _(headers['Authorization']).must_equal 'Bearer tok2'
   end
 
-  # bhv: authoauthtwoauthcode026
   it 'the refresh grant carries the client credentials' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => -1 } },
@@ -231,7 +253,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).must_include 'client_secret=my_client_secret'
   end
 
-  # bhv: authoauthtwoauthcode002
   it 'a rejected refresh surfaces OAuth2 server exception after one POST' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => -1 } },
@@ -245,7 +266,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.urls.length).must_equal 2
   end
 
-  # bhv: authoauthtwoauthcode021
   it 'second exchange code sends the new code' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_one', 'refresh_token' => 'ref_one', 'expires_in' => 3600 } },
@@ -261,7 +281,16 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal 'Bearer tok_two'
   end
 
-  # bhv: auth053
+  it 'a successful code exchange makes the authenticator send the new access token' do
+    client = FakeAuthCodeClient.new(
+      [{ status: 200, body: { 'access_token' => 'tok1', 'refresh_token' => 'ref1', 'expires_in' => 3600 } }]
+    )
+    auth.api_client = client
+
+    auth.exchange_code('auth-code-xyz')
+    _(auth.auth_headers['Authorization']).must_equal 'Bearer tok1'
+  end
+
   it 'exchanging a code discards any refresh token previously held' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_one', 'refresh_token' => 'ref_one', 'expires_in' => 3600 } },
@@ -276,7 +305,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(manager.refresh_token).must_be_nil
   end
 
-  # bhv: authoauthtwoauthcode022
   it 'second exchange without refresh token drops the old refresh token' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_one', 'refresh_token' => 'ref_one', 'expires_in' => 3600 } },
@@ -294,7 +322,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.urls.length).must_equal 2
   end
 
-  # bhv: authoauthtwoauthcode013
   it 'failed exchange keeps the previous session' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_one', 'refresh_token' => 'ref_one', 'expires_in' => 3600 } },
@@ -307,35 +334,15 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(auth.auth_headers['Authorization']).must_equal 'Bearer tok_one'
   end
 
-  # bhv: authoauthtwoauthcode027
-  it 'a request made before the authorization code is exchanged fails' do
-    # Requesting a token before the code exchange is a wrong call order:
-    # the invalid-state RuntimeError, not an SDK error.
-    error = assert_raises(RuntimeError) do
-      auth.auth_headers
-    end
-    _(error).must_be_instance_of RuntimeError
-    _(error).wont_be_kind_of ::Petstore::Client::Errors::OpenAPIException
-  end
-
-  # bhv: authoauthtwoauthcode014
-  it 'get host returns configured host' do
+  it 'the authenticator reports the host it was configured with' do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
-  # bhv: auth052
   it 'an OAuth authenticator with no token refuses to produce headers' do
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
   end
 
-  # bhv: misc062
-  it 'the authorization URL from a per scheme wrapper carries that schemes declared scopes' do
-    url = auth.build_authorization_url
-    _(url).must_include 'scope=read%20write'
-  end
-
-  # bhv: misc076
   it 'a call made during a code exchange reuses the discovered configuration' do
     failing = Class.new do
       def send_request(*_args, **_kwargs)
@@ -348,14 +355,12 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
   end
 
-  # bhv: auth048
   it 'the authorization code flow builds the exact authorize URL with the declared scopes' do
     url = auth.build_authorization_url
     _(url.split('?').first).must_equal 'https://auth.example.com/authorize'
     _(url).must_include 'scope=read%20write'
   end
 
-  # bhv: auth054
   it 'a non success token response surfaces as an OAuth2 server error with status and body' do
     auth.api_client = FakeAuthCodeClient.new([
                                                { status: 400, body: { 'error' => 'invalid_grant', 'error_description' => 'code expired' } }
@@ -365,7 +370,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(err.raw_body).must_include 'invalid_grant'
   end
 
-  # bhv: auth055
   it 'a network failure during a token request reaches the caller unchanged' do
     failing = Class.new do
       def send_request(*_args, **_kwargs)
@@ -377,7 +381,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(err.message).must_equal 'connection reset'
   end
 
-  # bhv: authoauthtwoauthcode030
   it 'auth headers before the code exchange fail naming the exchange call to make first' do
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
@@ -385,20 +388,25 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
 
   # oauth-exchangecode-no-empty-code-guard: an empty/blank authorization
   # code must be rejected before issuing the token POST.
-  # bhv: authoauthtwoauthcode010
   it 'exchanging an empty authorization code is refused' do
     auth.api_client = FakeAuthCodeClient.new([{ status: 200, body: {} }])
     err = assert_raises(ArgumentError) { auth.exchange_code('') }
     _(err.message).must_equal 'Authorization code must not be empty'
+    blank = _ { auth.exchange_code('  ') }.must_raise ArgumentError
+    _(blank.message).must_equal 'Authorization code must not be empty'
   end
 
-  # bhv: authoauthtwoauthcode011
+  it 'an oauth2 authorization code error is a plain error with no source' do
+    auth.api_client = FakeAuthCodeClient.new([{ status: 400, body: { 'error' => 'invalid_grant' } }])
+    err = assert_raises(Petstore::Client::Errors::OAuth2ServerException) { auth.exchange_code('abc') }
+    _(err.cause).must_be_nil
+  end
+
   it 'exchange code rejects whitespace only code' do
     auth.api_client = FakeAuthCodeClient.new([{ status: 200, body: {} }])
     _(-> { auth.exchange_code('   ') }).must_raise ArgumentError
   end
 
-  # bhv: authoauthtwoauthcode003
   it 'auth headers before exchange returns recoverable error' do
     # Calling auth_headers before exchange_code is a precondition violation.
     # It must surface as a catchable exception so callers can recover --
@@ -415,7 +423,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(auth.host).must_equal 'https://api.example.com'
   end
 
-  # bhv: authoauthtwoauthcode005
   it 'authorize url with existing query string uses amp separator' do
     auth_with_query = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
       'https://api.example.com',
@@ -433,29 +440,7 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url.count('?')).must_equal 1
   end
 
-  # bhv: authbasic006
-  it 'the authorization code authenticator hides its secrets when printed' do
-    # client-secret-leak-in-default-repr: the default Object#inspect dumps
-    # every instance variable, leaking @client_secret. The overridden
-    # inspect must mask it.
-    secret_auth = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
-      'https://api.example.com',
-      'my_client_id',
-      'super_secret_value',
-      'https://auth.example.com/authorize',
-      'https://auth.example.com/token',
-      'https://app.example.com/callback',
-      %w[read write]
-    )
-
-    _(secret_auth.inspect).wont_include 'super_secret_value'
-    _(secret_auth.inspect).must_include '***'
-    _(secret_auth.to_s).wont_include 'super_secret_value'
-    _(secret_auth.to_s).wont_include 'super_secret_value'
-  end
-
-  # bhv: authoauthtwoauthcode024
-  it 'the code exchange goes to tokenUrl and the refresh grant to refreshUrl' do
+  it 'the code exchange goes to token url and the refresh grant to refresh url' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_abc', 'refresh_token' => 'ref_xyz', 'expires_in' => -1 } },
                                       { status: 200, body: { 'access_token' => 'tok_refreshed', 'expires_in' => 3600 } }
@@ -472,13 +457,21 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.urls).must_equal ['https://auth.example.com/token', 'https://auth.example.com/refresh']
   end
 
-  # bhv: authoauthtwoauthcode004
   it 'the authorization URL percent encodes reserved punctuation and keeps tilde literal' do
     url = auth.build_authorization_url("state~*!'()")
     _(url).must_include 'state=state~%2A%21%27%28%29'
+
+    special = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+      'https://api.example.com', "id-._~*!'()", 'my-client-secret', 'https://auth.example.com/authorize',
+      'https://auth.example.com/token', 'https://app.example.com/callback', ['a~b', 'c*d']
+    )
+    special_url = special.build_authorization_url("st~*!'() x")
+    _(special_url).must_include 'client_id=id-._~%2A%21%27%28%29&'
+    _(special_url).must_include 'state=st~%2A%21%27%28%29%20x'
+    _(special_url).must_include 'redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback&'
+    _(special_url).must_include 'scope=a~b%20c%2Ad'
   end
 
-  # bhv: authoauthtwoauthcode017
   it 'the code exchange body keeps tilde literal and percent encodes reserved punctuation' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok_abc', 'expires_in' => 3600 } }
@@ -495,15 +488,19 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).must_include 'client_secret=secret~%2A%21%27%28%29'
   end
 
-  # bhv: authoauthtwoauthcode025
+  it 'the string form of an authorization code authenticator masks the client secret' do
+    _(auth.inspect).wont_include 'my_client_secret'
+    _(auth.to_s).wont_include 'my_client_secret'
+    _(auth.inspect).must_include '***'
+  end
+
   it 'the redacted repr shows the non secret fields' do
     _(auth.inspect).must_equal(
       "#<#{auth.class.name} host=\"https://api.example.com\" client_id=\"my_client_id\" client_secret=\"***\">"
     )
   end
 
-  # bhv: auth008
-  it 'the PKCES 256 challenge matches the RFC 7636 appendix b value' do
+  it 'the pkce s256 challenge matches the rfc 7636 appendix b value' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     appendix_b = 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'
     pinned = Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
@@ -517,9 +514,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     verifier = URI.decode_www_form(client.last_body.to_s).to_h['code_verifier']
     _(verifier).must_equal appendix_b
     _([Digest::SHA256.digest(verifier)].pack('m0').tr('+/', '-_').delete('=')).must_equal 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
+    source = File.read($LOADED_FEATURES.grep(%r{auth/oauth/oauth2_authorization_code_authenticator\.rb\z}).fetch(0))
+    _(source).must_include "require 'digest/sha2'"
   end
 
-  # bhv: auth014
   it 'the authorization URL encodes spaces between scopes as %20 and never as a plus sign' do
     url = auth.build_authorization_url
 
@@ -527,7 +525,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).wont_include '+'
   end
 
-  # bhv: auth017
   it 'a form token request writes a space as plus and encodes other reserved punctuation' do
     client = FakeAuthCodeClient.new([{ status: 200, body: { 'access_token' => 'tok', 'expires_in' => 3600 } }])
     auth.api_client = client
@@ -536,7 +533,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).must_include 'code=a+b%2Fc%3Ad%26e%3Df%2Bg~h-i.j_k%2Al'
   end
 
-  # bhv: auth019
   it 'the authorization URL and token request bodies keep one fixed parameter order and encoding' do
     url = auth.build_authorization_url('s1')
 
@@ -547,7 +543,6 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(url).must_match(/&code_challenge=[A-Za-z0-9_-]{43}&code_challenge_method=S256\z/)
   end
 
-  # bhv: auth028
   it 'when the first code exchange fails no session is recorded' do
     client = FakeAuthCodeClient.new([{ status: 400, body: { 'error' => 'invalid_grant' } }])
     auth.api_client = client
@@ -557,15 +552,21 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     err = _(-> { auth.auth_headers }).must_raise RuntimeError
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
   end
-  # bhv: langruby097
-  it 'the SHA 256 implementation is loaded with the authorization code authenticator' do
-    source = File.read($LOADED_FEATURES.grep(%r{auth/oauth/oauth2_authorization_code_authenticator\.rb\z}).fetch(0))
 
-    _(source).must_include "require 'digest/sha2'"
+  it 'the sha256 digest matches the published known answers' do
+    # SHA-256 known answers (FIPS 180-4): the S256 challenge is the unpadded base64url
+    # encoding of the digest of the verifier, so the digest must match these values.
+    {
+      '' => 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      'abc' => 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+      'abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq' =>
+        '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'
+    }.each do |input, hex|
+      _(Digest::SHA256.hexdigest(input)).must_equal hex
+    end
   end
 
-  # bhv: authoauthtwoauthcode950
-  it 'a restored token lets the authorization code authenticator authenticate without a code exchange, and a revoked one needs a new exchange' do
+  it 'a restored token authenticates without an exchange and a revoked one needs a new exchange' do
     client = FakeAuthCodeClient.new([
                                       { status: 200, body: { 'access_token' => 'tok2', 'refresh_token' => 'ref2', 'expires_in' => 3600 } },
                                       { status: 200, body: {} }
@@ -582,5 +583,14 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     _(client.last_body).must_equal 'client_id=my_client_id&client_secret=my_client_secret&token=ref2&token_type_hint=refresh_token'
     err = assert_raises(RuntimeError) { auth.auth_headers }
     _(err.message).must_equal 'Must call exchange_code() before making API requests'
+  end
+
+  it 'a call with an authorization code that was never exchanged fails before it is sent' do
+    client = RefusingAuthCodeClient.new
+    auth.api_client = client
+
+    err = assert_raises(RuntimeError) { auth.auth_headers }
+    _(err.message).must_equal 'Must call exchange_code() before making API requests'
+    _(client.urls).must_be_empty
   end
 end

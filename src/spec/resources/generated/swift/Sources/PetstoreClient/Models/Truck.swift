@@ -75,3 +75,5 @@ public struct Truck: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.payloadKg), forKey: .payloadKg)
   }
 }
+
+extension Truck: JSONObjectModel {}

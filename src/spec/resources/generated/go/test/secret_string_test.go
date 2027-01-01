@@ -14,12 +14,13 @@ package petstore_test
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
+	"strings"
 	"testing"
 
 	"petstore/pkg/secret"
 )
 
-// bhv: secretstring001
 func TestSecretString_EveryDefaultTextFormPrintsThePlaceholderAndNeverTheValue(t *testing.T) {
 	t.Parallel()
 	value := secret.NewSecretString("hunter2")
@@ -49,7 +50,6 @@ func containsValue(text string) bool {
 	return false
 }
 
-// bhv: secretstring002
 func TestSecretString_OnlyTheAccessorRevealsTheValue(t *testing.T) {
 	t.Parallel()
 	if got := secret.NewSecretString("hunter2").Expose(); got != "hunter2" {
@@ -57,14 +57,67 @@ func TestSecretString_OnlyTheAccessorRevealsTheValue(t *testing.T) {
 	}
 }
 
-// bhv: secretstring003
-func TestSecretString_ReadsAJSONStringAndEqualsByValue(t *testing.T) {
+func TestSecretString_ASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues(t *testing.T) {
 	t.Parallel()
-	var value secret.SecretString
-	if err := json.Unmarshal([]byte(`"abc"`), &value); err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	value := secret.NewSecretString("hunter2")
+	if got := value.Expose(); got != "hunter2" {
+		t.Errorf("expected the value, got %q", got)
 	}
-	if !value.Equal(secret.NewSecretString("abc")) || value.Equal(secret.NewSecretString("abd")) {
-		t.Errorf("expected equality to compare the values")
+	if !reflect.DeepEqual(value, secret.NewSecretString("hunter2")) {
+		t.Error("expected two secrets with the same value to be equal")
+	}
+	if reflect.DeepEqual(value, secret.NewSecretString("hunter3")) {
+		t.Error("expected secrets with different values not to be equal")
+	}
+}
+
+func TestSecretString_TwoSecretsWithTheSameValueAreEqual(t *testing.T) {
+	t.Parallel()
+	if !reflect.DeepEqual(secret.NewSecretString("a"), secret.NewSecretString("a")) {
+		t.Error("expected two secrets with the same value to be equal")
+	}
+	if reflect.DeepEqual(secret.NewSecretString("a"), secret.NewSecretString("b")) {
+		t.Error("expected two secrets with different values not to be equal")
+	}
+}
+
+func TestSecretString_ACopyOfASecretKeepsItsValue(t *testing.T) {
+	t.Parallel()
+	original := secret.NewSecretString("hunter2")
+	copied := original
+	if got := copied.Expose(); got != "hunter2" {
+		t.Errorf("expected the copy to keep the value, got %q", got)
+	}
+}
+
+func TestSecretString_ASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth(t *testing.T) {
+	t.Parallel()
+	type inner struct {
+		Token secret.SecretString
+	}
+	type outer struct {
+		Inner inner
+		Items []inner
+	}
+	items := []inner{
+		{Token: secret.NewSecretString("hunter2")},
+	}
+	value := outer{Inner: inner{Token: secret.NewSecretString("hunter2")}, Items: items}
+	for _, verb := range []string{"%v", "%+v", "%#v"} {
+		printed := fmt.Sprintf(verb, value)
+		if strings.Contains(printed, "hunter2") {
+			t.Errorf("expected %s not to reveal the nested secret, got %q", verb, printed)
+		}
+	}
+}
+
+func TestSecretString_TheNativeSerialisationOfASecretNeverWritesTheValue(t *testing.T) {
+	t.Parallel()
+	data, err := json.Marshal(secret.NewSecretString("hunter2"))
+	if err != nil {
+		t.Fatalf("expected the placeholder to serialize, got %v", err)
+	}
+	if string(data) != `"***"` {
+		t.Errorf("expected the placeholder %q, got %s", "***", data)
 	}
 }

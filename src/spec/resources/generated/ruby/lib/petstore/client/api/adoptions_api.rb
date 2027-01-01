@@ -42,6 +42,8 @@ module Petstore::Client
       # @param options [CreateAdoptionOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
       # @return [Adoption]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /adoptions</tt>
       def create_adoption(adoption, options = nil)
         result = create_adoption_with_http_info(adoption, options)
         # This operation declares a non-void return type. When the server
@@ -168,6 +170,8 @@ module Petstore::Client
       # @raise [::Petstore::Client::Errors::BadRequestException] on HTTP 400
       # @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
       # @see https://example.com/docs/filtering Find out more about filtering
+      #
+      # <tt>GET /pet/findByStatus</tt>
       def find_pets_by_status(options = nil)
         result = find_pets_by_status_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -320,6 +324,8 @@ module Petstore::Client
       # @return [AdoptionResult]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>GET /adoptions/{adoptionId}</tt>
       def get_adoption(adoption_id, options = nil)
         result = get_adoption_with_http_info(adoption_id, options)
         # This operation declares a non-void return type. When the server
@@ -465,6 +471,8 @@ module Petstore::Client
       # @return [nil]
       # @raise [ApiException] if fails to make API call
       # @raise [::Petstore::Client::Errors::NotFoundException] on HTTP 404
+      #
+      # <tt>PUT /adoptions/{adoptionId}/contract</tt>
       def upload_adoption_contract(adoption_id, body, options = nil)
         upload_adoption_contract_with_http_info(adoption_id, body, options).data
       end

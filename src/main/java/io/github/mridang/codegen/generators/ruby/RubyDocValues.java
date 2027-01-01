@@ -72,7 +72,8 @@ final class RubyDocValues {
                 ? Map.of("name", license, "urls", OptionalBlock.of(isSet(address) ? address : null))
                 : null));
         value("rubyRepositoryLinks", "repositoryUrl");
-        value("rubyHomepageLinks", "homepageUrl");
+        final Object homepage = read.apply("homepageUrl");
+        value("rubyHomepageLinks", isSet(homepage) ? "homepageUrl" : "infoContactUrl");
         value("rubyDocumentationLinks", "documentationUrl");
         value("rubyIssueLinks", "issueTrackerUrl");
     }
@@ -106,6 +107,7 @@ final class RubyDocValues {
         final List<Map<String, Object>> scopes = new ArrayList<>();
         final List<Map<String, Object>> groups = new ArrayList<>();
         final List<Map<String, Object>> serverTypes = new ArrayList<>();
+        final List<Map<String, Object>> requiredBodies = new ArrayList<>();
         List<Map<String, Object>> firstOperations = List.of();
         final List<?> apis = list(member(read.apply("apiInfo"), "apis"));
         for (int i = 0; i < apis.size(); i++) {
@@ -120,6 +122,7 @@ final class RubyDocValues {
                 final CodegenOperation operation = (CodegenOperation) entry;
                 scopes.add(scopeRow(operation));
                 members.add(memberRow(operation));
+                requiredBodies.addAll(requiredBody(operation, text(group.get("classname"))));
             }
             final Map<String, Object> row = new HashMap<>();
             row.put("classname", text(group.get("classname")));
@@ -143,6 +146,17 @@ final class RubyDocValues {
         data.put("rubyFirstGroups", !groups.isEmpty() && !apis.isEmpty() ? List.of(groups.getFirst()) : List.of());
         data.put("rubyInlineServerTypes", serverTypes);
         data.put("rubyFirstOperations", firstOperations);
+        data.put("rubyRequiredBodies", requiredBodies);
+    }
+
+    /** The one row of an operation that needs a request body, for the tests that call it; no row for any other. */
+    static List<Map<String, Object>> requiredBody(final CodegenOperation operation, final String apiClass) {
+        final CodegenParameter body = operation.bodyParam;
+        if (body == null || !body.required || !operation.formParams.isEmpty()) {
+            return List.of();
+        }
+        return List.of(Map.of("apiClass", apiClass, "operationId", text(operation.operationId),
+                "paramName", text(body.paramName), "typeName", text(body.dataType)));
     }
 
     static Map<String, Object> scopeRow(final CodegenOperation operation) {

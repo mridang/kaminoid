@@ -107,7 +107,7 @@ class CountShelvesResponse(
             val instance =
                 value.actualInstance
                     ?: throw kotlinx.serialization.SerializationException(
-                        "CountShelvesResponse has no actualInstance to serialize",
+                        "CountShelvesResponse holds a value that is not one of its variants",
                     )
             // format:byte variants travel on the wire as base64 strings, NOT as JSON
             // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
@@ -161,7 +161,7 @@ class CountShelvesResponse(
                 // wrapped value is not this variant; try the next
             }
             throw kotlinx.serialization.SerializationException(
-                "Unsupported CountShelvesResponse variant: ${instance::class.simpleName}",
+                "CountShelvesResponse holds a value that is not one of its variants",
             )
         }
 

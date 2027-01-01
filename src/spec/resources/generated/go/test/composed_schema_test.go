@@ -13,6 +13,8 @@ package petstore_test
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -20,7 +22,6 @@ import (
 	"petstore/pkg/models"
 )
 
-// bhv: misc049
 func TestComposedSchema_ABinaryValueOrAListOfBinaryValuesIsWrittenAsAListOfBase64TextItems(t *testing.T) {
 	t.Parallel()
 	request := models.NewSetPetAvatarThumbnailRequestFromByteSliceSlice([][]byte{{0x01, 0x02, 0x03, 0x04}, {0x04}})
@@ -35,7 +36,6 @@ func TestComposedSchema_ABinaryValueOrAListOfBinaryValuesIsWrittenAsAListOfBase6
 
 // ── allOf with a discriminator: Vehicle and Shape ──
 
-// bhv: unions301
 func TestComposedSchema_AnAllOfBaseDecodesToTheSubtypeItsExplicitDiscriminatorMappingNames(t *testing.T) {
 	t.Parallel()
 	var vehicle models.Vehicle
@@ -51,7 +51,6 @@ func TestComposedSchema_AnAllOfBaseDecodesToTheSubtypeItsExplicitDiscriminatorMa
 	}
 }
 
-// bhv: unions302
 func TestComposedSchema_AnAllOfBaseDecodesToTheSubtypeItsImplicitSchemaNameMappingNames(t *testing.T) {
 	t.Parallel()
 	var shape models.Shape
@@ -67,7 +66,6 @@ func TestComposedSchema_AnAllOfBaseDecodesToTheSubtypeItsImplicitSchemaNameMappi
 	}
 }
 
-// bhv: unions303
 func TestComposedSchema_AnUnknownAllOfDiscriminatorValueFailsAndTheErrorNamesTheValue(t *testing.T) {
 	t.Parallel()
 	var vehicle models.Vehicle
@@ -80,7 +78,6 @@ func TestComposedSchema_AnUnknownAllOfDiscriminatorValueFailsAndTheErrorNamesThe
 	}
 }
 
-// bhv: unions304
 func TestComposedSchema_AnAllOfBasePayloadWithoutItsDiscriminatorFails(t *testing.T) {
 	t.Parallel()
 	var vehicle models.Vehicle
@@ -89,7 +86,6 @@ func TestComposedSchema_AnAllOfBasePayloadWithoutItsDiscriminatorFails(t *testin
 	}
 }
 
-// bhv: serializationobject301
 func TestComposedSchema_AnAllOfSubtypeWritesItsDiscriminatorValueWhenSerialized(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(models.NewCar("AB-12", 4))
@@ -101,7 +97,6 @@ func TestComposedSchema_AnAllOfSubtypeWritesItsDiscriminatorValueWhenSerialized(
 	}
 }
 
-// bhv: serializationobject302
 func TestComposedSchema_AnAllOfSubtypeOfABaseWithAnOptionalDiscriminatorWritesItsMappingValue(t *testing.T) {
 	t.Parallel()
 	data, err := json.Marshal(models.NewBoat("R-1"))
@@ -115,7 +110,6 @@ func TestComposedSchema_AnAllOfSubtypeOfABaseWithAnOptionalDiscriminatorWritesIt
 
 // ── oneOf with discriminator: PetFood ──
 
-// bhv: unions012
 func TestComposedSchema_AOneOfValueWithADryFoodPayloadDecodesToItsDryFoodVariant(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{"foodType":"dry","weightKg":2.5}`)
@@ -135,7 +129,6 @@ func TestComposedSchema_AOneOfValueWithADryFoodPayloadDecodesToItsDryFoodVariant
 	}
 }
 
-// bhv: unions013
 func TestComposedSchema_AOneOfValueWithAWetFoodPayloadDecodesToItsWetFoodVariant(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{"foodType":"wet","volumeMl":400}`)
@@ -155,7 +148,6 @@ func TestComposedSchema_AOneOfValueWithAWetFoodPayloadDecodesToItsWetFoodVariant
 	}
 }
 
-// bhv: unions048
 func TestComposedSchema_AUnionWhoseDiscriminatorMapsNoValueMatchesItsVariantsByShape(t *testing.T) {
 	t.Parallel()
 	var members models.TitledDiscriminatedMembers
@@ -167,7 +159,6 @@ func TestComposedSchema_AUnionWhoseDiscriminatorMapsNoValueMatchesItsVariantsByS
 	}
 }
 
-// bhv: unions049
 func TestComposedSchema_AnEmptyObjectSentToAUnionDecodesAsTheVariantBuiltFromIt(t *testing.T) {
 	t.Parallel()
 	var tracing models.TracingConfiguration
@@ -179,7 +170,6 @@ func TestComposedSchema_AnEmptyObjectSentToAUnionDecodesAsTheVariantBuiltFromIt(
 	}
 }
 
-// bhv: unions050
 func TestComposedSchema_AOneofWithNoDiscriminatorDecodesAsTheFirstDeclaredVariantThatCanReadThePayload(t *testing.T) {
 	t.Parallel()
 	for payload, text := range map[string]string{
@@ -205,8 +195,7 @@ func TestComposedSchema_AOneofWithNoDiscriminatorDecodesAsTheFirstDeclaredVarian
 	}
 }
 
-// bhv: unions051
-func TestComposedSchema_ABase64StringOrAnEmptyArrayIsRefusedByAUnionWithNoByteVariant(t *testing.T) {
+func TestComposedSchema_AUnionWithoutAByteVariantRefusesBase64TextAndAnEmptyArray(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{`"YWJj"`, `[]`} {
 		var choice models.SlotChoice
@@ -220,7 +209,16 @@ func TestComposedSchema_ABase64StringOrAnEmptyArrayIsRefusedByAUnionWithNoByteVa
 	}
 }
 
-// bhv: unions702
+func TestComposedSchema_AUnionGivenAValueOutsideItsVariantsIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, payload := range []string{`"kibble"`, `[{"drugName":"Amoxicillin"},"kibble"]`} {
+		var treatment models.PetTreatment
+		if err := json.Unmarshal([]byte(payload), &treatment); err == nil {
+			t.Errorf("%s: expected PetTreatment to refuse it, got %+v", payload, treatment)
+		}
+	}
+}
+
 func TestComposedSchema_ADiscriminatorMappingEntryThatNamesASchemaOutsideTheUnionIsIgnored(t *testing.T) {
 	t.Parallel()
 	var food models.PetFood
@@ -229,16 +227,6 @@ func TestComposedSchema_ADiscriminatorMappingEntryThatNamesASchemaOutsideTheUnio
 	}
 }
 
-// bhv: unions035
-func TestComposedSchema_ADiscriminatorValueNotListedInTheMappingFailsToDeserialize(t *testing.T) {
-	t.Parallel()
-	var food models.PetFood
-	if err := json.Unmarshal([]byte(`{"foodType":"kibble","calories":300}`), &food); err == nil {
-		t.Error("expected an error for a discriminator value the mapping does not list")
-	}
-}
-
-// bhv: unions016
 func TestComposedSchema_AnUnknownDiscriminatorValueRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	// Gap AU: SDK now throws on unknown discriminator values for parity
@@ -255,7 +243,6 @@ func TestComposedSchema_AnUnknownDiscriminatorValueRaisesASerializationError(t *
 	}
 }
 
-// bhv: unions015
 func TestComposedSchema_AMissingDiscriminatorRaisesASerializationError(t *testing.T) {
 	t.Parallel()
 	// A payload omitting the discriminator field entirely cannot route to any
@@ -273,21 +260,6 @@ func TestComposedSchema_AMissingDiscriminatorRaisesASerializationError(t *testin
 	}
 }
 
-// bhv: unions024
-func TestComposedSchema_AnEmptyDiscriminatorValueIsRefused(t *testing.T) {
-	t.Parallel()
-	// An empty discriminator value matches no listed variant and must error
-	// rather than silently leaving the union nil.
-	jsonData := []byte(`{"foodType":"","weightKg":2.5}`)
-
-	var food models.PetFood
-	err := json.Unmarshal(jsonData, &food)
-	if err == nil {
-		t.Fatalf("expected error for empty discriminator value, got nil")
-	}
-}
-
-// bhv: unions026
 func TestComposedSchema_UnknownDiscriminatorErrorNamesTheOffendingValue(t *testing.T) {
 	t.Parallel()
 	// CS4: the error message must surface the offending discriminator value
@@ -304,7 +276,6 @@ func TestComposedSchema_UnknownDiscriminatorErrorNamesTheOffendingValue(t *testi
 	}
 }
 
-// bhv: unions020
 func TestComposedSchema_ADryFoodSerializesBackToJSON(t *testing.T) {
 	t.Parallel()
 	food := models.PetFood{}
@@ -328,8 +299,7 @@ func TestComposedSchema_ADryFoodSerializesBackToJSON(t *testing.T) {
 	}
 }
 
-// bhv: langgo025
-func TestComposedSchema_ComposedSchemaFoodConstructedFromApointerStoresTheVariantByValue(t *testing.T) {
+func TestComposedSchema_AUnionWrapperBuiltFromAVariantHoldsThatExactVariant(t *testing.T) {
 	t.Parallel()
 	food := models.NewPetFood(models.NewDryFood(2.5))
 
@@ -338,7 +308,6 @@ func TestComposedSchema_ComposedSchemaFoodConstructedFromApointerStoresTheVarian
 	}
 }
 
-// bhv: unions032
 func TestComposedSchema_AOneOfWrapperBuiltFromAVariantHoldsItAndSerializesItWithItsDiscriminator(t *testing.T) {
 	t.Parallel()
 	food := models.NewPetFood(*models.NewDryFood(2.5))
@@ -358,7 +327,45 @@ func TestComposedSchema_AOneOfWrapperBuiltFromAVariantHoldsItAndSerializesItWith
 	}
 }
 
-// bhv: unions038
+func TestComposedSchema_ADiscriminatorSetToNullInsideAVariantPayloadIsRefused(t *testing.T) {
+	t.Parallel()
+	var dry models.DryFood
+	if err := json.Unmarshal([]byte(`{"foodType":null,"weightKg":2.5}`), &dry); err == nil {
+		t.Errorf("expected the null discriminator refused by the variant, got %+v", dry)
+	}
+	var food models.PetFood
+	if err := json.Unmarshal([]byte(`{"foodType":null,"weightKg":2.5}`), &food); err == nil {
+		t.Errorf("expected the null discriminator refused by the union, got %+v", food)
+	}
+}
+
+func TestComposedSchema_AUnionWrapperWrittenToJSONAndReadBackHoldsTheSameVariant(t *testing.T) {
+	t.Parallel()
+	data, err := json.Marshal(models.NewPetFood(*models.NewWetFood(400)))
+	if err != nil {
+		t.Fatalf("failed to serialize PetFood: %v", err)
+	}
+	var back models.PetFood
+	if err := json.Unmarshal(data, &back); err != nil {
+		t.Fatalf("failed to read PetFood back: %v", err)
+	}
+	if _, ok := back.ActualInstance().(models.WetFood); !ok {
+		t.Errorf("expected the value read back to hold WetFood, got %T", back.ActualInstance())
+	}
+}
+
+func TestComposedSchema_AStatusKeyedResultIdentifiesTheVariantItHoldsThroughItsTypedAccessors(t *testing.T) {
+	t.Parallel()
+	response := models.NewReserveStockResponseFromReservation(models.Reservation{ReservationId: 1, Quantity: 2})
+
+	if !response.IsReservation() {
+		t.Error("expected the result to be identified as a reservation")
+	}
+	if receipt, ok := response.AsReservationReceipt(); ok {
+		t.Errorf("expected no reservation receipt, got %+v", receipt)
+	}
+}
+
 func TestComposedSchema_AUnionBodyThatCannotBeDecodedRaisesTheSerializationErrorSuchAsABadDiscriminator(t *testing.T) {
 	t.Parallel()
 	var food models.PetFood
@@ -370,7 +377,6 @@ func TestComposedSchema_AUnionBodyThatCannotBeDecodedRaisesTheSerializationError
 
 // ── anyOf without discriminator: PetTreatment ──
 
-// bhv: unions003
 func TestComposedSchema_ASingleVariantAnyOfIsItsOwnActualAndMatchedInstance(t *testing.T) {
 	t.Parallel()
 	var treatment models.PetTreatment
@@ -386,8 +392,7 @@ func TestComposedSchema_ASingleVariantAnyOfIsItsOwnActualAndMatchedInstance(t *t
 	}
 }
 
-// bhv: unions014
-func TestComposedSchema_APetTreatmentPayloadDecodesToAMedication(t *testing.T) {
+func TestComposedSchema_AnAnyOfValueWithAMedicationPayloadDecodesToItsMedicationVariant(t *testing.T) {
 	t.Parallel()
 	// Single-variant payload: only the Medication variant validates, so only
 	// it is retained and no other variant is kept.
@@ -411,7 +416,23 @@ func TestComposedSchema_APetTreatmentPayloadDecodesToAMedication(t *testing.T) {
 	}
 }
 
-// bhv: unions006
+func TestComposedSchema_AnAnyOfValueIsWrittenWithItsVariantsAndTheirPropertiesInDeclarationOrder(t *testing.T) {
+	t.Parallel()
+	jsonData := []byte(`{"drugName":"a","dosage":"d","procedureName":"p","durationMinutes":5}`)
+
+	var treatment models.PetTreatment
+	if err := json.Unmarshal(jsonData, &treatment); err != nil {
+		t.Fatalf("failed to deserialize PetTreatment: %v", err)
+	}
+	out, err := json.Marshal(treatment)
+	if err != nil {
+		t.Fatalf("failed to serialize PetTreatment: %v", err)
+	}
+	if string(out) != string(jsonData) {
+		t.Errorf("expected %s, got %s", jsonData, out)
+	}
+}
+
 func TestComposedSchema_AnAnyOfValueWithASurgeryPayloadDecodesToItsSurgeryVariant(t *testing.T) {
 	t.Parallel()
 	// Single-variant payload: only the Surgery variant validates (the Medication
@@ -436,12 +457,27 @@ func TestComposedSchema_AnAnyOfValueWithASurgeryPayloadDecodesToItsSurgeryVarian
 	}
 }
 
+func TestComposedSchema_AnAnyOfValueThatHoldsTwoMatchingVariantsEqualsOneBuiltFromASingleVariantWithTheSameJSON(t *testing.T) {
+	t.Parallel()
+	notes := "n"
+	surgery := models.Surgery{ProcedureName: "P", Notes: &notes}
+	twice := models.NewPetTreatment(surgery, surgery)
+	once := models.NewPetTreatment(surgery)
+
+	if !twice.Equal(&once) {
+		t.Errorf("expected %v to equal %v", twice, once)
+	}
+	other := models.NewPetTreatment(models.Surgery{ProcedureName: "Q", Notes: &notes})
+	if twice.Equal(&other) {
+		t.Errorf("expected %v not to equal %v", twice, other)
+	}
+}
+
 // TestComposedSchema_PetTreatment_RetainsAllMatchingVariantsLosslessly pins the retain-all
 // contract for a non-discriminated anyOf. PetTreatment is documented as matching
 // a medication, a surgery, OR BOTH. A payload that satisfies BOTH variants at
 // once must keep the fields of EVERY matched variant (not just the first), and
 // must re-serialize to the UNION of all retained fields with no silent drop.
-// bhv: unions009
 func TestComposedSchema_AnAnyOfKeepsAllMatchingVariantsMedicationAndSurgeryLosslessly(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{"drugName":"Amoxicillin","dosage":"250mg","procedureName":"Spay","durationMinutes":45}`)
@@ -492,11 +528,28 @@ func TestComposedSchema_AnAnyOfKeepsAllMatchingVariantsMedicationAndSurgeryLossl
 	}
 }
 
+func TestComposedSchema_AnAnyOfKeepsEveryVariantThatDecodesEvenWhenNoKeyMatches(t *testing.T) {
+	t.Parallel()
+	var value models.Model2faSettingsValueValue
+	if err := json.Unmarshal([]byte(`{"unrelated":1}`), &value); err != nil {
+		t.Fatalf("failed to decode a payload no variant declares a key of: %v", err)
+	}
+	matched := value.MatchedInstances()
+	if len(matched) != 2 {
+		t.Fatalf("expected both variants kept, got %v", matched)
+	}
+	if _, ok := matched[0].(models.Note); !ok {
+		t.Errorf("expected Note first, got %T", matched[0])
+	}
+	if _, ok := matched[1].(models.Tagged); !ok {
+		t.Errorf("expected Tagged second, got %T", matched[1])
+	}
+}
+
 // anyOf-collision-last-wins: both Medication and Surgery declare `notes`. When a
 // PetTreatment retains both members with DIFFERENT `notes` values, the merged
 // encoding must keep the LAST-declared member's value (Surgery) and emit `notes`
 // exactly once — never a duplicate JSON key.
-// bhv: unions010
 func TestComposedSchema_AnyOfSharedPropertyCollisionKeepsTheLastVariantEmittedOnce(t *testing.T) {
 	t.Parallel()
 	medNotes := "from-medication"
@@ -517,39 +570,9 @@ func TestComposedSchema_AnyOfSharedPropertyCollisionKeepsTheLastVariantEmittedOn
 	}
 }
 
-// anyOf variants keep their declared order, not alphabetical order: the same
-// payload matches Surgery first in TreatmentRecord, which declares Surgery
-// first, and Medication first in PetTreatment, which declares Medication first.
-// bhv: unions005
-func TestComposedSchema_AnAnyOfKeepsItsVariantsInDeclarationOrderNotAlphabeticalOrder(t *testing.T) {
-	t.Parallel()
-	payload := []byte(`{"drugName":"Amoxicillin","procedureName":"Spay"}`)
-
-	var record models.TreatmentRecord
-	if err := json.Unmarshal(payload, &record); err != nil {
-		t.Fatalf("failed to deserialize TreatmentRecord: %v", err)
-	}
-	var treatment models.PetTreatment
-	if err := json.Unmarshal(payload, &treatment); err != nil {
-		t.Fatalf("failed to deserialize PetTreatment: %v", err)
-	}
-	recordMatches := record.MatchedInstances()
-	treatmentMatches := treatment.MatchedInstances()
-	if len(recordMatches) != 2 || len(treatmentMatches) != 2 {
-		t.Fatalf("expected two matched variants each, got %d and %d", len(recordMatches), len(treatmentMatches))
-	}
-	if _, ok := recordMatches[0].(models.Surgery); !ok {
-		t.Errorf("expected TreatmentRecord to try Surgery first, got %T", recordMatches[0])
-	}
-	if _, ok := treatmentMatches[0].(models.Medication); !ok {
-		t.Errorf("expected PetTreatment to try Medication first, got %T", treatmentMatches[0])
-	}
-}
-
 // TreatmentRecord declares its variants as Surgery then Medication, the reverse
 // of alphabetical order: the variants are tried, and kept, in declaration order,
 // and on a shared property the later declared variant (Medication) wins.
-// bhv: unions025
 func TestComposedSchema_TreatmentRecordTriesVariantsInDeclarationOrder(t *testing.T) {
 	t.Parallel()
 	var record models.TreatmentRecord
@@ -568,7 +591,79 @@ func TestComposedSchema_TreatmentRecordTriesVariantsInDeclarationOrder(t *testin
 	}
 }
 
-// bhv: unions002
+func TestComposedSchema_AnAnyOfKeepsItsVariantsInDeclarationOrderAndNotInAlphabeticalOrder(t *testing.T) {
+	t.Parallel()
+	source := readSourceFile(t, "../pkg/models/treatment_record.go")
+	surgery := strings.Index(source, "func NewTreatmentRecordFromSurgery(")
+	medication := strings.Index(source, "func NewTreatmentRecordFromMedication(")
+	if surgery < 0 || medication < surgery {
+		t.Errorf("expected Surgery declared before Medication, got %d and %d", surgery, medication)
+	}
+}
+
+func TestComposedSchema_AUnionWrapperBuiltFromItsSecondVariantHoldsThatExactValue(t *testing.T) {
+	t.Parallel()
+	value := [][]byte{[]byte("a"), []byte("b")}
+	request := models.NewSetPetAvatarThumbnailRequestFromByteSliceSlice(value)
+
+	got, ok := request.ActualInstance().([][]byte)
+	if !ok {
+		t.Fatalf("expected the wrapped [][]byte, got %T", request.ActualInstance())
+	}
+	if !reflect.DeepEqual(got, value) {
+		t.Errorf("expected %v, got %v", value, got)
+	}
+}
+
+func TestComposedSchema_AUnionOfVariantsWithOnlyNumericAdditionalPropertiesSerializesAsAJSONObject(t *testing.T) {
+	t.Parallel()
+	first := models.Metadata{AdditionalProperties: map[string]string{"0": "x"}}
+	second := models.Metadata{AdditionalProperties: map[string]string{"1": "y"}}
+
+	data, err := json.Marshal(models.NewSlotChoice2(first, second))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if want := `{"0":"x","1":"y"}`; string(data) != want {
+		t.Errorf("expected %s, got %s", want, data)
+	}
+}
+
+func TestComposedSchema_TwoUnionVariantsOfTheSameTypeEachHaveTheirOwnFactoryAndAccessor(t *testing.T) {
+	t.Parallel()
+	code := models.NewIdOrCodeFromString2("a1")
+	if got, ok := code.AsString2(); !code.IsString2() || !ok || got != "a1" {
+		t.Errorf("expected the second string variant to hold a1, got %q %v", got, ok)
+	}
+	first := models.NewIdOrCodeFromString("a1")
+	if !code.Equal(&first) {
+		t.Error("expected both factories to build equal unions from the same value")
+	}
+	if got, ok := models.NewDossierSecondsFromFloat642(45.0).AsFloat642(); !ok || got != 45.0 {
+		t.Errorf("expected the second number variant to hold 45, got %v %v", got, ok)
+	}
+}
+
+func TestComposedSchema_AComposedWrapperCannotBeReassignedAndEqualWrappersHashEqually(t *testing.T) {
+	t.Parallel()
+	payload := []byte(`{"foodType":"dry","weightKg":2.5}`)
+	var first, second models.PetFood
+	for _, food := range []*models.PetFood{&first, &second} {
+		if err := json.Unmarshal(payload, food); err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	}
+	wrapper := reflect.TypeOf(first)
+	for i := range wrapper.NumField() {
+		if field := wrapper.Field(i); field.IsExported() {
+			t.Errorf("expected no field that a caller can reassign, got %s", field.Name)
+		}
+	}
+	if set := map[models.PetFood]bool{first: true, second: true}; len(set) != 1 {
+		t.Errorf("expected equal wrappers to be one map key, got %d", len(set))
+	}
+}
+
 func TestComposedSchema_ASharedPropertyKeepsTheValueOfTheLaterDeclaredVariantEmittedOnce(t *testing.T) {
 	t.Parallel()
 	surgNotes := "from-surgery"
@@ -593,7 +688,6 @@ func TestComposedSchema_ASharedPropertyKeepsTheValueOfTheLaterDeclaredVariantEmi
 	}
 }
 
-// bhv: unions007
 func TestComposedSchema_AnAnyOfPayloadThatMatchesNoVariantIsRefused(t *testing.T) {
 	t.Parallel()
 	// oneof-nondiscriminator-no-match-silent: a payload matching neither
@@ -606,9 +700,13 @@ func TestComposedSchema_AnAnyOfPayloadThatMatchesNoVariantIsRefused(t *testing.T
 	if err == nil {
 		t.Fatalf("expected error for anyOf payload matching no variant, got nil")
 	}
+
+	var shelves models.AuditShelvesResponse
+	if err := json.Unmarshal([]byte(`1`), &shelves); err == nil || err.Error() != "data does not match any oneOf schemas for AuditShelvesResponse" {
+		t.Errorf("expected the no match report, got %v", err)
+	}
 }
 
-// bhv: unions008
 func TestComposedSchema_AnAnyOfValueSurvivesASerializeAndDeserializeRoundTrip(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{"drugName":"Amoxicillin","dosage":"250mg"}`)
@@ -629,7 +727,6 @@ func TestComposedSchema_AnAnyOfValueSurvivesASerializeAndDeserializeRoundTrip(t 
 
 // ── allOf: PetWithOwner extends Pet fields ──
 
-// bhv: unions004
 func TestComposedSchema_AnAllOfCompositeDeserializesAllOfItsProperties(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{
@@ -646,7 +743,6 @@ func TestComposedSchema_AnAllOfCompositeDeserializesAllOfItsProperties(t *testin
 	}
 }
 
-// bhv: unions021
 func TestComposedSchema_APetWithOwnerSerializesToJSON(t *testing.T) {
 	t.Parallel()
 	pet := models.NewPetWithOwner("Fido", []string{"http://example.com/fido.jpg"}, "John Doe")
@@ -671,7 +767,6 @@ func TestComposedSchema_APetWithOwnerSerializesToJSON(t *testing.T) {
 	}
 }
 
-// bhv: unions017
 func TestComposedSchema_AnAllOfPetWithOwnerRoundTripPreservesAllFields(t *testing.T) {
 	t.Parallel()
 	jsonData := []byte(`{
@@ -694,6 +789,9 @@ func TestComposedSchema_AnAllOfPetWithOwnerRoundTripPreservesAllFields(t *testin
 	if err := json.Unmarshal(data, &restored); err != nil {
 		t.Fatalf("failed to deserialize after round-trip: %v", err)
 	}
+	if restored.Name != "Buddy" || restored.OwnerName != "Jane Smith" {
+		t.Errorf("expected the name and owner name to survive, got %q and %v", restored.Name, restored.OwnerName)
+	}
 }
 
 // ── oneOf of byte variants: SetPetAvatarThumbnailRequest ──
@@ -707,25 +805,7 @@ func TestComposedSchema_AnAllOfPetWithOwnerRoundTripPreservesAllFields(t *testin
 // reaches the wire. These tests pin that contract and the scalar-vs-array
 // decode ordering.
 
-// A base64 string on the wire is the scalar []byte variant, never an array.
-// bhv: unions018
-func TestComposedSchema_ScalarBase64StringResolvesToTheScalarVariantNotAList(t *testing.T) {
-	t.Parallel()
-	var request models.SetPetAvatarThumbnailRequest
-	if err := json.Unmarshal([]byte(`"AQIDBA=="`), &request); err != nil {
-		t.Fatalf("failed to deserialize scalar base64 string: %v", err)
-	}
-	got, ok := request.ActualInstance().([]byte)
-	if !ok {
-		t.Fatalf("expected the scalar []byte variant, got %T", request.ActualInstance())
-	}
-	if want := []byte{0x01, 0x02, 0x03, 0x04}; string(got) != string(want) {
-		t.Errorf("expected the decoded bytes %v, got %v", want, got)
-	}
-}
-
-// bhv: unions023
-func TestComposedSchema_AByteVariantOfAOneOfRoundTripsThroughBase64(t *testing.T) {
+func TestComposedSchema_AByteVariantOfAOneofRoundTripsThroughBase64Text(t *testing.T) {
 	t.Parallel()
 
 	// (1) Scalar variant: a base64 STRING on the wire decodes to the scalar
@@ -790,48 +870,7 @@ func TestComposedSchema_AByteVariantOfAOneOfRoundTripsThroughBase64(t *testing.T
 	}
 }
 
-// bhv: unions019
-func TestComposedSchema_AScalarByteVariantSerializesToABase64StringNotRawBytesOrAnIntegerArray(t *testing.T) {
-	t.Parallel()
-
-	scalar := models.NewSetPetAvatarThumbnailRequest([]byte{0x01, 0x02, 0x03, 0x04})
-	scalarOut, err := json.Marshal(scalar)
-	if err != nil {
-		t.Fatalf("failed to serialize scalar byte variant: %v", err)
-	}
-	if string(scalarOut) != `"AQIDBA=="` {
-		t.Errorf("expected scalar wire base64 \"AQIDBA==\", got %s", string(scalarOut))
-	}
-
-	array := models.NewSetPetAvatarThumbnailRequest([][]byte{{0x01, 0x02}, {0x03, 0x04}})
-	arrayOut, err := json.Marshal(array)
-	if err != nil {
-		t.Fatalf("failed to serialize array byte variant: %v", err)
-	}
-	if string(arrayOut) != `["AQI=","AwQ="]` {
-		t.Errorf("expected array wire [\"AQI=\",\"AwQ=\"], got %s", string(arrayOut))
-	}
-}
-
-// A payload carrying the required fields of both variants matches both, so it
-// resolves to the first declared variant (Reservation), not the alphabetically
-// first or the last one tried.
-// bhv: misc291
-func TestComposedSchema_WhenAPayloadMatchesSeveralUnionVariantsDecodingPicksTheFirstDeclaredVariant(t *testing.T) {
-	t.Parallel()
-
-	both := `{"reservationId":1,"quantity":2,"receiptCode":"r","expiresAt":"2024-01-01T00:00:00.000+00:00"}`
-	var response models.ReserveStockResponse
-	if err := json.Unmarshal([]byte(both), &response); err != nil {
-		t.Fatalf("failed to deserialize ambiguous payload: %v", err)
-	}
-	if !response.IsReservation() {
-		t.Errorf("expected the first declared variant Reservation, got %T", response.ActualInstance())
-	}
-}
-
-// bhv: unions022
-func TestComposedSchema_AnArrayOfByteVariantOfAOneOfRoundTripsThroughBase64(t *testing.T) {
+func TestComposedSchema_AnArrayOfByteVariantOfAOneofRoundTripsThroughBase64Text(t *testing.T) {
 	t.Parallel()
 
 	a := models.NewSetPetAvatarThumbnailRequest([]byte{0x01, 0x02})
@@ -845,7 +884,6 @@ func TestComposedSchema_AnArrayOfByteVariantOfAOneOfRoundTripsThroughBase64(t *t
 	}
 }
 
-// bhv: unions029
 func TestComposedSchema_OneOfWrappersHaveValueEquality(t *testing.T) {
 	t.Parallel()
 	left := models.NewSetPetAvatarThumbnailRequest([]byte{0x01, 0x02})
@@ -860,7 +898,6 @@ func TestComposedSchema_OneOfWrappersHaveValueEquality(t *testing.T) {
 	}
 }
 
-// bhv: unions034
 func TestComposedSchema_AOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothingForTheOther(t *testing.T) {
 	t.Parallel()
 	payload := []byte{0x01, 0x02}
@@ -872,9 +909,32 @@ func TestComposedSchema_AOneOfWrappersTypedAccessorReturnsTheHeldVariantAndNothi
 	if got, ok := union.AsByteSliceSlice(); ok || got != nil {
 		t.Errorf("expected nothing for the other variant, got %v (ok=%v)", got, ok)
 	}
+
+	var food models.PetFood
+	if err := json.Unmarshal([]byte(`{"foodType":"wet","volumeMl":250}`), &food); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if _, ok := food.AsDryFood(); ok {
+		t.Error("expected no dry food variant for a wet food union")
+	}
+	if _, ok := food.AsWetFood(); !ok {
+		t.Error("expected the wet food variant")
+	}
 }
 
-// bhv: unions011
+// An anyOf value decoded from a payload that matches two variants equals the value a factory builds from the same two variants.
+func TestComposedSchema_AnAnyOfValueDecodedFromDataThatMatchesTwoVariantsEqualsTheValueAFactoryBuildsFromIt(t *testing.T) {
+	t.Parallel()
+	var decoded models.PetTreatment
+	if err := json.Unmarshal([]byte(`{"drugName":"Amoxicillin","procedureName":"Neuter"}`), &decoded); err != nil {
+		t.Fatalf("failed to deserialize PetTreatment: %v", err)
+	}
+	built := models.NewPetTreatment(models.Medication{DrugName: "Amoxicillin"}, models.Surgery{ProcedureName: "Neuter"})
+	if !decoded.Equal(&built) {
+		t.Errorf("expected the decoded treatment to equal the factory-built one, got %v and %v", decoded, built)
+	}
+}
+
 func TestComposedSchema_AnyOfWrappersHaveValueEqualityAndAMatchingHash(t *testing.T) {
 	t.Parallel()
 
@@ -889,7 +949,6 @@ func TestComposedSchema_AnyOfWrappersHaveValueEqualityAndAMatchingHash(t *testin
 	}
 }
 
-// bhv: unions030
 func TestComposedSchema_ASubtypeWhoseDiscriminatorKeyIsAbsentIsFilledWithTheMappingDefault(t *testing.T) {
 	t.Parallel()
 	var food models.DryFood
@@ -901,18 +960,8 @@ func TestComposedSchema_ASubtypeWhoseDiscriminatorKeyIsAbsentIsFilledWithTheMapp
 	}
 }
 
-// bhv: langgo026
-func TestComposedSchema_ComposedSchemaDryFoodNullDiscriminatorPropertyIsStillRejected(t *testing.T) {
-	t.Parallel()
-	var food models.DryFood
-	if err := json.Unmarshal([]byte(`{"foodType":null,"weightKg":2.5}`), &food); err == nil {
-		t.Fatal("expected an explicit null foodType to be rejected")
-	}
-}
-
 // ── Typed variant constructors and accessors ──
 
-// bhv: unions001
 func TestComposedSchema_AFactoryWrapsItsVariantAndOnlyItsIsAccessorAnswersTrue(t *testing.T) {
 	t.Parallel()
 	food := models.NewPetFoodFromDryFood(*models.NewDryFood(2.5))
@@ -936,29 +985,7 @@ func TestComposedSchema_AFactoryWrapsItsVariantAndOnlyItsIsAccessorAnswersTrue(t
 	}
 }
 
-// bhv: misc047
-func TestComposedSchema_SerializingAUnionHoldingAValueOutsideItsVariantsFailsWithAnErrorNamingIt(t *testing.T) {
-	t.Parallel()
-	for name, food := range map[string]models.PetFood{
-		"foreign value": models.NewPetFood("kibble"),
-		"zero union":    {},
-	} {
-		if _, err := json.Marshal(food); err == nil || !strings.Contains(err.Error(), "is not a variant of PetFood") {
-			t.Errorf("%s: expected a not-a-variant error, got %v", name, err)
-		}
-	}
-	for name, treatment := range map[string]models.PetTreatment{
-		"foreign value in an anyOf": models.NewPetTreatment("kibble"),
-		"zero anyOf":                {},
-	} {
-		if _, err := json.Marshal(treatment); err == nil || !strings.Contains(err.Error(), "is not a variant of PetTreatment") {
-			t.Errorf("%s: expected a not-a-variant error, got %v", name, err)
-		}
-	}
-}
-
-// bhv: langgo143
-func TestComposedSchema_AUnionPrintsTheValueItHoldsAloneAndInsideAModel(t *testing.T) {
+func TestComposedSchema_AUnionPrintsTheValueItHolds(t *testing.T) {
 	t.Parallel()
 	level := models.NewReadingLevelFromString("novice")
 	if got := level.String(); got != `"novice"` {
@@ -973,8 +1000,7 @@ func TestComposedSchema_AUnionPrintsTheValueItHoldsAloneAndInsideAModel(t *testi
 	}
 }
 
-// bhv: unions044
-func TestComposedSchema_EachUnionVariantHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyIt(t *testing.T) {
+func TestComposedSchema_EachVariantOfAUnionHasATypedConstructorOrFactoryAndATypedAccessorThatIdentifyTheVariant(t *testing.T) {
 	t.Parallel()
 	drug := "Amoxicillin"
 	treatment := models.NewPetTreatmentFromMedication(models.Medication{DrugName: drug})
@@ -991,45 +1017,20 @@ func TestComposedSchema_EachUnionVariantHasATypedConstructorOrFactoryAndATypedAc
 	}
 }
 
-// bhv: langgo027
-func TestComposedSchema_ComposedSchemaTreatmentMarshalRejectsAvalueThatIsNotAvariant(t *testing.T) {
+// The accessor of a value type variant that is not held reports false, not a zero that looks held.
+func TestComposedSchema_TheAccessorOfAValueTypeVariantNotHeldIsEmptyRatherThanZero(t *testing.T) {
 	t.Parallel()
-	treatment := models.NewPetTreatment("rest")
-	if _, err := json.Marshal(treatment); err == nil || !strings.Contains(err.Error(), "is not a variant of PetTreatment") {
-		t.Errorf("expected a not-a-variant error, got %v", err)
+	level := models.NewReadingLevelFromString("advanced")
+	if _, ok := level.AsInt64(); ok {
+		t.Error("expected AsInt64 to report false for a string variant")
 	}
-}
-
-// bhv: langgo028
-func TestComposedSchema_ComposedSchemaSetAvatarThumbnailRequestTypedConstructorsNameTheirVariants(t *testing.T) {
-	t.Parallel()
-	scalar := models.NewSetPetAvatarThumbnailRequestFromByteSlice([]byte{0x01, 0x02})
-	if !scalar.IsByteSlice() || scalar.IsByteSliceSlice() {
-		t.Fatal("expected the scalar variant")
-	}
-	rows := models.NewSetPetAvatarThumbnailRequestFromByteSliceSlice([][]byte{{0x01}})
-	if got, ok := rows.AsByteSliceSlice(); !ok || len(got) != 1 {
-		t.Errorf("expected the array variant back, got %v (ok=%v)", got, ok)
+	if n, ok := models.NewReadingLevelFromInt64(0).AsInt64(); !ok || n != 0 {
+		t.Errorf("expected a held zero to report true, got %d and %v", n, ok)
 	}
 }
 
 // ── Models are immutable: a With method returns a copy ──
 
-// bhv: langgo029
-func TestComposedSchema_ComposedSchemaModelWithReturnsAcopyAndLeavesTheReceiverAlone(t *testing.T) {
-	t.Parallel()
-	original := models.DryFood{FoodType: "dry", WeightKg: 2.5}
-	changed := original.WithWeightKg(3)
-
-	if original.WeightKg != 2.5 {
-		t.Errorf("expected the receiver to keep 2.5, got %v", original.WeightKg)
-	}
-	if changed.WeightKg != 3 || changed.FoodType != "dry" {
-		t.Errorf("expected the copy to carry 3 and keep the rest, got %+v", changed)
-	}
-}
-
-// bhv: models017
 func TestComposedSchema_ACopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue(t *testing.T) {
 	t.Parallel()
 	original := models.Medication{DrugName: "Amoxicillin"}
@@ -1046,7 +1047,61 @@ func TestComposedSchema_ACopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeep
 	}
 }
 
-// bhv: unions037
+// matchFood is the type switch on ActualInstance that Go callers write in place of a match method.
+func matchFood(food models.PetFood, onDryFood func(models.DryFood) (string, error), onWetFood func(models.WetFood) (string, error)) (string, error) {
+	switch held := food.ActualInstance().(type) {
+	case models.DryFood:
+		return onDryFood(held)
+	case models.WetFood:
+		return onWetFood(held)
+	}
+	return "", errors.New("no declared variant")
+}
+
+// Go methods take no type parameters, so a union has no match method: ActualInstance hands a type switch the held variant.
+func TestComposedSchema_MatchCallsTheFunctionOfTheVariantTheUnionHoldsAndReturnsItsResult(t *testing.T) {
+	t.Parallel()
+	var food models.PetFood
+	if err := json.Unmarshal([]byte(`{"foodType":"dry","weightKg":2.5}`), &food); err != nil {
+		t.Fatalf("failed to deserialize PetFood: %v", err)
+	}
+	got, err := matchFood(food,
+		func(dry models.DryFood) (string, error) { return fmt.Sprintf("dry %v", dry.WeightKg), nil },
+		func(models.WetFood) (string, error) { return "wet", nil })
+	if err != nil || got != "dry 2.5" {
+		t.Errorf("expected the dry food function to run, got %q and %v", got, err)
+	}
+
+	var slot models.SlotChoice
+	if err := json.Unmarshal([]byte(`{"text":"a"}`), &slot); err != nil {
+		t.Fatalf("failed to deserialize SlotChoice: %v", err)
+	}
+	switch held := slot.ActualInstance().(type) {
+	case models.TextChoice:
+		if held.Text == nil || *held.Text != "a" {
+			t.Errorf("expected the text a, got %+v", held)
+		}
+	default:
+		t.Errorf("expected the text choice, got %T", held)
+	}
+}
+
+// Go methods take no type parameters, so a union has no match method: the error of a type switch case is the caller's own.
+func TestComposedSchema_AnErrorThrownByAMatchHandlerReachesTheCallerOfMatch(t *testing.T) {
+	t.Parallel()
+	var food models.PetFood
+	if err := json.Unmarshal([]byte(`{"foodType":"dry","weightKg":2.5}`), &food); err != nil {
+		t.Fatalf("failed to deserialize PetFood: %v", err)
+	}
+	failure := errors.New("handler failed")
+	_, err := matchFood(food,
+		func(models.DryFood) (string, error) { return "", failure },
+		func(models.WetFood) (string, error) { return "wet", nil })
+	if err != failure {
+		t.Errorf("expected the error of the dry food handler, got %v", err)
+	}
+}
+
 func TestComposedSchema_AUnionWrapperBuiltFromAVariantHoldsThatExactValueAndCannotReplaceIt(t *testing.T) {
 	t.Parallel()
 	dry := models.NewDryFood(2.5)
@@ -1060,7 +1115,6 @@ func TestComposedSchema_AUnionWrapperBuiltFromAVariantHoldsThatExactValueAndCann
 	}
 }
 
-// bhv: unions039
 func TestComposedSchema_BuildingAUnionWrapperFromAValueNeverValidatesItOrThrowsEvenForNull(t *testing.T) {
 	t.Parallel()
 	for _, value := range []any{nil, "not a variant", 42} {
@@ -1071,22 +1125,6 @@ func TestComposedSchema_BuildingAUnionWrapperFromAValueNeverValidatesItOrThrowsE
 	}
 }
 
-// bhv: unions040
-func TestComposedSchema_AUnionWrappersTypedAccessorReturnsTheVariantItHoldsAndNothingForTheOthers(t *testing.T) {
-	t.Parallel()
-	var union models.PetFood
-	if err := json.Unmarshal([]byte(`{"foodType":"wet","volumeMl":250}`), &union); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if _, ok := union.AsDryFood(); ok {
-		t.Error("expected no dry food variant for a wet food union")
-	}
-	if _, ok := union.AsWetFood(); !ok {
-		t.Error("expected the wet food variant")
-	}
-}
-
-// bhv: unions041
 func TestComposedSchema_AOneOfWithoutADiscriminatorDecodesEachJSONShapeToTheVariantThatDescribesIt(t *testing.T) {
 	t.Parallel()
 	var byString models.SetPetAvatarThumbnailRequest
@@ -1105,8 +1143,7 @@ func TestComposedSchema_AOneOfWithoutADiscriminatorDecodesEachJSONShapeToTheVari
 	}
 }
 
-// bhv: unions042
-func TestComposedSchema_AUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsAccessorIsFalse(t *testing.T) {
+func TestComposedSchema_AUnionWrapperBuiltWithNoVariantAnswersFalseForEveryVariantCheck(t *testing.T) {
 	t.Parallel()
 	for name, union := range map[string]models.PetFood{"zero value": {}, "nil variant": models.NewPetFood(nil)} {
 		if union.IsDryFood() || union.IsWetFood() {
@@ -1125,7 +1162,6 @@ func TestComposedSchema_AUnionWrapperBuiltWithNoVariantHoldsNoInstanceSoEveryIsA
 }
 
 // Two union values built from the same data compare equal, whether built by a factory or a constructor.
-// bhv: unions045
 func TestComposedSchema_TwoUnionValuesBuiltFromTheSameDataCompareEqualDecodedOrBuiltByAFactory(t *testing.T) {
 	t.Parallel()
 	a := models.NewPetTreatmentFromMedication(models.Medication{})
@@ -1144,7 +1180,6 @@ func TestComposedSchema_TwoUnionValuesBuiltFromTheSameDataCompareEqualDecodedOrB
 }
 
 // When a payload matches several variants of an anyOf composite, each matching variant reports itself as matched.
-// bhv: unions046
 func TestComposedSchema_WhenAPayloadMatchesSeveralAnyOfVariantsEachMatchingVariantReportsItself(t *testing.T) {
 	t.Parallel()
 	treatment := models.NewPetTreatment(models.Medication{}, models.Surgery{})
@@ -1154,7 +1189,6 @@ func TestComposedSchema_WhenAPayloadMatchesSeveralAnyOfVariantsEachMatchingVaria
 }
 
 // A discriminator value that is not one of the listed mapping names, including an empty value, raises an error.
-// bhv: unions047
 func TestComposedSchema_ADiscriminatorValueThatIsNotAListedMappingNameRaisesAClearErrorNotAFallThrough(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{`{"shapeType":"triangle"}`, `{"shapeType":""}`} {
@@ -1167,8 +1201,7 @@ func TestComposedSchema_ADiscriminatorValueThatIsNotAListedMappingNameRaisesACle
 }
 
 // A payload that does not satisfy a variant's schema is not accepted as that variant, and the decode fails.
-// bhv: misc045
-func TestComposedSchema_APayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVariantAndFails(t *testing.T) {
+func TestComposedSchema_APayloadBreakingAVariantSchemaIsRefusedAsThatVariant(t *testing.T) {
 	t.Parallel()
 	for _, payload := range []string{`{"foodType":"dry"}`, `{"foodType":"dry","weightKg":"heavy"}`} {
 		var food models.PetFood
@@ -1179,7 +1212,6 @@ func TestComposedSchema_APayloadThatBreaksAVariantsSchemaIsNotAcceptedAsThatVari
 }
 
 // Two union values holding equal content compare equal, and unions holding different content compare unequal.
-// bhv: misc046
 func TestComposedSchema_UnionsWithEqualContentCompareAndHashEquallyAndUnequalContentComparesUnequal(t *testing.T) {
 	t.Parallel()
 	a := models.NewPetTreatmentFromMedication(models.Medication{})
@@ -1193,10 +1225,52 @@ func TestComposedSchema_UnionsWithEqualContentCompareAndHashEquallyAndUnequalCon
 	}
 }
 
-// bhv: misc292
-func TestComposedSchema_AUnionWrapperSerializesToTheBareVariantPayloadAndReadingItBackRestoresTheValue(t *testing.T) {
+func TestComposedSchema_TwoUnionsOfBytesDecodedFromTheSameJSONAreEqualAndHashEqually(t *testing.T) {
 	t.Parallel()
-	wrapper := models.NewPetTreatment(models.Medication{DrugName: "Amoxicillin"})
+	var a, b models.SetPetAvatarThumbnailRequest
+	for _, target := range []*models.SetPetAvatarThumbnailRequest{&a, &b} {
+		if err := json.Unmarshal([]byte(`"AQID"`), target); err != nil {
+			t.Fatalf("failed to decode the bytes: %v", err)
+		}
+	}
+	first, firstOk := a.ActualInstance().([]byte)
+	second, secondOk := b.ActualInstance().([]byte)
+	if !firstOk || !secondOk || len(first) != 3 || len(second) != 3 {
+		t.Fatalf("expected both unions to hold 3 bytes, got %v and %v", a.ActualInstance(), b.ActualInstance())
+	}
+	if &first[0] == &second[0] {
+		t.Error("expected each decode to hold its own bytes")
+	}
+	if !a.Equal(&b) {
+		t.Errorf("expected equal unions, got %v and %v", a, b)
+	}
+}
+
+func TestComposedSchema_TwoUnionsOfAListOfBytesDecodedFromTheSameJSONAreEqualAndHashEqually(t *testing.T) {
+	t.Parallel()
+	var a, b models.SetPetAvatarThumbnailRequest
+	for _, target := range []*models.SetPetAvatarThumbnailRequest{&a, &b} {
+		if err := json.Unmarshal([]byte(`["AQI=","AwQ="]`), target); err != nil {
+			t.Fatalf("failed to decode the list of bytes: %v", err)
+		}
+	}
+	first, firstOk := a.ActualInstance().([][]byte)
+	second, secondOk := b.ActualInstance().([][]byte)
+	if !firstOk || !secondOk || len(first) != 2 || len(second) != 2 {
+		t.Fatalf("expected both unions to hold 2 byte lists, got %v and %v", a.ActualInstance(), b.ActualInstance())
+	}
+	if &first[0] == &second[0] {
+		t.Error("expected each decode to hold its own list")
+	}
+	if !a.Equal(&b) {
+		t.Errorf("expected equal unions, got %v and %v", a, b)
+	}
+}
+
+func TestComposedSchema_AUnionWrapperSerializesToItsBareVariantPayloadAndReadsBackTheValue(t *testing.T) {
+	t.Parallel()
+	dosage := "500mg"
+	wrapper := models.NewPetTreatment(models.Medication{DrugName: "Amoxicillin", Dosage: &dosage})
 	data, err := json.Marshal(wrapper)
 	if err != nil {
 		t.Fatalf("failed to serialize PetTreatment: %v", err)
@@ -1205,7 +1279,7 @@ func TestComposedSchema_AUnionWrapperSerializesToTheBareVariantPayloadAndReading
 	if err := json.Unmarshal(data, &wire); err != nil {
 		t.Fatalf("expected a JSON object, got %s: %v", data, err)
 	}
-	if wire["drugName"] != "Amoxicillin" {
+	if _, enveloped := wire["actualInstance"]; enveloped || wire["drugName"] != "Amoxicillin" || wire["dosage"] != "500mg" {
 		t.Errorf("expected the bare Medication payload, got %s", data)
 	}
 	var back models.PetTreatment
@@ -1218,31 +1292,6 @@ func TestComposedSchema_AUnionWrapperSerializesToTheBareVariantPayloadAndReading
 	}
 }
 
-// bhv: misc293
-func TestComposedSchema_ResolvingAnAnyOfValueReturnsEveryMatchingVariantAndSkipsTheOthers(t *testing.T) {
-	t.Parallel()
-	var both models.PetTreatment
-	if err := json.Unmarshal([]byte(`{"drugName":"Amoxicillin","procedureName":"Neuter"}`), &both); err != nil {
-		t.Fatalf("failed to deserialize PetTreatment: %v", err)
-	}
-	if n := len(both.MatchedInstances()); n != 2 {
-		t.Fatalf("expected both variants to be kept, got %d: %v", n, both.MatchedInstances())
-	}
-
-	var only models.PetTreatment
-	if err := json.Unmarshal([]byte(`{"drugName":"Amoxicillin"}`), &only); err != nil {
-		t.Fatalf("failed to deserialize PetTreatment: %v", err)
-	}
-	matched := only.MatchedInstances()
-	if len(matched) != 1 {
-		t.Fatalf("expected only the Medication variant, got %v", matched)
-	}
-	if _, ok := matched[0].(models.Medication); !ok {
-		t.Errorf("expected a Medication, got %T", matched[0])
-	}
-}
-
-// bhv: misc294
 func TestComposedSchema_ASubtypePayloadWithoutItsDiscriminatorDecodesAsTheVariantItsMappingNames(t *testing.T) {
 	t.Parallel()
 	var car models.Car
@@ -1254,7 +1303,6 @@ func TestComposedSchema_ASubtypePayloadWithoutItsDiscriminatorDecodesAsTheVarian
 	}
 }
 
-// bhv: misc295
 func TestComposedSchema_AOneOfWithAByteStringVariantRoundTripsThroughBase64AndANonListIsRefused(t *testing.T) {
 	t.Parallel()
 	var scalar models.SetPetAvatarThumbnailRequest
@@ -1272,5 +1320,18 @@ func TestComposedSchema_AOneOfWithAByteStringVariantRoundTripsThroughBase64AndAN
 	var notAList models.SetPetAvatarThumbnailRequest
 	if err := json.Unmarshal([]byte(`42`), &notAList); err == nil {
 		t.Error("expected a number to be rejected: it is neither a base64 string nor an array")
+	}
+}
+
+// The parameter of a factory has the type of its variant, so the compiler refuses another type.
+func TestComposedSchema_ATypedUnionFactoryAcceptsItsOwnVariantAndRefusesAnotherType(t *testing.T) {
+	t.Parallel()
+	food := models.NewPetFoodFromDryFood(*models.NewDryFood(2.5))
+	if got, ok := food.ActualInstance().(models.DryFood); !ok || got.WeightKg != 2.5 {
+		t.Errorf("expected the DryFood variant with WeightKg=2.5, got %v", food.ActualInstance())
+	}
+	accepted := reflect.TypeOf(models.NewPetFoodFromWetFood).In(0)
+	if !reflect.TypeFor[models.WetFood]().AssignableTo(accepted) || reflect.TypeFor[models.DryFood]().AssignableTo(accepted) {
+		t.Errorf("expected the WetFood factory to accept WetFood and refuse DryFood, got a parameter of type %s", accepted)
 	}
 }

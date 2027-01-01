@@ -12,6 +12,11 @@ dependencies = [
     "pydantic-core>=2.33.0,<3",
 ]
 
+[project.urls]
+Homepage = "https://example.com/support"
+Documentation = "https://docs.example.com/petstore"
+"Issue Tracker" = "https://git.example.com/acme/petstore-client/issues"
+
 [project.optional-dependencies]
 # Response decompression for the br/zstd codecs is OPTIONAL: the client imports
 # brotli and zstandard behind try/except ImportError and advertises a codec in
@@ -105,5 +110,4 @@ cache_dir = ".pytest"
 testpaths = ["test", "spec"]
 python_files = "test_*.py *_spec.py"
 asyncio_mode = "auto"
-markers = ["bhv(id): the parity catalogue behaviour id the test covers"]
 addopts = "--cov=petstore_client --cov-report=xml:.out/coverage.xml --cov-report=term-missing --junitxml=.out/reports/junit.xml"

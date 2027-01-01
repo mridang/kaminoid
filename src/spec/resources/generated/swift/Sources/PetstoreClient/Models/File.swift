@@ -55,3 +55,5 @@ public struct File: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.size), forKey: .size)
   }
 }
+
+extension File: JSONObjectModel {}

@@ -29,17 +29,38 @@ module {{moduleName}}
     interface {{apiInterfaceName}}
 {{#operation}}
 {{#vendorExtensions.rubyOp.streamOnlyBlocks}}
+{{#vendorExtensions.rubyOp.deprecations}}
+      # @deprecated {{{vendorExtensions.decided.opDeprecationDoc}}}
+{{/vendorExtensions.rubyOp.deprecations}}
       def {{vendorExtensions.op.streamMethodName}}: ({{{vendorExtensions.rubyOp.rbsStreamArgs}}}) -> ::{{moduleName}}::{{{returnType}}}
+{{#vendorExtensions.rubyOp.deprecations}}
+      # @deprecated {{{vendorExtensions.decided.opDeprecationDoc}}}
+{{/vendorExtensions.rubyOp.deprecations}}
       def {{vendorExtensions.op.asRequestName}}: ({{{vendorExtensions.rubyOp.rbsStreamArgs}}}) -> ::{{moduleName}}::BuiltRequest
 {{/vendorExtensions.rubyOp.streamOnlyBlocks}}
 {{#vendorExtensions.rubyOp.callBlocks}}
+{{#vendorExtensions.rubyOp.deprecations}}
+      # @deprecated {{{vendorExtensions.decided.opDeprecationDoc}}}
+{{/vendorExtensions.rubyOp.deprecations}}
       def {{operationId}}: ({{{vendorExtensions.rubyOp.rbsCallArgs}}}) -> {{{vendorExtensions.rbsMethodReturn}}}
+{{#vendorExtensions.rubyOp.deprecations}}
+      # @deprecated {{{vendorExtensions.decided.opDeprecationDoc}}}
+{{/vendorExtensions.rubyOp.deprecations}}
       def {{vendorExtensions.op.httpInfoName}}: ({{{vendorExtensions.rubyOp.rbsCallArgs}}}) -> ::{{moduleName}}::ApiResult[{{{vendorExtensions.rbsResultType}}}]
 {{#vendorExtensions.decided.when.opHasStreamingResponse}}
+{{#vendorExtensions.rubyOp.deprecations}}
+      # @deprecated {{{vendorExtensions.decided.opDeprecationDoc}}}
+{{/vendorExtensions.rubyOp.deprecations}}
 {{>api/operation_streaming_response_rbs}}
 {{/vendorExtensions.decided.when.opHasStreamingResponse}}
+{{#vendorExtensions.rubyOp.deprecations}}
+      # @deprecated {{{vendorExtensions.decided.opDeprecationDoc}}}
+{{/vendorExtensions.rubyOp.deprecations}}
       def {{vendorExtensions.op.asRequestName}}: ({{{vendorExtensions.rubyOp.rbsCallArgs}}}) -> ::{{moduleName}}::BuiltRequest
       {{#vendorExtensions.rubyOp.pagedBlocks}}
+{{#vendorExtensions.rubyOp.deprecations}}
+      # @deprecated {{{vendorExtensions.decided.opDeprecationDoc}}}
+{{/vendorExtensions.rubyOp.deprecations}}
       def {{vendorExtensions.op.pagesMethodName}}: ({{{vendorExtensions.rubyOp.rbsCallArgs}}}) -> ::{{moduleName}}::Paginator[{{{vendorExtensions.op.pagination.rbsItemType}}}, {{{vendorExtensions.op.pagination.rbsPagerCursor}}}]
       {{/vendorExtensions.rubyOp.pagedBlocks}}
 {{/vendorExtensions.rubyOp.callBlocks}}

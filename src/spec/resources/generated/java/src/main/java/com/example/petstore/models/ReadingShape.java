@@ -105,8 +105,7 @@ public class ReadingShape {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "ReadingShape holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "ReadingShape holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

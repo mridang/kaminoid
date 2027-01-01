@@ -64,3 +64,5 @@ public struct UniqueRanking: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.labels), forKey: .labels)
   }
 }
+
+extension UniqueRanking: JSONObjectModel {}

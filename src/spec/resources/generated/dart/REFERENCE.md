@@ -296,7 +296,7 @@ List pets born on a given date
 import 'package:petstore_client/petstore_client.dart';
 
 Future<void> call(Client client) async {
-  await client.pet.findPetsBornOn(DateTime.parse('2026-01-31'), null);
+  await client.pet.findPetsBornOn(DateTime.parse('2026-01-31T00:00:00Z'), null);
 }
 ```
 
@@ -474,7 +474,7 @@ Get a <plain> "text" summary & it's short
 import 'package:petstore_client/petstore_client.dart';
 
 Future<void> call(Client client) async {
-  await client.pet.getPetSummary(1, DateTime.parse('2026-01-31'), GetPetSummaryOptions(session: 'example'));
+  await client.pet.getPetSummary(1, DateTime.parse('2026-01-31T00:00:00Z'), GetPetSummaryOptions(session: 'example'));
 }
 ```
 

@@ -416,7 +416,10 @@ public partial class ApiException : OpenAPIException
                     MaxDepth = ObjectSerializer.MaxJsonDepth,
                 }
             );
-            return document.RootElement.Clone();
+            /* A body of the JSON literal null is no body. */
+            return document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Null
+                ? null
+                : document.RootElement.Clone();
         }
         catch (System.Text.Json.JsonException)
         {

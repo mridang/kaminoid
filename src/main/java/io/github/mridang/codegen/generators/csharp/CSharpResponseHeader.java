@@ -52,7 +52,7 @@ public final class CSharpResponseHeader {
 
     /** The declared description, when there is one. */
     public List<CSharpXmlText> descriptions() {
-        return CSharpXmlText.ifPresent(header.hasDescription() ? header.description() : null);
+        return BetterCSharpCodegen.docTexts(header.hasDescription() ? header.description() : null);
     }
 
 

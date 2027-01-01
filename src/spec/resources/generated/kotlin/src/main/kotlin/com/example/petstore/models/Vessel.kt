@@ -34,7 +34,7 @@ sealed interface Vessel {
     object Serializer : kotlinx.serialization.KSerializer<Vessel> {
         override val descriptor =
             kotlinx.serialization.descriptors.buildClassSerialDescriptor("Vessel") {
-                annotations = listOf(com.example.petstore.UnionWrapper())
+                annotations = listOf(com.example.petstore.UnionWrapper(objectOnly = true))
             }
 
         override fun serialize(
@@ -70,7 +70,9 @@ sealed interface Vessel {
             val obj =
                 element as? kotlinx.serialization.json.JsonObject
                     ?: throw kotlinx.serialization.SerializationException(
-                        "Expected a JSON object for Vessel but found ${element::class.simpleName}",
+                        "Expected a JSON object for Vessel, got " +
+                            com.example.petstore.ObjectSerializer
+                                .jsonTypeOf(element),
                     )
             val discriminator =
                 (

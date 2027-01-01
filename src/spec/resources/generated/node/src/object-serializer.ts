@@ -346,6 +346,64 @@ const NESTED_MODELS: Readonly<
 };
 
 /**
+ * The properties of each model whose type is a union without a class of its own,
+ * with the name of the union, so that a value of none of its variants is refused
+ * when the model is written.
+ */
+const UNION_FIELDS: Readonly<Record<string, Readonly<Record<string, string>>>> =
+  {
+    Allowance: {
+      reference: "Reference",
+    },
+    DefaultedUnionHolder: {
+      mode: "IdOrCode",
+    },
+    DossierStep: {
+      verdict: "DossierVerdict",
+    },
+    PetProfileUpdate: {
+      treat: "PetTreatUpdate",
+    },
+    TicketSettings: {
+      pace: "TicketSettingsPace",
+    },
+  };
+
+/** The unions that declare a discriminator, whose value is always a JSON object. */
+const DISCRIMINATED_UNIONS: ReadonlySet<string> = new Set([
+  "AdoptionResult",
+  "CatalogEntry",
+  "ConstUnion",
+  "JournalEntry",
+  "Parcel",
+  "ParcelSeal",
+  "PetFood",
+  "PetHousingUpdate",
+  "Shape",
+  "TicketProof",
+  "TitledDiscriminatedMembers",
+  "Vehicle",
+  "Vessel",
+]);
+
+/** {@link UNION_FIELDS} by class, built on first use because the models and this module import each other. */
+let unionFieldsByClass:
+  ReadonlyMap<unknown, Readonly<Record<string, string>>> | undefined;
+
+/** The union properties of the class of a model instance; undefined for any other value. */
+function unionFieldsOf(
+  ctor: unknown,
+): Readonly<Record<string, string>> | undefined {
+  unionFieldsByClass ??= new Map(
+    Object.entries(UNION_FIELDS).map(([name, fields]) => [
+      (models as Record<string, unknown>)[name],
+      fields,
+    ]),
+  );
+  return unionFieldsByClass.get(ctor);
+}
+
+/**
  * Validates a protobuf-JSON duration string: an optional sign, one or
  * more integer-second digits, and an optional fractional part of 1-9
  * digits, terminated by a literal `s` (e.g. `"3600s"`, `"3600.000000001s"`,
@@ -495,6 +553,14 @@ export function durationFromProtoJson(value: string): Temporal.Duration {
   }
 }
 
+/** The error of a value that does not decode, with the start every decode failure has. */
+function refused(message: string, cause?: Error): SerializationException {
+  return new SerializationException(
+    `Failed to deserialize JSON: ${message}`,
+    cause,
+  );
+}
+
 /** Canonical base64: RFC 4648 standard alphabet with `=` padding, no whitespace. */
 const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
 
@@ -510,9 +576,7 @@ const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
  */
 export function decodeBase64(value: string): Uint8Array {
   if (value.length % 4 !== 0 || !BASE64_PATTERN.test(value)) {
-    throw new SerializationException(
-      `Invalid base64 string: ${JSON.stringify(value)}`,
-    );
+    throw refused(`Invalid base64 string: ${JSON.stringify(value)}`);
   }
   return base64Decode(value);
 }
@@ -790,7 +854,7 @@ let modelClassRegistry: ReadonlySet<unknown> | undefined;
  * `__propertyNames`). A plain object whose keys are all among them is a
  * request-body literal shaped like a model, and keeps the order the caller
  * wrote; any other plain object is a map, written with its keys in ascending
- * order (serialization012).
+ * order.
  */
 let globalPropertyNames: ReadonlySet<string> | undefined;
 
@@ -1198,6 +1262,16 @@ function decodePlainVariant(json: unknown, schemaName: string): unknown {
   if (name === "Decimal") {
     return decodeDecimalVariant(json);
   }
+  if (name === "Uint8Array") {
+    /* A byte value is base64 text on the wire. */
+    try {
+      return typeof json === "string"
+        ? ObjectSerializer.decodeBase64(json)
+        : NO_VARIANT_MATCH;
+    } catch {
+      return NO_VARIANT_MATCH;
+    }
+  }
   const array = /^Array<(.+)>$/.exec(name);
   if (array) {
     if (!Array.isArray(json)) {
@@ -1288,6 +1362,13 @@ function isVariantValue(value: unknown, schemaName: string): boolean {
   if (variants) {
     return variants.some((variant) => isVariantValue(value, variant));
   }
+  if (
+    name === "Uint8Array" ||
+    name === "Date" ||
+    name.startsWith("Temporal.")
+  ) {
+    return typeof value === "object" || typeof value === "string";
+  }
   const model = (models as Record<string, unknown>)[name];
   if (typeof model === "function") {
     return value instanceof model;
@@ -1298,6 +1379,48 @@ function isVariantValue(value: unknown, schemaName: string): boolean {
       : Object.values(model).includes(value);
   }
   return true;
+}
+
+/** The error of a union that holds a value of none of its variants, or no value. */
+function foreignVariant(name: string): SerializationException {
+  return new SerializationException(
+    `${name} holds a value that is not one of its variants`,
+  );
+}
+
+/** The error of a value that cannot be written, with the start every encode failure has. */
+function encodeFailure(error: unknown): SerializationException {
+  return new SerializationException(
+    `Failed to serialize object to JSON: ${error instanceof Error ? error.message : String(error)}`,
+    error instanceof Error ? error : undefined,
+  );
+}
+
+/** Whether a variant names a generated model or a union of models, which an object literal may stand in for. */
+function namesModel(variant: string): boolean {
+  const known = models as Record<string, unknown>;
+  const nested = known[`${variant}Variants`] as readonly string[] | undefined;
+  return nested
+    ? nested.some(namesModel)
+    : typeof known[variant] === "function";
+}
+
+/** Marks an object literal that stands in for one of the models of a union, so it is written by the rules of a model. */
+function asModelLiteral(
+  literal: Record<string, unknown>,
+  variants: readonly string[],
+): Record<string, unknown> {
+  if (variants.some(namesModel)) {
+    writtenNulls.set(
+      literal,
+      new Set(
+        variants.flatMap((variant) =>
+          writtenNullsOf((models as Record<string, unknown>)[variant]),
+        ),
+      ),
+    );
+  }
+  return literal;
 }
 
 const MAX_JSON_DEPTH = 1000;
@@ -1674,12 +1797,12 @@ export function isDateTime(value: string): boolean {
  *
  * @param value the text to read
  * @returns the time of day
- * @throws RangeError when the text is anything else
+ * @throws SerializationException when the text is anything else
  */
 export function parsePlainTime(value: string): Temporal.PlainTime {
   const match = /^((?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d)(\.\d+)?$/.exec(value);
   if (match === null) {
-    throw new RangeError(`not an HH:MM:SS time: ${JSON.stringify(value)}`);
+    throw refused(`not an HH:MM:SS time: ${JSON.stringify(value)}`);
   }
   return Temporal.PlainTime.from(`${match[1]}${(match[2] ?? "").slice(0, 10)}`);
 }
@@ -1887,9 +2010,34 @@ export class ObjectSerializer {
       held.length === 0 ||
       !held.every((value) => names.some((name) => isVariantValue(value, name)))
     ) {
-      throw new SerializationException(
-        `value is not a variant of ${union.name}`,
-      );
+      throw foreignVariant(union.name);
+    }
+  }
+
+  /**
+   * Refuse a value of a oneOf that is a bare type alias when it is none of the
+   * variants. Such a union has no wrapper that names it, so it is checked where
+   * its declared type is known: a request body and a model property. An object
+   * literal may stand in for a model variant.
+   *
+   * @param value the value to write, or a list of such values
+   * @param name the type name of the union
+   * @throws SerializationException if the value is none of the variants
+   */
+  private static assertUnionValue(value: unknown, name: string): void {
+    const variants = (models as Record<string, unknown>)[`${name}Variants`] as
+      readonly string[] | undefined;
+    if (!variants || value === null || value === undefined) {
+      return;
+    }
+    const literal = isPlainObject(value);
+    if (
+      !variants.some(
+        (variant) =>
+          isVariantValue(value, variant) || (literal && namesModel(variant)),
+      )
+    ) {
+      throw foreignVariant(name);
     }
   }
 
@@ -1920,6 +2068,19 @@ export class ObjectSerializer {
     if (modelName === undefined) {
       return body;
     }
+    const variants = (models as Record<string, unknown>)[
+      `${modelName}Variants`
+    ] as readonly string[] | undefined;
+    if (variants) {
+      if (!Array.isArray(body) && !(body instanceof Set)) {
+        try {
+          ObjectSerializer.assertUnionValue(body, modelName);
+        } catch (e) {
+          throw encodeFailure(e);
+        }
+      }
+      return isPlainObject(body) ? asModelLiteral({ ...body }, variants) : body;
+    }
     if (Array.isArray(body)) {
       return body.map((item: unknown) =>
         ObjectSerializer.withSchemaDefaults(item, modelName),
@@ -1936,6 +2097,16 @@ export class ObjectSerializer {
       return body;
     }
     const cls = (models as Record<string, unknown>)[modelName];
+    const union = cls as
+      | {
+          ONE_OF_SCHEMAS?: readonly string[];
+          ANY_OF_SCHEMAS?: readonly string[];
+        }
+      | undefined;
+    const members = union?.ONE_OF_SCHEMAS ?? union?.ANY_OF_SCHEMAS;
+    if (members) {
+      return asModelLiteral({ ...body }, members);
+    }
     if (
       typeof cls !== "function" ||
       !((cls as { __propertyNames?: unknown }).__propertyNames instanceof Set)
@@ -1970,6 +2141,13 @@ export class ObjectSerializer {
           : ObjectSerializer.withSchemaDefaults(value, nestedName);
     }
     writtenNulls.set(result, new Set(writtenNullsOf(cls)));
+    for (const [key, name] of Object.entries(unionFieldsOf(cls) ?? {})) {
+      try {
+        ObjectSerializer.assertUnionValue(result[key], name);
+      } catch (e) {
+        throw encodeFailure(e);
+      }
+    }
     return result;
   }
 
@@ -1989,6 +2167,15 @@ export class ObjectSerializer {
         /* JSON.stringify has already replaced an anyOf composite by its merged value, so the
          * composite itself is read from its holder. */
         const held = this[_key] as unknown;
+        const unionFields = unionFieldsOf(
+          (this as { constructor?: unknown }).constructor,
+        );
+        if (unionFields) {
+          const property = propertyNameOf(this, _key);
+          if (Object.hasOwn(unionFields, property)) {
+            ObjectSerializer.assertUnionValue(held, unionFields[property]!);
+          }
+        }
         const merged =
           held !== null &&
           typeof held === "object" &&
@@ -2061,7 +2248,7 @@ export class ObjectSerializer {
         }
         /**
          * Map keys are written in ascending order, so equal data always gives
-         * identical output (serialization012). A plain object whose keys are all
+         * identical output. A plain object whose keys are all
          * model property names is a request-body literal shaped like a model and
          * keeps its order, unless a model holds it: there it is a map. The merged
          * fields of an anyOf keep their order everywhere.
@@ -2135,10 +2322,14 @@ export class ObjectSerializer {
          * way only a string value whose field is registered is considered, and
          * {@link rawDecimal} emits it unquoted only when it is valid JSON
          * numeric text, so genuine string fields are untouched. The fallback
-         * applies only to plain objects that are not nested inside a model
-         * instance, so a free-form value never changes JSON type.
+         * applies only to an object literal that stands in for a declared model
+         * ({@link withSchemaDefaults} marks it), so a free-form value never
+         * changes JSON type, whatever its key is called.
          */
         const propKey = propertyNameOf(this, _key);
+        const modelLiteral =
+          !underModel.has(this as unknown as object) &&
+          writtenNulls.has(this as unknown as object);
         /**
          * A decimal.js Decimal. Its toJSON has already turned it into text that
          * may carry an exponent, so read the original from the holder and write
@@ -2171,9 +2362,7 @@ export class ObjectSerializer {
               : undefined;
           const quoted = ownStrings
             ? ownStrings.has(propKey)
-            : !Array.isArray(this) &&
-              !underModel.has(this as unknown as object) &&
-              stringDecimalFieldNames().has(propKey);
+            : modelLiteral && stringDecimalFieldNames().has(propKey);
           return quoted ? text : rawDecimal(text);
         }
         if (typeof value === "string") {
@@ -2184,8 +2373,7 @@ export class ObjectSerializer {
               ? ctor.__decimalFields
               : undefined;
           const plainFallback =
-            !underModel.has(this as unknown as object) &&
-            decimalFieldNames().has(propKey);
+            modelLiteral && decimalFieldNames().has(propKey);
           if (ownDecimals ? ownDecimals.has(propKey) : plainFallback) {
             return rawDecimal(value);
           }
@@ -2198,8 +2386,7 @@ export class ObjectSerializer {
           if (
             ownUuids
               ? ownUuids.has(propKey)
-              : !underModel.has(this as unknown as object) &&
-                uuidFieldNames().has(propKey)
+              : modelLiteral && uuidFieldNames().has(propKey)
           ) {
             if (UUID_SHAPE.test(value)) {
               return value.toLowerCase();
@@ -2212,6 +2399,15 @@ export class ObjectSerializer {
           }
         }
         if (value === null && _key !== "") {
+          /* A null in free-form data is data: a map, a list or an object that stands in for no
+           * declared model keeps it. */
+          if (
+            Array.isArray(this) ||
+            (isPlainObject(this) &&
+              !writtenNulls.has(this as unknown as object))
+          ) {
+            return null;
+          }
           /* A required and nullable field, or an optional nullable one with a
            * schema default (D222), keeps its key: it is written as null,
            * never dropped. */
@@ -2244,10 +2440,7 @@ export class ObjectSerializer {
         return value;
       });
     } catch (e) {
-      throw new SerializationException(
-        `Failed to serialize object to JSON: ${e instanceof Error ? e.message : String(e)}`,
-        e instanceof Error ? e : undefined,
-      );
+      throw encodeFailure(e);
     }
   }
 
@@ -2272,7 +2465,7 @@ export class ObjectSerializer {
     }
     const value = decodeUnionValue(json, schemas);
     if (value === NO_VARIANT_MATCH) {
-      throw new SerializationException(
+      throw refused(
         `Value does not match any of the declared schemas (${schemas.join(", ")}).`,
       );
     }
@@ -2320,7 +2513,7 @@ export class ObjectSerializer {
       try {
         return checkTuple(json, cls) as T;
       } catch (e) {
-        throw decodeFailure(e, "");
+        throw decodeFailure(e);
       }
     }
     /* An enum is a const object of its wire values, not a class to construct. */
@@ -2349,6 +2542,17 @@ export class ObjectSerializer {
         Object.keys(declaredMapping ?? {}).length === 0
           ? undefined
           : declaredMapping;
+
+      /* A model, and a union with a discriminator, is a JSON object: a string, number, boolean or
+       * array given for one is the wrong type. The text names the type and never the payload. */
+      if (
+        (!schemas || DISCRIMINATED_UNIONS.has(cls.name)) &&
+        (typeof json !== "object" || Array.isArray(json))
+      ) {
+        throw new TypeError(
+          `Expected a JSON object for ${cls.name}, got ${Array.isArray(json) ? "array" : typeof json}`,
+        );
+      }
 
       /**
        * A class-based base type (allOf plus a discriminator) owns the mapping
@@ -2576,9 +2780,7 @@ export class ObjectSerializer {
     cls: ClassConstructor<T> | ((value: unknown) => T | null),
   ): T[] {
     if (!Array.isArray(json)) {
-      throw new SerializationException(
-        "Expected array but received: " + typeof json,
-      );
+      throw refused("Expected array but received: " + typeof json);
     }
     const deserializeElement = ObjectSerializer.elementDeserializer(cls);
     /**
@@ -2631,9 +2833,7 @@ export class ObjectSerializer {
   ): Decimal | null {
     if (value === null || value === undefined) {
       if (!nullable) {
-        throw new SerializationException(
-          "Expected a decimal number but received: null",
-        );
+        throw refused("Expected a decimal number but received: null");
       }
       return null;
     }
@@ -2641,23 +2841,21 @@ export class ObjectSerializer {
       const parsed =
         typeof value === "string" ? decimalFromText(value, true) : undefined;
       if (parsed === undefined) {
-        throw new SerializationException(
+        throw refused(
           `Expected a decimal number in a JSON string but received ${typeof value === "string" ? JSON.stringify(value) : typeof value}`,
         );
       }
       return parsed;
     }
     if (typeof value !== "number") {
-      throw new SerializationException(
+      throw refused(
         `Expected a JSON number but received ${typeof value === "string" ? "a quoted string" : typeof value}`,
       );
     }
     const text = pendingNumberSource ?? String(value);
     const parsed = decimalFromText(text);
     if (parsed === undefined) {
-      throw new SerializationException(
-        `Expected a JSON number but received ${text}`,
-      );
+      throw refused(`Expected a JSON number but received ${text}`);
     }
     return parsed;
   }
@@ -2719,19 +2917,16 @@ export class ObjectSerializer {
    * @param json the parsed JSON object
    * @param cls the class constructor to instantiate for each value
    * @returns a record of deserialized objects keyed by the original keys
+   * @throws SerializationException if the value is null or is not a JSON object
    */
   static deserializeMap<T>(
     json: unknown,
     cls: ClassConstructor<T> | ((value: unknown) => T | null),
   ): Record<string, T> {
-    if (json === null || json === undefined) {
-      return {};
-    }
-    if (typeof json !== "object" || Array.isArray(json)) {
-      throw new SerializationException(
-        "Expected map/object but received: " +
-          (Array.isArray(json) ? "array" : typeof json),
-      );
+    if (json === null || typeof json !== "object" || Array.isArray(json)) {
+      const received =
+        json === null ? "null" : Array.isArray(json) ? "array" : typeof json;
+      throw refused(`Expected map/object but received: ${received}`);
     }
     const deserializeValue = ObjectSerializer.elementDeserializer(cls);
     /**
@@ -2796,9 +2991,7 @@ export class ObjectSerializer {
         Object.entries(models).find(
           ([, model]) => (model as unknown) === enumObj,
         )?.[0] ?? "value";
-      throw new SerializationException(
-        `Unexpected value '${String(value)}' for enum ${name}`,
-      );
+      throw refused(`Unexpected value '${String(value)}' for enum ${name}`);
     }
     return value as T;
   }
@@ -2860,14 +3053,12 @@ export class ObjectSerializer {
   ): SecretString | null {
     if (value === null || value === undefined) {
       if (!nullable) {
-        throw new SerializationException("Expected string but received: null");
+        throw refused("Expected string but received: null");
       }
       return null;
     }
     if (typeof value !== "string") {
-      throw new SerializationException(
-        `Expected string but received: ${typeof value}`,
-      );
+      throw refused(`Expected string but received: ${typeof value}`);
     }
     return new SecretString(value);
   }
@@ -2883,7 +3074,9 @@ export class ObjectSerializer {
       | "string"
       | "byte"
       | "date"
-      | "plainDate",
+      | "plainDate"
+      | "time"
+      | "duration",
     nullable = false,
   ): T {
     if (value === null || value === undefined) {
@@ -2891,15 +3084,13 @@ export class ObjectSerializer {
        * element unless the element schema is nullable. Date leaves keep their
        * null so a nullable timestamp container is not corrupted. */
       if (kind !== "date" && kind !== "plainDate" && !nullable) {
-        throw new SerializationException(`Expected ${kind} but received: null`);
+        throw refused(`Expected ${kind} but received: null`);
       }
       return null as T;
     }
     if (kind === "string") {
       if (typeof value !== "string") {
-        throw new SerializationException(
-          `Expected string but received: ${typeof value}`,
-        );
+        throw refused(`Expected string but received: ${typeof value}`);
       }
       return value as T;
     }
@@ -2907,23 +3098,21 @@ export class ObjectSerializer {
       /* #270 — an int64 field is a bigint built from the number's exact source text (the reviver
        * records it when a double cannot hold the digits), so no digit passes through a double. */
       if (typeof value !== "number") {
-        throw new SerializationException(
-          `Expected int64 but received: ${typeof value}`,
-        );
+        throw refused(`Expected int64 but received: ${typeof value}`);
       }
       if (
         pendingNumberSource === undefined &&
         !Number.isSafeInteger(value) &&
         !JSON_SOURCE_TEXT
       ) {
-        throw new SerializationException(
+        throw refused(
           "This runtime has no JSON.parse source-text access, so an int64 above 2^53 cannot be read exactly",
         );
       }
       const text = pendingNumberSource ?? String(value);
       const exact = int64FromText(text);
       if (exact === undefined) {
-        throw new SerializationException(
+        throw refused(
           "Expected an int64 integer within [-2^63, 2^63-1] but received: number",
         );
       }
@@ -2931,15 +3120,23 @@ export class ObjectSerializer {
     }
     if (kind === "byte") {
       if (typeof value !== "string") {
-        throw new SerializationException(
-          `Expected a base64 string but received: ${typeof value}`,
-        );
+        throw refused(`Expected a base64 string but received: ${typeof value}`);
       }
       return decodeBase64(value) as T;
     }
+    if (kind === "time" || kind === "duration") {
+      if (typeof value !== "string") {
+        throw refused(
+          `Expected a ${kind} string but received: ${typeof value}`,
+        );
+      }
+      return (
+        kind === "time" ? parsePlainTime(value) : durationFromProtoJson(value)
+      ) as T;
+    }
     if (kind === "plainDate") {
       if (typeof value !== "string" || !isPlainDate(value)) {
-        throw new SerializationException(
+        throw refused(
           `Expected a YYYY-MM-DD date but received: ${typeof value === "string" ? JSON.stringify(value) : typeof value}`,
         );
       }
@@ -2961,9 +3158,7 @@ export class ObjectSerializer {
               ? typeof value === "boolean"
               : typeof value === "string" && isDateTime(value);
     if (!valid) {
-      throw new SerializationException(
-        `Expected ${kind} but received: ${typeof value}`,
-      );
+      throw refused(`Expected ${kind} but received: ${typeof value}`);
     }
     return (kind === "date" ? new Date(value as string) : value) as T;
   }

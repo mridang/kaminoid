@@ -202,3 +202,5 @@ public struct Pet: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.nickname), forKey: .nickname)
   }
 }
+
+extension Pet: JSONObjectModel {}

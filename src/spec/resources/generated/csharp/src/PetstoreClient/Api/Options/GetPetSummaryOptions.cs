@@ -7,7 +7,7 @@ namespace PetstoreClient.Api.Options;
 /// </summary>
 public sealed class GetPetSummaryOptions
 {
-    /// <summary><![CDATA[Session token: \"a<b>\" & it's required]]></summary>
+    /// <summary><![CDATA[Session token: "a<b>" & it's required]]></summary>
     public required string Session { get; init; }
 
     /// <summary>Extra dates to summarise</summary>

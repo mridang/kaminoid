@@ -19,7 +19,8 @@ String? readEnvironmentVariable(
 /// authenticator's own check then rejects it). Otherwise reads the environment
 /// variable [name] once and returns it, an empty variable counting as unset.
 /// A credential found in neither place throws an [ArgumentError] naming [name]
-/// and [field].
+/// and [field], and one read from the environment with a line break or a NUL
+/// throws one naming [field] without the value.
 String requireCredential(
   String? explicit,
   String name,
@@ -31,6 +32,9 @@ String requireCredential(
   }
   final fromEnvironment = readEnvironmentVariable(name, environment);
   if (fromEnvironment != null) {
+    if (fromEnvironment.contains(RegExp(r'[\r\n\x00]'))) {
+      throw ArgumentError("The credential '$field' must not contain CR, LF or NUL");
+    }
     return fromEnvironment;
   }
   throw ArgumentError(

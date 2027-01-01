@@ -387,10 +387,88 @@ module Petstore::Client
           nil
         end
       end
+      begin
+        check_union(value, type)
+      rescue Errors::SerializationException => e
+        raise Errors::SerializationException, "Failed to serialize object to JSON: #{e.message}"
+      end
       return value unless klass.respond_to?(:serialize_oneof)
 
       klass.serialize_oneof(value)
     end
+
+    # The type names no union is ever declared by.
+    SCALAR_TYPES = %w[
+      String Integer Float Boolean BigDecimal Time Date Tod::TimeOfDay ISO8601::Duration IPAddr Object AnyType
+      ByteArray File SecretString
+    ].freeze
+    private_constant :SCALAR_TYPES
+
+    # Refuses +value+, which is declared as +type+, when a union in that type holds
+    # a value of none of its variants, so that the server never gets it. The items
+    # of a list and the values of a map are checked in the same way. With +variant+
+    # set, +type+ is a variant of a union and the method answers whether +value+ is
+    # a value of it, a composite of such values or an instance of the model, a
+    # value of the enum or a value of the nested union named +type+; the free-form
+    # variant of a union with a discriminator is a JSON object, because the
+    # discriminator is a key of it.
+    #
+    # @param value [Object, nil] the value to write
+    # @param type [String] the declared type
+    # @param variant [Boolean] whether +type+ is a variant of a union
+    # @return [Boolean] whether +value+ fits +type+; without +variant+ a union it does not fit raises
+    # @raise [Errors::SerializationException] naming the union
+    def self.check_union(value, type, variant: false)
+      return true if !variant && (value.nil? || SCALAR_TYPES.include?(type))
+
+      case type
+      when 'Object', 'AnyType' then true
+      when 'String', 'ByteArray' then value.is_a?(String)
+      when 'SecretString' then value.is_a?(SecretString)
+      when 'Integer' then value.is_a?(Integer)
+      when 'Float', 'BigDecimal' then value.is_a?(Numeric)
+      when 'Boolean' then [true, false].include?(value)
+      when 'Time' then value.is_a?(Time) || value.is_a?(DateTime)
+      when 'Date' then value.is_a?(Date)
+      when 'Tod::TimeOfDay' then value.is_a?(Tod::TimeOfDay)
+      when 'ISO8601::Duration' then value.is_a?(ISO8601::Duration)
+      when 'IPAddr' then value.is_a?(IPAddr)
+      when /\A(?:Array|Set)<(.+)>\z/
+        item_type = ::Regexp.last_match(1).to_s
+        return !variant unless value.is_a?(Array) || value.is_a?(Set)
+
+        value.all? { |item| item.nil? || check_union(item, item_type, variant: variant) }
+      when /\AHash<String,\s*(.+)>\z/
+        item_type = ::Regexp.last_match(1).to_s
+        return !variant unless value.is_a?(Hash)
+
+        value.each_value.all? { |item| item.nil? || check_union(item, item_type, variant: variant) }
+      else
+        klass = begin
+          ::Petstore::Client::Models.const_get(type)
+        rescue NameError
+          nil
+        end
+        return true if klass.nil?
+
+        if klass.respond_to?(:openapi_one_of) || klass.respond_to?(:openapi_any_of)
+          variants = (klass.respond_to?(:openapi_one_of) ? klass.openapi_one_of : klass.openapi_any_of).map(&:to_s)
+          free_form = klass.respond_to?(:openapi_discriminator_name) && variants.delete('Object')
+          held = value.respond_to?(:anyof_matched_instances) ? value.anyof_matched_instances : [value]
+          fits = held.all? { |item| (free_form && item.is_a?(Hash)) || variants.any? { |name| check_union(item, name, variant: true) } }
+          raise Errors::SerializationException, "#{type} holds a value that is not one of its variants" unless fits || variant
+
+          fits
+        elsif !variant
+          true
+        elsif klass.const_defined?(:VALUES)
+          klass.const_get(:VALUES).include?(value)
+        else
+          value.is_a?(klass)
+        end
+      end
+    end
+    private_class_method :check_union
 
     # Deserialize a JSON string to an object of the specified type.
     #
@@ -403,19 +481,22 @@ module Petstore::Client
     def self.deserialize(json_string, target_type)
       return nil if json_string.nil? || (json_string.is_a?(String) && json_string.empty?)
 
+      parsed = false
       data = if json_string.is_a?(String)
                parse_json(json_string, symbolize_names: true, decimal: true)
              else
                json_string
              end
+      parsed = true
 
       convert_to_type(data, target_type)
     rescue StandardError => e
       path = decode_path_text(e.instance_variable_get(:@decode_path))
       if e.is_a?(Errors::SerializationException)
-        raise e if path.empty?
+        # The parser's own refusals, the nesting cap among them, are complete as they are.
+        raise e unless parsed
 
-        raise e.exception("#{e.message}#{path}"), cause: e.cause
+        raise e.exception("Failed to deserialize JSON: #{e.message}#{path}"), cause: e.cause
       end
 
       # Schema-validation failures raised by convert_to_type — strict
@@ -581,10 +662,10 @@ module Petstore::Client
       # variant's fields — the co-satisfied data round-trips losslessly instead
       # of collapsing to whichever variant happened to match first.
       if object.respond_to?(:anyof_matched_instances)
-        if object.anyof_matched_instances.empty?
-          union = object.class.name.to_s.split('::')[-2]
-          raise Errors::SerializationException, "#{union} has no instance to serialize"
-        end
+        union = object.class.name.to_s.split('::')[-2].to_s
+        raise Errors::SerializationException, "#{union} has no instance to serialize" if object.anyof_matched_instances.empty?
+
+        check_union(object, union)
 
         # @type var merged: Hash[untyped, untyped]
         merged = {}
@@ -598,7 +679,12 @@ module Petstore::Client
       case object
       when nil
         nil
-      when String, Integer, Float, TrueClass, FalseClass
+      when Integer
+        # An integer is 64 bits in every SDK, so one that no SDK can read back is refused.
+        raise Errors::SerializationException, 'An integer is outside the signed 64-bit range' unless INT64_RANGE.cover?(object)
+
+        object
+      when String, Float, TrueClass, FalseClass
         object
       when SecretString
         object.expose
@@ -636,10 +722,9 @@ module Petstore::Client
             # @type var sanitized: Hash[untyped, untyped]
             sanitized = {}
             # Keys are written in ascending order, so equal data always produces
-            # identical output; a model keeps its declaration order instead.
+            # identical output; a model keeps its declaration order instead. A nil
+            # value is data of a free-form map and is written as null.
             object.sort_by { |key, _value| key.to_s }.each_with_object(sanitized) do |(key, value), hash|
-              next if value.nil?
-
               hash[key] = sanitize_for_serialization(value, visited)
             end
           end
@@ -683,11 +768,14 @@ module Petstore::Client
             given = object.class::THREE_STATE.select { |attr, _| object.attributes.key?(attr) }
             nulls_written = nulls_written.merge(given)
           end
+          # @type var types: Hash[Symbol, String]
+          types = object.class.const_defined?(:OPENAPI_TYPES) ? object.class::OPENAPI_TYPES : {}
           begin
             # @type var hash: Hash[untyped, untyped]
             hash = {}
             object.class::ATTRIBUTE_MAP.each do |attr, json_key|
               value = object.send(attr)
+              check_union(value, types.fetch(attr, 'Object').to_s)
               if value.nil?
                 hash[json_key] = nil if nulls_written.key?(attr)
                 next
@@ -765,7 +853,7 @@ module Petstore::Client
     # element of a container of numbers or booleans is rejected the same way:
     # the leaf is a typed primitive, and null would reach it unchecked.
     def self.convert_element(item, sub_type)
-      raise Errors::SerializationException, "Null element in a container of #{sub_type}" if item.nil? && (model_type?(sub_type) || %w[Integer Float Boolean].include?(sub_type))
+      raise Errors::SerializationException, "Null element in a container of #{sub_type}" if item.nil? && (sub_type.match?(/\A(?:Array|Set|Hash)</) || model_type?(sub_type) || %w[Integer Float Boolean].include?(sub_type))
 
       convert_to_type(item, sub_type)
     end
@@ -852,6 +940,9 @@ module Petstore::Client
         return data if data.is_a?(ISO8601::Duration)
 
         duration_from_protobuf_json(data.to_s)
+      when 'BigDecimal::Text'
+        # A type: string decimal, which travels as a JSON string only.
+        parse_decimal_string(data)
       when 'BigDecimal'
         # A bare type: number. A number is read as a BigDecimal by the parser; a
         # quoted number is not a JSON number.
@@ -945,6 +1036,9 @@ module Petstore::Client
       members = klass.members
       values = data.each_with_index.map do |value, index|
         decode_at(index) do
+          # A null element is refused where the element is a number or a boolean, as in a container (convert_element).
+          raise Errors::SerializationException, "Null element in a tuple of #{klass}" if value.nil? && (types[index].match?(/\A(?:Array|Set|Hash)</) || model_type?(types[index]) || %w[Integer Float Boolean].include?(types[index]))
+
           converted = value.nil? ? nil : convert_to_type(value, types[index])
           fmt = formats[members[index]]
           converted.nil? || fmt.nil? ? converted : apply_format_on_deserialize(converted, fmt)
@@ -953,10 +1047,22 @@ module Petstore::Client
       klass.new(*values)
     end
 
+    # The JSON type of a decoded value, named without its content, for a detail text.
+    def self.json_type_name(data)
+      case data
+      when Hash then 'object'
+      when Array then 'array'
+      when String then 'string'
+      when Numeric then 'number'
+      when true, false then 'boolean'
+      else 'null'
+      end
+    end
+
     def self.deserialize_model(data, klass)
       unless data.is_a?(Hash)
         raise Errors::SerializationException,
-              "Expected a JSON object for #{klass}, got #{data.class}: #{data.inspect}"
+              "Expected a JSON object for #{klass.name.to_s.split('::').last}, got #{json_type_name(data)}"
       end
 
       data = data.transform_keys(&:to_s)
@@ -1316,11 +1422,11 @@ module Petstore::Client
       when 'byte{}'
         raise Errors::SerializationException, "Expected Hash for format: byte{}, got #{value.class}" unless value.is_a?(Hash)
 
-        value.transform_values { |item| encode_byte(item) }
+        value.sort_by { |key, _item| key.to_s }.to_h.transform_values { |item| encode_byte(item) }
       when 'uuid{}'
         raise Errors::SerializationException, "Expected Hash for format: uuid{}, got #{value.class}" unless value.is_a?(Hash)
 
-        value.transform_values { |item| validate_uuid(item) }
+        value.sort_by { |key, _item| key.to_s }.to_h.transform_values { |item| validate_uuid(item) }
       else
         value
       end

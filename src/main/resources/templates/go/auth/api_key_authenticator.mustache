@@ -93,11 +93,11 @@ func NewApiKeyAuthenticatorWithProvider(host, keyParamName string, provider KeyP
 
 // validateApiKey rejects a key that would not be sent as intended.
 func validateApiKey(keyParamName, apiKey string, location ApiKeyLocation) error {
-	// Validation applies to ALL locations: empty/whitespace API keys
-	// and CR/LF/NUL are always caller mistakes. RFC 7230 §3.2.6
-	// printable-ASCII rule still applies to HEADER values.
-	// Blank means empty or ASCII whitespace only (space, \t, \n, \r, \f, \v); a
-	// Unicode space such as U+00A0 is a valid key character, so TrimSpace is not used.
+	/* Validation applies to ALL locations: empty/whitespace API keys
+	 * and CR/LF/NUL are always caller mistakes. RFC 7230 §3.2.6
+	 * printable-ASCII rule still applies to HEADER values.
+	 * Blank means empty or ASCII whitespace only (space, \t, \n, \r, \f, \v); a
+	 * Unicode space such as U+00A0 is a valid key character, so TrimSpace is not used. */
 	if strings.Trim(apiKey, " \t\n\r\f\v") == "" {
 		return &invalidApiKeyError{fmt.Sprintf("API key value for '%s' must not be empty", keyParamName)}
 	}

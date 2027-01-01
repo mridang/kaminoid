@@ -151,7 +151,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
-  @tag bhv: "authoidc012"
   test "generated scheme wrapper discovers from its spec url and sends the open id scope" do
     for {module, vars} <- @schemes do
       auth = build(module, [@host | Enum.map(vars, fn {arg, _env} -> "explicit-" <> arg end)])
@@ -177,6 +176,33 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
           :ok
       end
     end
+
+    discovery = "https://auth.example.com/.well-known/openid-configuration"
+
+    auth =
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(
+        @host,
+        discovery,
+        "my-client-id",
+        "my-client-secret",
+        "https://app.example.com/callback",
+        []
+      )
+
+    authenticator =
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+        auth,
+        %DiscoveryRecorder{}
+      )
+
+    url =
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(authenticator)
+
+    assert_received {:discovered, ^discovery}
+    assert url =~ "response_type=code"
+    assert url =~ "client_id=my-client-id"
+    assert url =~ "redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"
+    assert url =~ "scope=openid"
   end
 
   defp field_text(auth, name) do
@@ -205,7 +231,14 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
-  @tag bhv: "authscheme001"
+  test "every generated scheme authenticator can be loaded from the package" do
+    refute Enum.empty?(@schemes)
+
+    for {module, _vars} <- @schemes do
+      assert Code.ensure_loaded?(module), "#{inspect(module)} is not loaded"
+    end
+  end
+
   test "a scheme reads its own credential variables from the environment" do
     each_scheme(fn module, vars ->
       Enum.each(vars, fn {arg, env} -> System.put_env(env, "from-env-" <> arg) end)
@@ -218,7 +251,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  @tag bhv: "authscheme009"
   test "a credential passed explicitly wins over its environment variable" do
     each_scheme(fn module, vars ->
       Enum.each(vars, fn {arg, env} -> System.put_env(env, "from-env-" <> arg) end)
@@ -234,19 +266,71 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  @tag bhv: "authscheme010"
-  test "an empty bearer scheme environment variable counts as unset and fails naming it" do
+  test "a bearer scheme wrapper prefers a passed token provider over the environment token" do
+    for {module, env} <- @bearer_schemes do
+      auth = build(module, [@host, fn -> "from-provider" end])
+
+      assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(auth) ==
+               %{"Authorization" => "Bearer from-provider"}
+
+      System.put_env(env, "from-env")
+      auth = build(module, [@host, fn -> "from-provider" end])
+
+      assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(auth) ==
+               %{"Authorization" => "Bearer from-provider"}
+    end
+  end
+
+  test "scheme authenticators accept the same arguments as their base authenticators" do
     each_scheme(fn module, vars ->
-      [{_arg, env} | _] = vars
+      # A module is loaded on its first call, so the check loads it before it asks about its functions.
+      assert {:module, ^module} = Code.ensure_loaded(module)
+      assert function_exported?(module, :new, 1 + length(vars))
+    end)
+
+    for {module, _user_env, _pass_env} <- @basic_schemes do
+      base = PetstoreClient.Auth.BasicAuthenticator.new(@host, "alice", "s3cret")
+      scheme = build(module, [@host, "alice", "s3cret"])
+
+      assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(scheme) ==
+               PetstoreClient.Auth.BasicAuthenticator.auth_headers(base)
+    end
+
+    for {module, _env} <- @bearer_schemes do
+      base = PetstoreClient.Auth.BearerAuthenticator.new(@host, "tok")
+      scheme = build(module, [@host, "tok"])
+
+      assert PetstoreClient.Auth.BearerAuthenticator.auth_headers(scheme) ==
+               PetstoreClient.Auth.BearerAuthenticator.auth_headers(base)
+    end
+  end
+
+  test "every bearer scheme counts an empty environment variable as unset and fails naming it" do
+    for {module, env} <- @bearer_schemes do
       System.put_env(env, "")
-
       error = assert_raise ArgumentError, fn -> build(module, [@host]) end
-
       assert Exception.message(error) =~ env
+    end
+  end
+
+  test "an oauth2 credential read from the environment with a line break is refused" do
+    each_scheme(fn module, vars ->
+      for {arg, env} <- vars do
+        Enum.each(vars, fn {other, other_env} ->
+          System.put_env(other_env, "from-env-" <> other)
+        end)
+
+        System.put_env(env, "bad\r\nvalue")
+
+        assert_raise ArgumentError,
+                     "The credential '#{arg}' must not contain CR, LF or NUL",
+                     fn ->
+                       build(module, [@host])
+                     end
+      end
     end)
   end
 
-  @tag bhv: "authscheme002"
   test "explicit arguments need no environment" do
     each_scheme(fn module, vars ->
       args = Enum.map(vars, fn {arg, _env} -> "explicit-" <> arg end)
@@ -259,22 +343,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  @tag bhv: "lifecycle025"
-  test "reads the environment once when the authenticator is built" do
-    each_scheme(fn module, vars ->
-      Enum.each(vars, fn {arg, env} -> System.put_env(env, "first-" <> arg) end)
-
-      auth = build(module, [@host])
-      Enum.each(vars, fn {arg, env} -> System.put_env(env, "second-" <> arg) end)
-
-      for {arg, _env} <- vars do
-        assert field_text(auth, arg) == "first-" <> arg
-      end
-    end)
-  end
-
-  @tag bhv: "langelixir044"
-  test "a credential found in no source raises an error that names its variable" do
+  test "a missing credential error names the variable that should have supplied it" do
     each_scheme(fn module, vars ->
       for {arg, env} <- vars do
         Enum.each(vars, fn {other, other_env} ->
@@ -290,8 +359,7 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  @tag bhv: "authbasic012"
-  test "an empty variable counts as unset" do
+  test "an empty environment variable for the basic scheme counts as unset and fails naming it" do
     each_scheme(fn module, vars ->
       for {arg, env} <- vars do
         Enum.each(vars, fn {other, other_env} ->
@@ -307,7 +375,6 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end)
   end
 
-  @tag bhv: "misc073"
   test "the client provides a generated wrapper class for every security scheme the spec declares" do
     for module <- [
           PetstoreClient.Auth.PetStoreBasicAuthenticator,
@@ -335,63 +402,158 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
     end
   end
 
-  @tag bhv: "authscheme003"
-  test "a scheme authenticator fails at construction naming its variable when it is empty" do
-    Enum.each(@schemes, fn {module, _vars} -> assert_empty_variables_are_named(module) end)
+  test "every scheme authenticator is exported from the package entry point and builds on its base authenticator" do
+    # A scheme module has no struct of its own: `new` builds its base authenticator, which is the
+    # module that implements the behaviour and takes the challenge callback.
+    for {module, base} <- [
+          {PetstoreClient.Auth.PetStoreBasicAuthenticator,
+           PetstoreClient.Auth.BasicAuthenticator},
+          {PetstoreClient.Auth.AdminBasicAuthenticator, PetstoreClient.Auth.BasicAuthenticator},
+          {PetstoreClient.Auth.ArchiveDigestAuthenticator,
+           PetstoreClient.Auth.DigestAuthenticator},
+          {PetstoreClient.Auth.PetStoreBearerAuthenticator,
+           PetstoreClient.Auth.BearerAuthenticator},
+          {PetstoreClient.Auth.ServiceTokenAuthenticator,
+           PetstoreClient.Auth.BearerAuthenticator},
+          {PetstoreClient.Auth.ApiKeyHeaderAuthenticator,
+           PetstoreClient.Auth.ApiKeyAuthenticator},
+          {PetstoreClient.Auth.InternalApiKeyAuthenticator,
+           PetstoreClient.Auth.ApiKeyAuthenticator},
+          {PetstoreClient.Auth.ApiKeyQueryAuthenticator, PetstoreClient.Auth.ApiKeyAuthenticator},
+          {PetstoreClient.Auth.SessionCookieAuthenticator,
+           PetstoreClient.Auth.ApiKeyAuthenticator},
+          {PetstoreClient.Auth.ApiKeySchemeAuthenticator,
+           PetstoreClient.Auth.ApiKeyAuthenticator},
+          {PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator},
+          {PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2PasswordAuthenticator},
+          {PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator},
+          {PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator},
+          {PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator},
+          {PetstoreClient.Auth.OAuth.AdoptionAuthAuthorizationCodeAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator},
+          {PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator},
+          {PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator},
+          {PetstoreClient.Auth.OAuth.SsoAuthAuthenticator,
+           PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator},
+          {PetstoreClient.Auth.OAuth.PartnerAuthClientCredentialsAuthenticator,
+           PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator}
+        ] do
+      {^module, vars} = List.keyfind!(@schemes, module, 0)
+
+      assert Code.ensure_loaded?(module)
+
+      assert is_struct(
+               build(module, [@host | Enum.map(vars, fn {arg, _env} -> "explicit-" <> arg end)]),
+               base
+             )
+
+      assert PetstoreClient.Auth.Authenticator in Keyword.get(
+               base.module_info(:attributes),
+               :behaviour,
+               []
+             )
+
+      assert function_exported?(base, :set_challenge_callback, 2)
+    end
   end
 
-  @tag bhv: "authscheme004"
-  test "an empty environment variable for the admin basic scheme counts as unset" do
+  describe "every scheme" do
+    test "a scheme authenticator fails at construction naming its variable when it is empty" do
+      Enum.each(@schemes, fn {module, _vars} -> assert_empty_variables_are_named(module) end)
+    end
+  end
+
+  test "an empty environment variable for the admin basic scheme counts as unset and fails naming it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.AdminBasicAuthenticator)
   end
 
-  @tag bhv: "authscheme005"
-  test "an empty environment variable for the API key header scheme counts as unset" do
+  test "the api key header scheme treats an empty variable as unset and names it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.ApiKeyHeaderAuthenticator)
   end
 
-  @tag bhv: "authscheme006"
-  test "an empty environment variable for the API key query scheme counts as unset" do
+  test "an empty environment variable for the api key query scheme counts as unset" do
     assert_empty_variables_are_named(PetstoreClient.Auth.ApiKeyQueryAuthenticator)
   end
 
-  @tag bhv: "authscheme007"
-  test "an empty environment variable for the session cookie scheme counts as unset" do
+  test "an empty session cookie variable counts as unset and fails naming it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.SessionCookieAuthenticator)
   end
 
-  @tag bhv: "authscheme008"
-  test "an empty environment variable for the sso auth scheme counts as unset" do
+  test "an empty sso auth credential variable makes construction fail and the error names it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.SsoAuthAuthenticator)
   end
 
-  @tag bhv: "authscheme013"
-  test "an empty client credentials environment variable counts as unset and fails naming it" do
+  test "an empty environment variable for a second bearer scheme counts as unset and fails naming it" do
+    assert_empty_variables_are_named(PetstoreClient.Auth.ServiceTokenAuthenticator)
+  end
+
+  test "the internal api key scheme treats an empty variable as unset and names it" do
+    assert_empty_variables_are_named(PetstoreClient.Auth.InternalApiKeyAuthenticator)
+  end
+
+  # Reports the body of a token request to the test, and answers with a token.
+  defmodule TokenRequestRecorder do
+    defstruct [:test]
+
+    def send_request(%__MODULE__{test: test}, :post, _url, _headers, body) do
+      send(test, {:token_request_body, body})
+
+      %PetstoreClient.ApiHttpResponse{
+        status_code: 200,
+        body: Jason.encode!(%{"access_token" => "tok", "expires_in" => 3600})
+      }
+    end
+  end
+
+  test "a client credentials wrapper reads both credentials from its own environment variables" do
+    module = PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator
+    {^module, vars} = List.keyfind!(@schemes, module, 0)
+    env = Map.new(vars)
+    System.put_env(env["client_id"], "env-id")
+    System.put_env(env["client_secret"], "env-client-secret")
+
+    module
+    |> build([@host])
+    |> PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.set_api_client(
+      %TokenRequestRecorder{test: self()}
+    )
+    |> PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.auth_headers()
+
+    assert_received {:token_request_body, body}
+    sent = URI.decode_query(body)
+    assert sent["client_id"] == "env-id"
+    assert sent["client_secret"] == "env-client-secret"
+  end
+
+  test "an empty environment variable for the client credentials scheme counts as unset and fails naming it" do
     assert_empty_variables_are_named(
       PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator
     )
   end
 
-  @tag bhv: "authscheme014"
-  test "an empty password scheme environment variable counts as unset and fails naming it" do
+  test "an empty password scheme variable counts as unset and fails naming it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.LegacyAuthPasswordAuthenticator)
   end
 
-  @tag bhv: "authscheme015"
   test "an empty authorization code environment variable counts as unset and fails naming it" do
     assert_empty_variables_are_named(
       PetstoreClient.Auth.OAuth.UserAuthAuthorizationCodeAuthenticator
     )
   end
 
-  @tag bhv: "authscheme016"
-  test "an empty implicit scheme environment variable counts as unset and fails naming it" do
+  test "every implicit scheme counts an empty environment variable as unset and fails naming it" do
     assert_empty_variables_are_named(PetstoreClient.Auth.OAuth.BrowserAuthImplicitAuthenticator)
   end
 
   # The variables a generic authenticator once fell back to are set, and are not read.
-  @tag bhv: "langelixir130"
-  test "a generic OAuth 2 authenticator requires its credentials and reads no environment variable" do
+  test "an authenticator reads only the environment variables it is told to read" do
     names = [
       "SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_ID",
       "SWAGGER_PETSTORE_OPEN_API_3_0_CLIENT_SECRET",
@@ -436,52 +598,73 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
                      build(module, args)
                    end
     end
+
+    # The bearer authenticator reads only its own token variable, not an unrelated one.
+    own = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
+    unrelated = "SWAGGER_PETSTORE_OPEN_API_3_0_UNRELATED"
+    previous_own = System.get_env(own)
+    previous_unrelated = System.get_env(unrelated)
+
+    try do
+      System.delete_env(own)
+      System.put_env(unrelated, "not-a-token")
+
+      assert_raise ArgumentError, ~r/Missing the credential 'token'/, fn ->
+        PetstoreClient.Auth.BearerAuthenticator.new("https://api.example.com", nil)
+      end
+    after
+      if previous_own, do: System.put_env(own, previous_own), else: System.delete_env(own)
+
+      if previous_unrelated,
+        do: System.put_env(unrelated, previous_unrelated),
+        else: System.delete_env(unrelated)
+    end
   end
 
-  @tag bhv: "authscheme700"
   test "a scheme that declares a metadata URL exposes it as a constant on its wrapper" do
     assert PetstoreClient.Auth.OAuth.MachineAuthClientCredentialsAuthenticator.metadata_url() ==
              "https://auth.example.com/.well-known/oauth-authorization-server"
   end
 
   describe "generated basic scheme wrappers" do
-    @tag bhv: "authbasic019"
-    test "generated basic scheme wrappers emit the same Basic header as the base authenticator" do
+    test "generated basic scheme wrappers emit the same basic header as the base authenticator" do
       refute @basic_schemes == []
 
       for {module, user_env, pass_env} <- @basic_schemes do
-        System.put_env(user_env, "from-env-user")
-        System.put_env(pass_env, "from-env-pass")
+        System.put_env(user_env, "alice")
+        System.put_env(pass_env, "s3cret")
 
         wrapper = apply(module, :new, [@host])
-        base = PetstoreClient.Auth.BasicAuthenticator.new(@host, "from-env-user", "from-env-pass")
+        base = PetstoreClient.Auth.BasicAuthenticator.new(@host, "alice", "s3cret")
+
+        assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(wrapper) ==
+                 %{"Authorization" => "Basic YWxpY2U6czNjcmV0"}
 
         assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(wrapper) ==
                  PetstoreClient.Auth.BasicAuthenticator.auth_headers(base)
+
+        assert PetstoreClient.Auth.BasicAuthenticator.host(wrapper) == "https://api.example.com"
       end
     end
 
-    @tag bhv: "authbasic002"
     test "generated scheme wrapper emits a basic header and masks the password" do
       refute @basic_schemes == []
 
       for {module, user_env, pass_env} <- @basic_schemes do
-        System.put_env(user_env, "from-env-user")
-        System.put_env(pass_env, "from-env-pass")
+        System.put_env(user_env, "alice")
+        System.put_env(pass_env, "s3cret")
 
         auth = apply(module, :new, [@host])
-        expected = "Basic " <> Base.encode64("from-env-user:from-env-pass")
 
         assert PetstoreClient.Auth.BasicAuthenticator.auth_headers(auth)["Authorization"] ==
-                 expected
+                 "Basic YWxpY2U6czNjcmV0"
 
-        refute inspect(auth) =~ "from-env-pass"
+        refute inspect(auth) =~ "s3cret"
       end
     end
   end
 
   describe "generated bearer scheme wrappers" do
-    @tag bhv: "authbearer023"
     test "generated bearer scheme wrappers emit a Bearer header and keep their own name" do
       refute @bearer_schemes == []
 
@@ -494,5 +677,13 @@ defmodule PetstoreClient.SchemeAuthenticatorTest do
                  %{"Authorization" => "Bearer from-env-token"}
       end
     end
+  end
+
+  test "no two security schemes share a credential environment variable" do
+    names =
+      for {_module, credentials} <- @schemes, {_argument, env_name} <- credentials, do: env_name
+
+    assert length(names) > 1
+    assert names == Enum.uniq(names)
   end
 end

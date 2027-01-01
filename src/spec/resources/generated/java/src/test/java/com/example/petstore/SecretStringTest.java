@@ -13,18 +13,19 @@ package com.example.petstore;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 class SecretStringTest {
 
   @Test
-  @Tag("secretstring001")
   @DisplayName("every default text form prints the placeholder and never the value")
-  void everyDefaultFormPrintsThePlaceholder() {
+  void everyDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
     SecretString secret = new SecretString("hunter2");
     assertEquals("***", secret.toString());
     assertEquals("***", String.valueOf(secret));
@@ -33,18 +34,83 @@ class SecretStringTest {
   }
 
   @Test
-  @Tag("secretstring002")
+  @DisplayName("two secrets with the same value are equal")
+  void twoSecretsWithTheSameValueAreEqual() {
+    SecretString first = new SecretString("same value");
+    SecretString second = new SecretString("same value");
+    assertEquals(first, second);
+    assertEquals(first.hashCode(), second.hashCode());
+    assertNotEquals(first, new SecretString("another value"));
+  }
+
+  @Test
   @DisplayName("only the accessor reveals the value")
   void onlyTheAccessorRevealsTheValue() {
     assertEquals("hunter2", new SecretString("hunter2").expose());
   }
 
   @Test
-  @Tag("secretstring003")
-  @DisplayName("equality compares the values")
-  void equalityComparesTheValues() {
+  @DisplayName("a secret held in a nested value prints as the placeholder at any depth")
+  void secretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
+    SecretString secret = new SecretString("hunter2");
+    assertEquals("[[***]]", java.util.List.of(java.util.List.of(secret)).toString());
+    assertFalse(Map.of("k", java.util.List.of(Map.of("v", secret))).toString().contains("hunter2"));
+  }
+
+  @Test
+  @DisplayName("a copy of a secret keeps its value")
+  void copyOfASecretKeepsItsValue() {
+    SecretString secret = new SecretString("hunter2");
+    SecretString copy = new SecretString(secret.expose());
+    assertEquals("hunter2", copy.expose());
+    assertEquals(secret, copy);
+  }
+
+  @Test
+  @SuppressWarnings("NullAway")
+  @DisplayName("a secret string refuses a null value")
+  void secretStringRefusesANullValue() {
+    assertThrows(NullPointerException.class, () -> new SecretString(null));
+  }
+
+  @Test
+  @DisplayName("the serializer writes the plain string and reads it back as a secret")
+  void theSerializerWritesThePlainStringAndReadsItBackAsASecret() throws Exception {
+    ObjectSerializer serializer = new ObjectSerializer();
+    com.example.petstore.models.Account account =
+        serializer.deserialize(
+            "{\"username\":\"sam\",\"password\":\"hunter2\"}",
+            com.example.petstore.models.Account.class);
+    String json = serializer.serialize(account);
+    assertTrue(json.contains("\"password\":\"hunter2\""), json);
+    com.example.petstore.models.Account back =
+        serializer.deserialize(json, com.example.petstore.models.Account.class);
+    assertNotNull(account);
+    assertNotNull(back);
+    assertEquals(account.password, back.password);
+  }
+
+  @Test
+  @DisplayName("a secret is built from a plain string and equality compares the values")
+  void secretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
     assertEquals(new SecretString("a"), new SecretString("a"));
     assertEquals(new SecretString("a").hashCode(), new SecretString("a").hashCode());
     assertNotEquals(new SecretString("a"), new SecretString("b"));
+  }
+
+  @Test
+  @DisplayName("the native serialisation of a secret never writes the value")
+  void theNativeSerialisationOfASecretNeverWritesTheValue() throws Exception {
+    java.io.ByteArrayOutputStream bytes = new java.io.ByteArrayOutputStream();
+    assertThrows(
+        java.io.NotSerializableException.class,
+        () -> {
+          try (java.io.ObjectOutputStream out = new java.io.ObjectOutputStream(bytes)) {
+            out.writeObject(new SecretString("hunter2"));
+          }
+        });
+    assertFalse(
+        new String(bytes.toByteArray(), java.nio.charset.StandardCharsets.ISO_8859_1)
+            .contains("hunter2"));
   }
 }

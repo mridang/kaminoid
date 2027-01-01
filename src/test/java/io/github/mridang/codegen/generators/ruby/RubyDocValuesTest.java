@@ -53,6 +53,19 @@ class RubyDocValuesTest {
     }
 
     @Test
+    void onlyAnOperationWithARequiredBodyHasARow() {
+        final CodegenOperation op = operation(Map.of());
+        assertEquals(List.of(), RubyDocValues.requiredBody(op, "ItemsApi"));
+        op.bodyParam = new CodegenParameter();
+        op.bodyParam.paramName = "item";
+        op.bodyParam.dataType = "Item";
+        assertEquals(List.of(), RubyDocValues.requiredBody(op, "ItemsApi"));
+        op.bodyParam.required = true;
+        assertEquals(List.of(Map.of("apiClass", "ItemsApi", "operationId", "list", "paramName", "item", "typeName", "Item")),
+                RubyDocValues.requiredBody(op, "ItemsApi"));
+    }
+
+    @Test
     void schemeDescriptionsAreOneLine() {
         assertEquals(List.of(Map.of("schemeId", "key", "line", DOC.singleLine("a\nb"))),
                 put(Map.of("securitySchemeDescriptions", List.of(Map.of("schemeId", "key", "description", "a\nb"))))

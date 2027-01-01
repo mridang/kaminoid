@@ -9,9 +9,11 @@
 
 import * as util from "node:util";
 import { SecretString } from "../src/secret-string.js";
+import { ObjectSerializer } from "../src/object-serializer.js";
+import { SerializationException } from "../src/errors/index.js";
+import { PetProfileUpdate } from "../src/models/index.js";
 
 describe("SecretString", () => {
-  // bhv: secretstring001
   it("every default text form prints the placeholder and never the value", () => {
     const secret = new SecretString("hunter2");
     expect(String(secret)).toBe("***");
@@ -20,12 +22,16 @@ describe("SecretString", () => {
     expect(util.inspect(secret)).not.toContain("hunter2");
   });
 
-  // bhv: secretstring002
   it("only the accessor reveals the value", () => {
     expect(new SecretString("hunter2").expose()).toBe("hunter2");
   });
 
-  // bhv: secretstring003
+  it("a copy of a secret keeps its value", () => {
+    const secret = new SecretString("hunter2");
+    const copy = secret;
+    expect(copy.expose()).toBe("hunter2");
+  });
+
   it("a secret is built from a plain string and equality compares the values", () => {
     const secret = new SecretString("abc");
     expect(secret.expose()).toBe("abc");
@@ -34,5 +40,60 @@ describe("SecretString", () => {
     expect(secret.equals(new SecretString("ab"))).toBe(false);
     expect(secret.equals("abc")).toBe(false);
     expect(secret.equals(null)).toBe(false);
+  });
+
+  it("two secrets with the same value are equal", () => {
+    const first = new SecretString("same value");
+    const second = new SecretString("same value");
+    expect(first.equals(second)).toBe(true);
+    expect(second.equals(first)).toBe(true);
+    expect(first.equals(new SecretString("other value"))).toBe(false);
+  });
+
+  it("the serializer writes the plain string and reads it back as a secret", () => {
+    const secret = ObjectSerializer.deserializeSecret(
+      "hunter2",
+    ) as SecretString;
+    expect(secret.expose()).toBe("hunter2");
+    expect(secret.equals(ObjectSerializer.deserializeSecret("hunter2"))).toBe(
+      true,
+    );
+    expect(ObjectSerializer.stringify(secret)).toBe("hunter2");
+  });
+
+  it("a secret string refuses a null value", () => {
+    expect(() => ObjectSerializer.deserializeSecret(null)).toThrow(
+      SerializationException,
+    );
+    expect(() => ObjectSerializer.deserializeSecret(undefined)).toThrow(
+      SerializationException,
+    );
+  });
+});
+
+describe("SecretString native serialisation", () => {
+  it("the native serialisation of a secret never writes the value", () => {
+    const secret = new SecretString("hunter2");
+    // The SDK's wire serializer writes the value of a secret it sends; the native JSON form never does.
+    expect(ObjectSerializer.serialize({ secret })).toContain("hunter2");
+    expect(JSON.stringify({ secret })).not.toContain("hunter2");
+  });
+});
+
+describe("SecretString held in nested values", () => {
+  it("a secret held by a nested model is masked at any depth.", () => {
+    const update = new PetProfileUpdate({
+      accessCode: new SecretString("code-188"),
+    });
+    const wrapped = { outer: { inner: update } };
+    expect(JSON.stringify(wrapped)).not.toContain("code-188");
+    expect(util.inspect(wrapped, { depth: null })).not.toContain("code-188");
+    expect(JSON.stringify(wrapped)).toContain("***");
+  });
+
+  it("a secret held in a nested value prints as the placeholder at any depth.", () => {
+    const nested = { levels: [{ deeper: new SecretString("deep-189") }] };
+    expect(JSON.stringify(nested)).toBe('{"levels":[{"deeper":"***"}]}');
+    expect(util.inspect(nested, { depth: null })).not.toContain("deep-189");
   });
 });

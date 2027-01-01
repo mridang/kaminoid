@@ -72,16 +72,17 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
     private final List<Map<String, Object>> schemeAuthTests = new ArrayList<>();
 
     /**
-     * The behaviour token of the empty-variable failure test of each named scheme authenticator:
-     * authscheme003 to authscheme008 name the scheme, so one test name carries one id.
+     * The case name of the empty-variable failure test of each named scheme authenticator: the
+     * scheme authenticators named here each get one such test, and no two tests share a name.
      */
-    private static final Map<String, String> EMPTY_VARIABLE_BHV = Map.of(
-            "PetStoreBasicAuthenticator", "authscheme003",
-            "AdminBasicAuthenticator", "authscheme004",
-            "ApiKeyHeaderAuthenticator", "authscheme005",
-            "ApiKeyQueryAuthenticator", "authscheme006",
-            "SessionCookieAuthenticator", "authscheme007",
-            "SsoAuthAuthenticator", "authscheme008");
+    private static final Map<String, String> EMPTY_VARIABLE_CASE = Map.of(
+            "PetStoreBasicAuthenticator", "petStoreBasic",
+            "AdminBasicAuthenticator", "adminBasic",
+            "ApiKeyHeaderAuthenticator", "apiKeyHeader",
+            "ApiKeyQueryAuthenticator", "apiKeyQuery",
+            "SessionCookieAuthenticator", "sessionCookie",
+            "SsoAuthAuthenticator", "ssoAuth",
+            "ServiceTokenAuthenticator", "secondBearer");
 
     protected String sourceFolder = "src";
     protected String packageName = "OpenApi";
@@ -714,9 +715,9 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         if (metadataUrlLiteral != null) {
             entry.put("oauth2MetadataUrlLiteral", metadataUrlLiteral);
         }
-        final String emptyVariableBhv = EMPTY_VARIABLE_BHV.getOrDefault((String) entry.get("className"), "");
-        entry.put("emptyVariableBhv", emptyVariableBhv);
-        entry.put("hasEmptyVariableBhv", !emptyVariableBhv.isEmpty());
+        final String emptyVariableCase = EMPTY_VARIABLE_CASE.getOrDefault((String) entry.get("className"), "");
+        entry.put("hasEmptyVariableBhv", !emptyVariableCase.isEmpty());
+        entry.put("emptyVariableName", emptyVariableTestName(emptyVariableCase));
         entry.put("authNamespace", authNamespace(spec));
         entry.put("isBasic", spec.kind() == SchemeKind.BASIC);
         entry.put("isBearer", spec.kind() == SchemeKind.BEARER);
@@ -841,7 +842,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
     /** Decides what the Options template prints for one property from the row of its parameter. */
     static void completeOptionRow(Map<String, Object> param) {
         final boolean required = Boolean.TRUE.equals(param.get("required"));
-        param.put("csDescriptions", CSharpXmlText.ifPresent(param.get("description")));
+        param.put("csDescriptions", docTexts((String) param.get("description")));
         final List<CSharpXmlText> examples = new ArrayList<>();
         final Object declared = param.get("pluralExamples");
         if (declared instanceof List) {
@@ -1052,6 +1053,11 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         return result;
     }
 
+    /** Whether a union has no discriminator, so its variants are tried on any JSON value. */
+    static boolean isOpenUnion(CodegenModel model, DecidedModel view) {
+        return model.discriminator == null && view.dispatches().isEmpty();
+    }
+
     /** What the model templates print for one model, each decision as a list they loop over. */
     public static final class ModelText {
         private final CodegenModel model;
@@ -1200,6 +1206,11 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
             return out;
         }
 
+        /** One item when a union has no discriminator, so its value can be an array or a scalar. */
+        public List<Boolean> openUnions() {
+            return OptionalBlock.when(isOpenUnion(model, decided()));
+        }
+
         /** One item when a wrapping union has no discriminator, so its variants are tried in order. */
         public List<Boolean> trials() {
             return OptionalBlock.when(decided().dispatches().isEmpty());
@@ -1330,7 +1341,8 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         }
     }
 
-    private static List<CSharpXmlText> docTexts(@Nullable String text) {
+    /** Prose of the spec as documentation text: the escaping it carries for string literals is undone. */
+    static List<CSharpXmlText> docTexts(@Nullable String text) {
         return text == null ? List.of()
                 : List.of(CSharpXmlText.of(DocText.Unescape.DOUBLE_QUOTED.apply(text)));
     }
@@ -1494,6 +1506,11 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
         /** The values of this view by name, as blocks of one item or none. */
         public java.util.Map<String, List<Object>> opt() {
             return io.github.mridang.codegen.generators.DecidedFlags.value(this);
+        }
+
+        /** What the null check reads: the backing field, or the property itself when it has a default. */
+        public String guardedText() {
+            return decided().defaultText() == null ? "_" + camelName() : "this." + name();
         }
 
         /** The declaration of a property that checks for null through a backing field. */
@@ -1845,8 +1862,8 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The summary of the method that returns the HTTP result, or the summary of the operation for a stream. */
         public List<CSharpXmlText> plainSummaryTexts() {
-            return List.of(CSharpXmlText.of(call().callStreamOnly() ? op.summary
-                    : OperationProse.withHttpInfo(op.summary, op.operationId)));
+            return docTexts(call().callStreamOnly() ? Objects.toString(op.summary, "")
+                    : OperationProse.withHttpInfo(op.summary, op.operationId));
         }
 
         /**
@@ -2120,6 +2137,25 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
 
 
+        /** The check that a required request body of a reference type is not null, as one line, or none. */
+        public List<String> nullBodyLines() {
+            final CodegenParameter body = op.bodyParam;
+            return OptionalBlock.of(refusesNullBody()
+                    ? "RequireOption(" + body.paramName + ", nameof(" + body.paramName + "), \""
+                            + body.vendorExtensions.get("missingMessage") + "\");"
+                    : null);
+        }
+
+        /** Whether the operation has a required request body that could be null. */
+        boolean refusesNullBody() {
+            final CodegenParameter body = op.bodyParam;
+            if (op.getHasFormParams() || body == null || !body.required || body.isNullable) {
+                return false;
+            }
+            final String type = String.valueOf(body.dataType);
+            return !body.isEnum && !body.isEnumRef && !VALUE_TYPES.contains(type) && !type.startsWith("(");
+        }
+
         /** The name of the body argument of an operation that sends a body as it is. */
         public List<String> bodyNames() {
             return OptionalBlock.of(!op.getHasFormParams() && op.bodyParam != null
@@ -2312,7 +2348,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The remarks of the operation, when it has notes. */
         public List<CSharpXmlText> noteTexts() {
-            return CSharpXmlText.ifPresent(op.notes);
+            return docTexts(op.notes);
         }
 
         /** The flags of the shared views this view reads, by name, printed when they are set. */
@@ -2596,7 +2632,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The summary as documentation text. */
         public List<CSharpXmlText> summaryTexts() {
-            return List.of(CSharpXmlText.of(op.summary));
+            return docTexts(Objects.toString(op.summary, ""));
         }
     }
 
@@ -2613,7 +2649,7 @@ public class BetterCSharpCodegen extends AbstractBetterCodegen {
 
         /** The description as documentation text. */
         public List<CSharpXmlText> descriptionTexts() {
-            return List.of(CSharpXmlText.of(p.description));
+            return docTexts(Objects.toString(p.description, ""));
         }
 
         /** The marker of a deprecated parameter. */

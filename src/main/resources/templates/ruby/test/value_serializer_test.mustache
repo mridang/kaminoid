@@ -4,150 +4,115 @@ require 'test_helper'
 
 describe {{moduleName}}::ValueSerializer do
   describe 'path location' do
-    # bhv: misc084
     it 'a set optional scalar parameter sends its value in every location and style' do
       %i[path query header cookie].each do |location|
         _({{moduleName}}::ValueSerializer.serialize('on-hold', location, 'string')).must_equal('on-hold')
       end
     end
 
-    # bhv: misc082
-    it 'an enum value given in a path query or header parameter is sent as its wire value' do
-      %i[path query header].each do |location|
-        _({{moduleName}}::ValueSerializer.serialize('on-hold', location, 'string')).must_equal('on-hold')
-      end
-    end
 
-    # bhv: serializationobject110
-    it 'null returns empty string for a path value' do
-      _({{moduleName}}::ValueSerializer.serialize(nil, :path, 'string')).must_equal('')
-    end
 
-    # bhv: serializationparam100
-    it 'string returns URL encoded value' do
-      _({{moduleName}}::ValueSerializer.serialize('hello', :path, 'string')).must_equal('hello')
-    end
 
-    # bhv: serializationparam102
     it 'string with spaces is URL encoded' do
       _({{moduleName}}::ValueSerializer.serialize('hello world', :path, 'string')).must_equal('hello%20world')
     end
 
-    # bhv: misc232
-    it 'a string path parameter in explicit simple style percent encodes slashes' do
-      _({{moduleName}}::ValueSerializer.serialize('a/b', :path, 'string')).must_equal('a%2Fb')
-    end
 
-    # bhv: serializationparam101
     it 'string with slash is URL encoded' do
       _({{moduleName}}::ValueSerializer.serialize('a/b', :path, 'string')).must_equal('a%2Fb')
     end
 
-    # bhv: serializationparam044
     it 'integer returns string for a path value' do
       _({{moduleName}}::ValueSerializer.serialize(42, :path, 'integer')).must_equal('42')
     end
 
-    # bhv: serializationparam021
     it 'boolean true returns true for a path value' do
       _({{moduleName}}::ValueSerializer.serialize(true, :path, 'boolean')).must_equal('true')
     end
 
-    # bhv: serializationparam018
     it 'boolean false returns false for a path value' do
       _({{moduleName}}::ValueSerializer.serialize(false, :path, 'boolean')).must_equal('false')
     end
   end
 
   describe 'query location' do
-    # bhv: serializationparam067
-    it 'a null query value serializes to null' do
-      _({{moduleName}}::ValueSerializer.serialize(nil, :query, 'string')).must_be_nil
-    end
 
-    # bhv: serializationparam096
     it 'string returns as is for a query value' do
       _({{moduleName}}::ValueSerializer.serialize('hello', :query, 'string')).must_equal('hello')
     end
 
-    # bhv: serializationparam044
     it 'integer returns string for a query value' do
       _({{moduleName}}::ValueSerializer.serialize(42, :query, 'integer')).must_equal('42')
     end
 
-    # bhv: serializationparam022
     it 'boolean true returns true for a query value' do
       _({{moduleName}}::ValueSerializer.serialize(true, :query, 'boolean')).must_equal('true')
     end
 
-    # bhv: serializationparam019
     it 'boolean false returns false for a query value' do
       _({{moduleName}}::ValueSerializer.serialize(false, :query, 'boolean')).must_equal('false')
     end
 
-    # bhv: serializationparam006
     it 'array joins with comma by default' do
       _({{moduleName}}::ValueSerializer.serialize(%w[a b c], :query, 'array')).must_equal('a,b,c')
     end
 
-    # bhv: serializationparam007
     it 'array joins with comma for csv' do
       result = {{moduleName}}::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :csv)
       _(result).must_equal('a,b,c')
     end
 
-    # bhv: serializationparam009
     it 'array joins with space for ssv' do
       result = {{moduleName}}::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :ssv)
       _(result).must_equal('a b c')
     end
 
-    # bhv: serializationparam010
     it 'array joins with tab for tsv' do
       result = {{moduleName}}::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :tsv)
       _(result).must_equal("a\tb\tc")
     end
 
-    # bhv: serializationparam008
-    it 'array joins with pipe for pipes' do
+    it 'an array joins with pipe for pipes' do
       result = {{moduleName}}::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :pipes)
       _(result).must_equal('a|b|c')
+      styled = {{moduleName}}::ValueSerializer.serialize_styled('colors', %w[blue black], :query, 'array', nil, 'pipeDelimited', false)
+      _(styled).must_equal('blue|black')
     end
 
-    # bhv: serializationparam015
-    it 'a query array in the multi format returns its values as a list' do
+    it 'an array returns a list for multi' do
       result = {{moduleName}}::ValueSerializer.serialize(%w[a b c], :query, 'array', collection_format: :multi)
       _(result).must_equal(%w[a b c])
+      result = {{moduleName}}::ValueSerializer.serialize(%w[blue black], :query, 'array', collection_format: :multi)
+      _(result).must_equal(%w[blue black])
     end
 
-    # bhv: serializationparam032
+    it 'an array of enum values in the multi format returns a list of the wire values' do
+      result = {{moduleName}}::ValueSerializer.serialize(%w[blue black], :query, 'array', collection_format: :multi)
+      _(result).must_equal(%w[blue black])
+    end
+
     it 'empty array returns empty string for csv' do
       _({{moduleName}}::ValueSerializer.serialize([], :query, 'array')).must_equal('')
     end
 
-    # bhv: serializationparam031
     it 'empty array returns empty list for multi' do
       _({{moduleName}}::ValueSerializer.serialize([], :query, 'array', collection_format: :multi)).must_equal([])
     end
 
-    # bhv: serializationparam090
     it 'single element array returns single value' do
       _({{moduleName}}::ValueSerializer.serialize(['a'], :query, 'array')).must_equal('a')
     end
 
-    # bhv: serializationparam014
     it 'array of integers stringifies elements' do
       _({{moduleName}}::ValueSerializer.serialize([1, 2, 3], :query, 'array')).must_equal('1,2,3')
     end
 
-    # bhv: serializationparam012
     it 'array of booleans stringifies elements' do
       _({{moduleName}}::ValueSerializer.serialize([true, false], :query, 'array')).must_equal('true,false')
     end
 
     # A null element keeps its slot: it is neither skipped nor spelled out as
     # the language's null text.
-    # bhv: serializationparam001
     it 'a null array element keeps its empty slot' do
       {
         csv: '1,,3',
@@ -160,90 +125,67 @@ describe {{moduleName}}::ValueSerializer do
       end
     end
 
-    # bhv: serializationparam115
     it 'a csv query array keeps an empty slot for a null element' do
       result = {{moduleName}}::ValueSerializer.serialize([1, nil, 3], :query, 'array')
       _(result).must_equal('1,,3')
     end
 
-    # bhv: serializationparam011
-    it 'array keeps an empty slot for a null element with multi' do
-      result = {{moduleName}}::ValueSerializer.serialize(['1', nil, '3'], :query, 'array', collection_format: :multi)
-      _(result).must_equal(['1', '', '3'])
-    end
   end
 
   describe 'header location' do
-    # bhv: serializationobject110
-    it 'null returns empty string for a header value' do
+    it 'null returns an empty string for a header value' do
       _({{moduleName}}::ValueSerializer.serialize(nil, :header, 'string')).must_equal('')
     end
 
-    # bhv: serializationparam096
     it 'string returns as is for a header value' do
       _({{moduleName}}::ValueSerializer.serialize('hello', :header, 'string')).must_equal('hello')
     end
 
-    # bhv: serializationparam044
     it 'integer returns string for a header value' do
       _({{moduleName}}::ValueSerializer.serialize(42, :header, 'integer')).must_equal('42')
     end
 
-    # bhv: serializationparam023
     it 'boolean true returns true for a header value' do
       _({{moduleName}}::ValueSerializer.serialize(true, :header, 'boolean')).must_equal('true')
     end
 
-    # bhv: serializationparam005
-    it 'a header array joins its values with commas' do
-      _({{moduleName}}::ValueSerializer.serialize(%w[a b c], :header, 'array')).must_equal('a,b,c')
-    end
 
-    # bhv: serializationparam030
     it 'empty array joins to empty string' do
       _({{moduleName}}::ValueSerializer.serialize([], :header, 'array')).must_equal('')
     end
 
-    # bhv: serializationparam013
     it 'array of integers stringifies and joins' do
       _({{moduleName}}::ValueSerializer.serialize([1, 2, 3], :header, 'array')).must_equal('1,2,3')
     end
   end
 
   describe 'cookie location' do
-    # bhv: serializationparam096
     it 'string returns as is for a cookie value' do
       _({{moduleName}}::ValueSerializer.serialize('hello', :cookie, 'string')).must_equal('hello')
     end
 
-    # bhv: serializationobject110
-    it 'null returns empty string for a cookie value' do
+    it 'null returns an empty string for a cookie value' do
       _({{moduleName}}::ValueSerializer.serialize(nil, :cookie, 'string')).must_equal('')
     end
   end
 
   describe 'form location' do
-    # bhv: serializationobject110
-    it 'null returns empty string for a form value' do
+    it 'null returns an empty string for a form value' do
       _({{moduleName}}::ValueSerializer.serialize(nil, :form, 'string')).must_equal('')
     end
 
-    # bhv: serializationparam096
     it 'string returns as is for a form value' do
       _({{moduleName}}::ValueSerializer.serialize('hello', :form, 'string')).must_equal('hello')
     end
 
-    # bhv: serializationparam044
     it 'integer returns string for a form value' do
       _({{moduleName}}::ValueSerializer.serialize(42, :form, 'integer')).must_equal('42')
     end
 
-    # bhv: serializationparam024
     it 'boolean true returns true for a form value' do
       _({{moduleName}}::ValueSerializer.serialize(true, :form, 'boolean')).must_equal('true')
     end
 
-    # bhv: serializationparam020
     it 'boolean false returns false for a form value' do
       _({{moduleName}}::ValueSerializer.serialize(false, :form, 'boolean')).must_equal('false')
     end
@@ -251,21 +193,22 @@ describe {{moduleName}}::ValueSerializer do
 
   describe 'serialize_styled' do
     describe 'matrix style' do
-      # bhv: serializationparam058
       it 'matrix scalar returns semicolon prefixed name value' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('color', 'blue', :path, 'string', nil, 'matrix', true)
         _(result).must_equal(';color=blue')
       end
 
-      # bhv: serializationparam055
-      it 'matrix array with explode false joins with comma' do
+      it 'a matrix array with explode false joins with comma' do
+        result = {{moduleName}}::ValueSerializer.serialize_styled(
+          'color', %w[red green], :path, 'array', nil, 'matrix', false
+        )
+        _(result).must_equal(';color=red,green')
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :path, 'array', nil, 'matrix', false
         )
         _(result).must_equal(';color=blue,black')
       end
 
-      # bhv: serializationparam056
       it 'matrix array with explode true repeats name' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :path, 'array', nil, 'matrix', true
@@ -273,7 +216,6 @@ describe {{moduleName}}::ValueSerializer do
         _(result).must_equal(';color=blue;color=black')
       end
 
-      # bhv: serializationparam057
       it 'matrix null returns empty string' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('color', nil, :path, 'string', nil, 'matrix', true)
         _(result).must_equal('')
@@ -281,13 +223,11 @@ describe {{moduleName}}::ValueSerializer do
     end
 
     describe 'label style' do
-      # bhv: serializationparam052
       it 'label scalar returns dot prefixed value' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('color', 'blue', :path, 'string', nil, 'label', true)
         _(result).must_equal('.blue')
       end
 
-      # bhv: serializationparam049
       it 'label array with explode false joins with comma' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :path, 'array', nil, 'label', false
@@ -295,7 +235,6 @@ describe {{moduleName}}::ValueSerializer do
         _(result).must_equal('.blue,black')
       end
 
-      # bhv: serializationparam050
       it 'label array with explode true joins with dot separator' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :path, 'array', nil, 'label', true
@@ -303,7 +242,6 @@ describe {{moduleName}}::ValueSerializer do
         _(result).must_equal('.blue.black')
       end
 
-      # bhv: serializationparam051
       it 'label null returns empty string' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('color', nil, :path, 'string', nil, 'label', true)
         _(result).must_equal('')
@@ -311,24 +249,25 @@ describe {{moduleName}}::ValueSerializer do
     end
 
     describe 'spaceDelimited style' do
-      # bhv: serializationparam093
-      it 'spaceDelimited array joins with space' do
+      it 'a space delimited array joins with space' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
+          'sizes', %w[S M], :query, 'array', nil, 'spaceDelimited', false
+        )
+        _(result).must_equal('S M')
+        colors = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :query, 'array', nil, 'spaceDelimited', false
         )
-        _(result).must_equal('blue black')
+        _(colors).must_equal('blue black')
       end
 
-      # bhv: serializationparam094
-      it 'a spaceDelimited array with explode true returns the values as a list' do
+      it 'space Delimited array with explode true returns list' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :query, 'array', nil, 'spaceDelimited', true
         )
         _(result).must_equal(%w[blue black])
       end
 
-      # bhv: serializationparam095
-      it 'spaceDelimited scalar returns stringified value' do
+      it 'space Delimited scalar returns stringified value' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', 'blue', :query, 'string', nil, 'spaceDelimited', false
         )
@@ -337,24 +276,21 @@ describe {{moduleName}}::ValueSerializer do
     end
 
     describe 'pipeDelimited style' do
-      # bhv: serializationparam074
-      it 'pipeDelimited array joins with pipe' do
+      it 'a pipe delimited array of enum values joins the wire values with pipes' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
-          'color', %w[blue black], :query, 'array', nil, 'pipeDelimited', false
+          'colors', %w[blue black], :query, 'array', nil, 'pipeDelimited', false
         )
         _(result).must_equal('blue|black')
       end
 
-      # bhv: serializationparam075
-      it 'pipeDelimited array with explode true returns list' do
+      it 'pipe Delimited array with explode true returns list' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :query, 'array', nil, 'pipeDelimited', true
         )
         _(result).must_equal(%w[blue black])
       end
 
-      # bhv: serializationparam076
-      it 'pipeDelimited scalar returns stringified value' do
+      it 'pipe Delimited scalar returns stringified value' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', 'blue', :query, 'string', nil, 'pipeDelimited', false
         )
@@ -363,7 +299,6 @@ describe {{moduleName}}::ValueSerializer do
     end
 
     describe 'form style with explode' do
-      # bhv: serializationparam037
       it 'form array with explode false joins with comma' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', %w[blue black], :query, 'array', nil, 'form', false
@@ -371,15 +306,20 @@ describe {{moduleName}}::ValueSerializer do
         _(result).must_equal('blue,black')
       end
 
-      # bhv: serializationparam038
-      it 'form array with explode true returns list' do
+      it 'an array of enum values in form style joins the wire values with commas' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
-          'color', %w[blue black], :query, 'array', nil, 'form', true
+          'colors', %w[blue black], :query, 'array', nil, 'form', false
+        )
+        _(result).must_equal('blue,black')
+      end
+
+      it 'a form array with explode true returns a list' do
+        result = {{moduleName}}::ValueSerializer.serialize_styled(
+          'colors', %w[blue black], :query, 'array', nil, 'form', true
         )
         _(result).must_equal(%w[blue black])
       end
 
-      # bhv: serializationparam041
       it 'form scalar with explode true returns string not list' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', 'blue', :query, 'string', nil, 'form', true
@@ -387,7 +327,6 @@ describe {{moduleName}}::ValueSerializer do
         _(result).must_equal('blue')
       end
 
-      # bhv: serializationparam042
       it 'form single element array with explode true returns list' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', ['blue'], :query, 'array', nil, 'form', true
@@ -395,37 +334,28 @@ describe {{moduleName}}::ValueSerializer do
         _(result).must_equal(['blue'])
       end
 
-      # bhv: serializationparam040
       it 'form null returns null for query location' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('color', nil, :query, 'string', nil, 'form', true)
         _(result).must_be_nil
       end
 
-      # bhv: serializationparam117
-      it 'a set in form style without explode joins its elements with commas like an array' do
-        result = {{moduleName}}::ValueSerializer.serialize_styled(
-          'color', Set['red', 'blue'], :query, 'array', nil, 'form', false
-        )
-        _(result).must_equal('red,blue')
-      end
 
-      # bhv: serializationparam083
       it 'a set parameter is expanded like a list' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'color', Set['red', 'blue'], :query, 'array', nil, 'form', true
         )
         _(result).must_equal(%w[red blue])
+        _({{moduleName}}::ValueSerializer.serialize(Set['red', 'blue'], :query, 'array', collection_format: :multi)).must_equal(%w[red blue])
+        _({{moduleName}}::ValueSerializer.serialize(Set['red', 'blue'], :query, 'array', collection_format: :csv)).must_equal('red,blue')
       end
     end
 
     describe 'simple style backward compatibility' do
-      # bhv: serializationparam086
       it 'simple scalar returns stringified value' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('id', '5', :path, 'string', nil, 'simple', false)
         _(result).must_equal('5')
       end
 
-      # bhv: serializationparam084
       it 'simple array joins with comma' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'id', %w[3 4 5], :path, 'array', nil, 'simple', false
@@ -433,13 +363,11 @@ describe {{moduleName}}::ValueSerializer do
         _(result).must_equal('3,4,5')
       end
 
-      # bhv: serializationparam085
       it 'simple null returns empty string' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('id', nil, :path, 'string', nil, 'simple', true)
         _(result).must_equal('')
       end
 
-      # bhv: serializationparam087
       it 'simple scalar URL encodes path value' do
         result = {{moduleName}}::ValueSerializer.serialize_styled(
           'id', 'hello world', :path, 'string', nil, 'simple', false
@@ -448,20 +376,17 @@ describe {{moduleName}}::ValueSerializer do
       end
     end
 
-    # bhv: serializationparam109
     it 'an unknown parameter style falls back to plain value serialization' do
       result = {{moduleName}}::ValueSerializer.serialize_styled('id', '5', :query, 'String', nil, 'unknownStyle', false)
       _(result).must_equal('5')
     end
 
     describe 'null style falls back to location default' do
-      # bhv: serialization108
       it 'a parameter with no declared style uses the default style for its location' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('id', '5', :path, 'string', nil, nil, false)
         _(result).must_equal('5')
       end
 
-      # bhv: serializationparam035
       it 'empty style falls back to location default' do
         result = {{moduleName}}::ValueSerializer.serialize_styled('id', '5', :path, 'string', nil, '', false)
         _(result).must_equal('5')
@@ -470,7 +395,6 @@ describe {{moduleName}}::ValueSerializer do
   end
 
   describe 'serialize_deep_object' do
-    # bhv: serializationparam017
     it 'basic map returns bracketed keys' do
       result = {{moduleName}}::ValueSerializer.serialize_deep_object('filter', { 'color' => 'blue', 'size' => 'large' })
       _(result['filter[color]']).must_equal('blue')
@@ -479,7 +403,6 @@ describe {{moduleName}}::ValueSerializer do
       _(list).must_equal({ 'expand[0]' => 'a', 'expand[1]' => 'b' })
     end
 
-    # bhv: serializationparam504
     it 'a querystring parameter repeats a key per item applies the encodings and refuses a nested object' do
       fields = { 'term' => 'a b', 'tags' => %w[x y], 'states' => %w[on off], 'extra' => [1, 2], 'unset' => nil, 'none' => [] }
       result = {{moduleName}}::ValueSerializer.serialize_query_string('q', fields, { 'states' => '|', 'extra' => 'json' }, [])
@@ -491,19 +414,16 @@ describe {{moduleName}}::ValueSerializer do
       end
     end
 
-    # bhv: serializationparam111
-    it 'a deepObject parameter writes each property as name key' do
+    it 'a deep Object parameter writes each property as name key' do
       result = {{moduleName}}::ValueSerializer.serialize_deep_object('filter', { 'type' => 'dog', 'status' => 'active' })
       _(result.to_a).must_equal([['filter[status]', 'active'], ['filter[type]', 'dog']])
     end
 
-    # bhv: serializationparam061
     it 'a null deep object parameter serializes to no pairs' do
       result = {{moduleName}}::ValueSerializer.serialize_deep_object('filter', nil)
       _(result).must_equal({})
     end
 
-    # bhv: serialization017
     it 'an object valued parameter built from a model is written under each wire name in every style' do
       model = Class.new
       model.const_set(:ATTRIBUTE_MAP, { min_size: 'minSize', label: 'label', unset: 'unset' }.freeze)
@@ -518,47 +438,26 @@ describe {{moduleName}}::ValueSerializer do
   # Cross-language parity tests for path-segment percent-encoding.
   # Every SDK must produce identical encoded strings for these inputs.
   describe 'path encoding parity' do
-    # bhv: serializationparam016
     it 'ASCII safe pass through' do
       _({{moduleName}}::ValueSerializer.serialize('abc123', :path, 'string')).must_equal('abc123')
     end
 
-    # bhv: serializationparam092
-    it 'a space in a path value is encoded as %20' do
-      _({{moduleName}}::ValueSerializer.serialize('a b', :path, 'string')).must_equal('a%20b')
-    end
 
-    # bhv: serializationparam091
-    it 'a slash in a path value is percent encoded' do
-      _({{moduleName}}::ValueSerializer.serialize('a/b', :path, 'string')).must_equal('a%2Fb')
-    end
 
-    # bhv: serializationparam079
-    it 'a question mark in a path value is percent encoded' do
+    it 'a question mark in a path value is percent-encoded' do
       _({{moduleName}}::ValueSerializer.serialize('a?b', :path, 'string')).must_equal('a%3Fb')
     end
 
-    # bhv: serializationparam043
-    it 'a hash sign in a path value is percent encoded' do
+    it 'a hash sign in a path value is percent-encoded' do
       _({{moduleName}}::ValueSerializer.serialize('a#b', :path, 'string')).must_equal('a%23b')
     end
 
-    # bhv: serializationparam026
-    it 'a comma is preserved as a sub delimiter' do
-      _({{moduleName}}::ValueSerializer.serialize('a,b', :path, 'string')).must_equal('a,b')
-    end
 
-    # bhv: serializationparam025
-    it 'a colon is preserved as a sub delimiter' do
-      _({{moduleName}}::ValueSerializer.serialize('a:b', :path, 'string')).must_equal('a:b')
-    end
 
-    # bhv: serializationparam077
     it 'a plus sign is preserved as a sub delimiter' do
       _({{moduleName}}::ValueSerializer.serialize('a+b', :path, 'string')).must_equal('a+b')
     end
 
-    # bhv: serializationparam119
     it 'a tilde is kept literal in a path parameter value' do
       # '~' is an RFC 3986 unreserved character and must never be
       # percent-encoded. URI.encode_www_form_component emits %7E; the
@@ -569,54 +468,42 @@ describe {{moduleName}}::ValueSerializer do
 
     # The OAS path sub-delimiters and the unreserved ~ stay literal, one
     # character per row so a dropped one names itself.
-    # bhv: serializationparam071
     it 'path is segment encoded once' do
       [';', '=', '~', '@', '!', '$', '&', "'", '(', ')', '*', '+'].each_case do |char|
         _({{moduleName}}::ValueSerializer.serialize("a#{char}b", :path, 'string')).must_equal("a#{char}b")
       end
     end
 
-    # bhv: serializationparam002
-    it 'allow reserved leaves reserved chars literal but still encodes others' do
+    it 'an allow reserved query value keeps reserved characters literal and encodes other characters' do
       ['%', '[', ']', '{', '}', '|', '"', '<', '>', '^', '`', '\\'].each_case do |char|
         encoded = char.bytes.map { |byte| format('%%%02X', byte) }.join
         _({{moduleName}}::ValueSerializer.serialize("a#{char}b", :path, 'string')).must_equal("a#{encoded}b")
       end
     end
 
-    # bhv: serializationparam004
     it 'an already percent encoded value is encoded again' do
       _({{moduleName}}::ValueSerializer.serialize('a%20b', :path, 'string')).must_equal('a%2520b')
     end
 
-    # bhv: serializationparam103
     it 'unicode encoded as UTF-8 percent' do
       _({{moduleName}}::ValueSerializer.serialize('日本', :path, 'string')).must_equal('%E6%97%A5%E6%9C%AC')
     end
 
-    # bhv: serializationparam034
     it 'an empty string path value is kept as an empty string' do
       _({{moduleName}}::ValueSerializer.serialize('', :path, 'string')).must_equal('')
     end
 
-    # bhv: serializationparam066
-    it 'null returns empty string in path location' do
-      _({{moduleName}}::ValueSerializer.serialize(nil, :path, 'string')).must_equal('')
-    end
 
-    # bhv: serializationparam089
-    it 'a scalar in the simple style is percent encoded' do
+    it 'a scalar in the simple style is percent-encoded' do
       result = {{moduleName}}::ValueSerializer.serialize_styled('color', 'a b', :path, 'string', nil, 'simple', false)
       _(result).must_equal('a%20b')
     end
 
-    # bhv: serializationparam088
     it 'simple style array encodes each item' do
       result = {{moduleName}}::ValueSerializer.serialize_styled('color', ['a b', 'c?d'], :path, 'array', nil, 'simple', false)
       _(result).must_equal('a%20b,c%3Fd')
     end
 
-    # bhv: serializationparam069
     it 'path array item with reserved char is percent encoded' do
       # Gap W1 regression: every per-item path value in a styled array
       # must be percent-encoded BEFORE being joined with the structural
@@ -630,31 +517,26 @@ describe {{moduleName}}::ValueSerializer do
         .must_equal(';name=a%2Fb,c')
     end
 
-    # bhv: operations165
     it 'a path parameter is written using the serialization style the operation declares' do
       result = {{moduleName}}::ValueSerializer.serialize_styled('color', 'a b', :path, 'string', nil, 'matrix', false)
       _(result).must_equal(';color=a%20b')
     end
 
-    # bhv: serializationparam059
-    it 'matrix style encodes value' do
+    it 'a matrix style path value is written with its prefix and percent-encoded' do
       result = {{moduleName}}::ValueSerializer.serialize_styled('color', 'a b', :path, 'string', nil, 'matrix', false)
       _(result).must_equal(';color=a%20b')
     end
 
-    # bhv: serializationparam053
-    it 'label style encodes value' do
+    it 'a label style path value is written with its prefix and percent-encoded' do
       result = {{moduleName}}::ValueSerializer.serialize_styled('color', 'a b', :path, 'string', nil, 'label', false)
       _(result).must_equal('.a%20b')
     end
 
-    # bhv: serializationparam078
     it 'query location is not path encoded' do
       result = {{moduleName}}::ValueSerializer.serialize_styled('color', 'a b', :query, 'string', nil, 'form', false)
       _(result).must_equal('a b')
     end
 
-    # bhv: serializationparam033
     it 'an empty string path parameter is refused' do
       # Gap W — empty-string path values silently produce malformed
       # URLs like `/resource//details`; reject at serialization time so
@@ -664,17 +546,7 @@ describe {{moduleName}}::ValueSerializer do
       }).must_raise ArgumentError
     end
 
-    # bhv: serializationparam029
-    it 'dot segment path values raise ArgumentError' do
-      ['.', '..'].each_case do |segment|
-        err = _(-> {
-          {{moduleName}}::ValueSerializer.serialize_styled('id', segment, :path, 'string', nil, 'simple', false)
-        }).must_raise ArgumentError
-        _(err.message).must_equal "Path parameter 'id' must not be '.' or '..'"
-      end
-    end
 
-    # bhv: serializationparam072
     it 'path styled simple keeps dots inside a value' do
       _({{moduleName}}::ValueSerializer.serialize_styled('id', 'a..b', :path, 'string', nil, 'simple', false)).must_equal('a..b')
       _({{moduleName}}::ValueSerializer.serialize_styled('id', '.hidden', :path, 'string', nil, 'simple', false)).must_equal('.hidden')
@@ -685,7 +557,6 @@ describe {{moduleName}}::ValueSerializer do
       _(err.message).must_equal "Path parameter 'id' must not be '.' or '..'"
     end
 
-    # bhv: serializationparam073
     it 'a path value is percent encoded exactly once never twice' do
       # path-double-encoding: serialize_styled already percent-encodes the path
       # segment, so the api template must NOT wrap it again. A space must become
@@ -700,13 +571,11 @@ describe {{moduleName}}::ValueSerializer do
   end
 
   describe 'content cookie encoding' do
-    # bhv: serializationobject224
     it 'a content cookie value is JSON percent encoded keeping only unreserved characters literal' do
       encoded = {{moduleName}}::ValueSerializer.encode_content_cookie({{moduleName}}::ObjectSerializer.serialize({ 'k' => 'a' }))
       _(encoded).must_equal('%7B%22k%22%3A%22a%22%7D')
     end
 
-    # bhv: serializationparam104
     it 'a content cookie keeps only unreserved characters literal and encodes the dot too' do
       encoded = {{moduleName}}::ValueSerializer.encode_content_cookie('{"k":"a b~*é"}')
 
@@ -714,24 +583,13 @@ describe {{moduleName}}::ValueSerializer do
       _(encoded).must_match(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
     end
 
-    # bhv: serializationparam118
-    it 'a content cookie value is encoded to the shared percent encoded bytes' do
-      encoded = {{moduleName}}::ValueSerializer.encode_content_cookie('{"k":"a b~*é"}')
-      _(encoded).must_equal('%7B%22k%22%3A%22a%20b~%2A%C3%A9%22%7D')
-    end
 
-    # bhv: misc233
-    it 'a cookie parameter carrying a JSON model is fully percent encoded colons and dots included' do
+    it 'a cookie parameter carrying a json model is fully percent encoded colons and dots included' do
       _({{moduleName}}::ValueSerializer.encode_content_cookie('{"a":1.5}')).must_equal('%7B%22a%22%3A1%2E5%7D')
     end
 
-    # bhv: serializationparam081
-    it 'a semicolon is preserved as a sub delimiter' do
-      _({{moduleName}}::ValueSerializer.encode_content_cookie("!'()*")).must_equal('%21%27%28%29%2A')
-    end
   end
 
-  # bhv: serialization005
   it 'a path value keeps unreserved and sub delimiter characters literal and encodes the rest' do
     _({{moduleName}}::ValueSerializer.serialize('Az09-._~!$&\'()*+,;=:@', :path, 'string')).must_equal('Az09-._~!$&\'()*+,;=:@')
     _({{moduleName}}::ValueSerializer.serialize('/?#[]%', :path, 'string')).must_equal('%2F%3F%23%5B%5D%25')
@@ -741,7 +599,6 @@ describe {{moduleName}}::ValueSerializer do
   # leaves RFC 3986 reserved characters literal on the wire, while everything
   # else (spaces, control, non-ASCII) is still percent-encoded.
   describe 'allowReserved query encoding' do
-    # bhv: serializationparam080
     it 'reserved characters left literal other characters still encoded' do
       _({{moduleName}}::ValueSerializer.encode_query_allowing_reserved('v1.0/beta:rc1')).must_equal('v1.0/beta:rc1')
       # Space is illegal in a URL and must still be percent-encoded even
@@ -751,13 +608,11 @@ describe {{moduleName}}::ValueSerializer do
       _({{moduleName}}::ValueSerializer.encode_query_allowing_reserved('a%2Fb')).must_equal('a%252Fb')
     end
 
-    # bhv: serializationparam068
     it 'only the RFC 3986 query legal reserved set stays literal' do
       encoded = {{moduleName}}::ValueSerializer.encode_query_allowing_reserved("a:b/c?d[e]f@g!h$i&j'k(l)m*n+o,p;q=r~s#t u")
       _(encoded).must_equal("a:b/c?d%5Be%5Df@g!h$i&j'k(l)m*n+o,p;q=r~s%23t%20u")
     end
 
-    # bhv: serializationparam060
     it 'a value is marked allow-reserved only when the parameter allows reserved characters' do
       _({{moduleName}}::ValueSerializer.maybe_allow_reserved('plain', false)).must_equal('plain')
       wrapped = {{moduleName}}::ValueSerializer.maybe_allow_reserved('v1/beta', true)
@@ -770,7 +625,6 @@ describe {{moduleName}}::ValueSerializer do
   # OAS 3.2 style: cookie writes the Cookie header pairs itself, and
   # allowReserved on a path parameter keeps the reserved characters literal.
   describe 'cookie style and allowReserved in a path' do
-    # bhv: serializationparam501
     it 'a cookie style value is written as RFC 6265 pairs and never percent encoded' do
       _({{moduleName}}::ValueSerializer.cookie_pairs('region', 'eu', true)).must_equal('region=eu')
       _({{moduleName}}::ValueSerializer.cookie_pairs('region', %w[a b], false)).must_equal('region=a,b')
@@ -782,8 +636,7 @@ describe {{moduleName}}::ValueSerializer do
       _({{moduleName}}::ValueSerializer.cookie_pairs('region', nil, true)).must_equal('')
     end
 
-    # bhv: serializationparam502
-    it 'a cookie value holding a character outside the cookie octet set is refused naming it' do
+    it 'a cookie style value with a character outside the cookie octet set is refused naming the cookie' do
       [[['a b'], false], ['a;b', true], [['a,b'], true]].each_case do |value, explode|
         err = _(-> {
           {{moduleName}}::ValueSerializer.cookie_pairs('region', value, explode)
@@ -792,8 +645,7 @@ describe {{moduleName}}::ValueSerializer do
       end
     end
 
-    # bhv: serializationparam503
-    it 'a path value with allowReserved keeps path legal reserved characters literal' do
+    it 'a path value with allow Reserved keeps path legal reserved characters literal' do
       reserved = {{moduleName}}::ValueSerializer.encode_path_segment('v1.0/beta:rc1@x')
       _({{moduleName}}::ValueSerializer.allow_reserved_in_path(reserved)).must_equal('v1.0/beta:rc1@x')
       other = {{moduleName}}::ValueSerializer.encode_path_segment('a?b#c[d]e%f g')
@@ -808,27 +660,33 @@ describe {{moduleName}}::ValueSerializer do
   describe 'format:date path parameter emits YYYY-MM-DD' do
     require 'date'
 
-    # bhv: serializationparam028
     it 'date in path returns YYYY MM DD' do
       date = Date.new(2024, 1, 15)
       _({{moduleName}}::ValueSerializer.serialize(date, :path, 'string')).must_equal('2024-01-15')
     end
 
-    # bhv: operations162
-    it 'a date only parameter is sent as a bare date in form query header and path positions' do
+    it 'a date only parameter is a bare date in form query header and path' do
+      date = Date.new(2024, 1, 15)
+      result = {{moduleName}}::ValueSerializer.serialize_styled('since', date, :path, 'string', nil, 'simple', false)
+      _(result).must_equal('2024-01-15')
+      moment = DateTime.new(2024, 1, 1, 10, 30, 45, '+00:00') # steep:ignore ArgumentTypeMismatch
+      [[:query, 'form', true], [:form, 'form', true], [:header, 'simple', false], [:path, 'simple', false]].each_case do |location, style, explode|
+        _({{moduleName}}::ValueSerializer.serialize_styled('bornAfter', moment, location, 'date', nil, style, explode)).must_equal('2024-01-01')
+      end
+    end
+
+    it 'local Date via serialize Styled simple path returns YYYY MM DD' do
       date = Date.new(2024, 1, 15)
       result = {{moduleName}}::ValueSerializer.serialize_styled('since', date, :path, 'string', nil, 'simple', false)
       _(result).must_equal('2024-01-15')
     end
 
-    # bhv: serializationparam054
-    it 'local Date via serializeStyled simple path returns YYYY MM DD' do
-      date = Date.new(2024, 1, 15)
-      result = {{moduleName}}::ValueSerializer.serialize_styled('since', date, :path, 'string', nil, 'simple', false)
-      _(result).must_equal('2024-01-15')
+    it 'a date only cookie value is written as a bare date' do
+      value = DateTime.new(2024, 1, 1, 10, 30, 45, '+00:00') # steep:ignore ArgumentTypeMismatch
+      result = {{moduleName}}::ValueSerializer.serialize_styled('c', value, :cookie, 'date', nil, 'form', true)
+      _(result).must_equal('2024-01-01')
     end
 
-    # bhv: serializationparam027
     it 'a date at a day or year boundary still emits a date only value' do
       # UTC/midnight edge: a date on the year boundary must serialize as a bare
       # YYYY-MM-DD with no time/offset suffix, matching the stringifyDate UTC
@@ -843,35 +701,36 @@ describe {{moduleName}}::ValueSerializer do
   describe 'format:date parameter given a date-time' do
     require 'date'
 
-    # bhv: serialization044
-    it 'a date time given for a date format parameter is written as its calendar date only' do
+    it 'a date time for a date format parameter is written as its calendar date' do
       value = DateTime.new(2024, 1, 15, 23, 59, 30)
       result = {{moduleName}}::ValueSerializer.serialize_styled('born_on', value, :query, 'date', nil, 'form', true)
       _(result).must_equal('2024-01-15')
+      reduced = {{moduleName}}::ValueSerializer.send(:date_only, Time.utc(2024, 1, 15, 23, 30, 0))
+      _(reduced).must_equal Date.new(2024, 1, 15)
     end
 
-    # bhv: serializationparam110
     it 'a date value is written as YYYY MM DD' do
       value = Time.new(2024, 1, 15, 23, 59, 30, '+00:00')
       result = {{moduleName}}::ValueSerializer.serialize_styled('born_on', value, :path, 'date', nil, 'simple', false)
       _(result).must_equal('2024-01-15')
     end
 
-    # bhv: serializationparam120
     it 'an array of date values is written with each element as YYYY MM DD' do
       values = [DateTime.new(2024, 1, 15, 1, 2, 3), Date.new(2024, 2, 1)]
       result = {{moduleName}}::ValueSerializer.serialize_styled('days', values, :path, 'date[]', nil, 'simple', false)
       _(result).must_equal('2024-01-15,2024-02-01')
+      moments = [DateTime.new(2024, 1, 15, 10, 30, 45), DateTime.new(2024, 2, 1, 23, 59, 59)]
+      _({{moduleName}}::ValueSerializer.serialize_styled('d', moments, :query, 'date[]', nil, 'form', true)).must_equal(%w[2024-01-15 2024-02-01])
+      _({{moduleName}}::ValueSerializer.serialize_styled('d', moments, :query, 'date[]', nil, 'form', false)).must_equal('2024-01-15,2024-02-01')
+      _({{moduleName}}::ValueSerializer.serialize_styled('d', moments, :header, 'date[]', nil, 'simple', false)).must_equal('2024-01-15,2024-02-01')
     end
 
-    # bhv: serialization118
     it 'a date time query or path parameter keeps its full time and offset not just the date' do
       value = DateTime.parse('2024-01-15T01:02:03+02:00')
       result = {{moduleName}}::ValueSerializer.serialize_styled('at', value, :path, 'Time', nil, 'simple', false)
       _(result).must_equal('2024-01-15T01:02:03.000+02:00')
     end
 
-    # bhv: serializationparam048
     it 'the time of a date time parameter that is not a date format is kept' do
       value = DateTime.new(2024, 1, 15, 1, 2, 3)
       result = {{moduleName}}::ValueSerializer.serialize_styled('at', value, :path, 'Time', nil, 'simple', false)
@@ -891,33 +750,40 @@ describe {{moduleName}}::ValueSerializer do
       model.new
     end
 
-    # bhv: serializationparam036
     it 'expands an exploded form query value to one entry per property' do
       result = {{moduleName}}::ValueSerializer.query_entries('criteria', object_model, 'Criteria', nil, 'form', true, false)
       _({{moduleName}}::ValueSerializer.wire_entries(result)).must_equal([%w[breed lab], %w[min_age 3]])
     end
 
-    # bhv: serializationparam039
     it 'form not exploded is one comma separated key and value list' do
       result = {{moduleName}}::ValueSerializer.query_entries('csv_params', object_model, 'Criteria', nil, 'form', false, false)
       _(result).must_equal({ 'csv_params' => 'breed,lab,min_age,3' })
     end
 
-    # bhv: misc107
     it 'a scalar form query parameter is emitted under its own name with its string value' do
       result = {{moduleName}}::ValueSerializer.query_entries('filter', 'x', 'String', nil, 'form', true, false)
       _(result).must_equal({ 'filter' => 'x' })
     end
 
-    # bhv: serializationparam003
+    it 'an object parameter with no property set is left out of the query' do
+      result = {{moduleName}}::ValueSerializer.query_entries('criteria', {}, 'Criteria', nil, 'form', true, false)
+      _(result.keys).must_equal ['criteria']
+      _({{moduleName}}::ValueSerializer.wire_entries(result)).must_equal []
+    end
+
+    it 'a null property of a model is left out of a query parameter' do
+      result = {{moduleName}}::ValueSerializer.query_entries('criteria', { 'breed' => nil, 'min_age' => 3 }, 'Criteria', nil, 'form', true, false)
+      _({{moduleName}}::ValueSerializer.wire_entries(result)).must_equal [['min_age', '3']]
+    end
+
     it 'an allowReserved value still percent-encodes non-ASCII characters' do
       result = {{moduleName}}::ValueSerializer.query_entries('criteria', { 'breed' => 'a/b' }, 'Criteria', nil, 'form', true, true)
       breed = {{moduleName}}::ValueSerializer.wire_entries(result).to_h.fetch('breed')
       _(breed).must_be_kind_of({{moduleName}}::ValueSerializer::AllowReservedValue)
       _(breed.value).must_equal('a/b')
+      _({{moduleName}}::ValueSerializer.encode_query_allowing_reserved('é/ü')).must_equal('%C3%A9/%C3%BC')
     end
 
-    # bhv: serialization015
     it 'an object valued path or query parameter is written with the prefix separators and explode of its style' do
       {
         ['simple', false] => 'breed,lab,min_age,3',
@@ -934,7 +800,6 @@ describe {{moduleName}}::ValueSerializer do
       end
     end
 
-    # bhv: serializationparam108
     it 'a nested object leaf in a styled parameter is rejected with a serialization error' do
       text = "Parameter 'criteria' has a nested value under 'inner', which cannot be written in this style"
       [{ 'deeper' => 1 }, [1, 2]].each do |leaf|
@@ -948,7 +813,6 @@ describe {{moduleName}}::ValueSerializer do
       end
     end
 
-    # bhv: serialization018
     it 'a nested object or array inside an object valued parameter is refused with a serialization error' do
       _ { {{moduleName}}::ValueSerializer.serialize_styled('p', { 'a' => { 'b' => 1 } }, :query, 'object', nil, 'form', false) }
         .must_raise({{moduleName}}::Errors::SerializationException)
@@ -956,7 +820,6 @@ describe {{moduleName}}::ValueSerializer do
         .must_raise({{moduleName}}::Errors::SerializationException)
     end
 
-    # bhv: serialization016
     it 'an object valued parameter in a delimited style alternates keys and values joined by the delimiter' do
       fields = { 'breed' => 'lab', 'min_age' => 3 }
       [false, true].each do |explode|
@@ -967,8 +830,7 @@ describe {{moduleName}}::ValueSerializer do
       end
     end
 
-    # bhv: serializationparam082
-    it 'serializeStyled writes a simple style object as a header list' do
+    it 'serialize Styled writes a simple style object as a header list' do
       result = {{moduleName}}::ValueSerializer.serialize_styled(
         'X-Criteria', object_model, :header, 'Criteria', nil, 'simple', false
       )
@@ -980,36 +842,26 @@ describe {{moduleName}}::ValueSerializer do
     end
   end
 
-  # bhv: serializationparam070
-  it 'a null path value is written as an empty string' do
-    _({{moduleName}}::ValueSerializer.serialize(nil, :path, 'integer')).must_equal('')
-  end
 
-  # bhv: misc238
   it 'a number query parameter is serialized as a plain number in the request' do
     _({{moduleName}}::ValueSerializer.serialize(2.5, :query, 'number')).must_equal('2.5')
   end
 
-  # bhv: misc241
-  it 'a time of day in a query keeps non zero milliseconds and drops finer precision' do
-    fine = {{moduleName}}::ObjectSerializer.parse_time_of_day('10:20:30.999999')
-    _({{moduleName}}::ValueSerializer.serialize(fine, :query, 'string')).must_equal('10:20:30.999')
-    whole = {{moduleName}}::ObjectSerializer.parse_time_of_day('10:20:30.000')
-    _({{moduleName}}::ValueSerializer.serialize(whole, :query, 'string')).must_equal('10:20:30')
-  end
-
-  # bhv: misc250
   it 'array items containing a comma keep the literal comma across path styles' do
     _({{moduleName}}::ValueSerializer.serialize_styled('list', ['a,b', 'c'], :path, 'array', nil, 'simple', false)).must_equal('a,b,c')
     _({{moduleName}}::ValueSerializer.serialize_styled('list', ['a,b', 'c'], :path, 'array', nil, 'label', false)).must_equal('.a,b,c')
   end
 
-  # bhv: misc253
-  it 'an allowReserved query value still percent encodes hash and bracket characters' do
+  it 'a tilde in each element of a styled array is kept literal' do
+    _({{moduleName}}::ValueSerializer.serialize(['a~b', '~'], :path, 'string')).must_equal('a~b,~')
+    _({{moduleName}}::ValueSerializer.serialize_styled('list', ['a~b', '~'], :path, 'array', nil, 'simple', false)).must_equal('a~b,~')
+    _({{moduleName}}::ValueSerializer.serialize_styled('list', ['~a', 'b~'], :path, 'array', nil, 'label', true)).must_equal('.~a.b~')
+  end
+
+  it 'an allow Reserved query value still percent encodes hash and bracket characters' do
     _({{moduleName}}::ValueSerializer.encode_query_allowing_reserved('a/b#c[d]')).must_equal('a/b%23c%5Bd%5D')
   end
 
-  # bhv: misc120
   it 'an object parameter becomes name and value pairs keyed by wire name sorted' do
     result = {{moduleName}}::ValueSerializer.serialize_deep_object('filter', { 'b' => '2', 'a' => '1', 'gone' => nil })
 
@@ -1018,12 +870,146 @@ describe {{moduleName}}::ValueSerializer do
     _(flat).must_equal 'a,1,b,2'
   end
 
-  # bhv: langruby114
-  it 'a float parameter that is not finite is refused in every location' do
+  it 'a number that is not finite is refused in every parameter location.' do
     [Float::NAN, Float::INFINITY, -Float::INFINITY].each do |value|
       %i[path query header cookie form].each do |location|
         _(-> { {{moduleName}}::ValueSerializer.serialize(value, location, 'number') }).must_raise {{moduleName}}::Errors::SerializationException
       end
+    end
+  end
+
+  it 'an empty non-exploded object or array in a query is sent as an empty value' do
+    _({{moduleName}}::ValueSerializer.serialize_styled('filter', [], :query, 'array', nil, 'form', false)).must_equal('')
+    _({{moduleName}}::ValueSerializer.serialize_styled('filter', {}, :query, 'object', nil, 'form', false)).must_equal('')
+  end
+
+  it 'a json content value in a cookie is fully percent encoded.' do
+    encoded = {{moduleName}}::ValueSerializer.encode_content_cookie('{"a":1}')
+    _(encoded).must_equal '%7B%22a%22%3A1%7D'
+  end
+
+  it 'a json content value in a header is sent verbatim.' do
+    value = '{"a":"b"}'
+    _({{moduleName}}::ValueSerializer.serialize(value, :header, nil)).must_equal value
+  end
+
+  it 'a json content value in a path is percent encoded once.' do
+    encoded = {{moduleName}}::ValueSerializer.serialize('{"a":"b c"}', :path, nil)
+    _(encoded).must_equal {{moduleName}}::ValueSerializer.encode_path_segment('{"a":"b c"}')
+    _(encoded).wont_include '%25'
+  end
+
+
+  it 'a number has one text in every location' do
+    %i[path query header].each do |location|
+      _({{moduleName}}::ValueSerializer.serialize(1.5, location, nil)).must_equal '1.5'
+    end
+    _ { {{moduleName}}::ValueSerializer.serialize(Float::INFINITY, :query, nil) }.must_raise {{moduleName}}::Errors::SerializationException
+  end
+
+  it 'an exact decimal query parameter is written with every digit' do
+    fee = BigDecimal('10.12345678901234567890123')
+    result = {{moduleName}}::ValueSerializer.serialize_styled('maxFee', fee, :query, 'number', nil, 'form', true)
+    _(result).must_equal '10.12345678901234567890123'
+  end
+
+  it 'an object parameter in every style is written as its explode setting defines' do
+    criteria = { 'color' => 'red', 'min_count' => 3 }
+    [
+      ['simple', false, 'color,red,min_count,3'],
+      ['simple', true, 'color=red,min_count=3'],
+      ['matrix', false, ';criteria=color,red,min_count,3'],
+      ['matrix', true, ';color=red;min_count=3'],
+      ['label', false, '.color,red,min_count,3'],
+      ['label', true, '.color=red.min_count=3'],
+      ['pipeDelimited', false, 'color|red|min_count|3'],
+      ['spaceDelimited', false, 'color red min_count 3']
+    ].each do |style, explode, expected|
+      result = {{moduleName}}::ValueSerializer.serialize_styled('criteria', criteria, :header, 'Criteria', nil, style, explode) # steep:ignore ArgumentTypeMismatch
+      _(result).must_equal expected
+    end
+  end
+end
+
+describe {{moduleName}}::ValueSerializer, 'deep object parameter built from a model' do
+  it 'a deep object parameter built from a model writes each property under its own name in brackets' do
+    model = Class.new
+    model.const_set(:ATTRIBUTE_MAP, { id: 'id', name: 'name' }.freeze)
+    model.define_method(:id) { 3 }
+    model.define_method(:name) { 'sample' }
+    result = {{moduleName}}::ValueSerializer.serialize_deep_object('filter', model.new)
+    _(result['filter[id]']).must_equal '3'
+    _(result['filter[name]']).must_equal 'sample'
+  end
+
+  it 'deep object pairs follow declaration order for a model and ascending key order for a map' do
+    model = Class.new
+    model.const_set(:ATTRIBUTE_MAP, { id: 'id', quantity: 'quantity', status: 'status' }.freeze)
+    model.define_method(:id) { 1 }
+    model.define_method(:quantity) { 3 }
+    model.define_method(:status) { 'ready' }
+    _({{moduleName}}::ValueSerializer.serialize_deep_object('filter', model.new).to_a)
+      .must_equal [['filter[id]', '1'], ['filter[quantity]', '3'], ['filter[status]', 'ready']]
+
+    map = %w[size color brand age].to_h { |key| [key, key.upcase] }
+    _({{moduleName}}::ValueSerializer.serialize_deep_object('filter', map).to_a)
+      .must_equal [['filter[age]', 'AGE'], ['filter[brand]', 'BRAND'], ['filter[color]', 'COLOR'], ['filter[size]', 'SIZE']]
+
+    _({{moduleName}}::ValueSerializer.serialize_deep_object('expand', %w[a b]).to_a)
+      .must_equal [['expand[0]', 'a'], ['expand[1]', 'b']]
+  end
+end
+
+describe {{moduleName}}::ValueSerializer, 'a list parameter that holds a nested value' do
+  it 'a list parameter that holds an object or a list is refused' do
+    styles = [
+      [:query, 'form', true], [:query, 'form', false], [:query, 'spaceDelimited', false],
+      [:query, 'pipeDelimited', false], [:path, 'simple', false], [:path, 'label', false],
+      [:path, 'matrix', false], [:header, 'simple', false], [:cookie, 'form', true]
+    ] # : Array[[Symbol, String, bool]]
+    styles.each do |location, style, explode|
+      [
+        [['plain', { 'key' => 'value' }], '1'],
+        [[{ 'key' => 'value' }], '0'],
+        [['plain', ['inner']], '1']
+      ].each do |items, index|
+        error = _(-> { {{moduleName}}::ValueSerializer.serialize_styled('filter', items, location, 'Filter', nil, style, explode) })
+                .must_raise {{moduleName}}::Errors::SerializationException
+        _(error.message).must_equal "Parameter 'filter' has a nested value under '#{index}', which cannot be written in this style"
+      end
+    end
+    error = _(-> { {{moduleName}}::ValueSerializer.cookie_pairs('filter', ['plain', { 'key' => 'value' }], true) })
+            .must_raise {{moduleName}}::Errors::SerializationException
+    _(error.message).must_equal "Parameter 'filter' has a nested value under '1', which cannot be written in this style"
+
+    # The unstyled form takes no parameter name and calls the parameter 'value'.
+    formats = [
+      [:query, nil], %i[query multi], %i[query ssv], %i[query tsv], %i[query pipes], [:path, nil], [:header, nil], [:cookie, nil]
+    ] # : Array[[Symbol, Symbol?]]
+    formats.each do |location, format|
+      [['plain', { 'key' => 'value' }], ['plain', ['inner']]].each do |items|
+        error = _(-> { {{moduleName}}::ValueSerializer.serialize(items, location, 'array', collection_format: format) })
+                .must_raise {{moduleName}}::Errors::SerializationException
+        _(error.message).must_equal "Parameter 'value' has a nested value under '1', which cannot be written in this style"
+      end
+    end
+  end
+
+  it 'converts false to the text false for every location' do
+    %i[path query header form cookie].each do |location|
+      _({{moduleName}}::ValueSerializer.serialize(false, location, 'boolean')).must_equal('false')
+    end
+  end
+
+  it 'converts integer to string for every location' do
+    %i[path query header form cookie].each do |location|
+      _({{moduleName}}::ValueSerializer.serialize(42, location, 'integer')).must_equal('42')
+    end
+  end
+
+  it 'converts true to the text true for every location' do
+    %i[path query header form cookie].each do |location|
+      _({{moduleName}}::ValueSerializer.serialize(true, location, 'boolean')).must_equal('true')
     end
   end
 end

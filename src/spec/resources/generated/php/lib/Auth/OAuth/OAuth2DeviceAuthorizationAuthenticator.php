@@ -163,7 +163,6 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
             $fields[$field] = $value;
         }
         $complete = $data['verification_uri_complete'] ?? null;
-        $interval = $data['interval'] ?? null;
 
         return new DeviceAuthorization(
             $fields['device_code'],
@@ -172,7 +171,7 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
             is_string($complete) && $complete !== '' ? $complete : null,
             OAuth2TokenManager::parseExpiresIn($data['expires_in'] ?? null),
             /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
-            OAuth2TokenManager::parseSeconds($interval) ?? self::DEFAULT_INTERVAL_SECONDS,
+            OAuth2TokenManager::parseSeconds($data['interval'] ?? null) ?? self::DEFAULT_INTERVAL_SECONDS,
         );
     }
 

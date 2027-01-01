@@ -79,11 +79,14 @@ func (o TitledDiscriminatedMembers) MarshalJSON() ([]byte, error) {
 	case DryFood, WetFood:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of TitledDiscriminatedMembers", o.value)
+	return nil, fmt.Errorf("TitledDiscriminatedMembers holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.
 func (o *TitledDiscriminatedMembers) UnmarshalJSON(data []byte) error {
+	if kind := jsonKindName(data); kind != "" {
+		return notAnObjectError{model: "TitledDiscriminatedMembers", kind: kind}
+	}
 	/* Try each oneOf type in schema declaration order: composedSchemas.oneOf keeps it,
 	 * whereas the bare oneOf set is alphabetical. */
 	var dryFood DryFood

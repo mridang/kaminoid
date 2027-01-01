@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A hand-written [Clock] for tests. It moves only when the test advances it or the SDK waits on it,
@@ -83,7 +84,14 @@ internal class FakeClock : Clock, DeadlineClock {
         try {
             return coroutineScope<T?> {
                 val worker = async { block() }
-                val watch = launch { expired.await(); worker.cancel() }
+                val watch =
+                    launch {
+                        expired.await()
+                        // A test server may move the clock while it answers. Its answer is then already on
+                        // the way and wins, so the outcome does not depend on which thread runs first.
+                        withTimeoutOrNull(500) { worker.join() }
+                        worker.cancel()
+                    }
                 try {
                     worker.await()
                 } catch (e: kotlinx.coroutines.CancellationException) {

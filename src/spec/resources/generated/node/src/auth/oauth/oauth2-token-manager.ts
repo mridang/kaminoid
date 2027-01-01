@@ -334,7 +334,17 @@ export class OAuth2TokenManager {
       return this.accessToken!;
     }
     if (this.inflightRefresh) {
-      return (await this.inflightRefresh).accessToken;
+      const running = this.inflightRefresh;
+      /* A request this call waited for that failed does not fail the call: it takes the
+       * session the failure left (a previous session is put back), or runs its own grant. */
+      const granted = await running.then(
+        (shared) => shared.accessToken,
+        () => null,
+      );
+      if (granted !== null) {
+        return granted;
+      }
+      return this.getAccessToken(tokenUrl, params, extraHeaders, refreshUrl);
     }
     const grant = this.withHeldRefreshToken(params);
     if (grant.grant_type === "refresh_token" && !grant.refresh_token) {

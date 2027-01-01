@@ -83,7 +83,7 @@ class ParcelSeal {
   factory ParcelSeal.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw SerializationException(
-        'Data does not match any oneOf schemas for ParcelSeal',
+        'Expected a JSON object for ParcelSeal, got ${jsonTypeName(json)}',
       );
     }
     final disc = json['kind'];

@@ -111,18 +111,22 @@ module Petstore::Client
     end
     private_constant :InterimAwareHTTP1
 
-    # The class of the +httpx+ session of a call that uses no proxy. It is built
-    # on the class +httpx+ keeps as it was before +HTTP_PROXY+ and its like could
-    # add their own reading of the environment to +HTTPX::Session+.
-    SESSION_CLASS = ::HTTPX::S.new.plugin(Hooks).class
+    # The class of the +httpx+ session of a call that uses no proxy. When a proxy
+    # variable is set as +httpx+ loads, +httpx+ replaces its +Session+ and its
+    # +Options+ with ones that have its +:proxy+ plugin. The class it keeps from
+    # before, +HTTPX::S+, then fails on every request, so this one is built on
+    # +HTTPX::Session+ and DIRECT turns the plugin off where it is present.
+    SESSION_CLASS = ::HTTPX::Session.new.plugin(Hooks).class
 
     # The class of the session of a call through the proxy the transport options
-    # name. +httpx+ puts its own +:proxy+ plugin on +HTTPX::Session+ when a proxy
-    # variable is set, and applying that plugin again to the class kept above
-    # raises, so this class is built on +HTTPX::Session+, which has the plugin
-    # already in that case and gets it here otherwise. The proxy the transport
-    # options name is always passed to it, so it wins over the environment.
+    # name. That proxy is always passed to it, so it wins over the environment.
     PROXY_SESSION_CLASS = ::HTTPX::Session.new.plugin(Hooks).plugin(:proxy).class
+
+    # The options of a session that reads no proxy variable. The plugin reads
+    # them only when it is given no proxy, so it is given one that no host uses.
+    unused_proxy = { uri: 'http://proxy.invalid', no_proxy: ['*'] } if SESSION_CLASS.default_options.respond_to?(:proxy)
+    DIRECT = { proxy: unused_proxy }.compact.freeze
+    private_constant :DIRECT
     private_constant :SESSION_CLASS, :PROXY_SESSION_CLASS
 
     # A request body read by +httpx+ in chunks. It has no size, so the headers
@@ -160,6 +164,16 @@ module Petstore::Client
     # its last call used and when it came back.
     Lease = Struct.new(:session, :key, :connection, :idle_since)
     private_constant :Lease
+
+    # The address of the proxy the transport dials: its host and its port, which
+    # is 80 for an +http+ and 443 for an +https+ proxy URL that names none.
+    #
+    # @api private
+    # @param uri [URI::HTTP] the proxy URL
+    # @return [String] +host:port+, with an IPv6 host in brackets
+    def self.proxy_address(uri)
+      "#{uri.host}:#{uri.port}"
+    end
 
     # @param http1_only [Boolean] whether to offer HTTP/1.1 alone
     def initialize(app = nil, http1_only: false)
@@ -310,7 +324,7 @@ module Petstore::Client
         }
       }
       proxy = env.request.proxy
-      return SESSION_CLASS.new(options) unless proxy
+      return SESSION_CLASS.new(options.merge(DIRECT)) unless proxy
 
       PROXY_SESSION_CLASS.new(options.merge(proxy: proxy_options(proxy)))
     end
@@ -328,8 +342,7 @@ module Petstore::Client
     # an +https+ target is tunnelled through it with +CONNECT+. +httpx+ decodes
     # the credentials, so they are handed over percent-encoded.
     def proxy_options(proxy)
-      uri = proxy.uri
-      options = { uri: "http://#{uri.host}:#{uri.port}" }
+      options = { uri: "http://#{self.class.proxy_address(proxy.uri)}" }
       options[:username] = URI.encode_uri_component(proxy.user) if proxy.user
       options[:password] = URI.encode_uri_component(proxy.password) if proxy.password
       options

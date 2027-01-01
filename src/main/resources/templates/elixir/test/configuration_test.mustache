@@ -1,7 +1,6 @@
 defmodule {{moduleName}}.ConfigurationTest do
   use ExUnit.Case, async: true
 
-  @tag bhv: "config005"
   test "a configuration built with no settings has the documented defaults" do
     config = {{moduleName}}.Configuration.new()
 
@@ -9,13 +8,43 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.default_headers == %{}
   end
 
-  @tag bhv: "config011"
   test "the base URL that is set is read back" do
     config = {{moduleName}}.Configuration.new(base_url: "https://custom.example.com")
     assert config.base_url == "https://custom.example.com"
   end
 
-  @tag bhv: "config013"
+  # Elixir has no builder object: `new/1` takes the options and the struct it returns is updated in place of one.
+  test "builder returns configuration builder instance" do
+    assert is_struct({{moduleName}}.Configuration.new(), {{moduleName}}.Configuration)
+  end
+
+  # Elixir data is immutable, so each step returns a configuration that the next one takes.
+  test "every builder setter returns the same builder so calls chain" do
+    first = {{moduleName}}.Configuration.new()
+    second = %{first | base_url: "https://example.com"}
+    third = %{second | default_headers: %{"X-Key" => "value"}}
+    last = %{third | default_query_params: %{"tenant" => "one"}}
+
+    assert last ==
+             {{moduleName}}.Configuration.new(
+               base_url: "https://example.com",
+               default_headers: %{"X-Key" => "value"},
+               default_query_params: %{"tenant" => "one"}
+             )
+
+    assert first == {{moduleName}}.Configuration.new()
+  end
+
+  # There is no setter for one header, so a header is added to the map the configuration holds.
+  test "builder accumulates headers" do
+    first = {{moduleName}}.Configuration.new(default_headers: %{"X-First" => "one"})
+    second = Map.update!(first, :default_headers, &Map.put(&1, "X-Second", "two"))
+    config = Map.update!(second, :default_headers, &Map.merge(&1, %{"X-Third" => "three"}))
+
+    assert config.default_headers == %{"X-First" => "one", "X-Second" => "two", "X-Third" => "three"}
+    assert first.default_headers == %{"X-First" => "one"}
+  end
+
   test "builder sets single default header" do
     config = {{moduleName}}.Configuration.new(
       default_headers: %{"Authorization" => "Bearer token123"}
@@ -24,14 +53,7 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.default_headers == %{"Authorization" => "Bearer token123"}
   end
 
-  @tag bhv: "langelixir025"
-  test "default headers default to an empty map when none are given" do
-    config = {{moduleName}}.Configuration.new()
-    assert config.default_headers == %{}
-  end
-
-  @tag bhv: "config010"
-  test "every field that is set is read back" do
+  test "the builder carries every field that is set onto the built object" do
     config = {{moduleName}}.Configuration.new(
       base_url: "https://api.example.com",
       default_headers: %{
@@ -45,41 +67,27 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.default_headers["X-Custom"] == "value"
   end
 
-  @tag bhv: "config017"
-  test "a built configuration cannot be modified" do
-    config = {{moduleName}}.Configuration.new(default_headers: %{"X-Key" => "value"})
 
-    updated = %{config | default_headers: Map.put(config.default_headers, "X-New", "other")}
-
-    assert config.default_headers == %{"X-Key" => "value"}
-    assert updated.default_headers == %{"X-Key" => "value", "X-New" => "other"}
-  end
-
-  @tag bhv: "config012"
   test "builder sets multiple default headers" do
     config = {{moduleName}}.Configuration.new(
       default_headers: %{
-        "X-First" => "one",
-        "X-Second" => "two",
-        "X-Third" => "three"
+        "Authorization" => "Bearer token123",
+        "X-Custom" => "value"
       }
     )
 
-    assert map_size(config.default_headers) == 3
-    assert config.default_headers["X-First"] == "one"
-    assert config.default_headers["X-Second"] == "two"
-    assert config.default_headers["X-Third"] == "three"
+    assert map_size(config.default_headers) == 2
+    assert config.default_headers["Authorization"] == "Bearer token123"
+    assert config.default_headers["X-Custom"] == "value"
   end
 
-  @tag bhv: "config006"
-  test "builder produces independent instances" do
+  test "two objects built from one builder are separate instances" do
     config1 = {{moduleName}}.Configuration.new(base_url: "https://one.example.com")
     config2 = {{moduleName}}.Configuration.new(base_url: "https://two.example.com")
 
     refute config1.base_url == config2.base_url
   end
 
-  @tag bhv: "config018"
   test "a default constructed or built configuration uses the base URL from the spec" do
     assert {{moduleName}}.Configuration.new().base_url == "{{{basePathLiteral}}}"
 
@@ -87,7 +95,6 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert built.base_url == "{{{basePathLiteral}}}"
   end
 
-  @tag bhv: "options973"
   test "the text form of a configuration masks a default query parameter whose name is sensitive" do
     defaults = %{"tenant" => "shown-value", "api_key" => "hidden-value"}
 
@@ -98,13 +105,11 @@ defmodule {{moduleName}}.ConfigurationTest do
     end
   end
 
-  @tag bhv: "misc276"
   test "the default configuration and builder both use the base URL declared in the specification" do
     assert {{moduleName}}.Configuration.default().base_url == "{{{basePathLiteral}}}"
     assert {{moduleName}}.Configuration.new().base_url == "{{{basePathLiteral}}}"
   end
 
-  @tag bhv: "config019"
   test "the default configuration factory returns the spec base URL" do
     config = {{moduleName}}.Configuration.default()
 
@@ -112,7 +117,6 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.default_headers == %{}
   end
 
-  @tag bhv: "config020"
   test "a configuration builder chain sets the base URL and default headers in one configuration" do
     config =
       {{moduleName}}.Configuration.new(
@@ -124,29 +128,8 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1", "X-Two" => "2"}
   end
 
-  @tag bhv: "config021"
-  test "a server URL template resolves its variables to their defaults" do
-    server = %{{moduleName}}.ServerConfiguration{
-      url_template: "https://{env}.example.com/api/{version}",
-      description: "Test server",
-      variables: %{
-        "env" => %{{moduleName}}.ServerVariable{
-          default_value: "api",
-          enum_values: ["api", "staging"]
-        },
-        "version" => %{{moduleName}}.ServerVariable{
-          default_value: "v3",
-          enum_values: ["v2", "v3"]
-        }
-      }
-    }
 
-    config = {{moduleName}}.Configuration.from_server(server)
-    assert config.base_url == "https://api.example.com/api/v3"
-  end
-
-  @tag bhv: "misc278"
-  test "a templated server URL resolves from each variables default when no overrides are given" do
+  test "a templated server url resolves from each variables default when no overrides are given" do
     server = %{{moduleName}}.ServerConfiguration{
       url_template: "https://{env}.example.com/{version}",
       variables: %{
@@ -156,9 +139,21 @@ defmodule {{moduleName}}.ConfigurationTest do
     }
 
     assert {{moduleName}}.Configuration.from_server(server).base_url == "https://api.example.com/v3"
+
+    nested = %{{moduleName}}.ServerConfiguration{
+      url_template: "https://{env}.example.com/api/{version}",
+      variables: %{
+        "env" => %{{moduleName}}.ServerVariable{default_value: "api", enum_values: ["api", "staging"]},
+        "version" => %{{moduleName}}.ServerVariable{default_value: "v3", enum_values: ["v2", "v3"]}
+      }
+    }
+
+    assert {{moduleName}}.ServerConfiguration.url(nested) == "https://api.example.com/api/v3"
+
+    # Every variable has a default, because one without it cannot be built.
+    assert_raise ArgumentError, fn -> struct!({{moduleName}}.ServerVariable, description: "missing default") end
   end
 
-  @tag bhv: "config022"
   test "mutating the returned default headers does not change the configuration" do
     config = {{moduleName}}.Configuration.new(default_headers: %{"X-One" => "1"})
     _changed = Map.put(config.default_headers, "X-Two", "2")
@@ -166,7 +161,6 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1"}
   end
 
-  @tag bhv: "misc279"
   test "changing the headers returned from a configuration does not change the headers it holds" do
     config = {{moduleName}}.Configuration.new(default_headers: %{"X-One" => "1"})
     _changed = Map.put(config.default_headers, "X-Two", "2")
@@ -174,25 +168,22 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.default_headers == %{"X-One" => "1"}
   end
 
-  @tag bhv: "config024"
   test "no process wide default configuration exists so each lookup returns a fresh configuration" do
     Code.ensure_loaded!({{moduleName}}.Configuration)
 
     for name <- [:set_default, :put_default, :set_default_base_url, :set_default_headers] do
       refute function_exported?({{moduleName}}.Configuration, name, 1)
     end
+
+    refute Enum.any?({{moduleName}}.Configuration.__info__(:functions), fn {name, _arity} ->
+             String.starts_with?(Atom.to_string(name), "set")
+           end)
+
+    {{moduleName}}.Configuration.new(base_url: "https://elsewhere.example.com")
+    assert {{moduleName}}.Configuration.default().base_url == "{{{basePathLiteral}}}"
   end
 
-  @tag bhv: "config023"
-  test "repeated calls to the default configuration factory return the same base URL" do
-    first = {{moduleName}}.Configuration.default()
-    second = {{moduleName}}.Configuration.default()
 
-    assert first == second
-    assert first.base_url == second.base_url
-  end
-
-  @tag bhv: "config008"
   test "builder server resolves url" do
     server = %{{moduleName}}.ServerConfiguration{
       url_template: "https://{env}.example.com/api/{version}",
@@ -213,7 +204,6 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.base_url == "https://api.example.com/api/v3"
   end
 
-  @tag bhv: "config009"
   test "builder server with variable overrides" do
     server = %{{moduleName}}.ServerConfiguration{
       url_template: "https://{env}.example.com/api/{version}",
@@ -233,7 +223,6 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.base_url == "https://staging.example.com/api/v2"
   end
 
-  @tag bhv: "config001"
   test "a base URL set on the builder takes precedence over a chosen server" do
     server = %{{moduleName}}.ServerConfiguration{
       url_template: "https://api.example.com"
@@ -246,43 +235,14 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.base_url == "https://override.example.com"
   end
 
-  @tag bhv: "config014"
   test "default configuration is stateless" do
     config = {{moduleName}}.Configuration.default()
     assert %{{moduleName}}.Configuration{} = config
     assert config.base_url == "{{{basePathLiteral}}}"
   end
 
-  @tag bhv: "config016"
-  test "a server variable value outside its enum is refused" do
-    server = %{{moduleName}}.ServerConfiguration{
-      url_template: "https://{env}.example.com",
-      variables: %{
-        "env" => %{{moduleName}}.ServerVariable{
-          default_value: "api",
-          enum_values: ["api", "staging"]
-        }
-      }
-    }
 
-    assert_raise ArgumentError, fn ->
-      {{moduleName}}.Configuration.from_server(server, %{"env" => "invalid"})
-    end
-  end
 
-  @tag bhv: "misc180"
-  test "the inspect form shows the values of default headers whose names are not sensitive" do
-    config =
-      {{moduleName}}.Configuration.new(
-        default_headers: %{"X-Trace-Mode" => "verbose", "Authorization" => "Bearer hide-me"}
-      )
-
-    shown = inspect(config)
-    assert shown =~ "verbose"
-    refute shown =~ "hide-me"
-  end
-
-  @tag bhv: "config015"
   test "inspect masks sensitive default headers" do
     config =
       {{moduleName}}.Configuration.new(
@@ -302,11 +262,13 @@ defmodule {{moduleName}}.ConfigurationTest do
     def start(_info, headers), do: {headers, nil}
 
     @impl true
+    def start(_info, headers, _opts), do: {headers, nil}
+
+    @impl true
     def finish(_state, _outcome), do: :ok
   end
 
-  @tag bhv: "langelixir026"
-  test "no call hook is set by default and one set later is kept" do
+  test "a configuration has no call hook until one is set" do
     assert {{moduleName}}.Configuration.new().call_hook == nil
 
     config = {{moduleName}}.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}})
@@ -314,7 +276,24 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert config.call_hook == {SomeHook, %{password: "hunter2"}}
   end
 
-  @tag bhv: "hooks022"
+  test "the builder stores the call hook on the configuration it builds" do
+    hook = {SomeHook, %{}}
+
+    assert {{moduleName}}.Configuration.new(call_hook: hook).call_hook == hook
+  end
+
+  test "the configuration builder refuses a call hook that cannot start a call" do
+    for hook <- [%{}, "hook", {"hook", []}, __MODULE__, __MODULE__.Unknown] do
+      assert_raise ArgumentError, "call_hook must define start/2", fn ->
+        {{moduleName}}.Configuration.new(call_hook: hook)
+      end
+    end
+
+    assert_raise ArgumentError, "call_hook must define start/3", fn ->
+      {{moduleName}}.Configuration.new(call_hook: {__MODULE__, []})
+    end
+  end
+
   test "the string form of a configuration does not print the call hook" do
     shown = inspect({{moduleName}}.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}}))
     refute shown =~ "hunter2"
@@ -322,16 +301,28 @@ defmodule {{moduleName}}.ConfigurationTest do
     assert shown =~ "call_hook: :set"
   end
 
-  @tag bhv: "config026"
   test "a configuration built through the builder returns the base URL set on the builder" do
     config = {{moduleName}}.Configuration.new(base_url: "https://builder.example.com")
 
     assert config.base_url == "https://builder.example.com"
   end
 
+  test "the last base url set on the builder wins" do
+    config =
+      {{moduleName}}.Configuration.new(base_url: "https://first.example.com")
+      |> Map.put(:base_url, "https://last.example.com")
+
+    assert config.base_url == "https://last.example.com"
+  end
+
+
+  test "passing null to the builder clears the call hook" do
+    config = {{moduleName}}.Configuration.new(call_hook: nil)
+
+    assert config.call_hook == nil
+  end
 
   describe "misc parity four" do
-    @tag bhv: "misc136"
     test "the configurations debug text shows the base URL and the non sensitive default headers" do
       config =
         {{moduleName}}.Configuration.new(

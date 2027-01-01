@@ -14,7 +14,7 @@ Every OpenAPI 3.1 construct that matters to a client SDK is either generated cor
 - Native types where the language has one (`docs/types.md`). A union is the language's existing union shape (F878 factories and accessors), an enum is the language's existing enum shape; this plan adds no wrapper type.
 - Templates never read a spec-sourced `x-*` extension and are Mustache files; Java computes values and hands them over under a name without `x-` (`vendorExtensions.op.*`, `AGENTS.md`, "Template and generated-prose rules"). The loader in section 5 writes carrier keys `x-oas32-*` on the parsed model; the shared generator consumes and removes them in `processOpenAPI`, so no template ever sees one.
 - Out of scope (S11, closed #53, #70, #78, #88, #90): callbacks, webhooks, XML bodies and `nodeType`, Link Objects, mutual TLS. The READMEs say so.
-- Never edit `.github/workflows` (S13). The shared catalogue `src/spec/resources/test-catalogue.txt` names every behaviour once and each language needs a test carrying the id or an entry in `test-catalogue-exceptions.txt` with the forcing reason. Do not add test files except the mirror file of a new source file; extend the test templates that exist (`generators/AGENTS.md`, "Test layout").
+- Never edit `.github/workflows` (S13). Every generated test has the same name in all twelve SDKs, which `TestNamesParityTest` checks from the goldens, and a test that only one language can have goes in its "language specifics" group. Do not add test files except the mirror file of a new source file; extend the test templates that exist (`generators/AGENTS.md`, "Test layout").
 - Every fixture lives in `src/spec/resources/specs/petstore/openapi.yaml` and is served by chasm (`generators/AGENTS.md`, "Fixture rules"); `FixtureVocabularyLeakTest` fails on petstore vocabulary in any generated SDK. The petstore document is already `openapi: 3.1.0` (verified in `specs/petstore/openapi.yaml` line 1).
 - All twelve goldens are committed current in one commit, never a subset (`docs/how-it-works.md`, "Formatting").
 - Neighbouring designs this one must not contradict: `docs/design/streaming.md` (sequential media types, `text/event-stream`, itemSchema signal), `docs/design/nullable-query.md` (relies on `NormalizeOas31NullableTypeRule`, see risk R7), `docs/design/enum-names.md` and `docs/design/native-types.md` (enum and type shapes).
@@ -108,49 +108,49 @@ Every 3.1 and 3.2 construct, what happens today, and the plan. "Shared" means on
 | C49 | `not`, `contains`, `minContains`, `unevaluatedItems`, `dependentRequired`, `dependentSchemas`, `if`/`then`/`else`, `propertyNames`, `contentSchema` | 3.1 | ignored, no warning (run) | validation-only keywords: declined by S3, warn once per keyword with the pointer | #82, #86 |
 | C50 | `patternProperties` | 3.1 | any type (run) | warn; the property stays the any type (typed maps belong to `typed-additional-properties.md`) | #84 |
 | C51 | `unevaluatedProperties: false`, `exclusiveMinimum` as a number | 3.1 | handled (petstore line ~2484; python `gt=` run) | keep | |
-| C52 | discriminator `defaultMapping`, optional `propertyName` | 3.2 | cannot load | carrier on the owning schema; the existing decoders fall back to the default mapping when the key is missing or unknown; per language: the discriminator-dispatching decoders of `unions301`-`unions304` | #87 |
+| C52 | discriminator `defaultMapping`, optional `propertyName` | 3.2 | cannot load | carrier on the owning schema; the existing decoders fall back to the default mapping when the key is missing or unknown; per language: the discriminator-dispatching decoders | #87 |
 | C53 | opt-in exposure of `x-` extensions | any | none | decline (feature flags declined in #131, templates never read extensions) | #93 |
 | C54 | optional client-side validation | any | none | decline (S3) | #83 |
 | C55 | `NormalizeOas31NullableTypeRule` | 3.1 | removed in #100: nothing referenced it | n/a | #100 |
 | C56 | OpenAPI 3.0 `nullable: true` | 3.0 | works through the stock normaliser | test in the probe fixture | #99 |
 
-### 3.3 Catalogue lines
+### 3.3 Behaviours to test
 
-New areas, so no id collides with other work (`areaNNN | promise`; the area has no digits, as in `authoauthtwoimplicit`). Behaviours that need a response from the mock server are only the ones chasm 1.3.0 can serve (3.1 documents); every 3.2 behaviour is asserted on the recorded request or on the generated source, never on a chasm response (R3).
+Behaviours that need a response from the mock server are only the ones chasm 1.3.0 can serve (3.1 documents); every 3.2 behaviour is asserted on the recorded request or on the generated source, never on a chasm response (R3).
 
 ```
-oasschema001 | A property declared with const is sent with its constant value
-oasschema002 | A const property whose wire value differs fails to decode with the serialization error
-oasschema003 | A oneOf of constants decodes each constant and rejects any other value
-oasschema004 | A type array of two scalar types decodes each member and writes it back unchanged
-oasschema005 | A type array of an array and an object decodes both members
-oasschema006 | A oneOf of a schema and null is nullable and keeps an explicit null
-oasschema007 | A schema of type null alone decodes null and writes null
-oasschema008 | A schema with no type accepts any JSON value and writes it back unchanged
-oasschema009 | A component schema named in snake case is referenced by the name the model is declared with
-oasschema010 | A required property typed by a type array with null is written as null when unset
-oasoperation001 | A PATCH operation sends its body with the PATCH method
-oasoperation002 | A HEAD operation sends HEAD and exposes the response headers with no body
-oasoperation003 | An OPTIONS operation sends OPTIONS
-oasoperation004 | A TRACE operation sends TRACE
-oasoperation005 | An operation reached through a path item reference is sent to the referencing path
-oasoperation006 | An operation with no server of its own uses the server of its path item
-oasoperation007 | A QUERY operation sends QUERY with its body and its content type
-oasoperation008 | A QUERY request with no body is sent with Content-Length 0 like a POST
-oasoperation009 | A QUERY request is replayed on a stale connection exactly as a GET is
-oasoperation010 | A custom method declared in additionalOperations is sent with the token exactly as declared
-oasparam001 | A querystring parameter is sent as the whole query string with no name
-oasparam002 | A cookie parameter with style cookie is sent without percent-encoding
-oasparam003 | An allowReserved path parameter keeps reserved characters literal
-oasserver001 | A server is selected by its name
-oasserver002 | An unknown server name raises the configuration error and names the known names
-oasdocs001 | The README lists webhooks, callbacks, links, XML and mutual TLS as not supported
-oasdocs002 | A deprecated security scheme is marked deprecated in the README and SKILLS
+A property declared with const is sent with its constant value
+A const property whose wire value differs fails to decode with the serialization error
+A oneOf of constants decodes each constant and rejects any other value
+A type array of two scalar types decodes each member and writes it back unchanged
+A type array of an array and an object decodes both members
+A oneOf of a schema and null is nullable and keeps an explicit null
+A schema of type null alone decodes null and writes null
+A schema with no type accepts any JSON value and writes it back unchanged
+A component schema named in snake case is referenced by the name the model is declared with
+A required property typed by a type array with null is written as null when unset
+A PATCH operation sends its body with the PATCH method
+A HEAD operation sends HEAD and exposes the response headers with no body
+An OPTIONS operation sends OPTIONS
+A TRACE operation sends TRACE
+An operation reached through a path item reference is sent to the referencing path
+An operation with no server of its own uses the server of its path item
+A QUERY operation sends QUERY with its body and its content type
+A QUERY request with no body is sent with Content-Length 0 like a POST
+A QUERY request is replayed on a stale connection exactly as a GET is
+A custom method declared in additionalOperations is sent with the token exactly as declared
+A querystring parameter is sent as the whole query string with no name
+A cookie parameter with style cookie is sent without percent-encoding
+An allowReserved path parameter keeps reserved characters literal
+A server is selected by its name
+An unknown server name raises the configuration error and names the known names
+The README lists webhooks, callbacks, links, XML and mutual TLS as not supported
+A deprecated security scheme is marked deprecated in the README and SKILLS
 ```
 
-Not in the catalogue because they are generator behaviour, not SDK behaviour (they are unit tests, section 7): loading a 3.2 document, dropping webhooks, inlining a path item reference, the verb marker on a carrier operation, every warning, the `licenseId` default, the rules for `const`, `type: "null"`, type arrays and `oneOf` of constants.
+Not in the generated tests because they are generator behaviour, not SDK behaviour (they are unit tests, section 7): loading a 3.2 document, dropping webhooks, inlining a path item reference, the verb marker on a carrier operation, every warning, the `licenseId` default, the rules for `const`, `type: "null"`, type arrays and `oneOf` of constants.
 
-`oasparam001` to `oasparam003`, `oasserver001`, `oasserver002` and `oasoperation010` are 3.2 or 3.2-adjacent: their transport-level assertions use the in-process stub that the `DefaultApiClientUnitTest` templates already use (java: `java/test/DefaultApiClientUnitTest.mustache:1950` asserts `isIdempotentMethod("QUERY")` without a server), not chasm.
+The querystring, cookie-style and `allowReserved` parameters, the server names and the custom methods are 3.2 or 3.2-adjacent: their transport-level assertions use the in-process stub that the `DefaultApiClientUnitTest` templates already use (java: `java/test/DefaultApiClientUnitTest.mustache:1950` asserts `isIdempotentMethod("QUERY")` without a server), not chasm.
 
 ### 3.4 The unverified inventory rows (issue #67)
 
@@ -217,11 +217,11 @@ Anything the rewriter does not know is passed through and the stock parser's own
 
 What I read: `java`, `go`, `rust` and `python` (generated goldens, templates and the `AGENTS.md` of the shared generator) for server and transport behaviour; `node`, `ruby`, `kotlin`, `csharp`, `swift`, `dart`, `php` and `elixir` only at the lines named in the cells. A cell says "not verified" where I did not read it. The public names below are proposals for review; all are additive (a new accessor or a new function; no existing signature changes). The server lookup throws the kind of error each language already throws for an invalid server variable (verified: java `IllegalArgumentException` at `ServerConfiguration.java:123`, python `ValueError` at `server_configuration.py:99`, node `TypeError` at `server-configuration.ts:106`, go returns the sentinel `ErrInvalidServerVariable` at `server_configuration.go:20`, rust returns `ConfigurationException::InvalidServerVariable` at `server_configuration.rs:144`); the others not verified.
 
-All paths below are relative to `src/main/resources/templates/<lang>/` for templates, to `src/spec/resources/generated/<lang>/` for goldens. Every language also regenerates every golden model that the new fixture schemas add, so each row's golden list is "the files named, plus the new `models/` files". Every language also touches the twelve test templates named in section 7 for its new catalogue ids.
+All paths below are relative to `src/main/resources/templates/<lang>/` for templates, to `src/spec/resources/generated/<lang>/` for goldens. Every language also regenerates every golden model that the new fixture schemas add, so each row's golden list is "the files named, plus the new `models/` files". Every language also touches the twelve test templates named in section 7 for its new tests.
 
 | Language | Public names or signatures it exposes | Template files and golden files touched | Idiom and real language limit |
 |---|---|---|---|
-| java | `ServerConfiguration.getName(): @Nullable String`; `Servers.byName(String): ServerConfiguration` throwing `IllegalArgumentException`; QUERY and custom methods are ordinary operations (`queryThings(body)` plus its `...Options` and `...WithHttpInfo` like every operation, verified pattern in the run); union wrappers for type arrays use the existing `ofVariant` and `as...` factories (F878) | `server_configuration.mustache`, `servers.mustache`, `default_api_client.mustache` (empty-body verb comment at the golden `DefaultApiClient.java:510` names POST, PUT, PATCH), `base_api.mustache`, `api/api.mustache`, `models/model.mustache`; tests `test/ServerConfigurationTest`, `test/DefaultApiClientUnitTest`, `test/ComposedSchemaTest`, `test/MetadataTest`, `test/BaseApiTest`; goldens `src/main/java/com/example/petstore/ServerConfiguration.java`, `Servers.java`, `DefaultApiClient.java`, `api/BaseApi.java`, `api/*Api.java`, `models/*` | `HttpRequest.Builder.method(method, publisher)` takes any method string (verified, golden `DefaultApiClient.java:558`); `isIdempotentMethod` already lists `QUERY` (`default_api_client.mustache:1078`, so oasoperation009 already holds); JDK `HttpClient` refuses `CONNECT` only (not relevant, not verified). No real limit found |
+| java | `ServerConfiguration.getName(): @Nullable String`; `Servers.byName(String): ServerConfiguration` throwing `IllegalArgumentException`; QUERY and custom methods are ordinary operations (`queryThings(body)` plus its `...Options` and `...WithHttpInfo` like every operation, verified pattern in the run); union wrappers for type arrays use the existing `ofVariant` and `as...` factories (F878) | `server_configuration.mustache`, `servers.mustache`, `default_api_client.mustache` (empty-body verb comment at the golden `DefaultApiClient.java:510` names POST, PUT, PATCH), `base_api.mustache`, `api/api.mustache`, `models/model.mustache`; tests `test/ServerConfigurationTest`, `test/DefaultApiClientUnitTest`, `test/ComposedSchemaTest`, `test/MetadataTest`, `test/BaseApiTest`; goldens `src/main/java/com/example/petstore/ServerConfiguration.java`, `Servers.java`, `DefaultApiClient.java`, `api/BaseApi.java`, `api/*Api.java`, `models/*` | `HttpRequest.Builder.method(method, publisher)` takes any method string (verified, golden `DefaultApiClient.java:558`); `isIdempotentMethod` already lists `QUERY` (`default_api_client.mustache:1078`, so the replay on a stale connection already holds); JDK `HttpClient` refuses `CONNECT` only (not relevant, not verified). No real limit found |
 | kotlin | `val name: String?` on `ServerConfiguration`; `Servers.byName`; operations as above | `server_configuration.mustache`, `servers.mustache`, `default_api_client.mustache` (empty-body check at line 553: `method in listOf("POST", "PUT", "PATCH")`), `base_api.mustache`, `api/api.mustache`; goldens `ServerConfiguration.kt`, `Servers.kt`, `DefaultApiClient.kt`, `api/BaseApi.kt` | Ktor `HttpMethod(method)` accepts any token (verified, `default_api_client.mustache:289`); the sealed-interface union shape of S4 is used for type arrays (not read for anyOf, not verified) |
 | csharp | `string? Name { get; }`; `Servers.ByName`; operations as above | `server_configuration.mustache`, `servers.mustache`, `default_api_client.mustache`, `base_api.mustache`; goldens `ServerConfiguration.cs`, `Servers.cs`, `DefaultApiClient.cs`, `Api/BaseApi.cs` | `new HttpMethod(method)` accepts any token (verified, `default_api_client.mustache:708`); the empty-body verb set was not found by grep, so where `Content-Length: 0` is decided is not verified |
 | php | `getName(): ?string`; `Servers::byName(string)`; operations as above | `server_configuration.mustache`, `servers.mustache`, `default_api_client.mustache`, `abstract_api_client.mustache` (line 366: `strtoupper($method)` then `'POST' || 'PUT' || 'PATCH'`), `base_api.mustache`; goldens `lib/ServerConfiguration.php`, `lib/Servers.php`, `lib/AbstractApiClient.php`, `lib/Api/BaseApi.php` | `Symfony HttpClient::request($method, ...)` takes a string (call verified at `default_api_client.mustache:382`; that it accepts arbitrary tokens is not verified). Typed properties reject null for a defaulted non-nullable field (FD-1), so a type-array model keeps the PHP typed-property rule |
@@ -236,7 +236,7 @@ All paths below are relative to `src/main/resources/templates/<lang>/` for templ
 
 ## 7. The tests
 
-Rules applied: unit tests mirror the source file, specs belong to the generated SDK suites and carry catalogue ids, no catch-all file, and every fix is backed by a test that fails without it (`generators/AGENTS.md`, "Test layout"; global rules).
+Rules applied: unit tests mirror the source file, specs belong to the generated SDK suites and have the same names in all twelve, no catch-all file, and every fix is backed by a test that fails without it (`generators/AGENTS.md`, "Test layout"; global rules).
 
 **Generator unit tests** (JUnit, `src/test/java/io/github/mridang/codegen/...`; models are built inline with the fluent API or from an inline YAML string, as `AdvancedOpenAPINormalizerTest` and `AbstractBetterCodegenTest` do):
 
@@ -249,21 +249,21 @@ Rules applied: unit tests mirror the source file, specs belong to the generated 
 | `SpecWarningsTest` (extend) | each keyword of C45, C49, C50 warns once with its pointer; a property named `not` or `contains` does not (`NAME_KEYED`); the pass runs on a plain generation, not only inside the normaliser |
 | `GeneratedFileLayoutTest`, `FixtureVocabularyLeakTest` (extend the existing cases, no new class) | the snake-case component and the inline composed property generate in all twelve and no petstore word leaks |
 
-**Catalogue ids and where each is asserted** (each language adds a test named from the id in the template that already holds its area; a language that cannot gets a row in `test-catalogue-exceptions.txt` with the forcing fact, never a dropped id):
+**Behaviours and where each is asserted** (each language adds the test in the template that already holds its subject, with the same name):
 
-| Ids | What they assert | Test template (same name pattern in all twelve, for example java `test/<File>.mustache`) |
-|---|---|---|
-| `oasschema001`-`oasschema003`, `oasschema007`, `oasschema008` | decode and encode of the new fixture models `OasConstHolder`, `OasColour`, `OasNullHolder` (neutral names, petstore document) through the object serializer | `MetadataTest` (java; same role in the other eleven, `generators/AGENTS.md` and the `bhvmodels` references found in `go/test/metadata_test.mustache`, `python/test/test_metadata.mustache`, `rust/test/metadata_test.mustache` and nine more) |
-| `oasschema004`, `oasschema005`, `oasschema006`, `oasschema010` | the union wrapper decodes each member, writes it back unchanged, and a required nullable key is written as null | `ComposedSchemaTest` (java; `go/test/composed_schema_test.mustache`, `python/test/test_composed_schema.mustache`, `rust/test/composed_schema_test.mustache` and nine more) |
-| `oasschema009` | a model declared with a snake-case name is reachable under its cased name and decodes | `MetadataTest` |
-| `oasoperation001`-`oasoperation004` | the recorded request carries `PATCH`, `HEAD`, `OPTIONS`, `TRACE`; HEAD has no body and exposes the headers (chasm answers HEAD from the GET operation and synthesises OPTIONS, verified in `crates/chasm-engine/src/router.rs`) | `DefaultApiClientTest` plus the api test of the new fixture operations |
-| `oasoperation005`, `oasoperation006` | a request for a path item reached through `$ref` and for an operation under a path-level server hits the expected URL | `BaseApiTest` |
-| `oasoperation007`-`oasoperation010` | `QUERY` and a custom token reach the transport exactly; the empty body carries `Content-Length: 0`; replay on a stale connection | `DefaultApiClientUnitTest` (java line 1950 already asserts the idempotent part, so java needs only the id on it) |
-| `oasparam001`-`oasparam003` | the serialised bytes of a querystring parameter, a cookie parameter with style cookie and an allowReserved path parameter | `ValueSerializerTest` (java; same role in the other eleven) |
-| `oasserver001`, `oasserver002` | selection by name and the error for an unknown name | `ServerConfigurationTest` |
-| `oasdocs001`, `oasdocs002` | the README and SKILLS text | `ReadmeTest`, `SkillsTest` (java; the other eleven have the same pair, not verified per language) |
+| What they assert | Test template (same name pattern in all twelve, for example java `test/<File>.mustache`) |
+|---|---|
+| decode and encode of the new fixture models `OasConstHolder`, `OasColour`, `OasNullHolder` (neutral names, petstore document) through the object serializer | `MetadataTest` (java; same role in the other eleven, `generators/AGENTS.md` and the references found in `go/test/metadata_test.mustache`, `python/test/test_metadata.mustache`, `rust/test/metadata_test.mustache` and nine more) |
+| the union wrapper decodes each member, writes it back unchanged, and a required nullable key is written as null | `ComposedSchemaTest` (java; `go/test/composed_schema_test.mustache`, `python/test/test_composed_schema.mustache`, `rust/test/composed_schema_test.mustache` and nine more) |
+| a model declared with a snake-case name is reachable under its cased name and decodes | `MetadataTest` |
+| the recorded request carries `PATCH`, `HEAD`, `OPTIONS`, `TRACE`; HEAD has no body and exposes the headers (chasm answers HEAD from the GET operation and synthesises OPTIONS, verified in `crates/chasm-engine/src/router.rs`) | `DefaultApiClientTest` plus the api test of the new fixture operations |
+| a request for a path item reached through `$ref` and for an operation under a path-level server hits the expected URL | `BaseApiTest` |
+| `QUERY` and a custom token reach the transport exactly; the empty body carries `Content-Length: 0`; replay on a stale connection | `DefaultApiClientUnitTest` (java line 1950 already asserts the idempotent part) |
+| the serialised bytes of a querystring parameter, a cookie parameter with style cookie and an allowReserved path parameter | `ValueSerializerTest` (java; same role in the other eleven) |
+| selection by name and the error for an unknown name | `ServerConfigurationTest` |
+| the README and SKILLS text | `ReadmeTest`, `SkillsTest` (java; the other eleven have the same pair, not verified per language) |
 
-**Goldens and gates.** The petstore fixture gains: the snake-case component, an inline type-array property, a `const` property, a `oneOf` of constants, a `type: "null"` property, a typeless property, a `HEAD`, an `OPTIONS`, a `TRACE` and a `PATCH` operation (non-internal), a path item reference, a path-level server, an `info.license.identifier` that differs from `MIT`, and a `webhooks` entry beside an untagged operation (the golden must still contain that operation: the regression for C9). All twelve goldens are regenerated in one commit. `etc/ci-local.sh check <lang>` per language, and `TestParitySpec` and the catalogue check then enforce that every id exists in all twelve. The 3.2 fixture is a second document, `src/spec/resources/specs/oas32/openapi.yaml`, used only by `Oas32ParserExtensionTest` and by one new case in `ProbeGenerator`-based generation that asserts the generated source of all twelve contains the QUERY and custom method strings; it has no goldens and is not served by chasm.
+**Goldens and gates.** The petstore fixture gains: the snake-case component, an inline type-array property, a `const` property, a `oneOf` of constants, a `type: "null"` property, a typeless property, a `HEAD`, an `OPTIONS`, a `TRACE` and a `PATCH` operation (non-internal), a path item reference, a path-level server, an `info.license.identifier` that differs from `MIT`, and a `webhooks` entry beside an untagged operation (the golden must still contain that operation: the regression for C9). All twelve goldens are regenerated in one commit. `etc/ci-local.sh check <lang>` per language, and `TestNamesParityTest` then enforces that every test exists in all twelve. The 3.2 fixture is a second document, `src/spec/resources/specs/oas32/openapi.yaml`, used only by `Oas32ParserExtensionTest` and by one new case in `ProbeGenerator`-based generation that asserts the generated source of all twelve contains the QUERY and custom method strings; it has no goldens and is not served by chasm.
 
 ## 8. Risks and open questions
 
@@ -273,7 +273,7 @@ Each item is real; the recommended answer is stated.
 - **R2. The 3.2 loader is bespoke and carries the QUERY and custom-method operations on synthetic path keys.** No released swagger-parser or swagger-models can read 3.2 (verified, section 3.1), and the `HttpMethod` enum is final, so `DefaultGenerator` cannot be given a ninth method. Recommended: keep all of it in `Oas32ParserExtension` and `Oas32Rewriter`, one table (5.2), delete both when upstream ships; the marker `#oas32:` is consumed in `fromOperation` and never reaches a template or a log of operations. Rejected: forking swagger-models (a second copy of 150 model classes to keep in step); rewriting QUERY as POST with a header (a wrong method on the wire).
 - **R3. The mock server rejects 3.2 and cannot route QUERY.** Chasm 1.3.0 refuses any version outside 3.0.x and 3.1.x and has no QUERY in its typed path item. Recommended: the petstore stays `3.1.0`; 3.2 behaviour is asserted on the recorded request and on the generated source; extend chasm in its own repository only if the owner wants end-to-end 3.2 tests later. Decision needed: whether the second fixture `specs/oas32/openapi.yaml` is acceptable given the rule that every fixture lives in the petstore document (recommended yes, because the petstore must stay servable by chasm and the 3.2 document is never served).
 - **R4. A path item referenced from two paths repeats its operationIds.** `operationId` must be unique per document. Recommended: the first path keeps it, later ones get the stock generated id (`<path><Method>`) and a warning; the alternative (fail generation) would reject documents that the spec allows.
-- **R5. A custom method token must keep its case, and three languages may fold it.** Elixir lower-cases the method atom in `base_api.mustache:227`; python's urllib3 and the Foundation and fetch stacks are not verified. Recommended: a first task of phase 2 writes the oasoperation010 test in each language against its transport and records the result; a language that folds the case gets a forced-divergence entry with the library fact (`FD-n`), and the generator warns at generation time when a token is not upper case and the target language folds it. Do not promise exact-case in the README until all twelve are verified.
+- **R5. A custom method token must keep its case, and three languages may fold it.** Elixir lower-cases the method atom in `base_api.mustache:227`; python's urllib3 and the Foundation and fetch stacks are not verified. Recommended: a first task of phase 2 writes the custom-method test in each language against its transport and records the result; a language that folds the case gets a forced-divergence entry with the library fact (`FD-n`), and the generator warns at generation time when a token is not upper case and the target language folds it. Do not promise exact-case in the README until all twelve are verified.
 - **R6. The warning pass does not run on a normal generation today** (run: no "Spec warning" line for a document with `webhooks`), although `docs/how-it-works.md` says it does. Recommended: call it from `processOpenAPI` (section 4, item 7) and correct the page in the same pull request; strict mode (`-DstrictSpec=true`) then fails a run on the new warnings, which is what a user of strict mode asked for.
 - **R7. (Resolved in #100.) `NormalizeOas31NullableTypeRule` was unused; it was removed, and the stock normaliser is the code path that sets the flag.** Only its own test references it (grep over `src` and `docs`); the stock normaliser is what makes `nick` nullable in the run. Recommended: do not delete it in #100 until the first test of the nullable-query design (it proves where `isNullable` comes from) has run; then delete the rule and correct that design if the stock path is the source. Either answer keeps the type-array fixtures green, which is the acceptance test of #100.
 - **R8. Declines need the owner.** C6 (contact, terms of service), C33 (digest and negotiate), C48 (typed tuples), C49 (validation keywords), C53 (extension exposure) and C54 (validation) are declined on existing decisions (S3, the feature-flag decision, Gap AZ); they go to `docs/decisions.md` and the READMEs only after the owner approves each one.
@@ -286,13 +286,13 @@ Each item is real; the recommended answer is stated.
 
 Sizes: S is a few template lines plus test names and a golden; M is several templates, tests and docs for one feature; L is a new subsystem with its own design. A pull request per phase, one commit per batch, all twelve goldens current in each (`AGENTS.md`, "Working method").
 
-**Phase 0, shared only, one pull request.** The naming fix (R1) with the two new fixture schemas; drop webhooks (C9); make the warning pass run (R6) with the new warnings (C45, C49, C50); `info.license` and `summary` (C4, C5, C7); the three schema rules (C39, C40, C41, C42) with their fixtures and the catalogue ids `oasschema001`-`oasschema010`. Per language: tests and goldens only, except that every language needs its golden regenerated and, if R1 is not fixed by the shared change for that language, a template edit (not verified which).
+**Phase 0, shared only, one pull request.** The naming fix (R1) with the two new fixture schemas; drop webhooks (C9); make the warning pass run (R6) with the new warnings (C45, C49, C50); `info.license` and `summary` (C4, C5, C7); the three schema rules (C39, C40, C41, C42) with their fixtures and the ten schema tests. Per language: tests and goldens only, except that every language needs its golden regenerated and, if R1 is not fixed by the shared change for that language, a template edit (not verified which).
 
-**Phase 1, shared only.** Path item references and `summary` (C11, C12); HEAD, OPTIONS, TRACE, PATCH fixtures (C13); path-level servers (C14); no-paths and no-servers fixtures (C8); `oasoperation001`-`oasoperation006`; docs. Per language: tests and goldens.
+**Phase 1, shared only.** Path item references and `summary` (C11, C12); HEAD, OPTIONS, TRACE, PATCH fixtures (C13); path-level servers (C14); no-paths and no-servers fixtures (C8); the tests of the methods, the path item reference and the path-level server; docs. Per language: tests and goldens.
 
-**Phase 2, the loader and the methods.** `Oas32ParserExtension` and `Oas32Rewriter` (C2, C3, C21, C27, C30); QUERY and `additionalOperations` (C15, C16) with the empty-body verb set in eleven languages, `oasoperation007`-`oasoperation010`, the R5 verification in all twelve; the `docs/how-it-works.md` section. Per language: one line in the verb set, a test, a golden.
+**Phase 2, the loader and the methods.** `Oas32ParserExtension` and `Oas32Rewriter` (C2, C3, C21, C27, C30); QUERY and `additionalOperations` (C15, C16) with the empty-body verb set in eleven languages, the tests of `QUERY` and custom methods, the R5 verification in all twelve; the `docs/how-it-works.md` section. Per language: one line in the verb set, a test, a golden.
 
-**Phase 3, small per-language features.** Server name (C31, `oasserver001`-`oasserver002`), querystring parameters (C17), cookie style (C18), allowReserved on paths (C19), deprecated scheme and `oauth2MetadataUrl` (C34, C35), discriminator default (C52), documentation features (C20, C29, C30, C32). Per language: M.
+**Phase 3, small per-language features.** Server name (C31), querystring parameters (C17), cookie style (C18), allowReserved on paths (C19), deprecated scheme and `oauth2MetadataUrl` (C34, C35), discriminator default (C52), documentation features (C20, C29, C30, C32). Per language: M.
 
 **Phase 4, features that need a design first (R9)** and the streaming design. L per language each, none scheduled here.
 

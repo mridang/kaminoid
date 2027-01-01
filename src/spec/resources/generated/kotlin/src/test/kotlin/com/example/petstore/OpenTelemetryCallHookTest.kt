@@ -39,7 +39,6 @@ import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import kotlin.coroutines.cancellation.CancellationException
@@ -147,9 +146,8 @@ class OpenTelemetryCallHookTest {
             ?.value
 
     @Test
-    @Tag("telemetry001")
     @DisplayName("the span is named with the spec operation id and has kind client")
-    fun theSpanIsNamedAfterTheOperation() {
+    fun theSpanIsNamedWithTheSpecOperationIdAndHasKindClient() {
         val telemetry = Telemetry()
         runCall(Replying(200), OpenTelemetryCallHook.create(telemetry.sdk))
         val span = telemetry.spans().single()
@@ -158,9 +156,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry002")
-    @DisplayName("a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset")
-    fun aSuccessSetsTheAttributes() {
+    @DisplayName("a 2xx response sets method url server and status attributes with span status unset")
+    fun a2xxResponseSetsMethodUrlServerAndStatusAttributesWithSpanStatusUnset() {
         val telemetry = Telemetry()
         runCall(Replying(200), OpenTelemetryCallHook.create(telemetry.sdk))
         val span = telemetry.spans().single()
@@ -177,9 +174,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry003")
-    @DisplayName("a 4xx or 5xx response sets the error type to the status code and marks the span as an error")
-    fun anErrorStatusMarksTheSpan() {
+    @DisplayName("a 4xx or 5xx status becomes the error type and marks the span failed")
+    fun a4xxOr5xxStatusBecomesTheErrorTypeAndMarksTheSpanFailed() {
         for (status in listOf(404, 503)) {
             val telemetry = Telemetry()
             runCall(Replying(status), OpenTelemetryCallHook.create(telemetry.sdk))
@@ -192,9 +188,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry004")
     @DisplayName("the error type is timeout network error serialization error cancelled or OTHER as matched")
-    fun errorTypeNamesTheKindOfError() {
+    fun theErrorTypeIsTimeoutNetworkErrorSerializationErrorCancelledOrOtherAsMatched() {
         val cause = java.io.IOException("x")
         val cases =
             mapOf<String, Throwable>(
@@ -214,18 +209,16 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry005")
     @DisplayName("a call with no response sets no status code on the span")
-    fun noResponseNoStatusCode() {
+    fun aCallWithNoResponseSetsNoStatusCodeOnTheSpan() {
         val telemetry = Telemetry()
         runCall(Failing(NetworkException("n", java.io.IOException("x"))), OpenTelemetryCallHook.create(telemetry.sdk))
         assertNull(attr(telemetry.spans().single(), "http.response.status_code"))
     }
 
     @Test
-    @Tag("telemetry006")
     @DisplayName("the span is a child of the callers active span and the traceparent names it as parent")
-    fun theClientSpanIsAChildAndNamedInTraceparent() {
+    fun theSpanIsAChildOfTheCallersActiveSpanAndTheTraceparentNamesItAsParent() {
         GlobalOpenTelemetry.resetForTest()
         val telemetry = Telemetry()
         try {
@@ -253,9 +246,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry007")
     @DisplayName("a call retried by the transport records one span and one count")
-    fun aRetriedCallRecordsOnce() {
+    fun aCallRetriedByTheTransportRecordsOneSpanAndOneCount() {
         val telemetry = Telemetry()
         var sends = 0
         val engine =
@@ -291,9 +283,19 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry008")
+    @DisplayName("metric instruments carry a name and a unit but no description")
+    fun metricInstrumentsCarryANameAndAUnitButNoDescription() {
+        val telemetry = Telemetry()
+        runCall(Replying(503), OpenTelemetryCallHook.create(telemetry.sdk))
+        assertEquals("{request}", telemetry.metric("http.client.request.count").unit)
+        assertEquals("s", telemetry.metric("http.client.request.duration").unit)
+        assertEquals("", telemetry.metric("http.client.request.count").description)
+        assertEquals("", telemetry.metric("http.client.request.duration").description)
+    }
+
+    @Test
     @DisplayName("the request count is incremented once per call with the same attributes as the span")
-    fun theCountMatchesTheSpan() {
+    fun theRequestCountIsIncrementedOncePerCallWithTheSameAttributesAsTheSpan() {
         val telemetry = Telemetry()
         runCall(Replying(404), OpenTelemetryCallHook.create(telemetry.sdk))
         val metric = telemetry.metric("http.client.request.count")
@@ -313,9 +315,35 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry009")
+    @DisplayName("the duration histogram records the outcome duration in seconds")
+    fun theDurationHistogramRecordsTheOutcomeDurationInSeconds() {
+        val telemetry = Telemetry()
+        val fake = FakeClock()
+        val slow =
+            object : CapturingApiClient() {
+                override val clock: Clock = fake
+
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    fake.advance(1500.milliseconds)
+                    return super.sendRequest(method, url, headers, body, noRedirect)
+                }
+            }
+        runCall(slow, OpenTelemetryCallHook.create(telemetry.sdk))
+        val metric = telemetry.metric("http.client.request.duration")
+        assertEquals("s", metric.unit)
+        val point = metric.histogramData.points.single()
+        assertEquals(1.5, point.sum)
+    }
+
+    @Test
     @DisplayName("the duration histogram records one value in seconds per call with the spans attributes")
-    fun theDurationIsRecordedInSeconds() {
+    fun theDurationHistogramRecordsOneValueInSecondsPerCallWithTheSpansAttributes() {
         val telemetry = Telemetry()
         val fake = FakeClock()
         val slow =
@@ -334,11 +362,12 @@ class OpenTelemetryCallHookTest {
                 }
             }
         runCall(slow, OpenTelemetryCallHook.create(telemetry.sdk))
-        val metric = telemetry.metric("http.client.request.duration")
-        assertEquals("s", metric.unit)
-        val point = metric.histogramData.points.single()
+        val point =
+            telemetry
+                .metric("http.client.request.duration")
+                .histogramData.points
+                .single()
         assertEquals(1L, point.count)
-        assertEquals(0.25, point.sum)
         assertEquals(
             telemetry
                 .spans()
@@ -350,9 +379,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("clock001")
-    @DisplayName("the duration a call hook is told is the time the injected clock moved during the call")
-    fun theHookIsToldTheDurationMeasuredOnTheInjectedClock() {
+    @DisplayName("a call hook is told the duration measured on the injected clock")
+    fun aCallHookIsToldTheDurationMeasuredOnTheInjectedClock() {
         val telemetry = Telemetry()
         val fake = FakeClock()
         val slow =
@@ -380,9 +408,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry010")
     @DisplayName("the instrumentation scope is named after the published package and carries the SDK version")
-    fun theScopeNamesThePackage() {
+    fun theInstrumentationScopeIsNamedAfterThePublishedPackageAndCarriesTheSdkVersion() {
         val telemetry = Telemetry()
         runCall(Replying(200), OpenTelemetryCallHook.create(telemetry.sdk))
         val span = telemetry.spans().single()
@@ -395,9 +422,29 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry011")
+    @DisplayName("the adapter writes trace headers through the globally installed propagator")
+    fun theAdapterWritesTraceHeadersThroughTheGloballyInstalledPropagator() {
+        GlobalOpenTelemetry.resetForTest()
+        val telemetry = Telemetry()
+        try {
+            GlobalOpenTelemetry.set(telemetry.sdk)
+            val client = Replying(200)
+            runCall(client, OpenTelemetryCallHook.create())
+            val span = telemetry.spans().single()
+            val traceparent =
+                client.capturedHeaders.entries
+                    .firstOrNull { it.key.equals("traceparent", ignoreCase = true) }
+                    ?.value
+            assertNotNull(traceparent, client.capturedHeaders.toString())
+            assertTrue(traceparent!!.startsWith("00-${span.traceId}-${span.spanId}-"), "the global W3C propagator writes the traceparent of the span, but was $traceparent")
+        } finally {
+            GlobalOpenTelemetry.resetForTest()
+        }
+    }
+
+    @Test
     @DisplayName("a provider handed to the adapter is used instead of the global one")
-    fun aGivenProviderBeatsTheGlobalOne() {
+    fun aProviderHandedToTheAdapterIsUsedInsteadOfTheGlobalOne() {
         GlobalOpenTelemetry.resetForTest()
         val globalTelemetry = Telemetry()
         val given = Telemetry()
@@ -433,9 +480,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry040")
-    @DisplayName("a propagator handed to the adapter writes the trace headers instead of the global one")
-    fun aGivenPropagatorBeatsTheGlobalOne() {
+    @DisplayName("a propagator handed to the adapter writes trace headers instead of the global one")
+    fun aPropagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne() {
         GlobalOpenTelemetry.resetForTest()
         try {
             GlobalOpenTelemetry.set(Telemetry().sdk)
@@ -450,9 +496,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry012")
     @DisplayName("with no provider configured the adapter does nothing and the call is unchanged")
-    fun withoutAProviderNothingHappens() {
+    fun withNoProviderConfiguredTheAdapterDoesNothingAndTheCallIsUnchanged() {
         GlobalOpenTelemetry.resetForTest()
         try {
             val client = Replying(200)
@@ -468,9 +513,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry013")
     @DisplayName("the span ends exactly once, also when the call fails")
-    fun theSpanEndsOnceEvenOnAThrow() {
+    fun theSpanEndsExactlyOnceAlsoWhenTheCallFails() {
         val telemetry = Telemetry()
         val result = runCall(Failing(IllegalStateException("boom")), OpenTelemetryCallHook.create(telemetry.sdk))
         assertTrue(result.isFailure)
@@ -488,9 +532,8 @@ class OpenTelemetryCallHookTest {
     }
 
     @Test
-    @Tag("telemetry014")
     @DisplayName("no attribute carries a query string a header value or a credential")
-    fun noAttributeLeaksTheRequest() {
+    fun noAttributeCarriesAQueryStringAHeaderValueOrACredential() {
         val telemetry = Telemetry()
         val secret = TestAuthenticator(mapOf("Authorization" to "Bearer s3cr3t"), emptyMap(), emptyMap())
         runBlocking {

@@ -1,6 +1,16 @@
 {{#vendorExtensions.rust.pathItemsLines}}
         {{{.}}}
 {{/vendorExtensions.rust.pathItemsLines}}
+{{#vendorExtensions.rust.when.explodedPathValue}}
+        if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled_param(
+            "{{{vendorExtensions.wireLiteral}}}",
+            &{{paramName}},
+            "path",
+            "{{style}}",
+            true,
+        )? {
+{{/vendorExtensions.rust.when.explodedPathValue}}
+{{#vendorExtensions.rust.when.joinedPathValue}}
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "{{{vendorExtensions.wireLiteral}}}",
             {{{vendorExtensions.rust.pathValueArgument}}},
@@ -11,6 +21,7 @@
             "{{style}}",
             {{isExplode}},
         ) {
+{{/vendorExtensions.rust.when.joinedPathValue}}
             value_serializer::reject_dot_segment("{{{vendorExtensions.wireLiteral}}}", &v)?;
             /* `serialize_styled` already percent-encodes path segments (preserving
              * the OAS 3.0 matrix/label/simple sub-delimiters), so substitute the

@@ -98,6 +98,13 @@ export class Truck extends Vehicle {
         throw missingField(this.plate, "plate", "plate is required");
       }
     }
+    if (this.vehicleType === null) {
+      throw missingField(
+        this.vehicleType,
+        "vehicleType",
+        "vehicleType is required",
+      );
+    }
     if (this.vehicleType != null && typeof this.vehicleType !== "string") {
       throw invalidField(
         ["vehicleType"],

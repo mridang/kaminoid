@@ -27,8 +27,26 @@ import FoundationNetworking
         return ByteStream(response: stubStreamResponse(status: 204, headers: [:], body: Data()))
     }
 
+    /// A body that hands out one of the chunks per read.
+    private func chunked(_ chunks: [Data], headers: ResponseHeaders = [:]) -> ByteStream {
+        let (stream, continuation) = AsyncThrowingStream<Data, Error>.makeStream()
+        for chunk in chunks {
+            continuation.yield(chunk)
+        }
+        continuation.finish()
+        return ByteStream(response: ApiStreamResponse(statusCode: 200, headers: headers, body: stream, close: {}))
+    }
+
+    /// Parses the text whole and one byte at a time, which must give the same events.
     private func parse(_ text: String) async throws -> [RawEvent] {
-        let parser = SseParser(source: bytes(text), maxEventBytes: 1024)
+        let events = try await parse(source: bytes(text))
+        let split = try await parse(source: chunked(Data(text.utf8).map { Data([$0]) }))
+        #expect(split == events, "the events do not depend on the chunks")
+        return events
+    }
+
+    private func parse(source: ByteStream) async throws -> [RawEvent] {
+        let parser = SseParser(source: source, maxEventBytes: 1024)
         var events: [RawEvent] = []
         while let event = try await parser.next() {
             events.append(event)
@@ -122,23 +140,29 @@ import FoundationNetworking
     // MARK: - JSON Lines
 
     /* A JSON Lines stream yields one decoded item per line and skips blank lines. */
-    // bhv: streaming002
     @Test("a JSON Lines stream yields one decoded item per line and skips blank lines")
     func testAJSONLinesStreamYieldsOneDecodedItemPerLineAndSkipsBlankLines() async throws {
         #expect(try await lines("a\n\n  \nb\nc\n") == ["a", "b", "c"])
     }
 
     /* A JSON Lines stream accepts CRLF line ends and a last line without a newline. */
-    // bhv: streaming003
-    @Test("a JSON Lines stream accepts CRLF line ends and a last line without a newline")
-    func testAJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() async throws {
+    @Test("JSON Lines stream accepts CRLF line ends and a last line without a newline")
+    func testJSONLinesStreamAcceptsCRLFLineEndsAndALastLineWithoutANewline() async throws {
         #expect(try await lines("a\r\nb\r\nc") == ["a", "b", "c"])
+
+        let split = JsonLinesStream<String>(
+            source: chunked(["a\r", "\nb\r", "\n", "c"].map { Data($0.utf8) }),
+            decode: { (line: String) -> String in line }, maxLineBytes: 1024, method: "GET", path: "/items")
+        var items: [String] = []
+        for try await item in split {
+            items.append(item)
+        }
+        #expect(items == ["a", "b", "c"])
     }
 
     /* A JSON Lines line that does not decode raises a serialization error naming the 1-based line and ends the stream after the items before it. */
-    // bhv: streaming004
-    @Test("a JSON Lines line that does not decode raises a serialization error naming its line")
-    func testAJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() async throws {
+    @Test("JSON Lines line that does not decode raises a serialization error naming its line")
+    func testJSONLinesLineThatDoesNotDecodeRaisesASerializationErrorNamingItsLine() async throws {
         let stream = JsonLinesStream<Int>(
             source: bytes("1\n2\nnope\n4\n"), decode: { [self] in try number($0) }, maxLineBytes: 1024,
             method: "GET", path: "/items")
@@ -148,8 +172,10 @@ import FoundationNetworking
             _ = try await nextElement(of: stream)
         }
         #expect(failure?.message.contains("Line 3 of the JSON Lines response does not decode: ") == true)
+        #expect(failure?.statusCode == 200)
         #expect(failure?.requestPath == "/items")
         #expect(try await nextElement(of: stream) == nil, "the stream ended at the bad line")
+        #expect(stream.description.contains("linesRead: 3"))
     }
 
     private func records(_ text: String) async throws -> [String] {
@@ -164,55 +190,49 @@ import FoundationNetworking
     }
 
     /* A JSON text sequence stream yields one decoded item per record. */
-    // bhv: streaming034
     @Test("a JSON sequence stream yields one decoded item per record")
     func testAJSONSequenceStreamYieldsOneDecodedItemPerRecord() async throws {
         #expect(try await records("\u{1E}{\"a\":1}\n\u{1E}{\"b\":2}\n") == ["{\"a\":1}", "{\"b\":2}"])
     }
 
     /* A JSON text sequence record may span several lines. */
-    // bhv: streaming035
     @Test("a JSON sequence record may span several lines")
     func testAJSONSequenceRecordMaySpanSeveralLines() async throws {
         #expect(try await records("\u{1E}{\"a\":\n1}\n\u{1E}[2,\n3]\n") == ["{\"a\":\n1}", "[2,\n3]"])
     }
 
     /* An empty JSON text sequence record is skipped. */
-    // bhv: streaming036
     @Test("an empty JSON sequence record is skipped")
     func testAnEmptyJSONSequenceRecordIsSkipped() async throws {
         #expect(try await records("\u{1E}\n\u{1E}{\"a\":1}\n\u{1E}  \n") == ["{\"a\":1}"])
     }
 
     /* A null item is refused in a JSON Lines line and in a JSON sequence record, whatever the item schema says. */
-    // bhv: streaming801
-    @Test("a null item of a JSON Lines or JSON sequence stream raises the serialization error naming its line or record")
-    func testANullItemOfAJSONLinesOrJSONSequenceStreamRaisesTheSerializationErrorNamingItsLineOrRecord() async throws {
+    @Test("a null stream item raises a serialization error naming its line or record")
+    func testANullStreamItemRaisesASerializationErrorNamingItsLineOrRecord() async throws {
         let lines = JsonLinesStream<Int>(
-            source: bytes("1\nnull\n"), decode: { [self] in try number($0) }, maxLineBytes: 1024,
+            source: bytes("1\nnull\n3\n"), decode: { [self] in try number($0) }, maxLineBytes: 1024,
             method: "GET", path: "/items")
         #expect(try await nextElement(of: lines) == 1)
         let lineFailure = await #expect(throws: SerializationException.self) {
             _ = try await nextElement(of: lines)
         }
-        #expect(
-            lineFailure?.message.contains("Line 2 of the JSON Lines response does not decode: the item is null") == true)
+        #expect(lineFailure?.message == "Line 2 of the JSON Lines response does not decode: the item is null")
+        #expect(try await nextElement(of: lines) == nil)
         let sequence = JsonLinesStream<Int>(
-            source: bytes("\u{1E}1\n\u{1E}null\n"), decode: { [self] in try number($0) }, maxLineBytes: 1024,
+            source: bytes("\u{1E}1\n\u{1E}null\n\u{1E}3\n"), decode: { [self] in try number($0) }, maxLineBytes: 1024,
             method: "GET", path: "/items", recordSeparated: true)
         #expect(try await nextElement(of: sequence) == 1)
         let recordFailure = await #expect(throws: SerializationException.self) {
             _ = try await nextElement(of: sequence)
         }
-        #expect(
-            recordFailure?.message.contains("Record 2 of the JSON sequence response does not decode: the item is null")
-                == true)
+        #expect(recordFailure?.message == "Record 2 of the JSON sequence response does not decode: the item is null")
+        #expect(try await nextElement(of: sequence) == nil)
     }
 
     /* A JSON text sequence record that does not decode names its record number and ends the stream. */
-    // bhv: streaming037
-    @Test("a JSON sequence record that does not decode names its record number and ends the stream")
-    func testAJSONSequenceRecordThatDoesNotDecodeNamesItsRecordNumberAndEndsTheStream() async throws {
+    @Test("JSON sequence record that does not decode names its number and ends the stream")
+    func testJSONSequenceRecordThatDoesNotDecodeNamesItsNumberAndEndsTheStream() async throws {
         let stream = JsonLinesStream<Int>(
             source: bytes("\u{1E}1\n\u{1E}2\n\u{1E}nope\n\u{1E}4\n"), decode: { [self] in try number($0) },
             maxLineBytes: 1024, method: "GET", path: "/items", recordSeparated: true)
@@ -226,9 +246,8 @@ import FoundationNetworking
     }
 
     /* A JSON text sequence body with no record separator is a serialization error naming record 1. */
-    // bhv: streaming038
-    @Test("a JSON sequence body with no record separator is a serialization error naming record 1")
-    func testAJSONSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingRecordOne() async throws {
+    @Test("a JSON sequence body with no record separator is a serialization error naming the first record")
+    func testAJsonSequenceBodyWithNoRecordSeparatorIsASerializationErrorNamingTheFirstRecord() async throws {
         let failure = await #expect(throws: SerializationException.self) {
             _ = try await records("{\"a\":1}\n")
         }
@@ -247,7 +266,6 @@ import FoundationNetworking
     }
 
     /* A multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue. */
-    // bhv: streaming039
     @Test("a multipart/mixed stream yields one decoded item per part and ignores the preamble and the epilogue")
     func testAMultipartMixedStreamYieldsOneDecodedItemPerPartAndIgnoresThePreambleAndTheEpilogue() async throws {
         #expect(
@@ -257,31 +275,31 @@ import FoundationNetworking
     }
 
     /* A multipart part may span several lines. */
-    // bhv: streaming040
     @Test("a multipart part may span several lines")
     func testAMultipartPartMaySpanSeveralLines() async throws {
-        #expect(try await parts("--XYZ\n\n{\"a\":\n1}\n--XYZ--\n") == ["{\"a\":\n1}"])
+        #expect(
+            try await parts("--XYZ\n\n{\"a\":\n1}\n--XYZ--\n", contentType: "multipart/mixed; boundary=\"XYZ\"")
+                == ["{\"a\":\n1}"])
     }
 
     /* The first boundary parameter is used and a lone quote stays in the boundary. */
-    // bhv: langswift097
-    @Test("the first boundary parameter is used and a lone quote stays in the boundary")
-    func testTheFirstBoundaryParameterIsUsedAndALoneQuoteStaysInTheBoundary() async throws {
+    @Test("the first boundary parameter of a multipart mixed response is used and a lone quote stays in the boundary")
+    func testTheFirstBoundaryParameterOfAMultipartMixedResponseIsUsedAndALoneQuoteStaysInTheBoundary() async throws {
         #expect(
             try await parts("--A\n\na\n--A--\n--B\n\nb\n--B--\n", contentType: "multipart/mixed; boundary=A; boundary=B")
                 == ["a"])
         #expect(try await parts("--\"A\n\na\n--\"A--\n", contentType: "multipart/mixed; boundary=\"A") == ["a"])
+        #expect(try await parts("--\"\n\na\n--\"--\n", contentType: "multipart/mixed; boundary=\"") == ["a"])
+        #expect(try await parts("--X\"Y\n\na\n--X\"Y--\n", contentType: "multipart/mixed; boundary=X\"Y") == ["a"])
     }
 
     /* An empty multipart part is skipped. */
-    // bhv: streaming041
     @Test("an empty multipart part is skipped")
     func testAnEmptyMultipartPartIsSkipped() async throws {
-        #expect(try await parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ--\n") == ["a"])
+        #expect(try await parts("--XYZ\n\n\n--XYZ\n\na\n--XYZ\n\n  \n--XYZ--\n") == ["a"])
     }
 
     /* A multipart part that does not decode names its part number and ends the stream. */
-    // bhv: streaming042
     @Test("a multipart part that does not decode names its part number and ends the stream")
     func testAMultipartPartThatDoesNotDecodeNamesItsPartNumberAndEndsTheStream() async throws {
         let stream = JsonLinesStream<Int>(
@@ -299,14 +317,13 @@ import FoundationNetworking
     }
 
     /* A multipart body whose last part has no closing delimiter is still decoded. */
-    // bhv: streaming043
     @Test("a multipart body whose last part has no closing delimiter is still decoded")
     func testAMultipartBodyWhoseLastPartHasNoClosingDelimiterIsStillDecoded() async throws {
         #expect(try await parts("--XYZ\n\na\n--XYZ\n\nb") == ["a", "b"])
+        #expect(try await parts("--XYZ\n\na\n--XYZ\n\nb\n") == ["a", "b"])
     }
 
     /* A multipart/mixed response with no boundary is a serialization error. */
-    // bhv: streaming044
     @Test("a multipart/mixed response with no boundary is a serialization error")
     func testAMultipartMixedResponseWithNoBoundaryIsASerializationError() async throws {
         let stream = JsonLinesStream<String>(
@@ -316,10 +333,10 @@ import FoundationNetworking
             _ = try await nextElement(of: stream)
         }
         #expect(failure?.message.contains("no boundary") == true)
+        #expect(try await nextElement(of: stream) == nil)
     }
 
     /* A JSON stream is read in the framing of its response content type. */
-    // bhv: streaming045
     @Test("a JSON stream is read in the framing of its response content type")
     func testAJSONStreamIsReadInTheFramingOfItsResponseContentType() async throws {
         for (contentType, text, declared) in [
@@ -338,7 +355,6 @@ import FoundationNetworking
     }
 
     /* A line or event longer than the limit raises a serialization error and ends the stream. */
-    // bhv: streaming005
     @Test("a line or event longer than the limit raises a serialization error and ends the stream")
     func testALineOrEventLongerThanTheLimitRaisesASerializationErrorAndEndsTheStream() async throws {
         let lineStream = JsonLinesStream<String>(
@@ -365,7 +381,6 @@ import FoundationNetworking
     // MARK: - Server-sent events
 
     /* An SSE stream yields the id, event, data and retry fields of each event, with message as the default event. */
-    // bhv: sse001
     @Test("an SSE stream yields the id event data and retry of each event with message as default")
     func testAnSSEStreamYieldsTheIdEventDataAndRetryOfEachEventWithMessageAsDefault() async throws {
         let events = try await parse("id: 7\nevent: tick\nretry: 250\ndata: one\n\ndata: two\n\n")
@@ -374,6 +389,7 @@ import FoundationNetworking
         #expect(events[1].event == "message")
         #expect(events[1].data == "two")
         #expect(events[1].id == "7", "the id persists until another arrives")
+        #expect(events[1].retry == 250, "the retry persists until another arrives")
 
         let stream = try await sse(Script([.body("id: 7\nevent: tick\nretry: 250\ndata: one\n\n")]))
         let event = try #require(try await nextElement(of: stream))
@@ -385,7 +401,6 @@ import FoundationNetworking
     }
 
     /* An SSE stream joins consecutive data lines with a newline and skips comment lines. */
-    // bhv: sse002
     @Test("an SSE stream joins consecutive data lines with a newline and skips comment lines")
     func testAnSSEStreamJoinsConsecutiveDataLinesWithANewlineAndSkipsCommentLines() async throws {
         let events = try await parse(": a comment\ndata: one\n: another\ndata: two\n\n")
@@ -394,8 +409,7 @@ import FoundationNetworking
     }
 
     /* An SSE stream drops a leading byte order mark, accepts CR, LF and CRLF line ends and removes one space after the colon. */
-    // bhv: sse003
-    @Test("an SSE stream drops a leading byte order mark and accepts CRLF and CRLF line ends")
+    @Test("an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends")
     func testAnSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds() async throws {
         for end in ["\n", "\r", "\r\n"] {
             let events = try await parse("\u{FEFF}data: a\(end)data:  b\(end)\(end)")
@@ -403,10 +417,10 @@ import FoundationNetworking
             #expect(events.first?.data == "a\n b")
         }
         #expect(try await parse("data:x\n\n").first?.data == "x", "no space to remove")
+        #expect(try await parse("\u{FEFF}data: caf\u{E9}\r\ndata: b\r\n\r\n").first?.data == "caf\u{E9}\nb")
     }
 
     /* An SSE event with an empty data buffer is not delivered but its id is kept. */
-    // bhv: sse004
     @Test("an SSE event with an empty data buffer is not delivered but its id is kept")
     func testAnSSEEventWithAnEmptyDataBufferIsNotDeliveredButItsIdIsKept() async throws {
         let parser = SseParser(source: bytes("id: 9\n\n"), maxEventBytes: 1024)
@@ -415,7 +429,6 @@ import FoundationNetworking
     }
 
     /* An SSE data payload is decoded as the declared schema, and a payload that does not decode raises a serialization error and ends the stream. */
-    // bhv: sse005
     @Test("an SSE data payload that does not decode raises a serialization error and ends the stream")
     func testAnSSEDataPayloadThatDoesNotDecodeRaisesASerializationErrorAndEndsTheStream() async throws {
         let script = Script([.body("data: 1\n\ndata: oops\n\ndata: 3\n\n")])
@@ -430,7 +443,6 @@ import FoundationNetworking
     }
 
     /* An SSE reconnect waits the server retry value, else the reconnect delay doubling to a cap. */
-    // bhv: sse008
     @Test("an SSE reconnect waits the server retry value else a delay that doubles up to a cap")
     func testAnSSEReconnectWaitsTheServerRetryValueElseADelayThatDoublesUpToACap() {
         func wait(_ attempt: Int, retry: Int? = nil, after: Int? = nil, jitter: Double = 0) -> Int {
@@ -447,9 +459,8 @@ import FoundationNetworking
     }
 
     /* An SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure. */
-    // bhv: sse009
     @Test("an SSE GET stream stops after five consecutive failed reconnects by default and raises the last failure")
-    func testAnSSEGETStreamStopsAfterFiveFailedReconnectsByDefaultAndRaisesTheLastFailure() async throws {
+    func testAnSseGetStreamStopsAfterFiveConsecutiveFailedReconnectsByDefaultAndRaisesTheLastFailure() async throws {
         let script = Script([.body("")])
         let stream = try await sse(script)
         await #expect(throws: StreamException.self) {
@@ -459,7 +470,6 @@ import FoundationNetworking
     }
 
     /* An SSE reconnect counter resets after an event is received. */
-    // bhv: sse010
     @Test("an SSE reconnect counter resets after an event is received")
     func testAnSSEReconnectCounterResetsAfterAnEventIsReceived() async throws {
         let script = Script([.body("data: a\n\n"), .body("data: b\n\n"), .body("data: c\n\n"), .body("")])
@@ -474,9 +484,8 @@ import FoundationNetworking
     }
 
     /* An SSE stream does not reconnect after a 204, a 4xx status or a response that is not text/event-stream. */
-    // bhv: sse011
     @Test("an SSE stream does not reconnect after a 204, a 4xx status or a response that is not text/event-stream")
-    func testAnSSEStreamDoesNotReconnectAfterA204A4xxOrANonEventStreamResponse() async throws {
+    func testAnSseStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseThatIsNotTextEventStream() async throws {
         let none = Script([.stream(noContent())])
         #expect(try await data(of: try await sse(none)).isEmpty)
         #expect(none.lastIds.count == 1)
@@ -496,14 +505,16 @@ import FoundationNetworking
                     response: stubStreamResponse(
                         status: 200, headers: ["content-type": "text/html"], body: Data()))),
         ])
-        await #expect(throws: SerializationException.self) {
+        let refusedType = await #expect(throws: SerializationException.self) {
             _ = try await self.data(of: try await self.sse(wrongType))
         }
+        #expect(
+            refusedType?.message
+                == "Unexpected response Content-Type 'text/html' for /events: expected text/event-stream")
         #expect(wrongType.lastIds.count == 2, "asked once more, then refused the answer")
     }
 
     /* A maxReconnects below -1 is refused with the canonical message before any request is sent. */
-    // bhv: sse030
     @Test("a max reconnects below minus one is refused before any request is sent")
     func testAMaxReconnectsBelowMinusOneIsRefusedBeforeAnyRequestIsSent() async throws {
         for value in [-2, -5] {
@@ -517,7 +528,6 @@ import FoundationNetworking
     }
 
     /* A negative reconnectDelay is refused with the canonical message before any request is sent. */
-    // bhv: sse031
     @Test("a negative reconnect delay is refused before any request is sent")
     func testANegativeReconnectDelayIsRefusedBeforeAnyRequestIsSent() async throws {
         for value in [-1] {
@@ -531,7 +541,6 @@ import FoundationNetworking
     }
 
     /* A maxEventBytes of zero or below is refused with the canonical message before any request is sent. */
-    // bhv: sse032
     @Test("a max event bytes of zero or below is refused before any request is sent")
     func testAMaxEventBytesOfZeroOrBelowIsRefusedBeforeAnyRequestIsSent() async throws {
         for value in [0, -1] {
@@ -561,7 +570,6 @@ import FoundationNetworking
     }
 
     /* A reconnect waits for a Retry-After that the retry grammar reads, else for the doubling delay. */
-    // bhv: sse033
     @Test("an event stream reconnect reads the retry after header by the same grammar")
     func testAnEventStreamReconnectReadsTheRetryAfterHeaderByTheSameGrammar() async throws {
         for (value, millis) in [("1.5", 1501), ("Sunday, 06-Nov-94 08:49:47 GMT", 1), ("1e1", 3)] {
@@ -584,7 +592,6 @@ import FoundationNetworking
     }
 
     /* An SSE retry field that is not digits and an id containing NUL are ignored. */
-    // bhv: sse014
     @Test("an SSE retry field that is not digits and an id containing NUL are ignored")
     func testAnSSERetryFieldThatIsNotDigitsAndAnIdContainingNULAreIgnored() async throws {
         let parser = SseParser(source: bytes("retry: 12x\nid: a\u{0}b\ndata: x\n\n"), maxEventBytes: 1024)
@@ -595,7 +602,6 @@ import FoundationNetworking
     }
 
     /* An SSE request that has a body is not reconnected unless the caller turns reconnect on, and a single use body is never reconnected. */
-    // bhv: sse016
     @Test("an SSE request with a body is reconnected only when reconnect is on never a single use body")
     func testAnSSERequestWithABodyIsReconnectedOnlyWhenReconnectIsOnNeverASingleUseBody() async throws {
         let off = Script([.body("data: a\n\n"), .body("data: b\n\n")])
@@ -615,7 +621,6 @@ import FoundationNetworking
     }
 
     /* An SSE event with an id and no data is not dispatched but updates the last event id, and a reconnect resumes from it. */
-    // bhv: sse017
     @Test("an SSE event with an id and no data is not dispatched but updates the last event id")
     func testAnSSEEventWithAnIdAndNoDataIsNotDispatchedButUpdatesTheLastEventId() async throws {
         let script = Script([
@@ -627,7 +632,6 @@ import FoundationNetworking
     }
 
     /* An SSE event cut off by the end of the connection is discarded. */
-    // bhv: sse019
     @Test("an SSE event cut off by the end of the connection is discarded")
     func testAnSSEEventCutOffByTheEndOfTheConnectionIsDiscarded() async throws {
         let events = try await parse("data: whole\n\ndata: cut off\n")
@@ -637,16 +641,15 @@ import FoundationNetworking
     }
 
     /* The configured SSE terminator ends the stream and is not delivered. */
-    // bhv: sse021
     @Test("the configured SSE terminator ends the stream and is not delivered")
     func testTheConfiguredSSETerminatorEndsTheStreamAndIsNotDelivered() async throws {
         let stream = try await sse(
             Script([.body("data: a\n\ndata: [DONE]\n\ndata: b\n\n")]), terminator: "[DONE]")
         #expect(try await data(of: stream) == ["a"])
+        #expect(stream.description.contains("eventsDelivered: 1,"))
     }
 
     /* An SSE event named error raises the SDK API error with the response status and the data as its body and is not reconnected, and an event with any other name is an item. */
-    // bhv: sse022
     @Test("an SSE error event raises the API error with the status and data and is not reconnected")
     func testAnSSEErrorEventRaisesTheAPIErrorWithTheStatusAndDataAndIsNotReconnected() async throws {
         let script = Script([
@@ -661,14 +664,131 @@ import FoundationNetworking
         #expect(failure?.statusCode == 200)
         #expect(failure?.responseBody == "{\"why\":\"bad\"}")
         #expect(script.lastIds.count == 1, "an error event is not reconnected")
+        #expect(try await nextElement(of: stream) == nil)
     }
 
     /* An unknown SSE field is ignored. */
-    // bhv: sse023
     @Test("an unknown SSE field is ignored")
     func testAnUnknownSSEFieldIsIgnored() async throws {
         let events = try await parse("mystery: 1\ndata: x\nanother\n\n")
         #expect(events.count == 1)
         #expect(events.first?.data == "x")
+    }
+
+    @Test("an event stream exposes the id of the last event it read")
+    func testAnEventStreamExposesTheIdOfTheLastEventItRead() async throws {
+        let stream = try await sse(
+            Script([.body("data: a\nid: 1\n\ndata: b\n\ndata: c\nid: 7\n\nid: 9\n\n"), .stream(noContent())]))
+        #expect(stream.lastEventId == "")
+        for (value, id) in [("a", "1"), ("b", "1"), ("c", "7")] {
+            #expect(try await nextElement(of: stream)?.data == value)
+            #expect(stream.lastEventId == id)
+        }
+        #expect(try await nextElement(of: stream) == nil)
+        #expect(stream.lastEventId == "9")
+
+        let resumed = try await sse(Script([.body("data: c\n\n")]), StreamOptions(reconnectDelay: 1, lastEventId: "3"))
+        #expect(resumed.lastEventId == "3")
+        resumed.close()
+    }
+
+    @Test("an event stream read after it was closed ends with no items")
+    func testAnEventStreamReadAfterItWasClosedEndsWithNoItems() async throws {
+        let script = Script([.body("data: a\n\ndata: b\n\n")])
+        let stream = try await sse(script)
+        stream.close()
+        #expect(try await data(of: stream).isEmpty)
+        #expect(script.lastIds.count == 1)
+
+        let lines = JsonLinesStream<String>(
+            source: bytes("a\nb\n"), decode: { (line: String) -> String in line }, maxLineBytes: 1024,
+            method: "GET", path: "/items")
+        lines.close()
+        #expect(try await nextElement(of: lines) == nil)
+    }
+
+    /* Reading the bytes of a closed ByteStream throws in Swift, so the caller closes the typed stream, whose
+       iterator ends with nil. */
+    @Test("reading an event stream that the caller closed ends it with no more items")
+    func testReadingAnEventStreamThatTheCallerClosedEndsItWithNoMoreItems() async throws {
+        let source = chunked(
+            [Data("data: a\n\n".utf8), Data("data: b\n\n".utf8)], headers: ["content-type": "text/event-stream"])
+        let script = Script([.stream(source)])
+        let events = try await sse(script)
+        #expect(try await nextElement(of: events)?.data == "a")
+        events.close()
+        #expect(try await nextElement(of: events) == nil)
+        #expect(try await nextElement(of: events) == nil)
+        #expect(script.lastIds.count == 1)
+
+        let lines = JsonLinesStream<String>(
+            source: chunked([Data("a\n".utf8), Data("b\n".utf8)]), decode: { (line: String) -> String in line },
+            maxLineBytes: 1024, method: "GET", path: "/items")
+        #expect(try await nextElement(of: lines) == "a")
+        lines.close()
+        #expect(try await nextElement(of: lines) == nil)
+    }
+
+    @Test("the text form of an event shows its name and id and never its data")
+    func testTheTextFormOfAnEventShowsItsNameAndIdAndNeverItsData() {
+        let event = ServerSentEvent<String>(
+            id: "7", event: "tick", data: "secret-payload", retry: 250, raw: "secret-payload")
+        #expect(event.description == "ServerSentEvent(event: tick, id: 7)")
+        #expect(event.debugDescription == event.description)
+        #expect(!event.description.contains("secret-payload"))
+    }
+
+    @Test("the text form of a stream counts the items it has delivered")
+    func testTheTextFormOfAStreamCountsTheItemsItHasDelivered() async throws {
+        let raw = bytes("abc")
+        #expect(raw.description == "ByteStream(statusCode: 200, bytesDelivered: 0)")
+        _ = try await raw.readAll()
+        #expect(raw.description == "ByteStream(statusCode: 200, bytesDelivered: 3)")
+
+        let lines = JsonLinesStream<String>(
+            source: bytes("a\nb\n"), decode: { (line: String) -> String in line }, maxLineBytes: 1024,
+            method: "GET", path: "/items")
+        #expect(lines.description == "JsonLinesStream(statusCode: 200, linesRead: 0)")
+        _ = try await nextElement(of: lines)
+        #expect(lines.description == "JsonLinesStream(statusCode: 200, linesRead: 1)")
+        _ = try await nextElement(of: lines)
+        #expect(lines.description == "JsonLinesStream(statusCode: 200, linesRead: 2)")
+
+        let events = try await sse(
+            Script([.body("id: 7\ndata: a\n\ndata: b\n\n")]),
+            StreamOptions(maxReconnects: 0, reconnectDelay: 1, lastEventId: "3"))
+        #expect(events.description == "SseStream(statusCode: 200, eventsDelivered: 0, lastEventId: 3)")
+        _ = try await nextElement(of: events)
+        #expect(events.description == "SseStream(statusCode: 200, eventsDelivered: 1, lastEventId: 7)")
+        _ = try await nextElement(of: events)
+        #expect(events.description == "SseStream(statusCode: 200, eventsDelivered: 2, lastEventId: 7)")
+        events.close()
+    }
+
+    @Test("closing an SSE stream ends a read that is in progress")
+    func testClosingAnSSEStreamEndsAReadThatIsInProgress() async throws {
+        let stream = try await sse(Script([.body("data: a\n\ndata: b\n\n")]))
+        var seen: [String] = []
+        for try await event in stream {
+            seen.append(event.data)
+            stream.close()
+        }
+        #expect(seen == ["a"])
+        stream.close()
+
+        final class Holder: @unchecked Sendable {
+            var stream: SseStream<String>?
+        }
+        let holder = Holder()
+        let script = Script([.body("data: c\n\n")])
+        let reconnecting = try await SseStream<String>.open(
+            opener: { lastEventId in
+                holder.stream?.close()
+                return try await script.open(lastEventId)
+            }, decode: { (text: String) -> String in text },
+            options: EventStreamTests.fast, method: "GET", path: "/events")
+        holder.stream = reconnecting
+        #expect(try await data(of: reconnecting) == ["c"])
+        #expect(script.lastIds.count == 2)
     }
 }

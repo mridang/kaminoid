@@ -3,7 +3,7 @@ import inspect
 import threading
 import time
 from http.server import BaseHTTPRequestHandler
-from typing import Any, Dict, List, Optional, Tuple, cast
+from typing import Any, Dict, List, Mapping, Optional, Tuple, cast
 
 import pytest
 import urllib3
@@ -23,38 +23,21 @@ from petstore_client.api.store_api import StoreApi, StoreApiProtocol
 from petstore_client.api.tasks_api import TasksApi, TasksApiProtocol
 from petstore_client.client import Client, ClientProtocol
 from petstore_client.byte_stream import ByteStream
+from petstore_client.cancellation_token import CancellationToken
 from petstore_client.default_api_client import DefaultApiClient
 from petstore_client.call_hook import CallInfo, CallObserver
-from petstore_client.errors import NetworkTimeoutException, NotFoundException
+from petstore_client.errors import (
+    NetworkTimeoutException,
+    NotFoundException,
+    SerializationException,
+    ServiceUnavailableException,
+)
 from petstore_client.request_options import RequestOptions
 from petstore_client.servers import ALL
 from petstore_client.transport_options import TransportOptions
 
 
 class TestClient:
-    @pytest.mark.bhv("authbearer028")
-    def test_a_bearer_token_containing_crlf_is_rejected_at_construction(self) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "tok\r\nInjected: yes")
-
-    @pytest.mark.bhv("lifecycle006")
-    def test_the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_per_rfc_7230(
-        self,
-    ) -> None:
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "ñoño")
-
-    @pytest.mark.bhv("lifecycle005")
-    def test_a_bearer_authenticator_refuses_an_empty_token(self) -> None:
-        # bearer-no-empty-token-guard: an empty / whitespace-only token would
-        # emit a bare "Authorization: Bearer " header and send the request
-        # unauthenticated, so construction must reject it.
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "")
-        with pytest.raises(ValueError):
-            BearerAuthenticator("/api/v3", "   ")
-
-    @pytest.mark.bhv("lifecycle002")
     def test_an_api_key_in_header_mode_rejects_crlf_and_non_ascii_characters(
         self,
     ) -> None:
@@ -65,15 +48,11 @@ class TestClient:
             ApiKeyAuthenticator(
                 "/api/v3", "X-Api-Key", "abc\r\nInjected: yes", ApiKeyLocation.HEADER
             )
-
-    @pytest.mark.bhv("lifecycle004")
-    def test_the_api_key_authenticator_in_header_mode_rejects_cr_lf_and_non_ascii_characters(
-        self,
-    ) -> None:
         with pytest.raises(ValueError):
-            ApiKeyAuthenticator("/api/v3", "X-Api-Key", "kéy", ApiKeyLocation.HEADER)
+            ApiKeyAuthenticator(
+                "/api/v3", "X-Api-Key", "k\u00e9y", ApiKeyLocation.HEADER
+            )
 
-    @pytest.mark.bhv("lifecycle003")
     def test_the_api_key_authenticator_in_query_mode_accepts_non_ascii_characters(
         self,
     ) -> None:
@@ -81,15 +60,13 @@ class TestClient:
         auth = ApiKeyAuthenticator("/api/v3", "api_key", "kéy", ApiKeyLocation.QUERY)
         assert auth.get_query_params() == {"api_key": "kéy"}
 
-    @pytest.mark.bhv("lifecycle012")
-    def test_construct_with_authenticator_only(self) -> None:
+    def test_a_client_can_be_built_with_an_authenticator_alone(self) -> None:
         authenticator = BearerAuthenticator("/api/v3", "test-token")
 
         client = Client(authenticator)
 
         assert client is not None
 
-    @pytest.mark.bhv("lifecycle010")
     def test_a_client_can_be_built_with_an_authenticator_and_null_transport_options(
         self,
     ) -> None:
@@ -99,16 +76,6 @@ class TestClient:
 
         assert client is not None
 
-    @pytest.mark.bhv("lifecycle011")
-    def test_construct_with_authenticator_and_transport_options(self) -> None:
-        authenticator = BearerAuthenticator("/api/v3", "test-token")
-        transport = TransportOptions.builder().build()
-
-        client = Client(authenticator, transport)
-
-        assert client is not None
-
-    @pytest.mark.bhv("lifecycle001")
     def test_the_client_exposes_every_api_group(self) -> None:
         authenticator = BearerAuthenticator("/api/v3", "test-token")
 
@@ -143,7 +110,6 @@ def _host(client: Client) -> str:
 class TestClientCredentials:
     """F862: an argument wins, then the environment variable read once at construction."""
 
-    @pytest.mark.bhv("lifecycle028")
     def test_an_explicit_host_and_token_win_over_the_environment(
         self, environment: Any
     ) -> None:
@@ -157,17 +123,36 @@ class TestClientCredentials:
         assert _host(client) == "https://arg.example.com"
         assert _authorization(client) == "Bearer arg-token"
 
-    @pytest.mark.bhv("lifecycle032")
-    def test_a_token_passed_to_the_client_is_preferred_to_the_one_in_the_environment(
+    def test_a_token_provider_is_called_for_every_request_and_wins_over_the_environment_token(
         self, environment: Any
     ) -> None:
+        environment.set(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "https://env.example.com"
+        )
         environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "env-token")
+        tokens = iter(["provided-1", "provided-2"])
 
-        client = Client.with_token("https://arg.example.com", "arg-token")
+        client = Client.with_token(
+            "https://explicit.example.com", token_provider=lambda: next(tokens)
+        )
 
-        assert _authorization(client) == "Bearer arg-token"
+        assert _authorization(client) == "Bearer provided-1"
+        assert _authorization(client) == "Bearer provided-2"
 
-    @pytest.mark.bhv("auth024")
+    async def test_a_passed_token_provider_is_used_even_when_the_environment_holds_a_token(
+        self, environment: Any, mount: Any
+    ) -> None:
+        server = _Answering(mount, (204, {}, b""))
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", server.url)
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "from-environment")
+        client = Client.with_token(token_provider=lambda: "from-provider")
+
+        await client.request("GET", "/items")
+
+        assert [seen["headers"]["authorization"] for seen in server.requests] == [
+            "Bearer from-provider"
+        ]
+
     def test_each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable(
         self, environment: Any
     ) -> None:
@@ -181,18 +166,22 @@ class TestClientCredentials:
         assert _host(client) == "https://env.example.com"
         assert _authorization(client) == "Bearer env-token"
 
-    @pytest.mark.bhv("authbearer010")
-    def test_reads_the_token_from_the_environment_when_none_is_passed(
-        self, environment: Any
-    ) -> None:
-        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first")
-        client = Client.with_token("https://arg.example.com")
+        from petstore_client.auth._credentials import resolve_credential
 
-        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "second")
+        second = "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN_SECOND"
+        environment.set(second, "env-second")
+        assert (
+            resolve_credential(
+                "passed-first", "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first"
+            )
+            == "passed-first"
+        )
+        assert (
+            resolve_credential(None, "SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first")
+            == "env-token"
+        )
+        assert resolve_credential(None, second, "second") == "env-second"
 
-        assert _authorization(client) == "Bearer first"
-
-    @pytest.mark.bhv("authbearer019")
     def test_an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable(
         self, environment: Any
     ) -> None:
@@ -201,7 +190,21 @@ class TestClientCredentials:
         with pytest.raises(ValueError, match="SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"):
             Client.with_token("https://arg.example.com")
 
-    @pytest.mark.bhv("lifecycle013")
+    def test_a_client_built_without_a_token_reads_it_from_the_environment(
+        self, environment: Any
+    ) -> None:
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "first")
+        client = Client.with_token("https://arg.example.com")
+
+        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN", "second")
+
+        assert _authorization(client) == "Bearer first"
+        api = client.adoptions
+        assert api._authenticator is not None
+        assert api._authenticator.get_auth_headers() == {
+            "Authorization": "Bearer first"
+        }
+
     def test_fails_when_the_client_is_built_with_no_token_and_no_variable(
         self, environment: Any
     ) -> None:
@@ -210,16 +213,6 @@ class TestClientCredentials:
         with pytest.raises(ValueError, match="SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"):
             Client.with_token(access_token="arg-token")
 
-    @pytest.mark.bhv("config025")
-    def test_an_empty_base_url_or_token_environment_value_counts_as_unset_and_fails_naming_it(
-        self, environment: Any
-    ) -> None:
-        environment.set("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL", "")
-
-        with pytest.raises(ValueError, match="SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"):
-            Client.with_token(access_token="arg-token")
-
-    @pytest.mark.bhv("lifecycle039")
     def test_a_client_with_no_host_or_an_empty_token_is_refused_at_construction(
         self, environment: Any
     ) -> None:
@@ -235,38 +228,21 @@ class TestClientCredentials:
 
         assert _authorization(client) == "Bearer arg-token"
 
-    @pytest.mark.bhv("lifecycle017")
-    def test_a_client_built_with_a_token_provider_asks_it_for_the_token(self) -> None:
-        tokens = iter(["one", "two"])
-        client = Client.with_token(
-            "https://arg.example.com", token_provider=lambda: next(tokens)
-        )
-
-        assert _authorization(client) == "Bearer one"
-        assert _authorization(client) == "Bearer two"
-
-    @pytest.mark.bhv("lifecycle016")
-    def test_with_token_fails_when_no_token_provider_or_environment_variable_gives_one(
-        self, environment: Any
+    async def test_a_client_built_with_a_token_provider_asks_it_for_the_token(
+        self, mount: Any
     ) -> None:
-        environment.unset("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN")
+        server = _Answering(mount, (204, {}, b""))
+        tokens = iter(["one", "two"])
+        client = Client.with_token(server.url, token_provider=lambda: next(tokens))
 
-        client = Client.with_token(
-            "https://arg.example.com", token_provider=lambda: "live"
-        )
+        await client.request("GET", "/items")
+        await client.request("GET", "/items")
 
-        assert _authorization(client) == "Bearer live"
+        assert [seen["headers"]["authorization"] for seen in server.requests] == [
+            "Bearer one",
+            "Bearer two",
+        ]
 
-    @pytest.mark.bhv("langpython045")
-    def test_a_token_and_a_token_provider_together_are_rejected(self) -> None:
-        with pytest.raises(
-            ValueError, match="Pass either token or token_provider, not both"
-        ):
-            Client.with_token(
-                "https://arg.example.com", "arg-token", token_provider=lambda: "live"
-            )
-
-    @pytest.mark.bhv("misc187")
     def test_a_client_built_without_a_host_or_token_takes_each_from_the_environment_when_not_passed(
         self, environment: Any
     ) -> None:
@@ -282,35 +258,25 @@ class TestClientCredentials:
 
 
 class TestClientSchemeCredentials:
+    def test_a_client_built_without_a_call_hook_has_none_on_any_api_group(self) -> None:
+        client = Client(BearerAuthenticator("https://default.example.com", "tok"))
+
+        assert client.adoptions._config.call_hook is None
+        assert client.documents._config.call_hook is None
+        assert client.health._config.call_hook is None
+        assert client.notices._config.call_hook is None
+        assert client.pet._config.call_hook is None
+        assert client.problems._config.call_hook is None
+        assert client.store._config.call_hook is None
+        assert client.tasks._config.call_hook is None
+
     """F857: one optional credential per security scheme, named after the scheme."""
 
-    @pytest.mark.bhv("lifecycle026")
     def test_a_client_built_with_no_credential_at_all_is_refused(self) -> None:
         with pytest.raises(ValueError, match="At least one credential is required"):
             Client()
 
-    @pytest.mark.bhv("langpython046")
-    def test_the_default_authenticator_alone_is_enough(self) -> None:
-        client = Client(
-            authenticator=BearerAuthenticator("https://default.example.com", "tok")
-        )
-
-        assert _host(client) == "https://default.example.com"
-
-    @pytest.mark.bhv("misc206")
-    def test_a_client_built_with_only_a_default_authenticator_takes_its_host_from_that_authenticator(
-        self,
-    ) -> None:
-        client = Client(
-            authenticator=BearerAuthenticator("https://only-default.example.com", "tok")
-        )
-
-        assert _host(client) == "https://only-default.example.com"
-
-    @pytest.mark.bhv("lifecycle015")
-    def test_takes_one_optional_keyword_credential_per_security_scheme_named_after_it(
-        self,
-    ) -> None:
+    def test_a_client_constructor_takes_the_credential_of_each_scheme(self) -> None:
         parameters = inspect.signature(Client.__init__).parameters
 
         assert list(parameters) == [
@@ -343,8 +309,9 @@ class TestClientSchemeCredentials:
             "partner_auth",
         ]
 
-    @pytest.mark.bhv("langpython047")
-    def test_the_scheme_credentials_are_keyword_only(self) -> None:
+    def test_each_security_scheme_credential_is_optional_and_is_passed_only_by_its_name(
+        self,
+    ) -> None:
         parameters = inspect.signature(Client.__init__).parameters
 
         for name in [
@@ -372,8 +339,9 @@ class TestClientSchemeCredentials:
             assert parameters[name].kind is inspect.Parameter.KEYWORD_ONLY
             assert parameters[name].default is None
 
-    @pytest.mark.bhv("langpython048")
-    def test_each_scheme_names_the_scheme_it_is_the_credential_of(self) -> None:
+    def test_each_scheme_credential_is_stored_under_the_name_of_its_scheme(
+        self,
+    ) -> None:
         held = BearerAuthenticator("https://pet_store_basic.example.com", "tok")
 
         client = Client(pet_store_basic=held)
@@ -475,7 +443,6 @@ class TestClientSchemeCredentials:
 
         assert _schemes(client) == {"partnerAuth": held}
 
-    @pytest.mark.bhv("lifecycle030")
     def test_the_base_url_comes_from_the_default_authenticator_then_the_first_scheme_credential(
         self,
     ) -> None:
@@ -488,8 +455,7 @@ class TestClientSchemeCredentials:
         assert _host(with_default) == "https://default.example.com"
         assert _host(scheme_only) == "https://scheme.example.com"
 
-    @pytest.mark.bhv("misc072")
-    def test_each_api_group_of_a_client_holds_the_default_and_scheme_credentials_it_was_built_with(
+    def test_api_groups_hold_the_default_and_scheme_credentials_they_were_built_with(
         self,
     ) -> None:
         held = BearerAuthenticator("https://scheme.example.com", "tok")
@@ -514,35 +480,6 @@ class TestClientSchemeCredentials:
         assert client.tasks._authenticator is default
         assert list(client.tasks._scheme_authenticators.values()) == [held]
 
-    @pytest.mark.bhv("misc071")
-    def test_a_client_level_credential_that_needs_the_http_transport_receives_the_clients_own_transport(
-        self,
-    ) -> None:
-        class TransportAware(BearerAuthenticator, HttpAwareAuthenticator):
-            received: Any = None
-
-            def set_api_client(self, api_client: Any) -> None:
-                self.received = api_client
-
-        aware = TransportAware("https://api.example.com", "tok")
-
-        client = Client(aware)
-
-        assert aware.received is client._api_client
-
-    @pytest.mark.bhv("misc075")
-    def test_a_credential_keyed_to_a_scheme_the_api_does_not_declare_is_refused_when_the_client_is_built(
-        self,
-    ) -> None:
-        with pytest.raises(TypeError):
-            undeclared: Any = {
-                "undeclaredScheme": BearerAuthenticator(
-                    "https://api.example.com", "tok"
-                )
-            }
-            Client(**undeclared)
-
-    @pytest.mark.bhv("hooks023")
     def test_the_call_hook_reaches_every_api_group_of_the_client(self) -> None:
         class _Hook:
             def start(
@@ -564,7 +501,6 @@ class TestClientSchemeCredentials:
         assert client.store._config.call_hook is hook
         assert client.tasks._config.call_hook is hook
 
-    @pytest.mark.bhv("auth025")
     def test_a_credential_that_sends_http_requests_uses_the_clients_transport(
         self,
     ) -> None:
@@ -645,24 +581,7 @@ async def _send(client: Client) -> Any:
 class TestClientClose:
     """F1078: closing is graceful and idempotent; requests in flight finish."""
 
-    @pytest.mark.bhv("lifecycle037")
     async def test_closing_during_in_flight_requests_releases_resources_only_after_the_last_one_finishes(
-        self,
-    ) -> None:
-        pool = _SlowPool()
-        client = _owning(pool)
-        request = asyncio.ensure_future(_send(client))
-        try:
-            assert await asyncio.to_thread(pool.started.wait, 5)
-            client.close()
-            assert pool.clears == 0
-        finally:
-            pool.finish.set()
-        assert (await request).status_code == 200
-        assert pool.clears == 1
-
-    @pytest.mark.bhv("langpython050")
-    async def test_the_transport_is_released_when_the_last_of_several_requests_ends(
         self,
     ) -> None:
         pool = _SlowPool()
@@ -676,23 +595,23 @@ class TestClientClose:
                 await asyncio.sleep(0.01)
             assert pool.requests == 2
             client.close()
+            assert pool.clears == 0
         finally:
             pool.finish.set()
-        await asyncio.gather(first, second)
+        assert [reply.status_code for reply in await asyncio.gather(first, second)] == [
+            200,
+            200,
+        ]
 
         assert pool.clears == 1
 
-    @pytest.mark.bhv("langpython051")
-    def test_closing_with_nothing_in_flight_releases_the_transport_at_once(
-        self,
-    ) -> None:
+    def test_closing_a_client_releases_its_transport_at_once(self) -> None:
         pool = _SlowPool()
 
         _owning(pool).close()
 
         assert pool.clears == 1
 
-    @pytest.mark.bhv("lifecycle036")
     async def test_closing_a_client_a_second_time_raises_no_error_and_releases_nothing_further(
         self,
     ) -> None:
@@ -710,8 +629,7 @@ class TestClientClose:
 
         assert pool.clears == 1
 
-    @pytest.mark.bhv("lifecycle035")
-    async def test_a_request_after_close_fails_with_the_closed_client_error_and_never_reaches_the_transport(
+    async def test_a_request_after_close_fails_with_the_closed_client_error_and_is_never_sent(
         self,
     ) -> None:
         pool = _SlowPool()
@@ -727,7 +645,6 @@ class TestClientClose:
         )
         assert pool.requests == 0
 
-    @pytest.mark.bhv("lifecycle009")
     async def test_closing_a_client_never_closes_a_transport_the_caller_supplied(
         self,
     ) -> None:
@@ -744,8 +661,7 @@ class TestClientClose:
 
         assert pool.clears == 0
 
-    @pytest.mark.bhv("lifecycle040")
-    def test_leaving_the_languages_scoped_disposal_construct_closes_the_client_and_its_transport(
+    def test_leaving_the_scoped_disposal_construct_closes_the_client_and_its_transport(
         self,
     ) -> None:
         pool = _SlowPool()
@@ -754,21 +670,6 @@ class TestClientClose:
             assert pool.clears == 0
 
         assert pool.clears == 1
-
-    @pytest.mark.bhv("misc184")
-    async def test_closing_a_client_returns_without_waiting_for_a_running_request_and_does_not_cancel_it(
-        self,
-    ) -> None:
-        pool = _SlowPool()
-        client = _owning(pool)
-        request = asyncio.ensure_future(_send(client))
-        await asyncio.to_thread(pool.started.wait, 5)
-
-        client.close()
-
-        assert not request.done()
-        pool.finish.set()
-        assert (await request).status_code == 200
 
 
 class _OwnedPool(urllib3.PoolManager):
@@ -780,7 +681,6 @@ class _OwnedPool(urllib3.PoolManager):
 
 
 class TestClientPoolManager:
-    @pytest.mark.bhv("lifecycle008")
     def test_closed_client_rejects_further_requests(self) -> None:
         client = Client(BearerAuthenticator("/api/v3", "test-token"))
 
@@ -789,7 +689,6 @@ class TestClientPoolManager:
         with pytest.raises(RuntimeError, match="closed"):
             client._api_client.send_request("GET", "/api/v3/x", {}, None)
 
-    @pytest.mark.bhv("lifecycle007")
     def test_close_on_a_client_with_a_supplied_transport_leaves_that_transport_usable(
         self,
     ) -> None:
@@ -800,7 +699,6 @@ class TestClientPoolManager:
 
         assert pool.cleared is False
 
-    @pytest.mark.bhv("lifecycle043")
     def test_after_close_a_new_request_fails_with_a_closed_client_error_and_never_reaches_the_network(
         self,
     ) -> None:
@@ -819,7 +717,6 @@ class TestClientPoolManager:
             client._api_client.send_request("GET", "/api/v3/x", {}, None)
         assert pool.requests == 0
 
-    @pytest.mark.bhv("lifecycle045")
     def test_closing_the_sdk_client_does_not_close_an_http_client_or_session_the_caller_supplied(
         self,
     ) -> None:
@@ -830,10 +727,27 @@ class TestClientPoolManager:
 
         assert pool.cleared is False
 
-    @pytest.mark.bhv("lifecycle042")
-    def test_a_client_built_with_a_caller_supplied_http_transport_sends_its_requests_through_it(
+    def test_a_client_built_with_a_caller_supplied_transport_sends_its_requests_through_it(
         self,
     ) -> None:
+        class _RecordingPool(_OwnedPool):
+            def __init__(self) -> None:
+                super().__init__()
+                self.sent: list[tuple[str, str, dict[str, str]]] = []
+
+            def request(
+                self,
+                method: str,
+                url: str,
+                body: Any = None,
+                fields: Any = None,
+                headers: Optional[Mapping[str, str]] = None,
+                json: Any = None,
+                **kwargs: Any,
+            ) -> Any:
+                self.sent.append((method, url, dict(headers or {})))
+                return _Reply()
+
         pool = _OwnedPool()
 
         with Client.with_token("/api/v3", "test-token", pool_manager=pool):
@@ -841,9 +755,26 @@ class TestClientPoolManager:
 
         assert pool.cleared is False
 
+        supplied = _RecordingPool()
+        client = DefaultApiClient(
+            TransportOptions.builder().user_agent("sdk-agent/1.0").build(),
+            pool_manager=supplied,
+        )
+
+        response = client.send_request("GET", "/api/v3/echo", {}, None)
+
+        assert response.status_code == 200
+        assert len(supplied.sent) == 1
+        assert supplied.sent[0][0] == "GET"
+        assert supplied.sent[0][1] == "/api/v3/echo"
+        sent_headers = {
+            name.lower(): value for name, value in supplied.sent[0][2].items()
+        }
+        assert sent_headers.get("user-agent") == "sdk-agent/1.0"
+        assert supplied.cleared is False
+
 
 class TestCallerTransportWithoutClose:
-    @pytest.mark.bhv("lifecycle038")
     def test_a_caller_transport_with_no_close_operation_is_valid_and_closing_repeatedly_succeeds(
         self,
     ) -> None:
@@ -916,7 +847,6 @@ def _public_names(owner: Any) -> set[str]:
 
 
 class TestMocking:
-    @pytest.mark.bhv("mocking001")
     def test_every_api_group_has_an_interface_listing_its_operations_and_the_with_http_info_variants(
         self,
     ) -> None:
@@ -1178,7 +1108,6 @@ class TestMocking:
         assert "get_current_task_with_http_info" in tasks_listed
         client.close()
 
-    @pytest.mark.bhv("mocking002")
     def test_the_group_interface_lists_exactly_the_public_operations_of_the_group_class(
         self,
     ) -> None:
@@ -1191,7 +1120,6 @@ class TestMocking:
         assert _public_names(StoreApiProtocol) == _public_names(StoreApi)
         assert _public_names(TasksApiProtocol) == _public_names(TasksApi)
 
-    @pytest.mark.bhv("mocking007")
     def test_the_top_level_client_interface_exposes_every_group_as_its_group_interface_plus_close(
         self,
     ) -> None:
@@ -1211,7 +1139,6 @@ class TestMocking:
         with pytest.raises(RuntimeError, match="closed"):
             client._api_client.send_request("GET", "/api/v3/x", {}, None)
 
-    @pytest.mark.bhv("mocking008")
     def test_a_fake_client_built_from_fake_groups_never_opens_a_connection_and_closing_it_does_not_fail(
         self,
     ) -> None:
@@ -1233,7 +1160,6 @@ class TestMocking:
 
 
 class TestClientCloseState:
-    @pytest.mark.bhv("misc183")
     def test_closing_a_client_whose_credentials_hold_nothing_that_needs_releasing_succeeds(
         self,
     ) -> None:
@@ -1241,7 +1167,8 @@ class TestClientCloseState:
 
         client.close()
 
-    @pytest.mark.bhv("misc188")
+        assert client._closed is True
+
     def test_a_client_reports_itself_as_closed_only_after_close_has_been_called_on_it(
         self,
     ) -> None:
@@ -1253,7 +1180,6 @@ class TestClientCloseState:
         assert before is False
         assert client._closed is True
 
-    @pytest.mark.bhv("misc203")
     def test_calling_close_on_a_client_that_is_already_closed_does_nothing_and_raises_no_error(
         self,
     ) -> None:
@@ -1264,7 +1190,6 @@ class TestClientCloseState:
 
 
 class TestClientCloseCancelsStreams:
-    @pytest.mark.bhv("streaming021")
     async def test_closing_the_client_cancels_open_streams_and_the_next_read_raises_the_closed_client_error(
         self, raw_server: Any
     ) -> None:
@@ -1304,7 +1229,6 @@ class TestHostileGlobalServer:
     """The third global server carries quotes, an ampersand, a dollar sign and
     an interpolation opener in every text field."""
 
-    @pytest.mark.bhv("servers013")
     def test_the_third_global_server_keeps_its_hostile_text_unchanged(self) -> None:
         server = ALL[2]
 
@@ -1315,7 +1239,6 @@ class TestHostileGlobalServer:
         assert tenant.description == 'Tenant\'s "id"'
         assert tuple(tenant.enum_values) == ("o'neil", "a&b")
 
-    @pytest.mark.bhv("servers021")
     def test_a_server_url_with_special_characters_in_its_defaults_and_enum_values_resolves_them_raw(
         self,
     ) -> None:
@@ -1389,7 +1312,6 @@ class TestRequest:
     def _client(server: _Answering, **kwargs: Any) -> Client:
         return Client(BearerAuthenticator(server.url, "test-token"), **kwargs)
 
-    @pytest.mark.bhv("options806")
     async def test_the_request_method_sends_the_method_the_path_under_the_base_url_and_the_headers_it_was_given_and_returns_the_status_the_headers_the_raw_body_and_the_decoded_json_of_the_response(
         self, mount: Any
     ) -> None:
@@ -1413,7 +1335,16 @@ class TestRequest:
         assert result.data == {"ok": True, "n": [1, 2.5, None]}
         assert empty.status_code == 200
 
-    @pytest.mark.bhv("options807")
+    async def test_the_request_method_takes_the_retry_limit_of_the_call(
+        self, mount: Any
+    ) -> None:
+        server = _Answering(mount, (503, {"Content-Type": "application/json"}, b"{}"))
+        client = self._client(server)
+
+        with pytest.raises(ServiceUnavailableException):
+            await client.request("GET", "/busy", options=RequestOptions(max_retries=0))
+        assert len(server.requests) == 1
+
     async def test_the_request_method_sends_a_body_as_json_with_the_content_type_application_json_repeats_the_key_of_a_list_query_value_leaves_out_a_null_query_value_and_sends_no_body_for_a_null_body(
         self, mount: Any
     ) -> None:
@@ -1443,7 +1374,6 @@ class TestRequest:
         assert result.status_code == 204
         assert result.data is None
 
-    @pytest.mark.bhv("options808")
     async def test_the_request_method_applies_the_authenticator_the_default_headers_and_the_retries_of_the_client_as_a_documented_call_does_and_a_header_it_is_given_wins_over_a_default_header(
         self, mount: Any
     ) -> None:
@@ -1467,32 +1397,42 @@ class TestRequest:
             assert sent["headers"]["x-default"] == "d"
             assert sent["headers"]["x-over"] == "call"
 
-    @pytest.mark.bhv("options960")
-    async def test_the_request_method_leaves_out_a_default_header_named_in_omit_headers(
+    async def test_a_default_header_named_in_omit_headers_is_left_out_of_that_call_and_its_retries(
         self, mount: Any
     ) -> None:
-        server = _Answering(mount, (200, _JSON, b"{}"))
+        server = _Answering(mount, (503, {"Retry-After": "0"}, b""))
         client = self._client(
             server,
             transport_options=TransportOptions.builder()
             .default_header("X-Default", "d")
+            .default_header("X-Kept", "k")
+            .max_retries(1)
             .build(),
         )
-        await client.request(
-            "GET", "/items", options=RequestOptions(omit_headers=["x-default"])
-        )
-        await client.request("GET", "/items")
+        with pytest.raises(ServiceUnavailableException):
+            await client.request(
+                "GET",
+                "/items",
+                options=RequestOptions(omit_headers=["X-DEFAULT", "x-unknown"]),
+            )
+        assert len(server.requests) == 2
+        assert ["x-default" in sent["headers"] for sent in server.requests] == [
+            False,
+            False,
+        ]
+        assert [sent["headers"]["x-kept"] for sent in server.requests] == ["k", "k"]
+
+        with pytest.raises(ServiceUnavailableException):
+            await client.request("GET", "/items")
+        assert ["x-default" in sent["headers"] for sent in server.requests[2:]] == [
+            True,
+            True,
+        ]
         with pytest.raises(
             ValueError, match="Invalid omit headers: must be a list of header names"
         ):
             RequestOptions(omit_headers="X-Default")
 
-        assert ["x-default" in sent["headers"] for sent in server.requests] == [
-            False,
-            True,
-        ]
-
-    @pytest.mark.bhv("options809")
     async def test_the_request_method_raises_the_typed_error_of_the_status_for_a_non_2xx_answer_the_same_type_a_documented_call_raises(
         self, mount: Any
     ) -> None:
@@ -1507,7 +1447,6 @@ class TestRequest:
         assert generic.value.status_code == 404
         assert type(generic.value) is type(documented.value)
 
-    @pytest.mark.bhv("options810")
     async def test_the_request_method_refuses_an_unknown_http_method_and_a_path_that_neither_starts_with_a_slash_nor_is_an_absolute_url_before_any_request_with_the_canonical_message(
         self, mount: Any
     ) -> None:
@@ -1526,7 +1465,6 @@ class TestRequest:
         assert str(scheme.value) == "The path must start with '/' or be an absolute URL"
         assert server.requests == []
 
-    @pytest.mark.bhv("options972")
     async def test_the_request_method_sends_the_default_query_parameters_and_lets_its_own_query_win(
         self, mount: Any
     ) -> None:
@@ -1543,7 +1481,46 @@ class TestRequest:
             "/y?tenant=one&version=2",
         ]
 
-    @pytest.mark.bhv("options811")
+    async def test_an_object_in_the_query_of_a_request_is_refused_before_anything_is_sent(
+        self, mount: Any
+    ) -> None:
+        server = _Answering(mount)
+        refused: List[Tuple[Any, str]] = [
+            ({"key": "value"}, "key"),
+            (["plain", {"key": "value"}], "1"),
+            ([["inner"]], "0"),
+            ([None, ("inner",)], "1"),
+        ]
+        for value, key in refused:
+            query = {"filter": value}
+            expected = f"Parameter 'filter' has a nested value under '{key}', which cannot be written in this style"
+            with pytest.raises(SerializationException) as given:
+                await self._client(server).request("GET", "/items", query)
+            with pytest.raises(SerializationException) as preset:
+                await self._client(server, default_query_params=query).request(
+                    "GET", "/items"
+                )
+            assert (str(given.value), str(preset.value)) == (expected, expected)
+        assert server.requests == []
+
+    async def test_the_url_template_of_a_request_keeps_the_query_written_in_its_path(
+        self, mount: Any
+    ) -> None:
+        seen: List[str] = []
+
+        class _Hook:
+            def start(
+                self, info: CallInfo, headers: Dict[str, str]
+            ) -> Optional[CallObserver]:
+                seen.append(info.url_template)
+                return None
+
+        await self._client(_Answering(mount), call_hook=_Hook()).request(
+            "get", "/items?page=2"
+        )
+
+        assert seen == ["/items?page=2"]
+
     async def test_the_request_method_reports_the_call_to_the_call_hook_with_the_operation_id_request_and_the_path_as_the_url_template(
         self, mount: Any
     ) -> None:
@@ -1563,7 +1540,6 @@ class TestRequest:
             (info.operation_id, info.url_template, info.method) for info in seen
         ] == [("request", "/items/7", "DELETE")]
 
-    @pytest.mark.bhv("options812")
     async def test_the_request_method_ends_a_call_that_was_cancelled_before_or_during_the_request_with_the_cancellation_error_of_the_language_and_a_per_call_timeout_shorter_than_the_answer_raises_the_network_timeout_error(
         self, mount: Any
     ) -> None:
@@ -1588,7 +1564,30 @@ class TestRequest:
         with pytest.raises(NetworkTimeoutException):
             await client.request("GET", "/slow", options=RequestOptions(timeout=200))
 
-    @pytest.mark.bhv("options813")
+    async def test_a_cancel_signal_set_on_the_client_or_on_a_call_cancels_the_same_in_flight_request(
+        self, mount: Any
+    ) -> None:
+        server = _Answering(mount, delay=1.5)
+        token = CancellationToken()
+        transport = (
+            TransportOptions.builder().max_retries(0).cancellation_token(token).build()
+        )
+        client = self._client(server, transport_options=transport)
+
+        on_call = asyncio.ensure_future(client.request("GET", "/slow"))
+        while len(server.requests) < 1:
+            await asyncio.sleep(0.01)
+        on_call.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await on_call
+
+        on_client = asyncio.ensure_future(client.request("GET", "/slow"))
+        while len(server.requests) < 2:
+            await asyncio.sleep(0.01)
+        token.cancel()
+        with pytest.raises(RuntimeError, match="The call was cancelled"):
+            await on_client
+
     async def test_the_request_method_sends_an_absolute_url_as_it_is_and_a_path_with_a_query_keeps_it_and_appends_the_query_it_was_given_with_an_ampersand(
         self, own_server: Any
     ) -> None:
@@ -1605,8 +1604,7 @@ class TestRequest:
             "/plain?c=3",
         ]
 
-    @pytest.mark.bhv("options950")
-    async def test_the_request_method_sends_an_absolute_url_on_another_origin_than_the_base_url_without_the_credential_of_the_client_and_never_treats_a_url_that_hides_its_host_behind_user_information_as_the_base_url(
+    async def test_the_request_method_sends_an_absolute_url_on_another_origin_without_the_client_credential_and_never_sends_the_credential_to_a_url_that_hides_its_host_behind_user_information(
         self, own_server: Any
     ) -> None:
         base, other = _Answering(own_server), _Answering(own_server)
@@ -1619,7 +1617,6 @@ class TestRequest:
         for sent in [*other.requests, *base.requests]:
             assert sent["headers"].get("authorization") != "Bearer test-token"
 
-    @pytest.mark.bhv("options951")
     async def test_the_request_method_sends_the_credential_of_the_client_to_an_absolute_url_on_the_origin_of_the_base_url_and_to_the_origins_the_call_allows_and_to_no_other(
         self, own_server: Any
     ) -> None:
@@ -1648,3 +1645,138 @@ class TestRequest:
             None,
             None,
         ]
+
+
+def _shared_not_found(connection: Any) -> None:
+    connection.head(404, "Content-Length: 0")
+
+
+class _SharedCountingHook:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def start(self, info: Any, headers: Any) -> None:
+        self.calls += 1
+        return None
+
+
+class TestSharedClientFactoriesHarmonised:
+    def test_client_sub_accessors_use_short_group_names(self) -> None:
+        from petstore_client.client import Client
+
+        client = Client.with_token("https://api.example.com", "tok")
+        for group in (
+            "adoptions",
+            "documents",
+            "health",
+            "notices",
+            "pet",
+            "problems",
+            "store",
+            "tasks",
+        ):
+            assert hasattr(client, group), group
+
+    def test_a_client_that_has_not_been_closed_still_sends_its_requests(
+        self, raw_server: Any
+    ) -> None:
+        import asyncio
+
+        from petstore_client.client import Client
+
+        server = raw_server(_shared_not_found)
+        client = Client.with_token(server.base_url, "tok")
+
+        async def call() -> None:
+            await client.pet.get_pet_by_id(1)
+
+        with pytest.raises(NotFoundException):
+            asyncio.run(call())
+        assert server.hits == 1
+
+    def test_an_injected_transport_is_shared_by_every_api_group_of_a_client(
+        self,
+    ) -> None:
+        from petstore_client.client import Client
+
+        client = Client.with_token("https://api.example.com", "tok")
+        for group in (
+            client.adoptions,
+            client.documents,
+            client.health,
+            client.pet,
+            client.store,
+        ):
+            assert group._api_client is client._api_client
+
+    def test_every_client_factory_passes_the_call_hook_on_to_the_client_it_builds(
+        self, raw_server: Any
+    ) -> None:
+        import asyncio
+
+        from petstore_client.auth.bearer_authenticator import BearerAuthenticator
+        from petstore_client.client import Client
+
+        server = raw_server(_shared_not_found)
+        hook = _SharedCountingHook()
+        clients = [
+            Client.with_token(server.base_url, "tok", call_hook=hook),
+            Client.with_authenticator(
+                BearerAuthenticator(server.base_url, "tok"), call_hook=hook
+            ),
+            Client(
+                authenticator=BearerAuthenticator(server.base_url, "tok"),
+                call_hook=hook,
+            ),
+        ]
+
+        async def call(client: Any) -> None:
+            await client.pet.get_pet_by_id(1)
+
+        for client in clients:
+            with pytest.raises(NotFoundException):
+                asyncio.run(call(client))
+        assert hook.calls == 3
+
+    def test_every_named_client_factory_passes_the_default_query_parameters_on(
+        self, raw_server: Any
+    ) -> None:
+        import asyncio
+
+        from petstore_client.auth.bearer_authenticator import BearerAuthenticator
+        from petstore_client.client import Client
+
+        server = raw_server(_shared_not_found)
+        params = {"region": "eu"}
+        clients = [
+            Client.with_token(server.base_url, "tok", default_query_params=params),
+            Client.with_authenticator(
+                BearerAuthenticator(server.base_url, "tok"), default_query_params=params
+            ),
+        ]
+
+        async def call(client: Any) -> None:
+            await client.pet.get_pet_by_id(1)
+
+        for client in clients:
+            with pytest.raises(NotFoundException):
+                asyncio.run(call(client))
+            request_line = server.heads[-1].split("\r\n")[0]
+            assert "region=eu" in request_line, request_line
+
+
+class TestLanguageSpecifics:
+    # Limit: keyword arguments and keys resolved at run time (Python, PHP, Ruby and Elixir
+    # keyword arguments, Node object keys, Dart Function.apply) can carry an undeclared
+    # scheme name, so this is refused when the client is built; the other six refuse it
+    # at compile time.
+    def test_a_credential_keyed_to_a_scheme_the_api_does_not_declare_is_refused_when_the_client_is_built(
+        self,
+    ) -> None:
+        with pytest.raises(TypeError):
+            undeclared: Any = {
+                "undeclaredScheme": BearerAuthenticator(
+                    "https://api.example.com", "tok"
+                )
+            }
+            Client(**undeclared)

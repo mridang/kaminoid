@@ -45,8 +45,21 @@ public class AuditShelvesResponse {
    *
    * @return the concrete variant instance
    */
-  @JsonValue
   public Object getActualInstance() {
+    return actualInstance;
+  }
+
+  /* The wire value. A union can be built around any value, so what it holds is checked here and a
+   * value of none of the variants is never written. */
+  @JsonValue
+  @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(
+      value = {"UPM_UNCALLED_PRIVATE_METHOD"},
+      justification = "Jackson invokes this method through the JsonValue annotation")
+  private Object jsonValue() {
+    if (actualInstance == null) {
+      throw new com.example.petstore.errors.SerializationException(
+          "AuditShelvesResponse has no instance to serialize");
+    }
     return actualInstance;
   }
 

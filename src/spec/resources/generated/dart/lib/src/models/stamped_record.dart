@@ -44,21 +44,21 @@ class StampedRecord {
 
   /// Creates a [StampedRecord] from a JSON map.
   factory StampedRecord.fromJson(Map<String, dynamic> json) {
-    /* DIVERGENCE #10 — a REQUIRED, non-nullable field must be present and
-       non-null on the wire. An absent key reads as null in Dart, so this
-       single guard covers both the missing and explicitly-null cases. We
-       raise the SDK's own SerializationException (not an incidental cast/TypeError)
-       so callers see a uniform, catchable wire-shape failure. */
-    if (json['object'] == null) {
+    /* A required property with a default takes the default when its key is
+       absent; an explicit null is still rejected. */
+    if (json.containsKey('object') && json['object'] == null) {
       throw missingField(json, 'object', 'StampedRecord');
     }
     try {
       return StampedRecord(
         id: decodeAt('id', () => json['id'] as String?),
-        object: decodeAt(
-          'object',
-          () => StampedRecordObjectEnum.fromJson(json['object'] as String),
-        ),
+        object: json.containsKey('object')
+            ? decodeAt(
+                'object',
+                () =>
+                    StampedRecordObjectEnum.fromJson(json['object'] as String),
+              )
+            : StampedRecordObjectEnum.stamp,
       );
     } on TypeError catch (e) {
       throw invalidValue('StampedRecord', e);

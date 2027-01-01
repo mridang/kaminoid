@@ -52,10 +52,12 @@ defmodule PetstoreClient.ConstraintValidator do
     do: check_pet_profile_update(value, prefix)
 
   defp validate_value(
+         # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
          %PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields{} =
            value,
          prefix
        ),
+       # credo:disable-for-lines:2 Credo.Check.Readability.MaxLineLength
        do:
          check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(
            value,
@@ -228,6 +230,7 @@ defmodule PetstoreClient.ConstraintValidator do
   end
 
   # Checks the properties of the model in declaration order.
+  # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
   defp check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(
          value,
          prefix
@@ -285,8 +288,20 @@ defmodule PetstoreClient.ConstraintValidator do
     :ok
   end
 
-  # Runs the checks of one property; a nil (absent) value is not checked.
+  # Larger than every float, so it stands for an infinity in a comparison.
+  @infinity Integer.pow(10, 400)
+
+  # Runs the checks of one property; a nil (absent) value is not checked. A decimal is checked as the
+  # number it holds, because `<` and `>` order two terms of different types by their type.
   defp check_field(nil, _path, _checks), do: :ok
+
+  defp check_field(%Decimal{coef: :NaN}, path, checks),
+    do: Enum.each([-@infinity, @infinity], &checks.(&1, path))
+
+  defp check_field(%Decimal{coef: :inf, sign: sign}, path, checks),
+    do: checks.(sign * @infinity, path)
+
+  defp check_field(%Decimal{} = field, path, checks), do: checks.(Decimal.to_float(field), path)
   defp check_field(PetstoreClient.PatchValue, _path, _checks), do: :ok
   defp check_field(field, path, checks), do: checks.(field, path)
 
@@ -318,7 +333,9 @@ defmodule PetstoreClient.ConstraintValidator do
   defp end_anchored(<<byte, rest::binary>>, class?, acc),
     do: end_anchored(rest, class?, acc <> <<byte>>)
 
-  # Whether the value divided by the limit is a whole number, within 1e-9.
+  # Whether the value divided by the limit is a whole number, within 1e-9. An infinity is a multiple of nothing.
+  defp multiple_of?(value, _limit) when abs(value) >= @infinity, do: false
+
   defp multiple_of?(value, limit) do
     quotient = value / limit
     abs(quotient - round(quotient)) < 1.0e-9

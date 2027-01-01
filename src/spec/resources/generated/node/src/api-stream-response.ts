@@ -54,7 +54,8 @@ export class ApiStreamResponse {
    * a buffered response, so the same typed error as a buffered call can be
    * raised from it. The body text is decoded for a text content type and is
    * Base64 text otherwise, as a buffered response is. A body that fails while
-   * it is read yields the part that arrived before the failure.
+   * it is read yields the part that arrived before the failure; a cancelled
+   * read rejects with the cancellation.
    *
    * @param maxBytes the most bytes to read
    * @returns the buffered response
@@ -72,8 +73,12 @@ export class ApiStreamResponse {
         chunks.push(value);
         total += value.byteLength;
       }
-    } catch {
-      /* the part that arrived is what the error carries */
+    } catch (error) {
+      /* A cancellation is not a failure of the body. Any other error leaves the part that
+       * arrived, which is what the error of the status carries. */
+      if ((error as { name?: unknown } | null)?.name === "AbortError") {
+        throw error;
+      }
     } finally {
       await reader.cancel().catch(() => undefined);
     }

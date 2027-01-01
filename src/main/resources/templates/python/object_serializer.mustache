@@ -23,9 +23,11 @@ from {{packageName}}.secret_string import {{secretTypeName}}
 from {{packageName}}._duration import (
     _format_timedelta_protobuf,
     _parse_timedelta_protobuf,
+    ProtobufDuration,
 )
 from {{packageName}}._types import (
     EXACT_NUMBER_CONTEXT,
+    CalendarDate,
     CanonicalUuid,
     DecimalStr,
     Int32,
@@ -35,6 +37,7 @@ from {{packageName}}._types import (
     JsonNumber,
     LaxFloat,
     PreciseFloat,
+    TimeOfDay,
     exact_number_marker,
     format_time_of_day,
     parse_date,
@@ -112,6 +115,10 @@ _STRICT_LEAF_TYPES: dict[str, Any] = {
     'Ipv4Address': Ipv4Address,
     'Ipv6Address': Ipv6Address,
     'DecimalStr': DecimalStr,
+    'date': CalendarDate,
+    'datetime.time': TimeOfDay,
+    'datetime.timedelta': ProtobufDuration,
+    'ProtobufDuration': ProtobufDuration,
     # The number variant of a union is named by its class.
     'Decimal': JsonNumber,
 }
@@ -122,16 +129,15 @@ _STRICT_LEAF_ADAPTERS: dict[str, TypeAdapter[Any]] = {
 _UUID_LEAF: Any = CanonicalUuid
 _UUID_ADAPTER: TypeAdapter[Any] = TypeAdapter(CanonicalUuid)
 # Text and timestamp leaves whose array elements and map values keep a null in its own
-# position on decode (catalogue serialization065). Numbers and booleans refuse it, as they
-# do in a map and in a nested list (serializationobject122), so a list and a map agree.
+# position on decode. Numbers and booleans refuse it, as they
+# do in a map and in a nested list, so a list and a map agree.
 _NULLABLE_LEAF_TYPES: tuple[Any, ...] = (
     str,
     StrictStr,
     Ipv4Address,
     Ipv6Address,
-    datetime.date,
-    datetime.datetime,
-    datetime.time,
+    CalendarDate,
+    TimeOfDay,
 )
 
 
@@ -205,11 +211,21 @@ def _in_wire_order(value: Any) -> Any:
     value is copied, and any other is returned as it is.
 
     A union at any depth that holds nothing, or a value that is none of its
-    variants, is refused on the way.
+    variants, is refused on the way, and so is a number that is not finite,
+    which pydantic would write as ``null`` in a free-form value (D86), or an
+    integer outside the int64 range (D113).
     """
+    if isinstance(value, int) and not -(2**63) <= value < 2**63:
+        raise ValueError(f'Value {value} is outside the int64 range')
+    if (isinstance(value, float) and not math.isfinite(value)) or (
+        isinstance(value, decimal.Decimal) and not value.is_finite()
+    ):
+        raise ValueError(f'{value} is not representable as a finite JSON number')
     if isinstance(value, (set, frozenset)):
         strings = all(isinstance(item, str) for item in value)
         numbers = all(isinstance(item, (int, float, decimal.Decimal)) for item in value)
+        for item in value:
+            _in_wire_order(item)
         return _SortedSet(value) if strings or numbers else value
     if isinstance(value, BaseModel):
         if hasattr(value, 'actual_instance'):
@@ -346,6 +362,17 @@ def _path_note(path: _Path) -> str:
             escaped = segment.replace('\\', '\\\\').replace('"', '\\"')
             text += f'["{escaped}"]'
     return f'{{{decodePath.open}}}{text}{{{decodePath.close}}}'
+
+
+def _json_type(value: Any) -> Optional[str]:
+    """The JSON type of a decoded value that is not an object, or ``None`` for any other value."""
+    if isinstance(value, bool):
+        return 'boolean'
+    if isinstance(value, (int, float)):
+        return 'number'
+    if isinstance(value, str):
+        return 'string'
+    return 'array' if isinstance(value, list) else None
 
 
 def _is_union(klass: Any) -> bool:
@@ -628,9 +655,11 @@ class ObjectSerializer:
             return obj.value
         elif isinstance(obj, {{secretTypeName}}):
             return obj.{{secretAccessor}}()
-        elif isinstance(obj, bytes):
+        elif isinstance(obj, (bytes, bytearray)):
             return base64.b64encode(obj).decode('ascii')
         elif isinstance(obj, cls._PRIMITIVE_TYPES):
+            if isinstance(obj, int) and not -(2**63) <= obj < 2**63:
+                raise ValueError(f'Value {obj} is outside the int64 range')
             return obj
         elif isinstance(obj, datetime.datetime):
             dt = obj if obj.tzinfo is not None else obj.replace(tzinfo=timezone.utc)
@@ -745,7 +774,7 @@ class ObjectSerializer:
         The typed-adapter path already rejects a ``null`` element, so the
         element-wise path of a nested container (``List[List[Int32]]``)
         must too, instead of letting ``null`` through untouched.
-        A timestamp keeps its null, as a text element does (serialization065).
+        A timestamp keeps its null, as a text element does.
         A failure leaves its path in ``trail``, which starts with ``segment``.
         """
         try:
@@ -770,6 +799,11 @@ class ObjectSerializer:
             return None
 
         if isinstance(klass, str):
+            if klass.startswith('Set['):
+                # A set is read as its list, so a repeated element keeps one copy.
+                set_member = re.match(r'Set\[(.*)]', klass)
+                assert set_member is not None, 'Malformed Set type definition'
+                return set(self._deserialize(data, f'List[{set_member.group(1)}]', trail))
             if klass.startswith('List['):
                 m = re.match(r'List\[(.*)]', klass)
                 assert m is not None, 'Malformed List type definition'
@@ -842,6 +876,10 @@ class ObjectSerializer:
             )
 
         if isinstance(klass, type) and issubclass(klass, BaseModel):
+            found = _json_type(data)
+            if found is not None and (not _is_union(klass) or hasattr(klass, 'get_discriminator_value')):
+                # Refused before pydantic sees it: its message shows the payload, which may hold personal data.
+                raise ValueError(f'Expected a JSON object for {klass.__name__}, got {found}')
             if _is_union(klass):
                 return self._deserialize_composed(data, klass, trail)
             # The wire carries only the declared property names. Models also
@@ -1018,6 +1056,9 @@ class ObjectSerializer:
             return format(value, 'f')
         if isinstance(value, (bytes, bytearray)):
             return base64.b64encode(value).decode('ascii')
+        if isinstance(value, (list, tuple)):
+            # The string form of a list is its JSON text, with each element in its wire form.
+            return cls().serialize(value)
         return str(value)
 
     @classmethod

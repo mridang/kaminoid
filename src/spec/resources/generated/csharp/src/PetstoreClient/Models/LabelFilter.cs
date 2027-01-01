@@ -16,7 +16,8 @@ namespace PetstoreClient.Models;
 [JsonConverter(typeof(LabelFilterConverter))]
 public class LabelFilter(object value)
     : IEquatable<LabelFilter>,
-        global::PetstoreClient.IOneOfWrapper
+        global::PetstoreClient.IOneOfWrapper,
+        global::PetstoreClient.IOpenUnion
 {
     /// <summary>The wrapped variant. The wrapper is immutable: to change it, build another one.</summary>
     public object? ActualInstance { get; } = value;
@@ -164,7 +165,7 @@ public class LabelFilter(object value)
             if (!((global::PetstoreClient.IOneOfWrapper)value).HoldsVariant)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the LabelFilter union"
+                    "LabelFilter holds a value that is not one of its variants"
                 );
             }
             global::PetstoreClient.ObjectSerializer.WriteJson(

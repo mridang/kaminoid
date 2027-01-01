@@ -11,14 +11,21 @@ package com.example.petstore
 
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class SecretStringTest {
+    // Launders a null through an erased type parameter, as one that crosses the Java boundary.
+    private fun <T> forceNull(): T = null as T
+
     @Test
-    @Tag("secretstring001")
+    @DisplayName("a secret string refuses a null value")
+    fun aSecretStringRefusesANullValue() {
+        assertThrows(NullPointerException::class.java) { SecretString(forceNull()) }
+    }
+
+    @Test
     @DisplayName("every default text form prints the placeholder and never the value")
-    fun everyDefaultFormPrintsThePlaceholder() {
+    fun everyDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
         val secret = SecretString("hunter2")
         assertEquals("***", secret.toString())
         assertEquals("***", "$secret")
@@ -26,18 +33,63 @@ class SecretStringTest {
     }
 
     @Test
-    @Tag("secretstring002")
+    @DisplayName("a secret held in a nested value prints as the placeholder at any depth")
+    fun aSecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
+        val secret = SecretString("hunter2")
+        assertEquals("[[***]]", listOf(listOf(secret)).toString())
+        assertFalse(mapOf("k" to listOf(mapOf("v" to secret))).toString().contains("hunter2"))
+    }
+
+    @Test
     @DisplayName("only the accessor reveals the value")
     fun onlyTheAccessorRevealsTheValue() {
         assertEquals("hunter2", SecretString("hunter2").expose())
     }
 
     @Test
-    @Tag("secretstring003")
-    @DisplayName("equality compares the values")
-    fun equalityComparesTheValues() {
+    @DisplayName("a secret is built from a plain string and equality compares the values")
+    fun aSecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() {
+        val secret = SecretString("hunter2")
+        assertEquals("hunter2", secret.expose())
+        assertEquals(SecretString("hunter2"), secret)
+        assertNotEquals(SecretString("hunter3"), secret)
+    }
+
+    @Test
+    @DisplayName("two secrets with the same value are equal")
+    fun twoSecretsWithTheSameValueAreEqual() {
         assertEquals(SecretString("a"), SecretString("a"))
         assertEquals(SecretString("a").hashCode(), SecretString("a").hashCode())
         assertNotEquals(SecretString("a"), SecretString("b"))
+    }
+
+    @Test
+    @DisplayName("the native serialisation of a secret never writes the value")
+    fun theNativeSerialisationOfASecretNeverWritesTheValue() {
+        val bytes = java.io.ByteArrayOutputStream()
+        assertThrows(java.io.NotSerializableException::class.java) {
+            java.io.ObjectOutputStream(bytes).use { it.writeObject(SecretString("hunter2")) }
+        }
+        assertFalse(bytes.toString(Charsets.ISO_8859_1).contains("hunter2"))
+    }
+
+    @Test
+    @DisplayName("the serializer writes the plain string and reads it back as a secret")
+    fun theSerializerWritesThePlainStringAndReadsItBackAsASecret() {
+        val serializer = ObjectSerializer()
+        val account = serializer.deserialize<com.example.petstore.models.Account>("{\"username\":\"sam\",\"password\":\"hunter2\"}")!!
+        val json = serializer.serialize(account)
+        assertTrue(json.contains("\"password\":\"hunter2\""), json)
+        val back = serializer.deserialize<com.example.petstore.models.Account>(json)
+        assertNotNull(back)
+        assertEquals(account.password, back!!.password)
+    }
+
+    @Test
+    @DisplayName("a copy of a secret keeps its value")
+    fun aCopyOfASecretKeepsItsValue() {
+        val secret = SecretString("hunter2")
+        val copy = secret
+        assertEquals("hunter2", copy.expose())
     }
 }

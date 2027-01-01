@@ -127,3 +127,5 @@ public struct DocumentShapes: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.direction), forKey: .direction)
   }
 }
+
+extension DocumentShapes: JSONObjectModel {}

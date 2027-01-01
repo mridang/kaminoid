@@ -58,7 +58,6 @@ defmodule PetstoreClient.CallHookTest do
     end
   end
 
-  @tag bhv: "hooks020"
   test "chained hooks start in order finish their observers in reverse and skip a no op hook" do
     chained =
       PetstoreClient.CallHook.chain([hook(:a), hook(:skipped, %{nothing: true}), hook(:b)])
@@ -78,7 +77,6 @@ defmodule PetstoreClient.CallHookTest do
     assert events() == [finished: :b, finished: :a]
   end
 
-  @tag bhv: "hooks025"
   test "a later hook that refuses the call finishes the observers already started and the caller gets its error" do
     refusal = RuntimeError.exception("refused")
 
@@ -103,10 +101,7 @@ defmodule PetstoreClient.CallHookTest do
                      }}
 
     assert events() == [started: :a, started: :b, started: :refusing, finished: :b, finished: :a]
-  end
 
-  @tag bhv: "langelixir098"
-  test "a later hook that exits or throws from start is reported to the observers as a tagged tuple" do
     chained =
       PetstoreClient.CallHook.chain([
         hook(:a, %{watch: true}),
@@ -130,7 +125,6 @@ defmodule PetstoreClient.CallHookTest do
                      %PetstoreClient.CallOutcome{status_code: 0, error: {:throw, :boom}}}
   end
 
-  @tag bhv: "hooks024"
   test "a hook sees the headers as edited by the hooks before it" do
     chained = PetstoreClient.CallHook.chain([hook(:a), hook(:b, %{report_headers: true})])
 
@@ -139,8 +133,7 @@ defmodule PetstoreClient.CallHookTest do
     assert_received {:seen, %{"X-Order" => "a"}}
   end
 
-  @tag bhv: "langelixir042"
-  test "every call hook observer is finished even when one of them fails" do
+  test "a failing observer does not stop the other observers from finishing" do
     chained =
       PetstoreClient.CallHook.chain([hook(:a), hook(:b, %{finish_raises: true}), hook(:c)])
 
@@ -153,13 +146,6 @@ defmodule PetstoreClient.CallHookTest do
              })
 
     assert events() == [finished: :c, finished: :b, finished: :a]
-  end
-
-  @tag bhv: "langelixir043"
-  test "a chain of hooks that return nothing produces no observer state" do
-    chained = PetstoreClient.CallHook.chain([hook(:a, %{nothing: true})])
-
-    assert {%{}, nil} = PetstoreClient.CallHook.start_one(chained, info(), %{})
   end
 
   # A :logger handler that sends each report to the test that names itself in its config.
@@ -219,7 +205,6 @@ defmodule PetstoreClient.CallHookTest do
   end
 
   @tag :capture_log
-  @tag bhv: "logging001"
   test "the logging hook writes one debug record with the agreed fields" do
     assert [{:debug, report}] = logged_call()
 
@@ -228,13 +213,11 @@ defmodule PetstoreClient.CallHookTest do
   end
 
   @tag :capture_log
-  @tag bhv: "logging002"
   test "no record of the logging hook holds a query string a header value or a credential" do
     refute inspect(logged_call()) =~ "hidden-value"
   end
 
   @tag :capture_log
-  @tag bhv: "logging003"
   test "the logging hook writes one warning record for a retry" do
     [{level, report}] =
       reports(fn ->
@@ -252,5 +235,71 @@ defmodule PetstoreClient.CallHookTest do
 
     assert [report[:"retry.reason"], report[:"retry.attempt"], report[:"retry.delay"]] ==
              ["rate_limit", 1, 0.5]
+  end
+
+  test "a call hook chain returns no observer when no hook returns one." do
+    chained =
+      PetstoreClient.CallHook.chain([hook(:a, %{nothing: true}), hook(:b, %{nothing: true})])
+
+    {module, hooks} = chained
+
+    assert {%{"X-Base" => "kept"}, nil} = module.start(info(), %{"X-Base" => "kept"}, hooks)
+    assert events() == [{:started, :a}, {:started, :b}]
+  end
+
+  test "a call hook chain refuses a null hook list" do
+    assert_raise FunctionClauseError, fn -> PetstoreClient.CallHook.chain(nil) end
+  end
+
+  test "a chain of call hooks is itself a call hook" do
+    chained = PetstoreClient.CallHook.chain([hook(:a), hook(:b)])
+    {module, _hooks} = chained
+
+    Code.ensure_loaded!(module)
+    assert function_exported?(module, :start, 3)
+    assert function_exported?(module, :finish, 2)
+
+    assert {%{"X-Order" => "ab"}, _observer} =
+             PetstoreClient.CallHook.start_one(chained, info(), %{})
+  end
+
+  test "a chain of no hooks does nothing" do
+    {module, hooks} = PetstoreClient.CallHook.chain([])
+    headers = %{"X-Base" => "kept"}
+
+    assert module.start(info(), headers, hooks) == {headers, nil}
+    assert events() == []
+  end
+
+  test "the call information and the outcome given to a call hook cannot be changed" do
+    given = %PetstoreClient.CallInfo{
+      operation_id: "getItem",
+      method: "GET",
+      url_template: "/items/{id}",
+      url: "https://api.example.com/items/7",
+      server_address: "api.example.com",
+      clock: PetstoreClient.Clock.System
+    }
+
+    # An update makes a new struct; the one the hook was given keeps every value.
+    assert %{given | operation_id: "other"}.operation_id == "other"
+    assert given.operation_id == "getItem"
+    assert given.method == "GET"
+    assert given.url_template == "/items/{id}"
+    assert given.url == "https://api.example.com/items/7"
+    assert given.server_address == "api.example.com"
+    assert given.clock == PetstoreClient.Clock.System
+
+    outcome = %PetstoreClient.CallOutcome{
+      status_code: 200,
+      headers: %{},
+      duration: %Duration{microsecond: {250_000, 6}}
+    }
+
+    assert %{outcome | status_code: 500}.status_code == 500
+    assert outcome.status_code == 200
+    assert outcome.headers == %{}
+    assert outcome.error == nil
+    assert outcome.duration == %Duration{microsecond: {250_000, 6}}
   end
 end

@@ -663,13 +663,15 @@ public final class TransportOptions {
 
     /**
      * Render a proxy URL for an error message with any {@code user:password@} userinfo replaced by
-     * {@code ***@}, so credentials never reach a log.
+     * {@code ***@}, so credentials never reach a log. The query string and the fragment, which may
+     * hold a token, are left out.
      *
      * @param url the proxy URL as supplied
-     * @return the URL with its userinfo masked
+     * @return the URL with its userinfo masked and without its query string and fragment
      */
     private static String redactUserInfo(String url) {
-      return url.replaceFirst("^([A-Za-z][A-Za-z0-9+.\\-]*://)[^/?#]*@", "$1***@");
+      return url.replaceFirst("^([A-Za-z][A-Za-z0-9+.\\-]*://)[^/?#]*@", "$1***@")
+          .replaceFirst("(?s)[?#].*$", "");
     }
 
     /**

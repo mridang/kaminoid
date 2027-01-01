@@ -61,3 +61,5 @@ public struct PetOffsetPage: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.hasMore), forKey: .hasMore)
   }
 }
+
+extension PetOffsetPage: JSONObjectModel {}

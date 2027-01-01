@@ -49,6 +49,8 @@ class HealthApi :
      *
      * - Tags: health
      *
+     * GET /health/ping
+     *
      * Response 200 example: Example
      * `pong`
      * @return String
@@ -80,6 +82,8 @@ class HealthApi :
      * Reports that the service is up, with a body that names no model, with its status code, headers and body.
      *
      * - Tags: health
+     *
+     * GET /health/ping
      */
     @com.example.petstore.OperationDetails(
         operationId = "pingHealth",
@@ -100,6 +104,8 @@ class HealthApi :
      * Builds the request of [pingHealth] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: health
+     *
+     * GET /health/ping
      */
     @com.example.petstore.OperationDetails(
         operationId = "pingHealth",
@@ -144,6 +150,8 @@ class HealthApi :
      * Same as [pingHealth] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: health
+     *
+     * GET /health/ping
      */
     @com.example.petstore.OperationDetails(
         operationId = "pingHealth",
@@ -161,6 +169,8 @@ class HealthApi :
      * Probes one component, whose path parameter is an inline union with no schema name
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      *
      * Response 200 example: Example
      * `ok`
@@ -198,6 +208,8 @@ class HealthApi :
      * Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      */
     @com.example.petstore.OperationDetails(
         operationId = "probeHealth",
@@ -221,6 +233,8 @@ class HealthApi :
      * Builds the request of [probeHealth] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      */
     @com.example.petstore.OperationDetails(
         operationId = "probeHealth",
@@ -279,6 +293,8 @@ class HealthApi :
      * Same as [probeHealth] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: health
+     *
+     * GET /health/probe/{probe}
      */
     @com.example.petstore.OperationDetails(
         operationId = "probeHealth",

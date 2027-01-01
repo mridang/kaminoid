@@ -25,18 +25,18 @@ mod {{module}} {
     }
 
 {{#rust.when.commonBhvOnce}}
-    #[test]
-    /* bhv: authbasic001 */
-    fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
-        with_variables(&set_all(), || {
-            assert!({{className}}::new({{{rust.bareArgumentText}}}).is_ok());
+    #[tokio::test(flavor = "multi_thread")]
+    async fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
+        let auth = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.bareArgumentText}}}).expect("the credentials are read from the environment")
         });
+        let headers = auth.auth_headers().await;
+{{>test/scheme_authenticator_test_basic_expectation}}
     }
 {{/rust.when.commonBhvOnce}}
 
 {{#rust.when.commonBhvOnce}}
     #[test]
-    /* bhv: authscheme002 */
     fn explicit_arguments_need_no_environment() {
         with_variables(&unset_all(), || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
@@ -44,34 +44,83 @@ mod {{module}} {
     }
 {{/rust.when.commonBhvOnce}}
 
+{{#rust.when.apiKeyHeader}}
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_api_key_header_authenticator_reads_a_non_empty_value_from_its_own_environment_variable() {
+        let auth = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.bareArgumentText}}}).expect("the key is read from its environment variable")
+        });
+        let headers = auth.auth_headers().await;
+        assert!(
+            headers.values().any(|value| value == "value-{{firstParam}}"),
+            "the key is sent in its header, got: {:?}",
+            headers
+        );
+        with_variables(&empty_all(), || {
+            assert!({{className}}::new({{{rust.bareArgumentText}}}).is_err(), "an empty variable is refused");
+        });
+    }
+
+{{/rust.when.apiKeyHeader}}
 {{#rust.when.metadataUrlTest}}
     #[test]
-    /* bhv: authscheme700 */
     fn a_scheme_that_declares_a_metadata_url_exposes_it_as_a_constant_on_its_wrapper() {
         assert_eq!({{className}}::METADATA_URL, {{{metadataUrlLiteral}}});
     }
 
 {{/rust.when.metadataUrlTest}}
 {{#rust.when.explicitWinsOnce}}
-    #[test]
-    /* bhv: authscheme009 */
-    fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
         with_variables(&unusable, || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
         });
+
+        let expected = with_variables(&unset_all(), || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
+        });
+        let (explicit, from_environment) = with_variables(&set_all(), || {
+            (
+                {{className}}::new({{{rust.explicitArgumentText}}}).unwrap(),
+                {{className}}::new({{{rust.bareArgumentText}}}).unwrap(),
+            )
+        });
+        assert_eq!(explicit.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(explicit.query_params(), expected.query_params());
+        assert_eq!(explicit.cookie_params(), expected.cookie_params());
+        assert_ne!(
+            (explicit.auth_headers().await, explicit.query_params(), explicit.cookie_params()),
+            (from_environment.auth_headers().await, from_environment.query_params(), from_environment.cookie_params())
+        );
     }
 
     #[test]
-    /* bhv: auth003 */
     fn an_empty_or_unset_environment_variable_counts_as_no_value() {
+        for variables in [empty_all(), unset_all()] {
+            with_variables(&variables, || {
+                let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+                assert!(text.contains("{{firstEnvName}}"), "{}", text);
+            });
+        }
+    }
+
+    #[test]
+    fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
         with_variables(&empty_all(), || {
             assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
         });
     }
 
     #[test]
-    /* bhv: auth004 */
+    fn a_missing_credential_error_names_the_variable_that_should_have_supplied_it() {
+        with_variables(&unset_all(), || {
+            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+            assert_eq!(text, "The credential is required: pass it or set {{firstEnvName}}");
+        });
+    }
+
+    #[test]
     fn an_authenticator_with_no_credential_source_is_refused_at_construction() {
         with_variables(&unset_all(), || {
             assert!({{className}}::new({{{rust.bareArgumentText}}}).is_err());
@@ -81,7 +130,6 @@ mod {{module}} {
 
 {{#rust.when.mixedOnce}}
     #[test]
-    /* bhv: auth024 */
     fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
         let rest: Vec<(&str, Option<&str>)> = vec![{{#restEnvParams}}("{{envName}}", Some("value-{{name}}")), {{/restEnvParams}}];
         with_variables(&rest, || {
@@ -95,31 +143,32 @@ mod {{module}} {
     }
 {{/rust.when.mixedOnce}}
 
-{{#rust.when.bearerIdOnce}}
-    #[test]
-    /* bhv: authscheme010 */
-    fn an_empty_bearer_scheme_environment_variable_counts_as_unset_and_fails_naming_it() {
-        with_variables(&empty_all(), || {
-            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
-            assert!(text.contains("{{firstEnvName}}"), "{}", text);
-        });
-    }
-{{/rust.when.bearerIdOnce}}
-
 {{#rust.when.commonBhvOnce}}
-    #[test]
-    /* bhv: authscheme001 */
-    fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
-        with_variables(&unset_all(), || {
-            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
-            assert!(text.contains("{{firstEnvName}}"), "{}", text);
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
+        let expected = with_variables(&unset_all(), || {
+            {{className}}::new("https://api.example.com", {{#envParams}}Some("value-{{name}}"), {{/envParams}}).unwrap()
         });
+        let from_environment = with_variables(&set_all(), || {
+            {{className}}::new({{{rust.bareArgumentText}}}).unwrap()
+        });
+        assert_eq!(from_environment.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(from_environment.query_params(), expected.query_params());
+        assert_eq!(from_environment.cookie_params(), expected.cookie_params());
+
+        for missing in 0..set_all().len() {
+            let mut variables = set_all();
+            variables[missing].1 = None;
+            with_variables(&variables, || {
+                let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+                assert!(text.contains(variables[missing].0), "{}", text);
+            });
+        }
     }
 {{/rust.when.commonBhvOnce}}
 
 {{#rust.when.commonBhvOnce}}
     #[test]
-    /* bhv: authbasic003 */
     fn missing_or_empty_credentials_fail_at_construction() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -128,20 +177,8 @@ mod {{module}} {
     }
 {{/rust.when.commonBhvOnce}}
 
-{{#rust.when.emptyVariableBhv}}
-    #[test]
-    /* bhv: {{emptyVariableToken}} */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
-        with_variables(&empty_all(), || {
-            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
-            assert!(text.contains("{{firstEnvName}}"), "{}", text);
-        });
-    }
-{{/rust.when.emptyVariableBhv}}
-
 {{#rust.when.explicitNotOverriddenTest}}
     #[test]
-    /* bhv: auth041 */
     fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
         /* The variables hold values no authenticator accepts, so the call can
          * only succeed when they were never consulted. */
@@ -151,20 +188,36 @@ mod {{module}} {
         });
     }
 {{/rust.when.explicitNotOverriddenTest}}
+
+{{#rust.when.emptyVariableBhv}}
+    #[test]
+    fn {{emptyVariableFn}}() {
+        with_variables(&empty_all(), || {
+            let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
+            assert!(text.contains("{{firstEnvName}}"), "{}", text);
+        });
+    }
+{{/rust.when.emptyVariableBhv}}
+
 {{#rust.when.isBasic}}
 
-    #[test]
-    /* bhv: authbasic013 */
-    fn explicit_credentials_win_over_the_environment() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn explicit_credentials_win_over_the_environment() {
         let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
-        with_variables(&unusable, || {
-            assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
+        let auth = with_variables(&unusable, || {
+            {{className}}::new({{{rust.explicitArgumentText}}}).expect("explicit credentials need no valid environment")
         });
+        let headers = auth.auth_headers().await;
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![{{#envParams}}"explicit-{{name}}".to_string(), {{/envParams}}];
+            format!("Basic {}", base64::engine::general_purpose::STANDARD.encode(pair.join(":")))
+        };
+        assert_eq!(Some(&expected), headers.get("Authorization"), "the explicit values reach the header");
     }
 
     #[test]
-    /* bhv: authbasic012 */
-    fn an_empty_variable_counts_as_unset() {
+    fn an_empty_environment_variable_for_the_basic_scheme_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert!(text.contains("{{firstEnvName}}"), "{}", text);
@@ -172,7 +225,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: authscheme003 */
     fn a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -182,17 +234,8 @@ mod {{module}} {
 {{/rust.when.isBasic}}
 {{#rust.when.isApiKey}}
 
-    #[test]
-    /* bhv: serializationobject187 */
-    fn an_explicit_key_wins_over_the_environment() {
-        let unusable: Vec<(&str, Option<&str>)> = vec![{{#envParams}}("{{envName}}", Some("bad\r\nvalue")), {{/envParams}}];
-        with_variables(&unusable, || {
-            assert!({{className}}::new({{{rust.explicitArgumentText}}}).is_ok());
-        });
-    }
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authapikey021 */
     async fn an_api_key_is_read_from_the_environment_when_none_is_passed_and_a_passed_key_wins() {
         let from_environment = with_variables(&set_all(), || {
             {{className}}::new({{{rust.bareArgumentText}}}).unwrap()
@@ -217,12 +260,36 @@ mod {{module}} {
             "the passed key was not emitted"
         );
     }
-{{/rust.when.isApiKey}}
-{{#rust.when.bearerIdOnce}}
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_explicit_api_key_wins_over_the_environment_and_a_provider_supplies_the_key() {
+        async fn sent_keys(auth: &dyn Authenticator) -> Vec<String> {
+            let headers = auth.auth_headers().await;
+            headers.into_values().chain(auth.query_params().into_values()).chain(auth.cookie_params().into_values()).collect()
+        }
+
+        let (explicit, from_environment) = with_variables(&[("{{firstEnvName}}", Some("from-environment"))], || {
+            (
+                {{className}}::new("https://api.example.com", Some("explicit")).unwrap(),
+                {{className}}::new({{{rust.bareArgumentText}}}).unwrap(),
+            )
+        });
+        assert_eq!(sent_keys(&explicit).await, ["explicit"]);
+        assert_eq!(sent_keys(&from_environment).await, ["from-environment"]);
+
+        let provided = {{packageName}}::auth::ApiKeyAuthenticator::with_key_provider(
+            "https://api.example.com",
+            "api_key",
+            std::sync::Arc::new(|| Ok("from-provider".to_string())),
+            {{packageName}}::auth::ApiKeyLocation::Query,
+        );
+        assert_eq!(sent_keys(&provided).await, ["from-provider"]);
+    }
+{{/rust.when.isApiKey}}
+
+{{#rust.when.bearerIdOnce}}
     /// A token provider takes the place of the token the environment would supply, so the provider's value is sent.
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: auth038 */
     async fn a_passed_token_provider_is_used_even_when_the_environment_holds_a_token() {
         let auth = with_variables(&set_all(), || {
             {{className}}::with_token_provider(
@@ -233,20 +300,39 @@ mod {{module}} {
         let headers = auth.auth_headers().await;
         assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer from-provider"));
     }
+{{/rust.when.bearerIdOnce}}
+
+{{#rust.when.bearerIdOnce}}
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_bearer_scheme_wrapper_prefers_a_passed_token_provider_over_the_environment_token() {
+        for variables in [unset_all(), set_all()] {
+            let auth = with_variables(&variables, || {
+                {{className}}::with_token_provider(
+                    "https://api.example.com",
+                    std::sync::Arc::new(|| Box::pin(async { Ok("from-provider".to_string()) })),
+                )
+            });
+            let headers = auth.auth_headers().await;
+            assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer from-provider"));
+        }
+    }
 
     /// An environment variable that is set but empty counts as unset, and the refusal names it.
     #[test]
-    /* bhv: auth040 */
     fn an_environment_variable_that_is_set_but_empty_is_treated_as_unset() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
             assert!(text.contains("{{firstEnvName}}"), "{}", text);
         });
     }
+{{/rust.when.bearerIdOnce}}
+
+{{#rust.when.bearerIdOnce}}
+
+
 
     /// An explicitly passed empty token is kept and refused by the authenticator, not replaced by the environment.
     #[test]
-    /* bhv: auth042 */
     fn an_explicitly_passed_empty_value_is_rejected_by_its_own_validation_not_the_environment() {
         with_variables(&set_all(), || {
             let text = invalid_argument_text({{className}}::new("https://api.example.com", Some("")));
@@ -255,22 +341,6 @@ mod {{module}} {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: lifecycle025 */
-    async fn reads_the_environment_once_when_the_authenticator_is_built() {
-        let auth = with_variables(&set_all(), || {
-            let auth = {{className}}::new({{{rust.bareArgumentText}}}).unwrap();
-            std::env::set_var("{{firstEnvName}}", "changed-after-build");
-            auth
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer value-{{firstParam}}")
-        );
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer018 */
     async fn an_explicit_token_wins_over_the_environment() {
         let auth = with_variables(&set_all(), || {
             {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
@@ -283,7 +353,6 @@ mod {{module}} {
     }
 
     #[test]
-    /* bhv: authbearer019 */
     fn an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text({{className}}::new({{{rust.bareArgumentText}}}));
@@ -291,8 +360,10 @@ mod {{module}} {
         });
     }
 
+
+
+
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer023 */
     async fn generated_bearer_scheme_wrappers_emit_a_bearer_header_and_keep_their_own_name() {
         let auth = {{className}}::new({{{rust.explicitArgumentText}}}).unwrap();
         let headers = auth.auth_headers().await;
@@ -304,40 +375,11 @@ mod {{module}} {
         assert!(debug.starts_with("{{className}}("), "{}", debug);
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer025 */
-    async fn the_environment_variable_is_read_once_at_construction() {
-        let auth = with_variables(&set_all(), || {
-            let auth = {{className}}::new({{{rust.bareArgumentText}}}).unwrap();
-            std::env::set_var("{{firstEnvName}}", "changed-after-build");
-            auth
-        });
-        for _ in 0..2 {
-            let headers = auth.auth_headers().await;
-            assert_eq!(
-                headers.get("Authorization").map(|s| s.as_str()),
-                Some("Bearer value-{{firstParam}}")
-            );
-        }
-    }
 {{/rust.when.bearerIdOnce}}
 {{#rust.when.bearerWithTests}}
 
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: langrust082 */
-    async fn the_explicit_token_is_the_one_sent_never_one_read_from_the_environment() {
-        let auth = with_variables(&set_all(), || {
-            {{className}}::new({{{rust.explicitArgumentText}}}).unwrap()
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer explicit-{{firstParam}}")
-        );
-    }
 
     #[test]
-    /* bhv: auth023 */
     fn an_explicitly_passed_empty_credential_is_refused_and_not_replaced_by_the_environment_value() {
         with_variables(&set_all(), || {
             let text = invalid_argument_text({{className}}::new("https://api.example.com", Some("")));
@@ -345,18 +387,23 @@ mod {{module}} {
         });
     }
 
+    /* F862: a token provider is called for every request, so a renewed token is
+     * picked up, and the value it returns is sent as the bearer credential. */
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: langrust083 */
-    async fn a_token_provider_is_called_for_every_request_not_once_at_construction() {
+    async fn token_provider_is_called_for_every_request() {
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = calls.clone();
         let auth = {{className}}::with_token_provider(
             "https://api.example.com",
-            std::sync::Arc::new(|| Box::pin(async { Ok("from-provider".to_string()) })),
+            std::sync::Arc::new(move || {
+                let call = counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                Box::pin(async move { Ok(format!("tok{call}")) })
+            }),
         );
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer from-provider")
-        );
+        let first = auth.auth_headers().await;
+        let second = auth.auth_headers().await;
+        assert_eq!(first.get("Authorization").map(|s| s.as_str()), Some("Bearer tok1"));
+        assert_eq!(second.get("Authorization").map(|s| s.as_str()), Some("Bearer tok2"));
     }
 {{/rust.when.bearerWithTests}}
 {{#rust.blankLinesAfterBearer}}

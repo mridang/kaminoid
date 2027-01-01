@@ -304,7 +304,7 @@ val authenticator = OAuth2ClientCredentialsAuthenticator(
 
 ## Servers
 
-If the OpenAPI spec defines multiple servers, the generated `Servers` object exposes each as a `ServerConfiguration` property (e.g., `Servers.SERVER_0`, `Servers.SERVER_1`, ...) plus a `Servers.ALL` list. A server the spec gives a name is also found by that name with `Servers.byName("name")`, which fails with `IllegalArgumentException` when no server has the name. Pass the desired server's URL to the client:
+If the OpenAPI spec defines multiple servers, the generated `Servers` object exposes each as a `ServerConfiguration` property (e.g., `Servers.SERVER_0`, `Servers.SERVER_1`, `Servers.SERVER_2`, ...) plus a `Servers.ALL` list. A server the spec gives a name is also found by that name with `Servers.byName("name")`, which fails with `IllegalArgumentException` when no server has the name. Pass the desired server's URL to the client:
 
 ```kotlin statements
 import com.example.petstore.Client
@@ -336,38 +336,29 @@ import com.example.petstore.Client
 import com.example.petstore.TransportOptions
 import com.example.petstore.auth.Authenticator
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.HttpClientEngineBase
-import io.ktor.client.engine.HttpClientEngineCapability
-import io.ktor.client.engine.HttpClientEngineConfig
-import io.ktor.client.engine.callContext
-import io.ktor.client.plugins.HttpTimeoutCapability
-import io.ktor.client.request.HttpRequestData
-import io.ktor.client.request.HttpResponseData
-import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpProtocolVersion
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
-import io.ktor.util.date.GMTDate
-import io.ktor.utils.io.ByteReadChannel
-import io.ktor.utils.io.InternalAPI
+import io.ktor.client.engine.okhttp.OkHttp
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 
-class StubbedEngine : HttpClientEngineBase("stubbed") {
-    override val config = HttpClientEngineConfig()
-    override val supportedCapabilities: Set<HttpClientEngineCapability<*>> = setOf(HttpTimeoutCapability)
-
-    @OptIn(InternalAPI::class)
-    override suspend fun execute(data: HttpRequestData) = HttpResponseData(
-        HttpStatusCode.OK,
-        GMTDate(),
-        headersOf(HttpHeaders.ContentType, "application/json"),
-        HttpProtocolVersion.HTTP_1_1,
-        ByteReadChannel("{}"),
-        callContext(),
-    )
+fun stubbedClient(fake: Authenticator): Client {
+    val httpClient = HttpClient(OkHttp) {
+        followRedirects = false
+        engine {
+            addInterceptor { chain ->
+                Response.Builder()
+                    .request(chain.request())
+                    .protocol(Protocol.HTTP_1_1)
+                    .code(200)
+                    .message("OK")
+                    .header("Content-Type", "application/json")
+                    .body("{}".toResponseBody())
+                    .build()
+            }
+        }
+    }
+    return Client(fake, TransportOptions.builder().httpClient(httpClient).build())
 }
-
-fun stubbedClient(fake: Authenticator): Client =
-    Client(fake, TransportOptions.builder().httpClient(HttpClient(StubbedEngine()) { followRedirects = false }).build())
 ```
 
 ## Error Handling
@@ -402,6 +393,7 @@ Every error the SDK raises derives from `OpenAPIException`. Besides the HTTP err
     - `GatewayTimeoutException` (504)
   - `NetworkException` (no HTTP response, status 0)
     - `NetworkTimeoutException` (the request timed out, status 0)
+  - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```kotlin file
 import com.example.petstore.Client
@@ -426,7 +418,7 @@ suspend fun createAdoptionOrReport(client: Client, adoption: Adoption, options: 
     } catch (e: ApiException) {
         println("API error: ${e.message}")
     } catch (e: OpenAPIException) {
-        println("SDK error (serialization or OAuth2): ${e.message}")
+        println("SDK error: ${e.message}")
     }
 }
 ```

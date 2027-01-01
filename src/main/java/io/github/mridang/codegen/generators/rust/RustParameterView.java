@@ -62,6 +62,16 @@ public final class RustParameterView {
         return OptionalBlock.isSet(decided().paramCollectionFormat()) ? RustTexts.text(parameter.collectionFormat) : "";
     }
 
+    /** The call that writes this body when the caller may leave it out, which the template holds as {@code body}. */
+    public String optionalBodyText() {
+        return RustWireForms.writer(parameter, "body");
+    }
+
+    /** The call that writes this body when it is required. */
+    public String requiredBodyText() {
+        return RustWireForms.writer(parameter, "&" + parameter.paramName);
+    }
+
     /** The placeholder of a path parameter in the path template. */
     public String placeholder() {
         final Object wire = parameter.vendorExtensions.get("wireLiteral");
@@ -258,6 +268,17 @@ public final class RustParameterView {
         return parameter.isArray ? "Some(&items)" : "None";
     }
 
+    /** Whether a path value is not a list and its style writes an object one property at a time. */
+    public boolean explodedPathValue() {
+        return singleFlag() && parameter.isExplode
+                && ("matrix".equals(parameter.style) || "label".equals(parameter.style));
+    }
+
+    /** Whether a path value is written from one text or from the texts of its items. */
+    public boolean joinedPathValue() {
+        return !explodedPathValue();
+    }
+
     /** The value argument of a styled path value: None for an array, the serialized value otherwise. */
     public String pathValueArgument() {
         return parameter.isArray
@@ -393,27 +414,28 @@ public final class RustParameterView {
     /** The items of an array path value, printed when the parameter is an array. */
     public List<String> pathItemsLines() {
         return OptionalBlock.of(arrayFlag()
-                ? "let items: Vec<String> = " + RustTexts.text(parameter.paramName)
-                        + ".iter().map(|i| object_serializer::to_path_value(i)).collect();" : null);
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", &"
+                        + RustTexts.text(parameter.paramName) + ")?;" : null);
     }
 
     /** The items of an array part value, printed when the parameter is an array. */
     public List<String> partItemsLines() {
         return OptionalBlock.of(arrayFlag()
-                ? "let items: Vec<String> = " + partForm("partValue")
-                        + ".iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;" : null);
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", "
+                        + partForm("partBorrowed") + ")?;" : null);
     }
 
     /** The items of an array query value, printed when the parameter is an array. */
     public List<String> valueItemsLines() {
-        return OptionalBlock.of(arrayFlag() ? "let items: Vec<String> = val.iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;" : null);
+        return OptionalBlock.of(arrayFlag()
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", val)?;" : null);
     }
 
     /** The items of an array option, printed when the parameter is an array. */
     public List<String> optionItemsLines() {
         return OptionalBlock.of(arrayFlag()
-                ? "let items: Vec<String> = opts." + RustTexts.text(parameter.paramName)
-                        + ".iter().map(object_serializer::stringify).collect::<Result<_, _>>()?;" : null);
+                ? "let items: Vec<String> = object_serializer::stringify_items(\"" + wireLiteral() + "\", &opts."
+                        + RustTexts.text(parameter.paramName) + ")?;" : null);
     }
 
     /** The object query pairs of a single value, printed when the parameter is not an array. */

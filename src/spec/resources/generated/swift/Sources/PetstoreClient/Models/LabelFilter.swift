@@ -92,12 +92,8 @@ public struct LabelFilter: Codable, @unchecked Sendable {
       self._value = v
       return
     }
-    throw DecodingError.dataCorrupted(
-      DecodingError.Context(
-        codingPath: decoder.codingPath,
-        debugDescription: "Data does not match any oneOf schemas for LabelFilter"
-      )
-    )
+    throw SerializationException(message: "Data does not match any oneOf schemas for LabelFilter")
+      .at(decoder.codingPath)
   }
 
   public func encode(to encoder: Encoder) throws {
@@ -115,7 +111,7 @@ public struct LabelFilter: Codable, @unchecked Sendable {
     case let byteArrays as [Data]:
       try container.encode(byteArrays)
     case let encodable as Encodable:
-      try encodable.encode(to: encoder)
+      try ObjectSerializer.encodeVariant(encodable, to: encoder)
     default:
       throw EncodingError.invalidValue(
         self,

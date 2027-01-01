@@ -795,6 +795,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Checks the ticket audit log
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tickets/audits]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -822,6 +823,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Checks the ticket audit log, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tickets/audits]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -885,6 +887,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tickets/audits]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -907,6 +910,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Audit the shelves, answering with the slots or with a task that was accepted
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-audit]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -955,6 +959,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Audit the shelves, answering with the slots or with a task that was accepted, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-audit]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -1051,6 +1056,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-audit]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1074,6 +1080,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>AuditShelves</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-audit]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -1101,6 +1108,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Count the shelves, answering with the counts or with a task that was accepted
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-count]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -1149,6 +1157,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Count the shelves, answering with the counts or with a task that was accepted, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-count]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -1245,6 +1254,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-count]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1268,6 +1278,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>CountShelves</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-count]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -1296,6 +1307,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Create an account
     /// <para>Tags: store</para>
     /// <para>Extensions: x-fern-retries={"disabled":true}</para>
+    /// <para><![CDATA[POST /store/account]]></para>
     /// </summary>
     /// <param name="account"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1348,6 +1360,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Create an account, with its status code, headers and body.
     /// <para>Tags: store</para>
     /// <para>Extensions: x-fern-retries={"disabled":true}</para>
+    /// <para><![CDATA[POST /store/account]]></para>
     /// </summary>
     /// <param name="account"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1382,6 +1395,11 @@ public class StoreApi : BaseApi, IStoreApi
     /* Checks the arguments of CreateAccount and describes its call. */
     private ApiOperationCall CreateAccountCall(Account account, CreateAccountOptions? options)
     {
+        RequireOption(
+            account,
+            nameof(account),
+            "Missing the required parameter 'account' when calling StoreApi.CreateAccount"
+        );
         string path = "/store/account";
 
         Dictionary<string, object?> queryParams = [];
@@ -1417,6 +1435,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// and the call hook is not called.
     /// <para>Tags: store</para>
     /// <para>Extensions: x-fern-retries={"disabled":true}</para>
+    /// <para><![CDATA[POST /store/account]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1443,6 +1462,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
     /// <para>Extensions: x-fern-retries={"disabled":true}</para>
+    /// <para><![CDATA[POST /store/account]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -1473,6 +1493,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Delete purchase order by ID
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[DELETE /store/order/{orderId}]]></para>
     /// </summary>
     /// <param name="orderId">ID of the order to delete (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1508,6 +1529,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Delete purchase order by ID, with its status code, headers and body.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[DELETE /store/order/{orderId}]]></para>
     /// </summary>
     /// <param name="orderId">ID of the order to delete (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -1599,6 +1621,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// and the call hook is not called.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[DELETE /store/order/{orderId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1624,6 +1647,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Exports every order as JSON Lines, with an item schema beside the array schema
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/lines]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -1691,6 +1715,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/lines]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1718,6 +1743,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Exports every order as a multipart/mixed body, one order per part
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/parts]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -1785,6 +1811,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/parts]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1812,6 +1839,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Exports every order as JSON Lines
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/export]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -1879,6 +1907,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/export]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1902,6 +1931,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Exports every order as a JSON text sequence
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/sequence]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -1970,6 +2000,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/sequence]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -1997,6 +2028,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Export the shelves, answering with the file or with the receipt of an export that was accepted
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-export]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -2045,6 +2077,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Export the shelves, answering with the file or with the receipt of an export that was accepted, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-export]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -2141,6 +2174,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-export]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2164,6 +2198,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>ExportShelves</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/shelf-export]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2191,6 +2226,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns the latest order change, or streams the changes as server-sent events
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/feed]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -2241,6 +2277,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns the latest order change, or streams the changes as server-sent events, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/feed]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -2306,6 +2343,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/feed]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2329,6 +2367,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>FollowOrders</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/feed]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2356,6 +2395,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns the latest order change, or streams the changes as server-sent events
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/feed]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -2422,6 +2462,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/feed]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2450,6 +2491,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Read the audit trail, which needs a bearer token and an API key together
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBearer and apiKeyHeader</para>
+    /// <para><![CDATA[GET /store/audit]]></para>
     /// </summary>
     /// <remarks>One security requirement that names two schemes, so a request carries both credentials.</remarks>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -2502,6 +2544,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Read the audit trail, which needs a bearer token and an API key together, with its status code, headers and body.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBearer and apiKeyHeader</para>
+    /// <para><![CDATA[GET /store/audit]]></para>
     /// </summary>
     /// <remarks>One security requirement that names two schemes, so a request carries both credentials.</remarks>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -2573,6 +2616,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// and the call hook is not called.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBearer and apiKeyHeader</para>
+    /// <para><![CDATA[GET /store/audit]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2599,6 +2643,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBearer and apiKeyHeader</para>
+    /// <para><![CDATA[GET /store/audit]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2628,6 +2673,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Echoes a swatch supplied via path, query and header parameters.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/by-swatch/{pathSwatch}]]></para>
     /// </summary>
     /// <param name="pathSwatch"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -2678,6 +2724,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Echoes a swatch supplied via path, query and header parameters, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/by-swatch/{pathSwatch}]]></para>
     /// </summary>
     /// <param name="pathSwatch"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -2787,6 +2834,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/by-swatch/{pathSwatch}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2815,6 +2863,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetBySwatch</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/by-swatch/{pathSwatch}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -2843,6 +2892,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a model exercising schema defaults on deserialize.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/defaults]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -2891,6 +2941,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a model exercising schema defaults on deserialize, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/defaults]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -2956,6 +3007,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/defaults]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -2979,6 +3031,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetDefaults</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/defaults]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3006,6 +3059,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a department (mutual-recursion codegen fixture).
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/department]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3054,6 +3108,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a department (mutual-recursion codegen fixture), with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/department]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3119,6 +3174,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/department]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3142,6 +3198,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetDepartment</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/department]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3169,6 +3226,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns categories grouped into an array of string-keyed maps.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/grouped-categories]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3219,6 +3277,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns categories grouped into an array of string-keyed maps, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/grouped-categories]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3284,6 +3343,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/grouped-categories]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3307,6 +3367,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetGroupedCategories</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/grouped-categories]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3334,6 +3395,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns pet inventories by status
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/inventory]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3382,6 +3444,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns pet inventories by status, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/inventory]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3447,6 +3510,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/inventory]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3470,6 +3534,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetInventory</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/inventory]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3498,6 +3563,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Read a ledger entry, whose path parameter is named like a local of the generated method
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/ledgers/{accountId}/{path}]]></para>
     /// </summary>
     /// <remarks>The query parameter has the wire name of a path parameter, and the path parameter is named path.</remarks>
     /// <param name="accountId"> (required)</param>
@@ -3554,6 +3620,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Read a ledger entry, whose path parameter is named like a local of the generated method, with its status code, headers and body.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/ledgers/{accountId}/{path}]]></para>
     /// </summary>
     /// <remarks>The query parameter has the wire name of a path parameter, and the path parameter is named path.</remarks>
     /// <param name="accountId"> (required)</param>
@@ -3688,6 +3755,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// and the call hook is not called.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/ledgers/{accountId}/{path}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3720,6 +3788,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/ledgers/{accountId}/{path}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3751,6 +3820,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a matrix as an array of integer arrays.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/matrix]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3799,6 +3869,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a matrix as an array of integer arrays, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/matrix]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -3864,6 +3935,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/matrix]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -3887,6 +3959,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetMatrix</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/matrix]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -3914,6 +3987,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads a memo from the server its path declares
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/memos/{memoId}]]></para>
     /// </summary>
     /// <param name="memoId">The memo to address (required)</param>
     /// <example>Example: m1</example>
@@ -3981,6 +4055,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads a memo from the server its path declares, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/memos/{memoId}]]></para>
     /// </summary>
     /// <param name="memoId">The memo to address (required)</param>
     /// <param name="server">The server to send the request to, or <c>null</c> for the default.</param>
@@ -4099,6 +4174,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/memos/{memoId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4129,6 +4205,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetMemo</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/memos/{memoId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -4159,6 +4236,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads one exact decimal as the whole response body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amount]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -4207,6 +4285,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads one exact decimal as the whole response body, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amount]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -4272,6 +4351,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amount]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4295,6 +4375,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetNativeAmount</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amount]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -4322,6 +4403,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads values of the formats the SDKs type natively.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -4370,6 +4452,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads values of the formats the SDKs type natively, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -4523,6 +4606,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4546,6 +4630,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetNativeValues</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -4574,6 +4659,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Find purchase order by ID
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/order/{orderId}]]></para>
     /// </summary>
     /// <param name="orderId">ID of order to return (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -4632,6 +4718,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Find purchase order by ID, with its status code, headers and body.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/order/{orderId}]]></para>
     /// </summary>
     /// <param name="orderId">ID of order to return (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -4723,6 +4810,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// and the call hook is not called.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/order/{orderId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4750,6 +4838,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[GET /store/order/{orderId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -4780,6 +4869,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Find purchase order by tracking id
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/order/by-tracking/{trackingId}]]></para>
     /// </summary>
     /// <param name="trackingId"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -4830,6 +4920,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Find purchase order by tracking id, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/order/by-tracking/{trackingId}]]></para>
     /// </summary>
     /// <param name="trackingId"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -4970,6 +5061,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/order/by-tracking/{trackingId}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -4998,6 +5090,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetOrderByTrackingId</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/order/by-tracking/{trackingId}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5026,6 +5119,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/stock-item]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5074,6 +5168,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/stock-item]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5154,6 +5249,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/stock-item]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5177,6 +5273,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetStockItem</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/stock-item]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5204,6 +5301,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a bare enum (value-type response codegen fixture).
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5254,6 +5352,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a bare enum (value-type response codegen fixture), with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5317,6 +5416,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5340,6 +5440,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetSwatch</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5367,6 +5468,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns swatches grouped as an array of string-keyed enum maps.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch-groups]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5417,6 +5519,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns swatches grouped as an array of string-keyed enum maps, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch-groups]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5482,6 +5585,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch-groups]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5505,6 +5609,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetSwatchGroups</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/swatch-groups]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5532,6 +5637,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns timestamps grouped as an array of string-keyed maps.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/timestamp-groups]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5585,6 +5691,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns timestamps grouped as an array of string-keyed maps, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/timestamp-groups]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5650,6 +5757,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/timestamp-groups]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5673,6 +5781,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetTimestampGroups</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/timestamp-groups]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5700,6 +5809,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a self-referential tree (recursive-type codegen fixture)
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tree]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5750,6 +5860,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Returns a self-referential tree (recursive-type codegen fixture), with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tree]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -5813,6 +5924,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tree]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -5836,6 +5948,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetTree</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tree]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -5863,6 +5976,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads a workspace
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/workspaces/{quote}]]></para>
     /// </summary>
     /// <param name="quote"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -5918,6 +6032,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads a workspace, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/workspaces/{quote}]]></para>
     /// </summary>
     /// <param name="quote"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -6049,6 +6164,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/workspaces/{quote}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6073,6 +6189,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>GetWorkspace</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/workspaces/{quote}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -6101,6 +6218,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Checks that a memo exists with a HEAD request
     /// <para>Tags: store</para>
+    /// <para><![CDATA[HEAD /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -6133,6 +6251,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Checks that a memo exists with a HEAD request, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[HEAD /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -6220,6 +6339,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[HEAD /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6243,6 +6363,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads a list of exact decimals as the whole response body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amounts]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -6291,6 +6412,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads a list of exact decimals as the whole response body, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amounts]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -6356,6 +6478,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amounts]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6379,6 +6502,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>ListNativeAmounts</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/native-values/amounts]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -6406,6 +6530,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Looks an account up by a password-formatted query and header value
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/account/lookup]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -6454,6 +6579,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Looks an account up by a password-formatted query and header value, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/account/lookup]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -6563,6 +6689,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/account/lookup]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6586,6 +6713,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>LookupAccount</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/account/lookup]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -6613,6 +6741,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Lists the methods a memo accepts with an OPTIONS request
     /// <para>Tags: store</para>
+    /// <para><![CDATA[OPTIONS /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -6645,6 +6774,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Lists the methods a memo accepts with an OPTIONS request, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[OPTIONS /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -6734,6 +6864,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[OPTIONS /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6757,6 +6888,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Changes a memo with a PATCH request
     /// <para>Tags: store</para>
+    /// <para><![CDATA[PATCH /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -6832,6 +6964,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Changes a memo with a PATCH request, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[PATCH /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -6890,6 +7023,11 @@ public class StoreApi : BaseApi, IStoreApi
                 nameof(memoId)
             );
         }
+        RequireOption(
+            memo,
+            nameof(memo),
+            "Missing the required parameter 'memo' when calling StoreApi.PatchMemo"
+        );
         string path = "/store/memos/{memoId}/revisions";
         path = path.Replace(
             "{" + nameof(memoId) + "}",
@@ -6938,6 +7076,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[PATCH /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -6967,6 +7106,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>PatchMemo</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[PATCH /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -6997,6 +7137,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Place an order for a pet
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /store/order]]></para>
     /// </summary>
     /// <param name="order"> (optional)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -7054,6 +7195,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Place an order for a pet, with its status code, headers and body.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /store/order]]></para>
     /// </summary>
     /// <param name="order"> (optional)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -7127,6 +7269,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// and the call hook is not called.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /store/order]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7154,6 +7297,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /store/order]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7184,6 +7328,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Plan the shelves
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/shelf-plan]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7234,6 +7379,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Plan the shelves, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/shelf-plan]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7322,6 +7468,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/shelf-plan]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7345,6 +7492,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>PlanShelves</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/shelf-plan]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7372,6 +7520,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reserve stock, answering with the existing or a new reservation
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/reservation]]></para>
     /// </summary>
     /// <remarks>Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly created one; the two success bodies have different schemas.</remarks>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -7422,6 +7571,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reserve stock, answering with the existing or a new reservation, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/reservation]]></para>
     /// </summary>
     /// <remarks>Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly created one; the two success bodies have different schemas.</remarks>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -7524,6 +7674,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/reservation]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7547,6 +7698,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>ReserveStock</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/reservation]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7574,6 +7726,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Searches the store; exercises content-encoded, Set and time-of-day parameters.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/search]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7622,6 +7775,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Searches the store; exercises content-encoded, Set and time-of-day parameters, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/search]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -7728,6 +7882,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/search]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7751,6 +7906,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>SearchStore</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/search]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -7779,6 +7935,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Submit an allowance whose schema uses every validation keyword
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /store/allowance]]></para>
     /// </summary>
     /// <param name="allowance"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -7809,6 +7966,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Submit an allowance whose schema uses every validation keyword, with its status code, headers and body.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /store/allowance]]></para>
     /// </summary>
     /// <param name="allowance"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -7847,6 +8005,11 @@ public class StoreApi : BaseApi, IStoreApi
         SubmitAllowanceOptions? options
     )
     {
+        RequireOption(
+            allowance,
+            nameof(allowance),
+            "Missing the required parameter 'allowance' when calling StoreApi.SubmitAllowance"
+        );
         string path = "/store/allowance";
 
         Dictionary<string, object?> queryParams = [];
@@ -7882,6 +8045,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// and the call hook is not called.
     /// <para>Tags: store</para>
     /// <para>Security: petStoreBasic or petStoreBearer</para>
+    /// <para><![CDATA[POST /store/allowance]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -7911,6 +8075,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Submits a support ticket
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/tickets]]></para>
     /// </summary>
     /// <param name="submitTicket"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -7970,6 +8135,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Submits a support ticket, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/tickets]]></para>
     /// </summary>
     /// <param name="submitTicket"> (required)</param>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -8015,6 +8181,11 @@ public class StoreApi : BaseApi, IStoreApi
         SubmitTicketOptions? options
     )
     {
+        RequireOption(
+            submitTicket,
+            nameof(submitTicket),
+            "Missing the required parameter 'submitTicket' when calling StoreApi.SubmitTicket"
+        );
         string path = "/store/tickets";
 
         Dictionary<string, object?> queryParams = [];
@@ -8074,6 +8245,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/tickets]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8102,6 +8274,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>SubmitTicket</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/tickets]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -8130,6 +8303,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Submits the last ticket again
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/tickets/resubmissions]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8155,6 +8329,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Submits the last ticket again, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/tickets/resubmissions]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -8220,6 +8395,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[POST /store/tickets/resubmissions]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8242,6 +8418,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads the settings of a ticket
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tickets/settings/{ticketCode}]]></para>
     /// </summary>
     /// <param name="ticketCode"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -8292,6 +8469,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Reads the settings of a ticket, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tickets/settings/{ticketCode}]]></para>
     /// </summary>
     /// <param name="ticketCode"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -8380,6 +8558,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tickets/settings/{ticketCode}]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8408,6 +8587,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// Performs the <c>TicketsSettings</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/tickets/settings/{ticketCode}]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -8436,6 +8616,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Echoes a memo request with a TRACE request
     /// <para>Tags: store</para>
+    /// <para><![CDATA[TRACE /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -8468,6 +8649,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Echoes a memo request with a TRACE request, with its status code, headers and body.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[TRACE /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <remarks>Revisions of one memo, read and changed with the less common HTTP methods.</remarks>
     /// <param name="memoId">The memo whose revisions are read or changed (required)</param>
@@ -8555,6 +8737,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[TRACE /store/memos/{memoId}/revisions]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8578,6 +8761,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Streams plain text notices as server-sent events
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/notices]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -8645,6 +8829,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/notices]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8668,6 +8853,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Streams order changes as server-sent events whose data is JSON
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/envelopes]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -8736,6 +8922,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/envelopes]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -8763,6 +8950,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// <summary>
     /// Streams order changes as server-sent events
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/events]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="streamOptions">The stream settings (idle timeout, reconnects, last event id, size limit), or null for the defaults.</param>
@@ -8844,6 +9032,7 @@ public class StoreApi : BaseApi, IStoreApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: store</para>
+    /// <para><![CDATA[GET /store/orders/events]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(

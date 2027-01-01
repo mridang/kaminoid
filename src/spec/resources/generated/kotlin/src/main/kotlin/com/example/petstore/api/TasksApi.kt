@@ -45,6 +45,8 @@ class TasksApi :
      *
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      * @return Task
      * @throws ApiException if fails to make API call
      */
@@ -74,6 +76,8 @@ class TasksApi :
      * The getCurrentTask operation, with its status code, headers and body.
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      */
     @com.example.petstore.OperationDetails(
         operationId = "getCurrentTask",
@@ -94,6 +98,8 @@ class TasksApi :
      * Builds the request of [getCurrentTask] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      */
     @com.example.petstore.OperationDetails(
         operationId = "getCurrentTask",
@@ -138,6 +144,8 @@ class TasksApi :
      * Same as [getCurrentTask] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: tasks
+     *
+     * GET /tasks/current
      */
     @com.example.petstore.OperationDetails(
         operationId = "getCurrentTask",

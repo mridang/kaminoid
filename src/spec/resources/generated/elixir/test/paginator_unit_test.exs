@@ -1,7 +1,6 @@
 defmodule PetstoreClient.PaginatorUnitTest do
   use ExUnit.Case, async: true
 
-  @tag bhv: "pagination033"
   test "a Link header on several lines is read whole and a rel next on the second line is followed" do
     test_pid = self()
 
@@ -29,7 +28,6 @@ defmodule PetstoreClient.PaginatorUnitTest do
            ]
   end
 
-  @tag bhv: "pagination034"
   test "an empty or blank next URL in the body ends the list after one request" do
     for next <- ["", "  "] do
       test_pid = self()
@@ -54,7 +52,6 @@ defmodule PetstoreClient.PaginatorUnitTest do
     end
   end
 
-  @tag bhv: "pagination035"
   test "white space around a next link is trimmed, line breaks included" do
     test_pid = self()
 
@@ -72,8 +69,7 @@ defmodule PetstoreClient.PaginatorUnitTest do
              ["first", "http://localhost/items?page=2"]
   end
 
-  @tag bhv: "pagination036"
-  test "the first rel parameter of a link names its relations even when it is empty" do
+  test "the first rel parameter of a link counts even when it is empty" do
     fetch = fn url ->
       links =
         if is_nil(url), do: %{"link" => [~s(</items?page=2>; rel=""; rel="next")]}, else: %{}
@@ -91,7 +87,14 @@ defmodule PetstoreClient.PaginatorUnitTest do
     assert pages |> PetstoreClient.Paginator.items() |> Enum.to_list() == ["first"]
   end
 
-  @tag bhv: "langelixir116"
+  test "the first rel parameter of a link decides its relation types even when it is empty" do
+    target = "https://api.example.com/items?page=2"
+
+    assert PetstoreClient.Paginator.next_target(~s(<#{target}>; rel=""; rel="next")) == nil
+    assert PetstoreClient.Paginator.next_target(~s(<#{target}>; rel="prev"; rel="next")) == nil
+    assert PetstoreClient.Paginator.next_target(~s(<#{target}>; rel="prev\tnext")) == target
+  end
+
   test "the relations of a link are split on any white space" do
     fetch = fn url ->
       links =

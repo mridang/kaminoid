@@ -58,35 +58,24 @@ const {
 ) as typeof import("@opentelemetry/sdk-trace-base");
 
 describe("TraceContextUtil", () => {
-  // bhv: tracing007
-  test("adding trace context does nothing when no tracer is active", () => {
-    const headers: Record<string, string> = {};
-    injectTraceContext(headers);
-    expect(Object.keys(headers).length).toBe(0);
-  });
-
-  // bhv: tracing003
   test("empty headers do not cause exception", () => {
     const headers: Record<string, string> = {};
     expect(() => injectTraceContext(headers)).not.toThrow();
     expect(Object.keys(headers).length).toBe(0);
   });
 
-  // bhv: tracing001
   test("does not inject traceparent without OTel", () => {
     const headers: Record<string, string> = {};
     injectTraceContext(headers);
     expect(headers["traceparent"]).toBeUndefined();
   });
 
-  // bhv: tracing002
   test("does not inject tracestate without OTel", () => {
     const headers: Record<string, string> = {};
     injectTraceContext(headers);
     expect(headers["tracestate"]).toBeUndefined();
   });
 
-  // bhv: tracing010
   test("adding trace context preserves the Authorization header", () => {
     const headers: Record<string, string> = {
       Authorization: "Bearer token123",
@@ -95,23 +84,12 @@ describe("TraceContextUtil", () => {
     expect(headers["Authorization"]).toBe("Bearer token123");
   });
 
-  // bhv: tracing011
-  test("adding trace context preserves the Content-Type header", () => {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-    injectTraceContext(headers);
-    expect(headers["Content-Type"]).toBe("application/json");
-  });
-
-  // bhv: tracing012
   test("preserves X Request ID header", () => {
     const headers: Record<string, string> = { "X-Request-ID": "req-12345" };
     injectTraceContext(headers);
     expect(headers["X-Request-ID"]).toBe("req-12345");
   });
 
-  // bhv: tracing009
   test("adding trace context preserves all existing headers", () => {
     const headers: Record<string, string> = {
       Authorization: "Bearer token",
@@ -125,7 +103,6 @@ describe("TraceContextUtil", () => {
     expect(headers["X-Request-ID"]).toBe("abc-123");
   });
 
-  // bhv: misc002
   test("a trace propagator the caller registers injects trace context and keeps existing headers", () => {
     const custom = {
       inject(_context: unknown, carrier: Record<string, string>): void {
@@ -154,7 +131,56 @@ describe("TraceContextUtil", () => {
     }
   });
 
-  // bhv: tracing006
+  test("replacing the trace propagator while other calls inject trace context is race free", async () => {
+    // Node runs one thread, so the injecting calls and the replacements interleave at each await.
+    const { tracer } = sdkTracer();
+    const noOutput = {
+      inject: () => undefined,
+      extract: (ctx: Context) => ctx,
+      fields: () => [],
+    };
+    const w3c = new W3CTraceContextPropagator();
+    const { spanContext, injected } = await tracer.startActiveSpan(
+      "race",
+      async (span) => {
+        const readers = Array.from({ length: 4 }, async () => {
+          const carriers: Record<string, string>[] = [];
+          for (let j = 0; j < 200; j++) {
+            const carrier: Record<string, string> = {};
+            injectTraceContext(carrier);
+            carriers.push(carrier);
+            await Promise.resolve();
+          }
+          return carriers;
+        });
+        const replacer = (async () => {
+          for (let j = 0; j < 200; j++) {
+            propagation.disable();
+            propagation.setGlobalPropagator(
+              noOutput as unknown as Parameters<
+                typeof propagation.setGlobalPropagator
+              >[0],
+            );
+            propagation.disable();
+            propagation.setGlobalPropagator(w3c);
+            await Promise.resolve();
+          }
+        })();
+        await replacer;
+        const injected = (await Promise.all(readers)).flat();
+        span.end();
+        return { spanContext: span.spanContext(), injected };
+      },
+    );
+    const flags = spanContext.traceFlags.toString(16).padStart(2, "0");
+    const traceparent = `00-${spanContext.traceId}-${spanContext.spanId}-${flags}`;
+    expect(
+      injected
+        .map((carrier) => carrier["traceparent"])
+        .filter((value) => value !== undefined && value !== traceparent),
+    ).toEqual([]);
+  });
+
   test("injects traceparent when a span is active", async () => {
     const { tracer, exporter } = sdkTracer();
     const headers: Record<string, string> = {};
@@ -175,7 +201,6 @@ describe("TraceContextUtil", () => {
     ).toEqual(["request"]);
   });
 
-  // bhv: tracing005
   test("includes tracestate when present on the active span", async () => {
     const { tracer } = sdkTracer();
     const headers: Record<string, string> = {};
@@ -191,7 +216,6 @@ describe("TraceContextUtil", () => {
     expect(headers["tracestate"]).toBe("vendor=value");
   });
 
-  // bhv: tracing008
   test("omits tracestate when empty on the active span", async () => {
     const { tracer } = sdkTracer();
     const headers: Record<string, string> = {};
@@ -203,7 +227,6 @@ describe("TraceContextUtil", () => {
     expect(headers["tracestate"]).toBeUndefined();
   });
 
-  // bhv: tracing004
   test("formats trace flags correctly on the active span", async () => {
     const sampled = sdkTracer().tracer;
     const unsampled = sdkTracer(new AlwaysOffSampler()).tracer;

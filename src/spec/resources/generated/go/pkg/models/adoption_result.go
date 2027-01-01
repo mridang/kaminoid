@@ -79,7 +79,7 @@ func (o AdoptionResult) MarshalJSON() ([]byte, error) {
 	case ApprovedAdoption, RejectedAdoption:
 		return marshalJSON(o.value)
 	}
-	return nil, fmt.Errorf("%T is not a variant of AdoptionResult", o.value)
+	return nil, fmt.Errorf("AdoptionResult holds a value that is not one of its variants")
 }
 
 // UnmarshalJSON implements the json.Unmarshaler interface.

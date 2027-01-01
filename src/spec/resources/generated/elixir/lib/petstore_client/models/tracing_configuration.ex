@@ -32,7 +32,8 @@ defmodule PetstoreClient.Models.TracingConfiguration do
           PetstoreClient.Models.TracingConfiguration2.t()
   def from_tracing_configuration2(
         %{__struct__: PetstoreClient.Models.TracingConfiguration2} = value
-      ), do: value
+      ),
+      do: value
 
   def from_tracing_configuration2(value) do
     raise ArgumentError,
@@ -86,6 +87,8 @@ defmodule PetstoreClient.Models.TracingConfiguration do
   @doc false
   @spec serialize(term()) :: term()
   def serialize(value) do
+    :ok = PetstoreClient.ObjectSerializer.check_union!(value, __MODULE__)
+
     cond do
       byte_union?() ->
         encode_byte_variant(value)

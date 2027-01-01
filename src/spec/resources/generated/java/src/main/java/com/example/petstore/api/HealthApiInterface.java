@@ -32,6 +32,8 @@ public interface HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/ping
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -47,6 +49,8 @@ public interface HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/ping
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -60,9 +64,11 @@ public interface HealthApiInterface {
   /**
    * Reports that the service is up, with a body that names no model
    *
+   * <p>Response 200 example: Example {@code pong}
+   *
    * <p>Tags: health
    *
-   * <p>Response 200 example: Example {@code pong}
+   * <p>GET /health/ping
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -75,9 +81,11 @@ public interface HealthApiInterface {
    * Reports that the service is up, with a body that names no model, with its status code, headers
    * and body.
    *
+   * <p>Response 200 example: Example {@code pong}
+   *
    * <p>Tags: health
    *
-   * <p>Response 200 example: Example {@code pong}
+   * <p>GET /health/ping
    *
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -90,6 +98,8 @@ public interface HealthApiInterface {
    * Reports that the service is up, with a body that names no model
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/ping
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -107,6 +117,8 @@ public interface HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/ping
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -120,6 +132,8 @@ public interface HealthApiInterface {
    * Reports that the service is up, with a body that names no model
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/ping
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -136,6 +150,8 @@ public interface HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/ping
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -149,6 +165,8 @@ public interface HealthApiInterface {
    * Probes one component, whose path parameter is an inline union with no schema name
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/probe/{probe}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -166,6 +184,8 @@ public interface HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/probe/{probe}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -180,9 +200,11 @@ public interface HealthApiInterface {
   /**
    * Probes one component, whose path parameter is an inline union with no schema name
    *
+   * <p>Response 200 example: Example {@code ok}
+   *
    * <p>Tags: health
    *
-   * <p>Response 200 example: Example {@code ok}
+   * <p>GET /health/probe/{probe}
    *
    * @param probe (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -196,9 +218,11 @@ public interface HealthApiInterface {
    * Probes one component, whose path parameter is an inline union with no schema name, with its
    * status code, headers and body.
    *
+   * <p>Response 200 example: Example {@code ok}
+   *
    * <p>Tags: health
    *
-   * <p>Response 200 example: Example {@code ok}
+   * <p>GET /health/probe/{probe}
    *
    * @param probe (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -213,6 +237,8 @@ public interface HealthApiInterface {
    * Probes one component, whose path parameter is an inline union with no schema name
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/probe/{probe}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -232,6 +258,8 @@ public interface HealthApiInterface {
    *
    * <p>Tags: health
    *
+   * <p>GET /health/probe/{probe}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param probe (required)
@@ -246,6 +274,8 @@ public interface HealthApiInterface {
    * Probes one component, whose path parameter is an inline union with no schema name
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/probe/{probe}
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -263,6 +293,8 @@ public interface HealthApiInterface {
    * Probes one component, whose path parameter is an inline union with no schema name
    *
    * <p>Tags: health
+   *
+   * <p>GET /health/probe/{probe}
    *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *

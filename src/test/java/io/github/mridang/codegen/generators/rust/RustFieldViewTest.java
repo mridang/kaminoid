@@ -69,6 +69,16 @@ class RustFieldViewTest {
     }
 
     @Test
+    void aRequiredFieldWithADefaultTakesItWhenItsKeyIsMissing() {
+        final RustFieldView view = view(withDefault(string(null), "plain"), true);
+        assertEquals(true, view.requiredSerdeDefault());
+        assertEquals(", default = \"default_value\"", view.requiredValueSerdeTail());
+        assertEquals(false, view(withDefault(string(null), "plain"), false).requiredSerdeDefault());
+        assertEquals(false, view(string(null), true).requiredSerdeDefault());
+        assertEquals("125.0", view(withDefault(primitive("number", null), 125), true).requiredDefaultText());
+    }
+
+    @Test
     void aRequiredNullableFieldKeepsItsKey() {
         final RustFieldView view = view(nullable(string(null)), true);
         assertEquals(YES, view.when().getOrDefault("requiredNullableFlag", java.util.List.of()));

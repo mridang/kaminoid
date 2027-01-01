@@ -60,3 +60,5 @@ public struct DossierParcel: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.signer), forKey: .signer)
   }
 }
+
+extension DossierParcel: JSONObjectModel {}

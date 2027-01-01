@@ -166,7 +166,7 @@
 {{>api/operation_prelude_form_flag}}
 {{/vendorExtensions.dartOp.when.formFlag}}
 {{#vendorExtensions.dartOp.bodyNames}}
-    final Object? requestBody = {{.}};
+    final Object? requestBody = {{{.}}};
 {{/vendorExtensions.dartOp.bodyNames}}
 {{#vendorExtensions.dartOp.orderedTable}}
     final {{argName}}Ordered = orderedParts({{argName}}, <PartEncoding>[{{{prefixText}}}], {{{itemText}}});

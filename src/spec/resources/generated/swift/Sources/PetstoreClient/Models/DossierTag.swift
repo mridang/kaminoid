@@ -55,3 +55,5 @@ public struct DossierTag: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.text), forKey: .text)
   }
 }
+
+extension DossierTag: JSONObjectModel {}

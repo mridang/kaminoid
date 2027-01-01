@@ -110,6 +110,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
    *
+   * <p>POST /pet
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -127,6 +129,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
+   *
+   * <p>POST /pet
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -146,6 +150,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
    *
+   * <p>POST /pet
+   *
    * @param pet Create a new pet in the store (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -161,6 +167,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
    *
+   * <p>POST /pet
+   *
    * @param pet Create a new pet in the store (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -175,6 +183,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
+   *
+   * <p>POST /pet
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -194,6 +204,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
    *
+   * <p>POST /pet
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param pet Create a new pet in the store (required)
@@ -209,6 +221,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
+   *
+   * <p>POST /pet
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -227,6 +241,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: apiKeyHeader or petStoreBearer
    *
+   * <p>POST /pet
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param pet Create a new pet in the store (required)
@@ -242,6 +258,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/label
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -261,6 +279,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/label
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -277,9 +297,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param petLabel (required)
@@ -293,9 +317,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet, with its status code, headers and body.
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param petLabel (required)
@@ -313,6 +341,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/label
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -334,6 +364,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/label
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -348,9 +380,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -363,9 +399,13 @@ public interface PetApiInterface {
   /**
    * Add a label to a pet, with its status code, headers and body.
    *
+   * <p>Adds one label to the pet. The same body is accepted as JSON or as an
+   * application/x-www-form-urlencoded form.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Adds one label to the pet. The same body is accepted
-   * as JSON or as an application/x-www-form-urlencoded form.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/label
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -382,6 +422,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/label
+   *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
    * the call hook is not called.
@@ -397,9 +439,13 @@ public interface PetApiInterface {
   /**
    * Add photos to the pet's gallery
    *
+   * <p>Uploads one or more photos with structured metadata. The metadata part is serialised as JSON
+   * within the multipart body.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Uploads one or more photos with structured metadata.
-   * The metadata part is serialised as JSON within the multipart body.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/photos
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -413,9 +459,13 @@ public interface PetApiInterface {
   /**
    * Add photos to the pet's gallery, with its status code, headers and body.
    *
+   * <p>Uploads one or more photos with structured metadata. The metadata part is serialised as JSON
+   * within the multipart body.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Uploads one or more photos with structured metadata.
-   * The metadata part is serialised as JSON within the multipart body.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/photos
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -431,6 +481,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/photos
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -450,6 +502,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/photos
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -466,6 +520,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
+   *
+   * <p>POST /pet/{petId}/treatment
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -484,6 +540,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
+   *
+   * <p>POST /pet/{petId}/treatment
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -504,6 +562,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
    *
+   * <p>POST /pet/{petId}/treatment
+   *
    * @param petId (required)
    * @param petTreatment (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -520,6 +580,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
    *
+   * <p>POST /pet/{petId}/treatment
+   *
    * @param petId (required)
    * @param petTreatment (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -535,6 +597,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
+   *
+   * <p>POST /pet/{petId}/treatment
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -556,6 +620,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
    *
+   * <p>POST /pet/{petId}/treatment
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -572,6 +638,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
+   *
+   * <p>POST /pet/{petId}/treatment
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -592,6 +660,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petstore_auth (write:pets)
    *
+   * <p>POST /pet/{petId}/treatment
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -609,6 +679,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/notes/append
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -624,6 +696,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/notes/append
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -642,6 +716,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/notes/append
+   *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -656,6 +732,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/notes/append
+   *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -669,6 +747,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/notes/append
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -688,6 +768,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/notes/append
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -701,9 +783,13 @@ public interface PetApiInterface {
   /**
    * Attach files in a multipart/mixed request
    *
+   * <p>Declares multipart/mixed so a declared multipart subtype other than form-data must reach the
+   * transport.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Declares multipart/mixed so a declared multipart
-   * subtype other than form-data must reach the transport.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/attachments
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -716,9 +802,13 @@ public interface PetApiInterface {
   /**
    * Attach files in a multipart/mixed request, with its status code, headers and body.
    *
+   * <p>Declares multipart/mixed so a declared multipart subtype other than form-data must reach the
+   * transport.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Declares multipart/mixed so a declared multipart
-   * subtype other than form-data must reach the transport.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/attachments
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -733,6 +823,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/attachments
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -752,6 +844,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/attachments
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -766,10 +860,14 @@ public interface PetApiInterface {
   /**
    * Upload an image whose content type the caller chooses
    *
+   * <p>The image part lists two content types, so the caller picks one (D297). The note part has a
+   * header with no fixed value, which the caller supplies (D298), and one header whose value the
+   * document fixes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer The image part lists two content types, so the caller
-   * picks one (D297). The note part has a header with no fixed value, which the caller supplies
-   * (D298), and one header whose value the document fixes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/images
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -782,10 +880,14 @@ public interface PetApiInterface {
   /**
    * Upload an image whose content type the caller chooses, with its status code, headers and body.
    *
+   * <p>The image part lists two content types, so the caller picks one (D297). The note part has a
+   * header with no fixed value, which the caller supplies (D298), and one header whose value the
+   * document fixes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer The image part lists two content types, so the caller
-   * picks one (D297). The note part has a header with no fixed value, which the caller supplies
-   * (D298), and one header whose value the document fixes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/images
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -800,6 +902,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/images
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -819,6 +923,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/images
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -835,6 +941,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -853,6 +961,8 @@ public interface PetApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -867,9 +977,12 @@ public interface PetApiInterface {
   /**
    * Create an adoption request
    *
+   * <p>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   *
    * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write) Requires the OAuth scopes `adoptions:write` of
-   * `adoptionAuth`.
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -885,6 +998,8 @@ public interface PetApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -899,6 +1014,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -918,6 +1035,8 @@ public interface PetApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param adoption (required)
@@ -933,6 +1052,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -952,6 +1073,8 @@ public interface PetApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param adoption (required)
@@ -967,6 +1090,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: adminBasic or machineAuth (pets:write)
+   *
+   * <p>DELETE /pet/{petId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -985,6 +1110,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: adminBasic or machineAuth (pets:write)
    *
+   * <p>DELETE /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1000,9 +1127,12 @@ public interface PetApiInterface {
   /**
    * Deletes a pet
    *
+   * <p>Requires the OAuth scopes `pets:write` of `machineAuth`.
+   *
    * <p>Tags: pet <br>
-   * Security: adminBasic or machineAuth (pets:write) Requires the OAuth scopes `pets:write` of
-   * `machineAuth`.
+   * Security: adminBasic or machineAuth (pets:write)
+   *
+   * <p>DELETE /pet/{petId}
    *
    * @param petId Pet id to delete (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -1018,6 +1148,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: adminBasic or machineAuth (pets:write)
    *
+   * <p>DELETE /pet/{petId}
+   *
    * @param petId Pet id to delete (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1032,6 +1164,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: adminBasic or machineAuth (pets:write)
+   *
+   * <p>DELETE /pet/{petId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -1051,6 +1185,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: adminBasic or machineAuth (pets:write)
    *
+   * <p>DELETE /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId Pet id to delete (required)
@@ -1066,6 +1202,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/documents/{documentId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -1086,6 +1224,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/documents/{documentId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1102,9 +1242,13 @@ public interface PetApiInterface {
   /**
    * Download a vet document
    *
+   * <p>Returns the raw document bytes as an octet-stream. The original MIME type is communicated
+   * via the Content-Type response header.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw document bytes as an octet-stream.
-   * The original MIME type is communicated via the Content-Type response header.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/documents/{documentId}
    *
    * @param petId (required)
    * @param documentId (required)
@@ -1120,9 +1264,13 @@ public interface PetApiInterface {
   /**
    * Download a vet document, with its status code, headers and body.
    *
+   * <p>Returns the raw document bytes as an octet-stream. The original MIME type is communicated
+   * via the Content-Type response header.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw document bytes as an octet-stream.
-   * The original MIME type is communicated via the Content-Type response header.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/documents/{documentId}
    *
    * @param petId (required)
    * @param documentId (required)
@@ -1140,6 +1288,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/documents/{documentId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -1161,6 +1311,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/documents/{documentId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -1177,6 +1329,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/born-on/{bornOn}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -1195,6 +1349,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/born-on/{bornOn}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1212,6 +1368,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/born-on/{bornOn}
+   *
    * @param bornOn Date of birth to match (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -1225,6 +1383,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/born-on/{bornOn}
    *
    * @param bornOn Date of birth to match (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1240,6 +1400,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/born-on/{bornOn}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -1259,6 +1421,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/born-on/{bornOn}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param bornOn Date of birth to match (required)
@@ -1274,6 +1438,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/born-on/{bornOn}
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -1292,6 +1458,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/born-on/{bornOn}
    *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
@@ -1312,6 +1480,8 @@ public interface PetApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -1335,6 +1505,8 @@ public interface PetApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1356,6 +1528,8 @@ public interface PetApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -1380,6 +1554,8 @@ public interface PetApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code List<Pet>}
@@ -1403,6 +1579,8 @@ public interface PetApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
    * the call hook is not called.
@@ -1425,6 +1603,8 @@ public interface PetApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -1444,6 +1624,8 @@ public interface PetApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -1466,6 +1648,8 @@ public interface PetApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -1482,6 +1666,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -1497,6 +1683,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/external
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1515,6 +1703,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1532,6 +1722,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1548,6 +1740,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/external
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1567,6 +1761,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -1584,6 +1780,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/external
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -1607,6 +1805,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId (required)
@@ -1626,6 +1826,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -1641,6 +1843,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/external
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -1663,6 +1867,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId (required)
@@ -1682,6 +1888,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/external
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -1698,6 +1906,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -1713,6 +1923,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/multi
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1731,6 +1943,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1748,6 +1962,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1764,6 +1980,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/multi
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1783,6 +2001,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -1800,6 +2020,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/multi
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -1823,6 +2045,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId (required)
@@ -1842,6 +2066,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -1857,6 +2083,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/multi
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -1879,6 +2107,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId (required)
@@ -1898,6 +2128,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/multi
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -1913,6 +2145,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -1932,6 +2166,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1947,9 +2183,12 @@ public interface PetApiInterface {
   /**
    * Get the pet's profile photo
    *
+   * <p>Returns the raw image bytes of the pet's current avatar.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes of the pet's current
-   * avatar.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1963,9 +2202,12 @@ public interface PetApiInterface {
   /**
    * Get the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes of the pet's current avatar.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes of the pet's current
-   * avatar.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1981,6 +2223,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2000,6 +2244,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -2015,6 +2261,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar/thumbnail
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -2034,6 +2282,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/avatar/thumbnail
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -2049,9 +2299,13 @@ public interface PetApiInterface {
   /**
    * Get the pet's avatar thumbnail as base64
    *
+   * <p>Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI
+   * without a separate image request.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns a compact base64-encoded thumbnail suitable
-   * for embedding directly in mobile UI without a separate image request.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2065,9 +2319,13 @@ public interface PetApiInterface {
   /**
    * Get the pet's avatar thumbnail as base64, with its status code, headers and body.
    *
+   * <p>Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI
+   * without a separate image request.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns a compact base64-encoded thumbnail suitable
-   * for embedding directly in mobile UI without a separate image request.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2084,6 +2342,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar/thumbnail
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2104,6 +2364,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/avatar/thumbnail
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -2119,6 +2381,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/avatar/thumbnail
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -2138,6 +2402,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/avatar/thumbnail
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -2151,9 +2417,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2177,9 +2447,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID, with its status code, headers and body.
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2207,6 +2481,8 @@ public interface PetApiInterface {
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -2233,6 +2509,8 @@ public interface PetApiInterface {
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -2255,9 +2533,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2281,9 +2563,13 @@ public interface PetApiInterface {
   /**
    * Find pet by ID, with its status code, headers and body.
    *
+   * <p>Returns a single pet
+   *
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
-   * Security: petStoreBasic or petStoreBearer Returns a single pet
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
    *     as a marker. A line that closes *_/ early, and one that holds """ triple quotes. (required)
@@ -2310,6 +2596,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2338,6 +2626,8 @@ public interface PetApiInterface {
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
@@ -2363,6 +2653,8 @@ public interface PetApiInterface {
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
@@ -2385,6 +2677,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -2412,6 +2706,8 @@ public interface PetApiInterface {
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
@@ -2438,6 +2734,8 @@ public interface PetApiInterface {
    * Deprecated: yes <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads
@@ -2460,6 +2758,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/byName/{name}
+   *
    * @param name (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2475,6 +2775,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/byName/{name}
+   *
    * @param name (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -2488,6 +2790,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/byName/{name}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2507,6 +2811,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/byName/{name}
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -2524,6 +2830,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/byNote
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code Pet}
@@ -2538,6 +2846,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/byNote
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code Pet}
@@ -2550,6 +2860,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/byNote
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2568,6 +2880,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/byNote
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -2584,6 +2898,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
+   *
+   * <p>GET /pet/{petId}/passport
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -2604,6 +2920,8 @@ public interface PetApiInterface {
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
    *
+   * <p>GET /pet/{petId}/passport
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -2619,12 +2937,16 @@ public interface PetApiInterface {
   /**
    * Get the pet's passport
    *
+   * <p>Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail
+   * and base64-encoded scans of each passport page, suitable for mobile clients that prefer a
+   * single-request workflow. Pre-release (beta): this operation can change or be removed without
+   * notice.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta" Returns a single JSON document combining the pet's
-   * profile with an embedded base64 thumbnail and base64-encoded scans of each passport page,
-   * suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this
-   * operation can change or be removed without notice.
+   * Extensions: x-fern-availability="beta"
+   *
+   * <p>GET /pet/{petId}/passport
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2638,12 +2960,16 @@ public interface PetApiInterface {
   /**
    * Get the pet's passport, with its status code, headers and body.
    *
+   * <p>Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail
+   * and base64-encoded scans of each passport page, suitable for mobile clients that prefer a
+   * single-request workflow. Pre-release (beta): this operation can change or be removed without
+   * notice.
+   *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer <br>
-   * Extensions: x-fern-availability="beta" Returns a single JSON document combining the pet's
-   * profile with an embedded base64 thumbnail and base64-encoded scans of each passport page,
-   * suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this
-   * operation can change or be removed without notice.
+   * Extensions: x-fern-availability="beta"
+   *
+   * <p>GET /pet/{petId}/passport
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -2661,6 +2987,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
+   *
+   * <p>GET /pet/{petId}/passport
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2681,6 +3009,8 @@ public interface PetApiInterface {
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
    *
+   * <p>GET /pet/{petId}/passport
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -2697,6 +3027,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
+   *
+   * <p>GET /pet/{petId}/passport
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -2717,6 +3049,8 @@ public interface PetApiInterface {
    * Security: petStoreBasic or petStoreBearer <br>
    * Extensions: x-fern-availability="beta"
    *
+   * <p>GET /pet/{petId}/passport
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -2732,6 +3066,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -2752,6 +3088,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/photos/{photoId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -2768,9 +3106,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -2785,9 +3127,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -2805,6 +3151,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2825,6 +3173,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/photos/{photoId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -2841,6 +3191,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -2861,6 +3213,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/photos/{photoId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -2877,9 +3231,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -2894,9 +3252,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -2914,6 +3276,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -2935,6 +3299,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/photos/{photoId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -2951,6 +3317,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -2971,6 +3339,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/photos/{photoId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -2987,9 +3357,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3004,9 +3378,13 @@ public interface PetApiInterface {
   /**
    * Get a photo or its metadata, with its status code, headers and body.
    *
+   * <p>Returns the raw image bytes or JSON metadata depending on the Accept header sent by the
+   * client.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns the raw image bytes or JSON metadata
-   * depending on the Accept header sent by the client.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * @param petId (required)
    * @param photoId (required)
@@ -3024,6 +3402,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/photos/{photoId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3045,6 +3425,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/photos/{photoId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -3059,11 +3441,15 @@ public interface PetApiInterface {
   /**
    * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short
    *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns '''plain''' text for /pets/#{id} and
-   * {@literal <}b{@literal >} {@literal &} "c" it's done
+   * <p>Returns '''plain''' text for /pets/#{id} and {@literal <}b{@literal >} {@literal &} "c" it's
+   * done
    *
    * <p>Response 200 example: Example {@code hello}
+   *
+   * <p>Tags: pet <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/summary/{asOf}
    *
    * @param petId (required)
    * @param asOf Summary date, sent as a matrix-style path segment (required)
@@ -3079,11 +3465,15 @@ public interface PetApiInterface {
    * Get a {@literal <}plain{@literal >} "text" summary {@literal &} it's short, with its status
    * code, headers and body.
    *
-   * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Returns '''plain''' text for /pets/#{id} and
-   * {@literal <}b{@literal >} {@literal &} "c" it's done
+   * <p>Returns '''plain''' text for /pets/#{id} and {@literal <}b{@literal >} {@literal &} "c" it's
+   * done
    *
    * <p>Response 200 example: Example {@code hello}
+   *
+   * <p>Tags: pet <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/summary/{asOf}
    *
    * @param petId (required)
    * @param asOf Summary date, sent as a matrix-style path segment (required)
@@ -3101,6 +3491,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/summary/{asOf}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3121,6 +3513,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/summary/{asOf}
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -3140,6 +3534,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/tag/{tagName}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -3157,6 +3553,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/tag/{tagName}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -3176,6 +3574,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/tag/{tagName}
+   *
    * @param petId (required)
    * @param tagName (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -3190,6 +3590,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/tag/{tagName}
    *
    * @param petId (required)
    * @param tagName (required)
@@ -3206,6 +3608,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/tag/{tagName}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3226,6 +3630,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/tag/{tagName}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -3242,6 +3648,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/tag/{tagName}
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -3262,6 +3670,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/tag/{tagName}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -3279,6 +3689,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -3294,6 +3706,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/staging
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -3312,6 +3726,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -3329,6 +3745,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -3345,6 +3763,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/staging
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -3364,6 +3784,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -3381,6 +3803,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/staging
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3404,6 +3828,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId (required)
@@ -3423,6 +3849,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -3438,6 +3866,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>GET /pet/{petId}/staging
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -3460,6 +3890,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * <p>Convenience overload that uses the default server.
    *
    * @param petId (required)
@@ -3479,6 +3911,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>GET /pet/{petId}/staging
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -3494,6 +3928,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/archive
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -3511,6 +3947,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/archive
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -3527,6 +3965,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/archive
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetArchivePage}
@@ -3541,6 +3981,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/archive
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetArchivePage}
@@ -3553,6 +3995,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/archive
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3571,6 +4015,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/archive
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -3585,6 +4031,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/archive
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -3602,6 +4050,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/archive
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -3616,6 +4066,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/catalog
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -3633,6 +4085,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/catalog
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -3649,6 +4103,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/catalog
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetCatalogPage}
@@ -3663,6 +4119,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/catalog
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetCatalogPage}
@@ -3675,6 +4133,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/catalog
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3693,6 +4153,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/catalog
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -3707,6 +4169,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/catalog
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -3724,6 +4188,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/catalog
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -3738,6 +4204,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/catalog
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -3755,6 +4223,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/catalog
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -3769,6 +4239,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/events
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -3786,6 +4258,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/events
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -3802,6 +4276,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/events
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetEventPage}
@@ -3816,6 +4292,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/events
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetEventPage}
@@ -3828,6 +4306,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/events
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3846,6 +4326,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/events
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -3860,6 +4342,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/events
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -3877,6 +4361,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/events
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -3891,6 +4377,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/events
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -3908,6 +4396,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/events
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -3922,6 +4412,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/feed
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -3939,6 +4431,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/feed
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -3955,6 +4449,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/feed
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code List<Pet>}
@@ -3969,6 +4465,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/feed
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code List<Pet>}
@@ -3981,6 +4479,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/feed
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -3999,6 +4499,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/feed
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -4013,6 +4515,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/feed
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -4030,6 +4534,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/feed
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -4044,6 +4550,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/feed
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -4061,6 +4569,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/feed
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -4075,6 +4585,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/matches
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -4092,6 +4604,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/matches
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -4108,6 +4622,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/matches
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetMatchPage}
@@ -4122,6 +4638,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/matches
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetMatchPage}
@@ -4134,6 +4652,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/matches
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -4152,6 +4672,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/matches
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -4166,6 +4688,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/matches
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -4183,6 +4707,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/matches
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -4197,6 +4723,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/next
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -4214,6 +4742,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/next
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -4230,6 +4760,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/next
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetNextUrlPage}
@@ -4243,6 +4775,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/next
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetNextUrlPage}
@@ -4255,6 +4789,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/next
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -4273,6 +4809,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/next
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -4287,6 +4825,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/next
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -4304,6 +4844,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/next
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -4318,6 +4860,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/next
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -4335,6 +4879,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/next
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -4351,6 +4897,8 @@ public interface PetApiInterface {
    * Security: petStoreBearer <br>
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * <p>GET /pet/notes
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -4370,6 +4918,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/notes
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -4388,6 +4938,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/notes
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetNotePage}
@@ -4404,6 +4956,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/notes
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetNotePage}
@@ -4418,6 +4972,8 @@ public interface PetApiInterface {
    * Security: petStoreBearer <br>
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * <p>GET /pet/notes
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -4438,6 +4994,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/notes
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -4454,6 +5012,8 @@ public interface PetApiInterface {
    * Security: petStoreBearer <br>
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * <p>GET /pet/notes
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -4473,6 +5033,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/notes
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -4489,6 +5051,8 @@ public interface PetApiInterface {
    * Security: petStoreBearer <br>
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * <p>GET /pet/notes
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -4508,6 +5072,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/notes
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -4522,6 +5088,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/offsets
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -4539,6 +5107,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/offsets
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -4555,6 +5125,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/offsets
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetOffsetPage}
@@ -4569,6 +5141,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/offsets
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetOffsetPage}
@@ -4581,6 +5155,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/offsets
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -4599,6 +5175,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/offsets
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -4613,6 +5191,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/offsets
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -4630,6 +5210,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/offsets
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -4644,6 +5226,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/offsets
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -4661,6 +5245,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/offsets
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -4675,6 +5261,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/pages
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -4692,6 +5280,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/pages
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -4708,6 +5298,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/pages
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetPageNumberPage}
@@ -4722,6 +5314,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/pages
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetPageNumberPage}
@@ -4735,6 +5329,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/pages
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -4753,6 +5349,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/pages
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -4767,6 +5365,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/pages
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -4784,6 +5384,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/pages
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -4798,6 +5400,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/pages
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -4815,6 +5419,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/pages
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -4829,6 +5435,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/after
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -4846,6 +5454,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/after
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -4862,6 +5472,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/after
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetAfterPage}
@@ -4876,6 +5488,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/after
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetAfterPage}
@@ -4888,6 +5502,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/after
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -4906,6 +5522,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/after
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the request that the operation would send first
@@ -4920,6 +5538,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/after
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -4937,6 +5557,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/after
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @return the open response body; close it when you are done
@@ -4951,6 +5573,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBearer
+   *
+   * <p>GET /pet/after
    *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
@@ -4968,6 +5592,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBearer
    *
+   * <p>GET /pet/after
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; the list starts at
    * its beginning and the client's configured settings apply.
    *
@@ -4981,6 +5607,8 @@ public interface PetApiInterface {
    * Post a note in either JSON or XML
    *
    * <p>Tags: pet
+   *
+   * <p>POST /notes
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -4996,6 +5624,8 @@ public interface PetApiInterface {
    * Post a note in either JSON or XML
    *
    * <p>Tags: pet
+   *
+   * <p>POST /notes
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5013,6 +5643,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet
    *
+   * <p>POST /notes
+   *
    * @param postNoteRequest (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -5024,6 +5656,8 @@ public interface PetApiInterface {
    * Post a note in either JSON or XML, with its status code, headers and body.
    *
    * <p>Tags: pet
+   *
+   * <p>POST /notes
    *
    * @param postNoteRequest (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -5038,6 +5672,8 @@ public interface PetApiInterface {
    * Post a note in either JSON or XML
    *
    * <p>Tags: pet
+   *
+   * <p>POST /notes
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5057,6 +5693,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet
    *
+   * <p>POST /notes
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param postNoteRequest (required)
@@ -5072,6 +5710,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet
    *
+   * <p>POST /notes
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -5086,6 +5726,8 @@ public interface PetApiInterface {
    * Post a note in either JSON or XML
    *
    * <p>Tags: pet
+   *
+   * <p>POST /notes
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5103,6 +5745,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet
    *
+   * <p>POST /notes
+   *
    * @param postNoteRequest (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
    *     headers, request URL and retry decision.
@@ -5114,6 +5758,8 @@ public interface PetApiInterface {
    * Post a note in either JSON or XML, with its status code, headers and body.
    *
    * <p>Tags: pet
+   *
+   * <p>POST /notes
    *
    * @param postNoteRequest (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -5128,6 +5774,8 @@ public interface PetApiInterface {
    * Post a note in either JSON or XML
    *
    * <p>Tags: pet
+   *
+   * <p>POST /notes
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5147,6 +5795,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet
    *
+   * <p>POST /notes
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param postNoteRequest (required)
@@ -5162,6 +5812,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
+   *
+   * <p>GET /pet/{petId}/machine-read
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5181,6 +5833,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
    *
+   * <p>GET /pet/{petId}/machine-read
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -5196,9 +5850,15 @@ public interface PetApiInterface {
   /**
    * Reads a pet as a machine client
    *
+   * <p>Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the
+   * same scheme.
+   *
+   * <p>Requires the OAuth scopes `pets:read` of `machineAuth`.
+   *
    * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read) Requires the pets:read scope of the machine scheme; deletePet
-   * requires pets:write of the same scheme. Requires the OAuth scopes `pets:read` of `machineAuth`.
+   * Security: machineAuth (pets:read)
+   *
+   * <p>GET /pet/{petId}/machine-read
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -5212,9 +5872,13 @@ public interface PetApiInterface {
   /**
    * Reads a pet as a machine client, with its status code, headers and body.
    *
+   * <p>Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the
+   * same scheme.
+   *
    * <p>Tags: pet <br>
-   * Security: machineAuth (pets:read) Requires the pets:read scope of the machine scheme; deletePet
-   * requires pets:write of the same scheme.
+   * Security: machineAuth (pets:read)
+   *
+   * <p>GET /pet/{petId}/machine-read
    *
    * @param petId (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -5231,6 +5895,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
+   *
+   * <p>GET /pet/{petId}/machine-read
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5250,6 +5916,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
    *
+   * <p>GET /pet/{petId}/machine-read
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -5265,6 +5933,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
+   *
+   * <p>GET /pet/{petId}/machine-read
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -5284,6 +5954,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: machineAuth (pets:read)
    *
+   * <p>GET /pet/{petId}/machine-read
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -5300,6 +5972,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/catalog-entries
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5326,6 +6000,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/catalog-entries
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5354,6 +6030,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/catalog-entries
+   *
    * @param petId (required)
    * @param
    *     petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
@@ -5374,6 +6052,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/catalog-entries
    *
    * @param petId (required)
    * @param
@@ -5396,6 +6076,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/catalog-entries
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5423,6 +6105,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/catalog-entries
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -5448,6 +6132,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/webhooks
+   *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5462,6 +6148,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/webhooks
+   *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -5475,6 +6163,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/webhooks
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5494,6 +6184,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/reminder
+   *
    * @param petId (required)
    * @param petLabel (optional)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -5509,6 +6201,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/reminder
    *
    * @param petId (required)
    * @param petLabel (optional)
@@ -5526,6 +6220,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/reminder
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5550,6 +6246,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/search
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return {@code PetNotePage}
@@ -5566,6 +6264,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/search
+   *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
    * @return the API result wrapping {@code PetNotePage}
@@ -5581,6 +6281,8 @@ public interface PetApiInterface {
    * Security: petStoreBearer <br>
    * Extensions:
    * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * <p>GET /pet/search
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5602,6 +6304,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/search
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -5621,6 +6325,8 @@ public interface PetApiInterface {
    * Extensions:
    * x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
    *
+   * <p>GET /pet/search
+   *
    * <p>Returns the items as a lazy {@link Paginator}: no request is sent until you first read an
    * item or a page, and each next page is requested only when you ask for more. Every page is an
    * ordinary call of {@link #searchPetsByOwnerWithHttpInfo}, with the same options on each page.
@@ -5636,6 +6342,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5655,6 +6363,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -5672,11 +6382,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param setPetAvatarRequest (required)
@@ -5691,11 +6405,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param setPetAvatarRequest (required)
@@ -5713,6 +6431,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5734,6 +6454,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -5750,6 +6472,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5769,6 +6493,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -5785,11 +6511,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -5803,11 +6533,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -5825,6 +6559,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5846,6 +6582,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -5862,6 +6600,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5881,6 +6621,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -5897,11 +6639,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -5915,11 +6661,15 @@ public interface PetApiInterface {
   /**
    * Set the pet's profile photo, with its status code, headers and body.
    *
+   * <p>Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a
+   * base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a
+   * hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds
+   * """ triple quotes.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either raw image bytes (image/jpeg or
-   * image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a
-   * JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A
-   * line that closes *_/ early, and one that holds """ triple quotes.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * @param petId (required)
    * @param body (required)
@@ -5937,6 +6687,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -5958,6 +6710,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -5974,6 +6728,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar/thumbnail
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -5994,6 +6750,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar/thumbnail
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -6011,9 +6769,13 @@ public interface PetApiInterface {
   /**
    * Set the pet's avatar thumbnail as base64
    *
+   * <p>Accepts either a single base64-encoded thumbnail or an array of candidates; the server
+   * selects the most suitable one.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a single base64-encoded thumbnail or
-   * an array of candidates; the server selects the most suitable one.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param setPetAvatarThumbnailRequest (required)
@@ -6030,9 +6792,13 @@ public interface PetApiInterface {
   /**
    * Set the pet's avatar thumbnail as base64, with its status code, headers and body.
    *
+   * <p>Accepts either a single base64-encoded thumbnail or an array of candidates; the server
+   * selects the most suitable one.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a single base64-encoded thumbnail or
-   * an array of candidates; the server selects the most suitable one.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar/thumbnail
    *
    * @param petId (required)
    * @param setPetAvatarThumbnailRequest (required)
@@ -6052,6 +6818,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/avatar/thumbnail
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6075,6 +6843,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/avatar/thumbnail
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -6090,10 +6860,14 @@ public interface PetApiInterface {
   /**
    * Update a pet's notification preferences
    *
+   * <p>Submits preferences as an application/x-www-form-urlencoded form. Used to exercise
+   * array-field (repeated-key) serialization and optional-field omission so the wire bytes are
+   * identical across every SDK.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Submits preferences as an
-   * application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key)
-   * serialization and optional-field omission so the wire bytes are identical across every SDK.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/preferences
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6107,10 +6881,14 @@ public interface PetApiInterface {
   /**
    * Update a pet's notification preferences, with its status code, headers and body.
    *
+   * <p>Submits preferences as an application/x-www-form-urlencoded form. Used to exercise
+   * array-field (repeated-key) serialization and optional-field omission so the wire bytes are
+   * identical across every SDK.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Submits preferences as an
-   * application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key)
-   * serialization and optional-field omission so the wire bytes are identical across every SDK.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/preferences
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6127,6 +6905,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/preferences
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6146,6 +6926,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/preferences
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -6162,6 +6944,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -6183,6 +6967,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -6203,6 +6989,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}
+   *
    * @param petId ID of pet to update (required)
    * @param pet Pet object that needs to be updated (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -6220,6 +7008,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}
+   *
    * @param petId ID of pet to update (required)
    * @param pet Pet object that needs to be updated (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -6236,6 +7026,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6256,6 +7048,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId ID of pet to update (required)
@@ -6272,6 +7066,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -6292,6 +7088,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId ID of pet to update (required)
@@ -6308,6 +7106,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PATCH /pet/{petId}/profile
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -6326,6 +7126,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PATCH /pet/{petId}/profile
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -6342,9 +7144,12 @@ public interface PetApiInterface {
   /**
    * Update a part of a pet's profile
    *
+   * <p>A property that is left out keeps its value, and a property that is null is cleared.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer A property that is left out keeps its value, and a
-   * property that is null is cleared.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PATCH /pet/{petId}/profile
    *
    * @param petId ID of the pet to update (required)
    * @param petProfileUpdate (required)
@@ -6358,9 +7163,12 @@ public interface PetApiInterface {
   /**
    * Update a part of a pet's profile, with its status code, headers and body.
    *
+   * <p>A property that is left out keeps its value, and a property that is null is cleared.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer A property that is left out keeps its value, and a
-   * property that is null is cleared.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PATCH /pet/{petId}/profile
    *
    * @param petId ID of the pet to update (required)
    * @param petProfileUpdate (required)
@@ -6377,6 +7185,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PATCH /pet/{petId}/profile
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6398,6 +7208,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PATCH /pet/{petId}/profile
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId ID of the pet to update (required)
@@ -6412,9 +7224,13 @@ public interface PetApiInterface {
   /**
    * Upload the pet's adoption certificate
    *
+   * <p>Attaches a single adoption certificate document. No metadata fields are required alongside
+   * the file.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Attaches a single adoption certificate document. No
-   * metadata fields are required alongside the file.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/certificate
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6428,9 +7244,13 @@ public interface PetApiInterface {
   /**
    * Upload the pet's adoption certificate, with its status code, headers and body.
    *
+   * <p>Attaches a single adoption certificate document. No metadata fields are required alongside
+   * the file.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Attaches a single adoption certificate document. No
-   * metadata fields are required alongside the file.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/certificate
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6447,6 +7267,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/certificate
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6466,6 +7288,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/certificate
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -6481,10 +7305,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6498,10 +7325,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record, with its status code, headers and body.
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -6518,6 +7348,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6537,6 +7369,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/documents
+   *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
    *
@@ -6553,6 +7387,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -6573,6 +7409,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/documents
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -6589,10 +7427,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param body (required)
@@ -6608,10 +7449,13 @@ public interface PetApiInterface {
   /**
    * Attach a vet document or health record, with its status code, headers and body.
    *
+   * <p>Accepts either a multipart upload with document classification fields, or a raw octet-stream
+   * for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts either a multipart upload with document
-   * classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer
-   * to stream bytes directly.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * @param petId (required)
    * @param body (required)
@@ -6629,6 +7473,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6650,6 +7496,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/documents
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -6666,6 +7514,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>POST /pet/{petId}/documents
    *
    * <p>Performs the operation and returns as soon as the response headers arrive, with the body
    * unread and undecoded, so a very large response can be read as a stream.
@@ -6686,6 +7536,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>POST /pet/{petId}/documents
+   *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *
    * @param petId (required)
@@ -6702,6 +7554,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/scan
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -6722,6 +7576,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/scan
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -6738,9 +7594,13 @@ public interface PetApiInterface {
   /**
    * Upload a scan of the pet's paperwork
    *
+   * <p>Accepts the scan in any image format and returns the processed scan in whatever format the
+   * server chooses.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts the scan in any image format and returns the
-   * processed scan in whatever format the server chooses.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/scan
    *
    * @param petId (required)
    * @param body The scanned paperwork (required)
@@ -6757,6 +7617,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/scan
    *
    * <p>Overload that selects the request content-type among the types this operation declares
    * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
@@ -6784,6 +7646,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/scan
+   *
    * <p>Overload that selects the request content-type among the types this operation declares
    * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
    * Passing {@code null} defaults to the first declared type.
@@ -6806,9 +7670,13 @@ public interface PetApiInterface {
   /**
    * Upload a scan of the pet's paperwork, with its status code, headers and body.
    *
+   * <p>Accepts the scan in any image format and returns the processed scan in whatever format the
+   * server chooses.
+   *
    * <p>Tags: pet <br>
-   * Security: petStoreBasic or petStoreBearer Accepts the scan in any image format and returns the
-   * processed scan in whatever format the server chooses.
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/scan
    *
    * @param petId (required)
    * @param body The scanned paperwork (required)
@@ -6826,6 +7694,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/scan
    *
    * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
    * the headers with the credential, and the body. The arguments are those of the operation, and
@@ -6851,6 +7721,8 @@ public interface PetApiInterface {
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /pet/{petId}/scan
+   *
    * <p>Convenience overload of {@link #uploadPetScanAsRequest} that sends the default request
    * content-type.
    *
@@ -6871,6 +7743,8 @@ public interface PetApiInterface {
    *
    * <p>Tags: pet <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /pet/{petId}/scan
    *
    * <p>Convenience overload that omits the optional {@code options} argument.
    *

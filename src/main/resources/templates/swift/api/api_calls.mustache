@@ -41,7 +41,7 @@
             switch response.statusCode {
 {{#vendorExtensions.swiftView.successResponses}}
             case {{statusCode}}:
-                return try ObjectSerializer.deserialize(response.body, as: {{{decodedType}}}.self)
+                return try BaseApi.decodeBody(response, as: {{{decodedType}}}.self)
                     .map {{{unionMap}}}
 {{/vendorExtensions.swiftView.successResponses}}
             default:
@@ -50,7 +50,7 @@
                 var lastError: Error?
 {{#vendorExtensions.swiftView.successResponses}}
                 do {
-                    if let value = try ObjectSerializer.deserialize(response.body, as: {{{decodedType}}}.self){{{tupleValue}}} {
+                    if let value = try BaseApi.decodeCandidate(response, as: {{{decodedType}}}.self){{{tupleValue}}} {
                         return {{{vendorExtensions.op.successUnionType}}}(value)
                     }
                 } catch {

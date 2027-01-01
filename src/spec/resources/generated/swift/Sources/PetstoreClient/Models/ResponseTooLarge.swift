@@ -55,3 +55,5 @@ public struct ResponseTooLarge: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.reason), forKey: .reason)
   }
 }
+
+extension ResponseTooLarge: JSONObjectModel {}

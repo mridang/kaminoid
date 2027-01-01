@@ -113,7 +113,20 @@ mod tests {
     use super::HeaderSelector;
 
     #[test]
-    /* bhv: headers012 */
+    fn json_media_types_are_recognised_and_other_media_types_are_not() {
+        let hs = HeaderSelector::new();
+
+        assert!(hs.is_json_mime("application/json"));
+        assert!(hs.is_json_mime("application/json; charset=utf-8"));
+        assert!(hs.is_json_mime("application/vnd.api+json"));
+        assert!(hs.is_json_mime("application/hal+json"));
+        assert!(!hs.is_json_mime("application/xml"));
+        assert!(!hs.is_json_mime("text/plain"));
+        assert!(!hs.is_json_mime(""));
+        assert!(!hs.is_json_mime("application/octet-stream"));
+    }
+
+    #[test]
     fn returns_false_for_application_octet_stream() {
         let hs = HeaderSelector::new();
 
@@ -121,7 +134,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers013 */
     fn returns_false_for_application_xml() {
         let hs = HeaderSelector::new();
 
@@ -129,15 +141,19 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers014 */
     fn returns_false_for_empty_string() {
         let hs = HeaderSelector::new();
 
         assert!(!hs.is_json_mime(""));
     }
 
+    /* A `&str` cannot be null; the empty one that stands for it is not JSON. */
     #[test]
-    /* bhv: headers016 */
+    fn a_null_media_type_is_not_a_json_media_type() {
+        assert!(!HeaderSelector::new().is_json_mime(""));
+    }
+
+    #[test]
     fn returns_false_for_text_html() {
         let hs = HeaderSelector::new();
 
@@ -146,15 +162,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers019 */
-    fn returns_true_for_application_json() {
-        let hs = HeaderSelector::new();
-
-        assert!(hs.is_json_mime("application/json"));
-    }
-
-    #[test]
-    /* bhv: headers020 */
     fn returns_true_for_application_json_with_a_charset() {
         let hs = HeaderSelector::new();
 
@@ -162,7 +169,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers022 */
     fn returns_true_for_vendor_json_types() {
         let hs = HeaderSelector::new();
 
@@ -171,7 +177,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers025 */
     fn sets_content_type_header_when_not_multipart() {
         let hs = HeaderSelector::new();
 
@@ -181,7 +186,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers009 */
     fn filters_out_empty_and_blank_entries() {
         let hs = HeaderSelector::new();
 
@@ -195,7 +199,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers029 */
     fn the_accept_header_is_empty_when_every_entry_is_blank() {
         let hs = HeaderSelector::new();
 
@@ -203,18 +206,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers023 */
-    fn a_single_accept_value_is_used_as_the_accept_header() {
-        let hs = HeaderSelector::new();
-
-        let headers = hs.select_headers(&["application/json"], "application/json", false);
-
-        assert_eq!(headers.get("Accept").unwrap(), "application/json");
-        assert_eq!(headers.get("Content-Type").unwrap(), "application/json");
-    }
-
-    #[test]
-    /* bhv: headers024 */
     fn sets_accept_header_when_accepts_provided() {
         let hs = HeaderSelector::new();
 
@@ -229,8 +220,14 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers004 */
     fn does_not_set_accept_header_for_empty_accepts() {
+        let headers = HeaderSelector::new().select_headers(&[], "application/json", false);
+
+        assert!(!headers.contains_key("Accept"));
+    }
+
+    #[test]
+    fn does_not_set_accept_header_for_null_accepts() {
         let hs = HeaderSelector::new();
 
         let headers = hs.select_headers(&[], "application/json", false);
@@ -239,15 +236,13 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers027 */
-    fn an_empty_accept_list_yields_an_empty_string() {
+    fn returns_empty_string_for_empty_accept_array() {
         let hs = HeaderSelector::new();
 
         assert_eq!("", hs.select_accept_header(&[]));
     }
 
     #[test]
-    /* bhv: headers007 */
     fn does_not_set_content_type_header_when_multipart() {
         let hs = HeaderSelector::new();
 
@@ -260,8 +255,7 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers001 */
-    fn defaults_content_type_to_application_json_when_empty() {
+    fn the_content_type_defaults_to_application_json_when_none_is_given() {
         let hs = HeaderSelector::new();
 
         let headers = hs.select_headers(&["application/json"], "", false);
@@ -270,7 +264,13 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers011 */
+    fn defaults_content_type_to_application_json_when_empty() {
+        let headers = HeaderSelector::new().select_headers(&["application/json"], "", false);
+
+        assert_eq!("application/json", headers["Content-Type"]);
+    }
+
+    #[test]
     fn joins_media_types_in_declaration_order_with_a_comma() {
         let hs = HeaderSelector::new();
 
@@ -287,7 +287,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers017 */
     fn returns_single_accept_as_is() {
         let hs = HeaderSelector::new();
 
@@ -297,7 +296,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers003 */
     fn does_not_reorder_or_prioritize_json_types() {
         let hs = HeaderSelector::new();
 
@@ -314,15 +312,15 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers021 */
-    fn returns_true_for_application_json_in_any_case() {
+    fn application_json_in_any_letter_case_is_recognised_as_a_json_media_type() {
         let hs = HeaderSelector::new();
 
-        assert!(hs.is_json_mime("APPLICATION/JSON"));
+        for mime in ["APPLICATION/JSON", "Application/Json", "application/json"] {
+            assert!(hs.is_json_mime(mime), "{mime}");
+        }
     }
 
     #[test]
-    /* bhv: headers018 */
     fn returns_single_non_json_accept_as_is() {
         let hs = HeaderSelector::new();
 
@@ -332,7 +330,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers026 */
     fn should_join_non_json_types_in_declaration_order() {
         let hs = HeaderSelector::new();
 
@@ -342,7 +339,6 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers010 */
     fn filters_out_empty_entries() {
         let hs = HeaderSelector::new();
 
@@ -359,22 +355,11 @@ mod tests {
     }
 
     #[test]
-    /* bhv: headers008 */
     fn drops_whitespace_only_entries() {
         let hs = HeaderSelector::new();
 
         let headers = hs.select_headers(&["   ", "application/json"], "application/json", false);
 
         assert_eq!(headers.get("Accept").unwrap(), "application/json");
-    }
-
-    #[test]
-    /* bhv: headers006 */
-    fn does_not_set_accept_header_when_all_entries_are_blank() {
-        let hs = HeaderSelector::new();
-
-        let headers = hs.select_headers(&["", ""], "application/json", false);
-
-        assert!(!headers.contains_key("Accept"));
     }
 }

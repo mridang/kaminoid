@@ -20,6 +20,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"math/rand/v2"
 	"mime/multipart"
 	"net/http"
@@ -33,6 +34,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -524,6 +526,11 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 			return nil, nil, err
 		}
 	}
+	/* The default query parameters are checked here too, before a token request. */
+	defaultQuery, err := presentQuery(b.config.defaultQueryParams)
+	if err != nil {
+		return nil, nil, err
+	}
 	var streamer StreamingApiClient
 	if stream {
 		var ok bool
@@ -533,9 +540,9 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 	}
 	requestURL := params.path
 	if !strings.HasPrefix(requestURL, "http://") && !strings.HasPrefix(requestURL, "https://") {
-		// Strip trailing slash from baseUrl when path starts with `/` so
-		// baseUrl='https://x/' + path='/y' produces 'https://x/y', not
-		// 'https://x//y' which most servers route to 404.
+		/* Strip trailing slash from baseUrl when path starts with `/` so
+		 * baseUrl='https://x/' + path='/y' produces 'https://x/y', not
+		 * 'https://x//y' which most servers route to 404. */
 		base := b.config.BaseURL()
 		if strings.HasPrefix(params.path, "/") {
 			base = strings.TrimRight(base, "/")
@@ -703,7 +710,7 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 			}
 			attemptURL = attemptURL + separator + queryString
 		}
-		attemptURL = withDefaultQuery(attemptURL, callRawQuery, b.config.defaultQueryParams)
+		attemptURL = withDefaultQuery(attemptURL, callRawQuery, defaultQuery)
 		/* The per-call raw query goes after everything the SDK encoded, as written. */
 		attemptURL = appendRawQuery(attemptURL, callRawQuery)
 
@@ -763,7 +770,7 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 		}
 
 		/* A deadline spent while the credential was being obtained is a timeout: the
-		 * request never reaches the transport (misc030). The budget is read from
+		 * request never reaches the transport. The budget is read from
 		 * the clock; the context also carries the budget as a real deadline. */
 		if !budgetDeadline.IsZero() && !clk.Now().Before(budgetDeadline) {
 			return "", nil, errors_pkg.NewNetworkTimeoutException("the call timed out before it was sent", context.DeadlineExceeded)
@@ -1023,9 +1030,14 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 				} else {
 					/* Never a stream for a non-2xx: a bounded part of the error
 					 * body is read and the connection closed, and the typed error
-					 * is raised from it as for a buffered call. */
+					 * is raised from it as for a buffered call. A body that breaks
+					 * keeps the bytes that arrived, and only a cancellation wins
+					 * over the status. */
 					response = streamed.ReadBounded(streamErrorBodyLimit)
 					streamed = nil
+					if errors.Is(streamCtx.Err(), context.Canceled) {
+						return nil, nil, fmt.Errorf("the call was cancelled: %w", context.Canceled)
+					}
 				}
 			}
 		} else {
@@ -1085,7 +1097,7 @@ func (b *baseApi) invokeCall(params invokeApiParams, stream bool) (*ApiHttpRespo
 		 * cannot be replayed is not sent again. */
 		if response.StatusCode == http.StatusUnauthorized && !replayed && !streamBody && !ownAuthorization {
 			if challenger, ok := effectiveAuth.(auth.ChallengeAuthenticator); ok {
-				// A server may send one line per scheme, so every line is read, joined as one value.
+				/* A server may send one line per scheme, so every line is read, joined as one value. */
 				if challenge := strings.Join(response.Headers.Values("WWW-Authenticate"), ", "); challenge != "" && challenger.AcceptChallenge(challenge) {
 					replayed = true
 					attempt = 1
@@ -1507,9 +1519,21 @@ func requestMethod(method string) (string, error) {
 
 // requestQueryValue returns the query value of a Request call as text, or a
 // list of texts for a list; a nil value is left out (the second result is false).
-func requestQueryValue(value any) (any, bool) {
+// An object, or a list with an item that is an object or a list, is a
+// *SerializationException, because a query has no text for one (D47).
+func requestQueryValue(name string, value any) (any, bool, error) {
 	if value == nil {
-		return nil, false
+		return nil, false, nil
+	}
+	if err := rejectNestedItem(name, value); err != nil {
+		return nil, false, err
+	}
+	if _, isList := toStringSlice(value); !isList && isNestedValue(value) {
+		key := ""
+		if entries, _ := objectEntries(value); len(entries) > 0 {
+			key = entries[0][0]
+		}
+		return nil, false, nestedParameterValue(name, key)
 	}
 	if rv := reflect.ValueOf(value); (rv.Kind() == reflect.Slice || rv.Kind() == reflect.Array) && rv.Type().Elem().Kind() != reflect.Uint8 {
 		items := make([]string, 0, rv.Len())
@@ -1518,25 +1542,30 @@ func requestQueryValue(value any) (any, bool) {
 				items = append(items, stringify(item))
 			}
 		}
-		return items, true
+		return items, true, nil
 	}
-	return stringify(value), true
+	return stringify(value), true, nil
 }
 
 // presentQuery returns the query values by name as text, without the nil ones.
-func presentQuery(query map[string]any) map[string]any {
+// A value that a query cannot carry is a *SerializationException.
+func presentQuery(query map[string]any) (map[string]any, error) {
 	present := make(map[string]any, len(query))
-	for name, value := range query {
-		if text, ok := requestQueryValue(value); ok {
+	for _, name := range orderedKeys(query, nil) {
+		text, ok, err := requestQueryValue(name, query[name])
+		if err != nil {
+			return nil, err
+		}
+		if ok {
 			present[name] = text
 		}
 	}
-	return present
+	return present, nil
 }
 
-// withDefaultQuery adds the default query parameters of the client to a URL, in
-// name order. One whose name the URL or the raw query of the call already carries
-// is left out, so what the call sends wins.
+// withDefaultQuery adds the default query parameters of the client, as
+// presentQuery returns them, to a URL, in name order. One whose name the URL or
+// the raw query of the call already carries is left out, so what the call sends wins.
 func withDefaultQuery(requestURL, rawQuery string, defaults map[string]any) string {
 	if len(defaults) == 0 {
 		return requestURL
@@ -1547,7 +1576,7 @@ func withDefaultQuery(requestURL, rawQuery string, defaults map[string]any) stri
 		name, _, _ := strings.Cut(pair, "=")
 		sent[name] = true
 	}
-	missing := presentQuery(defaults)
+	missing := maps.Clone(defaults)
 	for name := range defaults {
 		if sent[name] || sent[encodeQueryValue(name, false)] {
 			delete(missing, name)
@@ -1629,7 +1658,10 @@ func (b *baseApi) request(ctx context.Context, method, path string, query map[st
 	if !strings.HasPrefix(path, "/") && !strings.HasPrefix(path, "http://") && !strings.HasPrefix(path, "https://") {
 		return nil, ErrInvalidRequestPath
 	}
-	queryParams := presentQuery(query)
+	queryParams, err := presentQuery(query)
+	if err != nil {
+		return nil, err
+	}
 	/* The headers of the call win over the default headers like the headers of
 	 * WithHeaders do, which in turn win over them. */
 	merged := make(map[string]string, len(headers))
@@ -1835,7 +1867,8 @@ func serializeBodyOrdered(body any, contentType string, rawBody bool, order []st
 		}
 	}
 
-	if contentType == "text/plain" {
+	/* An object or a list has no text form, so it stays JSON below. */
+	if isTextMediaType(contentType) && !isNestedValue(body) {
 		if err := refuseNonFinite("body", body); err != nil {
 			return nil, err
 		}
@@ -1852,12 +1885,17 @@ func serializeBodyOrdered(body any, contentType string, rawBody bool, order []st
 			 *    `+` for spaces (HTML form-encoding), matching every other SDK.
 			 * url.Values.Encode also sorts keys for deterministic output. */
 			var pairs []string
-			add := func(k, v string, allowReserved bool) {
+			add := func(k, v string, allowReserved bool) error {
+				/* A lone surrogate has no UTF-8 form: its bytes are refused, not sent. */
+				if !utf8.ValidString(k) || !utf8.ValidString(v) {
+					return newSerializationException("a form field holds text that is not valid UTF-8", nil)
+				}
 				if allowReserved {
 					pairs = append(pairs, url.QueryEscape(k)+"="+encodeQueryAllowingReserved(v))
-					return
+					return nil
 				}
 				pairs = append(pairs, url.QueryEscape(k)+"="+url.QueryEscape(v))
+				return nil
 			}
 			for _, k := range orderedKeys(params, order) {
 				v := params[k]
@@ -1879,7 +1917,9 @@ func serializeBodyOrdered(body any, contentType string, rawBody bool, order []st
 					if err != nil {
 						return nil, err
 					}
-					add(k, string(text), allowReserved)
+					if err := add(k, string(text), allowReserved); err != nil {
+						return nil, err
+					}
 					continue
 				}
 				if isFormComposite(v) {
@@ -1888,23 +1928,36 @@ func serializeBodyOrdered(body any, contentType string, rawBody bool, order []st
 						return nil, err
 					}
 					for _, text := range texts {
-						add(k, text, allowReserved)
+						if err := add(k, text, allowReserved); err != nil {
+							return nil, err
+						}
 					}
 					continue
 				}
 				if items, isArray := toStringSlice(v); isArray {
 					for _, item := range items {
-						add(k, item, allowReserved)
+						if err := add(k, item, allowReserved); err != nil {
+							return nil, err
+						}
 					}
 					continue
 				}
-				add(k, stringify(v), allowReserved)
+				if err := add(k, stringify(v), allowReserved); err != nil {
+					return nil, err
+				}
 			}
 			return []byte(strings.Join(pairs, "&")), nil
 		}
 	}
 
 	return serialize(body)
+}
+
+// isTextMediaType reports whether a declared Content-Type is a text/* type,
+// whatever its casing and its parameters.
+func isTextMediaType(contentType string) bool {
+	mediaType, _, _ := strings.Cut(contentType, ";")
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(mediaType)), "text/")
 }
 
 // isFormComposite reports whether a form-urlencoded field value is a model, a

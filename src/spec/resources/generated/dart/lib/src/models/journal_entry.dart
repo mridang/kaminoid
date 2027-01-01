@@ -96,9 +96,9 @@ class JournalEntry {
       );
     }
     for (final v in _values) {
-      if (v is! Map && !(v is TextEntry || v is LinesEntry || false)) {
+      if (!(v is TextEntry || v is LinesEntry || false)) {
         throw SerializationException(
-          'Cannot serialize JournalEntry: ${v.runtimeType} is not a variant of JournalEntry',
+          'JournalEntry holds a value that is not one of its variants',
         );
       }
     }

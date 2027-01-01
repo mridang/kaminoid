@@ -169,7 +169,8 @@ abstract class AbstractApiClient
   /// Platform seam: decompress [bytes] according to [contentEncoding].
   ///
   /// The native transport decodes `gzip`/`deflate` with dart:io codecs and
-  /// raises an [ApiException] on a Content-Encoding lie; the web transport relies
+  /// raises an [ApiException] on a Content-Encoding lie and a [NetworkException]
+  /// when the body stops inside its compressed data; the web transport relies
   /// on the browser having already decoded the response and returns [bytes]
   /// unchanged. An empty encoding passes bytes through on both.
   Uint8List decompressBytes(Uint8List bytes, String contentEncoding);
@@ -204,7 +205,8 @@ abstract class AbstractApiClient
   /// Platform seam: decode the response [body] of a stream call according to
   /// [contentEncoding], without buffering it. The native transport decodes
   /// `gzip`/`deflate` with dart:io codecs and raises an [ApiException] for an
-  /// encoding it cannot decode; the web transport relies on the browser having
+  /// encoding it cannot decode, and a body that stops inside its compressed data
+  /// ends with a [NetworkException]; the web transport relies on the browser having
   /// already decoded the response. The default returns [body] unchanged.
   Stream<List<int>> decompressStream(
     Stream<List<int>> body,
@@ -681,6 +683,9 @@ abstract class AbstractApiClient
           : decompressBytesWithin(rawBytes, contentEncoding, maxBytes);
     } on ResponseTooLargeException catch (e) {
       throw _tooLarge(streamedResponse, e.limit);
+    } on NetworkException {
+      /* A body that stops inside its compressed data never arrived in full. */
+      rethrow;
     } on ApiException catch (e) {
       throw ApiException(
         statusCode: streamedResponse.statusCode,
@@ -879,12 +884,22 @@ abstract class AbstractApiClient
     final defaultHeaders = noDefaultHeaders
         ? const <String, String>{}
         : _defaultHeadersOfCall();
-    defaultHeaders.forEach((name, value) {
-      if (!callNames.contains(name.toLowerCase())) {
-        merged[name] = value;
+    /* Each set goes in ascending ordinal order and replaces every spelling of
+     * its names that [merged] already holds, so the value that sorts last wins
+     * the same in every run. */
+    for (final set in [
+      {
+        for (final entry in defaultHeaders.entries)
+          if (!callNames.contains(entry.key.toLowerCase()))
+            entry.key: entry.value,
+      },
+      headers,
+    ]) {
+      for (final name in set.keys.toList()..sort()) {
+        merged.removeWhere((key, _) => key.toLowerCase() == name.toLowerCase());
+        merged[name] = set[name]!;
       }
-    });
-    merged.addAll(headers);
+    }
 
     /* Header names are case-insensitive (RFC 9110 section 5.1): a caller's
      * `user-agent` or `x-request-id` in any case, even with an empty value,
@@ -954,7 +969,7 @@ abstract class AbstractApiClient
     });
     http.BaseRequest request;
 
-    /* package:http's auto-redirect re-sends Authorization / Cookie /
+    /* package:http's auto-redirect re-sends Authorization, Cookie and
      * Proxy-Authorization across cross-origin 3xx redirects by default,
      * leaking bearer tokens to attacker-controlled hosts. We disable
      * auto-redirect on the underlying request and follow Location headers
@@ -1010,7 +1025,7 @@ abstract class AbstractApiClient
     if (_transportOptions.followRedirects && !noRedirect) {
       final maxRedirects = _transportOptions.maxRedirects ?? 20;
       /* Extend the cross-origin strip set with API-key header names declared
-       * in the spec. The standard `Authorization` / `Cookie` /
+       * in the spec. The standard `Authorization`, `Cookie`,
        * `Proxy-Authorization` allowlist does not cover bespoke credentials
        * carried in custom headers like `X-API-Key` or `X-Internal-Key`, so
        * we add every spec-declared apiKey-in-header name (lowercased)

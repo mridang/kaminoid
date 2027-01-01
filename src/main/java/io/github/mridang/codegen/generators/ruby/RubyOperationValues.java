@@ -8,6 +8,7 @@ import static io.github.mridang.codegen.generators.OptionalBlock.isSet;
 import io.github.mridang.codegen.generators.OptionalBlock;
 import io.github.mridang.codegen.generators.auth.AuthenticatorCall;
 import io.github.mridang.codegen.generators.model.DocText;
+import io.github.mridang.codegen.generators.model.TypeNode;
 import io.github.mridang.codegen.generators.operation.DecidedArgumentSlot;
 import io.github.mridang.codegen.generators.operation.DecidedOperationView;
 import io.github.mridang.codegen.generators.operation.DecidedParameter;
@@ -20,9 +21,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.annotation.Nullable;
 import org.openapitools.codegen.CodegenOperation;
 import org.openapitools.codegen.CodegenParameter;
+import org.openapitools.codegen.CodegenProperty;
 
 /**
  * The values the logicless Ruby API templates read, for one API class and each of its operations.
@@ -30,6 +34,12 @@ import org.openapitools.codegen.CodegenParameter;
  * a choice is two such lists of which one is empty, and a separator sits on its row.
  */
 final class RubyOperationValues {
+
+    /** The name the deserializer reads a {@code type: string} decimal by; no schema can have it, because it holds colons. */
+    private static final String DECIMAL_TEXT_TYPE = "BigDecimal::Text";
+
+    /** The last type name of a printed type, with the brackets that close after it. */
+    private static final Pattern INNERMOST_TYPE = Pattern.compile("[\\w:]+(>*)$");
 
     private static final AuthenticatorCall AUTHENTICATOR = new AuthenticatorCall("scheme_authenticator(%s%s)",
             "requirement_authenticator(%s%s)", ", scopes: { %s }", "%s => [%s]",
@@ -246,6 +256,31 @@ final class RubyOperationValues {
     }
 
     /**
+     * The format the prelude writes the body in: {@code date}, {@code byte} or {@code decimal} for a body of that
+     * format, or for a list or a map whose innermost items have it, and null for every other body. A decimal is
+     * named only when its schema is a string, because a number is written as it is (D96). The value cannot tell its
+     * format: a Ruby {@code DateTime} is a {@code Date}, bytes are a {@code String}, and a {@code BigDecimal} does
+     * not know whether it travels as a number or as a string.
+     */
+    @Nullable
+    private static String bodyFormat(@Nullable final CodegenParameter body) {
+        if (body == null) {
+            return null;
+        }
+        boolean date = body.isDate;
+        boolean bytes = body.isByteArray;
+        boolean decimal = "BigDecimal".equals(body.dataType) && !body.isNumber;
+        CodegenProperty item = body.items != null ? body.items : body.getAdditionalProperties();
+        while (item != null) {
+            date = item.isDate;
+            bytes = item.isByteArray;
+            decimal = isDecimalText(item);
+            item = inner(item);
+        }
+        return date ? "date" : bytes ? "byte" : decimal ? "decimal" : null;
+    }
+
+    /**
      * The ordered multipart body (D287) for the prelude: its argument name, the Ruby expression of each leading
      * position's encoding (with the separator before it) and of the later positions'. Empty when none.
      */
@@ -314,7 +349,11 @@ final class RubyOperationValues {
         view.put("cookieBlocks", when(!op.cookieParams.isEmpty()));
         view.put("formBlocks", when(!op.formParams.isEmpty()));
         final boolean ordered = op.formParams.isEmpty() && PositionalParts.isOrdered(op.bodyParam);
-        view.put("unionBodies", OptionalBlock.of(op.formParams.isEmpty() && !ordered ? op.bodyParam : null));
+        final String format = op.formParams.isEmpty() && !ordered ? bodyFormat(op.bodyParam) : null;
+        view.put("unionBodies", OptionalBlock.of(
+                op.formParams.isEmpty() && !ordered && format == null ? op.bodyParam : null));
+        view.put("formattedBodies", format == null ? List.of() : List.of(Map.of(
+                "paramName", op.bodyParam.paramName, "format", format, "contentType", view.get("contentTypeArg"))));
         view.put("orderedTable", orderedTable(ordered ? op.bodyParam : null));
         view.put("nilBodyLines", OptionalBlock.of(op.formParams.isEmpty() && op.bodyParam == null
                 ? "request_body = nil"
@@ -489,17 +528,50 @@ final class RubyOperationValues {
                 final String separator = i == responses.size() - 1 ? "" : ", ";
                 final Object code = success.get("statusCode");
                 final String status = code == null ? "" : range ? "'" + code + "'" : String.valueOf(code);
-                final boolean bytes = success.get("member") instanceof SuccessResponses.Member member && member.isBytes();
-                pairs.add(status + " => '" + (bytes ? BetterRubyCodegen.BYTE_RETURN_TYPE : success.get("returnType")) + "'" + separator);
+                final TypeNode leaf = success.get("member") instanceof SuccessResponses.Member member ? leafOf(member.node()) : null;
+                final TypeNode.Scalar scalar = leaf instanceof TypeNode.Scalar found ? found : null;
+                final boolean bytes = scalar != null && scalar.kind() == TypeNode.ScalarKind.BYTES;
+                final boolean text = scalar != null && scalar.kind() == TypeNode.ScalarKind.DECIMAL
+                        && scalar.wire() == TypeNode.Wire.JSON_STRING;
+                pairs.add(status + " => '" + decodedAs(String.valueOf(success.get("returnType")), bytes, text) + "'" + separator);
             }
             byStatus = true;
         } else if (op.vendorExtensions.get("deserializeReturnType") != null) {
             type = String.valueOf(op.vendorExtensions.get("deserializeReturnType"));
-        } else if (call.callReturns()) {
-            type = op.returnType;
+        } else if (call.callReturns() && op.returnType != null) {
+            CodegenProperty leaf = op.returnProperty;
+            while (leaf != null && inner(leaf) != null) {
+                leaf = inner(leaf);
+            }
+            type = decodedAs(op.returnType, leaf != null && leaf.isByteArray, leaf != null && isDecimalText(leaf));
         }
         view.put("decodedType", byStatus ? "{ " + String.join("", pairs) + " }"
                 : type == null ? "nil" : "'" + type + "'");
+    }
+
+    /** The type name the deserializer reads a result by. Its innermost type, the last one in {@code type}, says how bytes and a string decimal travel. */
+    private static String decodedAs(final String type, final boolean bytes, final boolean decimalText) {
+        final String name = bytes ? BetterRubyCodegen.BYTE_RETURN_TYPE : decimalText ? DECIMAL_TEXT_TYPE : null;
+        final Matcher last = INNERMOST_TYPE.matcher(type);
+        return name == null || !last.find() ? type : type.substring(0, last.start()) + name + last.group(1);
+    }
+
+    /** The innermost type of a list or a map, or the type itself. */
+    @Nullable
+    private static TypeNode leafOf(@Nullable final TypeNode node) {
+        return node instanceof TypeNode.ListOf list ? leafOf(list.item())
+                : node instanceof TypeNode.MapOf map ? leafOf(map.value()) : node;
+    }
+
+    /** The item of a list or a map, or null for any other schema. */
+    @Nullable
+    private static CodegenProperty inner(final CodegenProperty property) {
+        return property.items != null ? property.items : property.getAdditionalProperties();
+    }
+
+    /** Whether the schema is a {@code type: string} decimal, which travels as a JSON string (D96). */
+    private static boolean isDecimalText(final CodegenProperty property) {
+        return "BigDecimal".equals(property.dataType) && !property.isNumber;
     }
 
     /**

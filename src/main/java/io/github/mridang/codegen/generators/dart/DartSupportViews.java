@@ -511,6 +511,7 @@ public final class DartSupportViews {
     static void roundTrips(Map<String, Object> data, @Nullable Object rows) {
         final List<Map<String, Object>> tuples = new ArrayList<>();
         final List<String> models = new ArrayList<>();
+        final List<Map<String, Object>> views = new ArrayList<>();
         for (final Object declared : list(rows)) {
             final Map<?, ?> row = map(declared);
             final CodegenModel model = (CodegenModel) Objects.requireNonNull(row.get("model"));
@@ -518,6 +519,10 @@ public final class DartSupportViews {
             final String classname = text(named == null ? model.classname : named);
             if (!OptionalBlock.isSet(model.vendorExtensions.get("isTuple"))) {
                 models.add(classname);
+                final Object view = model.vendorExtensions.get("dartModel");
+                if (view != null) {
+                    views.add(Map.of("classname", classname, "view", view));
+                }
                 continue;
             }
             final List<Map<String, Object>> samples = new ArrayList<>();
@@ -531,6 +536,7 @@ public final class DartSupportViews {
         }
         data.put("dartTupleRoundTrips", tuples);
         data.put("dartModelRoundTrips", models);
+        data.put("dartModelChecks", views);
     }
 
     static Map<String, Object> sample(CodegenProperty property, boolean last) {

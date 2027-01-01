@@ -69,3 +69,5 @@ public struct PetMatchPage: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.nextCursor), forKey: .nextCursor)
   }
 }
+
+extension PetMatchPage: JSONObjectModel {}

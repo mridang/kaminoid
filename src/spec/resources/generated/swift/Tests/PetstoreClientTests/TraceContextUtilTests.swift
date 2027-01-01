@@ -17,31 +17,15 @@ import Testing
 
 @Suite(.serialized) final class TraceContextUtilTests {
 
-  // bhv: tracing007
-  @Test("adding trace context does nothing when no tracer is active")
-  func testAddingTraceContextDoesNothingWhenNoTracerIsActive() {
-    var headers: [String: String] = [
-      "X-Existing": "value"
-    ]
-
-    // InjectTraceContext should be a no-op when tracing is not configured.
-    // It should not modify existing headers.
-    TraceContextUtil.injectTraceContext(headers: &headers)
-
-    #expect(headers["X-Existing"] == "value")
-  }
-
-  // bhv: tracing003
   @Test("empty headers do not cause exception")
-  func testEmptyHeadersAreAccepted() {
+  func testEmptyHeadersDoNotCauseException() {
     var headers: [String: String] = [:]
 
     // Should not crash with empty headers dictionary
     TraceContextUtil.injectTraceContext(headers: &headers)
   }
 
-  // bhv: tracing001
-  @Test("does not inject traceparent without o tel")
+  @Test("does not inject traceparent without OTel")
   func testDoesNotInjectTraceparentWithoutOTel() {
     var headers: [String: String] = [:]
 
@@ -50,8 +34,7 @@ import Testing
     #expect(headers["traceparent"] == nil)
   }
 
-  // bhv: tracing002
-  @Test("does not inject tracestate without o tel")
+  @Test("does not inject tracestate without OTel")
   func testDoesNotInjectTracestateWithoutOTel() {
     var headers: [String: String] = [:]
 
@@ -60,9 +43,8 @@ import Testing
     #expect(headers["tracestate"] == nil)
   }
 
-  // bhv: tracing010
   @Test("adding trace context preserves the Authorization header")
-  func testPreservesAuthorizationHeader() {
+  func testAddingTraceContextPreservesTheAuthorizationHeader() {
     var headers: [String: String] = ["Authorization": "Bearer token123"]
 
     TraceContextUtil.injectTraceContext(headers: &headers)
@@ -70,18 +52,7 @@ import Testing
     #expect(headers["Authorization"] == "Bearer token123")
   }
 
-  // bhv: tracing011
-  @Test("adding trace context preserves the Content-Type header")
-  func testPreservesContentTypeHeader() {
-    var headers: [String: String] = ["Content-Type": "application/json"]
-
-    TraceContextUtil.injectTraceContext(headers: &headers)
-
-    #expect(headers["Content-Type"] == "application/json")
-  }
-
-  // bhv: tracing012
-  @Test("preserves x request ID header")
+  @Test("preserves X Request ID header")
   func testPreservesXRequestIDHeader() {
     var headers: [String: String] = ["X-Request-ID": "req-12345"]
 
@@ -90,9 +61,8 @@ import Testing
     #expect(headers["X-Request-ID"] == "req-12345")
   }
 
-  // bhv: tracing009
   @Test("adding trace context preserves all existing headers")
-  func testPreservesAllExistingHeaders() {
+  func testAddingTraceContextPreservesAllExistingHeaders() {
     var headers: [String: String] = [
       "Authorization": "Bearer token",
       "Content-Type": "application/json",
@@ -110,7 +80,6 @@ import Testing
   /// actually used: an unreachable or ignored hook would mean trace context
   /// is never injected. The propagator is process-wide state, so the suite
   /// is serialized and this test restores it.
-  // bhv: misc002
   @Test("a trace propagator the caller registers injects trace context and keeps existing headers")
   func testATracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders() {
     let traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
@@ -124,6 +93,39 @@ import Testing
 
     #expect(headers["traceparent"] == traceparent)
     #expect(headers["X-Existing"] == "value")
+  }
+
+  @Test("replacing the trace propagator while other calls inject trace context is race free")
+  func testReplacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree() async {
+    defer { TraceContextUtil.propagator = nil }
+
+    let seen = await withTaskGroup(of: [[String: String]].self) { group in
+      for _ in 0..<4 {
+        group.addTask {
+          for _ in 0..<200 {
+            TraceContextUtil.propagator = { _ in }
+            await _Concurrency.Task.yield()
+            TraceContextUtil.propagator = { headers in headers["traceparent"] = "00-abc-def-01" }
+            await _Concurrency.Task.yield()
+          }
+          return []
+        }
+        group.addTask {
+          var injected: [[String: String]] = []
+          for _ in 0..<200 {
+            var headers: [String: String] = [:]
+            TraceContextUtil.injectTraceContext(headers: &headers)
+            injected.append(headers)
+            await _Concurrency.Task.yield()
+          }
+          return injected
+        }
+      }
+      return await group.reduce(into: []) { $0 += $1 }
+    }
+
+    #expect(seen.count == 800)
+    #expect(seen.allSatisfy { $0.isEmpty || $0 == ["traceparent": "00-abc-def-01"] })
   }
 
   // MARK: - With an active OpenTelemetry span
@@ -187,7 +189,6 @@ import Testing
       traceState: TraceState(entries: entries) ?? TraceState())
   }
 
-  // bhv: tracing006
   @Test("injects traceparent when a span is active")
   func testInjectsTraceparentWhenASpanIsActive() {
     let (span, exporter, provider) = withActiveSpan()
@@ -207,7 +208,6 @@ import Testing
       "the span must reach the exporter once")
   }
 
-  // bhv: tracing005
   @Test("includes tracestate when present on the active span")
   func testIncludesTracestateWhenPresentOnTheActiveSpan() {
     let (span, _, _) = withActiveSpan(parent: remoteParent(state: "vendor=value"))
@@ -222,7 +222,6 @@ import Testing
     #expect(headers["tracestate"] == "vendor=value")
   }
 
-  // bhv: tracing008
   @Test("omits tracestate when empty on the active span")
   func testOmitsTracestateWhenEmptyOnTheActiveSpan() {
     let (span, _, _) = withActiveSpan()
@@ -239,7 +238,6 @@ import Testing
   }
 
   @Test(arguments: [(true, "01"), (false, "00")])
-  // bhv: tracing004
   func testFormatsTraceFlagsCorrectlyOnTheActiveSpan(sampled: Bool, flags: String) {
     let (span, _, _) = withActiveSpan(sampled: sampled)
     defer {

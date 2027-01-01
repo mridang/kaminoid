@@ -106,6 +106,8 @@ class DocumentsApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: DocumentShapes
         :raises ApiException: if fails to make API call
+
+        GET /search/documents
         """
         result = await self.search_documents_with_http_info(
             options=options,

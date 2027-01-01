@@ -283,7 +283,7 @@ export class FormatDefaults {
     }
     /**
      * 4.8 — `format: time`. Accept a string (parsed via
-     * parsePlainTime, which throws RangeError on bad input) or
+     * parsePlainTime, which refuses any other text) or
      * an already-constructed PlainTime instance. The @Transform decorator
      * normally handles the string case but bypasses ObjectSerializer when
      * callers construct models by hand.

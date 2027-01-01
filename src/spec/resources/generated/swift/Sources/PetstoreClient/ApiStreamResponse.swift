@@ -47,6 +47,7 @@ public final class ApiStreamResponse: @unchecked Sendable {
   let control: StreamFlowControl?
   private let lock = NSLock()
   private var closed = false
+  let turns = ReadTurns()
 
   /// Creates a response.
   ///
@@ -88,9 +89,82 @@ public final class ApiStreamResponse: @unchecked Sendable {
     lock.withLock { closed }
   }
 
+  /// Hands the body to one reader at a time, in the order they asked: an
+  /// `AsyncThrowingStream` ends the process when two tasks wait on it at once.
+  final class ReadTurns: @unchecked Sendable {
+    private let lock = NSLock()
+    private var taken = false
+    private var nextWaiter = 0
+    private var waiters: [(id: Int, continuation: CheckedContinuation<Void, any Error>)] = []
+
+    /// Waits for the turn. A reader that is cancelled while it waits gets `CancellationError`.
+    func take() async throws {
+      let id: Int? = lock.withLock {
+        if !taken {
+          taken = true
+          return nil
+        }
+        nextWaiter += 1
+        return nextWaiter
+      }
+      guard let waiter = id else { return }
+      try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation {
+          (continuation: CheckedContinuation<Void, any Error>) in
+          enqueue(waiter, continuation)
+        }
+      } onCancel: {
+        self.drop(waiter)
+      }
+    }
+
+    /// Gives the turn to the reader that has waited longest.
+    func pass() {
+      let next: CheckedContinuation<Void, any Error>? = lock.withLock {
+        if waiters.isEmpty {
+          taken = false
+          return nil
+        }
+        return waiters.removeFirst().continuation
+      }
+      next?.resume()
+    }
+
+    private func enqueue(_ id: Int, _ continuation: CheckedContinuation<Void, any Error>) {
+      let ready: Result<Void, any Error>? = lock.withLock {
+        if _Concurrency.Task.isCancelled { return .failure(CancellationError()) }
+        if !taken {
+          taken = true
+          return .success(())
+        }
+        waiters.append((id: id, continuation: continuation))
+        return nil
+      }
+      if let ready = ready { continuation.resume(with: ready) }
+    }
+
+    private func drop(_ id: Int) {
+      let dropped: CheckedContinuation<Void, any Error>? = lock.withLock {
+        guard let index = waiters.firstIndex(where: { $0.id == id }) else { return nil }
+        return waiters.remove(at: index).continuation
+      }
+      dropped?.resume(throwing: CancellationError())
+    }
+  }
+
   /// Takes the next chunk of the body through `iterator`, telling the transfer
-  /// that the reader is waiting and then that it took the chunk.
+  /// that the reader is waiting and then that it took the chunk. Reads that
+  /// overlap take turns, so each gets a chunk of its own.
   func nextChunk(_ iterator: inout AsyncThrowingStream<Data, Error>.AsyncIterator) async throws
+    -> Data?
+  {
+    try await turns.take()
+    defer { turns.pass() }
+    return try await read(&iterator)
+  }
+
+  /// As ``nextChunk(_:)`` for a reader that already has its turn.
+  func read(_ iterator: inout AsyncThrowingStream<Data, Error>.AsyncIterator) async throws
     -> Data?
   {
     if let failure = control?.abortFailure { throw failure }
@@ -106,14 +180,19 @@ public final class ApiStreamResponse: @unchecked Sendable {
   /// raised from it. The body text is decoded for a text content type and is
   /// Base64 text otherwise, as a buffered response is.
   ///
+  /// A read that breaks keeps the bytes that arrived.
+  ///
   /// - Parameter maxBytes: The most bytes to read.
   /// - Returns: The buffered response.
   public func readBounded(maxBytes: Int) async -> ApiHttpResponse {
     var collected = Data()
     var iterator = body.makeAsyncIterator()
-    while collected.count < maxBytes {
-      guard let chunk = try? await nextChunk(&iterator) else { break }
-      collected.append(chunk.prefix(maxBytes - collected.count))
+    do {
+      while collected.count < maxBytes, let chunk = try await nextChunk(&iterator) {
+        collected.append(chunk.prefix(maxBytes - collected.count))
+      }
+    } catch {
+      /* A read that breaks keeps the bytes that arrived. */
     }
     close()
     let contentType = headers.value(forName: "content-type") ?? ""

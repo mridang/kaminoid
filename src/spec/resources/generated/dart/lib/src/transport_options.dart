@@ -18,11 +18,11 @@ final _headerName = RegExp(r"^[A-Za-z0-9!#$%&'*+\-.^_`|~]+$");
 
 final _proxyUserInfo = RegExp(r'^([A-Za-z][A-Za-z0-9+.\-]*://)?[^/?#]*@');
 
-/// [proxy] for an error message, its `user:password@` shown as `***@`.
-String _proxyForMessage(String proxy) => proxy.replaceFirstMapped(
-  _proxyUserInfo,
-  (match) => '${match[1] ?? ''}***@',
-);
+/// [proxy] for an error message, its `user:password@` shown as
+/// `***@` and without its query string and fragment.
+String _proxyForMessage(String proxy) => proxy
+    .replaceFirst(RegExp(r'[?#].*$', dotAll: true), '')
+    .replaceFirstMapped(_proxyUserInfo, (match) => '${match[1] ?? ''}***@');
 
 /// Decodes a response body sent with one `Content-Encoding`: the body as it
 /// arrived on the wire in, the decoded body out. It may throw when the body is
@@ -348,7 +348,7 @@ class TransportOptionsBuilder {
 
   /// Set the path to a custom CA certificate bundle.
   ///
-  /// Pass the file path to a PEM-encoded CA certificate, or null.
+  /// Pass the file path to a PEM- or DER-encoded CA certificate, or null.
   TransportOptionsBuilder caCertPath(String? val) {
     _caCertPath = val;
     return this;

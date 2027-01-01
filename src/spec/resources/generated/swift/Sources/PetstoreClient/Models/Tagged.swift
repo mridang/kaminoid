@@ -67,3 +67,5 @@ public struct Tagged: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.modes), forKey: .modes)
   }
 }
+
+extension Tagged: JSONObjectModel {}

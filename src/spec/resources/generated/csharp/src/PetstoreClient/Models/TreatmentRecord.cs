@@ -17,24 +17,42 @@ namespace PetstoreClient.Models;
 /// Same members as PetTreatment declared in non-alphabetical order
 /// </summary>
 [JsonConverter(typeof(TreatmentRecordConverter))]
-public record TreatmentRecord
+public record TreatmentRecord : global::PetstoreClient.IOpenUnion
 {
-    /// <summary>Value equality on the retained variants, in order. Records synthesize Equals(object) over this.</summary>
+    /// <summary>Value equality on the distinct retained variants, in order. Records synthesize Equals(object) over this.</summary>
     public virtual bool Equals(TreatmentRecord? other)
     {
         return other is not null
             && (
                 ReferenceEquals(this, other)
                 || global::PetstoreClient.ObjectSerializer.StructuralEquals(
-                    MatchedInstances,
-                    other.MatchedInstances
+                    DistinctInstances(),
+                    other.DistinctInstances()
                 )
             );
     }
 
     public override int GetHashCode()
     {
-        return global::PetstoreClient.ObjectSerializer.StructuralHashCode(MatchedInstances);
+        return global::PetstoreClient.ObjectSerializer.StructuralHashCode(DistinctInstances());
+    }
+
+    /* The retained variants with every repeat of an equal value left out. */
+    private List<object> DistinctInstances()
+    {
+        List<object> distinct = [];
+        foreach (object instance in MatchedInstances)
+        {
+            if (
+                !distinct.Exists(kept =>
+                    global::PetstoreClient.ObjectSerializer.StructuralEquals(kept, instance)
+                )
+            )
+            {
+                distinct.Add(instance);
+            }
+        }
+        return distinct;
     }
 
     /// <summary>The string form shows the values the union holds, each in its own string form, so a secret stays masked.</summary>
@@ -224,7 +242,7 @@ public record TreatmentRecord
             if (!value.HoldsOnlyVariants)
             {
                 throw new JsonException(
-                    $"A value of type {value.ActualInstance?.GetType().Name ?? "null"} is not a variant of the TreatmentRecord union"
+                    "TreatmentRecord holds a value that is not one of its variants"
                 );
             }
             /* anyOf is inclusive, so emit the union of every retained variant's

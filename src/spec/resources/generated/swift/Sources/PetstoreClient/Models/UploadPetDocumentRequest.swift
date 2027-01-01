@@ -118,3 +118,5 @@ public struct UploadPetDocumentRequest: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.swatch), forKey: .swatch)
   }
 }
+
+extension UploadPetDocumentRequest: JSONObjectModel {}

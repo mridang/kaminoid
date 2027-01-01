@@ -191,6 +191,12 @@ impl ConfigurationBuilder {
         self
     }
 
+    /// Removes the call hook set earlier, so the calls run without one.
+    pub fn clear_call_hook(mut self) -> Self {
+        self.call_hook = None;
+        self
+    }
+
     /// Sets query parameters that every request carries, for example a tenant or an API
     /// version. A parameter the call sends itself, as a documented parameter or in its
     /// raw query, wins over the default of the same name. A value is a string, a number,

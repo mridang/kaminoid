@@ -48,6 +48,76 @@ module Petstore::Client
     # the transport hook that reports the response head as soon as it arrives.
     SINK_KEY = :petstore_client_stream_sink
 
+    # Inflates a gzip body of one or more members (RFC 1952 section 2.2), or one
+    # zlib stream when +gzip+ is false. When a member ends, the next one starts at
+    # its magic bytes. Bytes after a member that do not start with the magic end
+    # the body: they and everything after them are ignored. A partial magic waits
+    # for the next chunk.
+    #
+    # @api private
+    class GzipMemberInflater
+      MAGIC = "\x1F\x8B".b.freeze
+
+      # @param gzip [Boolean] true for gzip members, false for a zlib stream
+      def initialize(gzip)
+        @gzip = gzip
+        @inflater = new_inflater
+        @trailer = ''.b
+        @ended = false
+      end
+
+      # @param chunk [String] compressed bytes
+      # @return [String] the decoded bytes of this chunk
+      def inflate(chunk)
+        input = @trailer + chunk.b
+        @trailer = ''.b
+        output = ''.b
+        until @ended || input.empty?
+          inflater = @inflater
+          if inflater.nil?
+            # A new member starts here: wait for its magic bytes, or end the body when it is not one.
+            if input.bytesize < MAGIC.bytesize && MAGIC.start_with?(input)
+              @trailer = input
+              break
+            end
+            @ended = !input.start_with?(MAGIC)
+            break if @ended
+
+            inflater = @inflater = new_inflater
+          end
+
+          consumed_before = inflater.total_in
+          output << inflater.inflate(input)
+          break unless inflater.finished?
+
+          # The input after the end of this member is what the next one starts with.
+          used = inflater.total_in - consumed_before
+          input = input.byteslice(used, input.bytesize - used) || ''.b
+          inflater.close
+          @inflater = nil
+          @ended = !@gzip
+        end
+        output
+      end
+
+      # @return [Boolean] true when no member is left open, not even within its magic bytes
+      def finished?
+        @inflater.nil? && @trailer.empty?
+      end
+
+      # Frees the decoder of a member that is still open.
+      # @return [void]
+      def close
+        @inflater&.close
+      end
+
+      private
+
+      def new_inflater
+        Zlib::Inflate.new(@gzip ? Zlib::MAX_WBITS + 16 : Zlib::MAX_WBITS)
+      end
+    end
+
     # @return [Integer, nil] the status code, once the head has arrived
     attr_reader :status
 
@@ -151,8 +221,8 @@ module Petstore::Client
     def decode_with(encoding)
       @encoding = encoding
       @inflater = case encoding
-                  when 'gzip', 'x-gzip' then Zlib::Inflate.new(Zlib::MAX_WBITS + 16)
-                  when 'deflate' then Zlib::Inflate.new(Zlib::MAX_WBITS)
+                  when 'gzip', 'x-gzip' then GzipMemberInflater.new(true)
+                  when 'deflate' then GzipMemberInflater.new(false)
                   end
     end
 
@@ -208,7 +278,7 @@ module Petstore::Client
     # @param token [CancellationToken] the token of the client
     # @return [void]
     def bind_cancellation(token)
-      unbind = token.on_cancel { cancel_call }
+      unbind = token.__send__(:on_cancel) { cancel_call }
       bound = @lock.synchronize do
         @unbind = unbind unless @released
         !@released
@@ -298,7 +368,8 @@ module Petstore::Client
     end
 
     def finish_body
-      fail_with(decode_error(Zlib::BufError.new('the compressed body ended before its end marker'))) if @inflater && !@inflater.finished?
+      # An empty body holds no compressed data, so it is no cut one.
+      fail_with(cut_short(EOFError.new('the compressed body ended before its end marker'))) if @inflater && @delivered.positive? && !@inflater.finished?
       @ended = true
       release
       halt
@@ -329,6 +400,15 @@ module Petstore::Client
         response_headers: @headers,
         request_method: @method,
         request_path: @path
+      )
+      with_cause(built, error)
+    end
+
+    # The network error for a body that stops inside its compressed data.
+    def cut_short(error)
+      built = Errors::StreamException.new(
+        message: "Failed to decompress #{@encoding} response body: #{error.message}",
+        request_method: @method, request_path: @path
       )
       with_cause(built, error)
     end

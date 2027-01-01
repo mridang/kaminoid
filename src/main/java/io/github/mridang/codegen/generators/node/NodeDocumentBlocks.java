@@ -3,6 +3,7 @@ package io.github.mridang.codegen.generators.node;
 import io.github.mridang.codegen.generators.OptionalBlock;
 import io.github.mridang.codegen.generators.model.DecidedModel;
 import io.github.mridang.codegen.generators.model.DocText;
+import io.github.mridang.codegen.generators.model.Shape;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -81,6 +82,8 @@ final class NodeDocumentBlocks {
         examples(data);
         operations(data);
         roundTrip(data);
+        modelRules(data);
+        nullBody(data);
     }
 
     /** Puts the lists of the API information and of the package section. */
@@ -97,6 +100,9 @@ final class NodeDocumentBlocks {
         for (final String key : List.of("authors", "homepageUrl", "repositoryUrl", "documentationUrl",
                 "issueTrackerUrl")) {
             data.put(key + "Lines", line(data.get(key)));
+        }
+        if (!on(data.get("homepageUrl"))) {
+            data.put("homepageUrlLines", line(data.get("infoContactUrl")));
         }
     }
 
@@ -246,6 +252,85 @@ final class NodeDocumentBlocks {
                     "firstOfBlocks", alias || oneOf ? List.of(Map.of("variants", variants)) : List.of()));
         }
         data.put("roundTripRows", rows);
+    }
+
+    /**
+     * Puts what the tests of the serialization rules read of every model: the fields of each model that is
+     * a JSON object, the unions with a discriminator, the unions without one, and a decimal property.
+     */
+    void modelRules(Map<String, Object> data) {
+        final List<Map<String, Object>> objects = new ArrayList<>();
+        final List<Map<String, Object>> discriminated = new ArrayList<>();
+        final List<Map<String, Object>> open = new ArrayList<>();
+        final List<String> decimals = new ArrayList<>();
+        for (final Object entry : list(data.get("roundTripModels"))) {
+            final Map<?, ?> row = (Map<?, ?>) entry;
+            if (!(row.get("model") instanceof CodegenModel model)
+                    || !(model.vendorExtensions.get("decided") instanceof DecidedModel decided)) {
+                continue;
+            }
+            final String classname = text(row.get("classname"));
+            final boolean union = on(row.get("isUnion")) || decided.exclusiveUnion() || decided.inclusiveUnion();
+            if (union && OptionalBlock.isSet(decided.discriminator())) {
+                discriminated.add(Map.of("classname", classname));
+            } else if (union) {
+                open.add(Map.of("classname", classname));
+            } else if (on(row.get("isObject")) && !on(model.vendorExtensions.get("isTuple"))) {
+                final List<Map<String, Object>> fields = new ArrayList<>();
+                for (final DecidedModel.Field field : decided.fields()) {
+                    fields.add(ruleField(field));
+                    final Shape shape = field.shape();
+                    if (shape != null && shape.decimalNumber()) {
+                        decimals.add(field.wireLiteral());
+                    }
+                }
+                objects.add(Map.of("classname", classname, "fieldRows", fields));
+            }
+        }
+        data.put("nodeObjectModels", objects);
+        data.put("nodeDiscriminatedUnions", discriminated);
+        data.put("nodeOpenUnions", open);
+        // The request test needs a key that sorts after the other keys of its body.
+        data.put("nodeDecimalKeys", decimals.stream().filter(name -> name.compareTo("f") > 0).sorted().limit(1).toList());
+    }
+
+    private static Map<String, Object> ruleField(DecidedModel.Field field) {
+        final Shape shape = field.shape();
+        return Map.of("name", text(field.name()), "wireLiteral", field.wireLiteral(),
+                "writesNull", field.writesNull() || field.threeState(),
+                "defaulted", NodeModelBlocks.refusesNullDespiteDefault(field),
+                "time", shape != null && shape.time(),
+                "freeForm", shape != null && (shape.any() || shape.freeForm()),
+                "union", shape != null && shape.unionAlias() ? text(shape.refName()) : "");
+    }
+
+    /** Puts the first operation whose required arguments are path parameters and a required body. */
+    void nullBody(Map<String, Object> data) {
+        final Object info = data.get("apiInfo");
+        final List<Map<String, Object>> found = new ArrayList<>();
+        for (final Object entry : info instanceof Map ? list(((Map<?, ?>) info).get("apis")) : List.of()) {
+            if (!(((Map<?, ?>) entry).get("operations") instanceof Map<?, ?> group)) {
+                continue;
+            }
+            for (final Object operation : list(group.get("operation"))) {
+                final CodegenOperation op = (CodegenOperation) operation;
+                if (!found.isEmpty() || op.bodyParam == null || !op.bodyParam.required || op.getHasFormParams()
+                        || op.requiredParams.size() != op.pathParams.size() + 1) {
+                    continue;
+                }
+                final List<Object> arguments = new ArrayList<>();
+                for (final CodegenParameter parameter : op.pathParams) {
+                    arguments.add("bigint".equals(parameter.dataType) ? "7n" : parameter.isNumeric ? "7" : "'sample'");
+                }
+                arguments.add("null");
+                found.add(Map.of("clientPropertyName", text(group.get("clientPropertyName")),
+                        "nickname", text(op.nickname),
+                        "arguments", NodeOperationBlocks.separated(arguments, ", "),
+                        "message", "Missing the required parameter '" + op.bodyParam.paramName + "' when calling "
+                                + text(group.get("classname")) + "." + text(op.nickname)));
+            }
+        }
+        data.put("nodeNullBodies", found);
     }
 
     private static Map<String, Object> variant(@Nullable String type) {

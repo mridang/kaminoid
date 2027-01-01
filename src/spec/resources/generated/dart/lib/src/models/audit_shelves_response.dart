@@ -40,12 +40,12 @@ class AuditShelvesResponse {
         'Cannot serialize AuditShelvesResponse: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is List<ShelfSlot> || v is Map<String, Object> || false)) {
       throw SerializationException(
-        'Cannot serialize AuditShelvesResponse: ${v.runtimeType} is not a variant of AuditShelvesResponse',
+        'AuditShelvesResponse holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 

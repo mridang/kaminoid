@@ -20,7 +20,8 @@ import asyncio
 import base64
 import contextlib
 import contextvars
-import gzip
+import io
+import itertools
 import re
 import socket
 import ssl
@@ -86,6 +87,15 @@ _CLOSED_MESSAGE = 'ApiClient has been closed and can no longer send requests'
 # How often the idle watchdog of a streamed body looks at the clock while a read is armed.
 _WATCHDOG_TICK_SECONDS = 0.05
 
+_GZIP_MAGIC = b'\x1f\x8b'
+"""The first two bytes of a gzip member."""
+
+_ZSTD_MAGICS = (b'\x28\xb5\x2f\xfd', *(bytes([first]) + b'\x2a\x4d\x18' for first in range(0x50, 0x60)))
+"""The first four bytes of a zstd frame, and of the skippable frames that hold no content (RFC 8878)."""
+
+_DECODED_CHUNK = 65536
+"""The most bytes a streamed body reads, or holds back decoded, at a time."""
+
 _DECODE_INPUT_CHUNK = 256
 """Compressed bytes fed to a decoder at a time when it has no output limit of its own."""
 
@@ -99,6 +109,7 @@ class _Exchange(NamedTuple):
     body: Any
     timeout: Optional[float]
     opened: List[OpenedBody]
+    deadline: Optional[float] = None
 
 
 class _Drain(NamedTuple):
@@ -265,14 +276,93 @@ class _CancellableHTTPSConnectionPool(urllib3.connectionpool.HTTPSConnectionPool
     ConnectionCls = _CancellableHTTPSConnection
 
 
-def _network_exception(error: urllib3.exceptions.HTTPError) -> NetworkException:
+class _Deadline(float):
+    """The clock reading a call must end by, with the timeout it was made from for the error text."""
+
+    milliseconds: int
+
+    def __new__(cls, at: float, milliseconds: int) -> '_Deadline':
+        instance = super().__new__(cls, at)
+        instance.milliseconds = milliseconds
+        return instance
+
+    def later(self, seconds: float) -> '_Deadline':
+        """The same budget with ``seconds`` that do not count against it."""
+        return _Deadline(self + seconds, self.milliseconds)
+
+
+def _timed_out(milliseconds: Optional[int]) -> NetworkTimeoutException:
+    """The error of a call that used up its timeout, the same text in every SDK (D402)."""
+    if milliseconds is None:
+        return NetworkTimeoutException(message='Request timed out')
+    return NetworkTimeoutException(message=f'Request timed out after {milliseconds} ms')
+
+
+def _proxy_address(url: str) -> str:
+    """The ``host:port`` a transport dials for a proxy URL, without its user information.
+
+    A URL without a port means the default port of its scheme, 80 for ``http`` and 443 for
+    ``https``, and an IPv6 host keeps its brackets.
+    """
+    parts = urlsplit(url)
+    host = parts.hostname or ''
+    if ':' in host:
+        host = f'[{host}]'
+    port = parts.port or (443 if parts.scheme.lower() == 'https' else 80)
+    return f'{host}:{port}'
+
+
+_PEM_CERTIFICATE = re.compile(
+    r'-----BEGIN (?P<label>(?:X509 |TRUSTED )?CERTIFICATE)-----.*?-----END (?P=label)-----', re.DOTALL
+)
+_PEM_CERTIFICATE_BEGIN = re.compile(r'-----BEGIN (?:X509 |TRUSTED )?CERTIFICATE-----')
+
+
+def _der_certificate(data: bytes) -> Optional[bytes]:
+    """``data`` when the bytes of a CA file have no PEM marker, so they can only be a DER certificate."""
+    return None if b'-----BEGIN ' in data else data
+
+
+def _ca_certificate_fault(data: bytes) -> Optional[str]:
+    """Why the bytes of a CA file are refused (D79), or ``None`` when every certificate in it can be read.
+
+    A file with no PEM marker is one DER certificate, or it has no PEM blocks.
+
+    Each block is parsed on its own, because OpenSSL skips a damaged block that stands beside a
+    good one, and a certificate that is silently skipped is a TLS failure later.
+    """
+    if _der_certificate(data) is not None:
+        try:
+            ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=data)
+        except (ssl.SSLError, ValueError):
+            return 'no PEM blocks found'
+        return None
+    text = data.decode('latin-1')
+    begun = len(_PEM_CERTIFICATE_BEGIN.findall(text))
+    if begun == 0:
+        return 'no X.509 certificate found in a PEM block'
+    blocks = [match.group() for match in _PEM_CERTIFICATE.finditer(text)]
+    if len(blocks) != begun:
+        return 'a CERTIFICATE block has no END line'
+    for block in blocks:
+        try:
+            ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT).load_verify_locations(cadata=block)
+        except (ssl.SSLError, ValueError) as error:
+            return str(error) or 'a CERTIFICATE block cannot be read'
+    return None
+
+
+def _network_exception(
+    error: urllib3.exceptions.HTTPError, timeout_ms: Optional[int] = None
+) -> NetworkException:
     """Classify a urllib3 transport failure as a network error or a timeout.
 
     Retries are disabled (``Retry(total=0)``), so a failure before the
     response arrives surfaces as ``MaxRetryError`` wrapping the real cause in
     ``reason``. ``NewConnectionError`` subclasses ``ConnectTimeoutError`` in
     urllib3 2.x, so it is checked first: a refused connection or a failed DNS
-    lookup is a network error, not a timeout.
+    lookup is a network error, not a timeout. A timeout of a call that has a
+    budget of ``timeout_ms`` is that budget running out and says so.
     """
     cause: BaseException = error
     if isinstance(error, urllib3.exceptions.MaxRetryError) and error.reason is not None:
@@ -285,7 +375,7 @@ def _network_exception(error: urllib3.exceptions.HTTPError) -> NetworkException:
     if isinstance(cause, urllib3.exceptions.NewConnectionError):
         return NetworkException(message=message)
     if isinstance(cause, (urllib3.exceptions.TimeoutError, TimeoutError)):
-        return NetworkTimeoutException(message=message)
+        return NetworkTimeoutException(message=message) if timeout_ms is None else _timed_out(timeout_ms)
     return NetworkException(message=message)
 
 
@@ -514,9 +604,11 @@ def _merge_headers(headers: Dict[str, str], overrides: Mapping[str, str]) -> Non
 
     Header names are case-insensitive (RFC 9110 section 5.1), so a default
     ``accept`` replaces the selector's ``Accept`` instead of both going on the
-    wire. The override's own spelling is kept.
+    wire. The override's own spelling is kept. The names are taken in ascending
+    order, so of two spellings of one name in ``overrides`` the last sorted one
+    is sent, whatever the order they were added in.
     """
-    for name, value in overrides.items():
+    for name, value in sorted(overrides.items(), key=lambda entry: entry[0]):
         _remove_header(headers, name)
         headers[name] = value
 
@@ -618,7 +710,7 @@ def _resolve_utf16_charset(charset: str, data: bytes) -> str:
 def _decode_with_charset(data: bytes, content_type: str) -> str:
     """Decode bytes using the charset from a Content-Type header.
 
-    Falls back to UTF-8 when the charset is missing or unknown. Uses
+    Falls back to UTF-8 when the charset is missing or unknown (D91). Uses
     ``errors='replace'`` so malformed bytes never raise. A BOM-less
     ``utf-16`` body is decoded as big-endian per RFC 2781.
     """
@@ -626,7 +718,8 @@ def _decode_with_charset(data: bytes, content_type: str) -> str:
     charset = _resolve_utf16_charset(charset, data)
     try:
         return data.decode(charset, errors='replace')
-    except LookupError:
+    except (LookupError, UnicodeError):
+        # Python has codecs that are no charset, such as ``undefined``, and refuse to decode.
         return data.decode('utf-8', errors='replace')
 
 
@@ -728,14 +821,123 @@ def _is_text_content_type(content_type: str) -> bool:
     ) or media_type.endswith('+json') or media_type.endswith('+xml')
 
 
+class _UndecodableBody(Exception):
+    """A compressed body that is corrupt."""
+
+
+class _CutOffBody(Exception):
+    """A body that stops inside its compressed data: like any other truncation, it never arrived in full."""
+
+    def __init__(self, encoding: str) -> None:
+        super().__init__(f'The response body stops inside its {encoding} data')
+
+
+class _BodyDecoder:
+    """Decodes a compressed body piece by piece, so what it holds stays small whatever the ratio.
+
+    A gzip body may be made of several members and a zstd body of several frames; the content of all
+    of them is the body. What follows the last one and does not start another is ignored.
+    """
+
+    def __init__(self, encoding: str) -> None:
+        self._encoding = encoding
+        self._magics: Tuple[bytes, ...] = ()
+        if encoding in ('gzip', 'x-gzip'):
+            self._magics = (_GZIP_MAGIC,)
+        elif encoding == 'zstd':
+            self._magics = _ZSTD_MAGICS
+        self._codec: Any = None
+        self._between = b''
+        self._ended = False
+
+    def decode(self, data: bytes) -> Iterator[bytes]:
+        """The decoded bytes of the next piece of the body.
+
+        Raises:
+            _UndecodableBody: If the piece is not what the encoding says.
+        """
+        if self._encoding in ('', 'identity'):
+            yield data
+            return
+        try:
+            if self._encoding == 'br':
+                if self._codec is None:
+                    self._codec = _brotli.Decompressor() if _brotli is not None else zlib.decompressobj(31)
+                if not hasattr(self._codec, 'can_accept_more_data'):
+                    # A brotli without an output limit: feed the input in small pieces instead.
+                    for start in range(0, len(data), _DECODE_INPUT_CHUNK):
+                        yield self._codec.process(data[start:start + _DECODE_INPUT_CHUNK])
+                    return
+                decoded = self._codec.process(data, output_buffer_limit=_DECODED_CHUNK)
+                # The codec can hold back output although it has taken all of the input.
+                while decoded or not self._codec.can_accept_more_data():
+                    yield decoded
+                    if self._codec.is_finished():
+                        return
+                    decoded = self._codec.process(b'', output_buffer_limit=_DECODED_CHUNK)
+                return
+            # The zstd codec has no output limit, so it is fed little at a time.
+            pieces = (
+                [data[start:start + _DECODE_INPUT_CHUNK] for start in range(0, len(data), _DECODE_INPUT_CHUNK)]
+                if self._encoding == 'zstd'
+                else [data]
+            )
+            for data in pieces:
+                while data and not self._ended:
+                    if self._codec is None or self._codec.eof:
+                        if self._codec is not None:
+                            # Another member may follow, and its first bytes may arrive in two pieces.
+                            self._between += data
+                            if not self._between.startswith(self._magics):
+                                self._ended = not any(magic.startswith(self._between) for magic in self._magics)
+                                break
+                            data, self._between = self._between, b''
+                        if self._encoding == 'zstd' and _zstandard is not None:
+                            self._codec = _zstandard.ZstdDecompressor().decompressobj()
+                        else:
+                            # wbits 31 reads a gzip member and 15 a zlib stream, which is what HTTP calls deflate.
+                            self._codec = zlib.decompressobj(15 if self._encoding == 'deflate' else 31)
+                    if self._encoding == 'zstd':
+                        yield self._codec.decompress(data)
+                        data = self._codec.unused_data if self._codec.eof else b''
+                    else:
+                        yield self._codec.decompress(data, _DECODED_CHUNK)
+                        data = self._codec.unused_data if self._codec.eof else self._codec.unconsumed_tail
+        except Exception as error:
+            raise _UndecodableBody(str(error)) from error
+
+    def finish(self) -> Iterator[bytes]:
+        """The bytes the codec still holds once the body has ended. An empty body is complete.
+
+        Raises:
+            _CutOffBody: If the body stopped inside its compressed data.
+        """
+        if self._codec is None:
+            return
+        if self._encoding == 'br':
+            if not self._codec.is_finished():
+                raise _CutOffBody(self._encoding)
+            return
+        while self._encoding != 'zstd' and not self._codec.eof:
+            held = self._codec.decompress(b'', _DECODED_CHUNK)
+            if not held:
+                break
+            yield held
+        # Bytes held back here are the start of another member that never came.
+        if not self._codec.eof or (self._between and not self._ended):
+            raise _CutOffBody(self._encoding)
+
+
 class _StreamBody:
     """An open streamed response body, tracked by the client so ``close()`` can cancel it.
 
     A read returns the next bytes as soon as some are available (decoded when
-    the server compressed the body). A failure of the connection, or a body that
-    ends before its declared length, is a :class:`StreamException`; a silence longer
-    than the idle timeout is a :class:`NetworkTimeoutException`, because the socket
-    timeout is set to it once the headers have arrived. :meth:`close` aborts the
+    the server compressed the body). A compressed body that is corrupt is an
+    :class:`ApiException`, as for a buffered call. A failure of the connection, or
+    a body that ends before its declared length or inside its compressed data,
+    is a :class:`StreamException`; a silence longer than the idle timeout
+    is a :class:`NetworkTimeoutException`, because the socket timeout is set to
+    it once the headers have arrived. :meth:`close` aborts the
     connection instead of draining it. The request's handle, and with it the
     client-level cancellation token, stays bound until the body ends or is
     closed: cancelling either while the body is open aborts the connection and
@@ -762,6 +964,11 @@ class _StreamBody:
         self._armed: Optional[object] = None
         self._idle_expired = False
         self._done = threading.Event()
+        self._encoding = (response.headers.get('content-encoding') or '').lower()
+        self._decoded = self._decode()
+        self._held = io.BytesIO()
+        # Two readers take turns.
+        self._turn = threading.Lock()
         sock = handle.socket()
         if sock is not None:
             # The call timeout stopped at the headers; from here a recv that stays
@@ -790,27 +997,46 @@ class _StreamBody:
 
         A read arms the idle watchdog on the client clock and disarms it when it returns.
         """
-        if self._idle_seconds is not None and not isinstance(self._clock, SystemClock):
-            # With the system clock the socket timeout is the idle timer; an injected clock
-            # is read by a watchdog for the length of this read.
-            arm = object()
-            self._armed = arm
-            threading.Thread(
-                target=self._watch,
-                args=(arm, self._clock.monotonic(), self._idle_seconds),
-                name='idle-watchdog',
-                daemon=True,
-            ).start()
-        try:
-            return self._read(size)
-        finally:
-            self._armed = None
+        with self._turn:
+            if self._idle_seconds is not None and not isinstance(self._clock, SystemClock):
+                # With the system clock the socket timeout is the idle timer; an injected clock
+                # is read by a watchdog for the length of this read.
+                arm = object()
+                self._armed = arm
+                threading.Thread(
+                    target=self._watch,
+                    args=(arm, self._clock.monotonic(), self._idle_seconds),
+                    name='idle-watchdog',
+                    daemon=True,
+                ).start()
+            try:
+                return self._read(size)
+            finally:
+                self._armed = None
 
     def _idle_message(self) -> str:
         """The message of a read that outlived the idle timeout, the same text in every SDK."""
         return f'The response body was silent for {int(round((self._idle_seconds or 0.0) * 1000))} ms'
 
-    def _read(self, size: int = -1) -> bytes:
+    def _decode(self) -> Iterator[bytes]:
+        """The decoded pieces of the body, up to the end of its compressed data."""
+        decoder = _BodyDecoder(self._encoding)
+        while chunk := self._response.read1(_DECODED_CHUNK, decode_content=False):
+            yield from decoder.decode(chunk)
+        yield from decoder.finish()
+
+    def _take(self, size: int) -> bytes:
+        """At most ``size`` bytes as soon as some are there; ``b''`` at the end."""
+        if self._encoding in ('', 'identity') or size == 0:
+            return self._response.read1(size, decode_content=False) or b''
+        while True:
+            data = self._held.read(size)
+            piece = None if data else next(self._decoded, None)
+            if piece is None:
+                return data
+            self._held = io.BytesIO(piece)
+
+    def _read(self, size: int) -> bytes:
         if self._cancelled:
             raise RuntimeError(_CLOSED_MESSAGE)
         self._check_call_cancelled()
@@ -820,13 +1046,13 @@ class _StreamBody:
             if size < 0:
                 chunks = []
                 while True:
-                    part = self._response.read1(65536, decode_content=True)
+                    part = self._take(_DECODED_CHUNK)
                     if not part:
                         break
                     chunks.append(part)
                 data = b''.join(chunks)
             else:
-                data = self._response.read1(size, decode_content=True) or b''
+                data = self._take(size)
         except Exception as error:
             if self._cancelled:
                 raise RuntimeError(_CLOSED_MESSAGE) from error
@@ -836,13 +1062,12 @@ class _StreamBody:
             if self._aborted:
                 raise ValueError('I/O operation on a closed stream') from error
             self._abort()
-            if isinstance(error, urllib3.exceptions.DecodeError):
+            if isinstance(error, _UndecodableBody):
                 # The body arrived but its Content-Encoding is corrupt: a response problem with
                 # the real status, as for a buffered call, never a lost connection.
-                encoding = (self._response.headers.get('content-encoding') or '').lower()
                 raise ApiException(
                     status_code=self._response.status,
-                    message=f'Failed to decompress {encoding} response body: {error}',
+                    message=f'Failed to decompress {self._encoding} response body: {error}',
                     response_headers=_response_headers(self._response.headers),
                 ) from error
             if isinstance(error, (urllib3.exceptions.TimeoutError, TimeoutError)):
@@ -990,31 +1215,34 @@ class DefaultApiClient:
             kwargs: Dict[str, Any] = {'maxsize': 10}
 
             # --- TLS / SSL ---
+            ca_data = b''
             if transport_options.ca_cert_path:
                 # Gap T4: fail fast on a user-supplied CA cert that cannot be
                 # read or parsed rather than silently falling back to the
                 # system trust store. If the caller explicitly asked for SSL
                 # pinning we must not pretend it succeeded -- validate the
-                # PEM eagerly at construction, even when verify_ssl is False.
+                # file eagerly at construction, even when verify_ssl is False.
                 try:
-                    ctx = ssl.create_default_context()
-                    ctx.load_verify_locations(cafile=transport_options.ca_cert_path)
-                except ssl.SSLError as e:
-                    # D79: a file with no PEM block says so, in the words of every SDK.
                     with open(transport_options.ca_cert_path, 'rb') as handle:
-                        cause = str(e) if b'-----BEGIN ' in handle.read() else 'no PEM blocks found'
-                    raise ValueError(
-                        f'failed to parse CA certificate from "{transport_options.ca_cert_path}": {cause}'
-                    ) from e
+                        ca_data = handle.read()
                 except OSError as e:
                     raise ValueError(
                         f'failed to read CA certificate from "{transport_options.ca_cert_path}": {e}'
                     ) from e
+                fault = _ca_certificate_fault(ca_data)
+                if fault is not None:
+                    raise ValueError(
+                        f'failed to parse CA certificate from "{transport_options.ca_cert_path}": {fault}'
+                    )
             if not transport_options.verify_ssl:
                 kwargs['cert_reqs'] = 'CERT_NONE'
                 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
             elif transport_options.ca_cert_path:
-                kwargs['ca_certs'] = transport_options.ca_cert_path
+                der = _der_certificate(ca_data)
+                if der is None:
+                    kwargs['ca_certs'] = transport_options.ca_cert_path
+                else:
+                    kwargs['ca_cert_data'] = der
                 kwargs['cert_reqs'] = 'CERT_REQUIRED'
 
             # --- Proxy ---
@@ -1042,7 +1270,9 @@ class DefaultApiClient:
                     kwargs['proxy_headers'] = {
                         'proxy-authorization': f'Basic {_proxy_token}'
                     }
-                self._pool_manager = urllib3.ProxyManager(transport_options.proxy, **kwargs)
+                self._pool_manager = urllib3.ProxyManager(
+                    f'{parsed_proxy.scheme}://{_proxy_address(transport_options.proxy)}', **kwargs
+                )
             else:
                 self._pool_manager = urllib3.PoolManager(**kwargs)
             self._pool_manager.pool_classes_by_scheme = {
@@ -1080,9 +1310,10 @@ class DefaultApiClient:
 
     def _default_headers(self, omitted: Sequence[str]) -> Dict[str, str]:
         """The default headers of the pool manager and of the transport, without the ``omitted`` ones."""
-        return _without_headers(
-            {**dict(self._pool_manager.headers or {}), **self._transport_options.default_headers}, omitted
-        )
+        merged: Dict[str, str] = {}
+        _merge_headers(merged, dict(self._pool_manager.headers or {}))
+        _merge_headers(merged, self._transport_options.default_headers)
+        return _without_headers(merged, omitted)
 
     def _has_default(self, name: str, omitted: Sequence[str]) -> bool:
         """Whether a default header that the call does not leave out has this name."""
@@ -1222,7 +1453,7 @@ class DefaultApiClient:
         if not handle._single_attempt and method.upper() in _IDEMPOTENT_METHODS and _is_replayable_body(body):
             retries = options.max_retries
         if deadline is None and options.timeout is not None and retries > 0:
-            deadline = self._clock.monotonic() + options.timeout / 1000.0
+            deadline = _Deadline(self._clock.monotonic() + options.timeout / 1000.0, options.timeout)
         attempt = 0
         while True:
             retry_after: Optional[str] = None
@@ -1692,7 +1923,7 @@ class DefaultApiClient:
             deadline = deadline_at
         elif self._transport_options.timeout is not None:
             timeout_seconds = self._transport_options.timeout / 1000.0
-            deadline = self._clock.monotonic() + timeout_seconds
+            deadline = _Deadline(self._clock.monotonic() + timeout_seconds, self._transport_options.timeout)
 
         # --- Redirects ---
         # Gap BH / Bucket 4.1: urllib3's built-in redirect handling (via
@@ -1714,7 +1945,9 @@ class DefaultApiClient:
         # implementations.
         opened: List[OpenedBody] = []
         try:
-            response = yield _Exchange(method, url, merged_headers, encoded_body, timeout_seconds, opened)
+            response = yield _Exchange(
+                method, url, merged_headers, encoded_body, timeout_seconds, opened, deadline
+            )
 
             # no_redirect means "do not follow redirects; return the 3xx
             # response as-is" -- not "throw on redirect". When redirects are
@@ -1738,7 +1971,7 @@ class DefaultApiClient:
             # caught before the network handler below.
             raise ValueError(f'Invalid request URL: {url}: {e}') from e
         except urllib3.exceptions.HTTPError as e:
-            raise _network_exception(e) from e
+            raise _network_exception(e, self._timeout_ms(deadline)) from e
         finally:
             # What the SDK opened for a body source is closed when the send is over; a stream the
             # caller passed to BodySource.once is never one of them.
@@ -1790,9 +2023,7 @@ class DefaultApiClient:
                 remaining = deadline - self._clock.monotonic()
                 if remaining <= 0:
                     DefaultApiClient._abort_response(response)
-                    raise NetworkTimeoutException(
-                        message='Request timed out: the timeout budget was used up while the response body was read'
-                    )
+                    raise _timed_out(self._timeout_ms(deadline))
                 # The read that ends a closed connection closes its socket, so the next
                 # pass finds it gone; there is nothing left to bound then.
                 sock = DefaultApiClient._live_socket(sock)
@@ -1805,6 +2036,12 @@ class DefaultApiClient:
             if limit is not None and total > limit:
                 raise _too_large(response, limit)
             chunks.append(chunk)
+
+    def _timeout_ms(self, deadline: Optional[float]) -> Optional[int]:
+        """The timeout behind ``deadline`` in milliseconds, or ``None`` for a call without one."""
+        if deadline is None:
+            return None
+        return deadline.milliseconds if isinstance(deadline, _Deadline) else self._transport_options.timeout
 
     @staticmethod
     def _wire_body(body: Any, opened: List[OpenedBody]) -> Any:
@@ -1840,7 +2077,8 @@ class DefaultApiClient:
         # trickles the body cannot hold the call past the budget one socket read at a time.
         deadline = deadline_at
         if deadline is None and self._transport_options.timeout is not None:
-            deadline = self._clock.monotonic() + self._transport_options.timeout / 1000.0
+            timeout = self._transport_options.timeout
+            deadline = _Deadline(self._clock.monotonic() + timeout / 1000.0, timeout)
         response = self._open(
             method,
             url,
@@ -1863,17 +2101,18 @@ class DefaultApiClient:
                 response, deadline, self._transport_options.max_response_bytes
             )
         except urllib3.exceptions.HTTPError as e:
-            raise _network_exception(e) from e
+            raise _network_exception(e, self._timeout_ms(deadline)) from e
         return self._buffered(response, raw_data)
 
     def _buffered(self, response: Any, raw_data: bytes) -> ApiHttpResponse:
         """The buffered response of a call, from the transport's response and its whole body."""
         limit = self._transport_options.max_response_bytes
         # A malformed Content-Encoding body (e.g. a server that
-        # advertises `gzip` but sends truncated / non-gzip bytes) arrived
+        # advertises `gzip` but sends non-gzip bytes) arrived
         # with a real response, so it surfaces as an ApiException
         # carrying that response's status -- never a NetworkException and
-        # never a raw gzip.BadGzipFile / zlib.error / OSError.
+        # never a raw zlib.error / OSError. One that stops inside its
+        # compressed data did not arrive in full: a NetworkException.
         content_encoding = (response.headers.get('content-encoding') or '').lower()
         decoders = self._transport_options.content_decoders
         # Refused before any decode, so an empty body with an unknown
@@ -1893,11 +2132,11 @@ class DefaultApiClient:
             raise _too_large(response, limit) from None
         except ApiException:
             raise
+        except _CutOffBody as e:
+            raise NetworkException(message=str(e), cause=e) from e
         except Exception as e:
-            # gzip.BadGzipFile (OSError), zlib.error, brotli.error, and
-            # zstandard.ZstdError are all direct/indirect subclasses of
-            # Exception with no shared codec base, so they are caught here
-            # as a group and re-raised as the SDK's uniform ApiException.
+            # A registered decoder may raise anything, so every failure is caught
+            # here and re-raised as the SDK's uniform ApiException.
             raise ApiException(
                 status_code=response.status,
                 message=f'Failed to decompress {content_encoding} response body: {e}',
@@ -2121,12 +2360,10 @@ class DefaultApiClient:
             if deadline is not None:
                 timeout = deadline - self._clock.monotonic()
                 if timeout <= 0:
-                    raise NetworkTimeoutException(
-                        message='Request timed out: the timeout budget was used up before the redirect was followed'
-                    )
+                    raise _timed_out(self._timeout_ms(deadline))
 
             response = yield _Exchange(
-                next_method, next_url, next_headers, next_body, timeout, opened
+                next_method, next_url, next_headers, next_body, timeout, opened, deadline
             )
 
             current_url = next_url
@@ -2613,6 +2850,8 @@ class DefaultApiClient:
 
         Raises:
             _BodyTooLarge: If the decompressed body passes ``limit``; decoding stops there.
+            _UndecodableBody: If the body is corrupt.
+            _CutOffBody: If the body stops inside its compressed data.
         """
         if not data:
             return data
@@ -2622,104 +2861,34 @@ class DefaultApiClient:
             if limit is not None and len(decoded) > limit:
                 raise _BodyTooLarge()
             return decoded
-        if limit is not None and encoding not in ('', 'identity'):
-            return DefaultApiClient._decompress_capped(data, encoding, limit)
-        if encoding in ('gzip', 'x-gzip'):
-            return gzip.decompress(data)
-        if encoding == 'deflate':
-            return zlib.decompress(data)
-        if encoding == 'br' and _brotli is not None:
-            br_result: bytes = _brotli.decompress(data)
-            return br_result
-        if encoding == 'zstd' and _zstandard is not None:
-            # Stream-decode rather than one-shot decompress: a streaming
-            # encoder omits the frame content size, so there is no output size
-            # to allocate and any cap would reject a legitimate high-ratio body.
-            zstd_stream = _zstandard.ZstdDecompressor().decompressobj()
-            zstd_result: bytes = zstd_stream.decompress(data)
-            if not zstd_stream.eof:
-                raise ValueError('Truncated zstd frame')
-            return zstd_result
         if encoding in ('', 'identity'):
             return data
         # An unrecognised (or multi-value) Content-Encoding is a response the
         # client cannot honour. Raise — the caller re-raises it as an
         # ApiException carrying the response status (matching csharp/elixir and
         # the documented contract) rather than returning still-encoded bytes.
-        raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
+        if not (
+            encoding in ('gzip', 'x-gzip', 'deflate')
+            or (encoding == 'br' and _brotli is not None)
+            or (encoding == 'zstd' and _zstandard is not None)
+        ):
+            raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
+        decoder = _BodyDecoder(encoding)
 
-    @staticmethod
-    def _decompress_capped(data: bytes, encoding: str, limit: int) -> bytes:
-        """Decode ``data`` incrementally, stopping as soon as the output passes ``limit``.
-
-        gzip and deflate ask zlib for at most the bytes still allowed; brotli uses its output
-        limit where the installed version has one; otherwise the input is fed in small pieces
-        and the output is counted after each, so a body that inflates past the limit is never
-        decoded in full.
-
-        Raises:
-            _BodyTooLarge: If the decompressed body passes ``limit``.
-            ValueError: If the body is truncated or the encoding is not supported.
-        """
         chunks: List[bytes] = []
         total = 0
-
-        def take(chunk: bytes) -> None:
-            nonlocal total
-            total += len(chunk)
-            if total > limit:
+        # The output is counted piece by piece, so a body that inflates past the limit is never
+        # decoded in full.
+        for piece in itertools.chain(
+            (
+                decoded
+                for start in range(0, len(data), _DECODED_CHUNK)
+                for decoded in decoder.decode(data[start:start + _DECODED_CHUNK])
+            ),
+            decoder.finish(),
+        ):
+            total += len(piece)
+            if limit is not None and total > limit:
                 raise _BodyTooLarge()
-            chunks.append(chunk)
-
-        if encoding in ('gzip', 'x-gzip', 'deflate'):
-            # wbits 31 reads a gzip member, 15 a zlib stream; gzip members may follow each other.
-            wbits = 15 if encoding == 'deflate' else 31
-            pending = data
-            while pending:
-                decoder = zlib.decompressobj(wbits)
-                while pending and not decoder.eof:
-                    take(decoder.decompress(pending, limit + 1 - total))
-                    pending = decoder.unconsumed_tail
-                while not decoder.eof:
-                    # The input is all in; what remains is output zlib still holds back.
-                    out = decoder.decompress(b'', limit + 1 - total)
-                    if not out:
-                        break
-                    take(out)
-                if not decoder.eof:
-                    raise ValueError(
-                        'Compressed file ended before the end-of-stream marker was reached'
-                    )
-                pending = decoder.unused_data if encoding != 'deflate' else b''
-                if pending and not pending.strip(b'\x00'):
-                    pending = b''
-            return b''.join(chunks)
-        if encoding == 'br' and _brotli is not None:
-            br_decoder = _brotli.Decompressor()
-            try:
-                take(br_decoder.process(data, output_buffer_limit=limit + 1 - total))
-                while not br_decoder.is_finished():
-                    out = br_decoder.process(b'', output_buffer_limit=limit + 1 - total)
-                    if not out:
-                        break
-                    take(out)
-            except TypeError:
-                # A brotli without an output limit: feed the input in small pieces instead.
-                chunks.clear()
-                total = 0
-                br_decoder = _brotli.Decompressor()
-                for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                    take(br_decoder.process(data[start:start + _DECODE_INPUT_CHUNK]))
-            if not br_decoder.is_finished():
-                raise ValueError('Truncated brotli stream')
-            return b''.join(chunks)
-        if encoding == 'zstd' and _zstandard is not None:
-            zstd_stream = _zstandard.ZstdDecompressor().decompressobj()
-            for start in range(0, len(data), _DECODE_INPUT_CHUNK):
-                take(zstd_stream.decompress(data[start:start + _DECODE_INPUT_CHUNK]))
-                if zstd_stream.eof:
-                    break
-            if not zstd_stream.eof:
-                raise ValueError('Truncated zstd frame')
-            return b''.join(chunks)
-        raise ValueError(f"Unsupported Content-Encoding '{encoding}'")
+            chunks.append(piece)
+        return b''.join(chunks)

@@ -34,12 +34,6 @@ class GoSchemeTestsViewTest {
   }
 
   @Test
-  void theBearerBehaviourIdIsTheFirstOrTheLaterOne() {
-    assertThat(row(Map.of("firstBearer", true)).get("bearerBhv")).isEqualTo("// bhv: auth004");
-    assertThat(row(Map.of("isBearer", true)).get("bearerBhv")).isEqualTo("// bhv: langgo116");
-  }
-
-  @Test
   void aFlagSelectsItsBlock() {
     final String[][] rows = {
       {"isBasic", "basics"},
@@ -51,7 +45,6 @@ class GoSchemeTestsViewTest {
       {"firstApiKey", "firstApiKeys"},
       {"firstEnvScheme", "firstEnvSchemes"},
       {"isBearer", "laterBearers"},
-      {"isApiKey", "laterApiKeys"},
     };
     for (final String[] entry : rows) {
       final String flag = entry[0];
@@ -68,8 +61,8 @@ class GoSchemeTestsViewTest {
       {"firstEnvScheme", "neitherFirstBasicNorFirstEnv"},
       {"firstBasic", "unnamedFailures"},
       {"firstBearer", "unnamedFailures"},
-      {"failsNamingId", "unnamedFailures"},
-      {"failsId", "unidentifiedFailures"},
+      {"failsNamingCase", "unnamedFailures"},
+      {"failsCase", "unidentifiedFailures"},
     };
     for (final String[] entry : rows) {
       final String flag = entry[0];
@@ -110,14 +103,13 @@ class GoSchemeTestsViewTest {
   @Test
   void aFirstSchemeIsNotALaterOne() {
     assertThat(row(Map.of("isBearer", true, "firstBearer", true)).get("laterBearers")).isEqualTo(List.of());
-    assertThat(row(Map.of("isApiKey", true, "firstApiKey", true)).get("laterApiKeys")).isEqualTo(List.of());
   }
 
   @Test
-  void theBehaviourIdsAreListedWhenPresent() {
-    final Map<String, Object> row = row(Map.of("failsId", "auth1", "failsNamingId", "auth2"));
-    assertThat(row.get("failsIds")).isEqualTo(List.of("auth1"));
-    assertThat(row.get("failsNamingIds")).isEqualTo(List.of("auth2"));
+  void theCasesAreListedWhenPresent() {
+    final Map<String, Object> row = row(Map.of("failsCase", "adminBasic", "failsNamingCase", "ssoAuth"));
+    assertThat(row.get("failsIds")).isEqualTo(List.of("adminBasic"));
+    assertThat(row.get("failsNamingIds")).isEqualTo(List.of("ssoAuth"));
     assertThat(row(Map.of()).get("failsIds")).isEqualTo(List.of());
   }
 

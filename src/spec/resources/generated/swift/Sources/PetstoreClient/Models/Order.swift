@@ -118,3 +118,5 @@ public struct Order: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.complete), forKey: .complete)
   }
 }
+
+extension Order: JSONObjectModel {}

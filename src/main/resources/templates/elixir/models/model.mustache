@@ -94,16 +94,28 @@ defmodule {{moduleName}}.Models.{{classname}} do
     ]
   end
 
+  @doc false
+  # Whether each element can be null, in index order.
+  @spec null_elements() :: [
+  {{#exFields}}
+          {{nullable}}{{union}}
+  {{/exFields}}
+        ]
+  def null_elements do
+    [
+  {{#exFields}}
+      {{nullable}}{{comma}}
+  {{/exFields}}
+    ]
+  end
+
   @doc """
-  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array.
+  Decodes a JSON array into the tuple. An array of any other length raises `SerializationException`, and so does a value that is not an array or a null in an element that is not nullable.
   """
   @spec build(term()) :: t()
   def build(data) when is_list(data) and length(data) == {{arity}} do
     data
-    |> Enum.zip(Enum.with_index(element_types()))
-    |> Enum.map(fn {item, {type, index}} ->
-      {{moduleName}}.ObjectSerializer.decode_at(index, fn -> {{moduleName}}.ObjectSerializer.convert_to_type(item, type) end)
-    end)
+    |> {{moduleName}}.ObjectSerializer.decode_elements(element_types(), null_elements(), "{{classname}}")
     |> List.to_tuple()
   end
 

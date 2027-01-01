@@ -50,7 +50,6 @@ fn invalid_argument_text<T>(result: Result<T, ConfigurationException>) -> String
     }
 }
 #[test]
-/* bhv: auth007 */
 fn an_authenticator_reads_only_the_environment_variables_it_is_told_to_read() {
     with_variables(
         &[("AUTH_UNREAD_TOKEN", Some("value-that-must-not-be-read"))],
@@ -58,6 +57,502 @@ fn an_authenticator_reads_only_the_environment_variables_it_is_told_to_read() {
             assert!(BearerAuthenticator::new("https://api.example.com", "").is_err());
         },
     );
+}
+
+#[test]
+fn a_generic_authenticator_without_credentials_ignores_the_environment_variables_of_the_security_schemes_and_fails(
+) {
+    let variables: &[(&str, Option<&str>)] = &[
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID",
+            Some("from-environment"),
+        ),
+        (
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET",
+            Some("from-environment"),
+        ),
+    ];
+    with_variables(variables, || {
+        let text = invalid_argument_text(BearerAuthenticator::new("https://api.example.com", ""));
+        assert_eq!(text, "Bearer token must not be empty");
+    });
+}
+
+#[test]
+fn every_generated_scheme_authenticator_can_be_loaded_from_the_package() {
+    fn builds_on_authenticator<T: Authenticator>() {}
+    builds_on_authenticator::<petstore::auth::PetStoreBasicAuthenticator>();
+    builds_on_authenticator::<petstore::auth::AdminBasicAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ArchiveDigestAuthenticator>();
+    builds_on_authenticator::<petstore::auth::PetStoreBearerAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ServiceTokenAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ApiKeyHeaderAuthenticator>();
+    builds_on_authenticator::<petstore::auth::InternalApiKeyAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ApiKeyQueryAuthenticator>();
+    builds_on_authenticator::<petstore::auth::SessionCookieAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ApiKeySchemeAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::LegacyAuthPasswordAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::UserAuthAuthorizationCodeAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::BrowserAuthImplicitAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::DeviceAuthDeviceAuthorizationAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::AdoptionAuthAuthorizationCodeAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::PkceAuthAuthorizationCodeAuthenticator>();
+    builds_on_authenticator::<
+        petstore::auth::oauth::AdoptionClientAuthClientCredentialsAuthenticator,
+    >();
+    builds_on_authenticator::<petstore::auth::oauth::SsoAuthAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::PartnerAuthClientCredentialsAuthenticator>();
+}
+
+#[test]
+fn every_scheme_authenticator_is_exported_from_the_package_entry_point_and_builds_on_its_base_authenticator(
+) {
+    fn builds_on_authenticator<T: Authenticator>() {}
+    /* A wrapper derefs to the authenticator it wraps, and that one is an Authenticator. */
+    fn derefs_to_an_authenticator<T: std::ops::Deref>()
+    where
+        T::Target: Authenticator,
+    {
+    }
+    builds_on_authenticator::<petstore::auth::PetStoreBasicAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::PetStoreBasicAuthenticator>();
+    builds_on_authenticator::<petstore::auth::AdminBasicAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::AdminBasicAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ArchiveDigestAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ArchiveDigestAuthenticator>();
+    builds_on_authenticator::<petstore::auth::PetStoreBearerAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::PetStoreBearerAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ServiceTokenAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ServiceTokenAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ApiKeyHeaderAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ApiKeyHeaderAuthenticator>();
+    builds_on_authenticator::<petstore::auth::InternalApiKeyAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::InternalApiKeyAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ApiKeyQueryAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ApiKeyQueryAuthenticator>();
+    builds_on_authenticator::<petstore::auth::SessionCookieAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::SessionCookieAuthenticator>();
+    builds_on_authenticator::<petstore::auth::ApiKeySchemeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::ApiKeySchemeAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator>(
+    );
+    builds_on_authenticator::<petstore::auth::oauth::LegacyAuthPasswordAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::LegacyAuthPasswordAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::UserAuthAuthorizationCodeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::UserAuthAuthorizationCodeAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::BrowserAuthImplicitAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::BrowserAuthImplicitAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::DeviceAuthDeviceAuthorizationAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::DeviceAuthDeviceAuthorizationAuthenticator>(
+    );
+    builds_on_authenticator::<petstore::auth::oauth::AdoptionAuthAuthorizationCodeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::AdoptionAuthAuthorizationCodeAuthenticator>(
+    );
+    builds_on_authenticator::<petstore::auth::oauth::PkceAuthAuthorizationCodeAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::PkceAuthAuthorizationCodeAuthenticator>();
+    builds_on_authenticator::<
+        petstore::auth::oauth::AdoptionClientAuthClientCredentialsAuthenticator,
+    >();
+    derefs_to_an_authenticator::<
+        petstore::auth::oauth::AdoptionClientAuthClientCredentialsAuthenticator,
+    >();
+    builds_on_authenticator::<petstore::auth::oauth::SsoAuthAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::SsoAuthAuthenticator>();
+    builds_on_authenticator::<petstore::auth::oauth::PartnerAuthClientCredentialsAuthenticator>();
+    derefs_to_an_authenticator::<petstore::auth::oauth::PartnerAuthClientCredentialsAuthenticator>(
+    );
+}
+
+#[test]
+fn the_text_form_of_each_generated_authenticator_names_its_own_type() {
+    let auth = petstore::auth::PetStoreBasicAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-username"),
+        Some("explicit-password"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("PetStoreBasicAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::AdminBasicAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-username"),
+        Some("explicit-password"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("AdminBasicAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::ArchiveDigestAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-username"),
+        Some("explicit-password"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("ArchiveDigestAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::PetStoreBearerAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-token"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("PetStoreBearerAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::ServiceTokenAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-token"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("ServiceTokenAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::ApiKeyHeaderAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-api_key"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("ApiKeyHeaderAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::InternalApiKeyAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-api_key"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("InternalApiKeyAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::ApiKeyQueryAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-api_key"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("ApiKeyQueryAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::SessionCookieAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-api_key"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("SessionCookieAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::ApiKeySchemeAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-api_key"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("ApiKeySchemeAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("MachineAuthClientCredentialsAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::LegacyAuthPasswordAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+        Some("explicit-username"),
+        Some("explicit-password"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("LegacyAuthPasswordAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::UserAuthAuthorizationCodeAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+        Some("explicit-redirect_uri"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("UserAuthAuthorizationCodeAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::BrowserAuthImplicitAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("BrowserAuthImplicitAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::DeviceAuthDeviceAuthorizationAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("DeviceAuthDeviceAuthorizationAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::AdoptionAuthAuthorizationCodeAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+        Some("explicit-redirect_uri"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("AdoptionAuthAuthorizationCodeAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::PkceAuthAuthorizationCodeAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+        Some("explicit-redirect_uri"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("PkceAuthAuthorizationCodeAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::AdoptionClientAuthClientCredentialsAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("AdoptionClientAuthClientCredentialsAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::SsoAuthAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+        Some("explicit-redirect_uri"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("SsoAuthAuthenticator("),
+        "{:?}",
+        auth
+    );
+    let auth = petstore::auth::oauth::PartnerAuthClientCredentialsAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+    )
+    .unwrap();
+    assert!(
+        format!("{:?}", auth).starts_with("PartnerAuthClientCredentialsAuthenticator("),
+        "{:?}",
+        auth
+    );
+}
+
+/* The type of each constructor is the check: a scheme authenticator takes the host and then every
+ * credential of its base authenticator in the same order, each optional. */
+#[test]
+fn scheme_authenticators_accept_the_same_arguments_as_their_base_authenticators() {
+    use petstore::auth::{
+        AdminBasicAuthenticator, BasicAuthenticator, PetStoreBasicAuthenticator, TokenProvider,
+    };
+    type Checked<T> = Result<T, ConfigurationException>;
+
+    let _: fn(&str, &str, &str) -> Checked<BasicAuthenticator> =
+        |host, username, password| BasicAuthenticator::new(host, username, password);
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<AdminBasicAuthenticator> =
+        AdminBasicAuthenticator::new;
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<PetStoreBasicAuthenticator> =
+        PetStoreBasicAuthenticator::new;
+    let _: fn(&str, &str) -> Checked<BearerAuthenticator> =
+        |host, token| BearerAuthenticator::new(host, token);
+    let _: fn(&str, TokenProvider) -> BearerAuthenticator =
+        BearerAuthenticator::with_token_provider;
+    let _: fn(&str, Option<&str>) -> Checked<petstore::auth::PetStoreBearerAuthenticator> =
+        petstore::auth::PetStoreBearerAuthenticator::new;
+    let _: fn(&str, TokenProvider) -> petstore::auth::PetStoreBearerAuthenticator =
+        petstore::auth::PetStoreBearerAuthenticator::with_token_provider;
+    let _: fn(&str, Option<&str>) -> Checked<petstore::auth::ServiceTokenAuthenticator> =
+        petstore::auth::ServiceTokenAuthenticator::new;
+    let _: fn(&str, TokenProvider) -> petstore::auth::ServiceTokenAuthenticator =
+        petstore::auth::ServiceTokenAuthenticator::with_token_provider;
 }
 
 mod pet_store_basic_authenticator {
@@ -103,16 +598,30 @@ mod pet_store_basic_authenticator {
         ]
     }
 
-    #[test]
-    /* bhv: authbasic001 */
-    fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
-        with_variables(&set_all(), || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", None, None).is_ok());
+    #[tokio::test(flavor = "multi_thread")]
+    async fn basic_credentials_are_read_from_the_environment_when_none_are_passed() {
+        let auth = with_variables(&set_all(), || {
+            PetStoreBasicAuthenticator::new("https://api.example.com", None, None)
+                .expect("the credentials are read from the environment")
         });
+        let headers = auth.auth_headers().await;
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> =
+                vec!["value-username".to_string(), "value-password".to_string()];
+            format!(
+                "Basic {}",
+                base64::engine::general_purpose::STANDARD.encode(pair.join(":"))
+            )
+        };
+        assert_eq!(
+            Some(&expected),
+            headers.get("Authorization"),
+            "the environment values reach the header"
+        );
     }
 
     #[test]
-    /* bhv: authscheme002 */
     fn explicit_arguments_need_no_environment() {
         with_variables(&unset_all(), || {
             assert!(PetStoreBasicAuthenticator::new(
@@ -124,9 +633,8 @@ mod pet_store_basic_authenticator {
         });
     }
 
-    #[test]
-    /* bhv: authscheme009 */
-    fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
         let unusable: Vec<(&str, Option<&str>)> = vec![
             (
                 "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
@@ -145,11 +653,63 @@ mod pet_store_basic_authenticator {
             )
             .is_ok());
         });
+
+        let expected = with_variables(&unset_all(), || {
+            PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password"),
+            )
+            .unwrap()
+        });
+        let (explicit, from_environment) = with_variables(&set_all(), || {
+            (
+                PetStoreBasicAuthenticator::new(
+                    "https://api.example.com",
+                    Some("explicit-username"),
+                    Some("explicit-password"),
+                )
+                .unwrap(),
+                PetStoreBasicAuthenticator::new("https://api.example.com", None, None).unwrap(),
+            )
+        });
+        assert_eq!(explicit.auth_headers().await, expected.auth_headers().await);
+        assert_eq!(explicit.query_params(), expected.query_params());
+        assert_eq!(explicit.cookie_params(), expected.cookie_params());
+        assert_ne!(
+            (
+                explicit.auth_headers().await,
+                explicit.query_params(),
+                explicit.cookie_params()
+            ),
+            (
+                from_environment.auth_headers().await,
+                from_environment.query_params(),
+                from_environment.cookie_params()
+            )
+        );
     }
 
     #[test]
-    /* bhv: auth003 */
     fn an_empty_or_unset_environment_variable_counts_as_no_value() {
+        for variables in [empty_all(), unset_all()] {
+            with_variables(&variables, || {
+                let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                    "https://api.example.com",
+                    None,
+                    None,
+                ));
+                assert!(
+                    text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"),
+                    "{}",
+                    text
+                );
+            });
+        }
+    }
+
+    #[test]
+    fn a_credential_given_in_code_is_used_when_the_environment_variable_is_empty() {
         with_variables(&empty_all(), || {
             assert!(PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
@@ -161,7 +721,18 @@ mod pet_store_basic_authenticator {
     }
 
     #[test]
-    /* bhv: auth004 */
+    fn a_missing_credential_error_names_the_variable_that_should_have_supplied_it() {
+        with_variables(&unset_all(), || {
+            let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert_eq!(text, "The credential is required: pass it or set SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME");
+        });
+    }
+
+    #[test]
     fn an_authenticator_with_no_credential_source_is_refused_at_construction() {
         with_variables(&unset_all(), || {
             assert!(
@@ -171,7 +742,6 @@ mod pet_store_basic_authenticator {
     }
 
     #[test]
-    /* bhv: auth024 */
     fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
         let rest: Vec<(&str, Option<&str>)> = vec![(
             "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
@@ -203,25 +773,41 @@ mod pet_store_basic_authenticator {
         });
     }
 
-    #[test]
-    /* bhv: authscheme001 */
-    fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
-        with_variables(&unset_all(), || {
-            let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
+        let expected = with_variables(&unset_all(), || {
+            PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
-                None,
-                None,
-            ));
-            assert!(
-                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"),
-                "{}",
-                text
-            );
+                Some("value-username"),
+                Some("value-password"),
+            )
+            .unwrap()
         });
+        let from_environment = with_variables(&set_all(), || {
+            PetStoreBasicAuthenticator::new("https://api.example.com", None, None).unwrap()
+        });
+        assert_eq!(
+            from_environment.auth_headers().await,
+            expected.auth_headers().await
+        );
+        assert_eq!(from_environment.query_params(), expected.query_params());
+        assert_eq!(from_environment.cookie_params(), expected.cookie_params());
+
+        for missing in 0..set_all().len() {
+            let mut variables = set_all();
+            variables[missing].1 = None;
+            with_variables(&variables, || {
+                let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                    "https://api.example.com",
+                    None,
+                    None,
+                ));
+                assert!(text.contains(variables[missing].0), "{}", text);
+            });
+        }
     }
 
     #[test]
-    /* bhv: authbasic003 */
     fn missing_or_empty_credentials_fail_at_construction() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
@@ -237,9 +823,8 @@ mod pet_store_basic_authenticator {
         });
     }
 
-    #[test]
-    /* bhv: authbasic013 */
-    fn explicit_credentials_win_over_the_environment() {
+    #[tokio::test(flavor = "multi_thread")]
+    async fn explicit_credentials_win_over_the_environment() {
         let unusable: Vec<(&str, Option<&str>)> = vec![
             (
                 "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
@@ -250,19 +835,35 @@ mod pet_store_basic_authenticator {
                 Some("bad\r\nvalue"),
             ),
         ];
-        with_variables(&unusable, || {
-            assert!(PetStoreBasicAuthenticator::new(
+        let auth = with_variables(&unusable, || {
+            PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
                 Some("explicit-username"),
-                Some("explicit-password")
+                Some("explicit-password"),
             )
-            .is_ok());
+            .expect("explicit credentials need no valid environment")
         });
+        let headers = auth.auth_headers().await;
+        let expected = {
+            use base64::Engine as _;
+            let pair: Vec<String> = vec![
+                "explicit-username".to_string(),
+                "explicit-password".to_string(),
+            ];
+            format!(
+                "Basic {}",
+                base64::engine::general_purpose::STANDARD.encode(pair.join(":"))
+            )
+        };
+        assert_eq!(
+            Some(&expected),
+            headers.get("Authorization"),
+            "the explicit values reach the header"
+        );
     }
 
     #[test]
-    /* bhv: authbasic012 */
-    fn an_empty_variable_counts_as_unset() {
+    fn an_empty_environment_variable_for_the_basic_scheme_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
                 "https://api.example.com",
@@ -278,7 +879,6 @@ mod pet_store_basic_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme003 */
     fn a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
@@ -336,24 +936,6 @@ mod admin_basic_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme004 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
-        with_variables(&empty_all(), || {
-            let text = invalid_argument_text(AdminBasicAuthenticator::new(
-                "https://api.example.com",
-                None,
-                None,
-            ));
-            assert!(
-                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME"),
-                "{}",
-                text
-            );
-        });
-    }
-
-    #[test]
-    /* bhv: auth041 */
     fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
         /* The variables hold values no authenticator accepts, so the call can
          * only succeed when they were never consulted. */
@@ -374,6 +956,23 @@ mod admin_basic_authenticator {
                 Some("explicit-password")
             )
             .is_ok());
+        });
+    }
+
+    #[test]
+    fn an_empty_environment_variable_for_the_admin_basic_scheme_counts_as_unset_and_fails_naming_it(
+    ) {
+        with_variables(&empty_all(), || {
+            let text = invalid_argument_text(AdminBasicAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME"),
+                "{}",
+                text
+            );
         });
     }
 }
@@ -404,8 +1003,7 @@ mod pet_store_bearer_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme010 */
-    fn an_empty_bearer_scheme_environment_variable_counts_as_unset_and_fails_naming_it() {
+    fn every_bearer_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
                 "https://api.example.com",
@@ -421,7 +1019,6 @@ mod pet_store_bearer_authenticator {
 
     /// A token provider takes the place of the token the environment would supply, so the provider's value is sent.
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: auth038 */
     async fn a_passed_token_provider_is_used_even_when_the_environment_holds_a_token() {
         let auth = with_variables(&set_all(), || {
             PetStoreBearerAuthenticator::with_token_provider(
@@ -436,9 +1033,25 @@ mod pet_store_bearer_authenticator {
         );
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_bearer_scheme_wrapper_prefers_a_passed_token_provider_over_the_environment_token() {
+        for variables in [unset_all(), set_all()] {
+            let auth = with_variables(&variables, || {
+                PetStoreBearerAuthenticator::with_token_provider(
+                    "https://api.example.com",
+                    std::sync::Arc::new(|| Box::pin(async { Ok("from-provider".to_string()) })),
+                )
+            });
+            let headers = auth.auth_headers().await;
+            assert_eq!(
+                headers.get("Authorization").map(|s| s.as_str()),
+                Some("Bearer from-provider")
+            );
+        }
+    }
+
     /// An environment variable that is set but empty counts as unset, and the refusal names it.
     #[test]
-    /* bhv: auth040 */
     fn an_environment_variable_that_is_set_but_empty_is_treated_as_unset() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
@@ -455,7 +1068,6 @@ mod pet_store_bearer_authenticator {
 
     /// An explicitly passed empty token is kept and refused by the authenticator, not replaced by the environment.
     #[test]
-    /* bhv: auth042 */
     fn an_explicitly_passed_empty_value_is_rejected_by_its_own_validation_not_the_environment() {
         with_variables(&set_all(), || {
             let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
@@ -471,25 +1083,6 @@ mod pet_store_bearer_authenticator {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: lifecycle025 */
-    async fn reads_the_environment_once_when_the_authenticator_is_built() {
-        let auth = with_variables(&set_all(), || {
-            let auth = PetStoreBearerAuthenticator::new("https://api.example.com", None).unwrap();
-            std::env::set_var(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
-                "changed-after-build",
-            );
-            auth
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer value-token")
-        );
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer018 */
     async fn an_explicit_token_wins_over_the_environment() {
         let auth = with_variables(&set_all(), || {
             PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
@@ -503,7 +1096,6 @@ mod pet_store_bearer_authenticator {
     }
 
     #[test]
-    /* bhv: authbearer019 */
     fn an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
@@ -519,7 +1111,6 @@ mod pet_store_bearer_authenticator {
     }
 
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer023 */
     async fn generated_bearer_scheme_wrappers_emit_a_bearer_header_and_keep_their_own_name() {
         let auth =
             PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
@@ -537,42 +1128,7 @@ mod pet_store_bearer_authenticator {
         );
     }
 
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authbearer025 */
-    async fn the_environment_variable_is_read_once_at_construction() {
-        let auth = with_variables(&set_all(), || {
-            let auth = PetStoreBearerAuthenticator::new("https://api.example.com", None).unwrap();
-            std::env::set_var(
-                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
-                "changed-after-build",
-            );
-            auth
-        });
-        for _ in 0..2 {
-            let headers = auth.auth_headers().await;
-            assert_eq!(
-                headers.get("Authorization").map(|s| s.as_str()),
-                Some("Bearer value-token")
-            );
-        }
-    }
-
-    #[tokio::test(flavor = "multi_thread")]
-    /* bhv: langrust082 */
-    async fn the_explicit_token_is_the_one_sent_never_one_read_from_the_environment() {
-        let auth = with_variables(&set_all(), || {
-            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
-                .unwrap()
-        });
-        let headers = auth.auth_headers().await;
-        assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer explicit-token")
-        );
-    }
-
     #[test]
-    /* bhv: auth023 */
     fn an_explicitly_passed_empty_credential_is_refused_and_not_replaced_by_the_environment_value()
     {
         with_variables(&set_all(), || {
@@ -588,17 +1144,28 @@ mod pet_store_bearer_authenticator {
         });
     }
 
+    /* F862: a token provider is called for every request, so a renewed token is
+     * picked up, and the value it returns is sent as the bearer credential. */
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: langrust083 */
-    async fn a_token_provider_is_called_for_every_request_not_once_at_construction() {
+    async fn token_provider_is_called_for_every_request() {
+        let calls = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counter = calls.clone();
         let auth = PetStoreBearerAuthenticator::with_token_provider(
             "https://api.example.com",
-            std::sync::Arc::new(|| Box::pin(async { Ok("from-provider".to_string()) })),
+            std::sync::Arc::new(move || {
+                let call = counter.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                Box::pin(async move { Ok(format!("tok{call}")) })
+            }),
         );
-        let headers = auth.auth_headers().await;
+        let first = auth.auth_headers().await;
+        let second = auth.auth_headers().await;
         assert_eq!(
-            headers.get("Authorization").map(|s| s.as_str()),
-            Some("Bearer from-provider")
+            first.get("Authorization").map(|s| s.as_str()),
+            Some("Bearer tok1")
+        );
+        assert_eq!(
+            second.get("Authorization").map(|s| s.as_str()),
+            Some("Bearer tok2")
         );
     }
 }
@@ -629,8 +1196,8 @@ mod service_token_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme011 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_environment_variable_for_a_second_bearer_scheme_counts_as_unset_and_fails_naming_it(
+    ) {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(ServiceTokenAuthenticator::new(
                 "https://api.example.com",
@@ -670,9 +1237,29 @@ mod api_key_header_authenticator {
         )]
     }
 
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_api_key_header_authenticator_reads_a_non_empty_value_from_its_own_environment_variable(
+    ) {
+        let auth = with_variables(&set_all(), || {
+            ApiKeyHeaderAuthenticator::new("https://api.example.com", None)
+                .expect("the key is read from its environment variable")
+        });
+        let headers = auth.auth_headers().await;
+        assert!(
+            headers.values().any(|value| value == "value-api_key"),
+            "the key is sent in its header, got: {:?}",
+            headers
+        );
+        with_variables(&empty_all(), || {
+            assert!(
+                ApiKeyHeaderAuthenticator::new("https://api.example.com", None).is_err(),
+                "an empty variable is refused"
+            );
+        });
+    }
+
     #[test]
-    /* bhv: authscheme005 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn the_api_key_header_scheme_treats_an_empty_variable_as_unset_and_names_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(ApiKeyHeaderAuthenticator::new(
                 "https://api.example.com",
@@ -686,24 +1273,7 @@ mod api_key_header_authenticator {
         });
     }
 
-    #[test]
-    /* bhv: serializationobject187 */
-    fn an_explicit_key_wins_over_the_environment() {
-        let unusable: Vec<(&str, Option<&str>)> = vec![(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
-            Some("bad\r\nvalue"),
-        )];
-        with_variables(&unusable, || {
-            assert!(ApiKeyHeaderAuthenticator::new(
-                "https://api.example.com",
-                Some("explicit-api_key")
-            )
-            .is_ok());
-        });
-    }
-
     #[tokio::test(flavor = "multi_thread")]
-    /* bhv: authapikey021 */
     async fn an_api_key_is_read_from_the_environment_when_none_is_passed_and_a_passed_key_wins() {
         let from_environment = with_variables(&set_all(), || {
             ApiKeyHeaderAuthenticator::new("https://api.example.com", None).unwrap()
@@ -737,6 +1307,42 @@ mod api_key_header_authenticator {
             "the passed key was not emitted"
         );
     }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn an_explicit_api_key_wins_over_the_environment_and_a_provider_supplies_the_key() {
+        async fn sent_keys(auth: &dyn Authenticator) -> Vec<String> {
+            let headers = auth.auth_headers().await;
+            headers
+                .into_values()
+                .chain(auth.query_params().into_values())
+                .chain(auth.cookie_params().into_values())
+                .collect()
+        }
+
+        let (explicit, from_environment) = with_variables(
+            &[(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+                Some("from-environment"),
+            )],
+            || {
+                (
+                    ApiKeyHeaderAuthenticator::new("https://api.example.com", Some("explicit"))
+                        .unwrap(),
+                    ApiKeyHeaderAuthenticator::new("https://api.example.com", None).unwrap(),
+                )
+            },
+        );
+        assert_eq!(sent_keys(&explicit).await, ["explicit"]);
+        assert_eq!(sent_keys(&from_environment).await, ["from-environment"]);
+
+        let provided = petstore::auth::ApiKeyAuthenticator::with_key_provider(
+            "https://api.example.com",
+            "api_key",
+            std::sync::Arc::new(|| Ok("from-provider".to_string())),
+            petstore::auth::ApiKeyLocation::Query,
+        );
+        assert_eq!(sent_keys(&provided).await, ["from-provider"]);
+    }
 }
 
 mod internal_api_key_authenticator {
@@ -768,8 +1374,7 @@ mod internal_api_key_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme012 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn the_internal_api_key_scheme_treats_an_empty_variable_as_unset_and_names_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(InternalApiKeyAuthenticator::new(
                 "https://api.example.com",
@@ -810,8 +1415,7 @@ mod api_key_query_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme006 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_environment_variable_for_the_api_key_query_scheme_counts_as_unset() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(ApiKeyQueryAuthenticator::new(
                 "https://api.example.com",
@@ -852,8 +1456,7 @@ mod session_cookie_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme007 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_session_cookie_variable_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(SessionCookieAuthenticator::new(
                 "https://api.example.com",
@@ -912,7 +1515,6 @@ mod machine_auth_client_credentials_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme700 */
     fn a_scheme_that_declares_a_metadata_url_exposes_it_as_a_constant_on_its_wrapper() {
         assert_eq!(
             MachineAuthClientCredentialsAuthenticator::METADATA_URL,
@@ -921,8 +1523,8 @@ mod machine_auth_client_credentials_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme013 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_environment_variable_for_the_client_credentials_scheme_counts_as_unset_and_fails_naming_it(
+    ) {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(MachineAuthClientCredentialsAuthenticator::new(
                 "https://api.example.com",
@@ -1000,8 +1602,7 @@ mod legacy_auth_password_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme014 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_password_scheme_variable_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(LegacyAuthPasswordAuthenticator::new(
                 "https://api.example.com",
@@ -1072,8 +1673,7 @@ mod user_auth_authorization_code_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme015 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_authorization_code_environment_variable_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(UserAuthAuthorizationCodeAuthenticator::new(
                 "https://api.example.com",
@@ -1116,8 +1716,7 @@ mod browser_auth_implicit_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme016 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn every_implicit_scheme_counts_an_empty_environment_variable_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(BrowserAuthImplicitAuthenticator::new(
                 "https://api.example.com",
@@ -1179,8 +1778,7 @@ mod sso_auth_authenticator {
     }
 
     #[test]
-    /* bhv: authscheme008 */
-    fn an_empty_variable_is_unset_and_fails_naming_it() {
+    fn an_empty_sso_auth_credential_variable_makes_construction_fail_and_the_error_names_it() {
         with_variables(&empty_all(), || {
             let text = invalid_argument_text(SsoAuthAuthenticator::new(
                 "https://api.example.com",

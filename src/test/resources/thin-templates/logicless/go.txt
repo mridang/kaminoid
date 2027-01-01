@@ -177,7 +177,6 @@ loop arrayBody
 loop booleanParser
 loop challenges.cases
 loop dateTimeParser
-loop envPreferenceRunLines
 loop go.deprecationLines
 loop go.errVarLines
 loop go.fallibleCommentLines
@@ -212,9 +211,7 @@ loop goSchemeTests.oauthImportLines
 loop headerParams
 loop idempotency.safeMethods
 loop integerParser
-loop kindPreferenceRunLines
 loop longParser
-loop modeFailureRunLines
 loop nullableTexts
 loop numberParser
 loop operations.decided.clientExternalImports
@@ -281,6 +278,8 @@ loop vendorExtensions.go.streamInterfaceLines
 loop vendorExtensions.go.undeclaredNotes
 loop vendorExtensions.go.rangeSuccesses
 loop vendorExtensions.go.requiredGuards
+loop vendorExtensions.go.requiredBodies
+loop vendorExtensions.go.objectChecks
 loop vendorExtensions.go.responseSummaryComments
 loop vendorExtensions.go.returning
 loop vendorExtensions.go.schemeGroups
@@ -362,10 +361,13 @@ loop goClient.digest
 loop goClient.errorSchemaTests
 loop goClient.firstApiGroups
 loop goClient.roundTripModels
+loop goClient.wireModels
+loop plainUnions
+loop times
+loop defaults
 loop imports
 loop operation
 loop plainFailures
-loop schemas
 loop authors
 loop decided.clientSecuritySchemeEnvVars
 loop firstOperations
@@ -417,14 +419,10 @@ loop goSchemeTests.apiKey
 loop goSchemeTests.basic
 loop goSchemeTests.groups
 loop goSchemeTests.schemes
-loop laterApiKeys
-loop laterBearers
 loop metadataUrls
 loop neitherFirstBasicNorFirstEnv
 loop oauths
 loop schemes
-loop unidentifiedFailures
-loop unnamedFailures
 loop variables
 loop bodies
 loop enums

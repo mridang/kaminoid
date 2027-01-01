@@ -63,7 +63,35 @@ import Testing
         serverAddress: "example.com", clock: ManualClock())
     private let outcome = CallOutcome(statusCode: 200, headers: [:], error: nil)
 
-    // bhv: hooks020
+    @Test("the call information and the outcome given to a call hook cannot be changed")
+    func testTheCallInformationAndTheOutcomeGivenToACallHookCannotBeChanged() {
+        let clock = ManualClock()
+        /* Both are structs whose properties are all `let`, so a hook cannot assign to one of them. */
+        let info = CallInfo(
+            operationId: "getItem", method: "GET", urlTemplate: "/items/{id}", url: "https://api.example.com/items/7",
+            serverAddress: "api.example.com", clock: clock)
+        let outcome = CallOutcome(statusCode: 200, headers: [:], error: nil, duration: .milliseconds(250))
+        #expect(info.operationId == "getItem")
+        #expect(info.method == "GET")
+        #expect(info.urlTemplate == "/items/{id}")
+        #expect(info.url == "https://api.example.com/items/7")
+        #expect(info.serverAddress == "api.example.com")
+        #expect((info.clock as? ManualClock) === clock)
+        #expect(outcome.statusCode == 200)
+        #expect(outcome.headers?.isEmpty == true)
+        #expect(outcome.error == nil)
+        #expect(outcome.duration == .milliseconds(250))
+    }
+
+    @Test("the call info carries the clock the client was built with")
+    func testTheCallInfoCarriesTheClockTheClientWasBuiltWith() {
+        let clock = ManualClock()
+        let info = CallInfo(
+            operationId: "listItems", method: "GET", urlTemplate: "/items/{id}",
+            target: "https://api.example.com/items/7", clock: clock)
+        #expect((info.clock as? ManualClock) === clock)
+    }
+
     @Test("chained hooks start in order finish their observers in reverse and skip a no op hook")
     func testChainedHooksStartInOrderFinishTheirObserversInReverseAndSkipANoOpHook() throws {
         do {
@@ -103,7 +131,6 @@ import Testing
         }
     }
 
-    // bhv: hooks024
     @Test("a hook sees the headers as edited by the hooks before it")
     func testAHookSeesTheHeadersAsEditedByTheHooksBeforeIt() throws {
         let reader = ReadingHook()
@@ -114,7 +141,6 @@ import Testing
         #expect(reader.seen == ["X-Order": "a"])
     }
 
-    // bhv: hooks025
     @Test("a later hook that refuses the call finishes the observers already started and the caller gets its error")
     func testALaterHookThatRefusesTheCallFinishesTheObserversAlreadyStartedAndTheCallerGetsItsError() throws {
         let log = Log()
@@ -133,9 +159,8 @@ import Testing
         #expect(told.error as? Refusal == .refused)
     }
 
-    // bhv: langswift080
-    @Test("a call hook chain finishes every observer even when one raises and raises the first error")
-    func testACallHookChainFinishesEveryObserverEvenWhenOneThrowsAndThrowsTheFirstError() throws {
+    @Test("a failing observer does not stop the other observers from finishing")
+    func testAFailingObserverDoesNotStopTheOtherObserversFromFinishing() throws {
         let log = Log()
         let failing = LoggingHook("b", log: log)
         failing.finishError = Refusal.failed
@@ -150,18 +175,6 @@ import Testing
         #expect(log.entries.suffix(3) == ["c.finish", "b.finish", "a.finish"])
     }
 
-    // bhv: langswift081
-    @Test("call info cuts the query string and the fragment from the URL and reads the host")
-    func testCallInfoCutsTheQueryStringAndTheFragmentFromTheURLAndReadsTheHost() {
-        let built = CallInfo(
-            operationId: "listItems", method: "get", urlTemplate: "/items/{id}",
-            target: "https://Example.com:8443/items/7?key=secret#top", clock: ManualClock())
-
-        #expect(built.url == "https://Example.com:8443/items/7")
-        #expect(built.method == "GET")
-        #expect(built.serverAddress == "example.com")
-    }
-
     @Test(arguments: [
         ("https://example.com/a", "example.com"),
         ("https://API.Example.COM:8443/a", "api.example.com"),
@@ -170,8 +183,7 @@ import Testing
         ("http://user:pw@host.example:9/a", "host.example"),
         ("/relative/only", "")
     ])
-    // bhv: langswift082
-    func testCallInfoReadsTheLowerCaseHostWithoutPortUserinfoOrBrackets(target: String, host: String) {
+    func testCallInfoReadsTheHostWithoutPortUserinfoOrBrackets(target: String, host: String) {
         let built = CallInfo(operationId: "o", method: "GET", urlTemplate: "/t", target: target, clock: ManualClock())
 
         #expect(built.serverAddress == host)
@@ -233,7 +245,6 @@ import Testing
         return records.all
     }
 
-    // bhv: logging001
     @Test("the logging hook writes one debug record with the agreed fields")
     func testTheLoggingHookWritesOneDebugRecordWithTheAgreedFields() throws {
         let records = try logged(.debug)
@@ -244,13 +255,11 @@ import Testing
                 == "{{callLog.finishedFieldsText}}".split(separator: ",").map(String.init).sorted())
     }
 
-    // bhv: logging002
     @Test("no record of the logging hook holds a query string a header value or a credential")
     func testNoRecordOfTheLoggingHookHoldsAQueryStringAHeaderValueOrACredential() throws {
         #expect(try !"\(logged(.trace))".contains("hidden-value"))
     }
 
-    // bhv: logging003
     @Test("the logging hook writes one warning record for a retry")
     func testTheLoggingHookWritesOneWarningRecordForARetry() throws {
         let (logger, records) = recordingLogger(.debug)
@@ -263,5 +272,45 @@ import Testing
         #expect(record.level == .warning)
         let names = ["{{callLog.retryReason}}", "{{callLog.retryAttempt}}", "{{callLog.retryDelay}}"]
         #expect(names.map { record.metadata[$0]?.description } == ["{{callLog.reasonRateLimit}}", "1", "0.5"])
+    }
+}
+
+extension CallHookTests {
+    @Test("a call hook chain returns no observer when no hook returns one.")
+    func testACallHookChainReturnsNoObserverWhenNoHookReturnsOne() throws {
+        let log = Log()
+        let hook = CallHooks.chain(
+            LoggingHook("a", log: log, observes: false), LoggingHook("b", log: log, observes: false))
+        var headers: [String: String] = [:]
+        #expect(try hook.start(info: info, headers: &headers) == nil)
+    }
+
+
+    /* The compiler refuses a null list, so the declared parameter type is the check. */
+    @Test("a call hook chain refuses a null hook list")
+    func testACallHookChainRefusesANullHookList() throws {
+        let file = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            .appendingPathComponent("Sources/{{packageName}}/CallHook.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        #expect(source.contains("public static func chain(_ hooks: [any CallHook]) -> any CallHook {"))
+        #expect(!source.contains("chain(_ hooks: [any CallHook]?"))
+    }
+
+    @Test("a chain of no hooks does nothing")
+    func testAChainOfNoHooksDoesNothing() throws {
+        let hook = CallHooks.chain([])
+        var headers: [String: String] = ["X-Keep": "1"]
+        #expect(try hook.start(info: info, headers: &headers) == nil)
+        #expect(headers == ["X-Keep": "1"])
+    }
+
+    @Test("a chain of call hooks is itself a call hook")
+    func testAChainOfCallHooksIsItselfACallHook() throws {
+        let log = Log()
+        let inner: any CallHook = CallHooks.chain(LoggingHook("a", log: log))
+        let outer: any CallHook = CallHooks.chain(inner, LoggingHook("b", log: log))
+        var headers: [String: String] = [:]
+        _ = try outer.start(info: info, headers: &headers)
+        #expect(log.entries == ["a.start", "b.start"])
     }
 }

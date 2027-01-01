@@ -80,12 +80,12 @@ class TitledDiscriminatedMembers {
         'Cannot serialize TitledDiscriminatedMembers: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is DryFood || v is WetFood || false)) {
       throw SerializationException(
-        'Cannot serialize TitledDiscriminatedMembers: ${v.runtimeType} is not a variant of TitledDiscriminatedMembers',
+        'TitledDiscriminatedMembers holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {

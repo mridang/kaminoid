@@ -52,6 +52,8 @@ class ProblemsApi :
      * Read a fallback, declaring a default response
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      * @param fallbackId  (required)
      * @return ModelResult
      * @throws ApiException if fails to make API call
@@ -87,6 +89,8 @@ class ProblemsApi :
      * Read a fallback, declaring a default response, with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getFallback",
@@ -110,6 +114,8 @@ class ProblemsApi :
      * Builds the request of [getFallback] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getFallback",
@@ -177,6 +183,8 @@ class ProblemsApi :
      * Same as [getFallback] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getFallback",
@@ -197,6 +205,8 @@ class ProblemsApi :
      * Read a member, declaring a 404 with a different schema
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      * @param memberId  (required)
      * @return ModelResult
      * @throws ApiException if fails to make API call
@@ -232,6 +242,8 @@ class ProblemsApi :
      * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMember",
@@ -255,6 +267,8 @@ class ProblemsApi :
      * Builds the request of [getMember] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMember",
@@ -322,6 +336,8 @@ class ProblemsApi :
      * Same as [getMember] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /members/{memberId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getMember",
@@ -342,6 +358,8 @@ class ProblemsApi :
      * Read a project, declaring a 404 with its own schema
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      * @param projectId  (required)
      * @return ModelResult
      * @throws ApiException if fails to make API call
@@ -377,6 +395,8 @@ class ProblemsApi :
      * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getProject",
@@ -400,6 +420,8 @@ class ProblemsApi :
      * Builds the request of [getProject] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getProject",
@@ -467,6 +489,8 @@ class ProblemsApi :
      * Same as [getProject] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /projects/{projectId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getProject",
@@ -487,6 +511,8 @@ class ProblemsApi :
      * Read a range, declaring one schema for every 4XX status
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      * @param rangeId  (required)
      * @return ModelResult
      * @throws ApiException if fails to make API call
@@ -522,6 +548,8 @@ class ProblemsApi :
      * Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getRange",
@@ -545,6 +573,8 @@ class ProblemsApi :
      * Builds the request of [getRange] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getRange",
@@ -612,6 +642,8 @@ class ProblemsApi :
      * Same as [getRange] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /ranges/{rangeId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getRange",
@@ -632,6 +664,8 @@ class ProblemsApi :
      * Read an upstream, declaring one schema for every 5XX status
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      * @param upstreamId  (required)
      * @return ModelResult
      * @throws ApiException if fails to make API call
@@ -667,6 +701,8 @@ class ProblemsApi :
      * Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getUpstream",
@@ -690,6 +726,8 @@ class ProblemsApi :
      * Builds the request of [getUpstream] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getUpstream",
@@ -757,6 +795,8 @@ class ProblemsApi :
      * Same as [getUpstream] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "getUpstream",
@@ -777,6 +817,8 @@ class ProblemsApi :
      * Take a lock, declaring one schema under two statuses
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      * @param lockId  (required)
      * @return ModelResult
      * @throws ApiException if fails to make API call
@@ -813,6 +855,8 @@ class ProblemsApi :
      * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "takeLock",
@@ -836,6 +880,8 @@ class ProblemsApi :
      * Builds the request of [takeLock] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "takeLock",
@@ -906,6 +952,8 @@ class ProblemsApi :
      * Same as [takeLock] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: problems
+     *
+     * PUT /locks/{lockId}
      */
     @com.example.petstore.OperationDetails(
         operationId = "takeLock",

@@ -62,7 +62,7 @@ pub struct TransportOptions {
     /// `None` uses the system default.
     ca_cert_path: Option<String>,
 
-    /// The PEM bytes read from `ca_cert_path` by `build`, which also checked
+    /// The PEM form of the file at `ca_cert_path`, read by `build`, which also checked
     /// that they parse as a certificate.
     ca_cert_pem: Option<Vec<u8>>,
 
@@ -546,7 +546,7 @@ impl TransportOptionsBuilder {
         self
     }
 
-    /// Sets the path to a custom CA certificate bundle (a PEM-encoded CA certificate file).
+    /// Sets the path to a custom CA certificate bundle (a file of PEM certificates, or one certificate in DER form).
     pub fn ca_cert_path(mut self, val: &str) -> Self {
         self.ca_cert_path = Some(val.to_string());
         self
@@ -568,7 +568,12 @@ impl TransportOptionsBuilder {
     pub fn proxy(mut self, val: &str) -> Self {
         self.proxy = None;
         self.proxy_error = None;
-        let shown = mask_userinfo(val);
+        /* The proxy URL an error message shows: without the user information, the query
+         * string and the fragment, each of which can hold a secret. */
+        let mut shown = mask_userinfo(val);
+        if let Some(end) = shown.find(['?', '#']) {
+            shown.truncate(end);
+        }
         match reqwest::Url::parse(val) {
             Err(e) if e.to_string() == "empty host" => {
                 self.proxy_error = Some(ConfigurationException::InvalidProxy(format!(
@@ -776,7 +781,8 @@ impl TransportOptionsBuilder {
     /// The SDK applies its timeout, `User-Agent`, default headers and redirect
     /// handling on top of it and never shuts it down. Build it with
     /// `reqwest::redirect::Policy::none()` so the SDK's own redirect handling
-    /// stays in charge. It owns its proxy and TLS settings: combining it with
+    /// stays in charge; a call whose redirect the client followed on its own fails
+    /// with [`ConfigurationException::InvalidArgument`]. It owns its proxy and TLS settings: combining it with
     /// `proxy`, `ca_cert_path`, `verify_ssl(false)` or `http1_only(true)` fails
     /// in `build`.
     pub fn http_client(mut self, val: reqwest::Client) -> Self {
@@ -861,12 +867,18 @@ impl TransportOptionsBuilder {
         let ca_cert_pem = match &self.ca_cert_path {
             None => None,
             Some(path) => {
-                let pem = std::fs::read(path).map_err(|e| {
+                let bytes = std::fs::read(path).map_err(|e| {
                     ConfigurationException::InvalidCaCertificate(format!(
                         "failed to read CA certificate from {:?}: {}",
                         path, e
                     ))
                 })?;
+                /* The TLS stack is given PEM, so a file in DER form is wrapped as one block. */
+                let pem = if is_der_sequence(&bytes) {
+                    pem_of(&bytes)
+                } else {
+                    bytes
+                };
                 /* reqwest's rustls build only stores the PEM bytes and never
                  * rejects them, so check the file here: a file with no
                  * certificate would be silently ignored and a corrupt one would
@@ -961,9 +973,29 @@ fn validate_ca_pem(pem: &[u8]) -> Result<(), String> {
         rest = &after[end + PEM_CERTIFICATE_END.len()..];
     }
     if blocks == 0 {
-        return Err("no PEM blocks found".to_string());
+        /* A file with a PEM marker but no certificate block says so, with the
+         * SDK's own reason, before the platform parser is asked. */
+        return Err(if text.contains("-----BEGIN ") {
+            "no X.509 certificate found in a PEM block".to_string()
+        } else {
+            "no PEM blocks found".to_string()
+        });
     }
     Ok(())
+}
+
+/// Returns the PEM form of one DER certificate, in lines of 64 characters.
+fn pem_of(der: &[u8]) -> Vec<u8> {
+    use base64::Engine as _;
+    let text = base64::engine::general_purpose::STANDARD.encode(der);
+    let mut pem = format!("{PEM_CERTIFICATE_BEGIN}\n").into_bytes();
+    for line in text.as_bytes().chunks(64) {
+        pem.extend_from_slice(line);
+        pem.push(b'\n');
+    }
+    pem.extend_from_slice(PEM_CERTIFICATE_END.as_bytes());
+    pem.push(b'\n');
+    pem
 }
 
 /// Reports whether `der` is a single DER SEQUENCE whose stated length covers

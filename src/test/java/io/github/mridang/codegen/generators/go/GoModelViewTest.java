@@ -135,7 +135,7 @@ class GoModelViewTest {
     }
   }
 
-  private static DecidedModel decidedOf(final Schema<?> schema) {
+  static DecidedModel decidedOf(final Schema<?> schema) {
     return java.util.Objects.requireNonNull(SharedModelGenerator
         .generate(Map.of("Pet", schema), new BetterGoCodegen().modelDescriptor()).models().get(ModelId.of("Pet")));
   }
@@ -171,12 +171,23 @@ class GoModelViewTest {
   }
 
   @Test
+  void anExtraPropertyThatIsATimeOfDayIsChecked() {
+    final Schema<?> open = ModelFixtures.object(Map.of("id", ModelFixtures.plainString()));
+    open.setAdditionalProperties(ModelFixtures.primitive("string", "time"));
+    assertThat(modelView(open).timeExtras()).isTrue();
+    open.setAdditionalProperties(ModelFixtures.plainString());
+    assertThat(modelView(open).timeExtras()).isFalse();
+  }
+
+  @Test
   void aUnionIsDecodedByOneOfTheTwoRoutes() {
     final GoModelView union = modelView(ModelFixtures.oneOf("kind",
         ModelFixtures.object(Map.of("a", ModelFixtures.plainString())),
         ModelFixtures.object(Map.of("b", ModelFixtures.plainString()))));
     assertThat(union.discriminatedLines()).isEmpty();
     assertThat(union.oneOfTryLines()).containsExactly(true);
+    assertThat(union.objectChecks()).containsExactly(true);
+    assertThat(modelView(ModelFixtures.object(Map.of("a", ModelFixtures.plainString()))).objectChecks()).isEmpty();
   }
 
   @Test

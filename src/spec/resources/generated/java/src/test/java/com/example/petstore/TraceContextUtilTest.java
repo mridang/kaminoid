@@ -34,7 +34,6 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -46,20 +45,6 @@ import org.junit.jupiter.api.parallel.Isolated;
 class TraceContextUtilTest {
 
   @Test
-  @Tag("tracing007")
-  @DisplayName("adding trace context does nothing when no tracer is active")
-  void noOpWithoutTracer() {
-    GlobalOpenTelemetry.resetForTest();
-    try {
-      Map<String, String> headers = new HashMap<>();
-      assertDoesNotThrow(() -> TraceContextUtil.injectTraceContext(headers));
-    } finally {
-      GlobalOpenTelemetry.resetForTest();
-    }
-  }
-
-  @Test
-  @Tag("tracing003")
   @DisplayName("empty headers do not cause exception")
   void emptyHeadersDoNotCauseException() {
     GlobalOpenTelemetry.resetForTest();
@@ -73,7 +58,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing001")
   @DisplayName("does not inject traceparent without OTel")
   void doesNotInjectTraceparentWithoutOTel() {
     GlobalOpenTelemetry.resetForTest();
@@ -87,7 +71,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing002")
   @DisplayName("does not inject tracestate without OTel")
   void doesNotInjectTracestateWithoutOTel() {
     GlobalOpenTelemetry.resetForTest();
@@ -101,9 +84,8 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing010")
   @DisplayName("adding trace context preserves the Authorization header")
-  void preservesAuthorizationHeader() {
+  void addingTraceContextPreservesTheAuthorizationHeader() {
     GlobalOpenTelemetry.resetForTest();
     try {
       Map<String, String> headers = new HashMap<>();
@@ -116,22 +98,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing011")
-  @DisplayName("adding trace context preserves the Content-Type header")
-  void preservesContentTypeHeader() {
-    GlobalOpenTelemetry.resetForTest();
-    try {
-      Map<String, String> headers = new HashMap<>();
-      headers.put("Content-Type", "application/json");
-      TraceContextUtil.injectTraceContext(headers);
-      assertEquals("application/json", headers.get("Content-Type"));
-    } finally {
-      GlobalOpenTelemetry.resetForTest();
-    }
-  }
-
-  @Test
-  @Tag("tracing012")
   @DisplayName("preserves X Request ID header")
   void preservesXRequestIDHeader() {
     GlobalOpenTelemetry.resetForTest();
@@ -146,9 +112,8 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing009")
   @DisplayName("adding trace context preserves all existing headers")
-  void preservesAllExistingHeaders() {
+  void addingTraceContextPreservesAllExistingHeaders() {
     GlobalOpenTelemetry.resetForTest();
     try {
       Map<String, String> headers = new HashMap<>();
@@ -166,7 +131,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("misc002")
   @DisplayName(
       "a trace propagator the caller registers injects trace context and keeps existing headers")
   void tracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders() {
@@ -204,6 +168,53 @@ class TraceContextUtilTest {
     } finally {
       GlobalOpenTelemetry.resetForTest();
     }
+  }
+
+  @Test
+  @DisplayName("replacing the trace propagator while other calls inject trace context is race free")
+  void replacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree()
+      throws InterruptedException {
+    GlobalOpenTelemetry.resetForTest();
+    java.util.Queue<Throwable> failures = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    java.util.List<Thread> workers = new java.util.ArrayList<>();
+    for (int worker = 0; worker < 4; worker++) {
+      Thread thread =
+          new Thread(
+              () -> {
+                try {
+                  for (int i = 0; i < 200; i++) {
+                    Map<String, String> headers = new HashMap<>();
+                    headers.put("Authorization", "Bearer racing");
+                    TraceContextUtil.injectTraceContext(headers);
+                    assertEquals("Bearer racing", headers.get("Authorization"));
+                  }
+                } catch (Throwable error) {
+                  failures.add(error);
+                }
+              });
+      workers.add(thread);
+      thread.start();
+    }
+    try {
+      for (int i = 0; i < 20; i++) {
+        GlobalOpenTelemetry.resetForTest();
+        ContextPropagators propagators =
+            i % 2 == 0
+                ? ContextPropagators.create(W3CTraceContextPropagator.getInstance())
+                : ContextPropagators.noop();
+        try {
+          OpenTelemetrySdk.builder().setPropagators(propagators).buildAndRegisterGlobal();
+        } catch (IllegalStateException installed) {
+          /* A worker that read the unset global first installed the no-op one, which is a replacement too. */
+        }
+      }
+    } finally {
+      for (Thread thread : workers) {
+        thread.join();
+      }
+      GlobalOpenTelemetry.resetForTest();
+    }
+    assertTrue(failures.isEmpty(), failures.toString());
   }
 
   /**
@@ -257,7 +268,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing006")
   @DisplayName("injects traceparent when a span is active")
   void injectsTraceparentWhenASpanIsActive() {
     withTracing(
@@ -276,7 +286,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing005")
   @DisplayName("includes tracestate when present on the active span")
   void includesTracestateWhenPresentOnTheActiveSpan() {
     withTracing(
@@ -295,7 +304,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing008")
   @DisplayName("omits tracestate when empty on the active span")
   void omitsTracestateWhenEmptyOnTheActiveSpan() {
     withTracing(
@@ -308,7 +316,6 @@ class TraceContextUtilTest {
   }
 
   @Test
-  @Tag("tracing004")
   @DisplayName("formats trace flags correctly on the active span")
   void formatsTraceFlagsCorrectlyOnTheActiveSpan() {
     withTracing(

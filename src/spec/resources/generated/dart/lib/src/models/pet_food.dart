@@ -77,12 +77,12 @@ class PetFood {
         'Cannot serialize PetFood: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is DryFood || v is WetFood || false)) {
       throw SerializationException(
-        'Cannot serialize PetFood: ${v.runtimeType} is not a variant of PetFood',
+        'PetFood holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {
@@ -94,7 +94,7 @@ class PetFood {
   factory PetFood.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw SerializationException(
-        'Data does not match any oneOf schemas for PetFood',
+        'Expected a JSON object for PetFood, got ${jsonTypeName(json)}',
       );
     }
     final disc = json['foodType'];

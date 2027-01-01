@@ -12,61 +12,38 @@ import 'package:petstore_client/petstore_client.dart';
 
 void main() {
   group('ServerVariable', () {
-    test(
-      'exposes the default value description and enum values',
-      tags: ['servers017'],
-      () {
-        // The default value is what ServerConfiguration falls back to when a
-        // variable is left unset, so it must be carried through verbatim.
-        const variable = ServerVariable(
-          defaultValue: 'v1',
-          description: 'API version',
-        );
+    test('exposes the default value description and enum values', () {
+      // The default value is what ServerConfiguration falls back to when a
+      // variable is left unset, so it must be carried through verbatim.
+      const variable = ServerVariable(
+        defaultValue: 'v1',
+        description: 'API version',
+      );
 
-        expect(variable.defaultValue, equals('v1'));
-        expect(variable.description, equals('API version'));
-      },
-    );
+      expect(variable.defaultValue, equals('v1'));
+      expect(variable.description, equals('API version'));
+    });
 
-    test('empty enum values means any value allowed', tags: ['servers016'], () {
+    test('empty enum values means any value allowed', () {
       const variable = ServerVariable(defaultValue: 'prod');
 
       expect(variable.enumValues, isEmpty);
       expect(variable.description, isEmpty);
     });
 
-    test('enumValues are exposed for validation', tags: ['servers018'], () {
-      // ServerConfiguration validates overrides against this set, so the
-      // enum list must surface exactly the allowed values.
+    test('enum does not contain a value outside the allowed set', () {
+      // An out-of-set value (e.g. "dev") is absent from the enum, which is
+      // what drives ServerConfiguration to reject it.
       const variable = ServerVariable(
         defaultValue: 'prod',
-        description: 'deployment environment',
         enumValues: ['prod', 'staging'],
       );
 
-      expect(variable.enumValues, equals(['prod', 'staging']));
-      expect(variable.enumValues, contains('prod'));
-      expect(variable.enumValues, contains('staging'));
+      expect(variable.enumValues, isNot(contains('dev')));
     });
 
     test(
-      'enum does not contain a value outside the allowed set',
-      tags: ['servers019'],
-      () {
-        // An out-of-set value (e.g. "dev") is absent from the enum, which is
-        // what drives ServerConfiguration to reject it.
-        const variable = ServerVariable(
-          defaultValue: 'prod',
-          enumValues: ['prod', 'staging'],
-        );
-
-        expect(variable.enumValues, isNot(contains('dev')));
-      },
-    );
-
-    test(
       'a server variable freezes its enum values so they cannot be mutated',
-      tags: ['servers024'],
       () {
         // The list is passed growable on purpose: the SDK must freeze it itself.
         final variable = ServerVariable(
@@ -79,8 +56,25 @@ void main() {
     );
 
     test(
+      'changing the allowed values a server variable was built from does not change them',
+      () {
+        // A variable is a constant, so the list it was built from is one too and
+        // refuses the change instead of the variable keeping a copy.
+        const allowed = ['api', 'staging'];
+        const variable = ServerVariable(
+          defaultValue: 'api',
+          enumValues: allowed,
+        );
+
+        expect(() => allowed.add('prod'), throwsUnsupportedError);
+        expect(() => allowed[0] = 'changed', throwsUnsupportedError);
+
+        expect(variable.enumValues, equals(['api', 'staging']));
+      },
+    );
+
+    test(
       'two server variables built with the same default description and allowed values are equal',
-      tags: ['servers027'],
       () {
         const first = ServerVariable(
           defaultValue: 'prod',

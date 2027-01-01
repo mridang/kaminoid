@@ -76,6 +76,7 @@ public class NoticesApi : BaseApi, INoticesApi
     /// <summary>
     /// Acknowledge a notice
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -129,6 +130,7 @@ public class NoticesApi : BaseApi, INoticesApi
     /// <summary>
     /// Acknowledge a notice, with its status code, headers and body.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     /// <param name="options">The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -204,6 +206,7 @@ public class NoticesApi : BaseApi, INoticesApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -227,6 +230,7 @@ public class NoticesApi : BaseApi, INoticesApi
     /// Performs the <c>AcknowledgeNotice</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[POST /notices/acknowledgement]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>
@@ -254,6 +258,7 @@ public class NoticesApi : BaseApi, INoticesApi
     /// <summary>
     /// Attach an image to the notice board
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[PUT /notices/attachment]]></para>
     /// </summary>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -288,6 +293,7 @@ public class NoticesApi : BaseApi, INoticesApi
     /// <summary>
     /// Attach an image to the notice board, with its status code, headers and body.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[PUT /notices/attachment]]></para>
     /// </summary>
     /// <param name="body"> (required)</param>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
@@ -327,6 +333,11 @@ public class NoticesApi : BaseApi, INoticesApi
         string? requestContentType = null
     )
     {
+        RequireOption(
+            body,
+            nameof(body),
+            "Missing the required parameter 'body' when calling NoticesApi.AttachNoticeImage"
+        );
         string path = "/notices/attachment";
 
         Dictionary<string, object?> queryParams = [];
@@ -401,6 +412,7 @@ public class NoticesApi : BaseApi, INoticesApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: notices</para>
+    /// <para><![CDATA[PUT /notices/attachment]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(

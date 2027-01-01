@@ -11,14 +11,16 @@ import { VERSION } from "./version.js";
 
 /**
  * Render a proxy URL for an error message or a printed form with any userinfo, a
- * user name that stands alone included, replaced by `***@`. The rest of the
- * URL is shown as it was given.
+ * user name that stands alone included, replaced by `***@`. The query string
+ * and the fragment, which may hold a token, are left out.
  *
  * @param proxy proxy URL as supplied by the caller
- * @returns the URL with its userinfo masked
+ * @returns the URL with its userinfo masked and without its query string and fragment
  */
 function redactedProxy(proxy: string): string {
-  return proxy.replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/, "$1***@");
+  return proxy
+    .replace(/^([A-Za-z][A-Za-z0-9+.-]*:\/\/)[^/?#]*@/, "$1***@")
+    .replace(/[?#].*$/s, "");
 }
 
 /**
@@ -51,6 +53,25 @@ function assertValidProxy(proxy: string | null): void {
       `Invalid proxy URL (missing host): ${redactedProxy(proxy)}`,
     );
   }
+}
+
+/**
+ * The address a proxy URL names: its host and its port, 80 for http and 443 for
+ * https when it states none.
+ *
+ * @param proxy a valid http or https proxy URL
+ * @returns the host and the port, joined by a colon
+ * @internal Not part of the public API.
+ */
+export function proxyAddress(proxy: string): string {
+  const parsed = new URL(proxy);
+  const port =
+    parsed.port !== ""
+      ? parsed.port
+      : parsed.protocol === "https:"
+        ? "443"
+        : "80";
+  return `${parsed.hostname}:${port}`;
 }
 
 /**

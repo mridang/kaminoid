@@ -773,6 +773,8 @@ abstract class BaseApi {
         if (body != null && config.validateConstraints) {
             {{invokerPackage}}.ConstraintValidator.validate(body)
         }
+        /* A default query value that has no text is refused here, before a token is fetched. */
+        ValueSerializer.rejectNestedQuery(config.defaultQueryParams)
         val callStartedAt = apiClient.clock.markNow()
         var url = resolveUrl(call.path)
         val queryParams = LinkedHashMap(call.queryParams)
@@ -837,9 +839,8 @@ abstract class BaseApi {
         val headers = headerSelector.selectHeaders(call.accepts.toTypedArray(), contentType, isMultipart)
         val defaultHeaders = withoutHeaders(config.defaultHeaders, call.omitHeaders)
         // A default header replaces a negotiated one of the same name in any letter case.
-        headers.keys.removeAll { name -> defaultHeaders.keys.any { it.equals(name, ignoreCase = true) } }
-        headers.putAll(defaultHeaders)
-        headers.putAll(call.headerParams)
+        headerSelector.fold(headers, defaultHeaders)
+        headerSelector.fold(headers, call.headerParams)
         if (effectiveAuth != null) {
             headers.putAll(authHeaders)
 {{#kotlinClient.hasDigestAuth}}
@@ -877,11 +878,8 @@ abstract class BaseApi {
             }
         }
         TraceContextUtil.injectTraceContext(headers)
-        for ((name, value) in call.headers.orEmpty()) {
-            // Header names are case-insensitive: the per-call header replaces any layer before it.
-            headers.keys.removeAll { it.equals(name, ignoreCase = true) }
-            headers[name] = value
-        }
+        // Header names are case-insensitive: the per-call headers replace any layer before them.
+        headerSelector.fold(headers, call.headers.orEmpty())
 
         val omitted = call.omitHeaders.orEmpty()
         addIdempotencyKey(call.method, headers, omitted)
@@ -952,7 +950,8 @@ abstract class BaseApi {
                     body.mapValues { (_, value) ->
                         if (value is ValueSerializer.AllowReservedValue) value.value else value
                     }
-                "text/plain" == contentType -> body.toString()
+                isTextType(contentType) && objectSerializer.containerKey(body) == null ->
+                    objectSerializer.stringify(body)
                 "application/x-www-form-urlencoded" == contentType && body is Map<*, *> -> {
                     val formParams = body as Map<String, Any?>
                     val parts = mutableListOf<String>()
@@ -1407,6 +1406,7 @@ abstract class BaseApi {
      * @param options the timeout, the retries, the credential origins, the omitted default headers and the retry decision of this call
      * @return the status code, headers and raw body, and the decoded JSON as `data`
      * @throws IllegalArgumentException if the method or the path is not accepted
+     * Throws `{{invokerPackage}}.errors.SerializationException` if a query value is an object, or a list of objects or lists
      * @throws ApiException if the call fails
      */
     internal suspend fun sendUndocumented(
@@ -1424,6 +1424,8 @@ abstract class BaseApi {
             "{{{undocumented.pathMessage}}}"
         }
         val upperMethod = method.uppercase(java.util.Locale.ROOT)
+        // Checked with the absent items still in place, so an item is named by its own index.
+        ValueSerializer.rejectNestedQuery(query.orEmpty())
         val queryParams = presentQuery(query.orEmpty())
         val tracker = newCallTracker()
         val response =
@@ -1590,7 +1592,9 @@ abstract class BaseApi {
                             //   * other text content types: the transport keeps the body
                             //     as a decoded string, so the raw bytes are its UTF-8.
                             //   * binary content types: base64-encoded by the transport.
-                            if (headerSelector.isJsonMime(responseContentType)) {
+                            // An absent Content-Type is read as JSON: the body is then the JSON string
+                            // of a format: byte value, or a JSON document that is handed over raw.
+                            if (responseContentType.isEmpty() || headerSelector.isJsonMime(responseContentType)) {
                                 val document = response.body.trimStart()
                                 if (!document.startsWith("\"")) {
                                     // Any JSON document but a string (content negotiation
@@ -2027,12 +2031,12 @@ abstract class BaseApi {
             }
             if (value != null) {
                 val encodedKey = encodeQuery(key)
-                if (value is List<*>) {
-                    for (item in value) {
-                        parts.add("$encodedKey=${encodeQueryValue(item.toString(), allowReserved)}")
+                if (value is Collection<*>) {
+                    for (item in value.filterNotNull()) {
+                        parts.add("$encodedKey=${encodeQueryValue(objectSerializer.stringify(item), allowReserved)}")
                     }
                 } else {
-                    parts.add("$encodedKey=${encodeQueryValue(value.toString(), allowReserved)}")
+                    parts.add("$encodedKey=${encodeQueryValue(objectSerializer.stringify(value), allowReserved)}")
                 }
             }
         }
@@ -2058,8 +2062,21 @@ abstract class BaseApi {
      *
      * @param value the string to encode
      * @return URL-encoded string
+     * Throws `{{invokerPackage}}.errors.SerializationException` if the text holds a lone surrogate
      */
-    internal fun encode(value: String): String = value.encodeURLParameter(spaceToPlus = true)
+    internal fun encode(value: String): String {
+        requireWellFormed(value)
+        return value.encodeURLParameter(spaceToPlus = true)
+    }
+
+    // A lone surrogate has no UTF-8 form: it is refused, not replaced.
+    private fun requireWellFormed(value: String) {
+        if (!Charsets.UTF_8.newEncoder().canEncode(value)) {
+            throw {{invokerPackage}}.errors.SerializationException(
+                "A form field holds a lone surrogate character, which has no UTF-8 form",
+            )
+        }
+    }
 
     /**
      * Encode a form-urlencoded field value, preserving RFC 3986 reserved
@@ -2069,8 +2086,10 @@ abstract class BaseApi {
      * @param allowReserved whether reserved characters are left literal
      * @return the encoded value
      */
-    private fun encodeFormValue(value: String, allowReserved: Boolean): String =
-        if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encode(value)
+    private fun encodeFormValue(value: String, allowReserved: Boolean): String {
+        requireWellFormed(value)
+        return if (allowReserved) ValueSerializer.encodeQueryAllowingReserved(value) else encode(value)
+    }
 
     /**
      * The text of one form-urlencoded field value: a scalar in its canonical
@@ -2086,6 +2105,10 @@ abstract class BaseApi {
                 value is java.net.URI || value is ByteArray
         return wellFormed(if (scalar) objectSerializer.stringify(value) else objectSerializer.serialize(value))
     }
+
+    /** Whether a declared body type is a text type, whatever its letter case and parameters. */
+    private fun isTextType(contentType: String): Boolean =
+        contentType.substringBefore(';').trim().startsWith("text/", ignoreCase = true)
 
     /**
      * Refuses text that is not valid Unicode: a lone surrogate would be written as a replacement

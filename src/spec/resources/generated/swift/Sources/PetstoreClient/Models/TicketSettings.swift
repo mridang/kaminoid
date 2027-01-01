@@ -78,3 +78,5 @@ public struct TicketSettings: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.proof), forKey: .proof)
   }
 }
+
+extension TicketSettings: JSONObjectModel {}

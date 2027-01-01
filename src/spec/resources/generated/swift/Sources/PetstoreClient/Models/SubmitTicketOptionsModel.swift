@@ -55,3 +55,5 @@ public struct SubmitTicketOptionsModel: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.urgent), forKey: .urgent)
   }
 }
+
+extension SubmitTicketOptionsModel: JSONObjectModel {}

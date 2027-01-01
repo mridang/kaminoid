@@ -317,7 +317,7 @@ func (o *FormatDefaults) UnmarshalJSON(data []byte) error {
 		}
 	}
 	if value, ok := members["alarm"]; ok {
-		if err := decodeProperty(value, &out.Alarm, "alarm"); err != nil {
+		if err := decodeChecked(value, &out.Alarm, "alarm", checkTimeOfDay); err != nil {
 			return err
 		}
 	}

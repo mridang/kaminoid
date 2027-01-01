@@ -242,7 +242,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   def revoke_token(manager, revocation_url, params, extra_headers \\ %{}, opts \\ []) do
     :ok = PetstoreClient.CancellationToken.check!([Keyword.get(opts, :cancellation_token)])
     request = {extra_headers, request_options(opts)}
-    :ok = manager |> exclusively(&revoke(&1, revocation_url, params, request)) |> unwrap()
+
+    :ok =
+      manager
+      |> exclusively(
+        &revoke(&1, revocation_url, params, request),
+        Keyword.get(opts, :cancellation_token)
+      )
+      |> unwrap()
 
     manager
     |> scoped_managers()
@@ -287,6 +294,39 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
     :exit, {reason, _} when reason in [:noproc, :normal, :shutdown] ->
       raise PetstoreClient.Errors.OAuth2TokenException,
         message: "The token manager has been stopped."
+  end
+
+  # `exclusively/2` for a call with a cancellation token: it waits for its turn
+  # in a task, so a cancel ends the wait at once, also while the request of
+  # another caller holds the Agent. A turn that comes after the cancel does
+  # nothing.
+  defp exclusively(manager, fun, nil), do: exclusively(manager, fun)
+
+  defp exclusively(manager, fun, token) do
+    guarded = fn state ->
+      if PetstoreClient.CancellationToken.cancelled?(token),
+        do: {{:raise, :error, %PetstoreClient.Errors.CancelledException{}, []}, state},
+        else: fun.(state)
+    end
+
+    task =
+      Task.async(fn ->
+        try do
+          exclusively(manager, guarded)
+        rescue
+          error -> {:raise, :error, error, __STACKTRACE__}
+        end
+      end)
+
+    case PetstoreClient.CancellationToken.await(
+           task,
+           [token],
+           :infinity,
+           PetstoreClient.Clock.for_client(nil)
+         ) do
+      {:ok, answer} -> answer
+      :cancelled -> raise PetstoreClient.Errors.CancelledException
+    end
   end
 
   # The answer of a function run inside the Agent, whose failure is raised here in
@@ -446,13 +486,16 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
     request = {extra_headers, request_options(opts)}
 
     manager
-    |> exclusively(fn state ->
-      if fresh?(state) do
-        {{:ok, state.access_token}, state}
-      else
-        state |> request_token({token_url, refresh_url}, params, request) |> settle(state)
-      end
-    end)
+    |> exclusively(
+      fn state ->
+        if fresh?(state) do
+          {{:ok, state.access_token}, state}
+        else
+          state |> request_token({token_url, refresh_url}, params, request) |> settle(state)
+        end
+      end,
+      Keyword.get(opts, :cancellation_token)
+    )
     |> unwrap()
   end
 
@@ -727,9 +770,9 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
           # parse digit strings; on anything unparseable or non-positive,
           # mark the token as immediately stale so the next call refetches
           # (preferable to caching a token of unknown lifetime forever).
-          case parse_expires_in(parsed["expires_in"]) do
-            expires_in when is_integer(expires_in) and expires_in > 0 ->
-              lifetime_ms = min(expires_in, @max_expires_in_seconds) * 1000
+          case lifetime_seconds(parsed["expires_in"]) do
+            expires_in when expires_in > 0 ->
+              lifetime_ms = expires_in * 1000
               margin_ms = min(@max_expiry_margin_ms, div(div(lifetime_ms, 1000) + 1, 2) * 1000)
 
               %{

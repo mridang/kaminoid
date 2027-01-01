@@ -1607,6 +1607,7 @@ internal static class ModelShapes
                     SetRegistration((global::PetstoreClient.Models.Vessel)model, (string)value!),
                 _ => property.Set,
             };
+            property.IsRequired &= property.Name != "vesselType";
         }
     }
 
@@ -1631,6 +1632,7 @@ internal static class ModelShapes
                     SetPlate((global::PetstoreClient.Models.Vehicle)model, (string)value!),
                 _ => property.Set,
             };
+            property.IsRequired &= property.Name != "vehicleType";
         }
     }
 
@@ -1719,6 +1721,7 @@ internal static class ModelShapes
                     SetLabel((global::PetstoreClient.Models.Shape)model, (string)value!),
                 _ => property.Set,
             };
+            property.IsRequired &= property.Name != "shapeType";
         }
     }
 
@@ -4899,6 +4902,7 @@ internal static class ModelShapes
                     ),
                 _ => property.Set,
             };
+            property.IsRequired &= property.Name != "kind";
         }
     }
 
@@ -6820,6 +6824,7 @@ internal static class ModelShapes
                     SetRegistration((global::PetstoreClient.Models.Vessel)model, (string)value!),
                 _ => property.Set,
             };
+            property.IsRequired &= property.Name != "vesselType";
         }
     }
 
@@ -6952,6 +6957,7 @@ internal static class ModelShapes
                     SetLabel((global::PetstoreClient.Models.Shape)model, (string)value!),
                 _ => property.Set,
             };
+            property.IsRequired &= property.Name != "shapeType";
         }
     }
 
@@ -7677,6 +7683,7 @@ internal static class ModelShapes
                     SetPlate((global::PetstoreClient.Models.Vehicle)model, (string)value!),
                 _ => property.Set,
             };
+            property.IsRequired &= property.Name != "vehicleType";
         }
     }
 

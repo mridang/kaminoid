@@ -101,6 +101,9 @@ export class DryFood {
         throw missingField(this.weightKg, "weightKg", "weightKg is required");
       }
     }
+    if (this.foodType === null) {
+      throw missingField(this.foodType, "foodType", "foodType is required");
+    }
     if (this.foodType != null && typeof this.foodType !== "string") {
       throw invalidField(
         ["foodType"],

@@ -11,7 +11,8 @@
 defmodule PetstoreClient.Errors.StreamException do
   @moduledoc """
   Exception for a response body that failed after its headers arrived: the
-  connection was reset, or the body ended before its declared length. It is a
+  connection was reset, or the body ended before its declared length or inside
+  its compressed data. It is a
   `NetworkException` (see `NetworkException.network_error?/1`), so the status code is
   always 0; the headers had arrived, but the body the caller was promised did
   not. The underlying failure is kept as the `cause`. An idle stall is a

@@ -364,7 +364,8 @@ double), and so does the client's
 `with_http_client(authenticator, client, transport_options)` constructor. The SDK defaults (timeout,
 `User-Agent`, request ids, default headers, redirect handling) still apply on
 top. Build the client with `reqwest::redirect::Policy::none()` so the SDK's own
-redirect handling stays in charge. You own the client's lifecycle: the SDK never
+redirect handling stays in charge; a call whose redirect the client followed on
+its own fails with `ConfigurationException::InvalidArgument`. You own the client's lifecycle: the SDK never
 shuts it down. Setting a proxy, a CA certificate or `verify_ssl(false)` on
 `TransportOptions` together with a supplied client fails with
 `ConfigurationException::InvalidArgument`, because those belong to the client you
@@ -776,9 +777,10 @@ async fn create_adoption_or_report(
         Ok(value) => println!("Found: {value:?}"),
         Err(Error::NotFound(e)) => println!("Not found: {e}"),
         Err(e) => match e.api_error().map(|api| api.status_code()) {
-            Some(400..=499) => println!("Client error: {e}"),
+            Some(status @ 400..=499) => println!("Client error {status}: {e}"),
             Some(500..=599) => println!("Server error: {e}"),
-            _ => println!("Error: {e}"),
+            Some(_) => println!("API error: {e}"),
+            None => println!("SDK error: {e}"),
         },
     }
 }
@@ -875,6 +877,9 @@ cargo deny check
 - Edition: `2021`
 - MSRV: `1.89`
 - License: Apache-2.0
+- Authors: Petstore API support <support@example.com>
+- Documentation: <https://docs.example.com/petstore>
+- Issue tracker: <https://git.example.com/acme/petstore-client/issues>
 
 ## Platform notes
 

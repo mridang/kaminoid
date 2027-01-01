@@ -38,11 +38,13 @@ internal static class ValueSerializer
     /// The serialized value suitable for the given location, or <c>null</c> for query
     /// parameters with a null input value.
     /// </returns>
+    /// <param name="paramName">The parameter name, for the error of a value that has no form.</param>
     public static object? Serialize(
         object? value,
         string location,
         string schemaType,
-        string? collectionFormat = null
+        string? collectionFormat = null,
+        string paramName = ""
     )
     {
         if (value == null)
@@ -50,38 +52,58 @@ internal static class ValueSerializer
             return location == "query" ? null : "";
         }
 
+        value = CalendarDates(value, schemaType);
         if (AsArray(value) is { } list)
         {
+            List<string> items = ItemTexts(paramName, list);
             if (location == "query")
             {
                 return collectionFormat switch
                 {
-                    "multi" => list.Cast<object>().Select(ObjectSerializer.Stringify).ToList(),
-                    "ssv" => string.Join(
-                        " ",
-                        list.Cast<object>().Select(ObjectSerializer.Stringify)
-                    ),
-                    "tsv" => string.Join(
-                        "\t",
-                        list.Cast<object>().Select(ObjectSerializer.Stringify)
-                    ),
-                    "pipes" => string.Join(
-                        "|",
-                        list.Cast<object>().Select(ObjectSerializer.Stringify)
-                    ),
-                    _ => string.Join(",", list.Cast<object>().Select(ObjectSerializer.Stringify)),
+                    "multi" => items,
+                    "ssv" => string.Join(" ", items),
+                    "tsv" => string.Join("\t", items),
+                    "pipes" => string.Join("|", items),
+                    _ => string.Join(",", items),
                 };
             }
 
             if (location == "header")
             {
-                return string.Join(",", list.Cast<object>().Select(ObjectSerializer.Stringify));
+                return string.Join(",", items);
             }
         }
 
         string str = ObjectSerializer.Stringify(value);
 
         return location == "path" ? EncodePathSegment(str) : str;
+    }
+
+    /* A date-time given for a `format: date` parameter, or for the items of a list
+     * of them, is reduced to its own calendar date, so no time reaches the wire. */
+    private static object CalendarDates(object value, string schemaType)
+    {
+        return schemaType switch
+        {
+            "date" => value switch
+            {
+                DateTimeOffset at => DateOnly.FromDateTime(at.DateTime),
+                DateTime at => DateOnly.FromDateTime(at),
+                _ => value,
+            },
+            "date[]" when AsArray(value) is { } dates => dates
+                .Cast<object?>()
+                .Select(item =>
+                    item switch
+                    {
+                        DateTimeOffset at => DateOnly.FromDateTime(at.DateTime),
+                        DateTime at => DateOnly.FromDateTime(at),
+                        _ => item,
+                    }
+                )
+                .ToList(),
+            _ => value,
+        };
     }
 
     /* Returns the value as a list when it is an array-like parameter (a list
@@ -428,7 +450,7 @@ internal static class ValueSerializer
 
         if (AsArray(value) is { } list)
         {
-            List<string> items = [.. list.Cast<object>().Select(ObjectSerializer.Stringify)];
+            List<string> items = ItemTexts(name, list);
             if (items.Count == 0)
             {
                 return "";
@@ -612,7 +634,7 @@ internal static class ValueSerializer
     {
         if (string.IsNullOrEmpty(style))
         {
-            return Serialize(value, location, schemaType, collectionFormat);
+            return Serialize(value, location, schemaType, collectionFormat, paramName);
         }
 
         if (value == null)
@@ -620,10 +642,11 @@ internal static class ValueSerializer
             return location == "query" ? null : "";
         }
 
+        value = CalendarDates(value, schemaType);
         List<string>? items = null;
         if (AsArray(value) is { } list)
         {
-            items = [.. list.Cast<object>().Select(ObjectSerializer.Stringify)];
+            items = ItemTexts(paramName, list);
         }
 
         /* URL-encoding is applied for path parameters only. */
@@ -689,7 +712,7 @@ internal static class ValueSerializer
                 return enc(ObjectSerializer.Stringify(value));
 
             default:
-                return Serialize(value, location, schemaType, collectionFormat);
+                return Serialize(value, location, schemaType, collectionFormat, paramName);
         }
     }
 
@@ -745,11 +768,114 @@ internal static class ValueSerializer
             : ObjectSerializer.Stringify(value);
     }
 
-    /* The error of a parameter value that holds an object or an array, which no style can write (D47). */
+    /* The texts of the items of a list parameter. An item that is an object or a list has no
+     * form in any style, so it is refused under its index; a union counts as the value it holds. */
+    private static List<string> ItemTexts(string paramName, IList list)
+    {
+        List<string> texts = [];
+        foreach (object? item in list)
+        {
+            if (item is not null && IsNested(item))
+            {
+                throw NestedValue(
+                    paramName,
+                    texts.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                );
+            }
+            texts.Add(ObjectSerializer.Stringify(item));
+        }
+        return texts;
+    }
+
+    /// <summary>
+    /// The text of a query value that no schema describes, or one text per item of a list, without
+    /// the null ones.
+    /// </summary>
+    /// <param name="paramName">The parameter name, for the error of a value that has no form.</param>
+    /// <param name="value">The value, which may be null.</param>
+    /// <returns>The text, the texts of a list, or null for a null value.</returns>
+    /// <exception cref="SerializationException">When the value is an object, or an item is an object or a list.</exception>
+    public static object? QueryValue(string paramName, object? value)
+    {
+        if (value is null)
+        {
+            return null;
+        }
+        /* A JsonObject is a sequence of pairs, but it is an object and not a list. */
+        IList? list = value is System.Text.Json.Nodes.JsonObject ? null : AsArray(value);
+        if (list is not null)
+        {
+            return ItemTexts(paramName, list).Where((_, index) => list[index] is not null).ToList();
+        }
+        if (IsNested(value))
+        {
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(
+                FieldSerializer.Serialize(value)
+            );
+            if (document.RootElement.ValueKind == System.Text.Json.JsonValueKind.Object)
+            {
+                /* The error names the first property. */
+                throw NestedValue(
+                    paramName,
+                    document
+                        .RootElement.EnumerateObject()
+                        .Select(property => property.Name)
+                        .FirstOrDefault("")
+                );
+            }
+            /* A list in a JsonElement or in a union is a list like any other. */
+            return QueryValue(
+                paramName,
+                document
+                    .RootElement.EnumerateArray()
+                    .Select(item =>
+                        item.ValueKind switch
+                        {
+                            System.Text.Json.JsonValueKind.Null => null,
+                            System.Text.Json.JsonValueKind.Object
+                            or System.Text.Json.JsonValueKind.Array => item,
+                            System.Text.Json.JsonValueKind.String => item.GetString(),
+                            _ => (object?)item.GetRawText(),
+                        }
+                    )
+                    .ToList()
+            );
+        }
+        return ObjectSerializer.Stringify(value);
+    }
+
+    /// <summary>Whether a value is written as a JSON object or array.</summary>
+    public static bool IsNested(object value)
+    {
+        if (value is System.Text.Json.JsonElement element)
+        {
+            return element.ValueKind
+                is System.Text.Json.JsonValueKind.Object
+                    or System.Text.Json.JsonValueKind.Array;
+        }
+        if (value is IEnumerable and not string and not byte[])
+        {
+            return true;
+        }
+        System.Type type = value.GetType();
+        if (type.IsEnum || type.Namespace != "PetstoreClient.Models")
+        {
+            return false;
+        }
+        using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(
+            FieldSerializer.Serialize(value)
+        );
+        return document.RootElement.ValueKind
+            is System.Text.Json.JsonValueKind.Object
+                or System.Text.Json.JsonValueKind.Array;
+    }
+
+    /* The error of a parameter value that holds an object or an array, which no style can write (D47).
+     * A value whose parameter name is not known is called 'value'. */
     private static SerializationException NestedValue(string paramName, string key)
     {
         return new SerializationException(
-            $"Parameter '{paramName}' has a nested value under '{key}', which cannot be written in this style"
+            $"Parameter '{(paramName.Length == 0 ? "value" : paramName)}' has a nested value under '{key}', which cannot be written in this style"
         );
     }
 

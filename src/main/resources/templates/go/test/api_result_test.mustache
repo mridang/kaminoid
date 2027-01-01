@@ -7,7 +7,6 @@ import (
 	"{{packageName}}/pkg"
 )
 
-// bhv: results003
 func TestApiResult_ExposesStatusCodeDataRawBodyAndHeaders(t *testing.T) {
 	t.Parallel()
 	data := "payload"
@@ -35,7 +34,6 @@ func TestApiResult_ExposesStatusCodeDataRawBodyAndHeaders(t *testing.T) {
 	}
 }
 
-// bhv: results001
 func TestApiResult_AnAPIResultAllowsNullDataForAnEmptyResponse(t *testing.T) {
 	t.Parallel()
 	// A 204 No Content response carries no deserialized body, so Data is nil
@@ -56,8 +54,21 @@ func TestApiResult_AnAPIResultAllowsNullDataForAnEmptyResponse(t *testing.T) {
 	}
 }
 
-// bhv: langgo011
-func TestApiResult_ResultHoldsStructData(t *testing.T) {
+func TestApiResult_BuildingAResultLeavesTheCallersOwnHeaderMapUnchanged(t *testing.T) {
+	t.Parallel()
+	source := map[string][]string{"Content-Type": {"application/json"}}
+
+	result := {{packageName}}.NewApiResult[string](200, nil, "", {{packageName}}.NewResponseHeaders(source))
+
+	if len(source) != 1 || len(source["Content-Type"]) != 1 || source["Content-Type"][0] != "application/json" {
+		t.Errorf("expected the caller's headers unchanged, got %v", source)
+	}
+	if got := result.Headers.Names(); len(got) != 1 || got[0] != "content-type" {
+		t.Errorf("expected the result to carry only content-type, got %v", got)
+	}
+}
+
+func TestApiResult_AnAPIResultExposesTheDeserializedModelAsItsData(t *testing.T) {
 	t.Parallel()
 	// ApiResult is generic over the deserialized body type, so it must carry
 	// arbitrary struct payloads, not just primitives.
@@ -83,7 +94,6 @@ func TestApiResult_ResultHoldsStructData(t *testing.T) {
 	}
 }
 
-// bhv: results004
 func TestApiResult_AnAPIResultExposesTheDeserializedData(t *testing.T) {
 	t.Parallel()
 	data := "payload"
@@ -98,19 +108,7 @@ func TestApiResult_AnAPIResultExposesTheDeserializedData(t *testing.T) {
 	}
 }
 
-// bhv: results005
-func TestApiResult_AResultExposesTheRawResponseBody(t *testing.T) {
-	t.Parallel()
-	raw := `{"ok":true}`
 
-	result := {{packageName}}.NewApiResult[string](200, nil, raw, {{packageName}}.NewResponseHeaders(map[string][]string{}))
-
-	if result.RawBody != raw {
-		t.Errorf("RawBody = %q, want %q", result.RawBody, raw)
-	}
-}
-
-// bhv: results002
 func TestApiResult_AnAPIResultExposesTheResponseHeadersItWasBuiltWith(t *testing.T) {
 	t.Parallel()
 	source := map[string][]string{"Content-Type": {"application/json"}}
@@ -129,7 +127,6 @@ func TestApiResult_AnAPIResultExposesTheResponseHeadersItWasBuiltWith(t *testing
 
 // The headers are a copy taken when the result is built, so a later removal from
 // the source map does not reach the result either.
-// bhv: results006
 func TestApiResult_TheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBuilt(t *testing.T) {
 	t.Parallel()
 	source := map[string][]string{"Content-Type": {"application/json"}, "X-Trace": {"abc"}}
@@ -149,8 +146,7 @@ func TestApiResult_TheHeadersOfAnAPIResultAreAReadOnlyCopyTakenWhenTheResultIsBu
 	}
 }
 
-// bhv: langgo153
-func TestApiResult_TheResponseHeadersCanBeCopiedWithoutSomeAndTestedForEmptiness(t *testing.T) {
+func TestApiResult_TheResponseHeadersSayWhetherTheyAreEmptyAndGiveACopyWithoutTheNamedHeaders(t *testing.T) {
 	t.Parallel()
 	headers := {{packageName}}.NewResponseHeaders(map[string][]string{"X-One": {"1"}, "X-Two": {"2", "3"}})
 	rest := headers.Without("x-ONE", "x-absent")
@@ -162,5 +158,49 @@ func TestApiResult_TheResponseHeadersCanBeCopiedWithoutSomeAndTestedForEmptiness
 	}
 	if headers.IsEmpty() || !rest.Without("X-Two").IsEmpty() {
 		t.Error("expected only the copy without its last header to be empty")
+	}
+}
+
+// Values gives the caller a copy, so a change to it never reaches the result.
+func TestApiResult_AnAPIResultCannotBeChangedAfterItIsBuilt(t *testing.T) {
+	t.Parallel()
+	payload := "payload"
+	result := {{packageName}}.NewApiResult(200, &payload, "", {{packageName}}.NewResponseHeaders(map[string][]string{"x-a": {"one"}}))
+
+	values := result.Headers.Values("x-a")
+	values[0] = "changed"
+	_ = append(values, "two")
+
+	if got := result.Headers.Values("x-a"); len(got) != 1 || got[0] != "one" {
+		t.Errorf("expected the header to stay [one], got %v", got)
+	}
+}
+
+func TestApiResult_AResultBuiltWithoutHeadersHasAnEmptyHeaderCollection(t *testing.T) {
+	t.Parallel()
+	result := {{packageName}}.NewApiResult[string](200, nil, "", {{packageName}}.NewResponseHeaders(map[string][]string{}))
+	if !result.Headers.IsEmpty() {
+		t.Errorf("expected an empty header collection, got %v", result.Headers.Names())
+	}
+}
+
+// The response headers list their names in lower case, whatever case the response used.
+func TestApiResult_TheResponseHeadersListTheirNamesInLowerCase(t *testing.T) {
+	t.Parallel()
+	headers := {{packageName}}.NewResponseHeaders(map[string][]string{"Content-Type": {"text/plain"}, "X-Trace": {"abc"}})
+	names := headers.Names()
+	if len(names) != 2 || names[0] != "content-type" || names[1] != "x-trace" {
+		t.Errorf("expected the names content-type and x-trace in lower case, got %v", names)
+	}
+}
+
+// The header lookup matches the name in any letter case and gives the first value the response carried.
+func TestApiResult_TheResponseHeadersGiveTheFirstValueOfAHeaderWhateverTheLetterCaseOfItsName(t *testing.T) {
+	t.Parallel()
+	headers := {{packageName}}.NewResponseHeaders(map[string][]string{"Content-Type": {"application/json", "text/plain"}})
+	for _, name := range []string{"content-type", "CONTENT-TYPE", "Content-Type"} {
+		if got := headers.Get(name); got != "application/json" {
+			t.Errorf("Get(%q) = %q, want the first value application/json", name, got)
+		}
 	}
 }

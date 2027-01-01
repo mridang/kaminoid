@@ -13,21 +13,22 @@ package petstore
 
 import (
 	"fmt"
+	"regexp"
 	"time"
 
 	"petstore/pkg/internal/protoduration"
 )
 
-// Helpers for OAS `format: time` and `format: duration`. Go's stdlib
-// has no civil-time type, so `format: time` is surfaced as `string` in
-// generated models; FormatTimeOfDay / ParseTimeOfDay convert it to and from
-// the time-of-day component of a `time.Time`.
-//
-// `format: duration` is surfaced as the standard library's time.Duration,
-// which the SDK writes in the protobuf-JSON google.protobuf.Duration form
-// ("3600s") in bodies and parameters alike.
-// MarshalDurationProtoJSON / UnmarshalDurationProtoJSON convert a
-// time.Duration to and from that string form.
+/* Helpers for OAS `format: time` and `format: duration`. Go's stdlib
+ * has no civil-time type, so `format: time` is surfaced as `string` in
+ * generated models; FormatTimeOfDay / ParseTimeOfDay convert it to and from
+ * the time-of-day component of a `time.Time`.
+ *
+ * `format: duration` is surfaced as the standard library's time.Duration,
+ * which the SDK writes in the protobuf-JSON google.protobuf.Duration form
+ * ("3600s") in bodies and parameters alike.
+ * MarshalDurationProtoJSON / UnmarshalDurationProtoJSON convert a
+ * time.Duration to and from that string form. */
 
 // MarshalDurationProtoJSON formats a time.Duration as a protobuf-JSON
 // google.protobuf.Duration string: a decimal number of seconds suffixed
@@ -66,13 +67,18 @@ func FormatTimeOfDay(t time.Time) string {
 	return t.Format("15:04:05.000")
 }
 
+// partialTime matches a time of day: HH:MM:SS in range, with an optional fraction.
+// time.Parse alone also reads a one-digit hour and a comma before the fraction.
+var partialTime = regexp.MustCompile(`^(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\.[0-9]+)?$`)
+
 // ParseTimeOfDay parses an ISO-8601 partial-time string (HH:MM:SS or
 // HH:MM:SS.fff) and returns a time.Time on the zero date in UTC. The
 // time portion is the only meaningful field; callers should treat the
 // date portion as undefined.
 func ParseTimeOfDay(s string) (time.Time, error) {
-	for _, layout := range []string{"15:04:05.000", "15:04:05.00", "15:04:05.0", "15:04:05"} {
-		if t, err := time.Parse(layout, s); err == nil {
+	if partialTime.MatchString(s) {
+		/* This layout also reads a fraction of any length. */
+		if t, err := time.Parse("15:04:05", s); err == nil {
 			return t, nil
 		}
 	}

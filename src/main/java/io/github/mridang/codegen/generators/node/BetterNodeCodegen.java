@@ -64,6 +64,9 @@ import org.openapitools.codegen.model.OperationsMap;
 @SuppressWarnings("unused")
 public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFileEmitter {
 
+    /** The word number, as a TypeScript type name. */
+    private static final java.util.regex.Pattern NUMBER_WORD = java.util.regex.Pattern.compile("\\bnumber\\b");
+
     /** A run of characters between two names. */
     private static final Pattern NOT_WORD_CHARACTERS = Pattern.compile("\\W+");
 
@@ -317,6 +320,7 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         merged.putAll(data);
         final Set<String> given = new HashSet<>(merged.keySet());
         merged.put("contactPersonJson", jsonStringBody(contactPerson(merged)));
+        merged.put("contactUrlJson", jsonStringBody(Objects.toString(merged.get("infoContactUrl"), "").strip()));
         new NodeSupportBlocks(docText(), NodeModelDescriptor.DESCRIPTOR::stringLiteral).apply(merged);
         new NodeDocumentBlocks(docText()).apply(merged);
         merged.forEach((key, value) -> {
@@ -688,6 +692,7 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
                     (List<CodegenOperation>) operations.get("operation");
             if (decimalOps != null) {
                 decimalOps.forEach(BetterNodeCodegen::markDecimalReturn);
+                decimalOps.forEach(BetterNodeCodegen::markDecimalBody);
                 decimalOps.forEach(BetterNodeCodegen::decideNodeEmptyTextGuards);
                 decimalOps.forEach(op -> {
                     if (op.returnProperty != null) {
@@ -1265,7 +1270,11 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
      */
     static String orderedBodyArgument(CodegenParameter body) {
         if (!PositionalParts.isOrdered(body)) {
-            return body.paramName;
+            if (holdsDates(body)) {
+                return "ValueSerializer.datesOfBody(" + body.paramName + ")";
+            }
+            return holdsStringDecimals(body) ? "ValueSerializer.decimalTextsOfBody(" + body.paramName + ")"
+                    : body.paramName;
         }
         final List<String> prefix = new ArrayList<>();
         for (Map<String, Object> described : PositionalParts.prefixOf(body)) {
@@ -1274,6 +1283,34 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         final Map<String, Object> later = PositionalParts.itemOf(body);
         return "ValueSerializer.orderedParts(" + body.paramName + ", [" + String.join(", ", prefix) + "], "
                 + (later == null ? "null" : partEncodingExpression(later)) + ")";
+    }
+
+    /**
+     * Whether the body is a {@code format: date} value, or a list or a map whose innermost items are. JavaScript has
+     * no type for a date alone, so such a body is written by {@code datesOfBody} and never as a date-time.
+     */
+    static boolean holdsDates(CodegenParameter body) {
+        final CodegenProperty leaf = bodyLeaf(body);
+        return body.isDate || (leaf != null && leaf.isDate);
+    }
+
+    /**
+     * Whether the body is a {@code type: string}, {@code format: decimal} value, or a list or a map whose innermost
+     * items are. Such a decimal travels as a JSON string, which its {@code Decimal} alone does not say (D96).
+     */
+    static boolean holdsStringDecimals(CodegenParameter body) {
+        return body.isContainer ? isStringDecimalLeaf(bodyLeaf(body))
+                : !body.isNumber && "Decimal".equals(body.dataType);
+    }
+
+    /** The innermost item of a list or map body, or {@code null} for any other body. */
+    @Nullable
+    private static CodegenProperty bodyLeaf(CodegenParameter body) {
+        CodegenProperty leaf = body.items == null ? body.additionalProperties : body.items;
+        while (leaf != null && leaf.items != null) {
+            leaf = leaf.items;
+        }
+        return leaf;
     }
 
     /** The object literal of one described part encoding, with its literals escaped. */
@@ -1486,6 +1523,11 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         if (property.isEnumRef) {
             return asEnum;
         }
+        final String temporal = temporalKind(op.returnType);
+        if (temporal != null) {
+            return "(json: unknown) => ObjectSerializer.deserializeLeaf<" + op.returnType + ">(json, '" + temporal
+                    + "')";
+        }
         final boolean decimal = flagged(property, "isDecimalLeaf");
         final boolean bigint = flagged(property, "isBigint");
         if (decimal) {
@@ -1511,11 +1553,12 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
     private static String elementFunction(CodegenProperty element) {
         final String items = element.items == null ? "" : elementArgument(element.items);
         final StringBuilder out = new StringBuilder();
+        final String orNull = element.isNullable ? "x === null ? null : " : "";
         if (element.isArray) {
-            out.append("(x: unknown) => ObjectSerializer.deserializeArray(x, ").append(items).append(')');
+            out.append("(x: unknown) => ").append(orNull).append("ObjectSerializer.deserializeArray(x, ").append(items).append(')');
         }
         if (element.isMap) {
-            out.append("(x: unknown) => ObjectSerializer.deserializeMap(x, ").append(items).append(')');
+            out.append("(x: unknown) => ").append(orNull).append("ObjectSerializer.deserializeMap(x, ").append(items).append(')');
         }
         if (element.isArray || element.isMap) {
             return out.toString();
@@ -1538,6 +1581,10 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         }
         if (element.isByteArray) {
             return leafArgument("Uint8Array", "byte", nullable);
+        }
+        final String temporal = temporalKind(element.dataType);
+        if (temporal != null) {
+            return leafArgument(element.dataType, temporal, nullable);
         }
         if (element.isDateTime) {
             out.append(leafArgument("Date | null", "date", ""));
@@ -1569,6 +1616,15 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
             return leafArgument("string", "string", nullable);
         }
         return "(x: unknown) => x as " + element.dataType;
+    }
+
+    /** The kind {@code deserializeLeaf} reads a {@code Temporal} type by, or {@code null} for any other type. */
+    @Nullable
+    private static String temporalKind(@Nullable String type) {
+        if ("Temporal.Duration".equals(type)) {
+            return "duration";
+        }
+        return "Temporal.PlainTime".equals(type) ? "time" : null;
     }
 
     private static String leafArgument(String type, String kind, String nullable) {
@@ -1640,7 +1696,8 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         if (property.isByteArray) {
             return "'byte'";
         }
-        if (!property.isString || property.isEnumRef) {
+        if (!property.isString || property.isEnumRef || flagged(property, "isStringDecimalLeaf")
+                || temporalKind(property.dataType) != null) {
             return "'model'";
         }
         return "'string'";
@@ -1655,8 +1712,8 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
     /**
      * Whether any operation serializes a parameter through ValueSerializer:
      * every path, header and cookie parameter does, and so does every query
-     * parameter except one sent as JSON content, and so does a form field that
-     * is a date, allows reserved characters, is styled (D165) or carries a part
+     * parameter except one sent as JSON content, and so does a body of dates or of string-shaped
+     * decimals, and a form field that is a date, allows reserved characters, is styled (D165) or carries a part
      * encoding (D166).
      */
     @SuppressWarnings("unchecked")
@@ -1667,6 +1724,10 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
         }
         for (final CodegenOperation op : (List<CodegenOperation>) operations.get("operation")) {
             if (!op.pathParams.isEmpty() || !op.headerParams.isEmpty() || !op.cookieParams.isEmpty()) {
+                return true;
+            }
+            if (!op.getHasFormParams() && op.bodyParam != null
+                    && (holdsDates(op.bodyParam) || holdsStringDecimals(op.bodyParam))) {
                 return true;
             }
             for (final CodegenParameter p : op.queryParams) {
@@ -2406,11 +2467,45 @@ public class BetterNodeCodegen extends AbstractBetterCodegen implements BarrelFi
             op.returnType = "Decimal";
             op.returnBaseType = "Decimal";
         } else {
-            op.returnType = op.returnType.replace(scalar, "Decimal");
+            /* The key type of a map is not a value: { [key: string]: string } keeps its string key. */
+            op.returnType = op.returnType.replaceAll("(?<!key: )\\b" + scalar + "\\b", "Decimal");
             if (scalar.equals(op.returnBaseType)) {
                 op.returnBaseType = "Decimal";
             }
         }
+    }
+
+    /**
+     * Types a number-shaped decimal request body, bare or the leaf of an array or map, as {@code Decimal}, like the
+     * same schema in a model, a parameter or a response, so its digits never pass through a double.
+     *
+     * @param op the operation whose body to type
+     */
+    static void markDecimalBody(final CodegenOperation op) {
+        final CodegenParameter body = op.bodyParam;
+        if (op.getHasFormParams() || body == null || body.dataType == null) {
+            return;
+        }
+        final boolean decimal;
+        if (body.isContainer) {
+            decimal = isNumberDecimalLeaf(bodyLeaf(body));
+        } else {
+            decimal = "number".equals(body.dataType) && !body.isEnum && !body.isEnumRef
+                    && body._enum == null && body.isNumber
+                    && (body.dataFormat == null || "decimal".equals(body.dataFormat));
+        }
+        if (!decimal) {
+            return;
+        }
+        final String typed = NUMBER_WORD.matcher(body.dataType).replaceAll("Decimal");
+        Stream.concat(op.allParams.stream(), Stream.concat(op.bodyParams.stream(), Stream.of(body)))
+                .filter(parameter -> parameter.isBodyParam)
+                .forEach(parameter -> {
+                    parameter.dataType = typed;
+                    if (!parameter.isContainer || "number".equals(parameter.baseType)) {
+                        parameter.baseType = "Decimal";
+                    }
+                });
     }
 
     @Override

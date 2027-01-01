@@ -103,8 +103,7 @@ public class DossierEither {
       }
       if (!isVariant) {
         throw new com.example.petstore.errors.SerializationException(
-            "DossierEither holds a value that is not one of its variants: "
-                + instance.getClass().getName());
+            "DossierEither holds a value that is not one of its variants");
       }
     }
     if (matchedInstances.size() == 1) {

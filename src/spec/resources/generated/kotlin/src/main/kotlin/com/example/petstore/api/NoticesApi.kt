@@ -48,6 +48,8 @@ class NoticesApi :
      *
      * - Tags: notices
      *
+     * POST /notices/acknowledgement
+     *
      * Response 200 example: Example
      * `{"ok":true,"hosts":"see \[Mozilla's code of conduct enforcement ladder\]\[Mozilla CoC\]"}`
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -80,6 +82,8 @@ class NoticesApi :
      * Acknowledge a notice, with its status code, headers and body.
      *
      * - Tags: notices
+     *
+     * POST /notices/acknowledgement
      */
     @com.example.petstore.OperationDetails(
         operationId = "acknowledgeNotice",
@@ -100,6 +104,8 @@ class NoticesApi :
      * Builds the request of [acknowledgeNotice] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: notices
+     *
+     * POST /notices/acknowledgement
      */
     @com.example.petstore.OperationDetails(
         operationId = "acknowledgeNotice",
@@ -149,6 +155,8 @@ class NoticesApi :
      * Same as [acknowledgeNotice] but returns the unread body as soon as the headers arrive; close it when you are done.
      *
      * - Tags: notices
+     *
+     * POST /notices/acknowledgement
      */
     @com.example.petstore.OperationDetails(
         operationId = "acknowledgeNotice",
@@ -166,6 +174,8 @@ class NoticesApi :
      * Attach an image to the notice board
      *
      * - Tags: notices
+     *
+     * PUT /notices/attachment
      * @param body  (required)
      * @param requestContentType one of the declared request content-types; when null the first declared type is used (defaults to the first declared content-type)
      * @throws ApiException if fails to make API call
@@ -196,6 +206,8 @@ class NoticesApi :
      * Attach an image to the notice board, with its status code, headers and body.
      *
      * - Tags: notices
+     *
+     * PUT /notices/attachment
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachNoticeImage",
@@ -220,6 +232,8 @@ class NoticesApi :
      * Builds the request of [attachNoticeImage] without sending it: the method, the URL, the headers with the credential and the body.
      *
      * - Tags: notices
+     *
+     * PUT /notices/attachment
      */
     @com.example.petstore.OperationDetails(
         operationId = "attachNoticeImage",

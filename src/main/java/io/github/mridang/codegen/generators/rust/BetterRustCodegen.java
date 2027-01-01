@@ -113,21 +113,21 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
 
     /** One entry per per-scheme authenticator, for the generated environment-variable tests. */
     private final List<Map<String, Object>> perSchemeAuthEntries = new ArrayList<>();
-    /* Base classes whose catalogue-id test has been emitted once (see the per-scheme entries). */
-    /* Catalogue id of the empty-variable test, keyed by the scheme module it belongs to. */
-    private static final Map<String, String> EMPTY_VARIABLE_BHV_IDS =
+    /* Case name of the empty-variable test, keyed by the scheme module it belongs to. */
+    private static final Map<String, String> EMPTY_VARIABLE_CASE =
             Map.ofEntries(
-                    Map.entry("admin_basic_authenticator", "authscheme004"),
-                    Map.entry("api_key_header_authenticator", "authscheme005"),
-                    Map.entry("api_key_query_authenticator", "authscheme006"),
-                    Map.entry("session_cookie_authenticator", "authscheme007"),
-                    Map.entry("sso_auth_authenticator", "authscheme008"),
-                    Map.entry("service_token_authenticator", "authscheme011"),
-                    Map.entry("internal_api_key_authenticator", "authscheme012"),
-                    Map.entry("machine_auth_client_credentials_authenticator", "authscheme013"),
-                    Map.entry("legacy_auth_password_authenticator", "authscheme014"),
-                    Map.entry("user_auth_authorization_code_authenticator", "authscheme015"),
-                    Map.entry("browser_auth_implicit_authenticator", "authscheme016"));
+                    Map.entry("pet_store_bearer_authenticator", "petStoreBearer"),
+                    Map.entry("admin_basic_authenticator", "adminBasic"),
+                    Map.entry("api_key_header_authenticator", "apiKeyHeader"),
+                    Map.entry("api_key_query_authenticator", "apiKeyQuery"),
+                    Map.entry("session_cookie_authenticator", "sessionCookie"),
+                    Map.entry("sso_auth_authenticator", "ssoAuth"),
+                    Map.entry("service_token_authenticator", "secondBearer"),
+                    Map.entry("internal_api_key_authenticator", "internalApiKey"),
+                    Map.entry("machine_auth_client_credentials_authenticator", "clientCredentials"),
+                    Map.entry("legacy_auth_password_authenticator", "password"),
+                    Map.entry("user_auth_authorization_code_authenticator", "authorizationCode"),
+                    Map.entry("browser_auth_implicit_authenticator", "implicit"));
 
     @Override
     public String getName() {
@@ -1001,34 +1001,37 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
         entry.put("envParams", envParams);
         entry.put("firstEnvName", envParams.isEmpty() ? "" : envParams.getFirst().get("envName"));
         entry.put("isBearer", bearer);
-        /* The id-tagged explicit-wins and env-read-once tests carry a catalogue id, which must
+        /* The explicit-wins and env-read-once tests are each named by one scheme, which must
          * appear exactly once per language, so only the first scheme of each base class gets them. */
         final String baseClassName = spec.baseClass();
         entry.put("isBasic", "BasicAuthenticator".equals(baseClassName) && claimFirstScheme("basic", spec));
         entry.put("isApiKey", "ApiKeyAuthenticator".equals(baseClassName) && claimFirstScheme("apikey", spec));
+        /* The header api key test reads the variable of the first scheme whose key is sent in a header. */
+        entry.put("apiKeyHeader", spec.kind() == SchemeKind.API_KEY && "HEADER".equals(spec.keyIn())
+                && claimFirstScheme("apikey_header", spec));
         entry.put("bearerIdOnce", bearer && claimFirstScheme("bearer", spec));
-        /* The scheme-independent env tests (catalogue authbasic001, authbasic003, authscheme001 and
-         * authscheme002) are rendered by every scheme, so only the first scheme carries their ids. */
+        /* The scheme-independent env tests are rendered by every scheme, so only the first scheme names them. */
         entry.put("commonBhvOnce", claimFirstScheme("common_env", spec));
-        /* D190: authscheme700 reads the metadata URL of the first scheme that declares one. */
+        /* D190: the metadata URL test reads the metadata URL of the first scheme that declares one. */
         entry.put("metadataUrlTest", metadataUrl != null && claimFirstScheme("metadata_url", spec));
         entry.put("metadataUrlLiteral", ctx.get("metadataUrlLiteral"));
-        /* authscheme701 revokes through the first scheme that declares a revocation URL. */
+        /* The revocation test revokes through the first scheme that declares a revocation URL. */
         entry.put("revocationUrlTest",
                 ctx.get("revocationUrlLiteral") != null && claimFirstScheme("revocation_url", spec));
         entry.put("revocationUrlLiteral", ctx.get("revocationUrlLiteral"));
-        /* The explicit-wins test (authscheme 009) carries its catalogue id in one module only. */
+        /* The explicit-wins test is named in one module only. */
         final boolean explicitWins = claimFirstScheme("explicit_wins", spec);
         entry.put("explicitWinsOnce", explicitWins);
-        /* The explicit-over-environment test without the explicit-wins id (catalogue auth041) is
-         * rendered by every other scheme, so only the first of them carries the id. */
+        /* The explicit-over-environment test that is not the explicit-wins test is
+         * rendered by every other scheme, so only the first of them carries the name. */
         entry.put("explicitNotOverriddenOnce", !explicitWins && claimFirstScheme("explicit_not_overridden", spec));
-        final String emptyVariableBhv = EMPTY_VARIABLE_BHV_IDS.get(stem);
-        entry.put("emptyVariableBhv", emptyVariableBhv != null);
-        entry.put("emptyVariableToken", emptyVariableBhv == null ? "" : emptyVariableBhv);
+        final String emptyVariableCase = EMPTY_VARIABLE_CASE.get(stem);
+        entry.put("emptyVariableBhv", emptyVariableCase != null);
+        entry.put("emptyVariableFn", emptyVariableCase == null
+                ? "" : emptyVariableTestName(emptyVariableCase).replace(' ', '_'));
         entry.put("firstParam", envParams.isEmpty() ? "" : envParams.getFirst().get("name"));
         entry.put("credentialParams", credentialParams);
-        /* A scheme with two or more credential fields also gets a mixed call (catalogue auth024):
+        /* A scheme with two or more credential fields also gets a mixed call:
          * the first field is passed, the others come from their own variables. */
         final boolean mixedOnce = envParams.size() >= 2 && claimFirstScheme("mixed_fields", spec);
         entry.put("mixedOnce", mixedOnce);
@@ -1036,14 +1039,14 @@ public class BetterRustCodegen extends AbstractBetterCodegen implements BarrelFi
             entry.put("restEnvParams", new ArrayList<>(envParams.subList(1, envParams.size())));
             entry.put("secondEnvName", envParams.get(1).get("envName"));
         }
-        /* A scheme whose every test id is claimed by an earlier scheme (the device flow, which
-         * has no empty-variable id of its own) gets no test module: one without a test would
+        /* A scheme whose every named test is claimed by an earlier scheme (the device flow, which
+         * has no empty-variable case of its own) gets no test module: one without a test would
          * leave its imports unused. */
         entry.put(
                 "hasSchemeTests",
                 java.util.stream.Stream.of(
                                 "commonBhvOnce", "metadataUrlTest", "explicitWinsOnce", "explicitNotOverriddenOnce",
-                                "mixedOnce", "bearerIdOnce", "emptyVariableBhv", "isBasic", "isApiKey")
+                                "mixedOnce", "bearerIdOnce", "emptyVariableBhv", "isBasic", "isApiKey", "apiKeyHeader")
                         .anyMatch(key -> Boolean.TRUE.equals(entry.get(key))));
         if (spec.isPrimary()) {
             perSchemeAuthEntries.add(entry);

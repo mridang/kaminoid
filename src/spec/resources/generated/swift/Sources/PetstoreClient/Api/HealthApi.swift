@@ -44,6 +44,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/ping`
   public func pingHealth(options: PingHealthOptions? = nil) async throws -> String {
     let result = try await pingHealthWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -60,6 +62,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// Reports that the service is up, with a body that names no model, with its status code, headers and body.
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/ping`
   public func pingHealthWithHTTPInfo(options: PingHealthOptions? = nil) async throws -> ApiResult<
     String
   > {
@@ -109,6 +113,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/ping`
   public func pingHealthAsRequest(options: PingHealthOptions? = nil) async throws -> BuiltRequest {
     return try await buildRequest(pingHealthParams(options: options))
   }
@@ -118,6 +124,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/ping`
   public func pingHealthWithStreamingResponse(options: PingHealthOptions? = nil) async throws
     -> ByteStream
   {
@@ -147,6 +155,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// ```
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/probe/{probe}`
   public func probeHealth(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = nil)
     async throws -> String
   {
@@ -165,6 +175,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/probe/{probe}`
   public func probeHealthWithHTTPInfo(
     probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = nil
   ) async throws -> ApiResult<String> {
@@ -223,6 +235,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/probe/{probe}`
   public func probeHealthAsRequest(
     probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = nil
   ) async throws -> BuiltRequest {
@@ -234,6 +248,8 @@ public final class HealthApi: BaseApi, HealthApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: health
+  ///
+  /// `GET /health/probe/{probe}`
   public func probeHealthWithStreamingResponse(
     probe: ProbeHealthProbeParameter, options: ProbeHealthOptions? = nil
   ) async throws -> ByteStream {

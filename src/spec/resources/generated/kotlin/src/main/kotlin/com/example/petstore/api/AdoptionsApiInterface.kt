@@ -37,6 +37,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoption(
         adoption: Adoption,
@@ -48,6 +50,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoptionWithHttpInfo(
         adoption: Adoption,
@@ -59,6 +63,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoptionAsRequest(
         adoption: Adoption,
@@ -70,6 +76,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
+     *
+     * POST /adoptions
      */
     suspend fun createAdoptionWithStreamingResponse(
         adoption: Adoption,
@@ -83,6 +91,8 @@ interface AdoptionsApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatus(options: FindPetsByStatusOptions? = null): List<Pet>
@@ -94,6 +104,8 @@ interface AdoptionsApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatusWithHttpInfo(options: FindPetsByStatusOptions? = null): ApiResult<List<Pet>>
@@ -105,6 +117,8 @@ interface AdoptionsApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatusAsRequest(options: FindPetsByStatusOptions? = null): BuiltRequest
@@ -116,6 +130,8 @@ interface AdoptionsApiInterface {
      * - Deprecated: yes
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+     *
+     * GET /pet/findByStatus
      */
     @Deprecated("This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.")
     suspend fun findPetsByStatusWithStreamingResponse(options: FindPetsByStatusOptions? = null): ByteStream
@@ -125,6 +141,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      */
     suspend fun getAdoption(
         adoptionId: Uuid,
@@ -136,6 +154,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      */
     suspend fun getAdoptionWithHttpInfo(
         adoptionId: Uuid,
@@ -147,6 +167,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      */
     suspend fun getAdoptionAsRequest(
         adoptionId: Uuid,
@@ -158,6 +180,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions
      * - Security: adoptionClientAuth (adoptions:read)
+     *
+     * GET /adoptions/{adoptionId}
      */
     suspend fun getAdoptionWithStreamingResponse(
         adoptionId: Uuid,
@@ -169,6 +193,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      */
     suspend fun uploadAdoptionContract(
         adoptionId: Uuid,
@@ -181,6 +207,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      */
     suspend fun uploadAdoptionContractWithHttpInfo(
         adoptionId: Uuid,
@@ -193,6 +221,8 @@ interface AdoptionsApiInterface {
      *
      * - Tags: adoptions
      * - Security: petStoreBasic or petStoreBearer
+     *
+     * PUT /adoptions/{adoptionId}/contract
      */
     suspend fun uploadAdoptionContractAsRequest(
         adoptionId: Uuid,

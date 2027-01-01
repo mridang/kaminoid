@@ -14,9 +14,46 @@ import Testing
 
 @Suite final class SecretStringTests {
 
-  // bhv: secretstring001
+  @Test("a secret string refuses a null value")
+  func testASecretStringRefusesANullValue() throws {
+    #expect(throws: (any Error).self) {
+      _ = try JSONDecoder().decode(SecretString.self, from: Data("null".utf8))
+    }
+  }
+
+  @Test("a secret is built from a plain string and equality compares the values")
+  func testASecretIsBuiltFromAPlainStringAndEqualityComparesTheValues() throws {
+    #expect(SecretString("abc") == SecretString("abc"))
+    #expect(SecretString("abc") != SecretString("abd"))
+  }
+
+  @Test("a copy of a secret keeps its value")
+  func testACopyOfASecretKeepsItsValue() throws {
+    let value = SecretString("hunter2")
+    let copy = value
+    #expect(copy.expose() == "hunter2")
+  }
+
+  @Test("two secrets with the same value are equal")
+  func testTwoSecretsWithTheSameValueAreEqual() throws {
+    #expect(SecretString("same") == SecretString("same"))
+  }
+
+  @Test("the serializer writes the plain string and reads it back as a secret")
+  func testTheSerializerWritesThePlainStringAndReadsItBackAsASecret() throws {
+    let json = try ObjectSerializer.serialize(["token": SecretString("abc")])
+    #expect(json.contains("\"token\":\"abc\""))
+    let read = try ObjectSerializer.deserialize("\"abc\"", as: SecretString.self)
+    #expect(read == SecretString("abc"))
+    let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))
+    #expect(decoded == [SecretString("abc")])
+    #expect(decoded != [SecretString("abd")])
+    let encoded = try JSONEncoder().encode(decoded)
+    #expect(String(data: encoded, encoding: .utf8) == "[\"abc\"]")
+  }
+
   @Test("every default text form prints the placeholder and never the value")
-  func testEveryPrintFormShowsThePlaceholder() {
+  func testEveryDefaultTextFormPrintsThePlaceholderAndNeverTheValue() {
     let value = SecretString("hunter2")
     #expect(String(describing: value) == "***")
     #expect(!String(reflecting: value).contains("hunter2"))
@@ -25,19 +62,30 @@ import Testing
     #expect(!dumped.contains("hunter2"))
   }
 
-  // bhv: secretstring002
+  @Test("a secret held in a nested value prints as the placeholder at any depth")
+  func testASecretHeldInANestedValuePrintsAsThePlaceholderAtAnyDepth() {
+    let value = [["inner": [SecretString("hunter2")]]]
+    #expect(!String(describing: value).contains("hunter2"))
+    #expect(!String(reflecting: value).contains("hunter2"))
+    var dumped = ""
+    dump(value, to: &dumped)
+    #expect(!dumped.contains("hunter2"))
+  }
+
+  /* Codable is the wire form of the SDK and writes the plain string (D288), so the native forms are the untyped
+     JSON and property list writers of Foundation, which refuse a secret, and the text of its mirror. */
+  @Test("the native serialisation of a secret never writes the value")
+  func testTheNativeSerialisationOfASecretNeverWritesTheValue() {
+    let held: [String: Any] = ["secret": SecretString("hunter2")]
+    #expect(!JSONSerialization.isValidJSONObject(held))
+    #expect(!PropertyListSerialization.propertyList(held, isValidFor: .xml))
+    #expect(!PropertyListSerialization.propertyList(held, isValidFor: .binary))
+    #expect(Mirror(reflecting: SecretString("hunter2")).children.isEmpty)
+  }
+
   @Test("only the accessor reveals the value")
   func testOnlyTheAccessorRevealsTheValue() {
     #expect(SecretString("hunter2").expose() == "hunter2")
   }
 
-  // bhv: secretstring003
-  @Test("codable reads and writes the plain string")
-  func testCodableReadsAndWritesThePlainString() throws {
-    let decoded = try JSONDecoder().decode([SecretString].self, from: Data("[\"abc\"]".utf8))
-    #expect(decoded == [SecretString("abc")])
-    #expect(decoded != [SecretString("abd")])
-    let encoded = try JSONEncoder().encode(decoded)
-    #expect(String(data: encoded, encoding: .utf8) == "[\"abc\"]")
-  }
 }

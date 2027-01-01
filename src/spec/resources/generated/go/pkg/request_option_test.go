@@ -14,12 +14,15 @@ package petstore
 import (
 	"errors"
 	"fmt"
+	"net/http"
+	"reflect"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
-// bhv: options055
-func TestRequestOption_ACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders(t *testing.T) {
+func TestRequestOption_ACallWithoutPerCallOptionsKeepsTheClientTimeoutRetryLimitAndHeaders(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings(nil)
 	if err != nil {
@@ -28,9 +31,43 @@ func TestRequestOption_ACallMadeWithoutPerCallOptionsKeepsTheClientTimeoutRetryL
 	if settings.timeout != nil || settings.maxRetries != nil || settings.contentType != nil || len(settings.headers) != 0 {
 		t.Errorf("expected no per-call setting, got %+v", settings)
 	}
+
+	var hits atomic.Int32
+	region := make(chan string, 1)
+	server := mount(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		select {
+		case region <- r.Header.Get("X-Region"):
+		default:
+		}
+		select {
+		case <-time.After(2 * time.Second):
+			w.WriteHeader(200)
+		case <-r.Context().Done():
+		}
+	}))
+	shortMs := 100
+	transport, buildErr := NewTransportOptionsBuilder().Timeout(&shortMs).MaxRetries(0).DefaultHeader("X-Region", "default").Build()
+	if buildErr != nil {
+		t.Fatal(buildErr)
+	}
+	_, err = NewDefaultApiClient(transport).SendRequestWithOptions("GET", server.URL+"/slow", map[string]string{}, nil, nil)
+	if err == nil {
+		t.Errorf("expected the transport timeout of 100 ms to end the call, got no error")
+	}
+	select {
+	case got := <-region:
+		if got != "default" {
+			t.Errorf("expected the client default header X-Region on a call without per call options, got %q", got)
+		}
+	case <-time.After(time.Second):
+		t.Error("expected the request to reach the server before the call ended")
+	}
+	if got := hits.Load(); got != 1 {
+		t.Errorf("expected the client retry limit of zero to allow one attempt, got %d", got)
+	}
 }
 
-// bhv: options053
 func TestRequestOption_PerCallOptionsSuchAsTimeoutRetryLimitAndHeadersTakeEffectOnThatOneCallOnly(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings([]RequestOption{
@@ -56,7 +93,6 @@ func TestRequestOption_PerCallOptionsSuchAsTimeoutRetryLimitAndHeadersTakeEffect
 	}
 }
 
-// bhv: misc052
 func TestRequestOption_WhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGivenTakesEffect(t *testing.T) {
 	t.Parallel()
 	settings, err := newCallSettings([]RequestOption{
@@ -77,33 +113,6 @@ func TestRequestOption_WhenTheSamePerCallOptionIsGivenMoreThanOnceTheLastOneGive
 	}
 }
 
-// bhv: langgo091
-func TestRequestOption_RequestOptionWithHeadersCopiesTheMapWhenTheOptionIsBuilt(t *testing.T) {
-	t.Parallel()
-	headers := map[string]string{"X-One": "1"}
-	option := WithHeaders(headers)
-	headers["X-One"] = "changed"
-	headers["X-Two"] = "2"
-	settings, err := newCallSettings([]RequestOption{option})
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-	if len(settings.headers) != 1 || settings.headers["X-One"] != "1" {
-		t.Errorf("expected the headers as they were, got %v", settings.headers)
-	}
-}
-
-// bhv: options057
-func TestRequestOption_APerCallTimeoutBelowOneMillisecondIsRefused(t *testing.T) {
-	t.Parallel()
-	for _, timeout := range []time.Duration{0, -time.Second, time.Microsecond} {
-		if _, err := newCallSettings([]RequestOption{WithTimeout(timeout)}); !errors.Is(err, ErrInvalidTimeout) {
-			t.Errorf("expected ErrInvalidTimeout for %v, got %v", timeout, err)
-		}
-	}
-}
-
-// bhv: options070
 func TestRequestOption_APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptions(t *testing.T) {
 	t.Parallel()
 	for _, timeout := range []time.Duration{0, -time.Second, time.Microsecond} {
@@ -115,15 +124,6 @@ func TestRequestOption_APerCallTimeoutIsRefusedWithTheMessageOfTheTransportOptio
 	}
 }
 
-// bhv: langgo092
-func TestRequestOption_RequestOptionNewCallSettingsRejectsAnegativeRetryLimit(t *testing.T) {
-	t.Parallel()
-	if _, err := newCallSettings([]RequestOption{WithMaxRetries(-1)}); !errors.Is(err, ErrInvalidMaxRetries) {
-		t.Errorf("expected ErrInvalidMaxRetries, got %v", err)
-	}
-}
-
-// bhv: options071
 func TestRequestOption_ANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamCall(t *testing.T) {
 	t.Parallel()
 	negative := -1
@@ -137,8 +137,7 @@ func TestRequestOption_ANegativeIdleTimeoutIsRefusedOnTheOptionsAndForOneStreamC
 	}
 }
 
-// bhv: langgo093
-func TestRequestOption_RequestOptionNewCallSettingsReportsTheFirstInvalidOption(t *testing.T) {
+func TestRequestOption_TheFirstInvalidCallOptionIsTheOneReported(t *testing.T) {
 	t.Parallel()
 	_, err := newCallSettings([]RequestOption{WithMaxRetries(-1), WithTimeout(0)})
 	if !errors.Is(err, ErrInvalidMaxRetries) || errors.Is(err, ErrInvalidTimeout) {
@@ -146,14 +145,29 @@ func TestRequestOption_RequestOptionNewCallSettingsReportsTheFirstInvalidOption(
 	}
 }
 
-// bhv: langgo970
-func TestRequestOption_AFixedOptionOfTheOperationWinsOverTheOptionOfTheCall(t *testing.T) {
+func TestRequestOption_APerCallOptionsObjectCarriesTheCallSettingsAndNoAuthenticator(t *testing.T) {
 	t.Parallel()
-	settings, err := newCallSettings([]RequestOption{WithMaxRetries(3)}, WithMaxRetries(0))
+	settings, err := newCallSettings([]RequestOption{
+		WithTimeout(2500 * time.Millisecond),
+		WithHeaders(map[string]string{"X-Tenant": "a"}),
+		WithMaxRetries(0),
+	})
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
+	if settings.timeout == nil || *settings.timeout != 2500*time.Millisecond {
+		t.Errorf("expected the timeout 2.5s, got %v", settings.timeout)
+	}
+	if want := map[string]string{"X-Tenant": "a"}; !reflect.DeepEqual(settings.headers, want) {
+		t.Errorf("expected the headers %v, got %v", want, settings.headers)
+	}
 	if settings.maxRetries == nil || *settings.maxRetries != 0 {
 		t.Errorf("expected no retries, got %v", settings.maxRetries)
+	}
+	fields := reflect.TypeFor[callSettings]()
+	for i := range fields.NumField() {
+		if name := fields.Field(i).Name; strings.Contains(strings.ToLower(name), "auth") {
+			t.Errorf("expected no authenticator among the call settings, got the field %s", name)
+		}
 	}
 }

@@ -109,12 +109,10 @@ public struct TreatmentRecord: Codable, @unchecked Sendable {
       matched.append(v)
     }
     if matched.isEmpty {
-      throw DecodingError.dataCorrupted(
-        DecodingError.Context(
-          codingPath: decoder.codingPath,
-          debugDescription: "Data does not match any anyOf schemas for TreatmentRecord"
-        )
+      throw SerializationException(
+        message: "Data does not match any anyOf schemas for TreatmentRecord"
       )
+      .at(decoder.codingPath)
     }
     self._values = matched
   }
@@ -135,7 +133,7 @@ public struct TreatmentRecord: Codable, @unchecked Sendable {
       case let byteArrays as [Data]:
         try container.encode(byteArrays)
       case let encodable as Encodable:
-        try encodable.encode(to: encoder)
+        try ObjectSerializer.encodeVariant(encodable, to: encoder)
       default:
         throw EncodingError.invalidValue(
           self,
@@ -236,7 +234,7 @@ extension TreatmentRecord: Hashable {
 private struct AnyEncodableBox: Encodable {
   private let _encode: (Encoder) throws -> Void
   init(_ encodable: Encodable) {
-    self._encode = encodable.encode
+    self._encode = { try ObjectSerializer.encodeVariant(encodable, to: $0) }
   }
   func encode(to encoder: Encoder) throws {
     try _encode(encoder)

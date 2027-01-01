@@ -25,7 +25,6 @@ import Testing
 
   // MARK: - Tests
 
-  // bhv: authoauthtwoimplicit017
   @Test("a client id with a control character is refused when the implicit authenticator is built")
   func testAClientIDWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt() {
     for (id, credential) in [("a\r\nb", "client id")] {
@@ -42,7 +41,6 @@ import Testing
 
   /* The token is set from the redirect callback while requests read it from
      other threads; every read sees a complete token, never a torn one. */
-  // bhv: auth030
   @Test("token state set and read from several threads never shows a value that was not set")
   func testTokenStateSetAndReadFromSeveralThreadsNeverShowsAValueThatWasNotSet() async throws {
     let auth = try createAuthenticator()
@@ -63,11 +61,12 @@ import Testing
       }
       return seen
     }
+    // Every value ever written is "token-0" or an even "token-i"; no read may show anything else.
+    let written = Set((0..<200).filter { $0 % 2 == 0 }.map { "Bearer token-\($0)" })
     #expect(headers.count == 100)
-    #expect(headers.allSatisfy { $0.hasPrefix("Bearer token-") })
+    #expect(headers.allSatisfy { written.contains($0) }, "\(headers)")
   }
 
-  // bhv: authoauthtwoimplicit003
   @Test("builds authorization url with response type token")
   func testBuildsAuthorizationUrlWithResponseTypeToken() throws {
     let auth = try createAuthenticator()
@@ -78,7 +77,6 @@ import Testing
     #expect(url.hasPrefix("https://auth.example.com/authorize?"))
   }
 
-  // bhv: authoauthtwoimplicit002
   @Test("builds authorization url with client id")
   func testBuildsAuthorizationUrlWithClientId() throws {
     let auth = try createAuthenticator()
@@ -88,7 +86,6 @@ import Testing
     #expect(url.contains("client_id=my-client-id"))
   }
 
-  // bhv: authoauthtwoimplicit004
   @Test("builds authorization url with scopes")
   func testBuildsAuthorizationUrlWithScopes() throws {
     let auth = try createAuthenticator()
@@ -102,22 +99,23 @@ import Testing
   }
 
   /* The implicit flow builds an exact authorize URL with response_type token and percent-encoded scopes. */
-  // bhv: auth049
   @Test(
-    "the implicit flow builds an exact authorize URL with response type token and scopes separated by %20"
+    "the implicit flow builds an exact authorize URL with response type token and percent encoded scopes"
   )
-  func testTheImplicitFlowBuildsAnExactAuthorizeURLWithResponseTypeTokenAnd20Scopes() throws {
+  func testTheImplicitFlowBuildsAnExactAuthorizeUrlWithResponseTypeTokenAndPercentEncodedScopes()
+    throws
+  {
     let auth = try createAuthenticator()
 
-    let url = try auth.buildAuthorizationURL()
+    let url = try auth.buildAuthorizationURL(state: "a b")
 
-    #expect(url.contains("response_type=token"))
-    #expect(url.contains("scope=read%20write"))
-    #expect(url.hasPrefix("https://auth.example.com/authorize?"))
+    #expect(
+      url
+        == "https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=a%20b"
+    )
   }
 
-  // bhv: authoauthtwoauthcode007
-  @Test("the authorization URL carries the state value")
+  @Test("the authorization url carries the state value")
   func testTheAuthorizationURLCarriesTheStateValue() throws {
     let auth = try createAuthenticator()
 
@@ -128,7 +126,6 @@ import Testing
 
   /* RFC 3986 unreserved set: the tilde stays literal, while * ! ' ( ) are
    * percent-encoded in the client id and the state alike. */
-  // bhv: authoauthtwoauthcode004
   @Test("the implicit authorization URL percent encodes reserved punctuation and keeps tilde")
   func testTheImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde() throws {
     let auth = try OAuth2ImplicitAuthenticator(
@@ -144,7 +141,6 @@ import Testing
   }
 
   /* An empty state is left out of the authorize URL altogether. */
-  // bhv: authoauthtwoauthcode018
   @Test("omits an empty state from the authorization url")
   func testOmitsAnEmptyStateFromTheAuthorizationUrl() throws {
     let auth = try createAuthenticator()
@@ -154,7 +150,6 @@ import Testing
     #expect(!url.contains("state"))
   }
 
-  // bhv: authoauthtwoimplicit007
   @Test("get auth headers returns bearer after set access token")
   func testGetAuthHeadersReturnsBearerAfterSetAccessToken() async throws {
     let auth = try createAuthenticator()
@@ -165,7 +160,6 @@ import Testing
     #expect(headers["Authorization"] == "Bearer implicit-tok")
   }
 
-  // bhv: authoauthtwoimplicit016
   @Test("an implicit access token may contain a tab")
   func testAnImplicitAccessTokenMayContainATab() async throws {
     let auth = try createAuthenticator()
@@ -176,9 +170,23 @@ import Testing
     #expect(headers["Authorization"] == "Bearer tok\tvalue")
   }
 
+  @Test("an access token with a character outside printable ASCII is refused when it is set")
+  func testAnAccessTokenWithACharacterOutsidePrintableASCIIIsRefusedWhenItIsSet() async throws {
+    let auth = try createAuthenticator()
+    let message = "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)"
+    for token in ["abc\r\nInjected: yes", "abc\ndef", "abc\u{0}def", "abc\u{7F}def", "tök"] {
+      let error = #expect(throws: ConfigurationException.self) {
+        try auth.setAccessToken(token)
+      }
+      #expect(error == ConfigurationException.invalidArgument(message))
+      await #expect(throws: ConfigurationException.self) {
+        _ = try await auth.authHeaders()
+      }
+    }
+  }
+
   /* A request made before setAccessToken is a wrong call order: authHeaders
    * throws ConfigurationException.invalidState, never a trap. */
-  // bhv: authoauthtwoimplicit012
   @Test("a request fails when the access token is not set")
   func testARequestFailsWhenTheAccessTokenIsNotSet() async throws {
     let auth = try createAuthenticator()
@@ -199,7 +207,6 @@ import Testing
     XMLSafeArgument("CRLF injected", "tok\r\nInjected: yes"), XMLSafeArgument("non-ASCII", "ñoño"),
     XMLSafeArgument("NUL", "tok\u{0}"),
   ])
-  // bhv: authoauthtwoimplicit013
   func testAnEmptyAccessTokenIsRefused(token: XMLSafeArgument) async throws {
     let auth = try createAuthenticator()
     let error = #expect(throws: ConfigurationException.self) {
@@ -216,7 +223,6 @@ import Testing
   }
 
   /* A non-ASCII access token is refused with the RFC 7230 message. */
-  // bhv: authoauthtwoimplicit014
   @Test("rejects a non ASCII access token with the RFC 7230 message")
   func testRejectsANonASCIIAccessTokenWithTheRFC7230Message() throws {
     let auth = try createAuthenticator()
@@ -232,7 +238,6 @@ import Testing
       message == "Access token must contain only printable ASCII characters (RFC 7230 \u{A7}3.2.6)")
   }
 
-  // bhv: authoauthtwoauthcode014
   @Test("the authenticator reports the host it was configured with")
   func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
     let auth = try createAuthenticator()
@@ -240,9 +245,8 @@ import Testing
     #expect(auth.host() == "https://api.example.com")
   }
 
-  // bhv: authbasic006
-  @Test("the string form of the authenticator masks its secret")
-  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+  @Test("the string form of the implicit scheme masks the access token")
+  func testTheStringFormOfAnOauthSchemeMasksTheClientSecret() async throws {
     let auth = try createAuthenticator()
     try auth.setAccessToken("implicit-tok")
     let description = String(describing: auth)
@@ -256,27 +260,12 @@ import Testing
     #expect(Mirror(reflecting: auth).children.isEmpty)
   }
 
-  /* The authorize URL parameters are emitted in the fixed cross-SDK order. */
-  // bhv: auth014
-  @Test("the authorization URL encodes spaces between scopes as %20 and never as a plus sign")
-  func testTheAuthorizationURLEncodesSpacesBetweenScopesAsPercent20AndNeverAsAPlusSign() throws {
-    let auth = try createAuthenticator()
-
-    let url = try auth.buildAuthorizationURL(state: "s")
-
-    #expect(
-      url
-        == "https://auth.example.com/authorize?response_type=token&client_id=my-client-id&scope=read%20write&state=s"
-    )
-  }
-
   // MARK: - Generated scheme wrapper
 
   /* The implicit securityScheme's wrapper carries the spec's authorization
    * URL and scopes. */
-  // bhv: authoauthtwoimplicit006
-  @Test("generated scheme wrapper uses its spec url and scopes")
-  func testGeneratedSchemeWrapperUsesItsSpecUrlAndScopes() throws {
+  @Test("a generated scheme wrapper builds its authorization url from the spec")
+  func testAGeneratedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec() throws {
     let auth = try BrowserAuthImplicitAuthenticator(
       host: "https://api.example.com", clientId: "cid")
     #expect(
@@ -290,7 +279,6 @@ import Testing
     #expect(items.first { $0.name == "client_id" }?.value == "cid")
   }
 
-  // bhv: authoauthtwoauthcode025
   @Test("the redacted repr shows the non secret fields")
   func testTheRedactedReprShowsTheNonSecretFields() throws {
     let auth = try OAuth2ImplicitAuthenticator(
@@ -302,7 +290,6 @@ import Testing
   // MARK: - Behaviour catalogue: replacing the token under concurrent reads
 
   /* Replacing the token while others read the headers is race-free: each read gets one complete token that was set. */
-  // bhv: misc001
   @Test(
     "replacing the access token while others read headers is race free and each read sees one token"
   )

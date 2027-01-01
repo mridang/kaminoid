@@ -23,35 +23,31 @@ import 'package:petstore_client/src/api/base_api.dart';
 const String mockUrl = String.fromEnvironment('CHASM_HTTP_URL');
 
 void main() {
-  group('DefaultApiClient on the web', () {
-    test(
-      'the web client sends a configured default header to the mock server',
-      tags: ['transport010'],
-      () async {
-        final transport = TransportOptionsBuilder()
-            .defaultHeader('X-Custom', 'custom-value')
-            .build();
-        final client = DefaultApiClient(transportOptions: transport);
-        try {
-          final resp = await client.sendRequest(
-            'GET',
-            '$mockUrl/test/echo',
-            {},
-            null,
-          );
-          expect(resp.statusCode, equals(200));
-          final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
-          final headers = parsed['headers'] as Map<String, dynamic>;
-          expect(headers['x-custom'], equals('custom-value'));
-        } finally {
-          client.close();
-        }
-      },
-    );
+  // Only this SDK has a browser transport of its own.
+  group('language specifics', () {
+    test('includes transport default headers in the browser', () async {
+      final transport = TransportOptionsBuilder()
+          .defaultHeader('X-Custom', 'custom-value')
+          .build();
+      final client = DefaultApiClient(transportOptions: transport);
+      try {
+        final resp = await client.sendRequest(
+          'GET',
+          '$mockUrl/test/echo',
+          {},
+          null,
+        );
+        expect(resp.statusCode, equals(200));
+        final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
+        final headers = parsed['headers'] as Map<String, dynamic>;
+        expect(headers['x-custom'], equals('custom-value'));
+      } finally {
+        client.close();
+      }
+    });
 
     test(
-      'the web client sends a serialised body gzipped with the codec of the browser',
-      tags: ['transport960'],
+      'a serialised body is sent gzipped in the browser only with the option',
       () async {
         final client = DefaultApiClient(
           transportOptions: TransportOptionsBuilder()

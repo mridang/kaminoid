@@ -4,8 +4,7 @@ import { ResponseHeaders } from '../src/response-headers{{importFileExtension}}'
 import { ApiResult } from '../src/api-result{{importFileExtension}}';
 
 describe('ApiResult', () => {
-  // bhv: results003
-  it('exposes statusCode data rawBody and headers', () => {
+  it('exposes status code data raw body and headers', () => {
     const result: ApiResult<{ id: number }> = {
       statusCode: 200,
       data: { id: 42 },
@@ -19,7 +18,6 @@ describe('ApiResult', () => {
     expect(result.headers.get('content-type')).toBe('application/json');
   });
 
-  // bhv: results001
   it('an API result allows null data for an empty response', () => {
     // apiresult-rawbody-nullability: the transport always produces a body
     // string (possibly empty), so rawBody is non-null even when data is absent.
@@ -36,7 +34,16 @@ describe('ApiResult', () => {
     expect(result.headers.names()).toEqual([]);
   });
 
-  // bhv: results002
+  it('a result built without headers has an empty header collection', () => {
+    const result: ApiResult<unknown> = {
+      statusCode: 200,
+      data: undefined,
+      rawBody: '',
+      headers: new ResponseHeaders()
+    };
+    expect(result.headers.names()).toEqual([]);
+  });
+
   it('an API result exposes the response headers it was built with', () => {
     const result: ApiResult<unknown> = {
       statusCode: 200,
@@ -49,7 +56,6 @@ describe('ApiResult', () => {
     expect(result.headers.names()).toEqual(['x-request-id', 'content-type']);
   });
 
-  // bhv: results004
   it('an API result exposes the deserialized data', () => {
     const result: ApiResult<{ id: number }> = {
       statusCode: 200,
@@ -61,31 +67,56 @@ describe('ApiResult', () => {
     expect(result.data).toEqual({ id: 7 });
   });
 
-  // bhv: results005
-  it('a result exposes the raw response body', () => {
-    const result: ApiResult<{ id: number }> = {
-      statusCode: 200,
-      data: { id: 7 },
-      rawBody: '{"id":7}',
-      headers: new ResponseHeaders()
+  it('an API result exposes the deserialized model as its data', () => {
+    const result: ApiResult<{ id: number; name: string }> = {
+      statusCode: 201,
+      data: { id: 7, name: 'rex' },
+      rawBody: '',
+      headers: new ResponseHeaders({ Location: '/resources/7' })
     };
 
-    expect(result.rawBody).toBe('{"id":7}');
+    expect(result.statusCode).toBe(201);
+    expect(result.data?.id).toBe(7);
+    expect(result.data?.name).toBe('rex');
+    expect(result.headers.get('Location')).toBe('/resources/7');
   });
+
 });
 
 
 describe('ApiResult misc behaviours', () => {
-  // bhv: results007
-  test('a result returns the payload raw body and response headers together exactly as supplied', () => {
-    const result: ApiResult<{ id: number }> = {
-      statusCode: 200,
-      data: { id: 5 },
-      rawBody: '{"id":5}',
-      headers: new ResponseHeaders({ 'x-test': 'header-value' }),
+
+  test('an API result cannot be changed after it is built', () => {
+    // apiresult-readonly: the fields are declared readonly, so a write is a
+    // compile error. The writes sit in a function that is never called, so the
+    // runtime object built below is left untouched.
+    const reassign = (result: ApiResult<unknown>): void => {
+      // @ts-expect-error statusCode is readonly
+      result.statusCode = 500;
+      // @ts-expect-error data is readonly
+      result.data = 'changed';
     };
-    expect(result.data).toEqual({ id: 5 });
-    expect(result.rawBody).toBe('{"id":5}');
-    expect(result.headers.get('x-test')).toBe('header-value');
+    const result: ApiResult<unknown> = {
+      statusCode: 200,
+      data: undefined,
+      rawBody: '',
+      headers: new ResponseHeaders()
+    };
+    expect(typeof reassign).toBe('function');
+    expect(result.statusCode).toBe(200);
+    expect(result.data).toBeUndefined();
+  });
+
+  test('building a result leaves the caller\'s own header map unchanged', () => {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const result: ApiResult<unknown> = {
+      statusCode: 200,
+      data: undefined,
+      rawBody: '',
+      headers: new ResponseHeaders(headers)
+    };
+    expect(Object.isFrozen(headers)).toBe(false);
+    expect(result.headers).not.toBe(headers);
+    expect(headers).toEqual({ 'Content-Type': 'application/json' });
   });
 });

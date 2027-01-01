@@ -41,6 +41,8 @@ module Petstore::Client
       # <tt>{"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}</tt>
       # @return [NoticeAcknowledgement]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>POST /notices/acknowledgement</tt>
       def acknowledge_notice(options = nil)
         result = acknowledge_notice_with_http_info(options)
         # This operation declares a non-void return type. When the server
@@ -149,6 +151,8 @@ module Petstore::Client
       # @param request_content_type [String, nil] selects the request Content-Type among the declared types (image/*); defaults to 'application/octet-stream' when nil
       # @return [nil]
       # @raise [ApiException] if fails to make API call
+      #
+      # <tt>PUT /notices/attachment</tt>
       def attach_notice_image(body, options = nil, request_content_type: nil)
         attach_notice_image_with_http_info(body, options, request_content_type: request_content_type).data
       end

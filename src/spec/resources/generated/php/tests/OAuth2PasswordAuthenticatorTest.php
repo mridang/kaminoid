@@ -24,102 +24,7 @@ use PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator;
 use PetstoreClient\Auth\OAuth\OAuth2Token;
 use PetstoreClient\SecretString;
 
-test(
-    /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    'a client id, client secret, username or password with a control character is refused when the authenticator is built',
-    function (string $id, string $secret, string $username, string $password, string $name): void {
-        expect(fn () => new OAuth2PasswordAuthenticator(
-            'https://api.example.com',
-            $id,
-            $secret,
-            'https://auth.example.com/token',
-            $username,
-            $password,
-            []
-        ))->toThrow(new \InvalidArgumentException("OAuth2 {$name} must not contain CR, LF, or NUL characters"));
-    }
-)->group('authoauthtwopassword951')->with([
-    'a client id with CR and LF' => ["a\r\nb", 'secret', 'user', 'pass', 'client id'],
-    'a client secret with LF' => ['id', "a\nb", 'user', 'pass', 'client secret'],
-    'a username with NUL' => ['id', 'secret', "a\0b", 'pass', 'username'],
-    'a password with CR and LF' => ['id', 'secret', 'user', "a\r\nb", 'password'],
-]);
-
-test('the token request uses the password grant type', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'pw-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2PasswordAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        'testuser',
-        'testpass',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    $authenticator->getAuthHeaders();
-
-    $request = $client->capturedRequests[0];
-    expect($request['body'] ?? '')->toContain('grant_type=password');
-})->group('authoauthtwopassword014');
-
-test('the token request carries the username and password', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'pw-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2PasswordAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        'testuser',
-        'testpass',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    $authenticator->getAuthHeaders();
-
-    $request = $client->capturedRequests[0];
-    expect($request['body'] ?? '')->toContain('username=testuser');
-    expect($request['body'] ?? '')->toContain('password=testpass');
-})->group('authoauthtwopassword016');
-
-test('the token request sends the client id and secret', function (): void {
-    $client = new MockTokenApiClient();
-    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
-        'access_token' => 'pw-token',
-        'expires_in' => 3600,
-    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
-
-    $authenticator = new OAuth2PasswordAuthenticator(
-        'https://api.example.com',
-        'my-client-id',
-        'my-client-secret',
-        'https://auth.example.com/token',
-        'testuser',
-        'testpass',
-        []
-    );
-    $authenticator->setApiClient($client);
-
-    $authenticator->getAuthHeaders();
-
-    $request = $client->capturedRequests[0];
-    expect($request['body'] ?? '')->toContain('client_id=my-client-id');
-    expect($request['body'] ?? '')->toContain('client_secret=my-client-secret');
-})->group('authoauthtwoclientcred011');
-
-test('returns authorization bearer header', function (): void {
+test('the access token is returned as a bearer authorization header', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'pw-token',
@@ -140,7 +45,7 @@ test('returns authorization bearer header', function (): void {
     $headers = $authenticator->getAuthHeaders();
 
     expect($headers['Authorization'])->toBe('Bearer pw-token');
-})->group('authoauthtwoclientcred008');
+});
 
 test('uses refresh token on subsequent calls', function (): void {
     $client = new MockTokenApiClient();
@@ -174,9 +79,9 @@ test('uses refresh token on subsequent calls', function (): void {
     $request = $client->capturedRequests[1];
     expect($request['body'] ?? '')->toContain('grant_type=refresh_token');
     expect($request['body'] ?? '')->toContain('refresh_token=refresh-1');
-})->group('authoauthtwopassword019');
+});
 
-test('the authenticator host is the configured host', function (): void {
+test('the authenticator reports the host it was configured with', function (): void {
     $authenticator = new OAuth2PasswordAuthenticator(
         'https://api.example.com',
         'my-client-id',
@@ -188,7 +93,7 @@ test('the authenticator host is the configured host', function (): void {
     );
 
     expect($authenticator->getHost())->toBe('https://api.example.com');
-})->group('authoauthtwoauthcode014');
+});
 
 test('basic auth url encodes client id and secret', function (): void {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
@@ -222,14 +127,14 @@ test('basic auth url encodes client id and secret', function (): void {
     assert(is_string($authHeader));
     $decoded = base64_decode(substr($authHeader, strlen('Basic ')));
     expect($decoded)->toBe('id%2Bwith%2Fspecial:secret%26with%3Dstuff');
-})->group('authoauthtwoclientcred002');
+});
 
 /**
  * Asserts that neither the client secret nor the resource owner password
  * leaks through print_r()'s use of __debugInfo(): both literal secrets are
  * absent and the masked '***' placeholder is present.
  */
-test('the string form of a password authenticator masks the client secret and the password', function (): void {
+test('the string form of the password scheme masks the client secret and the password', function (): void {
     $authenticator = new OAuth2PasswordAuthenticator(
         'https://api.example.com',
         'my-client-id',
@@ -245,7 +150,22 @@ test('the string form of a password authenticator masks the client secret and th
     expect($printR)->not->toContain('my-client-secret');
     expect($printR)->not->toContain('testpass');
     expect($printR)->toContain('***');
-})->group('authbasic006');
+    expect($printR)->toContain('testuser');
+
+    $dump = print_r(new OAuth2PasswordAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'super-secret-client-secret',
+        'https://auth.example.com/token',
+        'testuser',
+        'super-secret-password',
+        []
+    ), true);
+
+    expect($dump)->not->toContain('super-secret-client-secret');
+    expect($dump)->not->toContain('super-secret-password');
+    expect($dump)->toContain('***');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the password refresh grant goes to the refresh URL and falls back to the token URL', function (?string $refreshUrl, string $expectedRefreshTarget): void {
@@ -280,7 +200,7 @@ test('the password refresh grant goes to the refresh URL and falls back to the t
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('grant_type=password');
     expect($client->capturedRequests[1]['url'])->toBe($expectedRefreshTarget);
     expect($client->capturedRequests[1]['body'] ?? '')->toContain('grant_type=refresh_token');
-})->group('authoauthtwopassword006')->with([
+})->with([
     'distinct refresh url' => ['https://auth.example.com/refresh', 'https://auth.example.com/refresh'],
     'no refresh url' => [null, 'https://auth.example.com/token'],
 ]);
@@ -313,7 +233,7 @@ test('basic auth keeps the unreserved tilde literal and percent encodes reserved
     expect($authHeader)->toStartWith('Basic ');
     expect(base64_decode(substr($authHeader, strlen('Basic '))))
         ->toBe('id-._~%2A%21%27%28%29:sec-._~%2A%21%27%28%29');
-})->group('authoauthtwoclientcred001');
+});
 
 test('the password grant token request body uses a fixed parameter order', function (): void {
     $client = new MockTokenApiClient();
@@ -339,7 +259,7 @@ test('the password grant token request body uses a fixed parameter order', funct
         /* phpcs:ignore Generic.Files.LineLength.TooLong */
         'grant_type=password&username=testuser&password=testpass&client_id=my-client-id&client_secret=my-client-secret&scope=read+write'
     );
-})->group('authoauthtwopassword021');
+});
 
 test('the password token body keeps tilde literal and percent encodes reserved punctuation', function (): void {
     $client = new MockTokenApiClient();
@@ -365,7 +285,7 @@ test('the password token body keeps tilde literal and percent encodes reserved p
     expect($body)->toContain('client_id=id-._~%2A%21%27%28%29');
     expect($body)->toContain('client_secret=sec-._~%2A%21%27%28%29');
     expect($body)->toContain('scope=a%2Ab+c~d');
-})->group('authoauthtwoclientcred006');
+});
 
 test('the redacted repr shows the non secret fields', function (): void {
     $authenticator = new OAuth2PasswordAuthenticator(
@@ -390,7 +310,7 @@ test('the redacted repr shows the non secret fields', function (): void {
     expect($printR)->toContain('[username] => testuser');
     expect($printR)->toContain('[password] => ***');
     expect($printR)->toContain('[clientAuthMethod] => Basic');
-})->group('authoauthtwoauthcode025');
+});
 
 test('refresh in body mode carries the client credentials', function (): void {
     $client = new MockTokenApiClient();
@@ -425,7 +345,7 @@ test('refresh in body mode carries the client credentials', function (): void {
     expect($client->capturedRequests[1]['body'])->toBe(
         'grant_type=refresh_token&refresh_token=refresh-1&client_id=my-client-id&client_secret=my-client-secret'
     );
-})->group('authoauthtwopassword009');
+});
 
 test('refresh in basic mode carries the basic header and no client id', function (): void {
     $client = new MockTokenApiClient();
@@ -460,7 +380,7 @@ test('refresh in basic mode carries the basic header and no client id', function
     expect($refresh['headers']['Authorization'] ?? null)
         ->toBe('Basic ' . base64_encode('my-client-id:my-client-secret'));
     expect($refresh['body'])->toBe('grant_type=refresh_token&refresh_token=refresh-1');
-})->group('authoauthtwopassword008');
+});
 
 test('rejected refresh re runs the password grant', function (): void {
     $client = new MockTokenApiClient();
@@ -500,7 +420,7 @@ test('rejected refresh re runs the password grant', function (): void {
     expect($client->capturedRequests[2]['url'])->toBe('https://auth.example.com/token');
     expect($client->capturedRequests[2]['body'] ?? '')->toContain('grant_type=password');
     expect($client->capturedRequests[2]['body'] ?? '')->toContain('username=testuser');
-})->group('authoauthtwopassword010');
+});
 
 test('invalidate access token keeps the refresh token and refreshes with it', function (): void {
     $client = new MockTokenApiClient();
@@ -533,7 +453,7 @@ test('invalidate access token keeps the refresh token and refreshes with it', fu
     $request = $client->capturedRequests[1];
     expect($request['body'] ?? '')->toContain('grant_type=refresh_token');
     expect($request['body'] ?? '')->toContain('refresh_token=refresh-1');
-})->group('authoauthtwopassword004');
+});
 
 test('sends scopes with spaces as plus in the token body', function (): void {
     $client = new MockTokenApiClient();
@@ -556,9 +476,9 @@ test('sends scopes with spaces as plus in the token body', function (): void {
     $authenticator->getAuthHeaders();
 
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('scope=read+write');
-})->group('authoauthtwopassword015');
+});
 
-test('the first grant goes to token Url and the refresh grant to refresh Url', function (): void {
+test('the first grant goes to token url and the refresh grant to refresh url', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'pw-token-1',
@@ -589,9 +509,9 @@ test('the first grant goes to token Url and the refresh grant to refresh Url', f
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('grant_type=password');
     expect($client->capturedRequests[1]['url'])->toBe('https://auth.example.com/refresh');
     expect($client->capturedRequests[1]['body'] ?? '')->toContain('grant_type=refresh_token');
-})->group('authoauthtwopassword017');
+});
 
-test('without a refresh Url the refresh grant also goes to token Url', function (): void {
+test('without a refresh url the refresh grant also goes to token url', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'pw-token-1',
@@ -619,9 +539,9 @@ test('without a refresh Url the refresh grant also goes to token Url', function 
 
     expect($client->capturedRequests[1]['url'])->toBe('https://auth.example.com/token');
     expect($client->capturedRequests[1]['body'] ?? '')->toContain('grant_type=refresh_token');
-})->group('authoauthtwopassword020');
+});
 
-test('the password scheme wrapper sends the spec scopes and urls', function (): void {
+test('a password scheme wrapper keeps its username password and token url', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
         'access_token' => 'pw-token',
@@ -637,9 +557,29 @@ test('the password scheme wrapper sends the spec scopes and urls', function (): 
     expect($client->capturedRequests)->toHaveCount(1);
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('grant_type=password');
+    expect($client->capturedRequests[0]['body'] ?? '')->toContain('username=testuser');
+    expect($client->capturedRequests[0]['body'] ?? '')->toContain('password=testpass');
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('scope=' . str_replace('%20', '+', rawurlencode(implode(' ', ['read']))));
-})->group('authoauthtwoauthcode020');
+});
+
+test('the password scheme wrapper sends the spec scopes and urls', function (): void {
+    $client = new MockTokenApiClient();
+    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
+        'access_token' => 'pw-token',
+        'expires_in' => 3600,
+    ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
+
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $authenticator = new LegacyAuthPasswordAuthenticator('https://api.example.com', 'my-client-id', 'my-client-secret', 'testuser', 'testpass');
+    $authenticator->setApiClient($client);
+
+    $authenticator->getAuthHeaders();
+
+    expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
+    parse_str($client->capturedRequests[0]['body'] ?? '', $form);
+    expect($form['scope'] ?? null)->toBe(implode(' ', ['read']));
+});
 test('the password wrapper sends the first grant to the token URL and refreshes at its URL', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([
@@ -661,9 +601,9 @@ test('the password wrapper sends the first grant to the token URL and refreshes 
 
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
     expect($client->capturedRequests[1]['url'])->toBe('https://auth.example.com/oauth/refresh');
-})->group('authoauthtwopassword022');
+});
 
-test('an empty password scheme environment variable counts as unset and fails naming it', function (): void {
+test('an empty password scheme variable counts as unset and fails naming it', function (): void {
     $wrappers = 0;
     foreach (glob(__DIR__ . '/../lib/Auth/OAuth/*.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\OAuth\\' . basename($file, '.php');
@@ -695,7 +635,66 @@ test('an empty password scheme environment variable counts as unset and fails na
         }
     }
     expect($wrappers)->toBeGreaterThan(0);
-})->group('authscheme014');
+});
+
+test('a password authenticator refuses a missing token url username or password', function (): void {
+    $arguments = [
+        'host' => 'https://api.example.com',
+        'clientId' => 'my_client_id',
+        'clientSecret' => 'my_client_secret',
+        'tokenUrl' => 'https://auth.example.com/token',
+        'username' => 'testuser',
+        'password' => 'testpass',
+        'scopes' => [],
+    ];
+    foreach (['tokenUrl', 'username', 'password'] as $missing) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        expect(fn (): object => newUnchecked(OAuth2PasswordAuthenticator::class, array_diff_key($arguments, [$missing => true])))
+            ->toThrow(\ArgumentCountError::class, '($' . $missing . ') not passed');
+    }
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    expect(fn (): object => newUnchecked(OAuth2PasswordAuthenticator::class, array_slice(array_values($arguments), 0, 3)))
+        ->toThrow(\ArgumentCountError::class);
+});
+
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a client id, client secret, username or password with a control character is refused when the authenticator is built', function (string $id, string $secret, string $username, string $password, string $name): void {
+    expect(fn () => new OAuth2PasswordAuthenticator(
+        'https://api.example.com',
+        $id,
+        $secret,
+        'https://auth.example.com/token',
+        $username,
+        $password,
+        []
+    ))->toThrow(new \InvalidArgumentException("OAuth2 {$name} must not contain CR, LF, or NUL characters"));
+})->with([
+    'a client id with CR and LF' => ["a\r\nb", 'secret', 'user', 'pass', 'client id'],
+    'a client secret with LF' => ['id', "a\nb", 'user', 'pass', 'client secret'],
+    'a username with NUL' => ['id', 'secret', "a\0b", 'pass', 'username'],
+    'a password with CR and LF' => ['id', 'secret', 'user', "a\r\nb", 'password'],
+]);
+
+test('the credentials of an authenticator cannot be reassigned', function (): void {
+    $auth = new OAuth2PasswordAuthenticator(
+        'https://api.example.com',
+        'my_client_id',
+        'my_client_secret',
+        'https://auth.example.com/token',
+        'testuser',
+        'testpass',
+        []
+    );
+
+    $assign = static function (object $target, string $property): void {
+        $target->{$property} = 'other';
+    };
+
+    foreach (['password', 'username', 'clientSecret', 'clientId'] as $property) {
+        expect((new \ReflectionProperty($auth, $property))->isReadOnly())->toBeTrue();
+        expect(fn () => $assign($auth, $property))->toThrow(\Error::class);
+    }
+});
 
 test('the password grant posts to the token URL and refreshes at the refresh URL', function (): void {
     $client = new MockTokenApiClient();
@@ -728,10 +727,10 @@ test('the password grant posts to the token URL and refreshes at the refresh URL
     expect($client->capturedRequests[0]['body'])->toContain('grant_type=password');
     expect($client->capturedRequests[1]['url'])->toBe('https://auth.example.com/refresh');
     expect($client->capturedRequests[1]['body'])->toContain('grant_type=refresh_token');
-})->group('auth051');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('the password authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication', function (): void {
+test('the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication', function (): void {
     $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, '{"access_token":"tok1","expires_in":3600}', new ResponseHeaders([])));
@@ -762,4 +761,32 @@ test('the password authenticator sends its token parameters hands its token to t
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($revocation['body'])->toBe('client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token');
     expect($revocation['headers']['Authorization'] ?? null)->toBeNull();
-})->group('authoauthtwopassword950');
+});
+
+test('a password scheme authenticator keeps its credentials and the urls the spec declares', function (): void {
+    $client = new MockTokenApiClient();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode(['access_token' => 'tok1', 'expires_in' => 3600]), new ResponseHeaders(['Content-Type' => 'application/json'])));
+    $authenticator = new OAuth2PasswordAuthenticator(
+        'https://api.example.com',
+        'my-client-id',
+        'my-client-secret',
+        'https://auth.example.com/token',
+        'testuser',
+        'testpass',
+        ['read'],
+        'https://auth.example.com/refresh',
+    );
+    $authenticator->setApiClient($client);
+
+    expect($authenticator->getHost())->toBe('https://api.example.com');
+    expect($authenticator->getAuthHeaders())->toBe(['Authorization' => 'Bearer tok1']);
+    expect($client->capturedRequests)->toHaveCount(1);
+    expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/token');
+    $fields = explode('&', $client->capturedRequests[0]['body'] ?? '');
+    expect($fields)->toContain('grant_type=password');
+    expect($fields)->toContain('client_id=my-client-id');
+    expect($fields)->toContain('client_secret=my-client-secret');
+    expect($fields)->toContain('username=testuser');
+    expect($fields)->toContain('password=testpass');
+});

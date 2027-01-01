@@ -55,3 +55,5 @@ public struct LabelNot: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.not), forKey: .not)
   }
 }
+
+extension LabelNot: JSONObjectModel {}

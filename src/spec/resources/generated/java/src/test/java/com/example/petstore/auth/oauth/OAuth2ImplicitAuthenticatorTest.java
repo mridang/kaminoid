@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -34,10 +34,9 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit017")
   @DisplayName(
       "a client id with a control character is refused when the implicit authenticator is built")
-  void clientIdWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+  void clientIdWithAControlCharacterIsRefusedWhenTheImplicitAuthenticatorIsBuilt() {
     IllegalArgumentException refused =
         org.junit.jupiter.api.Assertions.assertThrowsExactly(
             IllegalArgumentException.class,
@@ -52,7 +51,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit003")
   @DisplayName("builds authorization url with response type token")
   void buildsAuthorizationUrlWithResponseTypeToken() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -64,7 +62,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit002")
   @DisplayName("builds authorization url with client id")
   void buildsAuthorizationUrlWithClientId() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -75,7 +72,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit004")
   @DisplayName("builds authorization url with scopes")
   void buildsAuthorizationUrlWithScopes() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -87,9 +83,8 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode007")
-  @DisplayName("builds authorization url with state")
-  void buildsAuthorizationUrlWithState() {
+  @DisplayName("the authorization url carries the state value")
+  void theAuthorizationUrlCarriesTheStateValue() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
 
     String url = auth.buildAuthorizationUrl("my-state");
@@ -98,7 +93,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode004")
   @DisplayName(
       "the implicit authorization URL percent encodes reserved punctuation and keeps tilde")
   void theImplicitAuthorizationURLPercentEncodesReservedPunctuationAndKeepsTilde() {
@@ -110,8 +104,25 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @ParameterizedTest
+  @ValueSource(
+      strings = {"abc\r\nInjected: yes", "abc\ndef", "abc\u0000def", "abc\u007Fdef", "tök"})
+  @DisplayName("an access token with a character outside printable ASCII is refused when it is set")
+  void anAccessTokenWithACharacterOutsidePrintableASCIIIsRefusedWhenItIsSet(String token) {
+    OAuth2ImplicitAuthenticator auth = createAuthenticator();
+
+    IllegalArgumentException ex =
+        assertThrowsExactly(IllegalArgumentException.class, () -> auth.setAccessToken(token));
+
+    assertEquals(
+        "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
+        ex.getMessage());
+    IllegalStateException unset =
+        assertThrowsExactly(IllegalStateException.class, auth::getAuthHeaders);
+    assertEquals("Must set the access token before making API requests", unset.getMessage());
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"abc\r\nInjected: yes", "abc\u0000def", "abc\u007Fdef", "tökén"})
-  @Tag("authoauthtwoimplicit014")
   @DisplayName("rejects a non ASCII access token with the RFC 7230 message")
   void rejectsANonASCIIAccessTokenWithTheRFC7230Message(String token) {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -126,9 +137,8 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit006")
-  @DisplayName("generated scheme wrapper uses its spec url and scopes")
-  void generatedSchemeWrapperUsesItsSpecUrlAndScopes() {
+  @DisplayName("a generated scheme wrapper builds its authorization url from the spec")
+  void generatedSchemeWrapperBuildsItsAuthorizationUrlFromTheSpec() {
     BrowserAuthImplicitAuthenticator auth =
         new BrowserAuthImplicitAuthenticator("https://api.example.com", "my-client-id");
 
@@ -139,7 +149,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit016")
   @DisplayName("an implicit access token may contain a tab")
   void anImplicitAccessTokenMayContainATab() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -149,7 +158,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit007")
   @DisplayName("get auth headers returns bearer after set access token")
   void getAuthHeadersReturnsBearerAfterSetAccessToken() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -161,9 +169,8 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit012")
   @DisplayName("a request fails when the access token is not set")
-  void throwsWhenAccessTokenNotSet() {
+  void requestFailsWhenTheAccessTokenIsNotSet() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
 
     IllegalStateException ex =
@@ -174,9 +181,8 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoimplicit013")
   @DisplayName("an empty access token is refused")
-  void throwsWhenAccessTokenSetToEmpty() {
+  void anEmptyAccessTokenIsRefused() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
     auth.setAccessToken("");
 
@@ -186,7 +192,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode018")
   @DisplayName("omits an empty state from the authorization url")
   void omitsAnEmptyStateFromTheAuthorizationUrl() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -198,9 +203,8 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode014")
-  @DisplayName("the authenticator host is the configured host")
-  void getHostReturnsConfiguredHost() {
+  @DisplayName("the authenticator reports the host it was configured with")
+  void theAuthenticatorReportsTheHostItWasConfiguredWith() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
 
     assertEquals("https://api.example.com", auth.getHost());
@@ -211,9 +215,8 @@ class OAuth2ImplicitAuthenticatorTest {
    * set, its value must be absent from the string and a {@code ***} redaction marker present.
    */
   @Test
-  @Tag("authbasic006")
-  @DisplayName("the string form of an implicit authenticator masks the access token")
-  void redactsSecret() {
+  @DisplayName("the string form of the implicit scheme masks the access token")
+  void theStringFormOfTheImplicitSchemeMasksTheAccessToken() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
     auth.setAccessToken("implicit-tok");
     String repr = auth.toString();
@@ -222,7 +225,6 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("authoauthtwoauthcode025")
   @DisplayName("the redacted repr shows the non secret fields")
   void theRedactedReprShowsTheNonSecretFields() {
     OAuth2ImplicitAuthenticator auth = createAuthenticator();
@@ -239,20 +241,9 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth030")
   @DisplayName(
-      "the access token is volatile so a callback-thread write is visible to request threads")
-  void tokenStateSetAndReadFromSeveralThreadsNeverShowsAValueThatWasNotSet()
-      throws NoSuchFieldException {
-    assertTrue(
-        java.lang.reflect.Modifier.isVolatile(
-            OAuth2ImplicitAuthenticator.class.getDeclaredField("accessToken").getModifiers()));
-  }
-
-  @Test
-  @Tag("authscheme016")
-  @DisplayName("an empty implicit scheme environment variable counts as unset and fails naming it")
-  void anEmptyImplicitSchemeEnvironmentVariableCountsAsUnsetAndFailsNamingIt() {
+      "every implicit scheme counts an empty environment variable as unset and fails naming it")
+  void theImplicitSchemeCountsAnEmptyEnvironmentVariableAsUnsetAndFailsNamingIt() {
     Map<String, String> environment =
         Map.of("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID", "");
     IllegalArgumentException ex =
@@ -267,15 +258,28 @@ class OAuth2ImplicitAuthenticatorTest {
   }
 
   @Test
-  @Tag("auth049")
   @DisplayName(
-      "the implicit flow builds an exact authorize URL with response type token and scopes"
-          + " separated by %20")
-  void theImplicitFlowBuildsAnExactAuthorizeURLWithResponseTypeTokenAnd20Scopes() {
-    String url = createAuthenticator().buildAuthorizationUrl(null);
-    assertTrue(url.startsWith("https://auth.example.com/authorize?"), url);
-    assertTrue(url.contains("response_type=token"), url);
-    assertTrue(url.contains("scope=read%20write"), url);
-    assertFalse(url.contains("scope=read+write"), url);
+      "the implicit flow builds an exact authorize URL with response type token and percent encoded"
+          + " scopes")
+  void theImplicitFlowBuildsAnExactAuthorizeUrlWithResponseTypeTokenAndPercentEncodedScopes() {
+    String url = createAuthenticator().buildAuthorizationUrl("a b");
+    assertEquals(
+        "https://auth.example.com/authorize?response_type=token"
+            + "&client_id=my-client-id&scope=read%20write&state=a%20b",
+        url);
+  }
+
+  @Nested
+  // Language feature: the JVM volatile field modifier, which reflection can read
+  // (Modifier.isVolatile).
+  // The other languages have no volatile field modifier to check.
+  class LanguageSpecifics {
+    @Test
+    @DisplayName("the field that holds the token can be read safely across threads")
+    void theFieldThatHoldsTheTokenCanBeReadSafelyAcrossThreads() throws NoSuchFieldException {
+      assertTrue(
+          java.lang.reflect.Modifier.isVolatile(
+              OAuth2ImplicitAuthenticator.class.getDeclaredField("accessToken").getModifiers()));
+    }
   }
 }

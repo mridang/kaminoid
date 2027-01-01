@@ -78,3 +78,5 @@ public struct EpisodeEntry: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.type), forKey: .type)
   }
 }
+
+extension EpisodeEntry: JSONObjectModel {}

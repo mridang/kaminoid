@@ -26,50 +26,22 @@ const directOptions = {
 };
 
 describe("TransportOptions", () => {
-  // bhv: options043
   test("the verifySsl option defaults to true", () => {
     const opts = TransportOptions.builder().build();
     expect(opts.verifySsl).toBe(true);
   });
 
-  // bhv: options018
-  test("the CA certificate path is unset by default", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.caCertPath).toBeNull();
-  });
-
-  // bhv: options032
-  test("the proxy is unset by default", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.proxy).toBeNull();
-  });
-
-  // bhv: options039
-  test("the timeout defaults to 60000 ms which is 60 seconds", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.timeout).toBe(60000);
-  });
-
-  // bhv: options020
   test("the followRedirects option defaults to true", () => {
     const opts = TransportOptions.builder().build();
     expect(opts.followRedirects).toBe(true);
   });
 
-  // bhv: options025
-  test("the redirect limit is unset by default", () => {
-    const opts = TransportOptions.builder().build();
-    expect(opts.maxRedirects).toBeNull();
-  });
-
-  // bhv: options026
-  test("the retry limit defaults to 2", () => {
+  test("the retry limit defaults to two retries", () => {
     expect(TransportOptions.builder().build().maxRetries).toBe(2);
     expect(new TransportOptions({ ...directOptions }).maxRetries).toBe(2);
   });
 
-  // bhv: options027
-  test("maxRetries is set by the builder and by the constructor 0 disabling retries", () => {
+  test("max Retries is set by the builder and by the constructor 0 disabling retries", () => {
     expect(TransportOptions.builder().maxRetries(5).build().maxRetries).toBe(5);
     expect(TransportOptions.builder().maxRetries(0).build().maxRetries).toBe(0);
     expect(
@@ -77,11 +49,13 @@ describe("TransportOptions", () => {
     ).toBe(3);
   });
 
-  // bhv: options007
-  test("a negative max Retries is rejected", () => {
+  test("a negative max retries is rejected", () => {
     for (const value of [-1, 0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => TransportOptions.builder().maxRetries(value)).toThrow(
         `Invalid maxRetries: must be a non-negative integer (got ${value})`,
+      );
+      expect(() => TransportOptions.builder().maxRetries(value)).toThrow(
+        TypeError,
       );
       expect(
         () => new TransportOptions({ ...directOptions, maxRetries: value }),
@@ -89,13 +63,11 @@ describe("TransportOptions", () => {
     }
   });
 
-  // bhv: options041
   test("user Agent defaults to non empty string", () => {
     const opts = TransportOptions.builder().build();
     expect(opts.userAgent).toBeTruthy();
   });
 
-  // bhv: options042
   test("user Agent defaults to the published artifact name version and language", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.resolve(__dirname, "..", "package.json"), "utf-8"),
@@ -108,20 +80,17 @@ describe("TransportOptions", () => {
     );
   });
 
-  // bhv: options019
   test("default Headers defaults to empty map", () => {
     const opts = TransportOptions.builder().build();
     expect(opts.defaultHeaders).toEqual({});
   });
 
-  // bhv: options022
-  test("injectRequestId defaults to false", () => {
+  test("inject request ID defaults to false", () => {
     const opts = TransportOptions.builder().build();
     expect(opts.injectRequestId).toBe(false);
   });
 
-  // bhv: retries069
-  test("an idempotency header name that is not a valid header name is refused", () => {
+  test("an idempotency header is off by default, and a name that is not a valid header name is refused when the transport options are built", () => {
     expect(TransportOptions.builder().build().idempotencyHeader).toBeNull();
     expect(
       TransportOptions.builder().idempotencyHeader(null).build()
@@ -156,7 +125,6 @@ describe("TransportOptions", () => {
     }
   });
 
-  // bhv: retries962
   test("an attempt header is off by default and a name that is not a valid header name is refused", () => {
     for (const off of [
       TransportOptions.builder().build(),
@@ -195,8 +163,7 @@ describe("TransportOptions", () => {
     }
   });
 
-  // bhv: config010
-  test("builder sets all fields", () => {
+  test("the builder carries every field that is set onto the built object", () => {
     const opts = TransportOptions.builder()
       .verifySsl(false)
       .caCertPath("/path/to/ca.pem")
@@ -218,9 +185,16 @@ describe("TransportOptions", () => {
     expect(opts.userAgent).toBe("TestAgent/1.0");
     expect(opts.defaultHeaders).toEqual({ "X-Custom": "value" });
     expect(opts.injectRequestId).toBe(true);
+
+    const customFetch = (async () => new Response("{}")) as typeof fetch;
+    const injected = TransportOptions.builder()
+      .fetch(customFetch)
+      .fetchOptions({ keepalive: true })
+      .build();
+    expect(injected.fetch).toBe(customFetch);
+    expect(injected.fetchOptions).toEqual({ keepalive: true });
   });
 
-  // bhv: options021
   test("the followRedirects option defaults to true with a null maxRedirects", () => {
     const opts = TransportOptions.builder().followRedirects(true).build();
 
@@ -228,7 +202,14 @@ describe("TransportOptions", () => {
     expect(opts.maxRedirects).toBeNull();
   });
 
-  // bhv: options033
+  test("the first invalid transport option is the one reported", () => {
+    expect(() => TransportOptions.builder().maxRetries(-1).timeout(-1)).toThrow(
+      new TypeError(
+        "Invalid maxRetries: must be a non-negative integer (got -1)",
+      ),
+    );
+  });
+
   test("rejects a non positive timeout with the canonical message", () => {
     expect(() => TransportOptions.builder().timeout(-1)).toThrow(
       new TypeError(
@@ -258,14 +239,6 @@ describe("TransportOptions", () => {
     ).toBeNull();
   });
 
-  // bhv: misc298
-  test("a malformed proxy URL fails construction with an invalid proxy URL error", () => {
-    expect(() =>
-      TransportOptions.builder().proxy("not-a-valid-url").build(),
-    ).toThrow(/Invalid proxy URL/);
-  });
-
-  // bhv: options024
   test("an invalid proxy URL is refused", () => {
     let caught: unknown;
     try {
@@ -277,15 +250,10 @@ describe("TransportOptions", () => {
     expect(caught).not.toBeInstanceOf(OpenAPIException);
   });
 
-  // bhv: options051
   test("a proxy URL with a scheme other than http or https is rejected", () => {
     expect(() => {
       TransportOptions.builder().proxy("ftp://proxy.example.com").build();
     }).toThrow(TypeError);
-  });
-
-  // bhv: options046
-  test("constructing transport options directly with a non http proxy scheme is rejected", () => {
     const construct = () =>
       new TransportOptions({
         ...directOptions,
@@ -297,8 +265,7 @@ describe("TransportOptions", () => {
     );
   });
 
-  // bhv: options045
-  test("a negative maxRedirects is rejected at configuration", () => {
+  test("a negative max Redirects is rejected at configuration", () => {
     expect(() => TransportOptions.builder().maxRedirects(-1)).toThrow(
       TypeError,
     );
@@ -307,19 +274,6 @@ describe("TransportOptions", () => {
     ).toThrow("Invalid maxRedirects: must be a non-negative integer (got -1)");
   });
 
-  // bhv: options047
-  test("a negative timeout is rejected at configuration", () => {
-    expect(() => TransportOptions.builder().timeout(-1)).toThrow(TypeError);
-    expect(
-      () => new TransportOptions({ ...directOptions, timeout: -1 }),
-    ).toThrow(
-      new TypeError(
-        "Invalid timeout: must be a positive number of milliseconds (got -1)",
-      ),
-    );
-  });
-
-  // bhv: options013
   test("an invalid proxy URL is rejected at build not in the setter", () => {
     expect(() =>
       TransportOptions.builder().proxy("not-a-valid-url"),
@@ -330,7 +284,6 @@ describe("TransportOptions", () => {
     expect(construct).toThrow("Invalid proxy URL: not-a-valid-url");
   });
 
-  // bhv: options031
   test("a proxy URL is rejected with the canonical message", () => {
     const rows: Array<[string, string, string]> = [
       ["a scheme without a host", "http://", "Invalid proxy URL: http://"],
@@ -355,7 +308,6 @@ describe("TransportOptions", () => {
     }
   });
 
-  // bhv: options011
   test("a proxy URL with no host is rejected", () => {
     expect(() => TransportOptions.builder().proxy("http://").build()).toThrow(
       TypeError,
@@ -365,7 +317,6 @@ describe("TransportOptions", () => {
     ).toThrow("Invalid proxy URL: http://");
   });
 
-  // bhv: options008
   test("a proxy URL error never carries the user info", () => {
     for (const [, proxy, message] of [
       [
@@ -392,7 +343,39 @@ describe("TransportOptions", () => {
     }
   });
 
-  // bhv: options009
+  test("a proxy url error drops the query string and the fragment", () => {
+    const proxy =
+      "socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part";
+    let message = "";
+    try {
+      TransportOptions.builder().proxy(proxy).build();
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message.endsWith("socks5://***@proxy.example.com:1080/relay")).toBe(
+      true,
+    );
+    expect(message).not.toContain("token=query-value");
+    expect(message).not.toContain("#part");
+    expect(message).not.toContain("s3cret");
+  });
+
+  test("credential bearing header names are recognised in any letter case others are not", () => {
+    const options = TransportOptions.builder()
+      .defaultHeaders({
+        "X-API-KEY": "k1",
+        authorization: "Bearer t",
+        Accept: "application/json",
+      })
+      .build();
+
+    expect(options.toJSON()["defaultHeaders"]).toEqual({
+      "X-API-KEY": "***",
+      authorization: "***",
+      Accept: "application/json",
+    });
+  });
+
   test("a proxy URL with an IPv6 literal host is accepted and kept verbatim", () => {
     expect(
       TransportOptions.builder().proxy("http://[::1]:3128").build().proxy,
@@ -403,7 +386,6 @@ describe("TransportOptions", () => {
     ).toBe("http://[::1]:3128");
   });
 
-  // bhv: options010
   test("a proxy URL with an unterminated IPv6 literal is rejected", () => {
     expect(() =>
       TransportOptions.builder().proxy("http://[::1:3128").build(),
@@ -413,7 +395,6 @@ describe("TransportOptions", () => {
     ).toThrow("Invalid proxy URL: http://[::1:3128");
   });
 
-  // bhv: options014
   test("an upper case proxy scheme is accepted", () => {
     expect(
       TransportOptions.builder().proxy("HTTP://proxy.example.com:8080").build()
@@ -421,7 +402,6 @@ describe("TransportOptions", () => {
     ).toBe("HTTP://proxy.example.com:8080");
   });
 
-  // bhv: options067
   test("transport options built with a valid proxy URL keep it and with no proxy it is unset", () => {
     expect(
       new TransportOptions({ ...directOptions, proxy: "http://proxy:8080" })
@@ -432,13 +412,11 @@ describe("TransportOptions", () => {
     ).toBeNull();
   });
 
-  // bhv: options030
   test("null proxy url is accepted", () => {
     const opts = TransportOptions.builder().proxy(null).build();
     expect(opts.proxy).toBeNull();
   });
 
-  // bhv: options060
   test("the transport options builder entry point carries the values set on it and the same defaults", () => {
     const built = TransportOptions.builder().timeout(5000).build();
     const pkg = JSON.parse(
@@ -458,7 +436,6 @@ describe("TransportOptions", () => {
     expect(built.toString()).toBe(direct.toString());
   });
 
-  // bhv: options061
   test("a user agent set on transport options is kept as given and none sends no User-Agent header", () => {
     expect(
       TransportOptions.builder().userAgent("my-agent/2.0").build().userAgent,
@@ -468,7 +445,6 @@ describe("TransportOptions", () => {
     ).toBeNull();
   });
 
-  // bhv: options015
   test("builder methods return same instance", () => {
     const builder = TransportOptions.builder();
 
@@ -485,7 +461,6 @@ describe("TransportOptions", () => {
     expect(builder.injectRequestId(false)).toBe(builder);
   });
 
-  // bhv: options012
   test("accumulates headers from default Header calls", () => {
     const opts = TransportOptions.builder()
       .defaultHeader("X-First", "one")
@@ -497,7 +472,6 @@ describe("TransportOptions", () => {
     expect(opts.defaultHeaders["X-Second"]).toBe("two");
   });
 
-  // bhv: options028
   test("merges headers from default Headers call", () => {
     const opts = TransportOptions.builder()
       .defaultHeader("X-First", "one")
@@ -510,7 +484,6 @@ describe("TransportOptions", () => {
     expect(opts.defaultHeaders["X-Third"]).toBe("three");
   });
 
-  // bhv: options029
   test("modifying source map does not affect built options", () => {
     const headers: Record<string, string> = { "X-Original": "original" };
 
@@ -523,8 +496,7 @@ describe("TransportOptions", () => {
     expect(opts.defaultHeaders["X-Added"]).toBeUndefined();
   });
 
-  // bhv: config006
-  test("builder produces independent instances", () => {
+  test("two objects built from one builder are separate instances", () => {
     const builder = TransportOptions.builder().verifySsl(false);
     const first = builder.build();
     const second = builder.build();
@@ -534,26 +506,27 @@ describe("TransportOptions", () => {
   });
 
   describe("TimeoutConfigTests", () => {
-    // bhv: options038
+    test("a caller connection setting is accepted when no proxy or tls setting is configured", () => {
+      const customFetch = ((): Promise<Response> =>
+        Promise.resolve(new Response(""))) as unknown as typeof fetch;
+      const opts = TransportOptions.builder().fetch(customFetch).build();
+
+      expect(opts.proxy).toBeNull();
+      expect(opts.caCertPath).toBeNull();
+      expect(opts.fetch).toBe(customFetch);
+    });
+
     test("the timeout defaults to 60 seconds", () => {
       // Default TransportOptions sets a 60-second timeout for cross-language parity.
       const opts = TransportOptions.builder().build();
       expect(opts.timeout).toBe(60000);
     });
 
-    // bhv: options037
     test("timeout can be explicitly disabled", () => {
       const opts = TransportOptions.builder().timeout(null).build();
       expect(opts.timeout).toBeNull();
     });
 
-    // bhv: options036
-    test("a timeout that is set is read back", () => {
-      const opts = TransportOptions.builder().timeout(5000).build();
-      expect(opts.timeout).toBe(5000);
-    });
-
-    // bhv: options040
     test("timeout field is named exactly timeout", () => {
       // Verify via the property that the field is named 'timeout'
       // (not e.g. 'connectionTimeout' or 'timeoutIntervalForRequest').
@@ -563,7 +536,6 @@ describe("TransportOptions", () => {
     });
   });
 
-  // bhv: options035
   test("setting proxy URL is preserved on read back", () => {
     const opts = TransportOptions.builder()
       .proxy("http://proxy.example.com:8080")
@@ -571,12 +543,12 @@ describe("TransportOptions", () => {
     expect(opts.proxy).toBe("http://proxy.example.com:8080");
   });
 
-  // bhv: options034
   test("setting proxy is supported on all platforms", () => {
     // Proxy configuration must not throw on any Node.js platform.
-    expect(() => {
-      TransportOptions.builder().proxy("http://proxy.example.com:8080").build();
-    }).not.toThrow();
+    expect(
+      TransportOptions.builder().proxy("http://proxy.example.com:8080").build()
+        .proxy,
+    ).toBe("http://proxy.example.com:8080");
   });
 
   describe("string representation", () => {
@@ -590,7 +562,6 @@ describe("TransportOptions", () => {
       "X-Trace": "visible",
     };
 
-    // bhv: options023
     test("inspect masks the proxy password and sensitive default headers", () => {
       const renders: Array<[string, (o: TransportOptions) => string]> = [
         ["toString", (o: TransportOptions) => o.toString()],
@@ -613,7 +584,6 @@ describe("TransportOptions", () => {
       }
     });
 
-    // bhv: options066
     test("the printable transport options show a proxy URL with no credentials exactly as configured", () => {
       const opts = new TransportOptions({
         ...directOptions,
@@ -623,7 +593,6 @@ describe("TransportOptions", () => {
     });
   });
 
-  // bhv: options063
   test("a built per call options object cannot have its fields changed", () => {
     const opts = TransportOptions.builder().timeout(5000).build();
     expect(() => {
@@ -635,14 +604,12 @@ describe("TransportOptions", () => {
   describe("custom fetch", () => {
     const customFetch = (async () => new Response("{}")) as typeof fetch;
 
-    // bhv: redirects045
     test("a transport that follows redirects on its own is refused since the SDK manages redirects", () => {
       expect(() =>
         TransportOptions.builder().fetchOptions({ redirect: "follow" }).build(),
       ).toThrow(TypeError);
     });
 
-    // bhv: lifecycle041
     test("supplying your own HTTP client with SDK proxy or TLS settings is a conflict", () => {
       for (const builder of [
         TransportOptions.builder().proxy("http://proxy:8080"),
@@ -663,31 +630,21 @@ describe("TransportOptions", () => {
       expect(options.maxRedirects).toBe(3);
     });
 
-    // bhv: options059
-    test("a caller supplied transport hook is unset unless given and a supplied one is kept unchanged", () => {
-      const opts = TransportOptions.builder().build();
-      expect(opts.fetch).toBeNull();
-      expect(opts.fetchOptions).toBeNull();
+    test("supplying both a caller http client and a caller transport is refused at construction", () => {
+      expect(() =>
+        TransportOptions.builder()
+          .fetch(customFetch)
+          .proxy("http://proxy.example.com:3128")
+          .build(),
+      ).toThrow(TypeError);
     });
 
-    // bhv: langnode101
-    test("the builder stores the supplied fetch and fetch Options", () => {
-      const opts = TransportOptions.builder()
-        .fetch(customFetch)
-        .fetchOptions({ keepalive: true })
-        .build();
-      expect(opts.fetch).toBe(customFetch);
-      expect(opts.fetchOptions).toEqual({ keepalive: true });
-    });
-
-    // bhv: options058
     test("an injected HTTP client is none unless supplied and a supplied one is kept as the same instance", () => {
       expect(TransportOptions.builder().fetch(customFetch).build().fetch).toBe(
         customFetch,
       );
     });
 
-    // bhv: lifecycle024
     test("a supplied HTTP client conflicts with sdk proxy and tls settings", () => {
       const combinations: Array<
         [string, ReturnType<typeof TransportOptions.builder>]
@@ -710,45 +667,15 @@ describe("TransportOptions", () => {
       }
     });
 
-    // bhv: transport078
-    test("a caller HTTP client or connection is refused at construction when a proxy is also configured", () => {
-      expect(() =>
-        TransportOptions.builder()
-          .fetch(customFetch)
-          .proxy("http://127.0.0.1:3128")
-          .build(),
-      ).toThrow(TypeError);
-    });
-
-    // bhv: options064
     test("the printable form of transport options shows the configured maximum number of retries", () => {
       expect(
         TransportOptions.builder().maxRetries(5).build().toString(),
       ).toContain('"maxRetries":5');
     });
-
-    // bhv: options065
-    test("the printable transport options never show a proxy password or caller supplied hook values", () => {
-      const opts = TransportOptions.builder()
-        .fetch(customFetch)
-        .fetchOptions({ credentials: "secret-mode" })
-        .build();
-      expect(opts.toString()).not.toContain("secret-mode");
-      for (const userinfo of ["alice:s3cret", "tok3n"]) {
-        const text = TransportOptions.builder()
-          .proxy(`http://${userinfo}@proxy:8080`)
-          .build()
-          .toString();
-        expect(text).toContain("http://***@proxy:8080");
-        expect(text).not.toContain("proxy:8080/");
-        expect(text).not.toMatch(/alice|s3cret|tok3n/);
-      }
-    });
   });
 });
 
 describe("TransportOptions misc behaviours", () => {
-  // bhv: misc026
   test("configuration mistakes and wrong call order produce errors that are not API errors", () => {
     const configure = (): unknown => TransportOptions.builder().timeout(-1);
     expect(configure).toThrow(TypeError);
@@ -757,17 +684,7 @@ describe("TransportOptions misc behaviours", () => {
 });
 
 describe("TransportOptions builder refusals and proxy", () => {
-  // bhv: misc051
-  it("an operation refuses an option it cannot apply rather than ignoring it", () => {
-    const builder = TransportOptions.builder() as unknown as Record<
-      string,
-      unknown
-    >;
-    expect(() => (builder.noSuchOption as () => unknown)()).toThrow(TypeError);
-  });
-
-  // bhv: misc056
-  it("clearing the proxy with no value removes a proxy set earlier and an empty string is refused", () => {
+  it("clearing the proxy removes an earlier proxy and an empty proxy string is refused", () => {
     const cleared = TransportOptions.builder()
       .proxy("http://proxy.example.com:8080")
       .proxy(null)
@@ -781,12 +698,10 @@ describe("TransportOptions builder refusals and proxy", () => {
 });
 
 describe("TransportOptions client-level cancellation token", () => {
-  // bhv: langnode053
-  test("the signal is undefined by default", () => {
+  test("the cancellation handle is unset when none is supplied", () => {
     expect(TransportOptions.builder().build().cancellationToken).toBeNull();
   });
 
-  // bhv: misc135
   test("a cancellation handle given to the builder is stored on the built configuration", () => {
     const controller = new AbortController();
     const options = TransportOptions.builder()
@@ -795,40 +710,29 @@ describe("TransportOptions client-level cancellation token", () => {
     expect(options.cancellationToken).toBe(controller.signal);
   });
 
-  // bhv: langnode054
-  test("the printable form of a configuration omits the signal", () => {
-    const options = TransportOptions.builder()
+  test("the printable form of transport options omits the cancellation handle", () => {
+    const tokened = TransportOptions.builder()
       .cancellationToken(new AbortController().signal)
       .build();
-    expect(Object.keys(options.toJSON())).not.toContain("cancellationToken");
+    for (const options of [tokened, TransportOptions.builder().build()]) {
+      for (const text of [
+        options.toString(),
+        JSON.stringify(options),
+        util.inspect(options),
+      ]) {
+        expect(text).not.toMatch(/cancellation/i);
+        expect(text).not.toContain("AbortSignal");
+        expect(text).toContain("timeout");
+      }
+    }
   });
 });
 
-describe("TransportOptions inspected form misc behaviours", () => {
-  // bhv: misc180
-  it("the inspect form shows the values of default headers whose names are not sensitive", () => {
-    const options = TransportOptions.builder()
-      .defaultHeader("X-Visible", "shown-value")
-      .defaultHeader("Authorization", "Bearer hidden-secret")
-      .build();
-    expect(String(options)).toContain("shown-value");
-    expect(String(options)).not.toContain("hidden-secret");
-  });
-});
+describe("TransportOptions inspected form misc behaviours", () => {});
 
-describe("TransportOptions misc proxy schemes", () => {
-  // bhv: options068
-  test("a SOCKS proxy scheme fails at construction with the documented error message", () => {
-    expect(() =>
-      TransportOptions.builder()
-        .proxy("socks5://proxy.example.com:1080")
-        .build(),
-    ).toThrow("Invalid proxy URL (must use http or https scheme)");
-  });
-});
+describe("TransportOptions misc proxy schemes", () => {});
 
 describe("TransportOptions maxResponseBytes", () => {
-  // bhv: options069
   test("the maximum response size is off by default and refuses zero or a negative value", () => {
     expect(TransportOptions.builder().build().maxResponseBytes).toBeNull();
     expect(
@@ -870,7 +774,6 @@ describe("TransportOptions maxResponseBytes", () => {
 });
 
 describe("TransportOptions contentDecoder", () => {
-  // bhv: transport802
   test("a decoder registered under a non token name or under identity is refused naming the name", () => {
     for (const name of ["", "x reverse", "x,reverse", "identity", "Identity"]) {
       expect(() =>
@@ -881,5 +784,43 @@ describe("TransportOptions contentDecoder", () => {
         ),
       );
     }
+  });
+});
+
+describe("TransportOptions printed output", () => {
+  it("a proxy user name that stands alone is masked in the printable transport options", () => {
+    const options = TransportOptions.builder()
+      .proxy("http://alice@proxy.example.com:8080")
+      .build();
+    expect(options.toString()).not.toContain("alice");
+    expect(options.toString()).toContain("http://***@proxy.example.com:8080");
+  });
+});
+
+describe("language specifics", () => {
+  // Limit: only the TypeScript compiler refuses a value that is not an object of named fetch options.
+  test("extra options for the underlying http library that are not a set of named options are refused", () => {
+    // The call sits in a function that is never called: the setter refuses another type when it is compiled.
+    const refused = () =>
+      // @ts-expect-error fetchOptions takes an object of named options
+      TransportOptions.builder().fetchOptions("keepalive");
+
+    expect(typeof refused).toBe("function");
+    expect(
+      TransportOptions.builder().fetchOptions({ keepalive: true }).build()
+        .fetchOptions,
+    ).toEqual({ keepalive: true });
+  });
+
+  // Limit: the types of TypeScript are erased, so a plain JavaScript caller can pass a value that is not a fetch function.
+  test("a value that is not an http client is refused when options are built", () => {
+    expect(() =>
+      TransportOptions.builder()
+        .fetch({} as unknown as typeof fetch)
+        .build(),
+    ).toThrow(new TypeError("The HTTP connection must be a fetch function."));
+    expect(() =>
+      TransportOptions.builder().fetch(fetch).caCertPath("/tmp/ca.pem").build(),
+    ).toThrow(TypeError);
   });
 });

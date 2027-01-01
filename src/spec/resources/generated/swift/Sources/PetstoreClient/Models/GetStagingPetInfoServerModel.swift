@@ -55,3 +55,5 @@ public struct GetStagingPetInfoServerModel: Codable, Sendable, Equatable, Hashab
     try container.encodeIfPresent(ObjectSerializer.ordered(self.region), forKey: .region)
   }
 }
+
+extension GetStagingPetInfoServerModel: JSONObjectModel {}

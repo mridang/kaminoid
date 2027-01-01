@@ -55,3 +55,5 @@ public struct WarehouseStockEntryCafe: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.label), forKey: .label)
   }
 }
+
+extension WarehouseStockEntryCafe: JSONObjectModel {}

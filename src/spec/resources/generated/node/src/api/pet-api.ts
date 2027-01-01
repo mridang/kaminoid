@@ -3061,6 +3061,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Add a new pet to the store
    * Tags: pet
    * Security: apiKeyHeader or petStoreBearer
+   *
+   * `POST /pet`
    * @param pet Create a new pet in the store (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return Pet
@@ -3092,6 +3094,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Add a new pet to the store, with its status code, headers and body.
    * Tags: pet
    * Security: apiKeyHeader or petStoreBearer
+   *
+   * `POST /pet`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws BadRequestException on HTTP 400
@@ -3184,6 +3188,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+   *
+   * `POST /pet/{petId}/label`
    * @param petId  (required)
    * @param petLabel  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -3203,6 +3209,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Add a label to a pet, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/label`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -3297,6 +3305,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Adds one label to the pet. The same body is accepted as JSON or as an application/x-www-form-urlencoded form.
+   *
+   * `POST /pet/{petId}/label`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.label The label text. (required)
@@ -3317,6 +3327,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Add a label to a pet, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/label`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -3415,6 +3427,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Uploads one or more photos with structured metadata. The metadata part is serialised as JSON within the multipart body.
+   *
+   * `POST /pet/{petId}/photos`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.files  (required)
@@ -3454,6 +3468,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Add photos to the pet's gallery, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/photos`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -3585,6 +3601,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Record a treatment for a pet
    * Tags: pet
    * Security: petstore_auth (write:pets)
+   *
+   * `POST /pet/{petId}/treatment`
    * @param petId  (required)
    * @param petTreatment  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -3621,6 +3639,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Record a treatment for a pet, with its status code, headers and body.
    * Tags: pet
    * Security: petstore_auth (write:pets)
+   *
+   * `POST /pet/{petId}/treatment`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -3732,6 +3752,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Appends a note to a pet, where every option is optional and the body is a form
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/notes/append`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.note  (optional)
@@ -3752,6 +3774,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Appends a note to a pet, where every option is optional and the body is a form, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/notes/append`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -3845,6 +3869,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Declares multipart/mixed so a declared multipart subtype other than form-data must reach the transport.
+   *
+   * `POST /pet/{petId}/attachments`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.file  (required)
@@ -3883,6 +3909,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Attach files in a multipart/mixed request, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/attachments`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -4006,6 +4034,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * The image part lists two content types, so the caller picks one (D297). The note part has a header with no fixed value, which the caller supplies (D298), and one header whose value the document fixes.
+   *
+   * `POST /pet/{petId}/images`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.image  (required)
@@ -4044,6 +4074,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Upload an image whose content type the caller chooses, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/images`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -4178,6 +4210,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: adoptions, pet
    * Security: adoptionAuth (adoptions:write)
    * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   *
+   * `POST /adoptions`
    * @param adoption  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return Adoption
@@ -4211,6 +4245,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Create an adoption request, with its status code, headers and body.
    * Tags: adoptions, pet
    * Security: adoptionAuth (adoptions:write)
+   *
+   * `POST /adoptions`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -4303,6 +4339,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: adminBasic or machineAuth (pets:write)
    * Requires the OAuth scopes `pets:write` of `machineAuth`.
+   *
+   * `DELETE /pet/{petId}`
    * @param petId Pet id to delete (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.apiKey Session cookie used for authentication (optional)
@@ -4323,6 +4361,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Deletes a pet, with its status code, headers and body.
    * Tags: pet
    * Security: adminBasic or machineAuth (pets:write)
+   *
+   * `DELETE /pet/{petId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws BadRequestException on HTTP 400
@@ -4434,6 +4474,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Returns the raw document bytes as an octet-stream. The original MIME type is communicated via the Content-Type response header.
+   *
+   * `GET /pet/{petId}/documents/{documentId}`
    * @param petId  (required)
    * @param documentId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -4472,6 +4514,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Download a vet document, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/documents/{documentId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -4575,6 +4619,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * List pets born on a given date
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/born-on/{bornOn}`
    * @param bornOn Date of birth to match (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return Array<Pet>
@@ -4608,6 +4654,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * List pets born on a given date, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/born-on/{bornOn}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -4711,6 +4759,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Deprecated: yes
    * Security: petStoreBasic or petStoreBearer
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * `GET /pet/findByStatus`
    * @param options The query, header, form and cookie parameters.
    * @param options.status Status values that need to be considered for filter (optional) (deprecated)
    * @param options.filter Filter criteria as key-value pairs (optional)
@@ -4754,6 +4804,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Deprecated: yes
    * Security: petStoreBasic or petStoreBearer
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * `GET /pet/findByStatus`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws BadRequestException on HTTP 400
@@ -4909,6 +4961,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get external pet info
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/external`
    * @param petId  (required)
    * @param server The server to send the request to, or undefined for the default.
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -4945,6 +4999,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get external pet info, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/external`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -5055,6 +5111,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get multi-server pet info
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/multi`
    * @param petId  (required)
    * @param server The server to send the request to, or undefined for the default.
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -5092,6 +5150,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get multi-server pet info, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/multi`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -5203,6 +5263,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Returns the raw image bytes of the pet's current avatar.
+   *
+   * `GET /pet/{petId}/avatar`
    * @param petId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return ByteStream
@@ -5237,6 +5299,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get the pet's profile photo, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/avatar`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -5320,6 +5384,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Returns a compact base64-encoded thumbnail suitable for embedding directly in mobile UI without a separate image request.
+   *
+   * `GET /pet/{petId}/avatar/thumbnail`
    * @param petId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return Uint8Array
@@ -5352,6 +5418,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get the pet's avatar thumbnail as base64, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/avatar/thumbnail`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -5459,6 +5527,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Deprecated: yes
    * Security: petStoreBasic or petStoreBearer
    * Returns a single pet
+   *
+   * `GET /pet/{petId}`
    * @param petId ID of pet to return # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes. (required)
    * @example petId: Small breed ID (A common small-breed pet identifier) - 1
    * @example petId: Large breed ID (A common large-breed pet identifier) - 42
@@ -5502,6 +5572,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Deprecated: yes
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws BadRequestException on HTTP 400
@@ -5624,6 +5696,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Look up a pet by name (simple string path param + required query)
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/byName/{name}`
    * @param name  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.category  (required)
@@ -5662,6 +5736,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Look up a pet by name (simple string path param + required query), with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/byName/{name}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -5802,6 +5878,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Look up a pet by note (required query parameters whose value may be null)
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/byNote`
    * @param options The query, header, form and cookie parameters.
    * @param options.note  (required)
    * @param options.rank  (required)
@@ -5837,6 +5915,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Look up a pet by note (required query parameters whose value may be null), with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/byNote`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -5959,6 +6039,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Security: petStoreBasic or petStoreBearer
    * Extensions: x-fern-availability="beta"
    * Returns a single JSON document combining the pet's profile with an embedded base64 thumbnail and base64-encoded scans of each passport page, suitable for mobile clients that prefer a single-request workflow. Pre-release (beta): this operation can change or be removed without notice.
+   *
+   * `GET /pet/{petId}/passport`
    * @param petId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return PetPassport
@@ -5995,6 +6077,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Extensions: x-fern-availability="beta"
+   *
+   * `GET /pet/{petId}/passport`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -6106,6 +6190,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+   *
+   * `GET /pet/{petId}/photos/{photoId}`
    * @param petId  (required)
    * @param photoId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -6143,6 +6229,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get a photo or its metadata, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/photos/{photoId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -6247,6 +6335,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+   *
+   * `GET /pet/{petId}/photos/{photoId}`
    * @param petId  (required)
    * @param photoId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -6284,6 +6374,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get a photo or its metadata, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/photos/{photoId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -6388,6 +6480,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Returns the raw image bytes or JSON metadata depending on the Accept header sent by the client.
+   *
+   * `GET /pet/{petId}/photos/{photoId}`
    * @param petId  (required)
    * @param photoId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -6425,6 +6519,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get a photo or its metadata, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/photos/{photoId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -6532,6 +6628,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    *
    * Response 200 example: Example
    * hello
+   *
+   * `GET /pet/{petId}/summary/{asOf}`
    * @param petId  (required)
    * @param asOf Summary date, sent as a matrix-style path segment (required)
    * @param options The query, header, form and cookie parameters.
@@ -6574,6 +6672,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get a <plain> \"text\" summary & it's short, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/summary/{asOf}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -6745,6 +6845,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get a tag for a pet
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/tag/{tagName}`
    * @param petId  (required)
    * @param tagName  (required)
    * @param options The query, header, form and cookie parameters.
@@ -6794,6 +6896,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get a tag for a pet, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/tag/{tagName}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -7048,6 +7152,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get staging pet info
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/staging`
    * @param petId  (required)
    * @param server The server to send the request to, or undefined for the default.
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -7084,6 +7190,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Get staging pet info, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `GET /pet/{petId}/staging`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -7194,6 +7302,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists archived pets; it looks paged, and the generator option says it is not
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/archive`
    * @param options The query, header, form and cookie parameters.
    * @param options.cursor  (optional)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -7228,6 +7338,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists archived pets; it looks paged, and the generator option says it is not, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/archive`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -7325,6 +7437,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists the pet catalog one page at a time with a next-cursor token
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/catalog`
    * @param options The query, header, form and cookie parameters.
    * @param options.bucket Bucket to filter the catalog by, an integer enum with non-contiguous values (optional)
    * @param options.limit The number of pets on a page (optional)
@@ -7361,6 +7475,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists the pet catalog one page at a time with a next-cursor token, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/catalog`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -7388,6 +7504,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * The value of the `cursor` option is where the
    * list starts, and the page after each one is requested with the `next_cursor`
    * it returned.
+   *
+   * `GET /pet/catalog`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -7525,6 +7643,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pet events; only the generator option says it is paged
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/events`
    * @param options The query, header, form and cookie parameters.
    * @param options.since  (optional)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -7559,6 +7679,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pet events; only the generator option says it is paged, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/events`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -7586,6 +7708,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * The value of the `since` option is where the
    * list starts, and the page after each one is requested with the `upto`
    * it returned.
+   *
+   * `GET /pet/events`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -7695,6 +7819,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists the pet feed one page at a time with a Link header
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/feed`
    * @param options The query, header, form and cookie parameters.
    * @param options.limit The number of pets on a page (optional)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -7729,6 +7855,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists the pet feed one page at a time with a Link header, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/feed`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -7767,6 +7895,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * `requestUrl`, which is the first page only.
    * The page after each one is the `rel="next"` link of its `Link` header, followed only within
    * the origin of the client.
+   *
+   * `GET /pet/feed`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -7867,6 +7997,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Finds pets and their owners; two lists make it ambiguous, so it is not paged
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/matches`
    * @param options The query, header, form and cookie parameters.
    * @param options.cursor  (optional)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -7901,6 +8033,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Finds pets and their owners; two lists make it ambiguous, so it is not paged, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/matches`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -7998,6 +8132,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets with the URL of the next page in the body
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/next`
    * @param options The query, header, form and cookie parameters.
    * @param options.limit The number of pets on a page (optional)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -8032,6 +8168,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets with the URL of the next page in the body, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/next`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -8070,6 +8208,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * `requestUrl`, which is the first page only.
    * The page after each one is the URL in its `next_url`
    * property, followed only within the origin of the client.
+   *
+   * `GET /pet/next`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -8172,6 +8312,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBearer
    * Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * `GET /pet/notes`
    * @param options The query, header, form and cookie parameters.
    * @param options.pos  (optional)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -8207,6 +8349,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBearer
    * Extensions: x-fern-pagination={"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * `GET /pet/notes`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -8235,6 +8379,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * The value of the `pos` option is where the
    * list starts, and the page after each one is requested with the `following`
    * it returned.
+   *
+   * `GET /pet/notes`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -8346,6 +8492,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets by offset and limit; the list ends on an empty page
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/offsets`
    * @param options The query, header, form and cookie parameters.
    * @param options.offset The offset of the first pet on the page (optional)
    * @param options.limit The number of pets on a page (optional)
@@ -8381,6 +8529,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets by offset and limit; the list ends on an empty page, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/offsets`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -8408,6 +8558,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * The value of the `offset` option is the offset of the
    * first item, and each page after one is requested at the offset past the items it received. The list
    * ends on an empty page or when its `has_more` is false.
+   *
+   * `GET /pet/offsets`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -8530,6 +8682,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets one numbered page at a time; the list ends on an empty page
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/pages`
    * @param options The query, header, form and cookie parameters.
    * @param options.page The number of the page, from 1 (optional)
    * @param options.perPage The number of pets on a page (optional)
@@ -8565,6 +8719,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets one numbered page at a time; the list ends on an empty page, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/pages`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -8592,6 +8748,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * The value of the `page` option is the page number of
    * the first request, and each page after one is requested with the next page number. The list ends on
    * an empty page or when its `has_more` is false.
+   *
+   * `GET /pet/pages`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -8714,6 +8872,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets after the id of the last one; the has_more flag says when the list ends
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/after`
    * @param options The query, header, form and cookie parameters.
    * @param options.startingAfter The id of the last pet of the previous page (optional)
    * @param options.limit The number of pets on a page (optional)
@@ -8749,6 +8909,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Lists pets after the id of the last one; the has_more flag says when the list ends, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBearer
+   *
+   * `GET /pet/after`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -8776,6 +8938,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * The value of the `startingAfter` option is where the
    * list starts, the page after each one is requested with the `last_id`
    * it returned, and the list ends when its `has_more` is false.
+   *
+   * `GET /pet/after`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -8898,6 +9062,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
   /**
    * Post a note in either JSON or XML
    * Tags: pet
+   *
+   * `POST /notes`
    * @param postNoteRequest  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
@@ -8913,6 +9079,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
   /**
    * Post a note in either JSON or XML, with its status code, headers and body.
    * Tags: pet
+   *
+   * `POST /notes`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -8980,6 +9148,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
   /**
    * Post a note in either JSON or XML
    * Tags: pet
+   *
+   * `POST /notes`
    * @param postNoteRequest  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
@@ -8995,6 +9165,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
   /**
    * Post a note in either JSON or XML, with its status code, headers and body.
    * Tags: pet
+   *
+   * `POST /notes`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -9065,6 +9237,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Security: machineAuth (pets:read)
    * Requires the pets:read scope of the machine scheme; deletePet requires pets:write of the same scheme.
    * Requires the OAuth scopes `pets:read` of `machineAuth`.
+   *
+   * `GET /pet/{petId}/machine-read`
    * @param petId  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @return Pet
@@ -9099,6 +9273,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Reads a pet as a machine client, with its status code, headers and body.
    * Tags: pet
    * Security: machineAuth (pets:read)
+   *
+   * `GET /pet/{petId}/machine-read`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -9206,6 +9382,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/catalog-entries`
    * @param petId  (required)
    * @param petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -9228,6 +9406,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/catalog-entries`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -9330,6 +9510,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Registers a callback for a pet, with a uri query parameter and a required uri form field
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/webhooks`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.callbackUri  (required)
@@ -9351,6 +9533,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Registers a callback for a pet, with a uri query parameter and a required uri form field, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/webhooks`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -9478,6 +9662,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Schedule a reminder for a pet
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/reminder`
    * @param petId  (required)
    * @param petLabel  (optional)
    * @param options The query, header, form and cookie parameters.
@@ -9506,6 +9692,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Schedule a reminder for a pet, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/reminder`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -9631,6 +9819,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBearer
    * Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * `GET /pet/search`
    * @param options The query, header, form and cookie parameters.
    * @param options.owner The owner of the pets to search for; a manager is written `\"the boss\"` in the records. (required)
    * @param options.tags Tags the pets must carry. (optional)
@@ -9670,6 +9860,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBearer
    * Extensions: x-fern-pagination={"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}
+   *
+   * `GET /pet/search`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -9698,6 +9890,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * The value of the `cursor` option is where the
    * list starts, and the page after each one is requested with the `following`
    * it returned.
+   *
+   * `GET /pet/search`
    *
    * @param options The query, header, form and cookie parameters.
    * @param requestOptions optional per-call options, repeated on every page request: `signal` cancels the iteration, `timeout`, `maxRetries`, `headers`, `omitHeaders`, `rawQuery`, `rawBody` and `shouldRetry` apply to each page, and `requestUrl` is the first page
@@ -9871,6 +10065,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.
+   *
+   * `PUT /pet/{petId}/avatar`
    * @param petId  (required)
    * @param setPetAvatarRequest  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -9894,6 +10090,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Set the pet's profile photo, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /pet/{petId}/avatar`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -9988,6 +10186,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.
+   *
+   * `PUT /pet/{petId}/avatar`
    * @param petId  (required)
    * @param body  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -10007,6 +10207,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Set the pet's profile photo, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /pet/{petId}/avatar`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -10100,6 +10302,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Accepts either raw image bytes (image/jpeg or image/png) or a JSON envelope carrying a base64-encoded image for clients that prefer a JSON-only workflow. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes *_/ early, and one that holds \"\"\" triple quotes.
+   *
+   * `PUT /pet/{petId}/avatar`
    * @param petId  (required)
    * @param body  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -10119,6 +10323,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Set the pet's profile photo, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /pet/{petId}/avatar`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -10212,6 +10418,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Accepts either a single base64-encoded thumbnail or an array of candidates; the server selects the most suitable one.
+   *
+   * `PUT /pet/{petId}/avatar/thumbnail`
    * @param petId  (required)
    * @param setPetAvatarThumbnailRequest  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -10235,6 +10443,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Set the pet's avatar thumbnail as base64, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /pet/{petId}/avatar/thumbnail`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -10337,6 +10547,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Submits preferences as an application/x-www-form-urlencoded form. Used to exercise array-field (repeated-key) serialization and optional-field omission so the wire bytes are identical across every SDK.
+   *
+   * `POST /pet/{petId}/preferences`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.nickname  (required)
@@ -10387,6 +10599,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Update a pet's notification preferences, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/preferences`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -10570,6 +10784,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Update an existing pet
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /pet/{petId}`
    * @param petId ID of pet to update (required)
    * @param pet Pet object that needs to be updated (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -10608,6 +10824,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Update an existing pet, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /pet/{petId}`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws BadRequestException on HTTP 400
@@ -10727,6 +10945,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * A property that is left out keeps its value, and a property that is null is cleared.
+   *
+   * `PATCH /pet/{petId}/profile`
    * @param petId ID of the pet to update (required)
    * @param petProfileUpdate  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -10749,6 +10969,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Update a part of a pet's profile, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PATCH /pet/{petId}/profile`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    */
@@ -10840,6 +11062,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Attaches a single adoption certificate document. No metadata fields are required alongside the file.
+   *
+   * `POST /pet/{petId}/certificate`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.file  (required)
@@ -10879,6 +11103,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Upload the pet's adoption certificate, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/certificate`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -10999,6 +11225,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
+   * `POST /pet/{petId}/documents`
    * @param petId  (required)
    * @param options The query, header, form and cookie parameters.
    * @param options.file  (required)
@@ -11043,6 +11271,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Attach a vet document or health record, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/documents`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -11181,6 +11411,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Accepts either a multipart upload with document classification fields, or a raw octet-stream for server-to-server and CLI clients that prefer to stream bytes directly.
+   *
+   * `POST /pet/{petId}/documents`
    * @param petId  (required)
    * @param body  (required)
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
@@ -11219,6 +11451,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Attach a vet document or health record, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `POST /pet/{petId}/documents`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404
@@ -11334,6 +11568,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
    * Accepts the scan in any image format and returns the processed scan in whatever format the server chooses.
+   *
+   * `PUT /pet/{petId}/scan`
    * @param petId  (required)
    * @param body The scanned paperwork (required)
    * @param requestContentType optional request Content-Type; one of image/*. Defaults to the first declared type (application/octet-stream) when omitted.
@@ -11374,6 +11610,8 @@ export class PetApi extends BaseApi implements PetApiInterface {
    * Upload a scan of the pet's paperwork, with its status code, headers and body.
    * Tags: pet
    * Security: petStoreBasic or petStoreBearer
+   *
+   * `PUT /pet/{petId}/scan`
    * @param requestOptions The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. `signal` cancels the call, `rawBody` adds fields to its body, and `shouldRetry` decides whether a failed attempt is sent again.
    * @throws {ApiException} if fails to make API call
    * @throws NotFoundException on HTTP 404

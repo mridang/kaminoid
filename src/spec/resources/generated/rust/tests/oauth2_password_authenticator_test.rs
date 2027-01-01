@@ -116,54 +116,6 @@ fn create_authenticator() -> OAuth2PasswordAuthenticator {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword014 */
-async fn the_token_request_uses_the_password_grant_type() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
-
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    auth.auth_headers().await;
-
-    let body = client.last_body().expect("should have body");
-    assert!(body.contains("grant_type=password"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword016 */
-async fn the_token_request_carries_the_username_and_password() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
-
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    auth.auth_headers().await;
-
-    let body = client.last_body().expect("should have body");
-    assert!(body.contains("username=testuser"));
-    assert!(body.contains("password=testpass"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred011 */
-async fn the_token_request_carries_the_client_id_and_client_secret() {
-    let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
-
-    let mut auth = create_authenticator();
-    auth.set_api_client(client.clone());
-
-    auth.auth_headers().await;
-
-    let body = client.last_body().expect("should have body");
-    assert!(body.contains("client_id=my-client-id"));
-    assert!(body.contains("client_secret=my-client-secret"));
-}
-
-#[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred008 */
 async fn the_access_token_is_returned_as_a_bearer_authorization_header() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok-pwd","expires_in":3600}"#, 200);
@@ -177,7 +129,6 @@ async fn the_access_token_is_returned_as_a_bearer_authorization_header() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword019 */
 async fn uses_refresh_token_on_subsequent_calls() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -200,14 +151,12 @@ async fn uses_refresh_token_on_subsequent_calls() {
 }
 
 #[test]
-/* bhv: authoauthtwoauthcode014 */
 fn the_authenticator_reports_the_host_it_was_configured_with() {
     let auth = create_authenticator();
     assert_eq!("https://api.example.com", auth.host());
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred002 */
 async fn basic_auth_url_encodes_client_id_and_secret() {
     // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
     // client_id and client_secret MUST be application/x-www-form-
@@ -246,8 +195,7 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
 }
 
 #[test]
-/* bhv: authbasic006 */
-fn the_string_form_of_the_authenticator_masks_its_secret() {
+fn the_string_form_of_the_password_scheme_masks_the_client_secret_and_the_password() {
     let auth = create_authenticator();
     let debug = format!("{:?}", auth);
     assert!(!debug.contains("my-client-secret"));
@@ -256,7 +204,6 @@ fn the_string_form_of_the_authenticator_masks_its_secret() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoauthcode020 */
 async fn the_password_scheme_wrapper_sends_the_spec_scopes_and_urls() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -283,9 +230,86 @@ async fn the_password_scheme_wrapper_sends_the_spec_scopes_and_urls() {
     );
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_password_scheme_authenticator_keeps_its_credentials_and_the_urls_the_spec_declares() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
+
+    let mut auth = create_authenticator();
+    auth.set_api_client(client.clone());
+
+    assert_eq!("https://api.example.com", auth.host());
+    auth.try_auth_headers().await.expect("a token response");
+
+    assert_eq!(
+        vec!["https://auth.example.com/token".to_string()],
+        client.urls()
+    );
+    let body = client.last_body().expect("should have body");
+    let pairs: Vec<&str> = body.split('&').collect();
+    assert!(
+        pairs.contains(&"client_id=my-client-id"),
+        "token request body: {}",
+        body
+    );
+    assert!(
+        pairs.contains(&"client_secret=my-client-secret"),
+        "token request body: {}",
+        body
+    );
+    assert!(
+        pairs.contains(&"username=testuser"),
+        "token request body: {}",
+        body
+    );
+    assert!(
+        pairs.contains(&"password=testpass"),
+        "token request body: {}",
+        body
+    );
+}
+
+/// The type of the constructor asks for each value, so a missing one can only be an empty token URL
+/// or a credential that neither the caller nor the environment gives.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_password_authenticator_refuses_a_missing_token_url_username_or_password() {
+    let mut auth = OAuth2PasswordAuthenticator::new(
+        "https://api.example.com",
+        "my_client_id",
+        "my_client_secret",
+        "",
+        "testuser",
+        "testpass",
+        Vec::new(),
+        "",
+    )
+    .expect("valid credentials");
+    auth.set_api_client(Arc::new(petstore::DefaultApiClient::new(None)));
+    auth.try_auth_headers()
+        .await
+        .expect_err("an empty token URL is refused");
+
+    for (username, password, missing) in [
+        (None, Some("testpass"), "USERNAME"),
+        (Some("testuser"), None, "PASSWORD"),
+    ] {
+        let refused = LegacyAuthPasswordAuthenticator::new(
+            "https://api.example.com",
+            Some("my_client_id"),
+            Some("my_client_secret"),
+            username,
+            password,
+        );
+        let message = refused
+            .map(|_| ())
+            .expect_err("a missing credential is refused")
+            .to_string();
+        assert!(message.contains(missing), "{message}");
+    }
+}
+
 /// With no refresh URL the refresh grant also goes to the token URL.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword020 */
 async fn without_a_refresh_url_the_refresh_grant_also_goes_to_token_url() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -321,7 +345,6 @@ async fn without_a_refresh_url_the_refresh_grant_also_goes_to_token_url() {
 /// The first grant goes to the token URL and the refresh grant to the refresh
 /// URL; with no refresh URL the refresh grant falls back to the token URL.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword017 */
 async fn the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url() {
     for (refresh_url, expected_refresh_target) in [
         (
@@ -364,10 +387,37 @@ async fn the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url(
     }
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn a_password_scheme_wrapper_keeps_its_username_password_and_token_url() {
+    let client = Arc::new(FakeApiClient::new());
+    client.enqueue(r#"{"access_token":"tok-pwd","expires_in":3600}"#, 200);
+    let mut auth = LegacyAuthPasswordAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client-id"),
+        Some("explicit-client-secret"),
+        Some("explicit-username"),
+        Some("explicit-password"),
+    )
+    .expect("every credential is given");
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
+
+    auth.auth_headers().await;
+
+    let body = client.last_body().expect("the token request has a body");
+    let fields: Vec<&str> = body.split('&').collect();
+    assert!(fields.contains(&"username=explicit-username"), "{body}");
+    assert!(fields.contains(&"password=explicit-password"), "{body}");
+    assert_eq!(
+        vec!["https://auth.example.com/oauth/token".to_string()],
+        client.urls()
+    );
+}
+
 /// The scheme wrapper sends the first grant and the refresh grant to the URLs
 /// its security scheme declares.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword022 */
 async fn the_password_wrapper_sends_the_first_grant_to_the_token_url_and_refreshes_at_its_url() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -402,7 +452,6 @@ async fn the_password_wrapper_sends_the_first_grant_to_the_token_url_and_refresh
 /// The Basic client-auth header keeps `-._~` literal and percent-encodes
 /// everything else, including `*`, `!`, `'`, `(` and `)`.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred001 */
 async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reserved_punctuation() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"at","expires_in":3600}"#, 200);
@@ -431,7 +480,6 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
 
 /// The token body writes the scopes space-separated as `+`.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword015 */
 async fn sends_scopes_with_spaces_as_plus_in_the_token_body() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -450,7 +498,6 @@ async fn sends_scopes_with_spaces_as_plus_in_the_token_body() {
 
 /// The redacted representation shows every non-secret field.
 #[test]
-/* bhv: authoauthtwoauthcode025 */
 fn the_redacted_repr_shows_the_non_secret_fields() {
     let auth = create_authenticator();
     assert_eq!(
@@ -465,7 +512,6 @@ scopes: [\"read\", \"write\"], client_auth_method: Body }",
 /// RFC 6749 §6: in BODY mode the refresh grant carries the client credentials
 /// in the body, exactly as the password grant did.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword009 */
 async fn refresh_in_body_mode_carries_the_client_credentials() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -491,7 +537,6 @@ async fn refresh_in_body_mode_carries_the_client_credentials() {
 /// In BASIC mode the refresh grant carries the Basic header and no client
 /// credentials in the body.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword008 */
 async fn refresh_in_basic_mode_carries_the_basic_header_and_no_client_id() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -522,7 +567,6 @@ async fn refresh_in_basic_mode_carries_the_basic_header_and_no_client_id() {
 /// A rejected refresh falls back to re-running the password grant at the
 /// token URL, and that grant's token is returned.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword006 */
 async fn the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_the_token_url() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -575,7 +619,6 @@ async fn the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_th
 /// A rejected refresh re-runs the password grant at the token URL, and that
 /// grant's token is the one returned.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword010 */
 async fn rejected_refresh_re_runs_the_password_grant() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -628,7 +671,6 @@ async fn rejected_refresh_re_runs_the_password_grant() {
 /// InvalidateAccessToken drops the access token; the next request refreshes
 /// with the refresh token that is kept.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword004 */
 async fn invalidate_access_token_keeps_the_refresh_token_and_refreshes_with_it() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -658,7 +700,6 @@ async fn invalidate_access_token_keeps_the_refresh_token_and_refreshes_with_it()
 /// The token request keeps ~ literal and percent-encodes * ! ' ( ) in the
 /// username and password.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwoclientcred006 */
 async fn the_password_token_body_keeps_tilde_literal_and_percent_encodes_reserved_punctuation() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -696,7 +737,6 @@ async fn the_password_token_body_keeps_tilde_literal_and_percent_encodes_reserve
 
 /// The password grant body is written in the canonical key order on every run.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword021 */
 async fn the_password_grant_token_request_body_uses_a_fixed_parameter_order() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
@@ -713,7 +753,6 @@ async fn the_password_grant_token_request_body_uses_a_fixed_parameter_order() {
 
 /// the password grant posts the declared scopes to the token URL, and a refresh goes to the declared refresh URL.
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: auth051 */
 async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_url() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(
@@ -758,7 +797,6 @@ async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_
 }
 
 #[test]
-/* bhv: authoauthtwopassword951 */
 fn a_client_id_client_secret_username_or_password_with_a_control_character_is_refused_when_the_authenticator_is_built(
 ) {
     for (id, secret, user, pass, credential) in [
@@ -811,8 +849,8 @@ fn a_client_id_client_secret_username_or_password_with_a_control_character_is_re
 }
 
 #[tokio::test(flavor = "multi_thread")]
-/* bhv: authoauthtwopassword950 */
-async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_manager() {
+async fn the_password_authenticator_sends_its_token_parameters_hands_its_token_to_the_listener_and_revokes_it_with_its_own_client_authentication(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
     client.enqueue("", 200);
@@ -848,4 +886,29 @@ async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_ma
         .last_headers()
         .expect("the revocation must send headers");
     assert_eq!(None, headers.get("Authorization").cloned());
+}
+
+#[test]
+fn the_credentials_of_an_authenticator_cannot_be_reassigned() {
+    let source = include_str!("../src/auth/oauth/oauth2_password_authenticator.rs");
+    for name in [
+        "client_secret",
+        "client_id",
+        "token_url",
+        "username",
+        "password",
+    ] {
+        assert!(
+            source.contains(&format!("\n    {name}: ")),
+            "{name} must be a private field"
+        );
+        assert!(
+            !source.contains(&format!("pub {name}: ")),
+            "{name} must be a private field"
+        );
+        assert!(
+            !source.contains(&format!("fn set_{name}")),
+            "{name} must have no setter"
+        );
+    }
 }

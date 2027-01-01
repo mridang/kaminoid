@@ -8,7 +8,7 @@ import (
 
 // GetPetSummaryOptions carries the parameters for the GetPetSummary operation.
 type GetPetSummaryOptions struct {
-	/* Session Session token: \"a<b>\" & it's required */
+	/* Session Session token: "a<b>" & it's required */
 	Session string
 	/* Days Extra dates to summarise */
 	Days *[]civil.Date

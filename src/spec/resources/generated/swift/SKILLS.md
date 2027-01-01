@@ -349,6 +349,7 @@ Every error the SDK raises for a call derives from the root error `OpenAPIExcept
       - `GatewayTimeoutException` (504)
     - `NetworkException` (no HTTP response, status 0)
       - `NetworkTimeoutException` (the request timed out, status 0)
+    - `ResponseTooLargeException` (a buffered body passed `maxResponseBytes`)
 
 ```swift file
 import PetstoreClient
@@ -365,12 +366,6 @@ func createAdoptionOrReport(client: Client, adoption: Adoption, options: CreateA
         print("Server error: \(error)")
     } catch let error as ApiException {
         print("API error: \(error)")
-    } catch let error as SerializationException {
-        print("Body could not be encoded or decoded: \(error)")
-    } catch let error as OAuth2ServerException {
-        print("Token request refused with status \(error.statusCode): \(error)")
-    } catch let error as OAuth2TokenException {
-        print("Unusable token response: \(error)")
     } catch let error as OpenAPIException {
         print("SDK error: \(error)")
     }

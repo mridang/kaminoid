@@ -62,3 +62,5 @@ public struct PetNextUrlPage: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.nextUrl), forKey: .nextUrl)
   }
 }
+
+extension PetNextUrlPage: JSONObjectModel {}

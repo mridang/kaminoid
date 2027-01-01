@@ -277,7 +277,9 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator do
         self.token_manager,
         self.token_url,
         params,
-        extra_headers, cancellation_token: Keyword.get(context, :cancellation_token))
+        extra_headers,
+        cancellation_token: Keyword.get(context, :cancellation_token)
+      )
 
     %{"Authorization" => "Bearer #{token}"}
   end

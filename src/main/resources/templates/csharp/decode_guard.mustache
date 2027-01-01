@@ -1,5 +1,5 @@
 {{#vendorExtensions.cs.when.decodeGuards}}
-        if (_{{{vendorExtensions.cs.camelName}}} is null)
+        if ({{{vendorExtensions.cs.guardedText}}} is null)
         {
             throw global::{{packageName}}.DecodePath.Refuse("{{{vendorExtensions.wireLiteral}}}", "Required property '{{{vendorExtensions.wireLiteral}}}' on {{{vendorExtensions.cs.className}}} was null");
         }

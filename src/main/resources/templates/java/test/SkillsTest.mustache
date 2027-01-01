@@ -2,6 +2,7 @@
 
 package {{invokerPackage}};
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -9,7 +10,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Guards that the claims and examples in SKILLS.md match the SDK. */
@@ -28,7 +28,6 @@ class SkillsTest {
     }
 
     @Test
-    @Tag("skills001")
     @DisplayName("the skills guide names the root error and the error types that are siblings of the API error")
     void theSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOfTheAPIError() throws IOException {
         String section = section("## Error Handling", "## Configuration");
@@ -38,22 +37,36 @@ class SkillsTest {
     }
 
     @Test
-    @Tag("langjava047")
-    @DisplayName("the error handling example in the skill ends with the API exception arm")
-    void theErrorHandlingExampleInTheSkillEndsWithTheAPIExceptionArm() throws IOException {
+    @DisplayName("the error handling example has five arms and ends with the root error")
+    void theErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() throws IOException {
         String section = section("## Error Handling", "## Configuration");
         int example = section.indexOf("```java");
         assertTrue(example >= 0, "expected a java example in the Error Handling section");
         String code = section.substring(example, section.indexOf("```", example + 7));
         assertTrue(code.contains("catch (ApiException e)"));
+        assertTrue(code.contains("catch ({{rootErrorClassName}} e)"));
         assertTrue(
                 code.indexOf("catch (ClientException e)") < code.indexOf("catch (ApiException e)"),
                 "the more specific arms must come before the ApiException arm");
+        assertTrue(
+                code.indexOf("catch (ApiException e)") < code.indexOf("catch ({{rootErrorClassName}} e)"),
+                "the root error arm must be the last arm");
+        assertEquals(5, code.split("catch \\(", -1).length - 1);
+        int previous = -1;
+        for (String label : new String[] {
+            "Not found: ", "Client error ", "Server error: ", "API error", "SDK error: "
+        }) {
+            assertEquals(2, code.split(java.util.regex.Pattern.quote(label), -1).length, label);
+            assertTrue(code.indexOf(label) > previous, label);
+            previous = code.indexOf(label);
+        }
+        for (String arm : new String[] {"SerializationException", "OAuth2ServerException", "OAuth2TokenException"}) {
+            assertFalse(code.contains(arm), arm);
+        }
         assertFalse(code.contains("(request)"));
     }
 
     @Test
-    @Tag("skills002")
     @DisplayName("the skills guide documents the retries in its configuration section")
     void theSkillsGuideDocumentsTheRetriesInItsConfigurationSection() throws IOException {
         String section = section("## Configuration", "## API Methods");
@@ -67,9 +80,16 @@ class SkillsTest {
     }
 
     @Test
-    @Tag("langjava048")
-    @DisplayName("the configuration section of the skill has the shared subsections in the shared order")
-    void theConfigurationSectionOfTheSkillHasTheSharedSubsectionsInTheSharedOrder() throws IOException {
+    @DisplayName("the skills guide says how to cancel a call")
+    void theSkillsGuideSaysHowToCancelACall() throws IOException {
+        String section = section("### Cancellation", "### Raw responses, timeouts and the request id");
+        assertTrue(section.contains("Interrupt the calling thread"), section);
+        assertTrue(section.contains("throws `java.util.concurrent.CancellationException`"), section);
+    }
+
+    @Test
+    @DisplayName("the skills configuration has the shared subsections in the shared order")
+    void theConfigurationSectionListsItsTransportSubsectionsInTheSharedOrder() throws IOException {
         String skills = skills();
         int position = -1;
         for (String heading : new String[] {
@@ -84,8 +104,7 @@ class SkillsTest {
 {{#javaFiles.environmentTables}}
 
     @Test
-    @Tag("langjava049")
-    @DisplayName("the skill documents the environment variable of every credential")
+    @DisplayName("the skill documents the environment variable of every credential.")
     void theSkillDocumentsTheEnvironmentVariableOfEveryCredential() throws IOException {
         String skills = skills();
         String[] rows = {
@@ -98,4 +117,111 @@ class SkillsTest {
         }
     }
 {{/javaFiles.environmentTables}}
+
+{{#javaDocs.firstCalls}}
+    @Test
+    @DisplayName("the error handling example defines a function taking the client and the operation.")
+    void theErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation() throws IOException {
+        String section = section("## Error Handling", "## Configuration");
+        assertTrue(section.contains("static void {{operationId}}OrReport({{clientClassName}} client"),
+                "expected the example to define the function with the client parameter");
+    }
+
+    @Test
+    @DisplayName("the error handling example leaves no undefined variable.")
+    void theErrorHandlingExampleLeavesNoUndefinedVariable() throws IOException {
+        String section = section("## Error Handling", "## Configuration");
+        assertTrue(section.contains("OrReport({{clientClassName}} client{{#vendorExtensions.decided.callSignatureNoServer}}, {{{dataType}}} {{paramName}}{{/vendorExtensions.decided.callSignatureNoServer}})"),
+                "expected every argument of the call to be a parameter of the example function");
+        assertTrue(section.contains("System.out.println"), "expected the example to report its result");
+    }
+
+    @Test
+    @DisplayName("the error handling example parses as written.")
+    void theErrorHandlingExampleParsesAsWritten() throws IOException {
+        String section = section("## Error Handling", "## Configuration");
+        int open = section.indexOf("```java");
+        assertTrue(open >= 0, "expected a java example in the Error Handling section");
+        String code = section.substring(open, section.indexOf("```", open + 7));
+        long braces = code.chars().filter(c -> c == '{').count();
+        long closing = code.chars().filter(c -> c == '}').count();
+        long parens = code.chars().filter(c -> c == '(').count();
+        long closingParens = code.chars().filter(c -> c == ')').count();
+        assertEquals(braces, closing, "the braces of the example must balance");
+        assertEquals(parens, closingParens, "the parentheses of the example must balance");
+        assertFalse(code.contains("{{"), "the example must have no unrendered template token");
+    }
+
+{{/javaDocs.firstCalls}}
+
+    @Test
+    @DisplayName("the skills guide documents the credential of each security scheme")
+    void theSkillsGuideDocumentsTheCredentialOfEachSecurityScheme() throws IOException {
+        String section = section("### Credentials per security scheme", "### Credentials from the environment");
+        assertTrue(section.contains("`{{clientClassName}}.builder(host)`"), "expected the builder that takes each credential");
+        assertTrue(section.contains("named after the scheme"), "expected the credential to be named after its scheme");
+    }
+
+
+    @Test
+    @DisplayName("the error handling example passes real arguments")
+    void theErrorHandlingExamplePassesRealArguments() throws IOException {
+        String errorHandling = section("## Error Handling", "## Configuration");
+        java.util.regex.Matcher call = java.util.regex.Pattern
+                .compile("client\\.\\w+\\.\\w+\\(\\w+(, \\w+)*\\)")
+                .matcher(errorHandling);
+        assertTrue(call.find(), "the error handling example must call an operation");
+        assertFalse(errorHandling.contains("..."), "the example must not hold a placeholder");
+    }
+
+    @Test
+    @DisplayName("the skills guide names the authenticator seam of the language")
+    void theSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage() throws IOException {
+        assertTrue(skills().contains("`Authenticator` implementations"));
+    }
+
+    @Test
+    @DisplayName("the skills models sample builds or copies a valid model")
+    void theSkillsModelsSampleBuildsOrCopiesAValidModel() throws IOException {
+        java.util.regex.Matcher sample = java.util.regex.Pattern
+                .compile("\\w+\\.builder\\(\\)|\\.toBuilder\\(\\)")
+                .matcher(section("## Models", "## Binary / File Uploads"));
+        assertTrue(sample.find(), "the models sample must build or copy a model");
+    }
+
+    @Test
+    @DisplayName("the skills guide types multipart file parameters as the body source")
+    void theSkillsGuideTypesMultipartFileParametersAsTheBodySource() throws IOException {
+        String section = section("## Binary / File Uploads", "## Comment Style");
+        assertTrue(section.contains("Multipart file parameters are typed as `BodySource`"),
+                "the skills guide must type a multipart file parameter as a BodySource");
+    }
+
+    {{#decided.clientWhen.hasServers}}
+    @Test
+    @DisplayName("the skills guide documents every generated server")
+    void theSkillsGuideDocumentsEveryGeneratedServer() throws IOException {
+        String skills = skills();
+        int named = 0;
+        for (java.lang.reflect.Field field : {{invokerPackage}}.Servers.class.getFields()) {
+            if (field.getName().startsWith("SERVER_")) {
+                named++;
+                assertTrue(skills.contains("Servers." + field.getName()),
+                        "the skills guide must document Servers." + field.getName());
+            }
+        }
+        assertTrue(named > 0, "the generated Servers class must expose at least one server constant");
+    }
+    {{/decided.clientWhen.hasServers}}
+
+    @Test
+    @DisplayName("the install command in the skills guide uses the manifest package name")
+    void theInstallCommandInTheSkillsGuideUsesTheManifestPackageName() throws IOException {
+        String pom = Files.readString(Path.of("pom.xml"));
+        java.util.regex.Matcher artifact = java.util.regex.Pattern.compile("<artifactId>([^<]+)</artifactId>")
+                .matcher(pom);
+        assertTrue(artifact.find(), "pom.xml must declare an artifactId");
+        assertTrue(skills().contains("<artifactId>" + artifact.group(1) + "</artifactId>"),
+                "expected the install command in SKILLS.md to name the manifest artifactId");
+    }
 }

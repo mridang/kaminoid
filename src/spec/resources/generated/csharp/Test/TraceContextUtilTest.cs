@@ -21,7 +21,6 @@ public class TraceContextUtilTest
     [Fact(
         DisplayName = "a trace propagator the caller registers injects trace context and keeps existing headers"
     )]
-    [Trait("bhv", "misc002")]
     public void ATracePropagatorTheCallerRegistersInjectsTraceContextAndKeepsExistingHeaders()
     {
         using var listener = new ActivityListener
@@ -56,20 +55,91 @@ public class TraceContextUtilTest
         }
     }
 
-    [Fact(DisplayName = "adding trace context does nothing when no tracer is active")]
-    [Trait("bhv", "tracing007")]
-    public void NoOpWithoutTracer()
+    [Fact(
+        DisplayName = "replacing the trace propagator while other calls inject trace context is race free"
+    )]
+    public async global::System.Threading.Tasks.Task ReplacingTheTracePropagatorWhileOtherCallsInjectTraceContextIsRaceFree()
+    {
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = _ => true,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) =>
+                ActivitySamplingResult.AllDataAndRecorded,
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        /* The tasks inherit the active span, so every injection reads the propagator. */
+        using var source = new ActivitySource("test.race");
+        using var activity = source.StartActivity("TestOperation");
+        Assert.NotNull(activity);
+
+        DistributedContextPropagator previous = DistributedContextPropagator.Current;
+        try
+        {
+            var tasks = new List<global::System.Threading.Tasks.Task>();
+            for (int i = 0; i < 4; i++)
+            {
+                tasks.Add(
+                    global::System.Threading.Tasks.Task.Run(
+                        () =>
+                        {
+                            for (int j = 0; j < 200; j++)
+                            {
+                                DistributedContextPropagator.Current =
+                                    DistributedContextPropagator.CreateNoOutputPropagator();
+                                DistributedContextPropagator.Current = previous;
+                            }
+                        },
+                        TestContext.Current.CancellationToken
+                    )
+                );
+                tasks.Add(
+                    global::System.Threading.Tasks.Task.Run(
+                        () =>
+                        {
+                            for (int j = 0; j < 200; j++)
+                            {
+                                TraceContextUtil.InjectTraceContext(
+                                    new Dictionary<string, string>()
+                                );
+                            }
+                        },
+                        TestContext.Current.CancellationToken
+                    )
+                );
+            }
+            await global::System.Threading.Tasks.Task.WhenAll(tasks);
+        }
+        finally
+        {
+            DistributedContextPropagator.Current = previous;
+        }
+    }
+
+    [Fact(
+        DisplayName = "an operation called with no active span sends no traceparent even with a propagator set"
+    )]
+    public void AnOperationCalledWithNoActiveSpanSendsNoTraceparentEvenWithAPropagatorSet()
     {
         Activity.Current = null;
+        DistributedContextPropagator previous = DistributedContextPropagator.Current;
+        try
+        {
+            DistributedContextPropagator.Current =
+                DistributedContextPropagator.CreateDefaultPropagator();
 
-        var headers = new Dictionary<string, string>();
-        TraceContextUtil.InjectTraceContext(headers);
+            var headers = new Dictionary<string, string>();
+            TraceContextUtil.InjectTraceContext(headers);
 
-        Assert.Empty(headers);
+            Assert.False(headers.ContainsKey("traceparent"));
+        }
+        finally
+        {
+            DistributedContextPropagator.Current = previous;
+        }
     }
 
     [Fact(DisplayName = "injects traceparent when a span is active")]
-    [Trait("bhv", "tracing006")]
     public void InjectsTraceparentWhenASpanIsActive()
     {
         using var listener = new ActivityListener
@@ -98,7 +168,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "includes tracestate when present on the active span")]
-    [Trait("bhv", "tracing005")]
     public void IncludesTracestateWhenPresentOnTheActiveSpan()
     {
         using var listener = new ActivityListener
@@ -122,7 +191,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "omits tracestate when empty on the active span")]
-    [Trait("bhv", "tracing008")]
     public void OmitsTracestateWhenEmptyOnTheActiveSpan()
     {
         using var listener = new ActivityListener
@@ -145,7 +213,6 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "formats trace flags correctly on the active span")]
-    [Trait("bhv", "tracing004")]
     public void FormatsTraceFlagsCorrectlyOnTheActiveSpan()
     {
         using var listener = new ActivityListener
@@ -172,7 +239,6 @@ public class TraceContextUtilTest
     // Universal "no active trace" scenarios — verify existing headers pass through unmodified
 
     [Fact(DisplayName = "empty headers do not cause exception")]
-    [Trait("bhv", "tracing003")]
     public void EmptyHeadersDoNotCauseException()
     {
         Activity.Current = null;
@@ -184,8 +250,7 @@ public class TraceContextUtilTest
         Assert.Empty(headers);
     }
 
-    [Fact(DisplayName = "does not inject traceparent without o tel")]
-    [Trait("bhv", "tracing001")]
+    [Fact(DisplayName = "does not inject traceparent without OTel")]
     public void DoesNotInjectTraceparentWithoutOTel()
     {
         Activity.Current = null;
@@ -196,8 +261,7 @@ public class TraceContextUtilTest
         Assert.False(headers.ContainsKey("traceparent"));
     }
 
-    [Fact(DisplayName = "does not inject tracestate without o tel")]
-    [Trait("bhv", "tracing002")]
+    [Fact(DisplayName = "does not inject tracestate without OTel")]
     public void DoesNotInjectTracestateWithoutOTel()
     {
         Activity.Current = null;
@@ -209,8 +273,7 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "adding trace context preserves the Authorization header")]
-    [Trait("bhv", "tracing010")]
-    public void PreservesAuthorizationHeader()
+    public void AddingTraceContextPreservesTheAuthorizationHeader()
     {
         Activity.Current = null;
 
@@ -220,20 +283,7 @@ public class TraceContextUtilTest
         Assert.Equal("Bearer token123", headers["Authorization"]);
     }
 
-    [Fact(DisplayName = "adding trace context preserves the Content-Type header")]
-    [Trait("bhv", "tracing011")]
-    public void PreservesContentTypeHeader()
-    {
-        Activity.Current = null;
-
-        var headers = new Dictionary<string, string> { ["Content-Type"] = "application/json" };
-        TraceContextUtil.InjectTraceContext(headers);
-
-        Assert.Equal("application/json", headers["Content-Type"]);
-    }
-
-    [Fact(DisplayName = "preserves x request ID header")]
-    [Trait("bhv", "tracing012")]
+    [Fact(DisplayName = "preserves X Request ID header")]
     public void PreservesXRequestIDHeader()
     {
         Activity.Current = null;
@@ -245,8 +295,7 @@ public class TraceContextUtilTest
     }
 
     [Fact(DisplayName = "adding trace context preserves all existing headers")]
-    [Trait("bhv", "tracing009")]
-    public void PreservesAllExistingHeaders()
+    public void AddingTraceContextPreservesAllExistingHeaders()
     {
         Activity.Current = null;
 

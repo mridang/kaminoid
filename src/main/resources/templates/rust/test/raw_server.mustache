@@ -126,6 +126,20 @@ impl Conn {
         self.shared.gone.store(true, Ordering::SeqCst);
     }
 
+    /// Waits for the head of the next request on this connection; false when the client closed it.
+    pub fn next_request(&mut self) -> bool {
+        let _ = self.stream.set_read_timeout(None);
+        let mut head = Vec::new();
+        let mut byte = [0u8; 1];
+        while !head.ends_with(b"\r\n\r\n") {
+            match std::io::Read::read(&mut self.stream, &mut byte) {
+                Ok(1) => head.push(byte[0]),
+                _ => return false,
+            }
+        }
+        true
+    }
+
     /// Ends the connection at once, without finishing the body.
     pub fn drop_connection(&mut self) {
         let _ = self.stream.shutdown(std::net::Shutdown::Both);
@@ -273,18 +287,26 @@ impl RefusedPort {
 /// The test calls this first with its own name. In the new process it answers true and the test goes
 /// on. In the first process it answers false once the test passed there, and panics if it did not.
 pub fn in_process_with_dead_proxy(test: &str) -> bool {
-    const MARKER: &str = "TEST_RUNS_WITH_DEAD_PROXY";
+    let names = ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"];
+    in_process_with(test, &names.map(|name| (name, "http://proxy.invalid")))
+}
+
+/// The same with `NO_PROXY` and `no_proxy` naming the loopback hosts.
+pub fn in_process_with_no_proxy_hosts(test: &str) -> bool {
+    in_process_with(test, &["NO_PROXY", "no_proxy"].map(|name| (name, "127.0.0.1,localhost")))
+}
+
+fn in_process_with(test: &str, variables: &[(&str, &str)]) -> bool {
+    const MARKER: &str = "TEST_RUNS_IN_ITS_OWN_PROCESS";
     if std::env::var_os(MARKER).is_some() {
         return true;
     }
     let mut command = std::process::Command::new(std::env::current_exe().expect("the test binary"));
     command.args(["--exact", test]).env(MARKER, "1").env_remove("NO_PROXY").env_remove("no_proxy");
-    for name in ["HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"] {
-        command.env(name, "http://proxy.invalid");
-    }
+    command.envs(variables.iter().copied());
     let output = command.output().expect("the test binary starts");
     let report = String::from_utf8_lossy(&output.stdout);
-    assert!(output.status.success() && report.contains("1 passed"), "{test} failed with a dead proxy: {report}");
+    assert!(output.status.success() && report.contains("1 passed"), "{test} failed in its own process: {report}");
     false
 }
 

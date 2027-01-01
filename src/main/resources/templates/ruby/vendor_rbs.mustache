@@ -29,6 +29,9 @@ module Dry
 end
 
 module Brotli
+  class Error < StandardError
+  end
+
   def self.inflate: (String) -> String
 
   class Decompressor

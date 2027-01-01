@@ -46,6 +46,18 @@ Decision D145: a duration is the language's own duration type, `time.Duration` i
 
 Register a content decoder on the transport options: an encoding name and a function from the encoded body bytes to the decoded bytes. The SDK then advertises that name in `Accept-Encoding` on a buffered call and decodes a body sent with it through your function. Go has a package for `br` and `zstd` that you import once (`pkg/codecs`), and Rust has a feature for each codec. For any other encoding you choose the library you trust. See [D205](decisions.md#d205-response-compression-is-pluggable).
 
+## What happens when a compressed response is cut off?
+
+Decision D1155: the call fails with the network error, buffered or streamed, and never returns a short body.
+
+## How is a `text/plain` or `text/csv` body sent?
+
+Decision D1153: as its text, without JSON quotes, for every `text/*` type. Numbers, booleans, dates, durations and decimals are written as in a parameter, and NaN and the infinities are refused.
+
+## Can a query parameter hold a list of objects?
+
+Decision D47: no. No parameter style can write an object or a list inside a list, so the call is refused before it is sent. The same holds for the `query` of `request` and the default query parameters. A parameter that the document declares with JSON `content` is sent as JSON.
+
 ## Can I map a schema to my own type with `typeMappings` or `importMappings`?
 
 No. Decision D221: the OpenAPI Generator options `typeMappings` and `importMappings`, which put a type you supply in place of a schema, are not supported in any of the twelve SDKs. A type of your own cannot be tested by the generated suite, which round-trips every model (D220), and cannot be kept the same in all twelve SDKs, so the generated SDK may not build or may not read and write the wire form. The generator logs one warning naming the entries when either option is set. To change a name, rename the schema with the normaliser instead (see the language page, "Renaming types, fields and parameters").

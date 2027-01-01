@@ -105,6 +105,13 @@ export class Car extends Vehicle {
         );
       }
     }
+    if (this.vehicleType === null) {
+      throw missingField(
+        this.vehicleType,
+        "vehicleType",
+        "vehicleType is required",
+      );
+    }
     if (this.vehicleType != null && typeof this.vehicleType !== "string") {
       throw invalidField(
         ["vehicleType"],

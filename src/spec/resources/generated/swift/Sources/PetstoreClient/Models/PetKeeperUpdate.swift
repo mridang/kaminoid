@@ -59,3 +59,5 @@ public struct PetKeeperUpdate: Codable, Sendable, Equatable, Hashable {
     if case .null = self.phone { try container.encodeNil(forKey: .phone) }
   }
 }
+
+extension PetKeeperUpdate: JSONObjectModel {}

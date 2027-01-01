@@ -61,3 +61,5 @@ public struct PetCriteria: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.minAge), forKey: .minAge)
   }
 }
+
+extension PetCriteria: JSONObjectModel {}

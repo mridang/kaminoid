@@ -39,11 +39,79 @@ fn invalid_argument_text<T>(result: Result<T, ConfigurationException>) -> String
     }
 }
 #[test]
-/* bhv: auth007 */
 fn an_authenticator_reads_only_the_environment_variables_it_is_told_to_read() {
     with_variables(&[("AUTH_UNREAD_TOKEN", Some("value-that-must-not-be-read"))], || {
         assert!(BearerAuthenticator::new("https://api.example.com", "").is_err());
     });
+}
+
+#[test]
+fn a_generic_authenticator_without_credentials_ignores_the_environment_variables_of_the_security_schemes_and_fails() {
+    let variables: &[(&str, Option<&str>)] = &[
+{{#decided.clientPerSchemeAuthEntries}}
+{{#envParams}}
+        ("{{envName}}", Some("from-environment")),
+{{/envParams}}
+{{/decided.clientPerSchemeAuthEntries}}
+    ];
+    with_variables(variables, || {
+        let text = invalid_argument_text(BearerAuthenticator::new("https://api.example.com", ""));
+        assert_eq!(text, "Bearer token must not be empty");
+    });
+}
+
+#[test]
+fn every_generated_scheme_authenticator_can_be_loaded_from_the_package() {
+    fn builds_on_authenticator<T: Authenticator>() {}
+{{#decided.clientPerSchemeAuthEntries}}
+    builds_on_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
+{{/decided.clientPerSchemeAuthEntries}}
+}
+
+#[test]
+fn every_scheme_authenticator_is_exported_from_the_package_entry_point_and_builds_on_its_base_authenticator() {
+    fn builds_on_authenticator<T: Authenticator>() {}
+    /* A wrapper derefs to the authenticator it wraps, and that one is an Authenticator. */
+    fn derefs_to_an_authenticator<T: std::ops::Deref>()
+    where
+        T::Target: Authenticator,
+    {
+    }
+{{#decided.clientPerSchemeAuthEntries}}
+    builds_on_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
+    derefs_to_an_authenticator::<{{packageName}}::{{{path}}}::{{className}}>();
+{{/decided.clientPerSchemeAuthEntries}}
+}
+
+#[test]
+fn the_text_form_of_each_generated_authenticator_names_its_own_type() {
+{{#decided.clientPerSchemeAuthEntries}}
+    let auth = {{packageName}}::{{{path}}}::{{className}}::new({{{rust.explicitArgumentText}}}).unwrap();
+    assert!(format!("{:?}", auth).starts_with("{{className}}("), "{:?}", auth);
+{{/decided.clientPerSchemeAuthEntries}}
+}
+
+/* The type of each constructor is the check: a scheme authenticator takes the host and then every
+ * credential of its base authenticator in the same order, each optional. */
+#[test]
+fn scheme_authenticators_accept_the_same_arguments_as_their_base_authenticators() {
+    use {{packageName}}::auth::{AdminBasicAuthenticator, BasicAuthenticator, PetStoreBasicAuthenticator, TokenProvider};
+    type Checked<T> = Result<T, ConfigurationException>;
+
+    let _: fn(&str, &str, &str) -> Checked<BasicAuthenticator> =
+        |host, username, password| BasicAuthenticator::new(host, username, password);
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<AdminBasicAuthenticator> = AdminBasicAuthenticator::new;
+    let _: fn(&str, Option<&str>, Option<&str>) -> Checked<PetStoreBasicAuthenticator> = PetStoreBasicAuthenticator::new;
+    let _: fn(&str, &str) -> Checked<BearerAuthenticator> = |host, token| BearerAuthenticator::new(host, token);
+    let _: fn(&str, TokenProvider) -> BearerAuthenticator = BearerAuthenticator::with_token_provider;
+{{#decided.clientPerSchemeAuthEntries}}
+{{#rust.when.isBearer}}
+    let _: fn(&str, Option<&str>) -> Checked<{{packageName}}::{{{path}}}::{{className}}> =
+        {{packageName}}::{{{path}}}::{{className}}::new;
+    let _: fn(&str, TokenProvider) -> {{packageName}}::{{{path}}}::{{className}} =
+        {{packageName}}::{{{path}}}::{{className}}::with_token_provider;
+{{/rust.when.isBearer}}
+{{/decided.clientPerSchemeAuthEntries}}
 }
 {{#decided.clientPerSchemeAuthEntries}}
 {{#rust.when.hasSchemeTests}}

@@ -1395,6 +1395,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/shelf-audit`
   @override
   Future<AuditShelvesResponse> auditShelves(
     AuditShelvesOptions? options,
@@ -1421,6 +1423,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/shelf-audit`
   @override
   Future<ApiResult<AuditShelvesResponse>> auditShelvesWithHttpInfo(
     AuditShelvesOptions? options,
@@ -1548,6 +1552,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/tickets/audits`
   @override
   Future<void> auditr153(AUDITR153Options? options) async {
     await auditr153WithHttpInfo(options);
@@ -1557,6 +1563,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/tickets/audits`
   @override
   Future<ApiResult<void>> auditr153WithHttpInfo(
     AUDITR153Options? options,
@@ -1629,6 +1637,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/shelf-count`
   @override
   Future<CountShelvesResponse> countShelves(
     CountShelvesOptions? options,
@@ -1655,6 +1665,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/shelf-count`
   @override
   Future<ApiResult<CountShelvesResponse>> countShelvesWithHttpInfo(
     CountShelvesOptions? options,
@@ -1781,6 +1793,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Extensions: x-fern-retries={"disabled":true}
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `POST /store/account`
   @override
   Future<Account> createAccount(
     Account account,
@@ -1809,6 +1823,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
   ///
+  ///
+  /// `POST /store/account`
   @override
   Future<ApiResult<Account>> createAccountWithHttpInfo(
     Account account,
@@ -1914,6 +1930,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `BadRequestException` on HTTP 400.
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `DELETE /store/order/{orderId}`
   @override
   Future<void> deleteOrder(int orderId, DeleteOrderOptions? options) async {
     await deleteOrderWithHttpInfo(orderId, options);
@@ -1926,6 +1944,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// Throws `BadRequestException` on HTTP 400.
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `DELETE /store/order/{orderId}`
   @override
   Future<ApiResult<void>> deleteOrderWithHttpInfo(
     int orderId,
@@ -2038,6 +2058,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/orders/lines`
   @override
   Future<JsonLinesStream<Order>> exportOrderLinesStream(
     ExportOrderLinesOptions? options, [
@@ -2124,6 +2146,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/orders/parts`
   @override
   Future<JsonLinesStream<Order>> exportOrderPartsStream(
     ExportOrderPartsOptions? options, [
@@ -2209,6 +2233,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/orders/export`
   @override
   Future<JsonLinesStream<Order>> exportOrdersStream(
     ExportOrdersOptions? options, [
@@ -2294,6 +2320,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/orders/sequence`
   @override
   Future<JsonLinesStream<Order>> exportOrdersSequenceStream(
     ExportOrdersSequenceOptions? options, [
@@ -2379,6 +2407,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/shelf-export`
   @override
   Future<ExportShelvesResponse> exportShelves(
     ExportShelvesOptions? options,
@@ -2405,6 +2435,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/shelf-export`
   @override
   Future<ApiResult<ExportShelvesResponse>> exportShelvesWithHttpInfo(
     ExportShelvesOptions? options,
@@ -2525,6 +2557,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/orders/feed`
   @override
   Future<Order> followOrders(FollowOrdersOptions? options) async {
     final result = await followOrdersWithHttpInfo(options);
@@ -2549,6 +2583,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/orders/feed`
   @override
   Future<ApiResult<Order>> followOrdersWithHttpInfo(
     FollowOrdersOptions? options,
@@ -2630,6 +2666,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/orders/feed`
   @override
   Future<SseStream<Order>> followOrdersStream(
     FollowOrdersOptions? options, [
@@ -2721,6 +2759,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// One security requirement that names two schemes, so a request carries both credentials.
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/audit`
   @override
   Future<ApiResponse> getAuditTrail(GetAuditTrailOptions? options) async {
     final result = await getAuditTrailWithHttpInfo(options);
@@ -2746,6 +2786,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
   ///
+  ///
+  /// `GET /store/audit`
   @override
   Future<ApiResult<ApiResponse>> getAuditTrailWithHttpInfo(
     GetAuditTrailOptions? options,
@@ -2843,6 +2885,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   @override
   Future<Category> getBySwatch(
     Swatch pathSwatch,
@@ -2870,6 +2914,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   @override
   Future<ApiResult<Category>> getBySwatchWithHttpInfo(
     Swatch pathSwatch,
@@ -3005,6 +3051,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/defaults`
   @override
   Future<Defaults> getDefaults(GetDefaultsOptions? options) async {
     final result = await getDefaultsWithHttpInfo(options);
@@ -3029,6 +3077,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/defaults`
   @override
   Future<ApiResult<Defaults>> getDefaultsWithHttpInfo(
     GetDefaultsOptions? options,
@@ -3117,6 +3167,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/department`
   @override
   Future<Department> getDepartment(GetDepartmentOptions? options) async {
     final result = await getDepartmentWithHttpInfo(options);
@@ -3141,6 +3193,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/department`
   @override
   Future<ApiResult<Department>> getDepartmentWithHttpInfo(
     GetDepartmentOptions? options,
@@ -3232,6 +3286,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/grouped-categories`
   @override
   Future<List<Map<String, Category>>> getGroupedCategories(
     GetGroupedCategoriesOptions? options,
@@ -3259,6 +3315,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/grouped-categories`
   @override
   Future<ApiResult<List<Map<String, Category>>>>
   getGroupedCategoriesWithHttpInfo(GetGroupedCategoriesOptions? options) async {
@@ -3358,6 +3416,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/inventory`
   @override
   Future<Map<String, int>> getInventory(GetInventoryOptions? options) async {
     final result = await getInventoryWithHttpInfo(options);
@@ -3382,6 +3442,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/inventory`
   @override
   Future<ApiResult<Map<String, int>>> getInventoryWithHttpInfo(
     GetInventoryOptions? options,
@@ -3480,6 +3542,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// The query parameter has the wire name of a path parameter, and the path parameter is named path.
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   @override
   Future<ApiResponse> getLedgerEntry(
     String accountId,
@@ -3514,6 +3578,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
   ///
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   @override
   Future<ApiResult<ApiResponse>> getLedgerEntryWithHttpInfo(
     String accountId,
@@ -3692,6 +3758,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/matrix`
   @override
   Future<List<List<int>>> getMatrix(GetMatrixOptions? options) async {
     final result = await getMatrixWithHttpInfo(options);
@@ -3716,6 +3784,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/matrix`
   @override
   Future<ApiResult<List<List<int>>>> getMatrixWithHttpInfo(
     GetMatrixOptions? options,
@@ -3825,6 +3895,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// Extension x-audience: internal-tools
   /// Throws `NotFoundException` on HTTP 404.
   /// Throws `ServerException` on HTTP 5XX.
+  ///
+  /// `GET /store/memos/{memoId}`
   @override
   Future<Memo> getMemo(
     String memoId,
@@ -3855,6 +3927,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// Throws `NotFoundException` on HTTP 404.
   /// Throws `ServerException` on HTTP 5XX.
+  ///
+  /// `GET /store/memos/{memoId}`
   @override
   Future<ApiResult<Memo>> getMemoWithHttpInfo(
     String memoId,
@@ -3994,6 +4068,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/native-values/amount`
   @override
   Future<Decimal> getNativeAmount(GetNativeAmountOptions? options) async {
     final result = await getNativeAmountWithHttpInfo(options);
@@ -4019,6 +4095,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/native-values/amount`
   @override
   Future<ApiResult<Decimal>> getNativeAmountWithHttpInfo(
     GetNativeAmountOptions? options,
@@ -4109,6 +4187,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/native-values`
   @override
   Future<NativeValues> getNativeValues(GetNativeValuesOptions? options) async {
     final result = await getNativeValuesWithHttpInfo(options);
@@ -4134,6 +4214,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/native-values`
   @override
   Future<ApiResult<NativeValues>> getNativeValuesWithHttpInfo(
     GetNativeValuesOptions? options,
@@ -4306,6 +4388,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `BadRequestException` on HTTP 400.
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `GET /store/order/{orderId}`
   @override
   Future<Order> getOrderById(int orderId, GetOrderByIdOptions? options) async {
     final result = await getOrderByIdWithHttpInfo(orderId, options);
@@ -4333,6 +4417,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// Throws `BadRequestException` on HTTP 400.
   /// Throws `NotFoundException` on HTTP 404.
+  ///
+  /// `GET /store/order/{orderId}`
   @override
   Future<ApiResult<Order>> getOrderByIdWithHttpInfo(
     int orderId,
@@ -4460,6 +4546,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   @override
   Future<Order> getOrderByTrackingId(
     UuidValue trackingId,
@@ -4488,6 +4576,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   @override
   Future<ApiResult<Order>> getOrderByTrackingIdWithHttpInfo(
     UuidValue trackingId,
@@ -4639,6 +4729,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// `asOf` Only consider stock as of this instant (optional)
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/stock-item`
   @override
   Future<StockItem> getStockItem(GetStockItemOptions? options) async {
     final result = await getStockItemWithHttpInfo(options);
@@ -4663,6 +4755,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/stock-item`
   @override
   Future<ApiResult<StockItem>> getStockItemWithHttpInfo(
     GetStockItemOptions? options,
@@ -4767,6 +4861,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/swatch`
   @override
   Future<Swatch> getSwatch(GetSwatchOptions? options) async {
     final result = await getSwatchWithHttpInfo(options);
@@ -4791,6 +4887,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/swatch`
   @override
   Future<ApiResult<Swatch>> getSwatchWithHttpInfo(
     GetSwatchOptions? options,
@@ -4879,6 +4977,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/swatch-groups`
   @override
   Future<List<Map<String, Swatch>>> getSwatchGroups(
     GetSwatchGroupsOptions? options,
@@ -4906,6 +5006,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/swatch-groups`
   @override
   Future<ApiResult<List<Map<String, Swatch>>>> getSwatchGroupsWithHttpInfo(
     GetSwatchGroupsOptions? options,
@@ -5004,6 +5106,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/timestamp-groups`
   @override
   Future<List<Map<String, DateTime>>> getTimestampGroups(
     GetTimestampGroupsOptions? options,
@@ -5031,6 +5135,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/timestamp-groups`
   @override
   Future<ApiResult<List<Map<String, DateTime>>>> getTimestampGroupsWithHttpInfo(
     GetTimestampGroupsOptions? options,
@@ -5129,6 +5235,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/tree`
   @override
   Future<TreeNode> getTree(GetTreeOptions? options) async {
     final result = await getTreeWithHttpInfo(options);
@@ -5153,6 +5261,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/tree`
   @override
   Future<ApiResult<TreeNode>> getTreeWithHttpInfo(
     GetTreeOptions? options,
@@ -5246,6 +5356,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// ```json
   /// {"accept":"*/*"}
   /// ```
+  ///
+  /// `GET /store/workspaces/{quote}`
   @override
   Future<Workspace> getWorkspace(
     String quote,
@@ -5273,6 +5385,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/workspaces/{quote}`
   @override
   Future<ApiResult<Workspace>> getWorkspaceWithHttpInfo(
     String quote,
@@ -5417,6 +5531,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// ```json
   /// m1
   /// ```
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   @override
   Future<void> headMemo(String memoId, HeadMemoOptions? options) async {
     await headMemoWithHttpInfo(memoId, options);
@@ -5426,6 +5542,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   @override
   Future<ApiResult<void>> headMemoWithHttpInfo(
     String memoId,
@@ -5531,6 +5649,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/native-values/amounts`
   @override
   Future<List<Decimal>> listNativeAmounts(
     ListNativeAmountsOptions? options,
@@ -5558,6 +5678,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/native-values/amounts`
   @override
   Future<ApiResult<List<Decimal>>> listNativeAmountsWithHttpInfo(
     ListNativeAmountsOptions? options,
@@ -5651,6 +5773,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/account/lookup`
   @override
   Future<Account> lookupAccount(LookupAccountOptions options) async {
     final result = await lookupAccountWithHttpInfo(options);
@@ -5675,6 +5799,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/account/lookup`
   @override
   Future<ApiResult<Account>> lookupAccountWithHttpInfo(
     LookupAccountOptions options,
@@ -5791,6 +5917,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// ```json
   /// m1
   /// ```
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   @override
   Future<void> optionsMemo(String memoId, OptionsMemoOptions? options) async {
     await optionsMemoWithHttpInfo(memoId, options);
@@ -5800,6 +5928,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   @override
   Future<ApiResult<void>> optionsMemoWithHttpInfo(
     String memoId,
@@ -5930,6 +6060,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// ```json
   /// {"memoId":"m1","text":"Restock on Friday"}
   /// ```
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   @override
   Future<Memo> patchMemo(
     String memoId,
@@ -5958,6 +6090,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   @override
   Future<ApiResult<Memo>> patchMemoWithHttpInfo(
     String memoId,
@@ -6090,6 +6224,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `BadRequestException` on HTTP 400.
+  ///
+  /// `POST /store/order`
   @override
   Future<Order> placeOrder(Order? order, PlaceOrderOptions? options) async {
     final result = await placeOrderWithHttpInfo(order, options);
@@ -6116,6 +6252,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Security: petStoreBasic or petStoreBearer
   ///
   /// Throws `BadRequestException` on HTTP 400.
+  ///
+  /// `POST /store/order`
   @override
   Future<ApiResult<Order>> placeOrderWithHttpInfo(
     Order? order,
@@ -6218,6 +6356,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `POST /store/shelf-plan`
   @override
   Future<File2> planShelves(PlanShelvesOptions options) async {
     final result = await planShelvesWithHttpInfo(options);
@@ -6242,6 +6382,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `POST /store/shelf-plan`
   @override
   Future<ApiResult<File2>> planShelvesWithHttpInfo(
     PlanShelvesOptions options,
@@ -6353,6 +6495,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// Answers 200 with the existing Reservation, or 201 with a ReservationReceipt for a newly created one; the two success bodies have different schemas.
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// Throws `BadRequestException` on HTTP 400.
+  ///
+  /// `POST /store/reservation`
   @override
   Future<ReserveStockResponse> reserveStock(
     ReserveStockOptions? options,
@@ -6380,6 +6524,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// Throws `BadRequestException` on HTTP 400.
+  ///
+  /// `POST /store/reservation`
   @override
   Future<ApiResult<ReserveStockResponse>> reserveStockWithHttpInfo(
     ReserveStockOptions? options,
@@ -6505,6 +6651,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// `q` JSON-encoded query parameter (OAS `content`, not `schema`) (optional)
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/search`
   @override
   Future<List<Order>> searchStore(SearchStoreOptions? options) async {
     final result = await searchStoreWithHttpInfo(options);
@@ -6529,6 +6677,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/search`
   @override
   Future<ApiResult<List<Order>>> searchStoreWithHttpInfo(
     SearchStoreOptions? options,
@@ -6648,6 +6798,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Security: petStoreBasic or petStoreBearer
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `POST /store/allowance`
   @override
   Future<void> submitAllowance(
     Allowance allowance,
@@ -6661,6 +6813,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
   ///
+  ///
+  /// `POST /store/allowance`
   @override
   Future<ApiResult<void>> submitAllowanceWithHttpInfo(
     Allowance allowance,
@@ -6757,6 +6911,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// Throws `AccessRefusalException` on HTTP 403 with a `AccessRefusal` body.
   /// Throws `NotImplementedModelException` on HTTP 501 with a `NotImplemented` body.
   /// Throws `ResponseTooLargeModelException` on HTTP 503 with a `ResponseTooLarge` body.
+  ///
+  /// `POST /store/tickets`
   @override
   Future<SubmitTicket> submitTicket(
     SubmitTicket submitTicket,
@@ -6787,6 +6943,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// Throws `AccessRefusalException` on HTTP 403 with a `AccessRefusal` body.
   /// Throws `NotImplementedModelException` on HTTP 501 with a `NotImplemented` body.
   /// Throws `ResponseTooLargeModelException` on HTTP 503 with a `ResponseTooLarge` body.
+  ///
+  /// `POST /store/tickets`
   @override
   Future<ApiResult<SubmitTicket>> submitTicketWithHttpInfo(
     SubmitTicket submitTicket,
@@ -6902,6 +7060,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `POST /store/tickets/resubmissions`
   @override
   Future<void> submitTicket_0(SubmitTicket0Options? options) async {
     await submitTicket_0WithHttpInfo(options);
@@ -6911,6 +7071,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `POST /store/tickets/resubmissions`
   @override
   Future<ApiResult<void>> submitTicket_0WithHttpInfo(
     SubmitTicket0Options? options,
@@ -6984,6 +7146,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// - Tags: store
   ///
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   @override
   Future<TicketSettings> ticketsSettings(
     String ticketCode,
@@ -7012,6 +7176,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   @override
   Future<ApiResult<TicketSettings>> ticketsSettingsWithHttpInfo(
     String ticketCode,
@@ -7145,6 +7311,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// ```json
   /// m1
   /// ```
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   @override
   Future<void> traceMemo(String memoId, TraceMemoOptions? options) async {
     await traceMemoWithHttpInfo(memoId, options);
@@ -7154,6 +7322,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   ///
   /// - Tags: store
   ///
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   @override
   Future<ApiResult<void>> traceMemoWithHttpInfo(
     String memoId,
@@ -7261,6 +7431,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/notices`
   @override
   Future<SseStream<String>> watchNoticesStream(
     WatchNoticesOptions? options, [
@@ -7343,6 +7515,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/orders/envelopes`
   @override
   Future<SseStream<Order>> watchOrderEnvelopesStream(
     WatchOrderEnvelopesOptions? options, [
@@ -7428,6 +7602,8 @@ class StoreApi extends BaseApi implements StoreApiInterface {
   /// `options` The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   /// `streamOptions` the stream settings, or null for the defaults
   /// Returns the open stream once the response headers arrive; close it when you stop early.
+  ///
+  /// `GET /store/orders/events`
   @override
   Future<SseStream<Order>> watchOrdersStream(
     WatchOrdersOptions? options, [

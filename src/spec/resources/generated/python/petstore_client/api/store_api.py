@@ -1808,6 +1808,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: AuditShelvesResponse
         :raises ApiException: if fails to make API call
+
+        GET /store/shelf-audit
         """
         result = await self.audit_shelves_with_http_info(
             options=options,
@@ -1938,6 +1940,8 @@ class StoreApi(BaseApi):
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        GET /store/tickets/audits
         """
         result = await self.auditr153_with_http_info(
             options=options,
@@ -2025,6 +2029,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: CountShelvesResponse
         :raises ApiException: if fails to make API call
+
+        GET /store/shelf-count
         """
         result = await self.count_shelves_with_http_info(
             options=options,
@@ -2159,6 +2165,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Account
         :raises ApiException: if fails to make API call
+
+        POST /store/account
         """
         result = await self.create_account_with_http_info(
             account=account,
@@ -2302,6 +2310,8 @@ class StoreApi(BaseApi):
         :raises ApiException: if fails to make API call
         :raises BadRequestException: on HTTP 400
         :raises NotFoundException: on HTTP 404
+
+        DELETE /store/order/{orderId}
         """
         result = await self.delete_order_with_http_info(
             order_id,
@@ -2421,6 +2431,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: JsonLinesStream[Order]
         :raises ApiException: if the first request fails
+
+        GET /store/orders/lines
         """
         call = self._export_order_lines_call(
             options=options,
@@ -2498,6 +2510,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: JsonLinesStream[Order]
         :raises ApiException: if the first request fails
+
+        GET /store/orders/parts
         """
         call = self._export_order_parts_call(
             options=options,
@@ -2575,6 +2589,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: JsonLinesStream[Order]
         :raises ApiException: if the first request fails
+
+        GET /store/orders/export
         """
         call = self._export_orders_call(
             options=options,
@@ -2652,6 +2668,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: JsonLinesStream[Order]
         :raises ApiException: if the first request fails
+
+        GET /store/orders/sequence
         """
         call = self._export_orders_sequence_call(
             options=options,
@@ -2728,6 +2746,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: ExportShelvesResponse
         :raises ApiException: if fails to make API call
+
+        GET /store/shelf-export
         """
         result = await self.export_shelves_with_http_info(
             options=options,
@@ -2859,6 +2879,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Order
         :raises ApiException: if fails to make API call
+
+        GET /store/orders/feed
         """
         result = await self.follow_orders_with_http_info(
             options=options,
@@ -2967,6 +2989,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: SseStream[Order]
         :raises ApiException: if the first request fails
+
+        GET /store/orders/feed
         """
         call = self._follow_orders_stream_call(
             options=options,
@@ -3049,6 +3073,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: ApiResponse
         :raises ApiException: if fails to make API call
+
+        GET /store/audit
         """
         result = await self.get_audit_trail_with_http_info(
             options=options,
@@ -3177,6 +3203,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Category
         :raises ApiException: if fails to make API call
+
+        GET /store/by-swatch/{pathSwatch}
         """
         result = await self.get_by_swatch_with_http_info(
             path_swatch,
@@ -3346,6 +3374,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Defaults
         :raises ApiException: if fails to make API call
+
+        GET /store/defaults
         """
         result = await self.get_defaults_with_http_info(
             options=options,
@@ -3463,6 +3493,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Department
         :raises ApiException: if fails to make API call
+
+        GET /store/department
         """
         result = await self.get_department_with_http_info(
             options=options,
@@ -3580,6 +3612,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[Dict[str, Category]]
         :raises ApiException: if fails to make API call
+
+        GET /store/grouped-categories
         """
         result = await self.get_grouped_categories_with_http_info(
             options=options,
@@ -3697,6 +3731,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Dict[str, Int32]
         :raises ApiException: if fails to make API call
+
+        GET /store/inventory
         """
         result = await self.get_inventory_with_http_info(
             options=options,
@@ -3823,6 +3859,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: ApiResponse
         :raises ApiException: if fails to make API call
+
+        GET /store/ledgers/{accountId}/{path}
         """
         result = await self.get_ledger_entry_with_http_info(
             account_id,
@@ -4006,6 +4044,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[List[Int32]]
         :raises ApiException: if fails to make API call
+
+        GET /store/matrix
         """
         result = await self.get_matrix_with_http_info(
             options=options,
@@ -4137,6 +4177,8 @@ class StoreApi(BaseApi):
         # >>> {"memoId":"m1","text":"Restock on Friday"}
 
         Extension x-audience: internal-tools
+
+        GET /store/memos/{memoId}
         """
         result = await self.get_memo_with_http_info(
             memo_id,
@@ -4299,6 +4341,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: JsonNumber
         :raises ApiException: if fails to make API call
+
+        GET /store/native-values/amount
         """
         result = await self.get_native_amount_with_http_info(
             options=options,
@@ -4416,6 +4460,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: NativeValues
         :raises ApiException: if fails to make API call
+
+        GET /store/native-values
         """
         result = await self.get_native_values_with_http_info(
             options=options,
@@ -4637,6 +4683,8 @@ class StoreApi(BaseApi):
         :raises ApiException: if fails to make API call
         :raises BadRequestException: on HTTP 400
         :raises NotFoundException: on HTTP 404
+
+        GET /store/order/{orderId}
         """
         result = await self.get_order_by_id_with_http_info(
             order_id,
@@ -4789,6 +4837,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Order
         :raises ApiException: if fails to make API call
+
+        GET /store/order/by-tracking/{trackingId}
         """
         result = await self.get_order_by_tracking_id_with_http_info(
             tracking_id,
@@ -4974,6 +5024,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: StockItem
         :raises ApiException: if fails to make API call
+
+        GET /store/stock-item
         """
         result = await self.get_stock_item_with_http_info(
             options=options,
@@ -5103,6 +5155,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Swatch
         :raises ApiException: if fails to make API call
+
+        GET /store/swatch
         """
         result = await self.get_swatch_with_http_info(
             options=options,
@@ -5220,6 +5274,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[Dict[str, Swatch]]
         :raises ApiException: if fails to make API call
+
+        GET /store/swatch-groups
         """
         result = await self.get_swatch_groups_with_http_info(
             options=options,
@@ -5337,6 +5393,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[Dict[str, AwareDatetime]]
         :raises ApiException: if fails to make API call
+
+        GET /store/timestamp-groups
         """
         result = await self.get_timestamp_groups_with_http_info(
             options=options,
@@ -5454,6 +5512,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: TreeNode
         :raises ApiException: if fails to make API call
+
+        GET /store/tree
         """
         result = await self.get_tree_with_http_info(
             options=options,
@@ -5576,6 +5636,8 @@ class StoreApi(BaseApi):
 
         Response 200 example: Example
         # >>> {"accept":"*/*"}
+
+        GET /store/workspaces/{quote}
         """
         result = await self.get_workspace_with_http_info(
             quote,
@@ -5733,6 +5795,8 @@ class StoreApi(BaseApi):
         # >>> m1
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        HEAD /store/memos/{memoId}/revisions
         """
         result = await self.head_memo_with_http_info(
             memo_id,
@@ -5841,6 +5905,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[JsonNumber]
         :raises ApiException: if fails to make API call
+
+        GET /store/native-values/amounts
         """
         result = await self.list_native_amounts_with_http_info(
             options=options,
@@ -5958,6 +6024,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: Account
         :raises ApiException: if fails to make API call
+
+        GET /store/account/lookup
         """
         result = await self.lookup_account_with_http_info(
             options=options,
@@ -6115,6 +6183,8 @@ class StoreApi(BaseApi):
         # >>> m1
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        OPTIONS /store/memos/{memoId}/revisions
         """
         result = await self.options_memo_with_http_info(
             memo_id,
@@ -6240,6 +6310,8 @@ class StoreApi(BaseApi):
         # >>> C:\\users\\Nina\\*/*
         Response 200 example: A short memo
         # >>> {"memoId":"m1","text":"Restock on Friday"}
+
+        PATCH /store/memos/{memoId}/revisions
         """
         result = await self.patch_memo_with_http_info(
             memo_id,
@@ -6402,6 +6474,8 @@ class StoreApi(BaseApi):
         :return: Order
         :raises ApiException: if fails to make API call
         :raises BadRequestException: on HTTP 400
+
+        POST /store/order
         """
         result = await self.place_order_with_http_info(
             order=order,
@@ -6538,6 +6612,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: File2
         :raises ApiException: if fails to make API call
+
+        POST /store/shelf-plan
         """
         result = await self.plan_shelves_with_http_info(
             options=options,
@@ -6668,6 +6744,8 @@ class StoreApi(BaseApi):
         :return: ReserveStockResponse
         :raises ApiException: if fails to make API call
         :raises BadRequestException: on HTTP 400
+
+        POST /store/reservation
         """
         result = await self.reserve_stock_with_http_info(
             options=options,
@@ -6806,6 +6884,8 @@ class StoreApi(BaseApi):
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: List[Order]
         :raises ApiException: if fails to make API call
+
+        GET /store/search
         """
         result = await self.search_store_with_http_info(
             options=options,
@@ -6968,6 +7048,8 @@ class StoreApi(BaseApi):
         :param allowance:  (required)
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        POST /store/allowance
         """
         result = await self.submit_allowance_with_http_info(
             allowance=allowance,
@@ -7079,6 +7161,8 @@ class StoreApi(BaseApi):
         Request body example: A ticket that refers to an external schema URL.
         The first line of the description and its second line.
         # >>> {}
+
+        POST /store/tickets
         """
         result = await self.submit_ticket_with_http_info(
             submit_ticket=submit_ticket,
@@ -7238,6 +7322,8 @@ class StoreApi(BaseApi):
         Tags: store
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        POST /store/tickets/resubmissions
         """
         result = await self.submit_ticket_0_with_http_info(
             options=options,
@@ -7327,6 +7413,8 @@ class StoreApi(BaseApi):
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :return: TicketSettings
         :raises ApiException: if fails to make API call
+
+        GET /store/tickets/settings/{ticketCode}
         """
         result = await self.tickets_settings_with_http_info(
             ticket_code,
@@ -7471,6 +7559,8 @@ class StoreApi(BaseApi):
         # >>> m1
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
         :raises ApiException: if fails to make API call
+
+        TRACE /store/memos/{memoId}/revisions
         """
         result = await self.trace_memo_with_http_info(
             memo_id,
@@ -7581,6 +7671,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: SseStream[str]
         :raises ApiException: if the first request fails
+
+        GET /store/notices
         """
         call = self._watch_notices_call(
             options=options,
@@ -7657,6 +7749,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: SseStream[Order]
         :raises ApiException: if the first request fails
+
+        GET /store/orders/envelopes
         """
         call = self._watch_order_envelopes_call(
             options=options,
@@ -7734,6 +7828,8 @@ class StoreApi(BaseApi):
         :param stream_options: the stream settings: idle timeout, reconnects, reconnect delay, last event id and the longest line or event
         :return: SseStream[Order]
         :raises ApiException: if the first request fails
+
+        GET /store/orders/events
         """
         call = self._watch_orders_call(
             options=options,

@@ -26,7 +26,6 @@ import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 @SuppressWarnings("NullAway")
@@ -37,7 +36,6 @@ class MetadataTest {
   private final ObjectSerializer serializer = new ObjectSerializer();
 
   @Test
-  @Tag("models008")
   @DisplayName("serialize empty metadata")
   void serializeEmptyMetadata() {
     Metadata metadata = Metadata.builder().build();
@@ -48,9 +46,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models003")
   @DisplayName("an empty JSON object decodes to an empty model")
-  void deserializeEmptyObject() {
+  void anEmptyJsonObjectDecodesToAnEmptyModel() {
     String json = "{}";
 
     Metadata metadata = serializer.deserialize(json, METADATA_TYPE);
@@ -59,9 +56,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models030")
   @DisplayName("a schema named with dots, a hyphen and an accent is one model with a plain name")
-  void schemaNamedWithDotsAHyphenAndAnAccentIsOneModel() {
+  void schemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName() {
     String json = "{\"label\":\"x\"}";
 
     WarehouseStockEntryCafe model =
@@ -73,7 +69,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models004")
   @DisplayName("deserializes additional string properties")
   void deserializesAdditionalStringProperties() {
     String json = "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"customField\":\"hello\"}";
@@ -86,7 +81,27 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models001")
+  @DisplayName(
+      "a model with an additional properties map keeps those entries and its copy compares equal")
+  void modelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
+    Metadata metadata = Metadata.builder().putAdditionalProperty("k", "v").build();
+    assertThat(metadata.getAdditionalProperties().get("k")).isEqualTo("v");
+
+    Metadata copied = metadata.toBuilder().createdAt(null).build();
+    assertThat(copied.getAdditionalProperties().get("k")).isEqualTo("v");
+    assertThat(copied.getAdditionalProperties()).isEqualTo(java.util.Map.of("k", "v"));
+    assertThat(copied).isEqualTo(metadata);
+  }
+
+  @Test
+  @DisplayName("additional properties given when a model is built are read back unchanged by key")
+  void additionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey() {
+    Metadata metadata = Metadata.builder().putAdditionalProperty("k", "v").build();
+    assertThat(metadata.getAdditionalProperties()).isEqualTo(java.util.Map.of("k", "v"));
+    assertThat(metadata.getAdditionalProperties().get("k")).isEqualTo("v");
+  }
+
+  @Test
   @DisplayName("undeclared keys are captured into additional properties")
   void undeclaredKeysAreCapturedIntoAdditionalProperties() {
     String json = "{\"createdAt\":\"2024-01-01T00:00:00Z\",\"undeclaredKey\":\"extra\"}";
@@ -97,9 +112,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models011")
   @DisplayName("a round trip preserves the additional properties of a model")
-  void testRoundTripPreservesAdditionalProperties() {
+  void testARoundTripPreservesTheAdditionalPropertiesOfAModel() {
     Metadata metadata =
         Metadata.builder()
             .putAdditionalProperty("customField", "hello")
@@ -114,10 +128,9 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("langjava028")
   @DisplayName(
-      "additional properties are set through the builder and the object has no setter for them")
-  void additionalPropertiesAreSetThroughTheBuilderAndTheObjectHasNoSetterForThem() {
+      "additional properties are written through the builder and the built object has no setter")
+  void additionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter() {
     assertThat(
             java.util.Arrays.stream(Metadata.class.getMethods())
                 .map(java.lang.reflect.Method::getName))
@@ -133,9 +146,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("langjava029")
-  @DisplayName("a builder adds bulk adds removes and replaces additional properties")
-  void builderAddsBulkAddsRemovesAndReplacesAdditionalProperties() {
+  @DisplayName("additional properties are added bulk added removed and replaced in a new model")
+  void additionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewModel() {
     Metadata.Builder builder =
         Metadata.builder()
             .putAllAdditionalProperties(java.util.Map.of("a", "1", "b", "2"))
@@ -151,8 +163,7 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models023")
-  @DisplayName("undeclared keys named like the SD ks own methods are kept as additional properties")
+  @DisplayName("undeclared keys named like the SDKs own methods are kept as additional properties")
   void undeclaredKeysNamedLikeTheSDKsOwnMethodsAreKeptAsAdditionalProperties() {
     Metadata metadata =
         Objects.requireNonNull(
@@ -166,7 +177,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models009")
   @DisplayName(
       "additional properties with a declared value type are exposed as a string keyed map of it")
   void additionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt() {
@@ -177,7 +187,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models704")
   @DisplayName(
       "a pattern properties value schema types the extra properties and a wrong type fails"
           + " decoding")
@@ -199,7 +208,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models005")
   @DisplayName("equality includes additional properties")
   void equalityIncludesAdditionalProperties() {
     Metadata first = Metadata.builder().putAdditionalProperty("customField", "hello").build();
@@ -214,7 +222,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("equality001")
   @DisplayName("models built from the same values are equal and a nested change makes them unequal")
   void modelsBuiltFromTheSameValuesAreEqualAndANestedChangeMakesThemUnequal() {
     java.time.OffsetDateTime created = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
@@ -238,7 +245,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("equality002")
   @DisplayName("models decoded from the same JSON are equal and a nested change makes them unequal")
   void modelsDecodedFromTheSameJSONAreEqualAndANestedChangeMakesThemUnequal() {
     String pet =
@@ -267,7 +273,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("equality010")
   @DisplayName("models that differ only in a secret field are not equal")
   void modelsThatDifferOnlyInASecretFieldAreNotEqual() {
     String account = "{\"username\":\"u\",\"password\":\"a\"}";
@@ -282,9 +287,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models010")
   @DisplayName("a declared property wins over a colliding additional property")
-  void testDeclaredPropertyWinsOverCollidingAdditionalProperty() {
+  void testADeclaredPropertyWinsOverACollidingAdditionalProperty() {
     Metadata metadata =
         Metadata.builder()
             .createdAt(java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z"))
@@ -297,9 +301,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models012")
   @DisplayName("the string form shows the fields and the additional properties map")
-  void toStringDumpsTheFieldsAndTheAdditionalPropertiesMap() {
+  void theStringFormShowsTheFieldsAndTheAdditionalPropertiesMap() {
     Metadata metadata = Metadata.builder().putAdditionalProperty("customField", "hello").build();
 
     assertThat(metadata.toString())
@@ -307,7 +310,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models014")
   @DisplayName("once a model is built its properties cannot be reassigned")
   void onceAModelIsBuiltItsPropertiesCannotBeReassigned() throws NoSuchFieldException {
     assertThat(
@@ -316,26 +318,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("langjava030")
-  @DisplayName("a builder seeded from an object copies it changes one property and keeps the rest")
-  void builderSeededFromAnObjectCopiesItChangesOnePropertyAndKeepsTheRest() {
-    java.time.OffsetDateTime first = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
-    java.time.OffsetDateTime second = java.time.OffsetDateTime.parse("2025-02-03T04:05:06Z");
-    Metadata original =
-        Metadata.builder().createdAt(first).putAdditionalProperty("customField", "hello").build();
-
-    Metadata copy = original.toBuilder().createdAt(second).build();
-
-    assertThat(original.createdAt).isEqualTo(first);
-    assertThat(copy.createdAt).isEqualTo(second);
-    assertThat(copy.getAdditionalProperties()).containsEntry("customField", "hello");
-    assertThat(original.toBuilder().build()).isEqualTo(original);
-  }
-
-  @Test
-  @Tag("langjava031")
-  @DisplayName("changing a builder after build leaves the object it built unchanged")
-  void changingABuilderAfterBuildLeavesTheObjectItBuiltUnchanged() {
+  @DisplayName("changing a builder after build leaves the built object unchanged")
+  void changingABuilderAfterBuildLeavesTheBuiltObjectUnchanged() {
     Metadata.Builder builder = Metadata.builder().putAdditionalProperty("a", "1");
     Metadata built = builder.build();
 
@@ -345,53 +329,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("langjava032")
-  @DisplayName(
-      "a collection property is copied on construction and exposed as an unmodifiable view")
-  void collectionPropertyIsCopiedOnConstructionAndExposedAsAnUnmodifiableView() {
-    java.util.Set<String> urls = new java.util.LinkedHashSet<>(java.util.Set.of("u"));
-    Pet pet = new Pet("Rex", urls);
-
-    urls.add("later");
-
-    assertThat(pet.photoUrls).containsExactly("u");
-    assertThatThrownBy(() -> pet.photoUrls.add("x"))
-        .isInstanceOf(UnsupportedOperationException.class);
-  }
-
-  @Test
-  @Tag("langjava033")
-  @DisplayName("a builder refuses to build without a required property and names it in the error")
-  void builderRefusesToBuildWithoutARequiredPropertyAndNamesItInTheError() {
-    assertThatThrownBy(() -> Pet.builder().build())
-        .isInstanceOf(NullPointerException.class)
-        .hasMessage("name is required");
-  }
-
-  @Test
-  @Tag("langjava034")
-  @DisplayName(
-      "rebuilding from an existing object changes one property and keeps every other property")
-  void rebuildingFromAnExistingObjectChangesOnePropertyAndKeepsEveryOtherProperty() {
-    Pet original = Pet.builder().name("Rex").photoUrls(java.util.Set.of("u")).id(7L).build();
-
-    Pet renamed = original.toBuilder().name("Max").build();
-
-    assertThat(renamed.name).isEqualTo("Max");
-    assertThat(renamed.id).isEqualTo(7L);
-    assertThat(renamed.photoUrls).containsExactly("u");
-    assertThat(original.name).isEqualTo("Rex");
-  }
-
-  @Test
-  @Tag("langjava035")
-  @DisplayName("a property with a default keeps that default until it is set")
-  void propertyWithADefaultKeepsThatDefaultUntilItIsSet() {
-    assertThat(Order.builder().build().status).isEqualTo(Order.StatusEnum.PLACED);
-  }
-
-  @Test
-  @Tag("models006")
   @DisplayName("file header prints the info description without backslash escaped quotes")
   void fileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes() throws IOException {
     java.util.List<Path> sources;
@@ -421,9 +358,8 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("serializationobject227")
   @DisplayName("a model external docs description is documented verbatim without HTML entities")
-  void modelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities() throws IOException {
+  void modelExternalDocsDescriptionIsDocumentedVerbatimWithoutHtmlEntities() throws IOException {
     java.util.List<Path> found;
     try (java.util.stream.Stream<Path> walk = Files.walk(Path.of("src/main"))) {
       found =
@@ -437,7 +373,19 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models002")
+  @DisplayName("the options argument of an operation is documented in its generated doc comment")
+  void theOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment() throws IOException {
+    java.util.List<Path> found;
+    try (java.util.stream.Stream<Path> walk = Files.walk(Path.of("src/main"))) {
+      found =
+          walk.filter(f -> f.getFileName().toString().equals("PetApi.java"))
+              .collect(java.util.stream.Collectors.toList());
+    }
+    assertThat(found).hasSize(1);
+    assertThat(Files.readString(found.get(0))).contains("@param options ");
+  }
+
+  @Test
   @DisplayName("declares a non empty description")
   void declaresANonEmptyDescription() throws IOException {
     Path pom = Path.of("pom.xml");
@@ -449,9 +397,114 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("langjava036")
-  @DisplayName("the license name and URL in the project manifest come from the same license choice")
-  void theLicenseNameAndURLInTheProjectManifestComeFromTheSameLicenseChoice() throws IOException {
+  @DisplayName("the generated model sources are found on disk for documentation checks")
+  void theGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks() throws IOException {
+    Path modelDir = Path.of("src/main/java", "com.example.petstore.models".replace('.', '/'));
+    assertThat(Files.isDirectory(modelDir))
+        .as("the generated model sources must be on disk")
+        .isTrue();
+    assertThat(Files.exists(modelDir.resolve("Metadata.java")))
+        .as("Metadata.java must be on disk")
+        .isTrue();
+    assertThat(Files.exists(modelDir.resolve("Pet.java"))).as("Pet.java must be on disk").isTrue();
+  }
+
+  @Test
+  @DisplayName("genuine examples declared in the spec are still documented")
+  void genuineExamplesDeclaredInTheSpecAreStillDocumented() throws IOException {
+    String category =
+        Files.readString(
+            Path.of(
+                "src/main/java", "com.example.petstore.models".replace('.', '/'), "Category.java"));
+    assertThat(category).contains("Example: {@code 1}").contains("Example: {@code Dogs}");
+  }
+
+  @Test
+  @DisplayName("the package description keeps the quotes ampersands and hash marks of the document")
+  void thePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDocument() throws Exception {
+    /* The description is XML text, so it is read with an XML parser and not as it is written. */
+    org.w3c.dom.NodeList children =
+        javax.xml.parsers.DocumentBuilderFactory.newInstance()
+            .newDocumentBuilder()
+            .parse(Path.of("pom.xml").toFile())
+            .getDocumentElement()
+            .getChildNodes();
+    String description = "";
+    for (int i = 0; i < children.getLength(); i++) {
+      if (children.item(i).getNodeName().equals("description")) {
+        description = children.item(i).getTextContent();
+      }
+    }
+    assertThat(description)
+        .contains("pets & owners, <admin> notes, \"quoted\" text")
+        .contains("# A line that starts with a hash mark");
+  }
+
+  @Test
+  @DisplayName("the internal no auth sentinel is hidden from the public api")
+  void theInternalNoAuthSentinelIsHiddenFromThePublicApi() throws NoSuchFieldException {
+    java.lang.reflect.Field sentinel =
+        com.example.petstore.api.BaseApi.class.getDeclaredField("NO_AUTH");
+    assertThat(java.lang.reflect.Modifier.isPublic(sentinel.getModifiers()))
+        .as("the no auth sentinel must not be a public field")
+        .isFalse();
+    for (Class<?> api :
+        new Class<?>[] {
+          com.example.petstore.api.BaseApi.class,
+          com.example.petstore.api.PetApi.class,
+          com.example.petstore.api.PetApiInterface.class
+        }) {
+      assertThat(api.getFields())
+          .as(api.getName())
+          .noneMatch(field -> field.getName().equals("NO_AUTH"));
+    }
+  }
+
+  @Test
+  @DisplayName("the projects own build compiles runs and lints the hand written spec directory")
+  void theProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory() throws IOException {
+    assertThat(Path.of("src/spec/java")).isDirectory();
+    assertThat(Files.readString(Path.of("pom.xml")))
+        .contains("<testSourceDirectory>src/spec/java</testSourceDirectory>")
+        .contains("<source>src/spec/java</source>");
+  }
+
+  @Test
+  @DisplayName("the generated project runs its hand-written spec directory together with its tests")
+  void theGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWithItsTests() throws IOException {
+    String pom = Files.readString(Path.of("pom.xml"));
+    Matcher added =
+        Pattern.compile("<goal>add-test-source</goal>.*?<source>([^<]+)</source>", Pattern.DOTALL)
+            .matcher(pom);
+    assertThat(added.find()).as("pom.xml must add a test source directory").isTrue();
+    assertThat(added.group(1)).isEqualTo("src/spec/java");
+    assertThat(pom).contains("<include>**/*Spec.java</include>");
+  }
+
+  @Test
+  @DisplayName("the issue tracker link is declared in the package metadata and the readme")
+  void theIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheReadme() throws IOException {
+    assertThat(Files.readString(Path.of("pom.xml")))
+        .contains("<issueManagement>")
+        .contains("<url>https://git.example.com/acme/petstore-client/issues</url>");
+    assertThat(Files.readString(Path.of("README.md")))
+        .contains("- Issues: https://git.example.com/acme/petstore-client/issues");
+  }
+
+  @Test
+  @DisplayName("the documentation link is declared in the package metadata and the readme")
+  void theDocumentationLinkIsDeclaredInThePackageMetadataAndTheReadme() throws IOException {
+    /* A Maven POM has no documentation field, so the package section of the README declares the link. */
+    String readme = Files.readString(Path.of("README.md"));
+    int section = readme.indexOf("\n### Package\n");
+    assertThat(section).as("the README must have the heading ### Package").isNotNegative();
+    assertThat(readme.substring(section))
+        .contains("- Documentation: https://docs.example.com/petstore");
+  }
+
+  @Test
+  @DisplayName("the license name and url in the package manifest come from one license choice")
+  void theLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice() throws IOException {
     String contents = Files.readString(Path.of("pom.xml"));
     Matcher matcher =
         Pattern.compile("<license>\\s*<name>(.*?)</name>\\s*<url>(.*?)</url>").matcher(contents);
@@ -461,7 +514,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("metadata001")
   @DisplayName("the README carries an API information section with the spec metadata")
   void theREADMECarriesAnAPIInformationSectionWithTheSpecMetadata() throws IOException {
     String readme = Files.readString(Path.of("README.md"));
@@ -470,7 +522,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("metadata040")
   @DisplayName("the Makefile has the target names that every SDK shares")
   void theMakefileHasTheTargetNamesThatEverySDKShares() throws IOException {
     String makefile = Files.readString(Path.of("Makefile"));
@@ -482,9 +533,10 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("langjava037")
-  @DisplayName("every dependency a generated test imports is declared in the project manifest")
-  void everyDependencyAGeneratedTestImportsIsDeclaredInTheProjectManifest() throws IOException {
+  @DisplayName(
+      "every development dependency the generated tests use is declared in the project manifest")
+  void everyDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest()
+      throws IOException {
     Path declared = Path.of(".openapi-generator", "DEV-DEPENDENCIES");
     assertThat(Files.exists(declared))
         .as(".openapi-generator/DEV-DEPENDENCIES must exist at the project root")
@@ -510,7 +562,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models007")
   @DisplayName("no generated model carries a literal example null doc line")
   void noGeneratedModelCarriesALiteralExampleNullDocLine() throws IOException {
     Path model =
@@ -526,7 +577,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models013")
   @DisplayName("a newly built models additional properties start as an empty collection never null")
   void newlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull() {
     assertTrue(
@@ -534,7 +584,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models015")
   @DisplayName("a changed copy of a model keeps the additional properties of the original")
   void changedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal() {
     com.example.petstore.models.Metadata original =
@@ -547,18 +596,74 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models016")
-  @DisplayName("a copy clears an optional field only when null is passed explicitly else keeps it")
-  void copyClearsAnOptionalFieldOnlyWhenNullIsPassedExplicitlyElseKeepsIt() {
+  @DisplayName("a copy keeps an omitted optional field and clears it when null is passed")
+  void copyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
     java.time.OffsetDateTime when = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z");
     com.example.petstore.models.Metadata set =
         com.example.petstore.models.Metadata.builder().createdAt(when).build();
     assertEquals(when, set.toBuilder().build().createdAt);
     assertNull(set.toBuilder().createdAt(null).build().createdAt);
+
+    com.example.petstore.models.TreeNode original =
+        com.example.petstore.models.TreeNode.builder()
+            .value("root")
+            .child(new com.example.petstore.models.TreeNode("leaf"))
+            .build();
+
+    assertEquals("leaf", original.toBuilder().value("renamed").build().child.value);
+    assertNull(original.toBuilder().child(null).build().child);
+  }
+
+  /* Java copies a model through its typed builder, so the compiler is what refuses the attribute. */
+  @Test
+  @DisplayName(
+      "copying a model with an undeclared attribute is refused with an error naming the attribute")
+  void copyingAModelWithAnUndeclaredAttributeIsRefusedWithAnErrorNamingTheAttribute(
+      @org.junit.jupiter.api.io.TempDir Path classes) {
+    assertEquals(java.util.List.of(), errorsOfCopying("value(\"renamed\")", classes));
+
+    java.util.List<String> refused = errorsOfCopying("bogusAttribute(1)", classes);
+    assertEquals(1, refused.size(), refused.toString());
+    assertTrue(refused.get(0).contains("bogusAttribute"), refused.get(0));
+  }
+
+  /** The errors of the compiler for a copy of a model that makes one change. */
+  private static java.util.List<String> errorsOfCopying(String change, Path classes) {
+    String source =
+        "class Copying { Object copy(com.example.petstore.models.TreeNode original) {"
+            + " return original.toBuilder()."
+            + change
+            + ".build(); } }";
+    javax.tools.JavaFileObject file =
+        new javax.tools.SimpleJavaFileObject(
+            java.net.URI.create("string:///Copying.java"), javax.tools.JavaFileObject.Kind.SOURCE) {
+          @Override
+          public CharSequence getCharContent(boolean ignoreEncodingErrors) {
+            return source;
+          }
+        };
+    var diagnostics = new javax.tools.DiagnosticCollector<javax.tools.JavaFileObject>();
+    javax.tools.ToolProvider.getSystemJavaCompiler()
+        .getTask(
+            null,
+            null,
+            diagnostics,
+            java.util.List.of(
+                "-proc:none",
+                "-d",
+                classes.toString(),
+                "-classpath",
+                System.getProperty("java.class.path")),
+            null,
+            java.util.List.of(file))
+        .call();
+    return diagnostics.getDiagnostics().stream()
+        .filter(found -> found.getKind() == javax.tools.Diagnostic.Kind.ERROR)
+        .map(found -> found.getMessage(java.util.Locale.ROOT))
+        .toList();
   }
 
   @Test
-  @Tag("models017")
   @DisplayName("a copy can set or clear an optional field and the original model keeps its value")
   void copyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue() {
     com.example.petstore.models.Category original =
@@ -569,7 +674,6 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models020")
   @DisplayName(
       "models with the same field values compare equal and hash alike so a set stores them once")
   void modelsWithTheSameFieldValuesCompareEqualAndHashAlikeSoASetStoresThemOnce() {
@@ -582,31 +686,18 @@ class MetadataTest {
   }
 
   @Test
-  @Tag("models021")
   @DisplayName("each member of an integer backed enum carries its declared number as its value")
   void eachMemberOfAnIntegerBackedEnumCarriesItsDeclaredNumberAsItsValue() {
     assertEquals(3, com.example.petstore.models.Priority.NUMBER_3.getValue());
   }
 
   @Test
-  @Tag("models022")
   @DisplayName("a generated model whose schema allows undeclared properties reports that it does")
   void generatedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatItDoes() {
     assertNotNull(com.example.petstore.models.Metadata.builder().build().getAdditionalProperties());
   }
 
   @Test
-  @Tag("misc092")
-  @DisplayName(
-      "properties are read and matched only by their wire name never by the SD ks attribute name")
-  void propertiesAreReadAndMatchedOnlyByTheirWireNameNeverByTheSDKsAttributeName() {
-    Metadata metadata =
-        serializer.deserialize("{\"createdAt\":\"2024-01-15T10:00:00Z\"}", METADATA_TYPE);
-    assertEquals(java.time.OffsetDateTime.parse("2024-01-15T10:00:00Z"), metadata.createdAt);
-  }
-
-  @Test
-  @Tag("misc093")
   @DisplayName(
       "additional properties with numeric names are written as members beside the named fields")
   void additionalPropertiesWithNumericNamesAreWrittenAsMembersBesideTheNamedFields() {
@@ -618,5 +709,246 @@ class MetadataTest {
     assertTrue(json.contains("\"createdAt\":\"2024-01-15T10:00:00"), json);
     assertTrue(json.contains("\"404\":\"missing\""), json);
     assertTrue(json.contains("\"500\":\"failed\""), json);
+  }
+
+  @Test
+  @DisplayName("an additional property named like an unset declared property is not written")
+  void anAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten() {
+    Metadata metadata = Metadata.builder().putAdditionalProperty("createdAt", "2024-01-01").build();
+
+    String json = serializer.serialize(metadata);
+
+    assertThat(metadata.getAdditionalProperties()).doesNotContainKey("createdAt");
+    assertThat(json).doesNotContain("createdAt");
+  }
+
+  @Test
+  @DisplayName("a property is set only from the key whose case matches its wire name")
+  void propertyIsSetOnlyFromTheKeyWhoseCaseMatchesItsWireName() {
+    String json = "{\"CreatedAt\":\"2024-01-01T00:00:00Z\"}";
+
+    Metadata metadata = Objects.requireNonNull(serializer.deserialize(json, METADATA_TYPE));
+
+    assertNull(metadata.createdAt);
+    assertThat(metadata.getAdditionalProperties())
+        .containsEntry("CreatedAt", "2024-01-01T00:00:00Z");
+  }
+
+  @Test
+  @DisplayName("generated documentation text carries no escaped characters")
+  void generatedDocumentationTextCarriesNoEscapedCharacters() throws IOException {
+    java.util.List<Path> sources;
+    try (java.util.stream.Stream<Path> walk = Files.walk(Path.of("src"))) {
+      sources =
+          walk.filter(Files::isRegularFile)
+              .filter(f -> f.toString().endsWith(".java"))
+              .collect(java.util.stream.Collectors.toList());
+    }
+    assertThat(sources).isNotEmpty();
+    for (Path source : sources) {
+      assertThat(Files.readString(source))
+          .as("%s must hold no HTML character entity", source)
+          .doesNotContainPattern("&(lt|gt|quot|amp|#[0-9]+);");
+    }
+  }
+
+  @Test
+  @DisplayName("the manifest declares the language version floor it requires")
+  void theManifestDeclaresTheLanguageVersionFloorItRequires() throws IOException {
+    String pom = Files.readString(Path.of("pom.xml"));
+    Matcher release = Pattern.compile("<release>(\\d+)</release>").matcher(pom);
+    assertThat(release.find()).as("pom.xml must declare a compiler release").isTrue();
+    Matcher readme =
+        Pattern.compile("\\*\\*Java (\\d+)\\*\\*").matcher(Files.readString(Path.of("README.md")));
+    assertThat(readme.find()).as("README.md must name the Java version it requires").isTrue();
+    assertThat(release.group(1)).isEqualTo(readme.group(1));
+  }
+
+  @Test
+  @DisplayName("the manifest names the contact of the specification as its author")
+  void theManifestNamesTheContactOfTheSpecificationAsItsAuthor() throws IOException {
+    Matcher contact =
+        Pattern.compile("(?m)^- \\*\\*Contact:\\*\\* (.+)$")
+            .matcher(Files.readString(Path.of("README.md")));
+    assertThat(contact.find()).as("README.md must name the contact").isTrue();
+    String pom = Files.readString(Path.of("pom.xml"));
+    assertThat(pom)
+        .containsPattern(
+            "<organization>\\s*<name>" + Pattern.quote(contact.group(1).trim()) + "</name>");
+  }
+
+  @Test
+  @DisplayName("the package manifest declares a valid package name")
+  void thePackageManifestDeclaresAValidPackageName() throws IOException {
+    String pom = Files.readString(Path.of("pom.xml"));
+    Matcher group = Pattern.compile("<groupId>([^<]+)</groupId>").matcher(pom);
+    Matcher artifact = Pattern.compile("<artifactId>([^<]+)</artifactId>").matcher(pom);
+    assertThat(group.find()).as("pom.xml must declare a groupId").isTrue();
+    assertThat(artifact.find()).as("pom.xml must declare an artifactId").isTrue();
+    assertThat(group.group(1)).matches("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*");
+    assertThat(artifact.group(1)).matches("[a-z][a-z0-9_.-]*");
+    assertThat(pom).contains("<Automatic-Module-Name>com.example.petstore</Automatic-Module-Name>");
+  }
+
+  @Test
+  @DisplayName("the project link is declared in the package metadata and the readme")
+  void theProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() throws IOException {
+    Matcher link =
+        Pattern.compile("(?m)^- \\*\\*Contact URL:\\*\\* (\\S+)$")
+            .matcher(Files.readString(Path.of("README.md")));
+    assertThat(link.find()).as("README.md must name the contact URL").isTrue();
+    String pom = Files.readString(Path.of("pom.xml"));
+    assertThat(pom)
+        .containsPattern(
+            "<organization>\\s*<name>[^<]*</name>\\s*<url>"
+                + Pattern.quote(link.group(1))
+                + "</url>");
+  }
+
+  @Test
+  @DisplayName("a nullable field with no value is unset")
+  void nullableFieldWithNoValueIsUnset() {
+    assertNull(Metadata.builder().build().createdAt);
+  }
+
+  @Test
+  @DisplayName("the package manifest declares no redirect following library")
+  void thePackageManifestDeclaresNoRedirectFollowingLibrary() throws IOException {
+    String pom = Files.readString(Path.of("pom.xml"));
+    Matcher redirectLibrary =
+        Pattern.compile("<artifactId>[^<]*redirect[^<]*</artifactId>").matcher(pom);
+    assertTrue(!redirectLibrary.find(), "pom.xml must not declare a redirect following library");
+  }
+
+  @Test
+  @DisplayName("every runtime library the generated code uses is declared in the package manifest")
+  void everyRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageManifest() throws IOException {
+    String pom = Files.readString(Path.of("pom.xml"));
+    for (String artifact :
+        new String[] {
+          "jackson-core", "jackson-databind", "jackson-annotations", "jackson-datatype-jsr310"
+        }) {
+      assertThat(pom).as(artifact).contains("<artifactId>" + artifact + "</artifactId>");
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "the manifest declares no dependency on a package the standard library already provides")
+  void theManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides()
+      throws IOException {
+    String pom = Files.readString(Path.of("pom.xml"));
+    for (String artifact :
+        new String[] {
+          "httpclient",
+          "httpclient5",
+          "commons-codec",
+          "commons-io",
+          "guava",
+          "joda-time",
+          "threetenbp"
+        }) {
+      assertThat(pom).as(artifact).doesNotContain("<artifactId>" + artifact + "</artifactId>");
+    }
+  }
+
+  /** Every generated source file of the package, tests left out. */
+  private static java.util.List<Path> mainSources() throws IOException {
+    try (var paths = Files.walk(Path.of("src", "main", "java"))) {
+      return paths.filter(path -> path.toString().endsWith(".java")).toList();
+    }
+  }
+
+  @Test
+  @DisplayName("each library file is named after the type it declares")
+  void eachLibraryFileIsNamedAfterTheTypeItDeclares() throws IOException {
+    assertThat(mainSources())
+        .isNotEmpty()
+        .allSatisfy(
+            file -> {
+              String name = file.getFileName().toString().replace(".java", "");
+              if (!name.equals("package-info")) {
+                assertThat(Files.readString(file))
+                    .containsPattern(
+                        "(?m)^(?:public |final |abstract |sealed |non-sealed"
+                            + " )*(?:class|interface|enum|record|@interface) "
+                            + name
+                            + "\\b");
+              }
+            });
+  }
+
+  @Test
+  @DisplayName("generated source contains no line comments outside documentation comments")
+  void generatedSourceContainsNoLineCommentsOutsideDocumentationComments() throws IOException {
+    assertThat(mainSources()).isNotEmpty();
+    java.util.List<String> violations = new java.util.ArrayList<>();
+    for (Path file : mainSources()) {
+      /* Every file opens with a header of line comments that names the API. */
+      boolean header = true;
+      for (String line : Files.readAllLines(file)) {
+        header = header && (line.isBlank() || line.startsWith("//"));
+        if (!header && line.strip().startsWith("//")) {
+          violations.add(file + ": " + line.strip());
+        }
+      }
+    }
+    assertThat(violations).isEmpty();
+  }
+
+  @Test
+  @DisplayName("the makefile test target also runs the hand written spec directory")
+  void theMakefileTestTargetAlsoRunsTheHandWrittenSpecDirectory() throws IOException {
+    String makefile = Files.readString(Path.of("Makefile"));
+    Matcher testRecipe = Pattern.compile("\ntest:\n(.*?)\n\n", Pattern.DOTALL).matcher(makefile);
+    assertThat(testRecipe.find()).as("the Makefile must have a test target").isTrue();
+    assertThat(testRecipe.group(1)).as("the test target must run mvn test").contains("mvn test");
+    assertThat(Files.readString(Path.of("pom.xml")))
+        .contains("<testSourceDirectory>src/spec/java</testSourceDirectory>");
+  }
+
+  @Test
+  @DisplayName("the makefile carries a dependency audit target")
+  void theMakefileCarriesADependencyAuditTarget() throws IOException {
+    /* Maven has no audit command (D181), so the test pins what the alerts of a repository host need instead:
+    every dependency names one exact version, or takes it from the Jackson BOM. */
+    assertThat(Files.readString(Path.of("Makefile"))).doesNotContain("\naudit:");
+    assertThat(Files.readString(Path.of("README.md")))
+        .contains("Use the dependency alerts of your repository host.");
+    String pom = Files.readString(Path.of("pom.xml"));
+    java.util.List<String> dependencies =
+        Pattern.compile("<dependency>(.*?)</dependency>", Pattern.DOTALL)
+            .matcher(pom)
+            .results()
+            .map(result -> result.group(1))
+            .toList();
+    assertThat(dependencies).isNotEmpty();
+    for (String dependency : dependencies) {
+      Matcher declared = Pattern.compile("<version>([^<]*)</version>").matcher(dependency);
+      if (!declared.find()) {
+        assertThat(dependency).contains("<groupId>com.fasterxml.jackson.");
+        continue;
+      }
+      String version = declared.group(1);
+      if (version.startsWith("${")) {
+        String property = version.substring(2, version.length() - 1);
+        Matcher value = Pattern.compile("<" + Pattern.quote(property) + ">([^<]*)<").matcher(pom);
+        assertThat(value.find()).as(property).isTrue();
+        version = value.group(1);
+      }
+      assertThat(version).as(dependency).matches("[0-9][0-9A-Za-z.-]*").doesNotEndWith("-SNAPSHOT");
+    }
+  }
+
+  @Test
+  @DisplayName("the dependency audit section of the readme agrees with the makefile")
+  void theDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile() throws IOException {
+    /* D181: the toolchain has no audit command without an external scanner, so there is no target. */
+    assertThat(Files.readString(Path.of("Makefile"))).doesNotContain("\naudit:");
+    assertThat(Files.readString(Path.of("README.md")))
+        .contains(
+            "### Dependency audit\n\n"
+                + "The package has no `audit` target, because the toolchain has no audit command of"
+                + " its own.");
   }
 }

@@ -18,188 +18,264 @@ public protocol StoreApiProtocol: Sendable {
   /// The `auditShelves` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   func auditShelves(options: AuditShelvesOptions?) async throws -> AuditShelvesResponse
   /// The `auditShelves` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   func auditShelvesWithHTTPInfo(options: AuditShelvesOptions?) async throws -> ApiResult<
     AuditShelvesResponse
   >
   /// The request of the `auditShelves` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   func auditShelvesAsRequest(options: AuditShelvesOptions?) async throws -> BuiltRequest
   /// The `auditShelves` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   func auditShelvesWithStreamingResponse(options: AuditShelvesOptions?) async throws -> ByteStream
   /// The `auditr153` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   func auditr153(options: AUDITR153Options?) async throws
   /// The `auditr153` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   func auditr153WithHTTPInfo(options: AUDITR153Options?) async throws -> ApiResult<Void>
   /// The request of the `auditr153` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   func auditr153AsRequest(options: AUDITR153Options?) async throws -> BuiltRequest
   /// The `countShelves` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   func countShelves(options: CountShelvesOptions?) async throws -> CountShelvesResponse
   /// The `countShelves` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   func countShelvesWithHTTPInfo(options: CountShelvesOptions?) async throws -> ApiResult<
     CountShelvesResponse
   >
   /// The request of the `countShelves` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   func countShelvesAsRequest(options: CountShelvesOptions?) async throws -> BuiltRequest
   /// The `countShelves` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   func countShelvesWithStreamingResponse(options: CountShelvesOptions?) async throws -> ByteStream
   /// The `createAccount` operation.
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   func createAccount(account: Account, options: CreateAccountOptions?) async throws -> Account
   /// The `createAccount` operation with its status code, headers and body.
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   func createAccountWithHTTPInfo(account: Account, options: CreateAccountOptions?) async throws
     -> ApiResult<Account>
   /// The request of the `createAccount` operation, built and not sent.
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   func createAccountAsRequest(account: Account, options: CreateAccountOptions?) async throws
     -> BuiltRequest
   /// The `createAccount` operation with its body unread and undecoded.
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   func createAccountWithStreamingResponse(account: Account, options: CreateAccountOptions?)
     async throws -> ByteStream
   /// The `deleteOrder` operation.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   func deleteOrder(orderId: Int64, options: DeleteOrderOptions?) async throws
   /// The `deleteOrder` operation with its status code, headers and body.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   func deleteOrderWithHTTPInfo(orderId: Int64, options: DeleteOrderOptions?) async throws
     -> ApiResult<Void>
   /// The request of the `deleteOrder` operation, built and not sent.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   func deleteOrderAsRequest(orderId: Int64, options: DeleteOrderOptions?) async throws
     -> BuiltRequest
   /// The `exportOrderLines` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/lines`
   func exportOrderLinesStream(options: ExportOrderLinesOptions?, streamOptions: StreamOptions?)
     async throws -> JsonLinesStream<Order>
   /// The request of the `exportOrderLines` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/lines`
   func exportOrderLinesStreamAsRequest(
     options: ExportOrderLinesOptions?, streamOptions: StreamOptions?
   ) async throws -> BuiltRequest
   /// The `exportOrderParts` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/parts`
   func exportOrderPartsStream(options: ExportOrderPartsOptions?, streamOptions: StreamOptions?)
     async throws -> JsonLinesStream<Order>
   /// The request of the `exportOrderParts` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/parts`
   func exportOrderPartsStreamAsRequest(
     options: ExportOrderPartsOptions?, streamOptions: StreamOptions?
   ) async throws -> BuiltRequest
   /// The `exportOrders` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/export`
   func exportOrdersStream(options: ExportOrdersOptions?, streamOptions: StreamOptions?) async throws
     -> JsonLinesStream<Order>
   /// The request of the `exportOrders` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/export`
   func exportOrdersStreamAsRequest(options: ExportOrdersOptions?, streamOptions: StreamOptions?)
     async throws -> BuiltRequest
   /// The `exportOrdersSequence` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/sequence`
   func exportOrdersSequenceStream(
     options: ExportOrdersSequenceOptions?, streamOptions: StreamOptions?
   ) async throws -> JsonLinesStream<Order>
   /// The request of the `exportOrdersSequence` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/sequence`
   func exportOrdersSequenceStreamAsRequest(
     options: ExportOrdersSequenceOptions?, streamOptions: StreamOptions?
   ) async throws -> BuiltRequest
   /// The `exportShelves` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   func exportShelves(options: ExportShelvesOptions?) async throws -> ExportShelvesResponse
   /// The `exportShelves` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   func exportShelvesWithHTTPInfo(options: ExportShelvesOptions?) async throws -> ApiResult<
     ExportShelvesResponse
   >
   /// The request of the `exportShelves` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   func exportShelvesAsRequest(options: ExportShelvesOptions?) async throws -> BuiltRequest
   /// The `exportShelves` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   func exportShelvesWithStreamingResponse(options: ExportShelvesOptions?) async throws -> ByteStream
   /// The `followOrders` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   func followOrders(options: FollowOrdersOptions?) async throws -> Order
   /// The `followOrders` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   func followOrdersWithHTTPInfo(options: FollowOrdersOptions?) async throws -> ApiResult<Order>
   /// The request of the `followOrders` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   func followOrdersAsRequest(options: FollowOrdersOptions?) async throws -> BuiltRequest
   /// The `followOrders` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   func followOrdersWithStreamingResponse(options: FollowOrdersOptions?) async throws -> ByteStream
   /// The `followOrders` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   func followOrdersStream(options: FollowOrdersOptions?, streamOptions: StreamOptions?) async throws
     -> SseStream<Order>
   /// The request of the `followOrders` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   func followOrdersStreamAsRequest(options: FollowOrdersOptions?, streamOptions: StreamOptions?)
     async throws -> BuiltRequest
   /// The `getAuditTrail` operation.
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   func getAuditTrail(options: GetAuditTrailOptions?) async throws -> ApiResponse
   /// The `getAuditTrail` operation with its status code, headers and body.
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   func getAuditTrailWithHTTPInfo(options: GetAuditTrailOptions?) async throws -> ApiResult<
     ApiResponse
   >
@@ -207,113 +283,161 @@ public protocol StoreApiProtocol: Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   func getAuditTrailAsRequest(options: GetAuditTrailOptions?) async throws -> BuiltRequest
   /// The `getAuditTrail` operation with its body unread and undecoded.
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   func getAuditTrailWithStreamingResponse(options: GetAuditTrailOptions?) async throws -> ByteStream
   /// The `getBySwatch` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   func getBySwatch(pathSwatch: Swatch, options: GetBySwatchOptions?) async throws -> Category
   /// The `getBySwatch` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   func getBySwatchWithHTTPInfo(pathSwatch: Swatch, options: GetBySwatchOptions?) async throws
     -> ApiResult<Category>
   /// The request of the `getBySwatch` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   func getBySwatchAsRequest(pathSwatch: Swatch, options: GetBySwatchOptions?) async throws
     -> BuiltRequest
   /// The `getBySwatch` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   func getBySwatchWithStreamingResponse(pathSwatch: Swatch, options: GetBySwatchOptions?)
     async throws -> ByteStream
   /// The `getDefaults` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   func getDefaults(options: GetDefaultsOptions?) async throws -> Defaults
   /// The `getDefaults` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   func getDefaultsWithHTTPInfo(options: GetDefaultsOptions?) async throws -> ApiResult<Defaults>
   /// The request of the `getDefaults` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   func getDefaultsAsRequest(options: GetDefaultsOptions?) async throws -> BuiltRequest
   /// The `getDefaults` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   func getDefaultsWithStreamingResponse(options: GetDefaultsOptions?) async throws -> ByteStream
   /// The `getDepartment` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   func getDepartment(options: GetDepartmentOptions?) async throws -> Department
   /// The `getDepartment` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   func getDepartmentWithHTTPInfo(options: GetDepartmentOptions?) async throws -> ApiResult<
     Department
   >
   /// The request of the `getDepartment` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   func getDepartmentAsRequest(options: GetDepartmentOptions?) async throws -> BuiltRequest
   /// The `getDepartment` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   func getDepartmentWithStreamingResponse(options: GetDepartmentOptions?) async throws -> ByteStream
   /// The `getGroupedCategories` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   func getGroupedCategories(options: GetGroupedCategoriesOptions?) async throws -> [[String:
     Category]]
   /// The `getGroupedCategories` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   func getGroupedCategoriesWithHTTPInfo(options: GetGroupedCategoriesOptions?) async throws
     -> ApiResult<[[String: Category]]>
   /// The request of the `getGroupedCategories` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   func getGroupedCategoriesAsRequest(options: GetGroupedCategoriesOptions?) async throws
     -> BuiltRequest
   /// The `getGroupedCategories` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   func getGroupedCategoriesWithStreamingResponse(options: GetGroupedCategoriesOptions?) async throws
     -> ByteStream
   /// The `getInventory` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   func getInventory(options: GetInventoryOptions?) async throws -> [String: Int]
   /// The `getInventory` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   func getInventoryWithHTTPInfo(options: GetInventoryOptions?) async throws -> ApiResult<
     [String: Int]
   >
   /// The request of the `getInventory` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   func getInventoryAsRequest(options: GetInventoryOptions?) async throws -> BuiltRequest
   /// The `getInventory` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   func getInventoryWithStreamingResponse(options: GetInventoryOptions?) async throws -> ByteStream
   /// The `getLedgerEntry` operation.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   func getLedgerEntry(accountId: String, pathParam: String, options: GetLedgerEntryOptions?)
     async throws -> ApiResponse
   /// The `getLedgerEntry` operation with its status code, headers and body.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   func getLedgerEntryWithHTTPInfo(
     accountId: String, pathParam: String, options: GetLedgerEntryOptions?
   ) async throws -> ApiResult<ApiResponse>
@@ -321,6 +445,8 @@ public protocol StoreApiProtocol: Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   func getLedgerEntryAsRequest(
     accountId: String, pathParam: String, options: GetLedgerEntryOptions?
   ) async throws -> BuiltRequest
@@ -328,323 +454,461 @@ public protocol StoreApiProtocol: Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   func getLedgerEntryWithStreamingResponse(
     accountId: String, pathParam: String, options: GetLedgerEntryOptions?
   ) async throws -> ByteStream
   /// The `getMatrix` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   func getMatrix(options: GetMatrixOptions?) async throws -> [[Int]]
   /// The `getMatrix` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   func getMatrixWithHTTPInfo(options: GetMatrixOptions?) async throws -> ApiResult<[[Int]]>
   /// The request of the `getMatrix` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   func getMatrixAsRequest(options: GetMatrixOptions?) async throws -> BuiltRequest
   /// The `getMatrix` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   func getMatrixWithStreamingResponse(options: GetMatrixOptions?) async throws -> ByteStream
   /// The `getMemo` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   func getMemo(memoId: String, server: (any GetMemoServer)?, options: GetMemoOptions?) async throws
     -> Memo
   /// The `getMemo` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   func getMemoWithHTTPInfo(memoId: String, server: (any GetMemoServer)?, options: GetMemoOptions?)
     async throws -> ApiResult<Memo>
   /// The request of the `getMemo` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   func getMemoAsRequest(memoId: String, server: (any GetMemoServer)?, options: GetMemoOptions?)
     async throws -> BuiltRequest
   /// The `getMemo` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   func getMemoWithStreamingResponse(
     memoId: String, server: (any GetMemoServer)?, options: GetMemoOptions?
   ) async throws -> ByteStream
   /// The `getNativeAmount` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   func getNativeAmount(options: GetNativeAmountOptions?) async throws -> ExactDecimal
   /// The `getNativeAmount` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   func getNativeAmountWithHTTPInfo(options: GetNativeAmountOptions?) async throws -> ApiResult<
     ExactDecimal
   >
   /// The request of the `getNativeAmount` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   func getNativeAmountAsRequest(options: GetNativeAmountOptions?) async throws -> BuiltRequest
   /// The `getNativeAmount` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   func getNativeAmountWithStreamingResponse(options: GetNativeAmountOptions?) async throws
     -> ByteStream
   /// The `getNativeValues` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   func getNativeValues(options: GetNativeValuesOptions?) async throws -> NativeValues
   /// The `getNativeValues` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   func getNativeValuesWithHTTPInfo(options: GetNativeValuesOptions?) async throws -> ApiResult<
     NativeValues
   >
   /// The request of the `getNativeValues` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   func getNativeValuesAsRequest(options: GetNativeValuesOptions?) async throws -> BuiltRequest
   /// The `getNativeValues` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   func getNativeValuesWithStreamingResponse(options: GetNativeValuesOptions?) async throws
     -> ByteStream
   /// The `getOrderById` operation.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   func getOrderById(orderId: Int64, options: GetOrderByIdOptions?) async throws -> Order
   /// The `getOrderById` operation with its status code, headers and body.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   func getOrderByIdWithHTTPInfo(orderId: Int64, options: GetOrderByIdOptions?) async throws
     -> ApiResult<Order>
   /// The request of the `getOrderById` operation, built and not sent.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   func getOrderByIdAsRequest(orderId: Int64, options: GetOrderByIdOptions?) async throws
     -> BuiltRequest
   /// The `getOrderById` operation with its body unread and undecoded.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   func getOrderByIdWithStreamingResponse(orderId: Int64, options: GetOrderByIdOptions?) async throws
     -> ByteStream
   /// The `getOrderByTrackingId` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   func getOrderByTrackingId(trackingId: UUID, options: GetOrderByTrackingIdOptions) async throws
     -> Order
   /// The `getOrderByTrackingId` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   func getOrderByTrackingIdWithHTTPInfo(trackingId: UUID, options: GetOrderByTrackingIdOptions)
     async throws -> ApiResult<Order>
   /// The request of the `getOrderByTrackingId` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   func getOrderByTrackingIdAsRequest(trackingId: UUID, options: GetOrderByTrackingIdOptions)
     async throws -> BuiltRequest
   /// The `getOrderByTrackingId` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   func getOrderByTrackingIdWithStreamingResponse(
     trackingId: UUID, options: GetOrderByTrackingIdOptions
   ) async throws -> ByteStream
   /// The `getStockItem` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   func getStockItem(options: GetStockItemOptions?) async throws -> StockItem
   /// The `getStockItem` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   func getStockItemWithHTTPInfo(options: GetStockItemOptions?) async throws -> ApiResult<StockItem>
   /// The request of the `getStockItem` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   func getStockItemAsRequest(options: GetStockItemOptions?) async throws -> BuiltRequest
   /// The `getStockItem` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   func getStockItemWithStreamingResponse(options: GetStockItemOptions?) async throws -> ByteStream
   /// The `getSwatch` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   func getSwatch(options: GetSwatchOptions?) async throws -> Swatch
   /// The `getSwatch` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   func getSwatchWithHTTPInfo(options: GetSwatchOptions?) async throws -> ApiResult<Swatch>
   /// The request of the `getSwatch` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   func getSwatchAsRequest(options: GetSwatchOptions?) async throws -> BuiltRequest
   /// The `getSwatch` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   func getSwatchWithStreamingResponse(options: GetSwatchOptions?) async throws -> ByteStream
   /// The `getSwatchGroups` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   func getSwatchGroups(options: GetSwatchGroupsOptions?) async throws -> [[String: Swatch]]
   /// The `getSwatchGroups` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   func getSwatchGroupsWithHTTPInfo(options: GetSwatchGroupsOptions?) async throws -> ApiResult<
     [[String: Swatch]]
   >
   /// The request of the `getSwatchGroups` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   func getSwatchGroupsAsRequest(options: GetSwatchGroupsOptions?) async throws -> BuiltRequest
   /// The `getSwatchGroups` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   func getSwatchGroupsWithStreamingResponse(options: GetSwatchGroupsOptions?) async throws
     -> ByteStream
   /// The `getTimestampGroups` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   func getTimestampGroups(options: GetTimestampGroupsOptions?) async throws -> [[String: Date]]
   /// The `getTimestampGroups` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   func getTimestampGroupsWithHTTPInfo(options: GetTimestampGroupsOptions?) async throws
     -> ApiResult<[[String: Date]]>
   /// The request of the `getTimestampGroups` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   func getTimestampGroupsAsRequest(options: GetTimestampGroupsOptions?) async throws -> BuiltRequest
   /// The `getTimestampGroups` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   func getTimestampGroupsWithStreamingResponse(options: GetTimestampGroupsOptions?) async throws
     -> ByteStream
   /// The `getTree` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   func getTree(options: GetTreeOptions?) async throws -> TreeNode
   /// The `getTree` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   func getTreeWithHTTPInfo(options: GetTreeOptions?) async throws -> ApiResult<TreeNode>
   /// The request of the `getTree` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   func getTreeAsRequest(options: GetTreeOptions?) async throws -> BuiltRequest
   /// The `getTree` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   func getTreeWithStreamingResponse(options: GetTreeOptions?) async throws -> ByteStream
   /// The `getWorkspace` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   func getWorkspace(quote: String, options: GetWorkspaceOptions) async throws -> Workspace
   /// The `getWorkspace` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   func getWorkspaceWithHTTPInfo(quote: String, options: GetWorkspaceOptions) async throws
     -> ApiResult<Workspace>
   /// The request of the `getWorkspace` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   func getWorkspaceAsRequest(quote: String, options: GetWorkspaceOptions) async throws
     -> BuiltRequest
   /// The `getWorkspace` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   func getWorkspaceWithStreamingResponse(quote: String, options: GetWorkspaceOptions) async throws
     -> ByteStream
   /// The `headMemo` operation.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   func headMemo(memoId: String, options: HeadMemoOptions?) async throws
   /// The `headMemo` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   func headMemoWithHTTPInfo(memoId: String, options: HeadMemoOptions?) async throws -> ApiResult<
     Void
   >
   /// The request of the `headMemo` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   func headMemoAsRequest(memoId: String, options: HeadMemoOptions?) async throws -> BuiltRequest
   /// The `listNativeAmounts` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   func listNativeAmounts(options: ListNativeAmountsOptions?) async throws -> [ExactDecimal]
   /// The `listNativeAmounts` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   func listNativeAmountsWithHTTPInfo(options: ListNativeAmountsOptions?) async throws -> ApiResult<
     [ExactDecimal]
   >
   /// The request of the `listNativeAmounts` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   func listNativeAmountsAsRequest(options: ListNativeAmountsOptions?) async throws -> BuiltRequest
   /// The `listNativeAmounts` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   func listNativeAmountsWithStreamingResponse(options: ListNativeAmountsOptions?) async throws
     -> ByteStream
   /// The `lookupAccount` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   func lookupAccount(options: LookupAccountOptions) async throws -> Account
   /// The `lookupAccount` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   func lookupAccountWithHTTPInfo(options: LookupAccountOptions) async throws -> ApiResult<Account>
   /// The request of the `lookupAccount` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   func lookupAccountAsRequest(options: LookupAccountOptions) async throws -> BuiltRequest
   /// The `lookupAccount` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   func lookupAccountWithStreamingResponse(options: LookupAccountOptions) async throws -> ByteStream
   /// The `optionsMemo` operation.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   func optionsMemo(memoId: String, options: OptionsMemoOptions?) async throws
   /// The `optionsMemo` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   func optionsMemoWithHTTPInfo(memoId: String, options: OptionsMemoOptions?) async throws
     -> ApiResult<Void>
   /// The request of the `optionsMemo` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   func optionsMemoAsRequest(memoId: String, options: OptionsMemoOptions?) async throws
     -> BuiltRequest
   /// The `patchMemo` operation.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   func patchMemo(memoId: String, memo: Memo, options: PatchMemoOptions?) async throws -> Memo
   /// The `patchMemo` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   func patchMemoWithHTTPInfo(memoId: String, memo: Memo, options: PatchMemoOptions?) async throws
     -> ApiResult<Memo>
   /// The request of the `patchMemo` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   func patchMemoAsRequest(memoId: String, memo: Memo, options: PatchMemoOptions?) async throws
     -> BuiltRequest
   /// The `patchMemo` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   func patchMemoWithStreamingResponse(memoId: String, memo: Memo, options: PatchMemoOptions?)
     async throws -> ByteStream
   /// The `placeOrder` operation.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   func placeOrder(order: Order?, options: PlaceOrderOptions?) async throws -> Order
   /// The `placeOrder` operation with its status code, headers and body.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   func placeOrderWithHTTPInfo(order: Order?, options: PlaceOrderOptions?) async throws -> ApiResult<
     Order
   >
@@ -652,176 +916,250 @@ public protocol StoreApiProtocol: Sendable {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   func placeOrderAsRequest(order: Order?, options: PlaceOrderOptions?) async throws -> BuiltRequest
   /// The `placeOrder` operation with its body unread and undecoded.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   func placeOrderWithStreamingResponse(order: Order?, options: PlaceOrderOptions?) async throws
     -> ByteStream
   /// The `planShelves` operation.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   func planShelves(options: PlanShelvesOptions) async throws -> File2
   /// The `planShelves` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   func planShelvesWithHTTPInfo(options: PlanShelvesOptions) async throws -> ApiResult<File2>
   /// The request of the `planShelves` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   func planShelvesAsRequest(options: PlanShelvesOptions) async throws -> BuiltRequest
   /// The `planShelves` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   func planShelvesWithStreamingResponse(options: PlanShelvesOptions) async throws -> ByteStream
   /// The `reserveStock` operation.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   func reserveStock(options: ReserveStockOptions?) async throws -> ReserveStockResponse
   /// The `reserveStock` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   func reserveStockWithHTTPInfo(options: ReserveStockOptions?) async throws -> ApiResult<
     ReserveStockResponse
   >
   /// The request of the `reserveStock` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   func reserveStockAsRequest(options: ReserveStockOptions?) async throws -> BuiltRequest
   /// The `reserveStock` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   func reserveStockWithStreamingResponse(options: ReserveStockOptions?) async throws -> ByteStream
   /// The `searchStore` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   func searchStore(options: SearchStoreOptions?) async throws -> [Order]
   /// The `searchStore` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   func searchStoreWithHTTPInfo(options: SearchStoreOptions?) async throws -> ApiResult<[Order]>
   /// The request of the `searchStore` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   func searchStoreAsRequest(options: SearchStoreOptions?) async throws -> BuiltRequest
   /// The `searchStore` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   func searchStoreWithStreamingResponse(options: SearchStoreOptions?) async throws -> ByteStream
   /// The `submitAllowance` operation.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   func submitAllowance(allowance: Allowance, options: SubmitAllowanceOptions?) async throws
   /// The `submitAllowance` operation with its status code, headers and body.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   func submitAllowanceWithHTTPInfo(allowance: Allowance, options: SubmitAllowanceOptions?)
     async throws -> ApiResult<Void>
   /// The request of the `submitAllowance` operation, built and not sent.
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   func submitAllowanceAsRequest(allowance: Allowance, options: SubmitAllowanceOptions?) async throws
     -> BuiltRequest
   /// The `submitTicket` operation.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   func submitTicket(submitTicket: SubmitTicket, options: SubmitTicketOptions?) async throws
     -> SubmitTicket
   /// The `submitTicket` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   func submitTicketWithHTTPInfo(submitTicket: SubmitTicket, options: SubmitTicketOptions?)
     async throws -> ApiResult<SubmitTicket>
   /// The request of the `submitTicket` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   func submitTicketAsRequest(submitTicket: SubmitTicket, options: SubmitTicketOptions?) async throws
     -> BuiltRequest
   /// The `submitTicket` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   func submitTicketWithStreamingResponse(submitTicket: SubmitTicket, options: SubmitTicketOptions?)
     async throws -> ByteStream
   /// The `submitTicket_0` operation.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   func submitTicket_0(options: SubmitTicket0Options?) async throws
   /// The `submitTicket_0` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   func submitTicket_0WithHTTPInfo(options: SubmitTicket0Options?) async throws -> ApiResult<Void>
   /// The request of the `submitTicket_0` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   func submitTicket_0AsRequest(options: SubmitTicket0Options?) async throws -> BuiltRequest
   /// The `ticketsSettings` operation.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   func ticketsSettings(ticketCode: String, options: TicketsSettingsOptions?) async throws
     -> TicketSettings
   /// The `ticketsSettings` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   func ticketsSettingsWithHTTPInfo(ticketCode: String, options: TicketsSettingsOptions?)
     async throws -> ApiResult<TicketSettings>
   /// The request of the `ticketsSettings` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   func ticketsSettingsAsRequest(ticketCode: String, options: TicketsSettingsOptions?) async throws
     -> BuiltRequest
   /// The `ticketsSettings` operation with its body unread and undecoded.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   func ticketsSettingsWithStreamingResponse(ticketCode: String, options: TicketsSettingsOptions?)
     async throws -> ByteStream
   /// The `traceMemo` operation.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   func traceMemo(memoId: String, options: TraceMemoOptions?) async throws
   /// The `traceMemo` operation with its status code, headers and body.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   func traceMemoWithHTTPInfo(memoId: String, options: TraceMemoOptions?) async throws -> ApiResult<
     Void
   >
   /// The request of the `traceMemo` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   func traceMemoAsRequest(memoId: String, options: TraceMemoOptions?) async throws -> BuiltRequest
   /// The `watchNotices` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/notices`
   func watchNoticesStream(options: WatchNoticesOptions?, streamOptions: StreamOptions?) async throws
     -> SseStream<String>
   /// The request of the `watchNotices` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/notices`
   func watchNoticesStreamAsRequest(options: WatchNoticesOptions?, streamOptions: StreamOptions?)
     async throws -> BuiltRequest
   /// The `watchOrderEnvelopes` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/envelopes`
   func watchOrderEnvelopesStream(
     options: WatchOrderEnvelopesOptions?, streamOptions: StreamOptions?
   ) async throws -> SseStream<Order>
   /// The request of the `watchOrderEnvelopes` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/envelopes`
   func watchOrderEnvelopesStreamAsRequest(
     options: WatchOrderEnvelopesOptions?, streamOptions: StreamOptions?
   ) async throws -> BuiltRequest
   /// The `watchOrders` operation as a stream; it has no buffered form.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/events`
   func watchOrdersStream(options: WatchOrdersOptions?, streamOptions: StreamOptions?) async throws
     -> SseStream<Order>
   /// The request of the `watchOrders` operation, built and not sent.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/events`
   func watchOrdersStreamAsRequest(options: WatchOrdersOptions?, streamOptions: StreamOptions?)
     async throws -> BuiltRequest
 }
@@ -831,6 +1169,8 @@ extension StoreApiProtocol {
   /// The `auditShelves` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelves() async throws -> AuditShelvesResponse {
     try await self.auditShelves(options: nil)
   }
@@ -838,6 +1178,8 @@ extension StoreApiProtocol {
   /// The `auditShelvesWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelvesWithHTTPInfo() async throws -> ApiResult<AuditShelvesResponse> {
     try await self.auditShelvesWithHTTPInfo(options: nil)
   }
@@ -845,6 +1187,8 @@ extension StoreApiProtocol {
   /// The `auditShelvesAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelvesAsRequest() async throws -> BuiltRequest {
     try await self.auditShelvesAsRequest(options: nil)
   }
@@ -852,6 +1196,8 @@ extension StoreApiProtocol {
   /// The `auditShelvesWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-audit`
   public func auditShelvesWithStreamingResponse() async throws -> ByteStream {
     try await self.auditShelvesWithStreamingResponse(options: nil)
   }
@@ -859,6 +1205,8 @@ extension StoreApiProtocol {
   /// The `auditr153` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   public func auditr153() async throws {
     try await self.auditr153(options: nil)
   }
@@ -866,6 +1214,8 @@ extension StoreApiProtocol {
   /// The `auditr153WithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   public func auditr153WithHTTPInfo() async throws -> ApiResult<Void> {
     try await self.auditr153WithHTTPInfo(options: nil)
   }
@@ -873,6 +1223,8 @@ extension StoreApiProtocol {
   /// The `auditr153AsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/audits`
   public func auditr153AsRequest() async throws -> BuiltRequest {
     try await self.auditr153AsRequest(options: nil)
   }
@@ -880,6 +1232,8 @@ extension StoreApiProtocol {
   /// The `countShelves` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelves() async throws -> CountShelvesResponse {
     try await self.countShelves(options: nil)
   }
@@ -887,6 +1241,8 @@ extension StoreApiProtocol {
   /// The `countShelvesWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelvesWithHTTPInfo() async throws -> ApiResult<CountShelvesResponse> {
     try await self.countShelvesWithHTTPInfo(options: nil)
   }
@@ -894,6 +1250,8 @@ extension StoreApiProtocol {
   /// The `countShelvesAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelvesAsRequest() async throws -> BuiltRequest {
     try await self.countShelvesAsRequest(options: nil)
   }
@@ -901,6 +1259,8 @@ extension StoreApiProtocol {
   /// The `countShelvesWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-count`
   public func countShelvesWithStreamingResponse() async throws -> ByteStream {
     try await self.countShelvesWithStreamingResponse(options: nil)
   }
@@ -909,6 +1269,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccount(account: Account) async throws -> Account {
     try await self.createAccount(account: account, options: nil)
   }
@@ -917,6 +1279,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccountWithHTTPInfo(account: Account) async throws -> ApiResult<Account> {
     try await self.createAccountWithHTTPInfo(account: account, options: nil)
   }
@@ -925,6 +1289,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccountAsRequest(account: Account) async throws -> BuiltRequest {
     try await self.createAccountAsRequest(account: account, options: nil)
   }
@@ -933,6 +1299,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Extensions: x-fern-retries={"disabled":true}
+  ///
+  /// `POST /store/account`
   public func createAccountWithStreamingResponse(account: Account) async throws -> ByteStream {
     try await self.createAccountWithStreamingResponse(account: account, options: nil)
   }
@@ -941,6 +1309,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   public func deleteOrder(orderId: Int64) async throws {
     try await self.deleteOrder(orderId: orderId, options: nil)
   }
@@ -949,6 +1319,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   public func deleteOrderWithHTTPInfo(orderId: Int64) async throws -> ApiResult<Void> {
     try await self.deleteOrderWithHTTPInfo(orderId: orderId, options: nil)
   }
@@ -957,6 +1329,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `DELETE /store/order/{orderId}`
   public func deleteOrderAsRequest(orderId: Int64) async throws -> BuiltRequest {
     try await self.deleteOrderAsRequest(orderId: orderId, options: nil)
   }
@@ -964,6 +1338,8 @@ extension StoreApiProtocol {
   /// The `exportOrderLinesStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/lines`
   public func exportOrderLinesStream() async throws -> JsonLinesStream<Order> {
     try await self.exportOrderLinesStream(options: nil, streamOptions: nil)
   }
@@ -971,6 +1347,8 @@ extension StoreApiProtocol {
   /// The `exportOrderLinesStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/lines`
   public func exportOrderLinesStreamAsRequest() async throws -> BuiltRequest {
     try await self.exportOrderLinesStreamAsRequest(options: nil, streamOptions: nil)
   }
@@ -978,6 +1356,8 @@ extension StoreApiProtocol {
   /// The `exportOrderPartsStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/parts`
   public func exportOrderPartsStream() async throws -> JsonLinesStream<Order> {
     try await self.exportOrderPartsStream(options: nil, streamOptions: nil)
   }
@@ -985,6 +1365,8 @@ extension StoreApiProtocol {
   /// The `exportOrderPartsStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/parts`
   public func exportOrderPartsStreamAsRequest() async throws -> BuiltRequest {
     try await self.exportOrderPartsStreamAsRequest(options: nil, streamOptions: nil)
   }
@@ -992,6 +1374,8 @@ extension StoreApiProtocol {
   /// The `exportOrdersStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/export`
   public func exportOrdersStream() async throws -> JsonLinesStream<Order> {
     try await self.exportOrdersStream(options: nil, streamOptions: nil)
   }
@@ -999,6 +1383,8 @@ extension StoreApiProtocol {
   /// The `exportOrdersStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/export`
   public func exportOrdersStreamAsRequest() async throws -> BuiltRequest {
     try await self.exportOrdersStreamAsRequest(options: nil, streamOptions: nil)
   }
@@ -1006,6 +1392,8 @@ extension StoreApiProtocol {
   /// The `exportOrdersSequenceStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/sequence`
   public func exportOrdersSequenceStream() async throws -> JsonLinesStream<Order> {
     try await self.exportOrdersSequenceStream(options: nil, streamOptions: nil)
   }
@@ -1013,6 +1401,8 @@ extension StoreApiProtocol {
   /// The `exportOrdersSequenceStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/sequence`
   public func exportOrdersSequenceStreamAsRequest() async throws -> BuiltRequest {
     try await self.exportOrdersSequenceStreamAsRequest(options: nil, streamOptions: nil)
   }
@@ -1020,6 +1410,8 @@ extension StoreApiProtocol {
   /// The `exportShelves` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelves() async throws -> ExportShelvesResponse {
     try await self.exportShelves(options: nil)
   }
@@ -1027,6 +1419,8 @@ extension StoreApiProtocol {
   /// The `exportShelvesWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelvesWithHTTPInfo() async throws -> ApiResult<ExportShelvesResponse> {
     try await self.exportShelvesWithHTTPInfo(options: nil)
   }
@@ -1034,6 +1428,8 @@ extension StoreApiProtocol {
   /// The `exportShelvesAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelvesAsRequest() async throws -> BuiltRequest {
     try await self.exportShelvesAsRequest(options: nil)
   }
@@ -1041,6 +1437,8 @@ extension StoreApiProtocol {
   /// The `exportShelvesWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/shelf-export`
   public func exportShelvesWithStreamingResponse() async throws -> ByteStream {
     try await self.exportShelvesWithStreamingResponse(options: nil)
   }
@@ -1048,6 +1446,8 @@ extension StoreApiProtocol {
   /// The `followOrders` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrders() async throws -> Order {
     try await self.followOrders(options: nil)
   }
@@ -1055,6 +1455,8 @@ extension StoreApiProtocol {
   /// The `followOrdersWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersWithHTTPInfo() async throws -> ApiResult<Order> {
     try await self.followOrdersWithHTTPInfo(options: nil)
   }
@@ -1062,6 +1464,8 @@ extension StoreApiProtocol {
   /// The `followOrdersAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersAsRequest() async throws -> BuiltRequest {
     try await self.followOrdersAsRequest(options: nil)
   }
@@ -1069,6 +1473,8 @@ extension StoreApiProtocol {
   /// The `followOrdersWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersWithStreamingResponse() async throws -> ByteStream {
     try await self.followOrdersWithStreamingResponse(options: nil)
   }
@@ -1076,6 +1482,8 @@ extension StoreApiProtocol {
   /// The `followOrdersStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersStream() async throws -> SseStream<Order> {
     try await self.followOrdersStream(options: nil, streamOptions: nil)
   }
@@ -1083,6 +1491,8 @@ extension StoreApiProtocol {
   /// The `followOrdersStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/feed`
   public func followOrdersStreamAsRequest() async throws -> BuiltRequest {
     try await self.followOrdersStreamAsRequest(options: nil, streamOptions: nil)
   }
@@ -1091,6 +1501,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrail() async throws -> ApiResponse {
     try await self.getAuditTrail(options: nil)
   }
@@ -1099,6 +1511,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrailWithHTTPInfo() async throws -> ApiResult<ApiResponse> {
     try await self.getAuditTrailWithHTTPInfo(options: nil)
   }
@@ -1107,6 +1521,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrailAsRequest() async throws -> BuiltRequest {
     try await self.getAuditTrailAsRequest(options: nil)
   }
@@ -1115,6 +1531,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBearer and apiKeyHeader
+  ///
+  /// `GET /store/audit`
   public func getAuditTrailWithStreamingResponse() async throws -> ByteStream {
     try await self.getAuditTrailWithStreamingResponse(options: nil)
   }
@@ -1122,6 +1540,8 @@ extension StoreApiProtocol {
   /// The `getBySwatch` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatch(pathSwatch: Swatch) async throws -> Category {
     try await self.getBySwatch(pathSwatch: pathSwatch, options: nil)
   }
@@ -1129,6 +1549,8 @@ extension StoreApiProtocol {
   /// The `getBySwatchWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatchWithHTTPInfo(pathSwatch: Swatch) async throws -> ApiResult<Category> {
     try await self.getBySwatchWithHTTPInfo(pathSwatch: pathSwatch, options: nil)
   }
@@ -1136,6 +1558,8 @@ extension StoreApiProtocol {
   /// The `getBySwatchAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatchAsRequest(pathSwatch: Swatch) async throws -> BuiltRequest {
     try await self.getBySwatchAsRequest(pathSwatch: pathSwatch, options: nil)
   }
@@ -1143,6 +1567,8 @@ extension StoreApiProtocol {
   /// The `getBySwatchWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/by-swatch/{pathSwatch}`
   public func getBySwatchWithStreamingResponse(pathSwatch: Swatch) async throws -> ByteStream {
     try await self.getBySwatchWithStreamingResponse(pathSwatch: pathSwatch, options: nil)
   }
@@ -1150,6 +1576,8 @@ extension StoreApiProtocol {
   /// The `getDefaults` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaults() async throws -> Defaults {
     try await self.getDefaults(options: nil)
   }
@@ -1157,6 +1585,8 @@ extension StoreApiProtocol {
   /// The `getDefaultsWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaultsWithHTTPInfo() async throws -> ApiResult<Defaults> {
     try await self.getDefaultsWithHTTPInfo(options: nil)
   }
@@ -1164,6 +1594,8 @@ extension StoreApiProtocol {
   /// The `getDefaultsAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaultsAsRequest() async throws -> BuiltRequest {
     try await self.getDefaultsAsRequest(options: nil)
   }
@@ -1171,6 +1603,8 @@ extension StoreApiProtocol {
   /// The `getDefaultsWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/defaults`
   public func getDefaultsWithStreamingResponse() async throws -> ByteStream {
     try await self.getDefaultsWithStreamingResponse(options: nil)
   }
@@ -1178,6 +1612,8 @@ extension StoreApiProtocol {
   /// The `getDepartment` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartment() async throws -> Department {
     try await self.getDepartment(options: nil)
   }
@@ -1185,6 +1621,8 @@ extension StoreApiProtocol {
   /// The `getDepartmentWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartmentWithHTTPInfo() async throws -> ApiResult<Department> {
     try await self.getDepartmentWithHTTPInfo(options: nil)
   }
@@ -1192,6 +1630,8 @@ extension StoreApiProtocol {
   /// The `getDepartmentAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartmentAsRequest() async throws -> BuiltRequest {
     try await self.getDepartmentAsRequest(options: nil)
   }
@@ -1199,6 +1639,8 @@ extension StoreApiProtocol {
   /// The `getDepartmentWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/department`
   public func getDepartmentWithStreamingResponse() async throws -> ByteStream {
     try await self.getDepartmentWithStreamingResponse(options: nil)
   }
@@ -1206,6 +1648,8 @@ extension StoreApiProtocol {
   /// The `getGroupedCategories` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategories() async throws -> [[String: Category]] {
     try await self.getGroupedCategories(options: nil)
   }
@@ -1213,6 +1657,8 @@ extension StoreApiProtocol {
   /// The `getGroupedCategoriesWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategoriesWithHTTPInfo() async throws -> ApiResult<[[String: Category]]> {
     try await self.getGroupedCategoriesWithHTTPInfo(options: nil)
   }
@@ -1220,6 +1666,8 @@ extension StoreApiProtocol {
   /// The `getGroupedCategoriesAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategoriesAsRequest() async throws -> BuiltRequest {
     try await self.getGroupedCategoriesAsRequest(options: nil)
   }
@@ -1227,6 +1675,8 @@ extension StoreApiProtocol {
   /// The `getGroupedCategoriesWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/grouped-categories`
   public func getGroupedCategoriesWithStreamingResponse() async throws -> ByteStream {
     try await self.getGroupedCategoriesWithStreamingResponse(options: nil)
   }
@@ -1234,6 +1684,8 @@ extension StoreApiProtocol {
   /// The `getInventory` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventory() async throws -> [String: Int] {
     try await self.getInventory(options: nil)
   }
@@ -1241,6 +1693,8 @@ extension StoreApiProtocol {
   /// The `getInventoryWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventoryWithHTTPInfo() async throws -> ApiResult<[String: Int]> {
     try await self.getInventoryWithHTTPInfo(options: nil)
   }
@@ -1248,6 +1702,8 @@ extension StoreApiProtocol {
   /// The `getInventoryAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventoryAsRequest() async throws -> BuiltRequest {
     try await self.getInventoryAsRequest(options: nil)
   }
@@ -1255,6 +1711,8 @@ extension StoreApiProtocol {
   /// The `getInventoryWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/inventory`
   public func getInventoryWithStreamingResponse() async throws -> ByteStream {
     try await self.getInventoryWithStreamingResponse(options: nil)
   }
@@ -1263,6 +1721,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntry(accountId: String, pathParam: String) async throws -> ApiResponse {
     try await self.getLedgerEntry(accountId: accountId, pathParam: pathParam, options: nil)
   }
@@ -1271,6 +1731,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntryWithHTTPInfo(accountId: String, pathParam: String) async throws
     -> ApiResult<ApiResponse>
   {
@@ -1282,6 +1744,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntryAsRequest(accountId: String, pathParam: String) async throws
     -> BuiltRequest
   {
@@ -1292,6 +1756,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/ledgers/{accountId}/{path}`
   public func getLedgerEntryWithStreamingResponse(accountId: String, pathParam: String) async throws
     -> ByteStream
   {
@@ -1302,6 +1768,8 @@ extension StoreApiProtocol {
   /// The `getMatrix` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrix() async throws -> [[Int]] {
     try await self.getMatrix(options: nil)
   }
@@ -1309,6 +1777,8 @@ extension StoreApiProtocol {
   /// The `getMatrixWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrixWithHTTPInfo() async throws -> ApiResult<[[Int]]> {
     try await self.getMatrixWithHTTPInfo(options: nil)
   }
@@ -1316,6 +1786,8 @@ extension StoreApiProtocol {
   /// The `getMatrixAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrixAsRequest() async throws -> BuiltRequest {
     try await self.getMatrixAsRequest(options: nil)
   }
@@ -1323,6 +1795,8 @@ extension StoreApiProtocol {
   /// The `getMatrixWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/matrix`
   public func getMatrixWithStreamingResponse() async throws -> ByteStream {
     try await self.getMatrixWithStreamingResponse(options: nil)
   }
@@ -1330,6 +1804,8 @@ extension StoreApiProtocol {
   /// The `getMemo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemo(memoId: String) async throws -> Memo {
     try await self.getMemo(memoId: memoId, server: nil, options: nil)
   }
@@ -1337,6 +1813,8 @@ extension StoreApiProtocol {
   /// The `getMemoWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemoWithHTTPInfo(memoId: String) async throws -> ApiResult<Memo> {
     try await self.getMemoWithHTTPInfo(memoId: memoId, server: nil, options: nil)
   }
@@ -1344,6 +1822,8 @@ extension StoreApiProtocol {
   /// The `getMemoAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemoAsRequest(memoId: String) async throws -> BuiltRequest {
     try await self.getMemoAsRequest(memoId: memoId, server: nil, options: nil)
   }
@@ -1351,6 +1831,8 @@ extension StoreApiProtocol {
   /// The `getMemoWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/memos/{memoId}`
   public func getMemoWithStreamingResponse(memoId: String) async throws -> ByteStream {
     try await self.getMemoWithStreamingResponse(memoId: memoId, server: nil, options: nil)
   }
@@ -1358,6 +1840,8 @@ extension StoreApiProtocol {
   /// The `getNativeAmount` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmount() async throws -> ExactDecimal {
     try await self.getNativeAmount(options: nil)
   }
@@ -1365,6 +1849,8 @@ extension StoreApiProtocol {
   /// The `getNativeAmountWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmountWithHTTPInfo() async throws -> ApiResult<ExactDecimal> {
     try await self.getNativeAmountWithHTTPInfo(options: nil)
   }
@@ -1372,6 +1858,8 @@ extension StoreApiProtocol {
   /// The `getNativeAmountAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmountAsRequest() async throws -> BuiltRequest {
     try await self.getNativeAmountAsRequest(options: nil)
   }
@@ -1379,6 +1867,8 @@ extension StoreApiProtocol {
   /// The `getNativeAmountWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amount`
   public func getNativeAmountWithStreamingResponse() async throws -> ByteStream {
     try await self.getNativeAmountWithStreamingResponse(options: nil)
   }
@@ -1386,6 +1876,8 @@ extension StoreApiProtocol {
   /// The `getNativeValues` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValues() async throws -> NativeValues {
     try await self.getNativeValues(options: nil)
   }
@@ -1393,6 +1885,8 @@ extension StoreApiProtocol {
   /// The `getNativeValuesWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValuesWithHTTPInfo() async throws -> ApiResult<NativeValues> {
     try await self.getNativeValuesWithHTTPInfo(options: nil)
   }
@@ -1400,6 +1894,8 @@ extension StoreApiProtocol {
   /// The `getNativeValuesAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValuesAsRequest() async throws -> BuiltRequest {
     try await self.getNativeValuesAsRequest(options: nil)
   }
@@ -1407,6 +1903,8 @@ extension StoreApiProtocol {
   /// The `getNativeValuesWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values`
   public func getNativeValuesWithStreamingResponse() async throws -> ByteStream {
     try await self.getNativeValuesWithStreamingResponse(options: nil)
   }
@@ -1415,6 +1913,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderById(orderId: Int64) async throws -> Order {
     try await self.getOrderById(orderId: orderId, options: nil)
   }
@@ -1423,6 +1923,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderByIdWithHTTPInfo(orderId: Int64) async throws -> ApiResult<Order> {
     try await self.getOrderByIdWithHTTPInfo(orderId: orderId, options: nil)
   }
@@ -1431,6 +1933,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderByIdAsRequest(orderId: Int64) async throws -> BuiltRequest {
     try await self.getOrderByIdAsRequest(orderId: orderId, options: nil)
   }
@@ -1439,6 +1943,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `GET /store/order/{orderId}`
   public func getOrderByIdWithStreamingResponse(orderId: Int64) async throws -> ByteStream {
     try await self.getOrderByIdWithStreamingResponse(orderId: orderId, options: nil)
   }
@@ -1446,6 +1952,8 @@ extension StoreApiProtocol {
   /// The `getOrderByTrackingId` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingId(trackingId: UUID, options: GetOrderByTrackingIdOptions)
     async throws -> Order
   {
@@ -1455,6 +1963,8 @@ extension StoreApiProtocol {
   /// The `getOrderByTrackingIdWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingIdWithHTTPInfo(
     trackingId: UUID, options: GetOrderByTrackingIdOptions
   ) async throws -> ApiResult<Order> {
@@ -1464,6 +1974,8 @@ extension StoreApiProtocol {
   /// The `getOrderByTrackingIdAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingIdAsRequest(trackingId: UUID, options: GetOrderByTrackingIdOptions)
     async throws -> BuiltRequest
   {
@@ -1473,6 +1985,8 @@ extension StoreApiProtocol {
   /// The `getOrderByTrackingIdWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/order/by-tracking/{trackingId}`
   public func getOrderByTrackingIdWithStreamingResponse(
     trackingId: UUID, options: GetOrderByTrackingIdOptions
   ) async throws -> ByteStream {
@@ -1483,6 +1997,8 @@ extension StoreApiProtocol {
   /// The `getStockItem` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItem() async throws -> StockItem {
     try await self.getStockItem(options: nil)
   }
@@ -1490,6 +2006,8 @@ extension StoreApiProtocol {
   /// The `getStockItemWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItemWithHTTPInfo() async throws -> ApiResult<StockItem> {
     try await self.getStockItemWithHTTPInfo(options: nil)
   }
@@ -1497,6 +2015,8 @@ extension StoreApiProtocol {
   /// The `getStockItemAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItemAsRequest() async throws -> BuiltRequest {
     try await self.getStockItemAsRequest(options: nil)
   }
@@ -1504,6 +2024,8 @@ extension StoreApiProtocol {
   /// The `getStockItemWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/stock-item`
   public func getStockItemWithStreamingResponse() async throws -> ByteStream {
     try await self.getStockItemWithStreamingResponse(options: nil)
   }
@@ -1511,6 +2033,8 @@ extension StoreApiProtocol {
   /// The `getSwatch` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatch() async throws -> Swatch {
     try await self.getSwatch(options: nil)
   }
@@ -1518,6 +2042,8 @@ extension StoreApiProtocol {
   /// The `getSwatchWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatchWithHTTPInfo() async throws -> ApiResult<Swatch> {
     try await self.getSwatchWithHTTPInfo(options: nil)
   }
@@ -1525,6 +2051,8 @@ extension StoreApiProtocol {
   /// The `getSwatchAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatchAsRequest() async throws -> BuiltRequest {
     try await self.getSwatchAsRequest(options: nil)
   }
@@ -1532,6 +2060,8 @@ extension StoreApiProtocol {
   /// The `getSwatchWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch`
   public func getSwatchWithStreamingResponse() async throws -> ByteStream {
     try await self.getSwatchWithStreamingResponse(options: nil)
   }
@@ -1539,6 +2069,8 @@ extension StoreApiProtocol {
   /// The `getSwatchGroups` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroups() async throws -> [[String: Swatch]] {
     try await self.getSwatchGroups(options: nil)
   }
@@ -1546,6 +2078,8 @@ extension StoreApiProtocol {
   /// The `getSwatchGroupsWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroupsWithHTTPInfo() async throws -> ApiResult<[[String: Swatch]]> {
     try await self.getSwatchGroupsWithHTTPInfo(options: nil)
   }
@@ -1553,6 +2087,8 @@ extension StoreApiProtocol {
   /// The `getSwatchGroupsAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroupsAsRequest() async throws -> BuiltRequest {
     try await self.getSwatchGroupsAsRequest(options: nil)
   }
@@ -1560,6 +2096,8 @@ extension StoreApiProtocol {
   /// The `getSwatchGroupsWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/swatch-groups`
   public func getSwatchGroupsWithStreamingResponse() async throws -> ByteStream {
     try await self.getSwatchGroupsWithStreamingResponse(options: nil)
   }
@@ -1567,6 +2105,8 @@ extension StoreApiProtocol {
   /// The `getTimestampGroups` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroups() async throws -> [[String: Date]] {
     try await self.getTimestampGroups(options: nil)
   }
@@ -1574,6 +2114,8 @@ extension StoreApiProtocol {
   /// The `getTimestampGroupsWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroupsWithHTTPInfo() async throws -> ApiResult<[[String: Date]]> {
     try await self.getTimestampGroupsWithHTTPInfo(options: nil)
   }
@@ -1581,6 +2123,8 @@ extension StoreApiProtocol {
   /// The `getTimestampGroupsAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroupsAsRequest() async throws -> BuiltRequest {
     try await self.getTimestampGroupsAsRequest(options: nil)
   }
@@ -1588,6 +2132,8 @@ extension StoreApiProtocol {
   /// The `getTimestampGroupsWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/timestamp-groups`
   public func getTimestampGroupsWithStreamingResponse() async throws -> ByteStream {
     try await self.getTimestampGroupsWithStreamingResponse(options: nil)
   }
@@ -1595,6 +2141,8 @@ extension StoreApiProtocol {
   /// The `getTree` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTree() async throws -> TreeNode {
     try await self.getTree(options: nil)
   }
@@ -1602,6 +2150,8 @@ extension StoreApiProtocol {
   /// The `getTreeWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTreeWithHTTPInfo() async throws -> ApiResult<TreeNode> {
     try await self.getTreeWithHTTPInfo(options: nil)
   }
@@ -1609,6 +2159,8 @@ extension StoreApiProtocol {
   /// The `getTreeAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTreeAsRequest() async throws -> BuiltRequest {
     try await self.getTreeAsRequest(options: nil)
   }
@@ -1616,6 +2168,8 @@ extension StoreApiProtocol {
   /// The `getTreeWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tree`
   public func getTreeWithStreamingResponse() async throws -> ByteStream {
     try await self.getTreeWithStreamingResponse(options: nil)
   }
@@ -1623,6 +2177,8 @@ extension StoreApiProtocol {
   /// The `getWorkspace` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspace(quote: String, options: GetWorkspaceOptions) async throws -> Workspace {
     try await self.getWorkspace(quote: quote, options: options)
   }
@@ -1630,6 +2186,8 @@ extension StoreApiProtocol {
   /// The `getWorkspaceWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspaceWithHTTPInfo(quote: String, options: GetWorkspaceOptions) async throws
     -> ApiResult<Workspace>
   {
@@ -1639,6 +2197,8 @@ extension StoreApiProtocol {
   /// The `getWorkspaceAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspaceAsRequest(quote: String, options: GetWorkspaceOptions) async throws
     -> BuiltRequest
   {
@@ -1648,6 +2208,8 @@ extension StoreApiProtocol {
   /// The `getWorkspaceWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/workspaces/{quote}`
   public func getWorkspaceWithStreamingResponse(quote: String, options: GetWorkspaceOptions)
     async throws -> ByteStream
   {
@@ -1657,6 +2219,8 @@ extension StoreApiProtocol {
   /// The `headMemo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   public func headMemo(memoId: String) async throws {
     try await self.headMemo(memoId: memoId, options: nil)
   }
@@ -1664,6 +2228,8 @@ extension StoreApiProtocol {
   /// The `headMemoWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   public func headMemoWithHTTPInfo(memoId: String) async throws -> ApiResult<Void> {
     try await self.headMemoWithHTTPInfo(memoId: memoId, options: nil)
   }
@@ -1671,6 +2237,8 @@ extension StoreApiProtocol {
   /// The `headMemoAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `HEAD /store/memos/{memoId}/revisions`
   public func headMemoAsRequest(memoId: String) async throws -> BuiltRequest {
     try await self.headMemoAsRequest(memoId: memoId, options: nil)
   }
@@ -1678,6 +2246,8 @@ extension StoreApiProtocol {
   /// The `listNativeAmounts` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmounts() async throws -> [ExactDecimal] {
     try await self.listNativeAmounts(options: nil)
   }
@@ -1685,6 +2255,8 @@ extension StoreApiProtocol {
   /// The `listNativeAmountsWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmountsWithHTTPInfo() async throws -> ApiResult<[ExactDecimal]> {
     try await self.listNativeAmountsWithHTTPInfo(options: nil)
   }
@@ -1692,6 +2264,8 @@ extension StoreApiProtocol {
   /// The `listNativeAmountsAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmountsAsRequest() async throws -> BuiltRequest {
     try await self.listNativeAmountsAsRequest(options: nil)
   }
@@ -1699,6 +2273,8 @@ extension StoreApiProtocol {
   /// The `listNativeAmountsWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/native-values/amounts`
   public func listNativeAmountsWithStreamingResponse() async throws -> ByteStream {
     try await self.listNativeAmountsWithStreamingResponse(options: nil)
   }
@@ -1706,6 +2282,8 @@ extension StoreApiProtocol {
   /// The `lookupAccount` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccount(options: LookupAccountOptions) async throws -> Account {
     try await self.lookupAccount(options: options)
   }
@@ -1713,6 +2291,8 @@ extension StoreApiProtocol {
   /// The `lookupAccountWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccountWithHTTPInfo(options: LookupAccountOptions) async throws -> ApiResult<
     Account
   > {
@@ -1722,6 +2302,8 @@ extension StoreApiProtocol {
   /// The `lookupAccountAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccountAsRequest(options: LookupAccountOptions) async throws -> BuiltRequest {
     try await self.lookupAccountAsRequest(options: options)
   }
@@ -1729,6 +2311,8 @@ extension StoreApiProtocol {
   /// The `lookupAccountWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/account/lookup`
   public func lookupAccountWithStreamingResponse(options: LookupAccountOptions) async throws
     -> ByteStream
   {
@@ -1738,6 +2322,8 @@ extension StoreApiProtocol {
   /// The `optionsMemo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   public func optionsMemo(memoId: String) async throws {
     try await self.optionsMemo(memoId: memoId, options: nil)
   }
@@ -1745,6 +2331,8 @@ extension StoreApiProtocol {
   /// The `optionsMemoWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   public func optionsMemoWithHTTPInfo(memoId: String) async throws -> ApiResult<Void> {
     try await self.optionsMemoWithHTTPInfo(memoId: memoId, options: nil)
   }
@@ -1752,6 +2340,8 @@ extension StoreApiProtocol {
   /// The `optionsMemoAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `OPTIONS /store/memos/{memoId}/revisions`
   public func optionsMemoAsRequest(memoId: String) async throws -> BuiltRequest {
     try await self.optionsMemoAsRequest(memoId: memoId, options: nil)
   }
@@ -1759,6 +2349,8 @@ extension StoreApiProtocol {
   /// The `patchMemo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemo(memoId: String, memo: Memo) async throws -> Memo {
     try await self.patchMemo(memoId: memoId, memo: memo, options: nil)
   }
@@ -1766,6 +2358,8 @@ extension StoreApiProtocol {
   /// The `patchMemoWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemoWithHTTPInfo(memoId: String, memo: Memo) async throws -> ApiResult<Memo> {
     try await self.patchMemoWithHTTPInfo(memoId: memoId, memo: memo, options: nil)
   }
@@ -1773,6 +2367,8 @@ extension StoreApiProtocol {
   /// The `patchMemoAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemoAsRequest(memoId: String, memo: Memo) async throws -> BuiltRequest {
     try await self.patchMemoAsRequest(memoId: memoId, memo: memo, options: nil)
   }
@@ -1780,6 +2376,8 @@ extension StoreApiProtocol {
   /// The `patchMemoWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `PATCH /store/memos/{memoId}/revisions`
   public func patchMemoWithStreamingResponse(memoId: String, memo: Memo) async throws -> ByteStream
   {
     try await self.patchMemoWithStreamingResponse(memoId: memoId, memo: memo, options: nil)
@@ -1789,6 +2387,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrder() async throws -> Order {
     try await self.placeOrder(order: nil, options: nil)
   }
@@ -1797,6 +2397,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrderWithHTTPInfo() async throws -> ApiResult<Order> {
     try await self.placeOrderWithHTTPInfo(order: nil, options: nil)
   }
@@ -1805,6 +2407,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrderAsRequest() async throws -> BuiltRequest {
     try await self.placeOrderAsRequest(order: nil, options: nil)
   }
@@ -1813,6 +2417,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/order`
   public func placeOrderWithStreamingResponse() async throws -> ByteStream {
     try await self.placeOrderWithStreamingResponse(order: nil, options: nil)
   }
@@ -1820,6 +2426,8 @@ extension StoreApiProtocol {
   /// The `planShelves` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelves(options: PlanShelvesOptions) async throws -> File2 {
     try await self.planShelves(options: options)
   }
@@ -1827,6 +2435,8 @@ extension StoreApiProtocol {
   /// The `planShelvesWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelvesWithHTTPInfo(options: PlanShelvesOptions) async throws -> ApiResult<File2>
   {
     try await self.planShelvesWithHTTPInfo(options: options)
@@ -1835,6 +2445,8 @@ extension StoreApiProtocol {
   /// The `planShelvesAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelvesAsRequest(options: PlanShelvesOptions) async throws -> BuiltRequest {
     try await self.planShelvesAsRequest(options: options)
   }
@@ -1842,6 +2454,8 @@ extension StoreApiProtocol {
   /// The `planShelvesWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/shelf-plan`
   public func planShelvesWithStreamingResponse(options: PlanShelvesOptions) async throws
     -> ByteStream
   {
@@ -1851,6 +2465,8 @@ extension StoreApiProtocol {
   /// The `reserveStock` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStock() async throws -> ReserveStockResponse {
     try await self.reserveStock(options: nil)
   }
@@ -1858,6 +2474,8 @@ extension StoreApiProtocol {
   /// The `reserveStockWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStockWithHTTPInfo() async throws -> ApiResult<ReserveStockResponse> {
     try await self.reserveStockWithHTTPInfo(options: nil)
   }
@@ -1865,6 +2483,8 @@ extension StoreApiProtocol {
   /// The `reserveStockAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStockAsRequest() async throws -> BuiltRequest {
     try await self.reserveStockAsRequest(options: nil)
   }
@@ -1872,6 +2492,8 @@ extension StoreApiProtocol {
   /// The `reserveStockWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/reservation`
   public func reserveStockWithStreamingResponse() async throws -> ByteStream {
     try await self.reserveStockWithStreamingResponse(options: nil)
   }
@@ -1879,6 +2501,8 @@ extension StoreApiProtocol {
   /// The `searchStore` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStore() async throws -> [Order] {
     try await self.searchStore(options: nil)
   }
@@ -1886,6 +2510,8 @@ extension StoreApiProtocol {
   /// The `searchStoreWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStoreWithHTTPInfo() async throws -> ApiResult<[Order]> {
     try await self.searchStoreWithHTTPInfo(options: nil)
   }
@@ -1893,6 +2519,8 @@ extension StoreApiProtocol {
   /// The `searchStoreAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStoreAsRequest() async throws -> BuiltRequest {
     try await self.searchStoreAsRequest(options: nil)
   }
@@ -1900,6 +2528,8 @@ extension StoreApiProtocol {
   /// The `searchStoreWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/search`
   public func searchStoreWithStreamingResponse() async throws -> ByteStream {
     try await self.searchStoreWithStreamingResponse(options: nil)
   }
@@ -1908,6 +2538,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   public func submitAllowance(allowance: Allowance) async throws {
     try await self.submitAllowance(allowance: allowance, options: nil)
   }
@@ -1916,6 +2548,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   public func submitAllowanceWithHTTPInfo(allowance: Allowance) async throws -> ApiResult<Void> {
     try await self.submitAllowanceWithHTTPInfo(allowance: allowance, options: nil)
   }
@@ -1924,6 +2558,8 @@ extension StoreApiProtocol {
   ///
   /// - Tags: store
   /// - Security: petStoreBasic or petStoreBearer
+  ///
+  /// `POST /store/allowance`
   public func submitAllowanceAsRequest(allowance: Allowance) async throws -> BuiltRequest {
     try await self.submitAllowanceAsRequest(allowance: allowance, options: nil)
   }
@@ -1931,6 +2567,8 @@ extension StoreApiProtocol {
   /// The `submitTicket` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicket(submitTicket: SubmitTicket) async throws -> SubmitTicket {
     try await self.submitTicket(submitTicket: submitTicket, options: nil)
   }
@@ -1938,6 +2576,8 @@ extension StoreApiProtocol {
   /// The `submitTicketWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicketWithHTTPInfo(submitTicket: SubmitTicket) async throws -> ApiResult<
     SubmitTicket
   > {
@@ -1947,6 +2587,8 @@ extension StoreApiProtocol {
   /// The `submitTicketAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicketAsRequest(submitTicket: SubmitTicket) async throws -> BuiltRequest {
     try await self.submitTicketAsRequest(submitTicket: submitTicket, options: nil)
   }
@@ -1954,6 +2596,8 @@ extension StoreApiProtocol {
   /// The `submitTicketWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets`
   public func submitTicketWithStreamingResponse(submitTicket: SubmitTicket) async throws
     -> ByteStream
   {
@@ -1963,6 +2607,8 @@ extension StoreApiProtocol {
   /// The `submitTicket_0` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   public func submitTicket_0() async throws {
     try await self.submitTicket_0(options: nil)
   }
@@ -1970,6 +2616,8 @@ extension StoreApiProtocol {
   /// The `submitTicket_0WithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   public func submitTicket_0WithHTTPInfo() async throws -> ApiResult<Void> {
     try await self.submitTicket_0WithHTTPInfo(options: nil)
   }
@@ -1977,6 +2625,8 @@ extension StoreApiProtocol {
   /// The `submitTicket_0AsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `POST /store/tickets/resubmissions`
   public func submitTicket_0AsRequest() async throws -> BuiltRequest {
     try await self.submitTicket_0AsRequest(options: nil)
   }
@@ -1984,6 +2634,8 @@ extension StoreApiProtocol {
   /// The `ticketsSettings` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettings(ticketCode: String) async throws -> TicketSettings {
     try await self.ticketsSettings(ticketCode: ticketCode, options: nil)
   }
@@ -1991,6 +2643,8 @@ extension StoreApiProtocol {
   /// The `ticketsSettingsWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettingsWithHTTPInfo(ticketCode: String) async throws -> ApiResult<
     TicketSettings
   > {
@@ -2000,6 +2654,8 @@ extension StoreApiProtocol {
   /// The `ticketsSettingsAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettingsAsRequest(ticketCode: String) async throws -> BuiltRequest {
     try await self.ticketsSettingsAsRequest(ticketCode: ticketCode, options: nil)
   }
@@ -2007,6 +2663,8 @@ extension StoreApiProtocol {
   /// The `ticketsSettingsWithStreamingResponse` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/tickets/settings/{ticketCode}`
   public func ticketsSettingsWithStreamingResponse(ticketCode: String) async throws -> ByteStream {
     try await self.ticketsSettingsWithStreamingResponse(ticketCode: ticketCode, options: nil)
   }
@@ -2014,6 +2672,8 @@ extension StoreApiProtocol {
   /// The `traceMemo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   public func traceMemo(memoId: String) async throws {
     try await self.traceMemo(memoId: memoId, options: nil)
   }
@@ -2021,6 +2681,8 @@ extension StoreApiProtocol {
   /// The `traceMemoWithHTTPInfo` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   public func traceMemoWithHTTPInfo(memoId: String) async throws -> ApiResult<Void> {
     try await self.traceMemoWithHTTPInfo(memoId: memoId, options: nil)
   }
@@ -2028,6 +2690,8 @@ extension StoreApiProtocol {
   /// The `traceMemoAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `TRACE /store/memos/{memoId}/revisions`
   public func traceMemoAsRequest(memoId: String) async throws -> BuiltRequest {
     try await self.traceMemoAsRequest(memoId: memoId, options: nil)
   }
@@ -2035,6 +2699,8 @@ extension StoreApiProtocol {
   /// The `watchNoticesStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/notices`
   public func watchNoticesStream() async throws -> SseStream<String> {
     try await self.watchNoticesStream(options: nil, streamOptions: nil)
   }
@@ -2042,6 +2708,8 @@ extension StoreApiProtocol {
   /// The `watchNoticesStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/notices`
   public func watchNoticesStreamAsRequest() async throws -> BuiltRequest {
     try await self.watchNoticesStreamAsRequest(options: nil, streamOptions: nil)
   }
@@ -2049,6 +2717,8 @@ extension StoreApiProtocol {
   /// The `watchOrderEnvelopesStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/envelopes`
   public func watchOrderEnvelopesStream() async throws -> SseStream<Order> {
     try await self.watchOrderEnvelopesStream(options: nil, streamOptions: nil)
   }
@@ -2056,6 +2726,8 @@ extension StoreApiProtocol {
   /// The `watchOrderEnvelopesStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/envelopes`
   public func watchOrderEnvelopesStreamAsRequest() async throws -> BuiltRequest {
     try await self.watchOrderEnvelopesStreamAsRequest(options: nil, streamOptions: nil)
   }
@@ -2063,6 +2735,8 @@ extension StoreApiProtocol {
   /// The `watchOrdersStream` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/events`
   public func watchOrdersStream() async throws -> SseStream<Order> {
     try await self.watchOrdersStream(options: nil, streamOptions: nil)
   }
@@ -2070,6 +2744,8 @@ extension StoreApiProtocol {
   /// The `watchOrdersStreamAsRequest` operation with every optional parameter left out.
   ///
   /// - Tags: store
+  ///
+  /// `GET /store/orders/events`
   public func watchOrdersStreamAsRequest() async throws -> BuiltRequest {
     try await self.watchOrdersStreamAsRequest(options: nil, streamOptions: nil)
   }

@@ -41,10 +41,16 @@ impl<'de> serde::Deserialize<'de> for TextEntryTypeEnum {
     }
 }
 
+/// Serde default for the required `r#type` field: a payload that leaves out
+/// `type` takes the default of the schema. An explicit `null` is refused.
+fn default_type() -> TextEntryTypeEnum {
+    TextEntryTypeEnum::Entry
+}
+
 /// TextEntry is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize)]
 pub struct TextEntry {
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default = "default_type")]
     pub r#type: TextEntryTypeEnum,
     /// Example: `checked`
     #[serde(rename = "text")]

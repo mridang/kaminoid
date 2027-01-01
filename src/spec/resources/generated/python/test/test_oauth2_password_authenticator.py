@@ -106,7 +106,6 @@ def _create_authenticator_with_client() -> tuple[
 
 
 class TestOAuth2PasswordAuthenticator:
-    @pytest.mark.bhv("authoauthtwopassword951")
     def test_a_client_id_client_secret_username_or_password_with_a_control_character_is_refused_when_the_authenticator_is_built(
         self,
     ) -> None:
@@ -130,7 +129,6 @@ class TestOAuth2PasswordAuthenticator:
                     scopes=[],
                 )
 
-    @pytest.mark.bhv("authoauthtwopassword021")
     def test_the_password_grant_token_request_body_uses_a_fixed_parameter_order(
         self,
     ) -> None:
@@ -143,40 +141,9 @@ class TestOAuth2PasswordAuthenticator:
             "&client_id=my_client_id&client_secret=my_client_secret&scope=read+write"
         )
 
-    @pytest.mark.bhv("authoauthtwopassword014")
-    def test_the_token_request_uses_the_password_grant_type(self) -> None:
-        auth, api_client = _create_authenticator_with_client()
-
-        auth.get_auth_headers()
-
-        call_args = api_client.requests[-1]
-        body = call_args.body
-        assert "grant_type=password" in body
-
-    @pytest.mark.bhv("authoauthtwopassword016")
-    def test_the_token_request_carries_the_username_and_password(self) -> None:
-        auth, api_client = _create_authenticator_with_client()
-
-        auth.get_auth_headers()
-
-        call_args = api_client.requests[-1]
-        body = call_args.body
-        assert "username=testuser" in body
-        assert "password=testpass" in body
-
-    @pytest.mark.bhv("authoauthtwoclientcred011")
-    def test_sends_client_id_and_secret(self) -> None:
-        auth, api_client = _create_authenticator_with_client()
-
-        auth.get_auth_headers()
-
-        call_args = api_client.requests[-1]
-        body = call_args.body
-        assert "client_id=my_client_id" in body
-        assert "client_secret=my_client_secret" in body
-
-    @pytest.mark.bhv("authoauthtwoclientcred008")
-    def test_returns_authorization_bearer_header(self) -> None:
+    def test_the_access_token_is_returned_as_a_bearer_authorization_header(
+        self,
+    ) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
             ApiHttpResponse(
@@ -196,7 +163,6 @@ class TestOAuth2PasswordAuthenticator:
 
         assert headers["Authorization"] == "Bearer tok-pwd"
 
-    @pytest.mark.bhv("authoauthtwopassword019")
     def test_uses_refresh_token_on_subsequent_calls(self) -> None:
         auth = _create_authenticator()
         api_client = _ScriptedApiClient(
@@ -234,13 +200,11 @@ class TestOAuth2PasswordAuthenticator:
         assert "grant_type=refresh_token" in body
         assert "refresh_token=ref1" in body
 
-    @pytest.mark.bhv("authoauthtwoauthcode014")
-    def test_get_host_returns_configured_host(self) -> None:
+    def test_the_authenticator_reports_the_host_it_was_configured_with(self) -> None:
         auth = _create_authenticator()
 
         assert auth.get_host() == "https://api.example.com"
 
-    @pytest.mark.bhv("authoauthtwoclientcred002")
     def test_basic_auth_url_encodes_client_id_and_secret(self) -> None:
         # Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
         # client_id and client_secret MUST be application/x-www-form-
@@ -273,8 +237,9 @@ class TestOAuth2PasswordAuthenticator:
         decoded = base64.b64decode(auth_header[len("Basic ") :]).decode("utf-8")
         assert decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff"
 
-    @pytest.mark.bhv("authbasic006")
-    def test_the_password_authenticator_hides_its_secrets_when_printed(self) -> None:
+    def test_the_string_form_of_the_password_scheme_masks_the_client_secret_and_the_password(
+        self,
+    ) -> None:
         """The repr masks both client_secret and password and leaks neither."""
         auth = _create_authenticator()
         rendered = repr(auth)
@@ -284,8 +249,9 @@ class TestOAuth2PasswordAuthenticator:
 
 
 class TestOAuth2PasswordRequiredConfiguration:
-    @pytest.mark.bhv("langpython106")
-    def test_omitting_the_token_url_username_and_password_raises(self) -> None:
+    def test_a_password_authenticator_refuses_a_missing_token_url_username_or_password(
+        self,
+    ) -> None:
         with pytest.raises(TypeError) as exc_info:
             cast(Any, OAuth2PasswordAuthenticator)(
                 "https://api.example.com", "my_client_id", "my_client_secret"
@@ -293,9 +259,6 @@ class TestOAuth2PasswordRequiredConfiguration:
         assert str(exc_info.value).endswith(
             "missing 3 required positional arguments: 'token_url', 'username', and 'password'"
         )
-
-    @pytest.mark.bhv("langpython107")
-    def test_omitting_only_the_password_raises(self) -> None:
         with pytest.raises(TypeError) as exc_info:
             cast(Any, OAuth2PasswordAuthenticator)(
                 "https://api.example.com",
@@ -310,8 +273,7 @@ class TestOAuth2PasswordRequiredConfiguration:
 
 
 class TestOAuth2PasswordImmutability:
-    @pytest.mark.bhv("langpython104")
-    def test_credentials_cannot_be_reassigned(self) -> None:
+    def test_the_credentials_of_an_authenticator_cannot_be_reassigned(self) -> None:
         auth = _create_authenticator()
 
         with pytest.raises(dataclasses.FrozenInstanceError):
@@ -320,17 +282,6 @@ class TestOAuth2PasswordImmutability:
             cast(Any, auth).username = "mallory"
         with pytest.raises(dataclasses.FrozenInstanceError):
             cast(Any, auth).client_secret = "rotated"
-
-    @pytest.mark.bhv("langpython109")
-    def test_two_password_authenticators_with_equal_credentials_are_never_equal(
-        self,
-    ) -> None:
-        first = _create_authenticator()
-        second = _create_authenticator()
-
-        assert first != second
-        assert first == first
-        assert len({first, second}) == 2
 
 
 def _token_reply(**fields: object) -> ApiHttpResponse:
@@ -343,11 +294,11 @@ def _token_reply(**fields: object) -> ApiHttpResponse:
 
 class TestPasswordRefreshUrlRouting:
     @staticmethod
-    def _urls_of_two_calls(refresh_url: Any) -> list[str]:
+    def _requests_of_two_calls(refresh_url: Any) -> list[_SentRequest]:
         auth = OAuth2PasswordAuthenticator(
             host="https://api.example.com",
-            client_id="my_client_id",
-            client_secret="my_client_secret",
+            client_id="my-client-id",
+            client_secret="my-client-secret",
             token_url="https://auth.example.com/token",
             username="testuser",
             password="testpass",
@@ -355,17 +306,25 @@ class TestPasswordRefreshUrlRouting:
             refresh_url=refresh_url,
         )
         api_client = _ScriptedApiClient(
-            _token_reply(access_token="t1", refresh_token="r1", expires_in=0),
-            _token_reply(access_token="t2", expires_in=3600),
+            _token_reply(access_token="tok1", refresh_token="ref1", expires_in=0),
+            _token_reply(access_token="tok2", expires_in=3600),
         )
         auth.set_api_client(api_client)
 
         auth.get_auth_headers()
         auth.get_auth_headers()
 
-        return [call.url for call in api_client.requests]
+        return list(api_client.requests)
 
-    @pytest.mark.bhv("authoauthtwopassword022")
+    @staticmethod
+    def _urls_of_two_calls(refresh_url: Any) -> list[str]:
+        return [
+            call.url
+            for call in TestPasswordRefreshUrlRouting._requests_of_two_calls(
+                refresh_url
+            )
+        ]
+
     def test_the_password_wrapper_sends_the_first_grant_to_the_token_url_and_refreshes_at_its_url(
         self,
     ) -> None:
@@ -391,7 +350,6 @@ class TestPasswordRefreshUrlRouting:
             "https://auth.example.com/oauth/refresh",
         ]
 
-    @pytest.mark.bhv("auth051")
     def test_the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_url(
         self,
     ) -> None:
@@ -416,16 +374,18 @@ class TestPasswordRefreshUrlRouting:
         assert grant.url == "https://auth.example.com/token"
         assert _form_of(grant)["scope"] == ["read write"]
 
-    @pytest.mark.bhv("authoauthtwopassword017")
     def test_the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url(
         self,
     ) -> None:
-        assert self._urls_of_two_calls("https://auth.example.com/oauth/refresh") == [
+        requests = self._requests_of_two_calls("https://auth.example.com/oauth/refresh")
+
+        assert [call.url for call in requests] == [
             "https://auth.example.com/token",
             "https://auth.example.com/oauth/refresh",
         ]
+        assert _form_of(requests[0])["grant_type"] == ["password"]
+        assert _form_of(requests[1])["grant_type"] == ["refresh_token"]
 
-    @pytest.mark.bhv("auth058")
     def test_a_request_that_needs_a_new_token_uses_the_refresh_grant_first_when_a_refresh_token_is_held(
         self,
     ) -> None:
@@ -450,7 +410,6 @@ class TestPasswordRefreshUrlRouting:
 
         assert _form_of(api_client.requests[1])["grant_type"] == ["refresh_token"]
 
-    @pytest.mark.bhv("authoauthtwopassword006")
     def test_the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_the_token_url(
         self,
     ) -> None:
@@ -477,7 +436,7 @@ def _refreshing_authenticator(
         username="testuser",
         password="testpass",
         scopes=[],
-        refresh_url="https://auth.example.com/refresh",
+        refresh_url="https://auth.example.com/oauth/refresh",
         client_auth_method=method,
     )
     api_client = _ScriptedApiClient(*replies)
@@ -486,7 +445,6 @@ def _refreshing_authenticator(
 
 
 class TestPasswordRefreshClientAuthentication:
-    @pytest.mark.bhv("authoauthtwopassword009")
     def test_refresh_in_body_mode_carries_the_client_credentials(self) -> None:
         auth, api_client = _refreshing_authenticator(
             ClientAuthMethod.BODY,
@@ -498,7 +456,7 @@ class TestPasswordRefreshClientAuthentication:
         auth.get_auth_headers()
 
         refresh = api_client.requests[1]
-        assert refresh.url == "https://auth.example.com/refresh"
+        assert refresh.url == "https://auth.example.com/oauth/refresh"
         assert _form_of(refresh) == {
             "grant_type": ["refresh_token"],
             "refresh_token": ["r1"],
@@ -506,52 +464,60 @@ class TestPasswordRefreshClientAuthentication:
             "client_secret": ["my_client_secret"],
         }
 
-    @pytest.mark.bhv("authoauthtwopassword008")
     def test_refresh_in_basic_mode_carries_the_basic_header_and_no_client_id(
         self,
     ) -> None:
-        auth, api_client = _refreshing_authenticator(
-            ClientAuthMethod.BASIC,
-            _token_reply(access_token="t1", refresh_token="r1", expires_in=0),
-            _token_reply(access_token="t2", expires_in=3600),
+        auth = OAuth2PasswordAuthenticator(
+            host="https://api.example.com",
+            client_id="my-client-id",
+            client_secret="my-client-secret",
+            token_url="https://auth.example.com/token",
+            username="testuser",
+            password="testpass",
+            scopes=["read"],
+            client_auth_method=ClientAuthMethod.BASIC,
         )
+        api_client = _ScriptedApiClient(
+            _token_reply(access_token="tok1", refresh_token="ref1", expires_in=0),
+            _token_reply(access_token="tok2", expires_in=3600),
+        )
+        auth.set_api_client(api_client)
         auth.get_auth_headers()
 
         auth.get_auth_headers()
 
         refresh = api_client.requests[1]
-        expected = base64.b64encode(b"my_client_id:my_client_secret").decode("ascii")
+        expected = base64.b64encode(b"my-client-id:my-client-secret").decode("ascii")
         assert refresh.headers["Authorization"] == f"Basic {expected}"
-        assert _form_of(refresh) == {
-            "grant_type": ["refresh_token"],
-            "refresh_token": ["r1"],
-        }
+        assert refresh.body == "grant_type=refresh_token&refresh_token=ref1"
 
-    @pytest.mark.bhv("authoauthtwopassword010")
     def test_rejected_refresh_re_runs_the_password_grant(self) -> None:
         auth, api_client = _refreshing_authenticator(
             ClientAuthMethod.BODY,
-            _token_reply(access_token="t1", refresh_token="r1", expires_in=0),
+            _token_reply(access_token="tok1", refresh_token="ref1", expires_in=0),
             ApiHttpResponse(
                 status_code=400,
                 body=json.dumps({"error": "invalid_grant"}),
                 headers=ResponseHeaders({"content-type": "application/json"}),
             ),
-            _token_reply(access_token="t3", expires_in=3600),
+            _token_reply(access_token="tok3", expires_in=3600),
         )
         auth.get_auth_headers()
 
         headers = auth.get_auth_headers()
 
-        assert headers == {"Authorization": "Bearer t3"}
+        assert headers == {"Authorization": "Bearer tok3"}
         calls = api_client.requests
-        assert len(calls) == 3
-        assert calls[2].url == "https://auth.example.com/token"
+        assert [call.url for call in calls] == [
+            "https://auth.example.com/token",
+            "https://auth.example.com/oauth/refresh",
+            "https://auth.example.com/token",
+        ]
+        assert calls[2].body.startswith("grant_type=password&")
         assert _form_of(calls[2])["grant_type"] == ["password"]
 
 
 class TestPasswordWireEncoding:
-    @pytest.mark.bhv("authoauthtwoclientcred006")
     def test_the_password_token_body_keeps_tilde_literal_and_percent_encodes_reserved_punctuation(
         self,
     ) -> None:
@@ -576,7 +542,6 @@ class TestPasswordWireEncoding:
             "&client_id=id~%2A&client_secret=s%21%27%28%29&scope=read+a%2Ab"
         )
 
-    @pytest.mark.bhv("authoauthtwoclientcred001")
     def test_basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reserved_punctuation(
         self,
     ) -> None:
@@ -603,8 +568,7 @@ class TestPasswordWireEncoding:
 
 
 class TestLegacyAuthWrapper:
-    @pytest.mark.bhv("authoauthtwoauthcode020")
-    def test_scheme_wrapper_sends_the_spec_scopes_and_urls(
+    def test_the_password_scheme_wrapper_sends_the_spec_scopes_and_urls(
         self,
     ) -> None:
         from petstore_client.auth.oauth.legacy_auth_password_authenticator import (
@@ -632,9 +596,66 @@ class TestLegacyAuthWrapper:
         assert second.url == "https://auth.example.com/oauth/refresh"
         assert second.body.startswith("grant_type=refresh_token&refresh_token=r1")
 
+    def test_a_password_scheme_authenticator_keeps_its_credentials_and_the_urls_the_spec_declares(
+        self,
+    ) -> None:
+        from petstore_client.auth.oauth.legacy_auth_password_authenticator import (
+            LegacyAuthPasswordAuthenticator,
+        )
+
+        auth = LegacyAuthPasswordAuthenticator(
+            "https://api.example.com",
+            "my-client-id",
+            "my-client-secret",
+            "alice",
+            "s3cret",
+        )
+        api_client = _ScriptedApiClient(
+            _token_reply(access_token="tok1", refresh_token="r1", expires_in=0),
+            _token_reply(access_token="tok2", expires_in=3600),
+        )
+        auth.set_api_client(api_client)
+
+        assert auth.get_host() == "https://api.example.com"
+        auth.get_auth_headers()
+        auth.get_auth_headers()
+
+        first, second = api_client.requests
+        assert first.url == "https://auth.example.com/oauth/token"
+        assert second.url == "https://auth.example.com/oauth/refresh"
+        fields = first.body.split("&")
+        assert "client_id=my-client-id" in fields
+        assert "client_secret=my-client-secret" in fields
+        assert "username=alice" in fields
+        assert "password=s3cret" in fields
+
+    def test_a_password_scheme_wrapper_keeps_its_username_password_and_token_url(
+        self,
+    ) -> None:
+        from petstore_client.auth.oauth.legacy_auth_password_authenticator import (
+            LegacyAuthPasswordAuthenticator,
+        )
+
+        auth = LegacyAuthPasswordAuthenticator(
+            "https://api.example.com", "id", "secret", "user", "pass"
+        )
+        api_client = _ScriptedApiClient(
+            _token_reply(access_token="tok1", expires_in=3600)
+        )
+        auth.set_api_client(api_client)
+
+        auth.get_auth_headers()
+
+        (first,) = api_client.requests
+        assert first.url == "https://auth.example.com/oauth/token"
+        assert auth.get_host() == "https://api.example.com"
+        assert "client_id=id" in first.body.split("&")
+        assert "client_secret=secret" in first.body.split("&")
+        assert "username=user" in first.body.split("&")
+        assert "password=pass" in first.body.split("&")
+
 
 class TestPasswordRedactedRepr:
-    @pytest.mark.bhv("authoauthtwopassword015")
     def test_sends_scopes_with_spaces_as_plus_in_the_token_body(self) -> None:
         auth, api_client = _create_authenticator_with_client()
 
@@ -643,7 +664,6 @@ class TestPasswordRedactedRepr:
         body = api_client.requests[-1].body
         assert "scope=read+write" in body.split("&")
 
-    @pytest.mark.bhv("authoauthtwoauthcode025")
     def test_the_redacted_repr_shows_the_non_secret_fields(self) -> None:
         assert repr(_create_authenticator()) == (
             "OAuth2PasswordAuthenticator(host='https://api.example.com', "
@@ -655,7 +675,6 @@ class TestPasswordRedactedRepr:
 
 
 class TestInvalidateAccessToken:
-    @pytest.mark.bhv("authoauthtwopassword004")
     def test_invalidate_access_token_keeps_the_refresh_token_and_refreshes_with_it(
         self,
     ) -> None:
@@ -686,7 +705,6 @@ class TestInvalidateAccessToken:
 
 
 class TestSavedTokens:
-    @pytest.mark.bhv("authoauthtwopassword950")
     def test_the_password_authenticator_sends_its_token_parameters_hands_its_token_to_the_listener_and_revokes_it_with_its_own_client_authentication(
         self,
     ) -> None:

@@ -24,6 +24,13 @@ internal enum ValueSerializer {
     if schemaType == "date[]", let items = value as? [String] {
       return items.map { calendarDateValue($0, schemaType: "date") as? String ?? $0 }
     }
+    /* A Date is read as its UTC calendar date, so the wire form does not depend on the time zone. */
+    if schemaType == "date", let date = value as? Date {
+      var utc = Calendar(identifier: .gregorian)
+      utc.timeZone = TimeZone(identifier: "UTC") ?? .current
+      let parts = utc.dateComponents([.year, .month, .day], from: date)
+      return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
     guard schemaType == "date", let text = value as? String else {
       return value
     }
@@ -60,6 +67,9 @@ internal enum ValueSerializer {
     let value = calendarDateValue(value, schemaType: schemaType)
     guard let value = value else {
       return serializeNil(location: location)
+    }
+    if let failure = nestedValue(value) ?? nonFiniteNumber(value) {
+      return ObjectParameter(fields: [], failure: failure)
     }
 
     if let items = try toStringArray(value) {
@@ -167,6 +177,9 @@ internal enum ValueSerializer {
         )
       }
       return part
+    }
+    if let failure = nestedItem(value, of: name) ?? nonFiniteNumber(value) {
+      throw failure
     }
     if let items = try toStringArray(value) {
       let parts = try items.map(checked)
@@ -504,9 +517,10 @@ internal enum ValueSerializer {
   /// different resource. The simple style can yield both and the label style
   /// turns `.` into `..`, while the matrix style never yields one.
   ///
-  /// - Throws: ``ConfigurationException/invalidArgument(_:)`` for a dot segment.
+  /// - Throws: ``ConfigurationException/invalidArgument(_:)`` for a dot segment, and the
+  ///   ``SerializationException`` of a value that holds a nested object or list.
   static func pathSegment(_ paramName: String, _ written: Any?) throws -> String {
-    let segment = "\(written ?? "")"
+    let segment = try headerValue(written)
     if segment == "." || segment == ".." {
       throw ConfigurationException.invalidArgument(
         "Path parameter '\(paramName)' must not be '.' or '..'")
@@ -566,6 +580,9 @@ internal enum ValueSerializer {
     explode: Bool
   ) throws -> Any? {
     let value = calendarDateValue(value, schemaType: schemaType)
+    if let failure = nestedItem(value, of: paramName) ?? nonFiniteNumber(value) {
+      return ObjectParameter(fields: [], failure: failure)
+    }
     if style.isEmpty {
       return try serializeValue(
         value, location: location, schemaType: schemaType, collectionFormat: collectionFormat)
@@ -683,8 +700,8 @@ internal enum ValueSerializer {
   /// An object-valued parameter (a model or a map) held until the request is
   /// built. A query parameter that is form style and exploded expands into one
   /// `name=value` pair per field, so ``serializeStyled(_:value:location:schemaType:collectionFormat:style:explode:)``
-  /// cannot return a single string for it. `failure` is set when a field is
-  /// itself an object or an array, which no query or header can carry.
+  /// cannot return a single string for it. `failure` is set when a field, or an
+  /// item of a list, is itself an object or an array, which no parameter can carry.
   struct ObjectParameter {
     let fields: [(name: String, value: String)]
     let failure: SerializationException?
@@ -789,8 +806,8 @@ internal enum ValueSerializer {
     }
   }
 
-  /// The text of a header parameter: its serialized value, or the failure of
-  /// an object-valued one that holds a nested field.
+  /// The text of a header, path or cookie parameter: its serialized value, or the
+  /// failure of one that holds a nested object or list or a number that is not finite.
   static func headerValue(_ value: Any?) throws -> String {
     if let object = value as? ObjectParameter {
       if let failure = object.failure {
@@ -884,7 +901,107 @@ internal enum ValueSerializer {
     if value is [Any] || value is [String: Any] || isObject {
       throw nestedParameterValue(paramName, key)
     }
+    if let failure = nonFiniteNumber(value) {
+      throw failure
+    }
     return (key: "\(paramName)[\(key)]", value: try ObjectSerializer.stringify(value))
+  }
+
+  /// The error of a list parameter with an item that is itself an object or a list, naming the index of the first
+  /// one, or nil when every item has one text. No parameter style writes an object or a list inside a list.
+  /// Bytes, dates, enums and unions count as the scalar they are written as.
+  private static func nestedItem(_ value: Any?, of paramName: String) -> SerializationException? {
+    let items: [Any?]
+    if let set = value as? Set<AnyHashable> {
+      items = set.map { $0.base }
+    } else if let list = value as? [Any?] {
+      items = list
+    } else {
+      return nil
+    }
+    for (index, item) in items.enumerated() {
+      guard let item = item else { continue }
+      if isNested((item as? AnyCodable)?.value ?? item) {
+        return nestedParameterValue(paramName, "\(index)")
+      }
+    }
+    return nil
+  }
+
+  /// The error of an unstyled list or map with an item that is itself an object or a list, or nil. The writer of
+  /// such a value is not told the name of its parameter and calls it `value`.
+  private static func nestedValue(_ value: Any) -> SerializationException? {
+    if let map = value as? [String: Any?] {
+      for key in map.keys.sorted() {
+        guard let item = map[key] ?? nil else { continue }
+        if isNested((item as? AnyCodable)?.value ?? item) {
+          return nestedParameterValue("value", key)
+        }
+      }
+      return nil
+    }
+    return nestedItem(value, of: "value")
+  }
+
+  /// The error of an untyped query value (`request` and the default query parameters) that a query has no text for,
+  /// or nil: an object is named by its first key, and a list that holds an object or a list by the index of it.
+  static func nestedQueryValue(_ value: Any, of paramName: String) -> SerializationException? {
+    let bare = (value as? AnyCodable)?.value ?? value
+    if bare is [Any] || bare is Set<AnyHashable> {
+      return nestedItem(bare, of: paramName)
+    }
+    guard isNested(bare) else { return nil }
+    if let map = bare as? [String: Any] {
+      return nestedParameterValue(paramName, map.keys.sorted().first ?? "")
+    }
+    let json = (bare as? Encodable).flatMap { try? ObjectSerializer.serialize($0) } ?? ""
+    let first = json.hasPrefix("[") ? "0" : ObjectSerializer.topLevelKeyOrder(json).first
+    return nestedParameterValue(paramName, first ?? "")
+  }
+
+  /// The error of a number that is NaN or infinite, alone or as an item of a list or a map, or nil when the value
+  /// holds none. Such a number has no JSON form, so no parameter and no form field writes it.
+  static func nonFiniteNumber(_ value: Any?) -> SerializationException? {
+    switch value {
+    case let number as Double:
+      return number.isFinite ? nil : nonFinite("\(number)")
+    case let number as Float:
+      return number.isFinite ? nil : nonFinite("\(number)")
+    case let number as ExactDecimal:
+      return number.decimalValue.isNaN ? nonFinite("NaN") : nil
+    case let number as Decimal:
+      return number.isNaN ? nonFinite("NaN") : nil
+    case let wrapped as AnyCodable:
+      return nonFiniteNumber(wrapped.value)
+    case let set as Set<AnyHashable>:
+      return set.lazy.compactMap { nonFiniteNumber($0.base) }.first
+    case let list as [Any?]:
+      return list.lazy.compactMap { nonFiniteNumber($0) }.first
+    case let map as [String: Any?]:
+      return map.values.lazy.compactMap { nonFiniteNumber($0) }.first
+    default:
+      return nil
+    }
+  }
+
+  private static func nonFinite(_ text: String) -> SerializationException {
+    return SerializationException(message: "'\(text)' is not representable as a finite JSON number")
+  }
+
+  /// Whether a value is written as a JSON object or a JSON list, so it has no text of its own.
+  static func isNested(_ item: Any) -> Bool {
+    if item is String || item is Duration || item is Data {
+      return false
+    }
+    if item is [Any] || item is [String: Any] || item is Set<AnyHashable>
+      || Mirror(reflecting: item).displayStyle == .tuple || (try? objectFields(item, of: "")) != nil
+    {
+      return true
+    }
+    guard !(item is any RawRepresentable), let encodable = item as? Encodable else {
+      return false
+    }
+    return (try? ObjectSerializer.serialize(encodable))?.hasPrefix("[") == true
   }
 
   /// The error of a parameter value that holds an object or an array.

@@ -160,6 +160,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -193,6 +195,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
    *
+   * <p>POST /adoptions
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -223,9 +227,12 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   /**
    * Create an adoption request
    *
+   * <p>Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
+   *
    * <p>Tags: adoptions, pet <br>
-   * Security: adoptionAuth (adoptions:write) Requires the OAuth scopes `adoptions:write` of
-   * `adoptionAuth`.
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -258,6 +265,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    *
    * <p>Tags: adoptions, pet <br>
    * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>POST /adoptions
    *
    * @param adoption (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -384,6 +393,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -437,6 +448,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
    *
+   * <p>GET /pet/findByStatus
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -489,6 +502,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -545,6 +560,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
    * x-speakeasy-deprecation-replacement="listPetCatalog",
    * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>GET /pet/findByStatus
    *
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
    *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -749,6 +766,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
    *
+   * <p>GET /adoptions/{adoptionId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -783,6 +802,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
    *
+   * <p>GET /adoptions/{adoptionId}
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -814,9 +835,12 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
   /**
    * Fetch the decision on an adoption
    *
+   * <p>Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.
+   *
    * <p>Tags: adoptions <br>
-   * Security: adoptionClientAuth (adoptions:read) Requires the OAuth scopes `adoptions:read` of
-   * `adoptionClientAuth`.
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>GET /adoptions/{adoptionId}
    *
    * @param adoptionId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -850,6 +874,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>GET /adoptions/{adoptionId}
    *
    * @param adoptionId (required)
    * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
@@ -998,6 +1024,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /adoptions/{adoptionId}/contract
+   *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
    *
@@ -1036,6 +1064,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /adoptions/{adoptionId}/contract
    *
    * <p>Convenience overload that omits the optional {@code options} argument; any optional
    * parameters and the per-call settings stay unset, so the client's configured settings apply.
@@ -1077,6 +1107,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
    *
+   * <p>PUT /adoptions/{adoptionId}/contract
+   *
    * @param adoptionId (required)
    * @param body (required)
    * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
@@ -1115,6 +1147,8 @@ public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
    *
    * <p>Tags: adoptions <br>
    * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>PUT /adoptions/{adoptionId}/contract
    *
    * @param adoptionId (required)
    * @param body (required)

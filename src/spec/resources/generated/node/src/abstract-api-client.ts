@@ -74,6 +74,55 @@ type BodyReadResult = Awaited<
   ReturnType<ReadableStreamDefaultReader<Uint8Array>["read"]>
 >;
 
+/** The part of node:zlib that decodes a whole gzip body. */
+interface NodeGunzip {
+  gunzip(
+    input: Uint8Array,
+    options: { maxOutputLength?: number },
+    callback: (error: Error | null, result: Uint8Array) => void,
+  ): void;
+}
+
+/*
+ * node:zlib is reached at run time and not imported, so that a browser bundle of the SDK resolves
+ * without Node built-ins. A CommonJS build has `require` and an ES module build has
+ * `process.getBuiltinModule`; a browser has neither, and this returns null there.
+ */
+function loadNodeGunzip(): NodeGunzip | null {
+  const proc = (
+    globalThis as { process?: { getBuiltinModule?: (id: string) => unknown } }
+  ).process;
+  const load = typeof require === "function" ? require : proc?.getBuiltinModule;
+  if (typeof load !== "function") {
+    return null;
+  }
+  try {
+    return (load("node:zlib") as NodeGunzip | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The code node:zlib gives a compressed body that stops before its end, whatever its codec. */
+const CUT_SHORT = "Z_BUF_ERROR";
+
+/**
+ * The error of a compressed body that stops before its end, or null for any other failure. It is a
+ * `TypeError` like the one fetch raises when a connection drops, so it is reported as a network error.
+ *
+ * @internal
+ * @param error the value the decoder failed with
+ * @returns the error to raise, or null
+ */
+export function cutShort(error: unknown): TypeError | null {
+  return (error as { code?: unknown } | null | undefined)?.code === CUT_SHORT
+    ? new TypeError(
+        "The compressed response body ended before the end of its data",
+        { cause: error },
+      )
+    : null;
+}
+
 /** The message of the error a closed client raises, for a new call and for a cancelled stream. */
 const CLOSED_MESSAGE =
   "ApiClient has been closed and can no longer send requests";
@@ -209,6 +258,19 @@ export abstract class AbstractApiClient implements ApiClient {
   protected abstract prepareDispatcher(): Promise<unknown>;
 
   /**
+   * The response of one hop as the request path reads it. The Node transport
+   * decodes a compressed body here; the portable default hands the response
+   * back as fetch decoded it.
+   *
+   * @internal
+   * @param response the response fetch returned
+   * @returns the response whose body is read
+   */
+  protected received(response: Response): Response {
+    return response;
+  }
+
+  /**
    * The codecs this client decodes without a registered decoder, as advertised
    * in `Accept-Encoding`. Overridable so the Node transport can add `zstd`
    * where `node:zlib` supports it; the portable default is the set every fetch
@@ -319,12 +381,22 @@ export abstract class AbstractApiClient implements ApiClient {
         ...request,
       });
       /* OpenSSL and undici codes for a rejected certificate or failed TLS handshake. */
-      if (
-        /^(ERR_TLS_|ERR_SSL_|ERR_CERT_|CERT_|UNABLE_TO_|SELF_SIGNED_|DEPTH_ZERO_)/.test(
-          causeCode,
-        )
+      /* The code of a TLS or certificate failure may sit deeper in the cause chain than the first cause. */
+      let link: unknown = error;
+      for (
+        let depth = 0;
+        link != null && typeof link === "object" && depth < 8;
+        depth++
       ) {
-        AbstractApiClient.tlsFailures.add(networkError);
+        if (
+          /^(ERR_TLS_|ERR_SSL_|ERR_CERT_|CERT_|UNABLE_TO_|SELF_SIGNED_|DEPTH_ZERO_)/.test(
+            String(field(link, "code") ?? ""),
+          )
+        ) {
+          AbstractApiClient.tlsFailures.add(networkError);
+          break;
+        }
+        link = field(link, "cause");
       }
       return networkError;
     }
@@ -422,7 +494,8 @@ export abstract class AbstractApiClient implements ApiClient {
   /**
    * Whether a body-read failure is the fetch layer failing to decompress
    * the body (a zlib, brotli or zstd error somewhere in the cause chain)
-   * rather than the connection failing mid-body.
+   * rather than the connection failing mid-body. A body that stops inside its
+   * compressed data is not one: like any other truncation, it is a network error.
    *
    * @param error the value the body read rejected with
    * @returns true when the body arrived but could not be decoded
@@ -435,7 +508,11 @@ export abstract class AbstractApiClient implements ApiClient {
       depth++
     ) {
       const code = String((current as Record<string, unknown>).code ?? "");
-      if (/^Z_|BROTLI|ZSTD/.test(code)) {
+      if (code === CUT_SHORT) {
+        return false;
+      }
+      /* node:zlib names the brotli errors ERR__ERROR_FORMAT_..., without the name of the codec. */
+      if (/^Z_|^ERR__ERROR_|BROTLI|ZSTD/.test(code)) {
         return true;
       }
       current = (current as Record<string, unknown>).cause;
@@ -632,8 +709,11 @@ export abstract class AbstractApiClient implements ApiClient {
       );
     } finally {
       this.inFlight--;
-      if (this.closed && this.inFlight === 0) {
-        await this.releaseTransportOnce();
+      if (this.inFlight === 0) {
+        this.abandonConnecting();
+        if (this.closed) {
+          await this.releaseTransportOnce();
+        }
       }
     }
   }
@@ -910,8 +990,11 @@ export abstract class AbstractApiClient implements ApiClient {
         finished = true;
         this.openStreams.delete(life);
         this.inFlight--;
-        if (this.closed && this.inFlight === 0) {
-          this.releaseTransportOnce().catch(() => undefined);
+        if (this.inFlight === 0) {
+          this.abandonConnecting();
+          if (this.closed) {
+            this.releaseTransportOnce().catch(() => undefined);
+          }
         }
       },
     };
@@ -1155,7 +1238,7 @@ export abstract class AbstractApiClient implements ApiClient {
    * an idle stall or a timeout the fetch layer reported, the caller's own
    * reason for a cancellation, an {@link ApiException} with the real status for a
    * body that cannot be decoded, and a {@link StreamException} for a reset or a
-   * truncation.
+   * truncation, one inside the compressed data included.
    */
   private static streamFailure(
     error: unknown,
@@ -1376,7 +1459,9 @@ export abstract class AbstractApiClient implements ApiClient {
 
   /**
    * Copy `base` with every header of `layer` added, a header of any case in
-   * `base` being replaced by the one in `layer` of the same name.
+   * `base` being replaced by the one in `layer` of the same name. Each of the two
+   * is taken in ascending code-unit order, so of two spellings of one name in it
+   * the last sorted one is kept, the same in every SDK.
    *
    * @param base the headers to start from
    * @param layer the headers that win
@@ -1386,12 +1471,17 @@ export abstract class AbstractApiClient implements ApiClient {
     base: Readonly<Record<string, string>>,
     layer: Readonly<Record<string, string>>,
   ): Record<string, string> {
-    const names = new Set(Object.keys(layer).map((key) => key.toLowerCase()));
     const out: Record<string, string> = {};
-    for (const [key, value] of Object.entries(base)) {
-      if (!names.has(key.toLowerCase())) out[key] = value;
+    for (const set of [base, layer]) {
+      for (const key of Object.keys(set).sort()) {
+        const lower = key.toLowerCase();
+        for (const held of Object.keys(out)) {
+          if (held.toLowerCase() === lower) delete out[held];
+        }
+        out[key] = set[key]!;
+      }
     }
-    return Object.assign(out, layer);
+    return out;
   }
 
   /**
@@ -1457,6 +1547,11 @@ export abstract class AbstractApiClient implements ApiClient {
               maxResponseBytes,
               tooLarge,
             );
+      /* The fetch of Node frees a kept-alive socket one turn after the body ends.
+       * A call that starts before then opens a second connection, so wait that turn. */
+      if (typeof setImmediate === "function") {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
       /* Gap AL: a server may advertise `Content-Encoding: gzip` (etc.) but
        * send a body that is not a valid stream for that codec (a truncated
        * or non-gzip payload). The fetch layer decodes Content-Encoding
@@ -1610,10 +1705,6 @@ export abstract class AbstractApiClient implements ApiClient {
     /* Header names are case-insensitive (RFC 9110 section 5.1): a caller
      * header replaces a default of the same name whatever the case, so one
      * value goes on the wire, never two. */
-    const callerNames = new Set(
-      Object.keys(headers).map((key) => key.toLowerCase()),
-    );
-    const mergedHeaders: Record<string, string> = {};
     const defaultHeaders =
       options?.noDefaultHeaders === true
         ? {}
@@ -1621,10 +1712,10 @@ export abstract class AbstractApiClient implements ApiClient {
             this.transportOptions.defaultHeaders,
             options?.omitDefaultHeaders,
           );
-    for (const [key, value] of Object.entries(defaultHeaders)) {
-      if (!callerNames.has(key.toLowerCase())) mergedHeaders[key] = value;
-    }
-    Object.assign(mergedHeaders, headers);
+    const mergedHeaders = AbstractApiClient.overlayHeaders(
+      defaultHeaders,
+      headers,
+    );
 
     /* Header names are case-insensitive (RFC 9110 section 5.1): a caller
      * header in any case, even with an empty value, wins and is left exactly
@@ -1763,9 +1854,8 @@ export abstract class AbstractApiClient implements ApiClient {
       if (preAborted?.aborted) {
         throw preAborted.reason;
       }
-      response = await doFetch(
-        url,
-        fetchOptions as Parameters<typeof fetch>[1],
+      response = this.received(
+        await doFetch(url, fetchOptions as Parameters<typeof fetch>[1]),
       );
       const noRedirect = options?.noRedirect === true;
       if (this.transportOptions.followRedirects && !noRedirect) {
@@ -1917,9 +2007,11 @@ export abstract class AbstractApiClient implements ApiClient {
           currentMethod = nextMethod;
           currentBody = nextBody;
           currentHeaders = redirectHeaders;
-          response = await doFetch(
-            nextUrl,
-            redirectOptions as Parameters<typeof fetch>[1],
+          response = this.received(
+            await doFetch(
+              nextUrl,
+              redirectOptions as Parameters<typeof fetch>[1],
+            ),
           );
           hops++;
         }
@@ -2065,8 +2157,9 @@ export abstract class AbstractApiClient implements ApiClient {
    * the fetch layer did NOT decode -- the bytes still carry the codec signature
    * (e.g. the gzip magic `0x1F 0x8B`) -- handing them to the caller untouched
    * would silently surface corrupt, undecoded bytes. In that case we decode the
-   * gzip stream ourselves with the Web-standard `DecompressionStream` (so
-   * the guard runs on every runtime) and surface any failure as an
+   * gzip stream ourselves with `node:zlib`, or with the Web-standard
+   * `DecompressionStream` where the runtime has no `node:zlib` (so the guard
+   * runs on every runtime), and surface any failure as an
    * {@link ApiException}. Bodies whose declared codec was already decoded (no
    * signature bytes remain) and bodies with no/identity `Content-Encoding` pass
    * through unchanged.
@@ -2082,9 +2175,10 @@ export abstract class AbstractApiClient implements ApiClient {
    * @returns the decoded bytes (or `buf` unchanged when no decode is needed)
    * @throws ApiException carrying `statusCode` when the declared encoding cannot
    *   be decoded
+   * @throws TypeError when the body stops inside its compressed data, which a call reports as a network error
    */
   /**
-   * Decodes one zstd frame. The Node transport installs it from `node:zlib`; the
+   * Decodes a zstd body, every frame of it. The Node transport installs it from `node:zlib`; the
    * portable base leaves it null, which also keeps `zstd` out of the supported codings.
    */
   static zstdDecoder:
@@ -2138,6 +2232,10 @@ export abstract class AbstractApiClient implements ApiClient {
           new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength),
         );
       } catch (error) {
+        const cut = cutShort(error);
+        if (cut !== null) {
+          throw cut;
+        }
         throw new ApiException(
           statusCode,
           `Failed to decompress ${contentEncoding} response body: ` +
@@ -2177,6 +2275,12 @@ export abstract class AbstractApiClient implements ApiClient {
         null,
       );
     }
+    /* One byte past the limit is enough to know it was passed; a decoder of node:zlib stops there
+     * instead of inflating the whole body. node:zlib refuses a number above the safe integers. */
+    const maxOutputLength =
+      cap == null
+        ? undefined
+        : Math.min(cap.limit + 1, Number.MAX_SAFE_INTEGER);
     /* Only the first declared coding can still be on the wire; a comma list
      * (e.g. "gzip, br") is decoded outer-first by the fetch layer, so inspect
      * the last (outermost) token that remains. We only act when the bytes still
@@ -2185,6 +2289,22 @@ export abstract class AbstractApiClient implements ApiClient {
       /* gzip magic: 0x1F 0x8B. Absent => already decoded by the fetch layer => leave. */
       if (buf.length >= 2 && buf[0] === 0x1f && buf[1] === 0x8b) {
         try {
+          /* A gzip body may hold several members (RFC 1952 section 2.2). node:zlib reads them all;
+           * a DecompressionStream refuses what follows the first, so it is only used without it. */
+          const zlib = loadNodeGunzip();
+          if (zlib !== null) {
+            const options =
+              maxOutputLength === undefined ? {} : { maxOutputLength };
+            const decoded = await new Promise<Uint8Array>((resolve, reject) => {
+              zlib.gunzip(buf, options, (error, result) =>
+                error ? reject(error) : resolve(result),
+              );
+            });
+            if (cap != null && decoded.length > cap.limit) {
+              throw cap.tooLarge();
+            }
+            return decoded;
+          }
           const stream = new Blob([buf as Uint8Array<ArrayBuffer>])
             .stream()
             .pipeThrough(new DecompressionStream("gzip"));
@@ -2192,6 +2312,17 @@ export abstract class AbstractApiClient implements ApiClient {
         } catch (error) {
           if (error instanceof ApiException) {
             throw error;
+          }
+          if (
+            cap != null &&
+            (error as { code?: unknown } | null)?.code ===
+              "ERR_BUFFER_TOO_LARGE"
+          ) {
+            throw cap.tooLarge();
+          }
+          const cut = cutShort(error);
+          if (cut !== null) {
+            throw cut;
           }
           throw new ApiException(
             statusCode,
@@ -2221,6 +2352,10 @@ export abstract class AbstractApiClient implements ApiClient {
           if (error instanceof ApiException) {
             throw error;
           }
+          const cut = cutShort(error);
+          if (cut !== null) {
+            throw cut;
+          }
           throw new ApiException(
             statusCode,
             "Failed to decompress deflate response body: " +
@@ -2233,23 +2368,25 @@ export abstract class AbstractApiClient implements ApiClient {
         }
       }
     }
-    /* zstd frame magic 0x28 0xB5 0x2F 0xFD. Decoded only when the platform decoder is wired. */
+    /* zstd frame magic 0x28 0xB5 0x2F 0xFD, or that of a skippable frame, 0x50 to 0x5F 0x2A 0x4D 0x18
+     * (RFC 8878 section 3.1.2). Decoded only when the platform decoder is wired. */
     if (contentEncoding === "zstd" && AbstractApiClient.zstdDecoder != null) {
-      if (
+      const framed =
         buf.length >= 4 &&
         buf[0] === 0x28 &&
         buf[1] === 0xb5 &&
         buf[2] === 0x2f &&
-        buf[3] === 0xfd
-      ) {
+        buf[3] === 0xfd;
+      const skippable =
+        buf.length >= 4 &&
+        (buf[0]! & 0xf0) === 0x50 &&
+        buf[1] === 0x2a &&
+        buf[2] === 0x4d &&
+        buf[3] === 0x18;
+      if (framed || skippable) {
         let decoded: Uint8Array;
         try {
-          /* One byte past the limit is enough to know it was passed; the
-           * decoder stops there instead of inflating the whole frame. */
-          decoded = await AbstractApiClient.zstdDecoder(
-            buf,
-            cap == null ? undefined : cap.limit + 1,
-          );
+          decoded = await AbstractApiClient.zstdDecoder(buf, maxOutputLength);
         } catch (error) {
           if (
             cap != null &&
@@ -2257,6 +2394,10 @@ export abstract class AbstractApiClient implements ApiClient {
               "ERR_BUFFER_TOO_LARGE"
           ) {
             throw cap.tooLarge();
+          }
+          const cut = cutShort(error);
+          if (cut !== null) {
+            throw cut;
           }
           throw new ApiException(
             statusCode,
@@ -3167,6 +3308,14 @@ export abstract class AbstractApiClient implements ApiClient {
     this.released ??= this.releaseTransport();
     return this.released;
   }
+
+  /**
+   * Drops the connections that are still being opened, run when no call is left
+   * that could use them. The default has none of its own.
+   *
+   * @internal
+   */
+  protected abandonConnecting(): void {}
 
   /**
    * Releases the resources the SDK created for this client (e.g. an undici

@@ -258,15 +258,14 @@ module Petstore::Client
             value
           end
           complete = parsed['verification_uri_complete']
-          interval = parsed['interval']
           DeviceAuthorization.new(
             device_code: codes[0],
             user_code: codes[1],
             verification_uri: codes[2],
             verification_uri_complete: complete.is_a?(String) && !complete.empty? ? complete : nil,
             expires_in: @token_manager.lifetime_seconds(parsed['expires_in']),
-            # A missing, negative or malformed interval is the default of 5 seconds (D403).
-            interval: @token_manager.parse_seconds(interval) || DEFAULT_INTERVAL_S
+            # A missing, negative or malformed interval is the default of 5 seconds.
+            interval: @token_manager.parse_seconds(parsed['interval']) || DEFAULT_INTERVAL_S
           )
         end
       end

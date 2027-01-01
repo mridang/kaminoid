@@ -96,9 +96,9 @@ class PetTreatment {
       );
     }
     for (final v in _values) {
-      if (v is! Map && !(v is Medication || v is Surgery || false)) {
+      if (!(v is Medication || v is Surgery || false)) {
         throw SerializationException(
-          'Cannot serialize PetTreatment: ${v.runtimeType} is not a variant of PetTreatment',
+          'PetTreatment holds a value that is not one of its variants',
         );
       }
     }

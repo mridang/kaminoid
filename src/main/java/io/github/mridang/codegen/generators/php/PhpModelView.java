@@ -315,6 +315,9 @@ final class PhpModelView {
         out.put("dateTables", table(view.hasDates(), DecidedModel.Field::dateOrDates));
         out.put("dateTimeItemTables", table(view.hasDateTimeItems(), DecidedModel.Field::dateTimeItems));
         out.put("writtenNullTables", table(view.hasWritesNull(), DecidedModel.Field::writesNullTyped));
+        out.put("requiredDefaultTables", table(
+                view.fields().stream().anyMatch(PhpModelView::buildsRequiredDefault),
+                PhpModelView::buildsRequiredDefault));
         out.put("threeStateTables", table(view.hasThreeState(), DecidedModel.Field::threeState));
         out.put("threeStateFields", view.fields().stream().filter(DecidedModel.Field::threeState).toList());
         out.put("additionalTypes", OptionalBlock.of(view.typedAdditionalProperties() ? additionalType() : null));
@@ -359,6 +362,11 @@ final class PhpModelView {
         out.put("fixedLookups", OptionalBlock.of(mapped ? null : fallback));
         out.put("refusals", OptionalBlock.when(!mapped && fallback == null));
         return out;
+    }
+
+    /** Whether a field is required, cannot be null and has a default that the constructor builds. */
+    private static boolean buildsRequiredDefault(final DecidedModel.Field field) {
+        return field.required() && !field.nullable() && field.deferredDefault();
     }
 
     private List<Map<String, Object>> table(final boolean present, final Predicate<DecidedModel.Field> member) {

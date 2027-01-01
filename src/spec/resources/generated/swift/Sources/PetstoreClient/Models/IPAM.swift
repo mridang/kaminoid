@@ -55,3 +55,5 @@ public struct IPAM: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.driver), forKey: .driver)
   }
 }
+
+extension IPAM: JSONObjectModel {}

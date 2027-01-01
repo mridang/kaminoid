@@ -95,6 +95,9 @@ export class LinesEntry {
         throw missingField(this.lines, "lines", "lines is required");
       }
     }
+    if (this.type === null) {
+      throw missingField(this.type, "type", "type is required");
+    }
     if (
       this.lines != null &&
       !Array.isArray(this.lines) &&

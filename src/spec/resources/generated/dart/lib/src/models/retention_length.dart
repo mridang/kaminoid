@@ -81,12 +81,12 @@ class RetentionLength {
         'Cannot serialize RetentionLength: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is String || false)) {
       throw SerializationException(
-        'Cannot serialize RetentionLength: ${v.runtimeType} is not a variant of RetentionLength',
+        'RetentionLength holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     return _encodeValue(v);
   }
 

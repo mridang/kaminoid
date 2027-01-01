@@ -77,3 +77,5 @@ public struct DecimalContainers: Codable, Sendable, Equatable, Hashable {
       ObjectSerializer.ordered(self.amountsByName), forKey: .amountsByName)
   }
 }
+
+extension DecimalContainers: JSONObjectModel {}

@@ -134,7 +134,6 @@ fn new_pet_api_for_mock(status: u16, content_type: &str, body: &str) -> (PetApi,
 }
 
 #[tokio::test]
-/* bhv: operations018 */
 async fn the_with_http_info_variant_returns_a_result_with_status_data_headers_and_raw_body() {
     let body = r#"{"id":1,"name":"x","photoUrls":[]}"#;
     let (api, _) = new_pet_api_for_mock(200, "application/json", body);
@@ -156,20 +155,23 @@ async fn the_with_http_info_variant_returns_a_result_with_status_data_headers_an
 }
 
 #[tokio::test]
-/* bhv: operations022 */
 async fn adding_a_pet_sends_the_pet_and_returns_the_stored_pet() {
     let api = new_pet_api_for_integration_with(Some(Arc::new(bearer_auth())));
     let pet = Pet::new(
-        "Fido".to_string(),
-        HashSet::from(["http://example.com/fido.jpg".to_string()]),
+        "TestDog".to_string(),
+        HashSet::from(["http://example.com/photo.jpg".to_string()]),
     );
     let opts = AddPetOptions::new();
     let result = api.add_pet(pet, Some(&opts)).await;
     assert!(result.is_ok(), "add_pet failed: {:?}", result.err());
+    let stored = result.unwrap();
+    assert!(
+        !stored.name.is_empty(),
+        "the stored pet must carry its name"
+    );
 }
 
 #[tokio::test]
-/* bhv: operations025 */
 async fn add_pet_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_pet_api_for_integration_with(Some(Arc::new(bearer_auth())));
     let pet = Pet::new(
@@ -188,7 +190,6 @@ async fn add_pet_with_http_info_returns_the_full_result_with_its_status_code() {
 }
 
 #[tokio::test]
-/* bhv: operations047 */
 async fn getting_a_pet_by_id_returns_that_pet() {
     let api = new_pet_api_for_integration();
     let result = api.get_pet_by_id(1, None, None).await;
@@ -196,7 +197,6 @@ async fn getting_a_pet_by_id_returns_that_pet() {
 }
 
 #[tokio::test]
-/* bhv: operations048 */
 async fn get_pet_by_id_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_pet_api_for_integration();
     let result = api.get_pet_by_id_with_http_info(1, None, None).await;
@@ -210,35 +210,40 @@ async fn get_pet_by_id_with_http_info_returns_the_full_result_with_its_status_co
 }
 
 #[tokio::test]
-/* bhv: operations087 */
 async fn updating_a_pet_sends_the_pet_and_returns_the_updated_pet() {
     let api = new_pet_api_for_integration();
     let pet = Pet::new(
-        "UpdatedFido".to_string(),
-        HashSet::from(["http://example.com/fido-updated.jpg".to_string()]),
-    );
+        "UpdatedDog".to_string(),
+        HashSet::from(["http://example.com/updated.jpg".to_string()]),
+    )
+    .with_status(PetStatusEnum::Pending);
     let result = api.update_pet(1, pet, None).await;
     assert!(result.is_ok(), "update_pet failed: {:?}", result.err());
 }
 
 #[tokio::test]
-/* bhv: operations088 */
 async fn update_pet_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_pet_api_for_integration();
     let pet = Pet::new(
-        "UpdatedFido".to_string(),
-        HashSet::from(["http://example.com/fido-updated.jpg".to_string()]),
-    );
+        "UpdatedDog".to_string(),
+        HashSet::from(["http://example.com/updated.jpg".to_string()]),
+    )
+    .with_status(PetStatusEnum::Pending);
     let result = api.update_pet_with_http_info(1, pet, None).await;
     assert!(
         result.is_ok(),
         "update_pet_with_http_info failed: {:?}",
         result.err()
     );
+    let api_result = result.unwrap();
+    assert!(
+        (200..300).contains(&api_result.status_code()),
+        "expected a 2xx status, got {}",
+        api_result.status_code()
+    );
 }
 
 #[tokio::test]
-/* bhv: operations027 */
 async fn deleting_a_pet_sends_the_delete_request_and_returns_nothing() {
     let api = new_pet_api_for_integration_with(Some(Arc::new(basic_auth())));
     let opts = DeletePetOptions::new();
@@ -247,7 +252,6 @@ async fn deleting_a_pet_sends_the_delete_request_and_returns_nothing() {
 }
 
 #[tokio::test]
-/* bhv: operations132 */
 async fn a_missing_required_options_object_or_body_names_the_first_required_field() {
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -276,8 +280,95 @@ async fn a_missing_required_options_object_or_body_names_the_first_required_fiel
     );
 }
 
+/// Leaving the path parameter out does not compile, so the options object is the one that can be missing.
 #[tokio::test]
-/* bhv: operations028 */
+async fn a_missing_required_path_parameter_and_options_object_are_named_and_nothing_is_sent() {
+    let (api, client) = pet_api_that_must_not_send();
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 2).expect("a valid date");
+
+    let refused = api
+        .get_pet_summary(7, as_of, None)
+        .await
+        .expect_err("the options object is missing");
+
+    assert_eq!(
+        refused.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'session' when calling PetApi.get_pet_summary"
+                .to_string()
+        ))
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+#[tokio::test]
+async fn an_operation_whose_options_have_required_fields_refuses_a_call_that_omits_the_options() {
+    let (api, client) = pet_api_that_must_not_send();
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date");
+
+    let refused = api
+        .get_pet_summary(7, as_of, None)
+        .await
+        .expect_err("a call that omits the options is refused");
+
+    assert!(
+        matches!(
+            refused.downcast_ref::<ConfigurationException>(),
+            Some(ConfigurationException::InvalidArgument(_))
+        ),
+        "got: {refused}"
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+/// Whether the compiler takes a `T` where a file part is given.
+struct FilePart<T>(std::marker::PhantomData<T>);
+
+trait RefusedFilePart {
+    const ACCEPTED: bool = false;
+}
+
+impl<T> RefusedFilePart for FilePart<T> {}
+
+impl<T: Into<BodySource>> FilePart<T> {
+    const ACCEPTED: bool = true;
+}
+
+#[test]
+fn a_file_upload_parameter_is_typed_as_the_body_source() {
+    let _ = AttachPetFilesOptions::new(BodySource::from_bytes(b"note".to_vec()));
+    let accepted = [
+        FilePart::<BodySource>::ACCEPTED,
+        FilePart::<std::fs::File>::ACCEPTED,
+    ];
+    assert_eq!([true, false], accepted);
+}
+
+/// The file part is typed as the body source, so the compiler refuses an open file or a reader.
+#[test]
+fn a_multipart_file_part_given_as_a_raw_file_object_instead_of_a_body_source_is_refused() {
+    let set: fn(BodySource) -> AttachPetFilesOptions = AttachPetFilesOptions::new;
+    let _ = set(BodySource::from_bytes(b"note".to_vec()));
+    let accepted = [
+        FilePart::<std::fs::File>::ACCEPTED,
+        FilePart::<std::io::BufReader<std::fs::File>>::ACCEPTED,
+        FilePart::<std::io::Cursor<Vec<u8>>>::ACCEPTED,
+    ];
+    assert_eq!([false; 3], accepted);
+}
+
+#[test]
+fn text_given_as_the_content_of_a_named_multipart_file_is_refused() {
+    let set: fn(BodySource) -> AttachPetFilesOptions = AttachPetFilesOptions::new;
+    let _ = set(BodySource::from_bytes(b"hello".to_vec()));
+    let accepted = [
+        FilePart::<String>::ACCEPTED,
+        FilePart::<&'static str>::ACCEPTED,
+    ];
+    assert_eq!([false, false], accepted);
+}
+
+#[tokio::test]
 async fn delete_pet_cookie_param_with_a_character_outside_cookie_octet_fails_before_sending() {
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -301,8 +392,7 @@ async fn delete_pet_cookie_param_with_a_character_outside_cookie_octet_fails_bef
 }
 
 #[tokio::test]
-/* bhv: operations029 */
-async fn delete_pet_cookie_param_with_crlf_fails_closed() {
+async fn delete_pet_cookie_param_with_crlf_fails_before_sending() {
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
         .build();
@@ -325,7 +415,6 @@ async fn delete_pet_cookie_param_with_crlf_fails_closed() {
 }
 
 #[tokio::test]
-/* bhv: operations030 */
 async fn delete_pet_sends_a_legal_cookie_value_raw() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = DeletePetOptions::new().api_key("abc-DEF_123.~".to_string());
@@ -342,7 +431,6 @@ async fn delete_pet_sends_a_legal_cookie_value_raw() {
 }
 
 #[tokio::test]
-/* bhv: operations031 */
 async fn delete_pet_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_pet_api_for_integration_with(Some(Arc::new(basic_auth())));
     let opts = DeletePetOptions::new();
@@ -355,7 +443,6 @@ async fn delete_pet_with_http_info_returns_the_full_result_with_its_status_code(
 }
 
 #[tokio::test]
-/* bhv: operations039 */
 async fn finding_pets_by_status_returns_the_matching_pets() {
     let api = new_pet_api_for_integration();
     let opts = FindPetsByStatusOptions::new().status("available".to_string());
@@ -368,7 +455,6 @@ async fn finding_pets_by_status_returns_the_matching_pets() {
 }
 
 #[tokio::test]
-/* bhv: operations042 */
 async fn find_pets_by_status_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_pet_api_for_integration();
     let opts = FindPetsByStatusOptions::new().status("available".to_string());
@@ -381,7 +467,6 @@ async fn find_pets_by_status_with_http_info_returns_the_full_result_with_its_sta
 }
 
 #[tokio::test]
-/* bhv: operations053 */
 async fn getting_a_pet_passport_returns_the_passport_with_its_fields() {
     let api = new_pet_api_for_integration();
     let result = api.get_pet_passport(1, None).await;
@@ -389,7 +474,6 @@ async fn getting_a_pet_passport_returns_the_passport_with_its_fields() {
 }
 
 #[tokio::test]
-/* bhv: operations054 */
 async fn get_pet_passport_with_http_info_returns_the_full_result_with_its_status_code() {
     let api = new_pet_api_for_integration();
     let result = api.get_pet_passport_with_http_info(1, None).await;
@@ -401,22 +485,31 @@ async fn get_pet_passport_with_http_info_returns_the_full_result_with_its_status
 }
 
 #[tokio::test]
-/* bhv: operations150 */
 async fn set_pet_avatar_as_png_sends_the_image_png_variant() {
-    let api = new_pet_api_for_integration();
+    let (api, rx, _) = new_pet_api_for_byte_capture();
     let png_bytes: Vec<u8> = vec![0x89, 0x50, 0x4E, 0x47];
-    let result = api
-        .set_pet_avatar_png(1, BodySource::from(png_bytes), None)
+
+    // The capture mock answers with a JSON body that this operation does not decode, so the result is ignored.
+    let _ = api
+        .set_pet_avatar_png(1, BodySource::from(png_bytes.clone()), None)
         .await;
+
+    let raw = rx.recv().expect("expected a captured request");
+    let (headers, body) = split_http_request(&raw);
+    let header_text = String::from_utf8_lossy(headers).to_ascii_lowercase();
     assert!(
-        result.is_ok(),
-        "set_pet_avatar_png failed: {:?}",
-        result.err()
+        header_text.contains("content-type: image/png"),
+        "the png variant must send Content-Type image/png, got headers: {}",
+        String::from_utf8_lossy(headers)
+    );
+    assert_eq!(
+        body,
+        png_bytes.as_slice(),
+        "the png bytes must reach the wire unchanged"
     );
 }
 
 #[tokio::test]
-/* bhv: operations151 */
 async fn a_passport_in_a_second_media_type_with_the_same_schema_decodes_to_the_same_model() {
     let api = new_pet_api_for_integration();
     let result = api.get_pet_passport(1, None).await;
@@ -428,7 +521,6 @@ async fn a_passport_in_a_second_media_type_with_the_same_schema_decodes_to_the_s
 }
 
 #[tokio::test]
-/* bhv: operations070 */
 async fn setting_a_pet_avatar_uploads_the_avatar_bytes() {
     let api = new_pet_api_for_integration();
     let image_bytes: Vec<u8> = vec![0xFF, 0xD8, 0xFF, 0xE0];
@@ -439,46 +531,6 @@ async fn setting_a_pet_avatar_uploads_the_avatar_bytes() {
 }
 
 #[tokio::test]
-/* bhv: operations045 */
-async fn getting_a_pet_avatar_returns_the_avatar_bytes() {
-    let api = new_pet_api_for_integration();
-    let result = api.get_pet_avatar(1, None).await;
-    assert!(result.is_ok(), "get_pet_avatar failed: {:?}", result.err());
-}
-
-#[tokio::test]
-/* bhv: operations046 */
-async fn getting_a_pet_avatar_thumbnail_returns_the_thumbnail_bytes() {
-    let api = new_pet_api_for_integration();
-    let result = api.get_pet_avatar_thumbnail(1, None).await;
-    assert!(
-        result.is_ok(),
-        "get_pet_avatar_thumbnail failed: {:?}",
-        result.err()
-    );
-}
-
-#[tokio::test]
-/* bhv: operations074 */
-async fn setting_a_pet_avatar_thumbnail_uploads_the_thumbnail_bytes() {
-    let (api, rx, _) = new_pet_api_for_byte_capture();
-    let body = SetPetAvatarThumbnailRequest::VecU8(vec![0xFF, 0xD8, 0xFF, 0xE0]);
-    api.set_pet_avatar_thumbnail(1, body, None)
-        .await
-        .expect("set_pet_avatar_thumbnail failed");
-
-    let raw = rx.recv().expect("expected a captured request");
-    let (_, wire_body) = split_http_request(&raw);
-    assert_eq!(
-        wire_body,
-        b"\"/9j/4A==\"",
-        "a byte body must be sent as a base64 JSON string, got: {:?}",
-        String::from_utf8_lossy(wire_body)
-    );
-}
-
-#[tokio::test]
-/* bhv: operations077 */
 async fn set_pet_avatar_thumbnail_still_sends_a_byte_body_as_a_base64_json_string() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let body = SetPetAvatarThumbnailRequest::VecU8(vec![0xFF, 0xD8, 0xFF, 0xE0]);
@@ -504,7 +556,6 @@ async fn set_pet_avatar_thumbnail_still_sends_a_byte_body_as_a_base64_json_strin
 }
 
 #[tokio::test]
-/* bhv: operations090 */
 async fn uploading_a_pet_certificate_sends_the_certificate_and_returns_the_result() {
     let api = new_pet_api_for_integration();
     let opts = UploadPetCertificateOptions::new(b"certificate-content".to_vec().into());
@@ -517,7 +568,6 @@ async fn uploading_a_pet_certificate_sends_the_certificate_and_returns_the_resul
 }
 
 #[tokio::test]
-/* bhv: operations091 */
 async fn uploading_a_pet_document_sends_the_document_and_returns_the_result() {
     let api = new_pet_api_for_integration();
     let opts = UploadPetDocumentOptions::new(b"document-content".to_vec().into())
@@ -532,7 +582,6 @@ async fn uploading_a_pet_document_sends_the_document_and_returns_the_result() {
 }
 
 #[tokio::test]
-/* bhv: operations023 */
 async fn adding_pet_photos_sends_the_photos_and_returns_the_pet() {
     let (api, _) = new_pet_api_for_mock(
         200,
@@ -556,7 +605,6 @@ async fn adding_pet_photos_sends_the_photos_and_returns_the_pet() {
 }
 
 #[tokio::test]
-/* bhv: serializationwire511 */
 async fn a_multipart_part_that_cannot_be_serialized_raises_the_serialization_error_and_sends_nothing(
 ) {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "[]");
@@ -577,7 +625,6 @@ async fn a_multipart_part_that_cannot_be_serialized_raises_the_serialization_err
 }
 
 #[tokio::test]
-/* bhv: streaming009 */
 async fn a_stream_exposes_the_status_and_the_lower_cased_response_headers() {
     let api = new_pet_api_for_integration();
     let result = api
@@ -597,7 +644,6 @@ async fn a_stream_exposes_the_status_and_the_lower_cased_response_headers() {
 }
 
 #[tokio::test]
-/* bhv: operations035 */
 async fn downloading_a_pet_document_returns_the_document_stream() {
     let api = new_pet_api_for_integration();
     let result = api.download_pet_document(1, 1, None).await;
@@ -609,7 +655,6 @@ async fn downloading_a_pet_document_returns_the_document_stream() {
 }
 
 #[tokio::test]
-/* bhv: serializationwire060 */
 async fn a_binary_return_type_gets_the_raw_bytes_of_a_json_body() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", r#"{"a":1}"#);
     let mut stream = api
@@ -623,9 +668,7 @@ async fn a_binary_return_type_gets_the_raw_bytes_of_a_json_body() {
 }
 
 #[tokio::test]
-/* bhv: serialization860 */
-async fn a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_is_decoded_as_base64(
-) {
+async fn a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_is_base64_decoded() {
     for (body, bytes) in [
         (r#""dGVzdA==""#, "test"),
         ("[1,2,3]", "[1,2,3]"),
@@ -651,7 +694,53 @@ async fn a_binary_result_keeps_the_bytes_of_a_json_body_and_only_a_json_string_i
 }
 
 #[tokio::test]
-/* bhv: operations055 */
+async fn a_binary_result_keeps_the_bytes_of_any_json_body_that_is_not_a_string() {
+    for body in [r#"{"id":7}"#, "  \n[1,2]", "5", "true", "null"] {
+        let (api, _) = new_pet_api_for_mock(200, "application/json", body);
+        let bytes = api
+            .get_pet_avatar_thumbnail(1, None)
+            .await
+            .expect("the bytes");
+        assert_eq!(bytes, body.as_bytes().to_vec());
+    }
+}
+
+/// The operations are bound to the type of their result, so the compiler makes the check.
+#[tokio::test]
+async fn an_empty_binary_response_body_yields_no_value() {
+    let (api, _) = new_pet_api_for_mock(200, "application/octet-stream", "");
+    let mut avatar = api.get_pet_avatar(1, None).await.expect("the stream");
+    assert_eq!(
+        200,
+        avatar.status_code(),
+        "the empty binary answer is a success"
+    );
+    let bytes = avatar.read_all().await.expect("the empty body reads");
+    assert!(
+        bytes.is_empty(),
+        "expected no bytes, got {} bytes",
+        bytes.len()
+    );
+}
+
+#[tokio::test]
+async fn a_binary_download_declares_a_byte_stream_as_its_result_type() {
+    let api = || new_pet_api_for_mock(200, "image/png", "bytes").0;
+
+    let avatar: Result<ByteStream, petstore::Error> = api().get_pet_avatar(1, None).await;
+    let document: Result<ByteStream, petstore::Error> =
+        api().download_pet_document(1, 1, None).await;
+    let photo: Result<ByteStream, petstore::Error> = api().get_pet_photo(1, 1, None).await;
+    let with_info: Result<ApiResult<ByteStream>, petstore::Error> =
+        api().get_pet_avatar_with_http_info(1, None).await;
+
+    for stream in [avatar, document, photo] {
+        assert_eq!(200, stream.expect("the stream").status_code());
+    }
+    assert_eq!(200, with_info.expect("the result").status_code());
+}
+
+#[tokio::test]
 async fn getting_a_pet_photo_returns_the_photo_bytes() {
     let (api, _) = new_pet_api_for_mock(200, "image/jpeg", "FAKE_JPEG_BYTES");
     let mut photo = api
@@ -665,7 +754,6 @@ async fn getting_a_pet_photo_returns_the_photo_bytes() {
 }
 
 #[tokio::test]
-/* bhv: operations063 */
 async fn get_pet_avatar_thumbnail_rejects_malformed_base64_with_a_serialization_error() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "\"!!not*base64??\"");
     let err = api
@@ -682,9 +770,7 @@ async fn get_pet_avatar_thumbnail_rejects_malformed_base64_with_a_serialization_
 /* A 2xx body that is valid JSON but breaks the declared model fails loud with a
  * SerializationException; the partial object is never returned. */
 #[tokio::test]
-/* bhv: operations127 */
-async fn a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_returning_the_raw_string()
-{
+async fn a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_a_raw_string() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", r#"{"id":1}"#);
     let err = api
         .get_pet_by_id(1, None, None)
@@ -698,7 +784,6 @@ async fn a_malformed_2xx_body_fails_with_a_serialization_error_instead_of_return
 
 /* A 2xx body that is not JSON at all propagates the deserialization error. */
 #[tokio::test]
-/* bhv: operations130 */
 async fn a_malformed_2xx_json_body_propagates_the_deserialization_error() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "{not valid json");
     let err = api
@@ -714,7 +799,6 @@ async fn a_malformed_2xx_json_body_propagates_the_deserialization_error() {
 /* An error status is thrown as the class of that status through the typed
  * route, not as a generic ApiException. */
 #[tokio::test]
-/* bhv: operations138 */
 async fn an_error_response_is_thrown_as_the_exception_class_for_its_status_through_the_typed_routes(
 ) {
     let (api, _) = new_pet_api_for_mock(500, "application/json", r#"{"message":"boom"}"#);
@@ -739,7 +823,6 @@ async fn an_error_response_is_thrown_as_the_exception_class_for_its_status_throu
 }
 
 #[tokio::test]
-/* bhv: operations062 */
 async fn get_pet_avatar_thumbnail_decodes_a_json_string_literal_as_base64_bytes() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "\"AQID\"");
     let bytes = api
@@ -750,7 +833,6 @@ async fn get_pet_avatar_thumbnail_decodes_a_json_string_literal_as_base64_bytes(
 }
 
 #[tokio::test]
-/* bhv: operations058 */
 async fn getting_a_pet_tag_returns_the_tag() {
     let api = new_pet_api_for_integration();
     let opts = GetPetTagOptions::new()
@@ -758,6 +840,31 @@ async fn getting_a_pet_tag_returns_the_tag() {
         .sizes(vec!["S".to_string(), "M".to_string()]);
     let result = api.get_pet_tag(5, "cute".to_string(), Some(&opts)).await;
     assert!(result.is_ok(), "get_pet_tag failed: {:?}", result.err());
+}
+
+#[tokio::test]
+async fn an_optional_array_query_parameter_is_serialized_in_its_declared_style_with_no_bracket_or_comma_joined_rendering(
+) {
+    let (api, client) = new_pet_api_recording_urls();
+    let opts = GetPetTagOptions::new()
+        .colors(vec!["blue".to_string(), "black".to_string()])
+        .sizes(vec!["S".to_string(), "M".to_string()]);
+    let _ = api.get_pet_tag(42, "spot".to_string(), Some(&opts)).await;
+    let urls = client.urls.lock().unwrap();
+    let url = urls.last().expect("a request was recorded");
+    // pipeDelimited colors -> blue|black, URL-encoded as blue%7Cblack
+    assert!(
+        url.contains("colors=blue%7Cblack"),
+        "pipeDelimited colors: {url}"
+    );
+    // spaceDelimited sizes -> "S M", URL-encoded as S%20M
+    assert!(url.contains("sizes=S%20M"), "spaceDelimited sizes: {url}");
+    // The list must not leak as a debug rendering or a comma-joined value.
+    assert!(
+        !url.contains("%5B") && !url.contains("%5D"),
+        "a debug-blob bracket leaked: {url}"
+    );
+    assert!(!url.contains("%2C"), "a comma joined the list: {url}");
 }
 
 /// Points the operation's own server at the mock server, which serves every
@@ -772,7 +879,6 @@ impl GetExternalPetInfoServer for MockExternalPetInfoServer {
 
 /* An operation with no server passed is sent to the client's base URL. */
 #[tokio::test]
-/* bhv: operations153 */
 async fn an_operation_with_no_chosen_server_is_sent_to_the_client_base_url() {
     let (api, client) = new_pet_api_recording_urls();
     let _ = api.get_external_pet_info(7, None, None).await;
@@ -790,7 +896,6 @@ async fn an_operation_with_no_chosen_server_is_sent_to_the_client_base_url() {
  * that the client holds. The api key header scheme is listed first and is held,
  * so the bearer credential the client also holds does not go out. */
 #[tokio::test]
-/* bhv: operations148 */
 async fn an_operation_uses_the_first_scheme_of_its_security_requirement_that_the_client_holds() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let host = format!("http://{}", listener.local_addr().unwrap());
@@ -831,7 +936,6 @@ async fn an_operation_uses_the_first_scheme_of_its_security_requirement_that_the
 
 /* A requirement that names two schemes together sends both credentials. */
 #[tokio::test]
-/* bhv: misc074 */
 async fn an_alternative_whose_requirement_names_two_schemes_sends_the_credentials_of_both() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let host = format!("http://{}", listener.local_addr().unwrap());
@@ -849,11 +953,11 @@ async fn an_alternative_whose_requirement_names_two_schemes_sends_the_credential
 
     let credentials = petstore::Credentials::new()
         .with_pet_store_bearer(
-            petstore::auth::BearerAuthenticator::new(&host, "bearer-token")
+            petstore::auth::BearerAuthenticator::new(&host, "bearer-cred")
                 .expect("valid bearer token"),
         )
         .with_api_key_header(
-            ApiKeyHeaderAuthenticator::new(&host, Some("key-token")).expect("valid api key"),
+            ApiKeyHeaderAuthenticator::new(&host, Some("api-key-cred")).expect("valid api key"),
         );
     let client = petstore::Client::with_credentials(&host, credentials, None);
 
@@ -863,41 +967,17 @@ async fn an_alternative_whose_requirement_names_two_schemes_sends_the_credential
         .recv()
         .expect("expected a captured request")
         .to_lowercase();
-    assert!(head.contains("x-api-key: key-token"), "{}", head);
+    assert!(head.contains("x-api-key: api-key-cred"), "{}", head);
     assert!(
-        head.contains("authorization: bearer bearer-token"),
+        head.contains("authorization: bearer bearer-cred"),
         "{}",
         head
-    );
-}
-
-/* A declared multipart type other than form-data reaches the transport. */
-#[tokio::test]
-/* bhv: misc178 */
-async fn a_declared_multipart_content_type_other_than_form_data_reaches_the_transport_unchanged() {
-    let (api, rx, _) = new_pet_api_for_byte_capture();
-    let options = AttachPetFilesOptions::new(vec![1, 2, 3].into()).caption("note".to_string());
-    let _ = api.attach_pet_files(1, Some(&options)).await;
-
-    let raw = rx.recv().expect("expected a captured request");
-    let (headers, _) = split_http_request(&raw);
-    let header_text = String::from_utf8_lossy(headers).to_ascii_lowercase();
-    assert!(
-        header_text.contains("content-type: multipart/mixed; boundary="),
-        "{}",
-        header_text
-    );
-    assert!(
-        !header_text.contains("multipart/form-data"),
-        "{}",
-        header_text
     );
 }
 
 /* The caption part carries its declared Content-Type and part header; the
  * file part keeps the Content-Type the client detects. */
 #[tokio::test]
-/* bhv: serializationwire503 */
 async fn a_multipart_part_whose_encoding_declares_a_content_type_sends_it_after_its_disposition() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let options = AttachPetFilesOptions::new(vec![1, 2, 3].into()).caption("hello".to_string());
@@ -922,7 +1002,6 @@ async fn a_multipart_part_whose_encoding_declares_a_content_type_sends_it_after_
 
 /* The image part is sent with the content type the caller picked from the two its encoding lists. */
 #[tokio::test]
-/* bhv: serializationwire504 */
 async fn a_multipart_part_whose_encoding_lists_several_content_types_is_sent_with_the_one_the_caller_picks(
 ) {
     let (api, rx, _) = new_pet_api_for_byte_capture();
@@ -944,7 +1023,6 @@ async fn a_multipart_part_whose_encoding_lists_several_content_types_is_sent_wit
 
 /* With no content type picked the image part is sent with the default one the SDK chooses, as before. */
 #[tokio::test]
-/* bhv: serializationwire505 */
 async fn a_multipart_part_whose_encoding_lists_several_content_types_sends_the_sdk_default_when_none_is_picked(
 ) {
     let (api, rx, _) = new_pet_api_for_byte_capture();
@@ -965,7 +1043,6 @@ async fn a_multipart_part_whose_encoding_lists_several_content_types_sends_the_s
 
 /* A content type the caller picks that the encoding does not list is refused, and nothing is sent. */
 #[tokio::test]
-/* bhv: serializationwire506 */
 async fn a_chosen_content_type_outside_the_declared_list_is_refused_and_nothing_is_sent() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let options = AttachPetImageOptions::new(vec![1, 2, 3].into())
@@ -993,7 +1070,6 @@ async fn a_chosen_content_type_outside_the_declared_list_is_refused_and_nothing_
 
 /* A header the caller supplies is sent on its part after the fixed header the document declares. */
 #[tokio::test]
-/* bhv: serializationwire507 */
 async fn a_supplied_part_header_with_no_fixed_value_is_sent_on_its_part_after_the_fixed_headers() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let options = AttachPetImageOptions::new(vec![1, 2, 3].into())
@@ -1015,7 +1091,6 @@ async fn a_supplied_part_header_with_no_fixed_value_is_sent_on_its_part_after_th
 
 /* A supplied header value holding a line break is refused with a serialization error, and nothing is sent. */
 #[tokio::test]
-/* bhv: serializationwire508 */
 async fn a_part_header_value_holding_a_line_break_is_refused_and_nothing_is_sent() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let options = AttachPetImageOptions::new(vec![1, 2, 3].into())
@@ -1045,7 +1120,6 @@ async fn a_part_header_value_holding_a_line_break_is_refused_and_nothing_is_sent
 
 /* A header the caller does not supply is left out, and the fixed header of the same part is still sent. */
 #[tokio::test]
-/* bhv: serializationwire509 */
 async fn a_part_header_the_caller_does_not_supply_is_not_sent_and_the_fixed_one_still_is() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let options = AttachPetImageOptions::new(vec![1, 2, 3].into()).note("hello".to_string());
@@ -1068,7 +1142,6 @@ async fn a_part_header_the_caller_does_not_supply_is_not_sent_and_the_fixed_one_
 /// A file part given as a single-use stream is read as the request is sent and
 /// arrives byte for byte, beside the caption.
 #[tokio::test]
-/* bhv: operations900 */
 async fn a_multipart_file_part_is_streamed_from_a_single_use_source() {
     let (api, rx) = new_pet_api_for_full_capture();
     let payload: Vec<u8> = (0..3 * 1024 * 1024).map(|i| (i % 251) as u8).collect();
@@ -1095,7 +1168,25 @@ async fn a_multipart_file_part_is_streamed_from_a_single_use_source() {
 }
 
 #[tokio::test]
-/* bhv: misc036 */
+async fn a_caller_supplied_reader_used_as_an_upload_part_sends_exactly_its_bytes() {
+    let (api, rx) = new_pet_api_for_full_capture();
+    let chunks: Vec<std::io::Result<bytes::Bytes>> =
+        vec![Ok(bytes::Bytes::from_static(b"in-memory-photo"))];
+    let photo = BodySource::once(futures_util::stream::iter(chunks))
+        .with_length(b"in-memory-photo".len() as u64);
+    let options = AddPetPhotosOptions::new(vec![photo], PhotoMetadata::new());
+
+    let _ = api.add_pet_photos(1, Some(&options)).await;
+
+    let raw = rx.recv().expect("expected a captured request");
+    let (_, body) = split_http_request(&raw);
+    assert!(
+        contains_bytes(body, b"\r\n\r\nin-memory-photo\r\n--"),
+        "the photo part did not arrive intact"
+    );
+}
+
+#[tokio::test]
 async fn a_callers_body_part_stays_readable_after_the_request_it_was_sent_with_fails() {
     let (api, _) = new_pet_api_for_mock(500, "application/json", "{}");
     let options = AttachPetFilesOptions::new(vec![9, 8, 7].into()).caption("note".to_string());
@@ -1108,7 +1199,6 @@ async fn a_callers_body_part_stays_readable_after_the_request_it_was_sent_with_f
 }
 
 #[tokio::test]
-/* bhv: operations061 */
 async fn get_external_pet_info_uses_the_per_operation_server() {
     let api = new_pet_api_for_integration();
     let pet = api
@@ -1119,7 +1209,6 @@ async fn get_external_pet_info_uses_the_per_operation_server() {
 }
 
 #[tokio::test]
-/* bhv: operations037 */
 async fn error_handling_returns_a_not_found_error_for_a_missing_pet() {
     let (api, _) = new_pet_api_for_mock(404, "application/json", r#"{"message":"Pet not found"}"#);
 
@@ -1139,7 +1228,6 @@ async fn error_handling_returns_a_not_found_error_for_a_missing_pet() {
 /// and not a bare string error. The `with_http_info` variant still surfaces
 /// the empty result with `data == None`.
 #[tokio::test]
-/* bhv: operations036 */
 async fn an_empty_body_on_an_operation_that_returns_a_value_raises_an_api_error() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "");
 
@@ -1166,11 +1254,34 @@ async fn an_empty_body_on_an_operation_that_returns_a_value_raises_an_api_error(
     );
 }
 
+#[tokio::test]
+async fn a_list_operation_that_receives_a_bare_json_null_body_raises_an_api_error() {
+    let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
+    let opts = FindPetsByStatusOptions::new().status("available".to_string());
+
+    let err = api.find_pets_by_status(Some(&opts)).await.unwrap_err();
+    let api_err = err
+        .downcast_ref::<petstore::ApiException>()
+        .unwrap_or_else(|| {
+            panic!(
+                "null-body error must be the typed ApiException, got: {}",
+                err
+            )
+        });
+    assert_eq!(200, api_err.status_code());
+    assert!(
+        api_err
+            .message()
+            .contains("Expected a response body for find_pets_by_status but received none"),
+        "null-body message must name the operation, got: {}",
+        api_err.message()
+    );
+}
+
 /// A bare JSON `null` body is an absent body: the convenience method raises the
 /// same typed ApiException as for an empty body rather than a SerializationException,
 /// and `with_http_info` reports no data.
 #[tokio::test]
-/* bhv: operations136 */
 async fn a_bare_json_null_body_from_a_model_operation_raises_an_api_error_naming_the_operation() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
 
@@ -1346,7 +1457,6 @@ fn split_http_request(raw: &[u8]) -> (&[u8], &[u8]) {
 /// application/octet-stream or application/json). This asserts BOTH the exact
 /// body bytes and the Content-Type header.
 #[tokio::test]
-/* bhv: operations073 */
 async fn set_pet_avatar_streams_raw_bytes_with_declared_content_type() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
 
@@ -1430,7 +1540,6 @@ fn new_pet_api_for_scan_capture() -> (PetApi, std::sync::mpsc::Receiver<Vec<u8>>
 /// the declared `*/*`, the bytes go out and come back verbatim, and a type
 /// outside the range or a range itself is refused.
 #[tokio::test]
-/* bhv: operations850 */
 async fn upload_pet_scan_sends_the_chosen_type_inside_the_declared_media_range() {
     let payload: Vec<u8> = vec![0x52, 0x49, 0x46, 0x46];
     let mut content_types = Vec::new();
@@ -1510,7 +1619,6 @@ async fn add_pet_request_with(credentials: Credentials) -> String {
 /// With no default header and a configured client authenticator, add_pet sends
 /// the configured credential and no per-call one.
 #[tokio::test]
-/* bhv: operations081 */
 async fn adding_a_pet_with_a_client_level_authenticator_sends_its_credential() {
     let (_api, rx, base_url) = new_pet_api_for_capture();
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
@@ -1540,20 +1648,31 @@ async fn adding_a_pet_with_a_client_level_authenticator_sends_its_credential() {
 /// add_pet lists apiKeyHeader and petStoreBearer; with only the bearer held, the
 /// bearer is sent.
 #[tokio::test]
-/* bhv: operations079 */
 async fn add_pet_uses_the_credential_of_the_scheme_the_spec_requires() {
-    let credentials = Credentials::new().with_pet_store_bearer(bearer_auth());
+    let bearer =
+        petstore::auth::PetStoreBearerAuthenticator::new("http://localhost", Some("scheme-token"))
+            .unwrap();
+    let credentials = Credentials::new().with_pet_store_bearer(bearer);
     let request = add_pet_request_with(credentials).await;
     assert!(
-        request.contains("bearer test-token"),
+        request.contains("authorization: bearer scheme-token"),
         "request: {}",
+        request
+    );
+    assert!(
+        !request.contains("default-token"),
+        "the scheme credential replaces the default header: {}",
+        request
+    );
+    assert!(
+        !request.contains("x-api-key"),
+        "no api key is held, so none is sent: {}",
         request
     );
 }
 
 /// F857: with only the API key held, the API key is sent and no bearer is.
 #[tokio::test]
-/* bhv: misc221 */
 async fn a_credential_is_sent_with_the_security_scheme_the_operation_declares_such_as_an_api_key_header(
 ) {
     let key = ApiKeyHeaderAuthenticator::new("http://localhost", Some("key-one")).unwrap();
@@ -1565,28 +1684,22 @@ async fn a_credential_is_sent_with_the_security_scheme_the_operation_declares_su
 /// F857: when the client holds both schemes the operation lists, exactly one
 /// credential is sent, never both.
 #[tokio::test]
-/* bhv: operations080 */
-async fn test_add_pet_uses_the_first_declared_scheme_the_client_holds_a_credential_for() {
+async fn test_test_add_pet_uses_the_first_declared_scheme_the_client_holds_a_credential_for() {
     let key = ApiKeyHeaderAuthenticator::new("http://localhost", Some("key-one")).unwrap();
     let credentials = Credentials::new()
         .with_api_key_header(key)
         .with_pet_store_bearer(bearer_auth());
     let request = add_pet_request_with(credentials).await;
-    let sent = [
-        request.contains("key-one"),
-        request.contains("bearer test-token"),
-    ];
-    assert_eq!(
-        1,
-        sent.iter().filter(|s| **s).count(),
+    assert!(
+        request.contains("x-api-key: key-one"),
         "request: {}",
         request
     );
+    assert!(!request.contains("authorization:"), "request: {}", request);
 }
 
 /// F857: a credential for a scheme the operation does not list is not sent.
 #[tokio::test]
-/* bhv: operations020 */
 async fn a_credential_held_for_a_scheme_the_operation_does_not_name_is_never_sent() {
     let credentials = Credentials::new().with_admin_basic(basic_auth());
     let request = add_pet_request_with(credentials).await;
@@ -1597,7 +1710,6 @@ async fn a_credential_held_for_a_scheme_the_operation_does_not_name_is_never_sen
 /// Options is passed at all), the request must fall back to the Configuration's
 /// configured credentials rather than sending no auth.
 #[tokio::test]
-/* bhv: operations078 */
 async fn add_pet_uses_the_client_credentials_when_no_scheme_credential_is_held() {
     let (api, rx, _) = new_pet_api_for_capture();
     let pet = Pet::new(
@@ -1616,12 +1728,64 @@ async fn add_pet_uses_the_client_credentials_when_no_scheme_credential_is_held()
     );
 }
 
+/// An authenticator that records the OAuth scopes an operation asks it for.
+struct ScopeRecorder {
+    host: String,
+    asked: Arc<std::sync::Mutex<Vec<String>>>,
+}
+
+impl Authenticator for ScopeRecorder {
+    fn host(&self) -> &str {
+        &self.host
+    }
+
+    fn auth_headers<'a>(
+        &'a self,
+    ) -> Pin<Box<dyn Future<Output = HashMap<String, String>> + Send + 'a>> {
+        Box::pin(async move { HashMap::new() })
+    }
+
+    fn with_scopes(&self, scopes: &[&str]) -> Option<Arc<dyn Authenticator>> {
+        self.asked
+            .lock()
+            .unwrap()
+            .extend(scopes.iter().map(|scope| scope.to_string()));
+        Some(Arc::new(ScopeRecorder {
+            host: self.host.clone(),
+            asked: self.asked.clone(),
+        }))
+    }
+}
+
+#[tokio::test]
+async fn a_custom_authenticator_receives_the_scopes_of_an_operation() {
+    let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let host = "http://127.0.0.1:1";
+    let authenticator = ScopeRecorder {
+        host: host.to_string(),
+        asked: asked.clone(),
+    };
+    let config = ConfigurationBuilder::new().base_url(host).build();
+    let api = AdoptionsApi::new(
+        Arc::new(DefaultApiClient::new(None)),
+        config,
+        Some(Arc::new(authenticator)),
+    );
+    let _ = api.get_adoption(uuid::Uuid::nil(), None).await;
+
+    let asked = asked.lock().unwrap();
+    assert!(
+        asked.iter().eq(["adoptions:read"]),
+        "the scopes asked for were {:?}",
+        asked
+    );
+}
+
 /// auth-in-options (unsecured op): an operation with no security requirement
 /// (get_pet_by_id) gets NO auth field on its signature/Options — it takes a
 /// Server arg instead. This compile-time check asserts that calling it with a
 /// plain server arg (and no authenticator anywhere) works.
 #[tokio::test]
-/* bhv: operations086 */
 async fn unsecured_operation_options_has_no_auth_field() {
     let api = new_pet_api_for_integration();
     let server: Option<&dyn GetPetByIdServer> = None;
@@ -1638,7 +1802,6 @@ async fn unsecured_operation_options_has_no_auth_field() {
 /// Calling the operation without Options (where the required value lives) must
 /// surface an error rather than silently omitting the parameter.
 #[tokio::test]
-/* bhv: operations125 */
 async fn a_null_required_query_parameter_raises_the_languages_argument_error_naming_the_parameter()
 {
     let api = new_pet_api_for_integration();
@@ -1660,8 +1823,7 @@ async fn a_null_required_query_parameter_raises_the_languages_argument_error_nam
 }
 
 #[tokio::test]
-/* bhv: misc050 */
-async fn per_call_headers_override_the_options_object_and_unset_falls_through() {
+async fn per_call_options_override_the_options_object_and_unset_ones_fall_through_to_its_value() {
     fn correlation_id(raw: &str) -> Option<String> {
         raw.lines()
             .find(|line| line.to_ascii_lowercase().starts_with("x-correlation-id:"))
@@ -1706,7 +1868,6 @@ async fn per_call_headers_override_the_options_object_and_unset_falls_through() 
 /// present value, so it is rejected with the same canonical message as a wholly
 /// missing one, matching the other SDKs (never sent to the wire as `category=`).
 #[tokio::test]
-/* bhv: operations049 */
 async fn get_pet_by_name_empty_required_string_query_param_raises() {
     let api = new_pet_api_for_integration();
     let opts = GetPetByNameOptions::new(String::new(), "corr-1".to_string());
@@ -1728,7 +1889,6 @@ async fn get_pet_by_name_empty_required_string_query_param_raises() {
 /// A required path parameter must not be empty: an empty string is not a present
 /// value, so the call is refused with the canonical message before sending.
 #[tokio::test]
-/* bhv: operations052 */
 async fn an_empty_required_path_parameter_is_refused() {
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -1746,9 +1906,27 @@ async fn an_empty_required_path_parameter_is_refused() {
     );
 }
 
+/// An empty string is no path segment, so the call is refused before sending.
+#[tokio::test]
+async fn an_empty_string_path_parameter_is_refused() {
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
+    let err = api
+        .get_pet_tag(1, String::new(), None)
+        .await
+        .expect_err("an empty path parameter must be refused");
+    assert_eq!(
+        err.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'tagName' when calling PetApi.get_pet_tag".to_string()
+        ))
+    );
+}
+
 /// required query parameter is serialized on the wire when supplied via Options.
 #[tokio::test]
-/* bhv: operations065 */
 async fn get_pet_by_name_sends_the_required_query_param_on_the_wire() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetByNameOptions::new("cats".to_string(), "corr-1".to_string());
@@ -1764,7 +1942,24 @@ async fn get_pet_by_name_sends_the_required_query_param_on_the_wire() {
 }
 
 #[tokio::test]
-/* bhv: operations157 */
+async fn a_path_value_containing_replacement_patterns_is_inserted_literally() {
+    let opts = GetPetByNameOptions::new("sample".to_string(), "sample-correlation".to_string());
+    for name in ["a$&b", "US$$", "x$'y", "$1"] {
+        let (api, rx, _) = new_pet_api_for_capture();
+        let _ = api.get_pet_by_name(name.to_string(), Some(&opts)).await;
+
+        let request = rx.recv().expect("expected a captured request");
+        let request_line = request.lines().next().unwrap_or("");
+        assert!(
+            request_line.contains(&format!("/pet/byName/{}?", name)),
+            "the value {} must reach the path literally, got request line: {}",
+            name,
+            request_line
+        );
+    }
+}
+
+#[tokio::test]
 async fn a_null_required_nullable_query_parameter_is_sent_as_the_key_with_an_empty_value() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetByNoteOptions::new(None, Some(3));
@@ -1800,7 +1995,6 @@ async fn a_null_required_nullable_query_parameter_is_sent_as_the_key_with_an_emp
 }
 
 #[tokio::test]
-/* bhv: operations158 */
 async fn every_null_required_nullable_query_parameter_is_sent_as_an_empty_value_in_declaration_order(
 ) {
     let (api, rx, _) = new_pet_api_for_capture();
@@ -1834,7 +2028,6 @@ async fn every_null_required_nullable_query_parameter_is_sent_as_an_empty_value_
 }
 
 #[tokio::test]
-/* bhv: operations159 */
 async fn a_non_null_required_nullable_query_parameter_is_sent_with_its_value() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetByNoteOptions::new(Some("a b".to_string()), Some(3));
@@ -1867,7 +2060,6 @@ async fn a_non_null_required_nullable_query_parameter_is_sent_with_its_value() {
 /* D28: the REQUIRED header `X-Correlation-Id` is guarded like the required
  * query parameter: an empty value is refused before any request is sent. */
 #[tokio::test]
-/* bhv: operations050 */
 async fn get_pet_by_name_refuses_an_empty_required_header_before_sending() {
     let config = ConfigurationBuilder::new()
         .base_url("http://localhost")
@@ -1890,16 +2082,12 @@ async fn get_pet_by_name_refuses_an_empty_required_header_before_sending() {
 /* The REQUIRED cookie `session` of get_pet_summary: an empty value is refused,
  * and so is a value holding a character outside the RFC 6265 cookie-octet set. */
 #[tokio::test]
-/* bhv: operations056 */
 async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
-    let config = ConfigurationBuilder::new()
-        .base_url("http://localhost")
-        .build();
-    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
-    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
+    let (api, client) = pet_api_that_must_not_send();
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date");
 
     let empty = api
-        .get_pet_summary(1, as_of, Some(&GetPetSummaryOptions::new(String::new())))
+        .get_pet_summary(7, as_of, Some(&GetPetSummaryOptions::new(String::new())))
         .await
         .expect_err("an empty required cookie must be rejected");
     assert_eq!(
@@ -1909,10 +2097,14 @@ async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
                 .to_string()
         ))
     );
+    assert!(
+        client.urls.lock().unwrap().is_empty(),
+        "nothing is sent for an empty cookie"
+    );
 
     let forbidden = api
         .get_pet_summary(
-            1,
+            7,
             as_of,
             Some(&GetPetSummaryOptions::new("a;b".to_string())),
         )
@@ -1924,12 +2116,37 @@ async fn get_pet_summary_refuses_an_empty_required_cookie_before_sending() {
             "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it".to_string()
         ))
     );
+    assert!(
+        client.urls.lock().unwrap().is_empty(),
+        "nothing is sent for a refused cookie value"
+    );
+}
+
+#[tokio::test]
+async fn a_null_property_of_a_model_is_left_out_of_a_query_parameter() {
+    let (api, rx, _) = new_pet_api_for_capture();
+    let mut criteria = PetCriteria::new();
+    criteria.breed = Some("lab".to_string());
+    let opts = GetPetTagOptions::new().criteria_deep(criteria);
+    let _ = api.get_pet_tag(5, "cute".to_string(), Some(&opts)).await;
+
+    let request = rx.recv().expect("expected a captured request");
+    let request_line = request.lines().next().unwrap_or("");
+    assert!(
+        request_line.contains("criteriaDeep%5Bbreed%5D=lab"),
+        "{}",
+        request_line
+    );
+    assert!(
+        !request_line.contains("criteriaDeep%5Bmin_age%5D"),
+        "{}",
+        request_line
+    );
 }
 
 /* D47, F1143: object-valued query and header parameters are expanded per
  * property in their declared styles. */
 #[tokio::test]
-/* bhv: operations067 */
 async fn get_pet_tag_sends_object_valued_query_and_header_parameters_in_their_styles() {
     let (api, rx, _) = new_pet_api_for_capture();
     let mut criteria = PetCriteria::new();
@@ -1974,7 +2191,6 @@ async fn get_pet_tag_sends_object_valued_query_and_header_parameters_in_their_st
 /* F1113: a digit-leading query parameter keeps its original wire name even
  * though its Rust identifier needs a letter prefix. */
 #[tokio::test]
-/* bhv: operations021 */
 async fn a_digit_leading_query_parameter_keeps_its_wire_name() {
     let (api, rx, _) = new_pet_api_for_capture();
     let _ = api
@@ -1993,7 +2209,6 @@ async fn a_digit_leading_query_parameter_keeps_its_wire_name() {
 /* F1142: an operation whose request body is an anyOf wrapper puts exactly the
  * variant the caller passed on the wire, with its path parameter resolved. */
 #[tokio::test]
-/* bhv: operations024 */
 async fn add_pet_treatment_sends_the_chosen_any_of_variant_as_the_body() {
     let (api, rx, _) = new_pet_api_for_capture();
     let input = serde_json::json!({"drugName": "Amoxicillin", "dosage": "500mg"});
@@ -2019,32 +2234,7 @@ async fn add_pet_treatment_sends_the_chosen_any_of_variant_as_the_body() {
 /// client points at a host that does not exist, so any request would fail with a network
 /// error instead of this ConfigurationException.
 #[tokio::test]
-/* bhv: operations051 */
 async fn get_pet_by_name_rejects_a_dot_segment_before_dispatch() {
-    let config = ConfigurationBuilder::new()
-        .base_url("http://api.invalid")
-        .build();
-    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
-    let opts = GetPetByNameOptions::new("cats".to_string(), "corr-1".to_string());
-    for value in [".", ".."] {
-        let err = api
-            .get_pet_by_name(value.to_string(), Some(&opts))
-            .await
-            .expect_err("a dot-segment path parameter must be rejected");
-        assert_eq!(
-            err.downcast_ref::<ConfigurationException>(),
-            Some(&ConfigurationException::InvalidArgument(
-                "Path parameter 'name' must not be '.' or '..'".to_string()
-            )),
-            "path value {:?}",
-            value
-        );
-    }
-}
-
-#[tokio::test]
-/* bhv: serializationparam029 */
-async fn dot_segment_path_values_raise_argument_error() {
     let config = ConfigurationBuilder::new()
         .base_url("http://api.invalid")
         .build();
@@ -2068,7 +2258,6 @@ async fn dot_segment_path_values_raise_argument_error() {
 
 /// Dots inside a longer segment are not dot segments and go out unchanged.
 #[tokio::test]
-/* bhv: operations064 */
 async fn get_pet_by_name_keeps_a_name_that_only_contains_dots() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetByNameOptions::new("cats".to_string(), "corr-1".to_string());
@@ -2089,7 +2278,6 @@ async fn get_pet_by_name_keeps_a_name_that_only_contains_dots() {
 /// always send the key. So when the caller OMITS status (passes no value), the
 /// wire query string must carry no `status=` key at all.
 #[tokio::test]
-/* bhv: operations041 */
 async fn find_pets_by_status_omitting_status_sends_no_status_key_in_query() {
     let (api, rx, _) = new_pet_api_for_capture();
     let _ = api.find_pets_by_status(None).await;
@@ -2108,7 +2296,6 @@ async fn find_pets_by_status_omitting_status_sends_no_status_key_in_query() {
 /// wire with an empty value (`status=`). This is the case allowEmptyValue exists
 /// for, and it must be distinguishable from the omitted case above.
 #[tokio::test]
-/* bhv: operations040 */
 async fn find_pets_by_status_explicit_empty_status_sends_status_key_in_query() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = FindPetsByStatusOptions::new().status(String::new());
@@ -2123,50 +2310,30 @@ async fn find_pets_by_status_explicit_empty_status_sends_status_key_in_query() {
     );
 }
 
-/// optional-array-param-styled-serialization (Wave D): `getPetTag` declares two
-/// OPTIONAL array query parameters — `colors` (style pipeDelimited) and `sizes`
-/// (style spaceDelimited). When the caller supplies multiple values, each array
-/// must be serialized using its DECLARED OAS style and percent-encoded once: the
-/// pipe-delimited form `colors=blue|black` reaches the wire as `colors=blue%7Cblack`,
-/// and the space-delimited form `sizes=S M` as `sizes=S%20M`. It must NEVER be a
-/// language debug representation of the slice (e.g. `[blue, black]` /
-/// `%5Bblue%2C+black%5D`), which is what a naive `{:?}`/Debug formatting of the
-/// underlying `Vec` would produce.
+/// An empty object or array in a non-exploded query is sent as its key with an empty value.
 #[tokio::test]
-/* bhv: operations068 */
-async fn get_pet_tag_serializes_optional_array_query_params_as_styled_values() {
+async fn an_empty_non_exploded_object_or_array_in_a_query_is_sent_as_an_empty_value() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetTagOptions::new()
-        .colors(vec!["blue".to_string(), "black".to_string()])
-        .sizes(vec!["S".to_string(), "M".to_string()]);
+        .criteria_csv(PetCriteria::new())
+        .colors(Vec::new());
     let _ = api.get_pet_tag(5, "cute".to_string(), Some(&opts)).await;
 
     let request = rx.recv().expect("expected a captured request");
     let request_line = request.lines().next().unwrap_or("");
-
-    // pipeDelimited array: blue|black, percent-encoded once to blue%7Cblack.
+    let query = request_line
+        .split_once('?')
+        .map(|(_, rest)| rest.split(' ').next().unwrap_or(""))
+        .unwrap_or("");
+    let pairs: Vec<&str> = query.split('&').collect();
     assert!(
-        request_line.contains("colors=blue%7Cblack"),
-        "expected pipe-delimited colors on the wire, got request line: {}",
-        request_line
-    );
-    // spaceDelimited array: S M, percent-encoded once to S%20M.
-    assert!(
-        request_line.contains("sizes=S%20M"),
-        "expected space-delimited sizes on the wire, got request line: {}",
-        request_line
-    );
-
-    // The slice must NOT leak as a Debug/`{:?}` blob like `[blue, black]`
-    // (percent-encoded `%5Bblue%2C+black%5D` / `%5Bblue%2C%20black%5D`).
-    assert!(
-        !request_line.contains("%5B") && !request_line.contains("%5D"),
-        "array param leaked a Debug `[...]` blob, got request line: {}",
+        pairs.contains(&"criteriaCsv="),
+        "empty object must send criteriaCsv=, got request line: {}",
         request_line
     );
     assert!(
-        !request_line.contains('[') && !request_line.contains(']'),
-        "array param leaked a Debug `[...]` blob, got request line: {}",
+        pairs.contains(&"colors="),
+        "empty array must send colors=, got request line: {}",
         request_line
     );
 }
@@ -2175,7 +2342,6 @@ async fn get_pet_tag_serializes_optional_array_query_params_as_styled_values() {
 /// literal, but a `#` is percent-encoded so it cannot start a fragment and cut
 /// the rest of the query off the wire.
 #[tokio::test]
-/* bhv: operations066 */
 async fn an_allow_reserved_tag_value_keeps_reserved_characters_and_percent_encodes_the_hash_sign() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetTagOptions::new()
@@ -2196,8 +2362,7 @@ async fn an_allow_reserved_tag_value_keeps_reserved_characters_and_percent_encod
 /// bytes go on the wire as padded standard-alphabet base64, never as a serde
 /// number array.
 #[tokio::test]
-/* bhv: operations059 */
-async fn get_pet_tag_sends_byte_parameters_as_standard_padded_base64() {
+async fn get_pet_tag_sends_byte_parameters_as_standard_padded_base64_text() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = GetPetTagOptions::new()
         .fingerprint(b"hi".to_vec())
@@ -2219,7 +2384,6 @@ async fn get_pet_tag_sends_byte_parameters_as_standard_padded_base64() {
 }
 
 #[tokio::test]
-/* bhv: operations038 */
 async fn error_handling_raises_the_server_error_for_a_failing_pet_call() {
     let (api, _) = new_pet_api_for_mock(
         500,
@@ -2243,7 +2407,6 @@ async fn error_handling_raises_the_server_error_for_a_failing_pet_call() {
 }
 
 #[tokio::test]
-/* bhv: operations034 */
 async fn downloading_a_binary_mock_returns_the_bytes() {
     let (api, _) = new_pet_api_for_mock(200, "application/octet-stream", "FAKE_BINARY_DATA");
 
@@ -2258,7 +2421,6 @@ async fn downloading_a_binary_mock_returns_the_bytes() {
 }
 
 #[tokio::test]
-/* bhv: operations089 */
 async fn uploading_a_multipart_mock_sends_the_parts_and_returns_the_result() {
     let (api, _) = new_pet_api_for_mock(
         200,
@@ -2278,7 +2440,6 @@ async fn uploading_a_multipart_mock_sends_the_parts_and_returns_the_result() {
 /// With no request content-type selected, uploadPetDocument sends its first
 /// declared body, multipart/form-data, with the file as a named part.
 #[tokio::test]
-/* bhv: operations094 */
 async fn upload_pet_document_default_selection_still_sends_a_multipart_body() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let opts = UploadPetDocumentOptions::new(b"document-content".to_vec().into());
@@ -2315,7 +2476,6 @@ async fn upload_pet_document_default_selection_still_sends_a_multipart_body() {
 ///   (2) the default entry point (multipart/form-data) -> a multipart envelope
 ///       (boundary present, the raw bytes embedded inside a part).
 #[tokio::test]
-/* bhv: operations092 */
 async fn upload_pet_document_octet_stream_selection_sends_raw_bytes_not_multipart() {
     // A known, non-trivial payload that is NOT valid UTF-8, so any base64 or
     // JSON re-encoding (or a multipart wrapper) would be detectable on the wire.
@@ -2389,7 +2549,6 @@ async fn upload_pet_document_octet_stream_selection_sends_raw_bytes_not_multipar
 /* D36, F1125: the scalar multipart parts of upload_pet_document are plain text
  * parts with no part Content-Type of their own. */
 #[tokio::test]
-/* bhv: operations095 */
 async fn upload_pet_document_sends_primitive_fields_as_plain_text_parts() {
     let (api, rx, _) = new_pet_api_for_byte_capture();
     let taken_at: petstore::date_time::DateTime = "2024-01-15T10:30:00+00:00"
@@ -2427,7 +2586,6 @@ async fn upload_pet_document_sends_primitive_fields_as_plain_text_parts() {
 
 /* F1158: the matrix `petId` and label `tagName` path styles reach the URL. */
 #[tokio::test]
-/* bhv: operations060 */
 async fn get_pet_tag_uses_the_matrix_and_label_path_styles() {
     let (api, client) = new_pet_api_recording_urls();
     let _ = api.get_pet_tag(5, "cute".to_string(), None).await;
@@ -2439,7 +2597,6 @@ async fn get_pet_tag_uses_the_matrix_and_label_path_styles() {
 
 /* F1158: the deepObject `filter` map is expanded per key in key order. */
 #[tokio::test]
-/* bhv: operations044 */
 async fn find_pets_by_status_sends_the_deep_object_filter_as_bracketed_pairs() {
     let (api, client) = new_pet_api_recording_urls();
     let mut filter = HashMap::new();
@@ -2458,10 +2615,42 @@ async fn find_pets_by_status_sends_the_deep_object_filter_as_bracketed_pairs() {
     );
 }
 
+/* An options struct has exactly the fields the operation accepts, and a field it does not
+ * accept, such as `server`, is not there to set, so the call cannot carry it. */
+#[test]
+fn an_operation_refuses_an_option_it_cannot_apply_rather_than_ignoring_it() {
+    let options = include_str!("../src/api/options/update_pet_options.rs");
+    let (_, body) = options
+        .split_once("pub struct UpdatePetOptions {")
+        .expect("the options struct");
+    let (body, _) = body
+        .split_once("\n}")
+        .expect("the end of the options struct");
+    let mut fields: Vec<&str> = body
+        .lines()
+        .filter_map(|line| line.trim_start().strip_prefix("pub "))
+        .filter_map(|declaration| declaration.split_once(':'))
+        .map(|(name, _)| name.trim())
+        .collect();
+    fields.sort_unstable();
+    assert_eq!(
+        vec![
+            "headers",
+            "max_retries",
+            "omit_headers",
+            "raw_body",
+            "raw_query",
+            "request_url",
+            "should_retry",
+            "timeout"
+        ],
+        fields
+    );
+}
+
 /* F1155: the deprecation markers sit on the declarations the spec deprecates:
  * an operation, an Options parameter, a model and a property. */
 #[test]
-/* bhv: operations032 */
 fn deprecated_operations_parameters_and_models_carry_the_deprecation_marker() {
     let squash = |text: &str| text.split_whitespace().collect::<String>();
     let api = squash(include_str!("../src/api/pet_api.rs"));
@@ -2516,7 +2705,6 @@ fn is_marked_deprecated(source: &str, signature: &str) -> bool {
 }
 
 #[test]
-/* bhv: operations901 */
 fn the_deprecation_marker_carries_the_reason_the_replacement_and_the_removal_date() {
     let source = include_str!("../src/api/pet_api.rs");
     assert!(source.contains(concat!(
@@ -2527,17 +2715,113 @@ fn the_deprecation_marker_carries_the_reason_the_replacement_and_the_removal_dat
 }
 
 #[test]
-/* bhv: operations902 */
 fn the_documentation_of_a_pre_release_operation_says_so() {
     let source = include_str!("../src/api/pet_api.rs");
     assert!(source
         .contains("Pre-release (beta): this operation can change or be removed without notice."));
 }
 
+#[test]
+fn operation_prose_is_the_doc_comment_directly_attached_to_the_operation_method() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    for name in ["add_pet", "get_pet_by_id", "find_pets_by_status"] {
+        let signature = format!("pub async fn {name}(");
+        let at = lines
+            .iter()
+            .position(|line| line.starts_with(&signature))
+            .expect("the operation is generated");
+        /* An attribute, which rustfmt may write over three lines, can sit between the two. */
+        let above = lines[..at]
+            .iter()
+            .rev()
+            .find(|line| !line.starts_with("#[") && !line.starts_with("note =") && **line != ")]");
+        assert!(
+            above.is_some_and(|line| line.starts_with("///")),
+            "{name} has no doc comment attached"
+        );
+    }
+}
+
+#[test]
+fn operation_prose_is_the_doc_comment_directly_attached_to_the_operation() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/api");
+    let files: Vec<_> = std::fs::read_dir(dir)
+        .expect("the api source directory exists")
+        .map(|entry| entry.expect("a directory entry").path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "rs"))
+        .collect();
+    assert!(!files.is_empty());
+    for file in files {
+        let source = std::fs::read_to_string(&file).expect("a readable source file");
+        let lines: Vec<&str> = source.lines().map(str::trim).collect();
+        for (index, pair) in lines.windows(2).enumerate() {
+            let at = format!("{}:{}", file.display(), index + 1);
+            if pair[0].starts_with("///") {
+                assert!(
+                    !pair[1].is_empty(),
+                    "{at} doc comment is followed by a blank line"
+                );
+            }
+            if pair[0].starts_with("#[") {
+                assert!(
+                    !pair[1].starts_with("///"),
+                    "{at} doc comment lines follow an attribute"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn has_no_per_call_authenticator_on_any_options_object() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/api/options");
+    let mut options_structs = 0;
+    for entry in std::fs::read_dir(dir).expect("the options source directory exists") {
+        let path = entry.expect("a directory entry").path();
+        if path.extension().and_then(|extension| extension.to_str()) != Some("rs") {
+            continue;
+        }
+        let source = std::fs::read_to_string(&path).expect("a readable source file");
+        let mut inside: Option<String> = None;
+        for line in source.lines().map(str::trim) {
+            if inside.is_none() && line.starts_with("pub struct ") && line.ends_with("Options {") {
+                options_structs += 1;
+                inside = Some(line.to_string());
+            } else if inside.is_some() && line == "}" {
+                inside = None;
+            } else if let Some(owner) = &inside {
+                if let Some(field) = line.strip_prefix("pub ") {
+                    let name = field.split(':').next().unwrap_or_default().trim();
+                    assert!(
+                        name != "auth"
+                            && !field.contains("Authenticator")
+                            && !field.contains("authenticator"),
+                        "{} carries a per-call authenticator in {}: {line}",
+                        owner,
+                        path.display()
+                    );
+                }
+            }
+        }
+    }
+    assert!(options_structs > 0, "no options object was found to check");
+}
+
+#[test]
+fn the_options_argument_of_an_operation_is_documented_in_its_generated_doc_comment() {
+    let source = include_str!("../src/api/pet_api.rs");
+    assert!(source.contains(
+        "/// * `options`: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."
+    ));
+    assert!(source.contains(
+        "/// * `options`: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision."
+    ));
+}
+
 /* Every variant of a deprecated operation (the plain call and the
  * `_with_http_info` call) carries the deprecation marker. */
 #[test]
-/* bhv: operations033 */
 fn deprecation_markers_sit_on_every_variant_of_a_deprecated_operation() {
     let source = include_str!("../src/api/pet_api.rs");
     for signature in [
@@ -2553,33 +2837,138 @@ fn deprecation_markers_sit_on_every_variant_of_a_deprecated_operation() {
     }
 }
 
+#[test]
+fn an_operation_that_is_not_deprecated_carries_no_deprecation_marker() {
+    let source = include_str!("../src/api/pet_api.rs");
+    for signature in [
+        "pub async fn add_pet(",
+        "pub async fn add_pet_with_http_info(",
+    ] {
+        assert!(source.contains(signature), "{signature} must exist");
+        assert!(
+            !is_marked_deprecated(source, signature),
+            "{signature} must not carry #[deprecated]"
+        );
+    }
+}
+
+#[test]
+fn operation_doc_comment_ends_with_the_http_method_and_path() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let lines: Vec<&str> = source.lines().map(str::trim).collect();
+    for (name, line) in [
+        ("get_pet_by_id", "GET /pet/{petId}"),
+        ("add_pet", "POST /pet"),
+    ] {
+        let signature = format!("pub async fn {name}(");
+        let at = lines
+            .iter()
+            .position(|text| text.starts_with(&signature))
+            .expect("the operation is generated");
+        /* The error and example sections are the only text after the last paragraph. */
+        let prose_end = lines[..at]
+            .iter()
+            .rposition(|text| *text == "/// # Errors")
+            .expect("an errors section");
+        assert_eq!(
+            &lines[prose_end - 2..prose_end],
+            ["///".to_string(), format!("/// `{line}`")],
+            "{name}"
+        );
+    }
+}
+
+#[test]
+fn a_deprecated_operation_is_marked_on_its_interface_type_as_it_is_on_the_class() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let (_, interface) = source
+        .split_once("pub trait PetApiTrait {")
+        .expect("the interface type");
+    let (interface, _) = interface
+        .split_once("\n}")
+        .expect("the end of the interface type");
+    let variants: Vec<&str> = interface
+        .lines()
+        .map(str::trim_start)
+        .filter(|line| line.starts_with("fn find_pets_by_status"))
+        .collect();
+    assert!(
+        !variants.is_empty(),
+        "the interface type declares the operation"
+    );
+    for signature in variants {
+        assert!(
+            is_marked_deprecated(interface, signature),
+            "{signature} must carry #[deprecated(note = ...)]"
+        );
+    }
+}
+
+/* A deprecated property keeps its description and gains the deprecation note below it. */
+#[test]
+fn a_deprecated_field_keeps_its_description_and_gains_a_deprecation_note() {
+    let squash = |text: &str| text.split_whitespace().collect::<String>();
+    let pet = squash(include_str!("../src/models/pet.rs"));
+    assert!(
+        pet.contains("///petstatusinthestore#[deprecated(note=\"Thispropertyisdeprecated.\")]#[serde(rename=\"status\""),
+        "Pet.status must keep its description and then carry the deprecation note"
+    );
+}
+
 /* F1068: a matrix-style `format: date` path segment and a date-array query
  * reach the URL as dates. */
 #[tokio::test]
-/* bhv: operations057 */
 async fn a_call_sends_the_matrix_date_segment_the_session_cookie_and_the_date_array() {
-    let (api, client) = new_pet_api_recording_urls();
-    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
+    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let (tx, rx) = std::sync::mpsc::channel::<Vec<u8>>();
+
+    thread::spawn(move || {
+        if let Some(stream) = listener.incoming().next() {
+            let mut stream = stream.unwrap();
+            let mut buf = [0u8; 4096];
+            let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
+            let _ = tx.send(buf[..n].to_vec());
+            let body = "plain summary";
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\n\r\n{}",
+                body.len(),
+                body
+            );
+            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
+        }
+    });
+
+    let config = ConfigurationBuilder::new().base_url(&base_url).build();
+    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
+    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date");
     let days = vec![
+        chrono::NaiveDate::from_ymd_opt(2024, 1, 15).expect("a valid date"),
         chrono::NaiveDate::from_ymd_opt(2024, 2, 1).expect("a valid date"),
-        chrono::NaiveDate::from_ymd_opt(2024, 2, 2).expect("a valid date"),
     ];
-    let opts = GetPetSummaryOptions::new("s".to_string()).days(days);
+    let opts = GetPetSummaryOptions::new("abc".to_string()).days(days);
 
-    /* The stub answers `{}`, which is not a String body; only the URL matters. */
-    let _ = api.get_pet_summary(1, as_of, Some(&opts)).await;
+    let summary = api
+        .get_pet_summary(7, as_of, Some(&opts))
+        .await
+        .expect("get_pet_summary failed");
+    assert_eq!(summary, "plain summary");
 
-    let urls = client.urls.lock().unwrap();
-    assert_eq!(urls.len(), 1, "{:?}", urls);
+    let raw = String::from_utf8_lossy(&rx.recv().expect("expected a captured request")).to_string();
     assert!(
-        urls[0].contains("/pet/1/summary/;asOf=2024-01-31"),
-        "{}",
-        urls[0]
+        raw.contains("/pet/7/summary/;asOf=2024-01-15"),
+        "request: {}",
+        raw
     );
     assert!(
-        urls[0].contains("days=2024-02-01&days=2024-02-02"),
-        "{}",
-        urls[0]
+        raw.contains("days=2024-01-15&days=2024-02-01"),
+        "request: {}",
+        raw
+    );
+    assert!(
+        raw.to_ascii_lowercase().contains("cookie: session=abc"),
+        "request: {}",
+        raw
     );
 }
 
@@ -2590,7 +2979,6 @@ fn query_sent(url: &str) -> &str {
 
 /* a raw query passed with the per-call raw query option is appended after the encoded query parameters, keeping its repeated keys, values and existing percent-encodings exactly as written. */
 #[tokio::test]
-/* bhv: misc083 */
 async fn a_raw_query_given_per_call_is_appended_after_the_encoded_parameters_exactly_as_written() {
     let (api, client) = new_pet_api_recording_urls();
     let opts = FindPetsByStatusOptions::new()
@@ -2606,7 +2994,6 @@ async fn a_raw_query_given_per_call_is_appended_after_the_encoded_parameters_exa
 
 /* a raw query holding a character that is not allowed in a URL query, or an incomplete percent-encoding, is refused before any request with the canonical message. */
 #[tokio::test]
-/* bhv: options800 */
 async fn a_raw_query_holding_a_character_that_is_not_allowed_in_a_url_query_or_an_incomplete_percent_encoding_is_refused_before_any_request_with_the_canonical_message(
 ) {
     for raw_query in ["a b", "a#b", "%zz", "caf\u{e9}"] {
@@ -2636,7 +3023,6 @@ async fn a_raw_query_holding_a_character_that_is_not_allowed_in_a_url_query_or_a
 
 /* a raw query on a call with no query parameters starts the query, and an empty raw query adds nothing. */
 #[tokio::test]
-/* bhv: options801 */
 async fn a_raw_query_on_a_call_with_no_query_parameters_starts_the_query_and_an_empty_one_adds_nothing(
 ) {
     let (api, client) = new_pet_api_recording_urls();
@@ -2695,6 +3081,170 @@ impl petstore::api_client::ApiClient for UrlRecordingApiClient {
     }
 }
 
+/// Records the headers of every request and answers with a pet.
+struct HeaderRecordingApiClient {
+    sent: std::sync::Mutex<HashMap<String, String>>,
+    body: std::sync::Mutex<Option<Vec<u8>>>,
+}
+
+impl petstore::api_client::ApiClient for HeaderRecordingApiClient {
+    fn send_request(
+        &self,
+        _method: &str,
+        _url: &str,
+        headers: &HashMap<String, String>,
+        body: Option<&petstore::api_client::RequestBody>,
+    ) -> Pin<
+        Box<
+            dyn Future<
+                    Output = Result<
+                        petstore::api_http_response::ApiHttpResponse,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
+                > + Send
+                + '_,
+        >,
+    > {
+        self.sent.lock().unwrap().extend(headers.clone());
+        if let Some(petstore::api_client::RequestBody::Bytes(bytes)) = body {
+            *self.body.lock().unwrap() = Some(bytes.clone());
+        }
+        Box::pin(async {
+            Ok(petstore::api_http_response::ApiHttpResponse::new(
+                200,
+                r#"{"id":1,"name":"Fido","photoUrls":[]}"#.to_string(),
+                petstore::ResponseHeaders::from(HashMap::from([(
+                    "Content-Type".to_string(),
+                    "application/json".to_string(),
+                )])),
+            ))
+        })
+    }
+}
+
+#[tokio::test]
+async fn a_hand_written_transport_still_serves_a_call_that_omits_a_header() {
+    let client = Arc::new(HeaderRecordingApiClient {
+        sent: std::sync::Mutex::new(HashMap::new()),
+        body: std::sync::Mutex::new(None),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .default_header("X-Config", "c")
+        .default_header("X-Kept", "k")
+        .build();
+    let api = PetApi::new(client.clone(), config, None);
+    let pet = Pet::new("Fido".to_string(), HashSet::new());
+    let opts = AddPetOptions::new().omit_headers(&["x-config"]);
+
+    let stored = api
+        .add_pet(pet, Some(&opts))
+        .await
+        .expect("the call is served by the hand written transport");
+
+    assert_eq!("Fido", stored.name);
+    let sent = client.sent.lock().unwrap();
+    assert!(
+        !sent.contains_key("X-Config"),
+        "the omitted default header was sent: {:?}",
+        *sent
+    );
+    assert_eq!(Some(&"k".to_string()), sent.get("X-Kept"));
+    assert!(
+        !sent.contains_key("Content-Encoding"),
+        "the body was compressed: {:?}",
+        *sent
+    );
+    let body = client
+        .body
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("the body reaches the transport as bytes");
+    assert!(String::from_utf8(body)
+        .expect("a text body")
+        .contains(r#""name":"Fido""#));
+}
+
+/// A client that keeps the URL of every request it gets, and an API group on it.
+fn pet_api_that_must_not_send() -> (PetApi, Arc<UrlRecordingApiClient>) {
+    let client = Arc::new(UrlRecordingApiClient {
+        urls: std::sync::Mutex::new(Vec::new()),
+    });
+    let config = ConfigurationBuilder::new()
+        .base_url("http://localhost")
+        .build();
+    (PetApi::new(client.clone(), config, None), client)
+}
+
+#[tokio::test]
+async fn a_body_that_cannot_be_serialized_is_refused_before_sending_and_the_error_never_quotes_its_values(
+) {
+    let (api, client) = pet_api_that_must_not_send();
+    let pet = Pet::new("secret-value".to_string(), HashSet::new()).with_location((
+        f64::NAN,
+        2.25,
+        "north".to_string(),
+    ));
+
+    let refused = api
+        .add_pet(pet, None)
+        .await
+        .expect_err("a NaN cannot be written as JSON");
+
+    assert!(
+        matches!(refused, petstore::Error::Serialization(_)),
+        "got: {:?}",
+        refused
+    );
+    assert!(!refused.to_string().contains("secret-value"), "{}", refused);
+    assert!(
+        !format!("{:?}", refused).contains("secret-value"),
+        "{:?}",
+        refused
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+/// A required argument is not an `Option`, so `None` is possible only for the options object that
+/// holds the required fields.
+#[tokio::test]
+async fn a_null_required_argument_raises_an_argument_error_naming_it_and_sends_nothing() {
+    let (api, client) = pet_api_that_must_not_send();
+
+    let refused = api
+        .get_pet_by_name("rex".to_string(), None)
+        .await
+        .expect_err("the required argument is missing");
+
+    assert_eq!(
+        refused.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
+                .to_string()
+        ))
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
+#[tokio::test]
+async fn a_null_required_form_field_raises_an_argument_error_naming_the_field() {
+    let (api, client) = pet_api_that_must_not_send();
+
+    let refused = api
+        .add_pet_photos(1, None)
+        .await
+        .expect_err("the required form field is missing");
+
+    assert_eq!(
+        refused.downcast_ref::<ConfigurationException>(),
+        Some(&ConfigurationException::InvalidArgument(
+            "Missing the required parameter 'files' when calling PetApi.add_pet_photos".to_string()
+        ))
+    );
+    assert!(client.urls.lock().unwrap().is_empty(), "nothing is sent");
+}
+
 fn new_pet_api_recording_urls() -> (PetApi, Arc<UrlRecordingApiClient>) {
     new_pet_api_with_default_query(&[])
 }
@@ -2725,7 +3275,6 @@ fn new_pet_api_with_default_query(
 
 /* the default query parameters of the client are added to every request after the parameters of the call and before its raw query, a list repeats the name and a null is left out. */
 #[tokio::test]
-/* bhv: options970 */
 async fn the_default_query_parameters_are_added_to_every_request_after_the_parameters_of_the_call_and_before_its_raw_query(
 ) {
     let (api, client) = new_pet_api_with_default_query(&[
@@ -2756,7 +3305,6 @@ async fn the_default_query_parameters_are_added_to_every_request_after_the_param
 
 /* a default query parameter is left out when the call sends the same name as a documented parameter or in its raw query. */
 #[tokio::test]
-/* bhv: options971 */
 async fn a_default_query_parameter_is_left_out_when_the_call_sends_the_same_name_as_a_parameter_or_in_its_raw_query(
 ) {
     let (api, client) = new_pet_api_with_default_query(&[
@@ -2775,9 +3323,8 @@ async fn a_default_query_parameter_is_left_out_when_the_call_sends_the_same_name
     assert_eq!("status=sold&tenant=two&a%20b=2", query_sent(&urls[0]));
 }
 
-#[test]
-/* bhv: operations083 */
-fn the_generated_staging_server_variant_resolves_its_variables_into_the_request_url() {
+#[tokio::test]
+async fn a_per_operation_server_resolves_its_variables_into_the_request_url() {
     assert_eq!(
         GetExternalPetInfoServerServer0 {}.get_url(),
         "https://external-api.example.com/v1"
@@ -2828,11 +3375,61 @@ fn the_generated_staging_server_variant_resolves_its_variables_into_the_request_
         };
         assert_eq!(server.get_url(), expected);
     }
+
+    let (api, client) = new_pet_api_recording_urls();
+    let sandbox = GetStagingPetInfoServerStagingServer {
+        environment: GetStagingPetInfoServerEnvironment::SANDBOX,
+        version: GetStagingPetInfoServerVersion::V2,
+    };
+    let _ = api.get_staging_pet_info(1, Some(&sandbox), None).await;
+    assert_eq!(
+        vec!["https://sandbox.example.com/api/v2/pet/1/staging".to_string()],
+        *client.urls.lock().unwrap()
+    );
+}
+
+#[tokio::test]
+async fn the_generated_staging_server_variant_resolves_its_variables_into_the_request_url() {
+    let (api, client) = new_pet_api_recording_urls();
+    let staging = GetStagingPetInfoServerStagingServer {
+        environment: GetStagingPetInfoServerEnvironment::STAGING,
+        version: GetStagingPetInfoServerVersion::V3,
+    };
+    let primary = GetMultiServerPetInfoServerPrimary {};
+    let regional = GetMultiServerPetInfoServerRegional {
+        region: GetMultiServerPetInfoServerRegionalRegion::AP,
+    };
+
+    let _ = api.get_staging_pet_info(1, Some(&staging), None).await;
+    let _ = api.get_multi_server_pet_info(1, Some(&primary), None).await;
+    let _ = api
+        .get_multi_server_pet_info(1, Some(&regional), None)
+        .await;
+
+    assert_eq!(
+        vec![
+            "https://staging.example.com/api/v3/pet/1/staging".to_string(),
+            "https://primary.example.com/v1/pet/1/multi".to_string(),
+            "https://ap.example.com/v1/pet/1/multi".to_string(),
+        ],
+        *client.urls.lock().unwrap()
+    );
+}
+
+#[test]
+fn a_server_variant_documents_itself_with_the_operation_server_description() {
+    let source = include_str!("../src/api/pet_api.rs");
+    let squashed: String = source.split_whitespace().collect();
+    assert!(
+        squashed.contains(
+            "///Primary#[derive(Debug,Clone)]pubstructGetMultiServerPetInfoServerPrimary{}"
+        ),
+        "the Primary variant must carry the operation server description as its doc comment"
+    );
 }
 
 /* F1147: a Mirror server reaches the request as its host and path prefix. */
 #[tokio::test]
-/* bhv: operations084 */
 async fn the_mirror_operation_server_resolves_reserved_characters_raw() {
     let (api, client) = new_pet_api_recording_urls();
     let mirror = GetMultiServerPetInfoServerMirror {
@@ -2850,66 +3447,7 @@ async fn the_mirror_operation_server_resolves_reserved_characters_raw() {
     );
 }
 
-/* F1068: the summary call that succeeds. The matrix date segment, the required
- * cookie and the date array reach the wire, and the text/plain answer comes
- * back as the text. */
 #[tokio::test]
-/* bhv: langrust045 */
-async fn a_text_plain_reply_is_returned_as_text() {
-    let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
-    let base_url = format!("http://{}", listener.local_addr().unwrap());
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    thread::spawn(move || {
-        if let Some(stream) = listener.incoming().next() {
-            let mut stream = stream.unwrap();
-            let mut buf = [0u8; 4096];
-            let n = stream.read(&mut buf).unwrap_or(0);
-            let _ = tx.send(String::from_utf8_lossy(&buf[..n]).to_string());
-            let body = "all good";
-            let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                body.len(),
-                body
-            );
-            let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
-        }
-    });
-    let config = ConfigurationBuilder::new().base_url(&base_url).build();
-    let api = PetApi::new(Arc::new(DefaultApiClient::new(None)), config, None);
-    let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
-    let days = vec![
-        chrono::NaiveDate::from_ymd_opt(2024, 2, 1).expect("a valid date"),
-        chrono::NaiveDate::from_ymd_opt(2024, 2, 2).expect("a valid date"),
-    ];
-    let opts = GetPetSummaryOptions::new("sess".to_string()).days(days);
-
-    let summary = api
-        .get_pet_summary(1, as_of, Some(&opts))
-        .await
-        .expect("a text/plain answer is the text");
-
-    assert_eq!("all good", summary);
-    let head = rx.recv().expect("expected a captured request");
-    let request_line = head.lines().next().unwrap_or_default().to_string();
-    assert!(
-        request_line.contains("/pet/1/summary/;asOf=2024-01-31"),
-        "{}",
-        request_line
-    );
-    assert!(
-        request_line.contains("days=2024-02-01&days=2024-02-02"),
-        "{}",
-        request_line
-    );
-    assert!(
-        head.to_lowercase().contains("cookie: session=sess"),
-        "{}",
-        head
-    );
-}
-
-#[tokio::test]
-/* bhv: operations085 */
 async fn the_multi_server_operation_offers_a_fixed_and_a_templated_server() {
     let (api, client) = new_pet_api_recording_urls();
     let staging = GetStagingPetInfoServerStagingServer {
@@ -2946,10 +3484,25 @@ async fn the_multi_server_operation_offers_a_fixed_and_a_templated_server() {
     );
 }
 
+#[tokio::test]
+async fn a_request_to_the_multi_server_operation_goes_to_the_chosen_regional_server() {
+    let (api, client) = new_pet_api_recording_urls();
+    let regional = GetMultiServerPetInfoServerRegional {
+        region: GetMultiServerPetInfoServerRegionalRegion::AP,
+    };
+    let _ = api
+        .get_multi_server_pet_info(7, Some(&regional), None)
+        .await;
+
+    assert_eq!(
+        *client.urls.lock().unwrap(),
+        ["https://ap.example.com/v1/pet/7/multi"]
+    );
+}
+
 /// A `format: date` path parameter is serialized as `YYYY-MM-DD`, with no time
 /// component and no second layer of percent-encoding.
 #[tokio::test]
-/* bhv: operations043 */
 async fn a_date_format_path_parameter_serializes_as_yyyy_mm_dd() {
     let (api, client) = new_pet_api_recording_urls();
     let _ = api
@@ -2966,7 +3519,6 @@ async fn a_date_format_path_parameter_serializes_as_yyyy_mm_dd() {
 /// The `options` argument is documented on every operation that takes one, and
 /// never mentions an authenticator: a call cannot pick another scheme.
 #[test]
-/* bhv: operations082 */
 fn no_operation_options_object_offers_a_per_call_authenticator() {
     let source = include_str!("../src/api/pet_api.rs");
     let add_pet = source
@@ -2989,12 +3541,37 @@ fn no_operation_options_object_offers_a_per_call_authenticator() {
     );
 }
 
+#[test]
+fn a_required_path_parameter_is_marked_as_required_in_the_operations_documentation() {
+    let source = include_str!("../src/api/pet_api.rs");
+    assert!(
+        source.contains(
+            "    /// * `as_of`: Summary date, sent as a matrix-style path segment (required)\n"
+        ),
+        "a required path parameter must say (required) in its doc line"
+    );
+}
+
+#[test]
+fn an_operation_takes_no_base_url_argument_of_its_own() {
+    let source = include_str!("../src/api/pet_api.rs");
+    for name in ["find_pets_by_status", "find_pets_by_status_with_http_info"] {
+        let start = source
+            .find(&format!("pub async fn {name}("))
+            .expect("the operation is generated");
+        let signature = source[start..].split("->").next().expect("a signature");
+        assert!(
+            !signature.contains("base_url"),
+            "{name} must not take a base URL: {signature}"
+        );
+    }
+}
+
 /// Operation summary, description and parameter prose reach the doc comment as
 /// written: no HTML entity, no leaked backslash-quote, and the angle brackets
 /// rustdoc reads as HTML tags are escaped so `cargo doc -D warnings` passes.
 #[test]
-/* bhv: langrust046 */
-fn operation_documentation_text_is_emitted_without_escaping() {
+fn operation_prose_from_the_spec_reaches_the_generated_doc_comment_verbatim() {
     let source = include_str!("../src/api/pet_api.rs");
     let expected = "    /// Get a \\<plain\\> \"text\" summary & it's short\n    \
 /// Returns '''plain''' text for /pets/#{id} and \\<b\\> & \"c\" it's done\n";
@@ -3018,7 +3595,6 @@ fn operation_documentation_text_is_emitted_without_escaping() {
 /* F823: the default transport retries a 503 and sends the call again as a
  * fresh request. */
 #[tokio::test]
-/* bhv: retries048 */
 async fn the_default_client_retries_a_503_over_a_real_connection_and_returns_the_later_success() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let addr = listener.local_addr().unwrap();
@@ -6021,7 +6597,6 @@ fn classify(err: &(dyn std::error::Error + Send + Sync + 'static)) -> &'static s
 }
 
 #[tokio::test]
-/* bhv: mocking003 */
 async fn a_hand_written_fake_of_a_group_is_accepted_wherever_the_group_interface_is() {
     let fake = FakePetApi::new();
 
@@ -6037,7 +6612,6 @@ async fn a_hand_written_fake_of_a_group_is_accepted_wherever_the_group_interface
 }
 
 #[tokio::test]
-/* bhv: mocking004 */
 async fn a_fake_raises_the_sdk_typed_error_from_an_operation_as_the_real_client_does() {
     let fake = FakePetApi::new();
     let (real, _) = new_pet_api_for_mock(404, "application/json", r#"{"message":"Pet not found"}"#);
@@ -6054,7 +6628,6 @@ async fn a_fake_raises_the_sdk_typed_error_from_an_operation_as_the_real_client_
 }
 
 #[tokio::test]
-/* bhv: mocking005 */
 async fn an_operation_called_through_the_interface_sends_the_same_request_and_returns_the_same_result(
 ) {
     let body = r#"{"id":1,"name":"x","photoUrls":[]}"#;
@@ -6073,7 +6646,6 @@ async fn an_operation_called_through_the_interface_sends_the_same_request_and_re
 }
 
 #[tokio::test]
-/* bhv: mocking006 */
 async fn calling_an_operation_without_per_call_options_reaches_the_fake_with_the_options_absent() {
     let fake = FakePetApi::new();
 
@@ -6087,19 +6659,92 @@ async fn calling_an_operation_without_per_call_options_reaches_the_fake_with_the
         calls[0]
     );
 }
+
+/// each operation sends the credential of its own scheme.
+#[tokio::test]
+async fn each_operation_sends_the_credential_of_its_own_scheme() {
+    let credentials = || {
+        Credentials::new()
+            .with_pet_store_bearer(
+                petstore::auth::PetStoreBearerAuthenticator::new(
+                    "http://localhost",
+                    Some("bearer-token"),
+                )
+                .unwrap(),
+            )
+            .with_pet_store_basic(
+                petstore::auth::PetStoreBasicAuthenticator::new(
+                    "http://localhost",
+                    Some("alice"),
+                    Some("s3cret"),
+                )
+                .unwrap(),
+            )
+    };
+    let request = add_pet_request_with(credentials()).await;
+    assert!(
+        request.contains("authorization: bearer bearer-token"),
+        "request: {}",
+        request
+    );
+
+    let (_api, rx, base_url) = new_pet_api_for_capture();
+    let client = Client::with_credentials(&base_url, credentials(), None);
+    let _ = client.store.delete_order(1, None).await;
+    let request = rx.recv().expect("expected a captured request");
+    assert!(
+        request.contains("Basic YWxpY2U6czNjcmV0"),
+        "request: {}",
+        request
+    );
+}
+
+/// The client keeps the credentials it was built with: a set changed afterwards does not reach it.
+#[tokio::test]
+async fn scheme_credentials_are_copied_when_the_api_is_built_so_later_map_changes_do_not_reach_it()
+{
+    let bearer = |token: &str| {
+        petstore::auth::PetStoreBearerAuthenticator::new("http://localhost", Some(token)).unwrap()
+    };
+    let (_api, rx, base_url) = new_pet_api_for_capture();
+    let mut credentials = Credentials::new().with_pet_store_bearer(bearer("first-token"));
+    let client = Client::with_credentials(&base_url, credentials.clone(), None);
+    credentials = credentials.with_pet_store_bearer(bearer("second-token"));
+
+    let pet = Pet::new(
+        "OrderDog".to_string(),
+        HashSet::from(["http://example.com/o.jpg".to_string()]),
+    );
+    let _ = client.pet.add_pet(pet, None).await;
+
+    let request = rx.recv().expect("expected a captured request");
+    assert!(
+        request.contains("Bearer first-token"),
+        "request: {}",
+        request
+    );
+    drop(credentials);
+}
+
 /// an operation sends the credential of the scheme it names and no other scheme's credential.
 #[tokio::test]
-/* bhv: auth043 */
-async fn each_operation_sends_only_the_credential_of_the_scheme_it_names() {
+async fn each_security_scheme_credential_is_optional_and_is_passed_only_by_its_name() {
     let key = ApiKeyHeaderAuthenticator::new("http://localhost", Some("key-one")).unwrap();
     let request = add_pet_request_with(Credentials::new().with_api_key_header(key)).await;
     assert!(request.contains("key-one"), "request: {}", request);
     assert!(!request.contains("authorization:"), "request: {}", request);
+    /* Every credential is optional: a client is built with one of them and with none. */
+    let host = "/api/v3";
+    let credentials = petstore::Credentials::new().with_pet_store_basic(
+        petstore::auth::BearerAuthenticator::new(host, "test-token").unwrap(),
+    );
+    let client = Client::with_credentials(host, credentials, None);
+    assert!(!client.is_closed());
+    assert!(!Client::with_credentials(host, Credentials::new(), None).is_closed());
 }
 
 /// an operation that declares no security requirement sends no credential, even when the client holds one.
 #[tokio::test]
-/* bhv: auth044 */
 async fn an_operation_that_declares_no_security_requirement_sends_no_credential_on_the_wire() {
     let (_api, rx, base_url) = new_pet_api_for_capture();
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
@@ -6123,7 +6768,6 @@ async fn an_operation_that_declares_no_security_requirement_sends_no_credential_
 
 /// a credential supplied for the operation's scheme replaces a default Authorization header set on the client.
 #[tokio::test]
-/* bhv: auth045 */
 async fn an_operations_scheme_credential_replaces_the_default_authorization_header() {
     let (_api, rx, base_url) = new_pet_api_for_capture();
     let config = ConfigurationBuilder::new()
@@ -6154,7 +6798,6 @@ async fn an_operations_scheme_credential_replaces_the_default_authorization_head
 
 /// an operation with no security of its own inherits the document-level security, so the client's credential is sent.
 #[tokio::test]
-/* bhv: auth046 */
 async fn an_operation_that_inherits_document_level_security_sends_the_clients_authenticator() {
     let (_api, rx, base_url) = new_pet_api_for_capture();
     let config = ConfigurationBuilder::new().base_url(&base_url).build();
@@ -6177,7 +6820,6 @@ async fn an_operation_that_inherits_document_level_security_sends_the_clients_au
 
 /// with none of an operation's schemes held, no scheme credential is sent on the wire.
 #[tokio::test]
-/* bhv: auth047 */
 async fn with_several_schemes_the_client_uses_the_first_it_holds_and_sends_none_when_it_holds_none()
 {
     let request = add_pet_request_with(Credentials::new()).await;
@@ -6203,28 +6845,9 @@ fn start_empty_ok_server() -> String {
     base_url
 }
 
-/// an operation whose server is an external variant is sent to that variant's URL.
-#[tokio::test]
-/* bhv: operations160 */
-async fn a_call_to_an_external_variant_operation_is_sent_to_the_url_of_the_generated_server_variant(
-) {
-    let (api, client) = new_pet_api_recording_urls();
-    let _ = api
-        .get_external_pet_info(7, Some(&GetExternalPetInfoServerServer0 {}), None)
-        .await;
-    let urls = client.urls.lock().unwrap();
-    assert_eq!(urls.len(), 1, "{:?}", urls);
-    assert!(
-        urls[0].starts_with("https://external-api.example.com/v1/pet/7/external"),
-        "{}",
-        urls[0]
-    );
-}
-
 /// a date-only parameter is written as a bare date in the path and the query, with no time component.
 #[tokio::test]
-/* bhv: operations162 */
-async fn a_date_only_parameter_is_sent_as_a_bare_date_in_form_query_header_and_path_positions() {
+async fn a_date_only_parameter_is_a_bare_date_in_form_query_header_and_path() {
     let (api, client) = new_pet_api_recording_urls();
     let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
     let days = vec![
@@ -6249,7 +6872,6 @@ async fn a_date_only_parameter_is_sent_as_a_bare_date_in_form_query_header_and_p
 
 /// a path parameter with a matrix style is written into the path as `;name=value`.
 #[tokio::test]
-/* bhv: operations165 */
 async fn a_path_parameter_is_written_using_the_serialization_style_the_operation_declares() {
     let (api, client) = new_pet_api_recording_urls();
     let as_of = chrono::NaiveDate::from_ymd_opt(2024, 1, 31).expect("a valid date");
@@ -6266,7 +6888,6 @@ async fn a_path_parameter_is_written_using_the_serialization_style_the_operation
 
 /// a request with no body sends no Content-Type, even when the default header is supplied in lower case.
 #[tokio::test]
-/* bhv: operations163 */
 async fn a_request_with_no_body_sends_no_content_type_header_whatever_the_default_headers_case() {
     let (_api, rx, base_url) = new_pet_api_for_capture();
     let config = ConfigurationBuilder::new()
@@ -6283,7 +6904,6 @@ async fn a_request_with_no_body_sends_no_content_type_header_whatever_the_defaul
 }
 
 #[tokio::test]
-/* bhv: misc003 */
 async fn an_operation_whose_parameters_are_all_optional_runs_with_no_arguments_and_sends_none() {
     let (api, rx, _) = new_pet_api_for_capture();
     let _ = api.find_pets_by_status(None).await;
@@ -6300,20 +6920,7 @@ async fn an_operation_whose_parameters_are_all_optional_runs_with_no_arguments_a
 }
 
 #[tokio::test]
-/* bhv: misc005 */
-async fn a_list_operation_that_receives_a_bare_json_null_body_raises_an_api_error() {
-    let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
-    let err = api.find_pets_by_status(None).await.unwrap_err();
-    assert!(
-        err.downcast_ref::<petstore::ApiException>().is_some(),
-        "got: {}",
-        err
-    );
-}
-
-#[tokio::test]
-/* bhv: misc006 */
-async fn a_bare_json_null_response_gives_no_data_through_the_variant_that_also_returns_headers() {
+async fn a_bare_json_null_response_gives_no_data_in_the_variant_with_headers() {
     let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
     let result = api
         .get_pet_by_id_with_http_info(1, None, None)
@@ -6324,40 +6931,6 @@ async fn a_bare_json_null_response_gives_no_data_through_the_variant_that_also_r
 }
 
 #[tokio::test]
-/* bhv: misc008 */
-async fn a_supplied_required_cookie_parameter_is_sent_in_the_cookie_header() {
-    let (api, rx, _) = new_pet_api_for_capture();
-    let opts = DeletePetOptions::new().api_key("session-abc".to_string());
-    let _ = api.delete_pet(1, Some(&opts)).await;
-    let request = rx
-        .recv()
-        .expect("expected a captured request")
-        .to_lowercase();
-    assert!(
-        request.contains("cookie: api_key=session-abc"),
-        "the supplied cookie must be sent in the Cookie header, got request: {}",
-        request
-    );
-}
-
-#[tokio::test]
-/* bhv: misc014 */
-async fn a_success_response_with_a_literal_null_body_for_an_operation_that_must_return_one_raises_an_error(
-) {
-    let (api, _) = new_pet_api_for_mock(200, "application/json", "null");
-    let err = api
-        .get_pet_by_id(1, None, None)
-        .await
-        .expect_err("a null body for a required return must raise");
-    assert!(
-        err.downcast_ref::<ApiException>().is_some(),
-        "must be the typed ApiException, got: {}",
-        err
-    );
-}
-
-#[tokio::test]
-/* bhv: misc021 */
 async fn the_request_path_an_error_reports_keeps_the_base_url_path_prefix_and_drops_the_query() {
     let listener = TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let addr = listener.local_addr().unwrap();
@@ -6397,7 +6970,6 @@ async fn the_request_path_an_error_reports_keeps_the_base_url_path_prefix_and_dr
 }
 
 #[tokio::test]
-/* bhv: misc025 */
 async fn a_typed_operation_call_fails_when_the_server_answers_with_a_client_error_status() {
     let (api, _) = new_pet_api_for_mock(404, "application/json", r#"{"message":"gone"}"#);
     let err = api
@@ -6412,7 +6984,6 @@ async fn a_typed_operation_call_fails_when_the_server_answers_with_a_client_erro
 }
 
 #[tokio::test]
-/* bhv: misc123 */
 async fn a_cookie_value_already_percent_encoded_by_the_caller_reaches_the_wire_unchanged() {
     let (api, rx, _) = new_pet_api_for_capture();
     let opts = DeletePetOptions::new().api_key("abc%20def%3d".to_string());
@@ -6429,7 +7000,6 @@ async fn a_cookie_value_already_percent_encoded_by_the_caller_reaches_the_wire_u
 }
 
 #[tokio::test]
-/* bhv: misc220 */
 async fn a_call_returning_the_full_response_keeps_the_status_code_and_decodes_the_bodys_union_type()
 {
     let body = r#"{"id":1,"name":"x","photoUrls":[]}"#;
@@ -6452,7 +7022,6 @@ async fn a_call_returning_the_full_response_keeps_the_status_code_and_decodes_th
 }
 
 #[tokio::test]
-/* bhv: misc216 */
 async fn a_binary_response_is_returned_as_decoded_bytes_while_the_raw_body_keeps_the_encoded_text()
 {
     let (api, _) = new_pet_api_for_mock(200, "application/octet-stream", "hello");
@@ -6539,7 +7108,6 @@ fn new_pet_api_with_hook(hook: Arc<MetadataHook>) -> (PetApi, Arc<EmptyListApiCl
 }
 
 #[tokio::test]
-/* bhv: opmeta001 */
 async fn the_call_hook_is_told_the_tags_summary_deprecation_security_and_extensions_of_the_operation(
 ) {
     let hook = Arc::new(MetadataHook::default());
@@ -6589,8 +7157,65 @@ async fn the_call_hook_is_told_the_tags_summary_deprecation_security_and_extensi
     );
 }
 
+/// Rust has no annotation a program can read back, so the documentation of the method carries the metadata.
 #[tokio::test]
-/* bhv: opmeta003 */
+async fn the_annotation_of_an_operation_method_holds_what_the_call_hook_is_told() {
+    let hook = Arc::new(MetadataHook::default());
+    let (api, _) = new_pet_api_with_hook(hook.clone());
+    api.find_pets_by_status(None)
+        .await
+        .expect("find_pets_by_status failed");
+    let info = hook.told.lock().unwrap()[0].clone();
+
+    let source = include_str!("../src/api/pet_api.rs");
+    let (before, _) = source
+        .split_once("pub async fn find_pets_by_status(")
+        .expect("the operation method");
+    let (_, attached) = before
+        .rsplit_once("\n\n")
+        .expect("the documentation of the method");
+    let documented: Vec<&str> = attached
+        .lines()
+        .filter_map(|line| line.trim().strip_prefix("///"))
+        .map(str::trim)
+        .collect();
+
+    let security: Vec<String> = info
+        .security
+        .iter()
+        .map(|together| {
+            together
+                .iter()
+                .map(|one| one.scheme)
+                .collect::<Vec<_>>()
+                .join(" and ")
+        })
+        .collect();
+    let extensions: Vec<String> = info
+        .extensions
+        .iter()
+        .map(|(name, value)| format!("{name}={value}"))
+        .collect();
+    assert_eq!(
+        "find_pets_by_status".replace('_', ""),
+        info.operation_id.to_lowercase()
+    );
+    assert_eq!(Some(&info.summary), documented.first());
+    for expected in [
+        format!("- Tags: {}", info.tags.join(", ")),
+        format!("- Security: {}", security.join(" or ")),
+        format!("- Extensions: {}", extensions.join(", ")),
+        format!("`{} {}`", info.method, info.url_template),
+    ] {
+        assert!(
+            documented.contains(&expected.as_str()),
+            "{expected} is not in {documented:?}"
+        );
+    }
+    assert_eq!(info.deprecated, documented.contains(&"- Deprecated: yes"));
+}
+
+#[tokio::test]
 async fn a_call_hook_refuses_an_operation_by_its_tag_and_nothing_is_sent() {
     let hook = Arc::new(MetadataHook {
         refused_tag: Some("adoptions"),

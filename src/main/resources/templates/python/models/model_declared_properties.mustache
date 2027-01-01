@@ -8,7 +8,7 @@
 
         The serializer drops every None value, but a required property that
         is nullable, and an optional nullable property with a schema default
-        (D222), must stay on the wire as an explicit null.
+        (D222), must stay on the wire as an explicit null, in its declared place.
         """
         data = handler(self)
 {{#vars}}
@@ -16,5 +16,5 @@
         {{{.}}}
 {{/vendorExtensions.py.writesNullLines}}
 {{/vars}}
-        return data
+        return self._in_declared_order(data)
 {{/vendorExtensions.py.when.nullWriters}}

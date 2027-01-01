@@ -108,6 +108,8 @@ defmodule PetstoreClient.Models.TitledMembers do
   @doc false
   @spec serialize(term()) :: term()
   def serialize(value) do
+    :ok = PetstoreClient.ObjectSerializer.check_union!(value, __MODULE__)
+
     cond do
       byte_union?() ->
         encode_byte_variant(value)

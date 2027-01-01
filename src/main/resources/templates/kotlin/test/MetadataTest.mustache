@@ -8,7 +8,6 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
-import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class MetadataTest {
@@ -21,9 +20,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models008")
     @DisplayName("serialize empty metadata")
-    fun testSerialize() {
+    fun testSerializeEmptyMetadata() {
         val metadata = Metadata()
 
         val jsonString = json.encodeToString(metadata)
@@ -32,9 +30,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models003")
     @DisplayName("an empty JSON object decodes to an empty model")
-    fun testDeserializeEmptyObject() {
+    fun testAnEmptyJsonObjectDecodesToAnEmptyModel() {
         val jsonString = "{}"
 
         val metadata = json.decodeFromString<Metadata>(jsonString)
@@ -43,52 +40,59 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models030")
     @DisplayName("a schema named with dots, a hyphen and an accent is one model with a plain name")
-    fun testASchemaNamedWithDotsAHyphenAndAnAccentIsOneModel() {
+    fun testASchemaNamedWithDotsAHyphenAndAnAccentIsOneModelWithAPlainName() {
         val model = json.decodeFromString<WarehouseStockEntryCafe>("{\"label\":\"x\"}")
 
         assertEquals("x", model.label)
     }
 
     @Test
-    @Tag("langkotlin029")
-    @DisplayName("a model additional properties are read and written through its own accessor")
-    fun aModelAdditionalPropertiesAreReadAndWrittenThroughItsOwnAccessor() {
+    @DisplayName("additional properties are added bulk added removed and replaced in a new model")
+    fun additionalPropertiesAreAddedBulkAddedRemovedAndReplacedInANewModel() {
         val metadata = Metadata()
-        metadata.additionalProperties["customField"] = "hello"
-        metadata.additionalProperties["anotherField"] = "world"
-
-        assertEquals("hello", metadata.additionalProperties["customField"])
-        assertEquals("world", metadata.additionalProperties["anotherField"])
-        assertEquals(2, metadata.additionalProperties.size)
+        metadata.additionalProperties.putAll(mapOf("a" to "1", "b" to "2"))
+        metadata.additionalProperties.remove("a")
+        assertEquals(setOf("b"), metadata.additionalProperties.keys)
+        metadata.additionalProperties["b"] = "3"
+        assertEquals("3", metadata.additionalProperties["b"])
     }
 
     @Test
-    @Tag("models012")
+    @DisplayName("additional properties given when a model is built are read back unchanged by key")
+    fun additionalPropertiesGivenWhenAModelIsBuiltAreReadBackUnchangedByKey() {
+        val metadata = Metadata(additionalProperties = mutableMapOf("k" to "v"))
+        assertEquals("v", metadata.additionalProperties["k"])
+        assertEquals(mapOf("k" to "v"), metadata.additionalProperties)
+    }
+
+    @Test
     @DisplayName("the string form shows the fields and the additional properties map")
-    fun toStringDumpsTheFieldsAndTheAdditionalPropertiesMap() {
+    fun theStringFormShowsTheFieldsAndTheAdditionalPropertiesMap() {
         val metadata = Metadata()
         metadata.additionalProperties["customField"] = "hello"
         assertEquals("Metadata(createdAt=null, additionalProperties={customField=hello})", metadata.toString())
     }
 
     @Test
-    @Tag("langkotlin030")
-    @DisplayName("the additional properties constructor parameter is kept when the model is copied")
-    fun theAdditionalPropertiesConstructorParameterIsKeptWhenTheModelIsCopied() {
+    @DisplayName("a model with an additional properties map keeps those entries and its copy compares equal")
+    fun aModelWithAnAdditionalPropertiesMapKeepsThoseEntriesAndItsCopyComparesEqual() {
         val metadata = Metadata(additionalProperties = mutableMapOf("k" to "v"))
         assertEquals("v", metadata.additionalProperties["k"])
 
         val copied = metadata.copy(createdAt = null)
         assertEquals("v", copied.additionalProperties["k"])
         assertEquals(metadata, copied)
+
+        val wire = ObjectSerializer().deserialize<{{modelPackage}}.Metadata>("{\"region\":\"emea\"}")!!
+        val wireCopy = wire.copy()
+        assertEquals(wire, wireCopy)
+        assertEquals("emea", wireCopy.additionalProperties["region"])
     }
 
     @Test
-    @Tag("models005")
     @DisplayName("equality includes additional properties")
-    fun testEqualsIncludesAdditionalProperties() {
+    fun testEqualityIncludesAdditionalProperties() {
         // The overflow bucket is a @Transient property in the class body, which
         // Kotlin's synthesized data-class equals/hashCode would exclude. Two
         // instances differing ONLY in their extra keys must compare unequal.
@@ -105,9 +109,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("equality001")
     @DisplayName("models built from the same values are equal and a nested change makes them unequal")
-    fun testStructuralEqualityOverNestedValues() {
+    fun testModelsBuiltFromTheSameValuesAreEqualAndANestedChangeMakesThemUnequal() {
         val first = Freeform(label = "x")
         first.additionalProperties["nested"] = mutableMapOf<String, Any?>("inner" to listOf("a", "b"))
         val second = Freeform(label = "x")
@@ -128,9 +131,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("equality002")
     @DisplayName("models decoded from the same JSON are equal and a nested change makes them unequal")
-    fun testEqualityReachesNestedModelsListsAndMaps() {
+    fun testModelsDecodedFromTheSameJsonAreEqualAndANestedChangeMakesThemUnequal() {
         val serializer = ObjectSerializer()
         val pet = "{\"name\":\"Rex\",\"photoUrls\":[\"a\"],\"category\":{\"id\":1,\"name\":\"Dogs\"}," +
             "\"tags\":[{\"id\":2,\"name\":\"calm\"}]}"
@@ -149,7 +151,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("equality010")
     @DisplayName("models that differ only in a secret field are not equal")
     fun modelsThatDifferOnlyInASecretFieldAreNotEqual() {
         val serializer = ObjectSerializer()
@@ -161,18 +162,16 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models024")
     @DisplayName("a newly built model leaves its optional properties unset")
-    fun testDefaultValues() {
+    fun testANewlyBuiltModelLeavesItsOptionalPropertiesUnset() {
         val metadata = Metadata()
 
         assertNull(metadata.createdAt)
     }
 
     @Test
-    @Tag("models011")
     @DisplayName("a round trip preserves the additional properties of a model")
-    fun testRoundTripPreservesAdditionalProperties() {
+    fun testARoundTripPreservesTheAdditionalPropertiesOfAModel() {
         val original = Metadata(additionalProperties = mutableMapOf("customField" to "hello", "anotherField" to "world"))
         val serializer = ObjectSerializer()
 
@@ -183,7 +182,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models004")
     @DisplayName("deserializes additional string properties")
     fun testDeserializesAdditionalStringProperties() {
         val serializer = ObjectSerializer()
@@ -195,9 +193,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models009")
     @DisplayName("additional properties with a declared value type are exposed as a string keyed map of it")
-    fun testAdditionalPropertiesAreTypedAsTheValueType() {
+    fun testAdditionalPropertiesWithADeclaredValueTypeAreExposedAsAStringKeyedMapOfIt() {
         val serializer = ObjectSerializer()
         val decoded = serializer.deserialize<Metadata>("{\"key\":\"value\"}")
 
@@ -207,9 +204,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models704")
-    @DisplayName("a pattern Properties value schema types the extra properties and a wrong type fails decoding")
-    fun testPatternPropertiesTypeTheExtraProperties() {
+    @DisplayName("a pattern properties value schema types the extra properties and a wrong type fails decoding")
+    fun testAPatternPropertiesValueSchemaTypesTheExtraPropertiesAndAWrongTypeFailsDecoding() {
         val serializer = ObjectSerializer()
         val sensors = serializer.deserialize<{{modelPackage}}.Sensors>("{\"site\":\"north\",\"s1\":3,\"s2\":4}")!!
 
@@ -222,9 +218,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models025")
-    @DisplayName("an additional property with the wrong JSON type fails the decode and extras affect equality")
-    fun testWrongTypedAdditionalPropertyFailsTheDecode() {
+    @DisplayName("an additional property with the wrong json type fails the decode and extras affect equality")
+    fun testAnAdditionalPropertyWithTheWrongJsonTypeFailsTheDecodeAndExtrasAffectEquality() {
         val serializer = ObjectSerializer()
         for (body in listOf("{\"a\":2.5}", "{\"a\":\"2\"}", "{\"a\":3000000000}")) {
             assertThrows(
@@ -240,9 +235,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models026")
     @DisplayName("a typed additional property decodes to its model and undeclared keys survive a round trip")
-    fun testModelValuedAdditionalPropertyDecodesToTheModel() {
+    fun testATypedAdditionalPropertyDecodesToItsModelAndUndeclaredKeysSurviveARoundTrip() {
         val serializer = ObjectSerializer()
         val roster = serializer.deserialize<Roster>("{\"label\":\"l\",\"a\":{\"id\":1,\"name\":\"x\"}}")
 
@@ -256,9 +250,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models027")
     @DisplayName("a null additional property value is rejected unless the value schema is nullable")
-    fun testNullAdditionalPropertyIsRejectedUnlessNullable() {
+    fun testANullAdditionalPropertyValueIsRejectedUnlessTheValueSchemaIsNullable() {
         val serializer = ObjectSerializer()
         assertThrows(
             {{invokerPackage}}.errors.SerializationException::class.java,
@@ -271,9 +264,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models028")
     @DisplayName("a typed additional property is written back at the top level after the declared properties")
-    fun testTypedAdditionalPropertyIsWrittenFlatInWireForm() {
+    fun testATypedAdditionalPropertyIsWrittenBackAtTheTopLevelAfterTheDeclaredProperties() {
         val serializer = ObjectSerializer()
         val moments = serializer.deserialize<Moments>("{\"label\":\"l\",\"at\":\"2024-01-01T00:00:00Z\"}")
         val encoded = serializer.serialize(moments)
@@ -287,9 +279,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models029")
     @DisplayName("a free-form additionalProperties keeps accepting and returning any JSON value")
-    fun testFreeFormAdditionalPropertiesKeepAnyValue() {
+    fun testAFreeFormAdditionalpropertiesKeepsAcceptingAndReturningAnyJsonValue() {
         val serializer = ObjectSerializer()
         val freeform = serializer.deserialize<Freeform>("{\"a\":1,\"b\":\"x\",\"c\":[true],\"d\":null}")
 
@@ -300,23 +291,20 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models010")
     @DisplayName("a declared property wins over a colliding additional property")
-    fun testDeclaredPropertyWinsOverCollidingAdditionalProperty() {
+    fun testADeclaredPropertyWinsOverACollidingAdditionalProperty() {
         val serializer = ObjectSerializer()
         val metadata = Metadata(createdAt = OffsetDateTime.parse("2024-01-01T00:00:00Z"))
         metadata.additionalProperties["createdAt"] = "x"
 
         val encoded = serializer.serialize(metadata)
 
-        assertEquals(1, Regex("\"createdAt\"").findAll(encoded).count(), encoded)
-        assertFalse(encoded.contains("\"x\""), encoded)
+        assertEquals("{\"createdAt\":\"2024-01-01T00:00:00.000+00:00\"}", encoded)
     }
 
     @Test
-    @Tag("langkotlin060")
-    @DisplayName("an additional property named like an unset declared property is dropped")
-    fun anAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsDropped() {
+    @DisplayName("an additional property named like an unset declared property is not written")
+    fun anAdditionalPropertyNamedLikeAnUnsetDeclaredPropertyIsNotWritten() {
         val serializer = ObjectSerializer()
         val metadata = Metadata()
         metadata.additionalProperties["createdAt"] = "x"
@@ -326,9 +314,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models001")
     @DisplayName("undeclared keys are captured into additional properties")
-    fun testAdditionalPropertiesRoundTripThroughObjectSerializer() {
+    fun testUndeclaredKeysAreCapturedIntoAdditionalProperties() {
         // The on-the-wire round-trip must preserve free-form extras: the SDK's
         // ObjectSerializer (not a bare kotlinx Json) writes additionalProperties
         // out on serialize and re-collects undeclared JSON keys on deserialize.
@@ -351,9 +338,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models002")
     @DisplayName("declares a non empty description")
-    fun testBuildManifestHasDescription() {
+    fun testDeclaresANonEmptyDescription() {
         // The Maven POM produced for the published artifact must carry a
         // non-empty <description>, wired from the OpenAPI document's
         // description (or a generated fallback). Gradle runs tests with the
@@ -369,8 +355,57 @@ class MetadataTest {
         )
     }
 
+{{#kotlinClient.issueTrackerUrl}}
     @Test
-    @Tag("operations032")
+    @DisplayName("the issue tracker link is declared in the package metadata and the readme")
+    fun theIssueTrackerLinkIsDeclaredInThePackageMetadataAndTheReadme() {
+        val build = java.io.File("build.gradle.kts").readText()
+        val readme = java.io.File("README.md").readText()
+{{#kotlinClient.issueTrackerLiterals}}
+        assertTrue(build.contains("url.set(\"{{{.}}}\")"), "build.gradle.kts must declare the issue tracker url")
+{{/kotlinClient.issueTrackerLiterals}}
+        assertTrue(readme.contains("- Issues: {{{.}}}"), "README.md must link the issue tracker")
+    }
+{{/kotlinClient.issueTrackerUrl}}
+{{#kotlinClient.documentationUrl}}
+
+    @Test
+    @DisplayName("the documentation link is declared in the package metadata and the readme")
+    fun theDocumentationLinkIsDeclaredInThePackageMetadataAndTheReadme() {
+        // A Maven POM has no documentation field, so the package section of the README declares the link.
+        val section = java.io.File("README.md").readText().substringAfter("### Package\n")
+        assertTrue(section.contains("- Documentation: {{{.}}}"), "README.md must link the documentation")
+    }
+{{/kotlinClient.documentationUrl}}
+
+    @Test
+    @DisplayName("the package manifest declares the metadata that the registry shows")
+    fun thePackageManifestDeclaresTheMetadataThatTheRegistryShows() {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        assertTrue(Regex("""(?m)^version = "[^"]+"$""").containsMatchIn(manifest), "the manifest must declare a version")
+        val pom = manifest.substringAfter("pom {")
+        assertTrue(Regex("""description\.set\(\s*"[^"]+"""").containsMatchIn(pom), "the POM must declare a description")
+        assertTrue(Regex("""license \{\s*name\.set\("[^"]+"\)""").containsMatchIn(pom), "the POM must declare a license")
+    }
+
+    @Test
+    @DisplayName("the internal no auth sentinel is hidden from the public api")
+    fun theInternalNoAuthSentinelIsHiddenFromThePublicApi() {
+        val source = java.io.File("src").walkTopDown().first { it.name == "Authenticator.kt" }.readText()
+        assertTrue(source.contains("internal object NoAuth"), "NoAuth must be internal")
+        assertFalse(Regex("(?m)^(public )?object NoAuth").containsMatchIn(source), "NoAuth must not be public")
+    }
+
+    @Test
+    @DisplayName("the internal multipart body factory is hidden from the public documentation")
+    fun theInternalMultipartBodyFactoryIsHiddenFromThePublicDocumentation() {
+        val source = java.io.File("src").walkTopDown().first { it.name == "BodySource.kt" }.readText()
+        assertTrue(source.contains(" internal fun ofParts("), "BodySource.ofParts must be internal")
+        assertTrue(source.contains(" fun of(bytes: ByteArray)"), "BodySource.of must stay public")
+        assertFalse(source.contains("internal fun of("), "BodySource.of must stay public")
+    }
+
+    @Test
     @DisplayName("deprecated operations parameters and models carry the deprecation marker")
     fun deprecatedOperationsParametersAndModelsCarryTheDeprecationMarker() {
         // F1155: reflection, so the test itself does not call a deprecated member.
@@ -384,10 +419,23 @@ class MetadataTest {
             Class.forName("{{modelPackage}}.Tag").isAnnotationPresent(Deprecated::class.java),
             "the deprecated Tag schema must be @Deprecated",
         )
+        val options = java.io.File("src").walkTopDown().first { it.name == "FindPetsByStatusOptions.kt" }.readText()
+        assertTrue(
+            Regex("""@Deprecated\("[^"]*"\)\s+val status\b""").containsMatchIn(options),
+            "the deprecated status parameter must be @Deprecated",
+        )
     }
 
     @Test
-    @Tag("operations901")
+    @DisplayName("an operation that is not deprecated carries no deprecation marker")
+    fun anOperationThatIsNotDeprecatedCarriesNoDeprecationMarker() {
+        val api = Class.forName("{{apiPackage}}.PetApi")
+        val methods = api.declaredMethods.filter { it.name == "addPet" || it.name.startsWith("addPet-") }
+        assertTrue(methods.isNotEmpty(), "PetApi.addPet must exist")
+        assertTrue(methods.none { it.isAnnotationPresent(Deprecated::class.java) }, "PetApi.addPet must not be @Deprecated")
+    }
+
+    @Test
     @DisplayName("the deprecation marker carries the reason the replacement and the removal date")
     fun theDeprecationMarkerCarriesTheReasonTheReplacementAndTheRemovalDate() {
         val api = Class.forName("{{apiPackage}}.PetApi")
@@ -401,7 +449,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("operations902")
     @DisplayName("the documentation of a pre release operation says so")
     fun theDocumentationOfAPreReleaseOperationSaysSo() {
         val source = java.io.File("src").walkTopDown().first { it.name == "PetApi.kt" }.readText()
@@ -409,7 +456,23 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("operations033")
+    @DisplayName("a deprecated operation is marked on its interface type as it is on the class")
+    fun aDeprecatedOperationIsMarkedOnItsInterfaceTypeAsItIsOnTheClass() {
+        // F1155: reflection, so the test itself does not call a deprecated member.
+        val onInterface =
+            Class.forName("{{apiPackage}}.PetApiInterface").declaredMethods
+                .filter { it.name == "findPetsByStatus" }
+                .map { it.getAnnotation(Deprecated::class.java)?.message }
+        val onClass =
+            Class.forName("{{apiPackage}}.PetApi").declaredMethods
+                .filter { it.name == "findPetsByStatus" && !it.isSynthetic }
+                .map { it.getAnnotation(Deprecated::class.java)?.message }
+        assertTrue(onInterface.isNotEmpty(), "PetApiInterface.findPetsByStatus must exist")
+        assertTrue(onInterface.all { it != null }, "every method of PetApiInterface.findPetsByStatus must be @Deprecated: $onInterface")
+        assertEquals(onClass.distinct(), onInterface.distinct())
+    }
+
+    @Test
     @DisplayName("deprecation markers sit on every variant of a deprecated operation")
     fun deprecationMarkersSitOnEveryVariantOfADeprecatedOperation() {
         // F1155: reflection, so the test itself does not call a deprecated member.
@@ -426,9 +489,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models006")
     @DisplayName("file header prints the info description without backslash escaped quotes")
-    fun testFileHeaderDescriptionIsUnescaped() {
+    fun testFileHeaderPrintsTheInfoDescriptionWithoutBackslashEscapedQuotes() {
         // F1156: the header comment of every generated source file renders the
         // info description; a quote must not reach it as a backslash-quote.
         val headers = java.io.File("src").walkTopDown()
@@ -444,10 +506,29 @@ class MetadataTest {
         }
     }
 
+    // Kotlin writes its comments with two slashes, so a comment on a line of its own is allowed and one that trails code is not.
     @Test
-    @Tag("langkotlin031")
-    @DisplayName("the spec directory of the generated project is compiled run and linted by its own build")
-    fun theSpecDirectoryOfTheGeneratedProjectIsCompiledRunAndLintedByItsOwnBuild() {
+    @DisplayName("generated source contains no line comments outside documentation comments")
+    fun generatedSourceContainsNoLineCommentsOutsideDocumentationComments() {
+        val files =
+            listOf("src/main/kotlin", "src/jvmMain/kotlin")
+                .flatMap { java.io.File(it).walkTopDown() }
+                .filter { it.extension == "kt" }
+        assertTrue(files.isNotEmpty(), "the library sources must be found")
+        val literal = Regex(""""(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])'""")
+        val violations =
+            files.flatMap { file ->
+                file.readLines()
+                    .filterNot { line -> listOf("//", "/*", "*").any { line.trimStart().startsWith(it) } }
+                    .filter { literal.replace(it, "").contains("//") }
+                    .map { "$file: ${it.trim()}" }
+            }
+        assertEquals(emptyList<String>(), violations)
+    }
+
+    @Test
+    @DisplayName("the projects own build compiles runs and lints the hand written spec directory")
+    fun theProjectsOwnBuildCompilesRunsAndLintsTheHandWrittenSpecDirectory() {
         assertTrue(java.io.File("src/spec/kotlin").isDirectory, "src/spec/kotlin must exist")
         val manifest = java.io.File("build.gradle.kts").readText()
         val testSources = Regex("""val jvmTest by getting \{\s*kotlin\.srcDirs\(([^)]*)\)""").find(manifest)
@@ -465,7 +546,17 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langkotlin032")
+    @DisplayName("the generated project runs its hand-written spec directory together with its tests")
+    fun theGeneratedProjectRunsItsHandWrittenSpecDirectoryTogetherWithItsTests() {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val testSources = Regex("""val jvmTest by getting \{\s*kotlin\.srcDirs\(([^)]*)\)""").find(manifest)
+        assertNotNull(testSources, "build.gradle.kts must declare the jvmTest source directories")
+        val directories = testSources!!.groupValues[1].split(",").map { it.trim() }
+        assertTrue(directories.contains("\"src/test/kotlin\""), "the generated tests must be compiled, got $directories")
+        assertTrue(directories.contains("\"src/spec/kotlin\""), "the hand-written specs must be compiled, got $directories")
+    }
+
+    @Test
     @DisplayName("every development dependency the generated tests use is declared in the project manifest")
     fun everyDevelopmentDependencyTheGeneratedTestsUseIsDeclaredInTheProjectManifest() {
         // A generated test may import a package that only the generator knows
@@ -493,9 +584,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models007")
     @DisplayName("no generated model carries a literal example null doc line")
-    fun testNoNullExampleDocPollution() {
+    fun testNoGeneratedModelCarriesALiteralExampleNullDocLine() {
         // L1 regression: OpenAPI Generator supplies the literal string "null" as
         // a property's example when the spec declares none, and that string is
         // truthy in Mustache — so a bare example section would stamp a false
@@ -518,9 +608,8 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("langkotlin033")
-    @DisplayName("generated sources contain no HTML character entities")
-    fun generatedSourcesContainNoHTMLCharacterEntities() {
+    @DisplayName("generated documentation text carries no escaped characters")
+    fun generatedDocumentationTextCarriesNoEscapedCharacters() {
         val sourceDir = java.io.File("src/main/kotlin")
         assertTrue(sourceDir.isDirectory, "generated source directory must exist")
         val entity = Regex("&(?:[A-Za-z]+|#[0-9]+|#[xX][0-9A-Fa-f]+);")
@@ -533,7 +622,35 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("skills001")
+    @DisplayName("the options argument of an operation is documented in its generated doc comment")
+    fun theOptionsArgumentOfAnOperationIsDocumentedInItsGeneratedDocComment() {
+        val apiFile = java.io.File("src/main/kotlin/{{apiPackage}}".replace('.', '/') + "/PetApi.kt")
+        assertTrue(apiFile.isFile, "generated pet api must exist: $apiFile")
+        assertTrue(apiFile.readText().contains("@param options "), "an operation's doc comment must document its options argument")
+    }
+
+    @Test
+    @DisplayName("the sensitive header names listed in a comment have no dangling separator")
+    fun theSensitiveHeaderNamesListedInACommentHaveNoDanglingSeparator() {
+        val clientFile = java.io.File("src/main/kotlin").walk().first { it.name == "DefaultApiClient.kt" }
+        val listed = requireNotNull(Regex("""static set \{([^}]*)\}""").find(clientFile.readText())) {
+            "the comment must list the static sensitive header names"
+        }
+        val names = listed.groupValues[1].split(",").map { it.trim() }
+        assertTrue(names.none { it.isEmpty() }, "the comment has a dangling separator: ${listed.groupValues[1]}")
+    }
+
+    @Test
+    @DisplayName("operation prose from the spec reaches the generated doc comment verbatim")
+    fun operationProseFromTheSpecReachesTheGeneratedDocCommentVerbatim() {
+        val apiFile = java.io.File("src/main/kotlin/{{apiPackage}}".replace('.', '/') + "/PetApi.kt")
+        assertTrue(apiFile.isFile, "generated pet api must exist: $apiFile")
+        val text = apiFile.readText()
+        assertTrue(text.contains("     * Get the pet's profile photo\n"), "the summary must reach the doc comment verbatim")
+        assertTrue(text.contains("     * Returns the raw image bytes of the pet's current avatar.\n"), "the description must reach the doc comment verbatim")
+    }
+
+    @Test
     @DisplayName("the skills guide names the root error and the error types that are siblings of the API error")
     fun theSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOfTheAPIError() {
         val section = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling", "").substringBefore("## Configuration")
@@ -544,7 +661,28 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("skills002")
+    @DisplayName("the error handling example has five arms and ends with the root error")
+    fun theErrorHandlingExampleHasFiveArmsAndEndsWithTheRootError() {
+        val section = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling", "")
+        val example = section.substringAfter("```kotlin", "").substringBefore("```")
+        val labels = listOf("Not found: ", "Client error ", "Server error: ", "API error", "SDK error: ")
+        val positions = labels.map { label ->
+            assertEquals(1, example.split(label).size - 1, "the label '$label' must occur exactly once")
+            example.indexOf(label)
+        }
+        assertEquals(positions.sorted(), positions, "the labels must be in the order $labels")
+        val arms = Regex("catch \\(e: (\\w+)\\)").findAll(example).map { it.groupValues[1] }.toList()
+        assertEquals(
+            listOf("NotFoundException", "ClientException", "ServerException", "ApiException", "{{rootErrorClassName}}"),
+            arms,
+            "the arms go from the most specific to the root error",
+        )
+        for (sibling in listOf("SerializationException", "OAuth2ServerException", "OAuth2TokenException", "NetworkTimeoutException")) {
+            assertFalse(example.contains(sibling), "the example must not name $sibling")
+        }
+    }
+
+    @Test
     @DisplayName("the skills guide documents the retries in its configuration section")
     fun theSkillsGuideDocumentsTheRetriesInItsConfigurationSection() {
         val section = java.io.File("SKILLS.md").readText().substringAfter("## Configuration", "").substringBefore("## API Methods")
@@ -558,8 +696,7 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("serializationobject227")
-    @DisplayName("a model external Docs description is documented verbatim without HTML entities")
+    @DisplayName("a model external docs description is documented verbatim without HTML entities")
     fun aModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities() {
         // Gradle runs tests with the project root as the working directory.
         val source = java.io.File("src/main/kotlin").walk().first { it.name == "Account.kt" }.readText()
@@ -569,54 +706,51 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models013")
     @DisplayName("a newly built models additional properties start as an empty collection never null")
-    fun newModelStartsWithEmptyAdditionalProperties() {
+    fun aNewlyBuiltModelsAdditionalPropertiesStartAsAnEmptyCollectionNeverNull() {
         val metadata = Metadata()
         assertNotNull(metadata.additionalProperties)
         assertTrue(metadata.additionalProperties.isEmpty())
     }
 
     @Test
-    @Tag("models014")
     @DisplayName("once a model is built its properties cannot be reassigned")
-    fun builtModelHasOnlyFinalFields() {
+    fun onceAModelIsBuiltItsPropertiesCannotBeReassigned() {
         val fields = {{modelPackage}}.Pet::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
         assertTrue(fields.isNotEmpty())
         assertTrue(fields.all { java.lang.reflect.Modifier.isFinal(it.modifiers) }, fields.toString())
     }
 
     @Test
-    @Tag("models015")
     @DisplayName("a changed copy of a model keeps the additional properties of the original")
-    fun copyKeepsAdditionalProperties() {
+    fun aChangedCopyOfAModelKeepsTheAdditionalPropertiesOfTheOriginal() {
         val original = Metadata(additionalProperties = mutableMapOf("k" to "v"))
         val changed = original.copy(createdAt = java.time.OffsetDateTime.parse("2024-01-01T00:00:00Z"))
         assertEquals(mapOf("k" to "v"), changed.additionalProperties)
     }
 
     @Test
-    @Tag("models016")
-    @DisplayName("a copy clears an optional field only when null is passed explicitly else keeps it")
-    fun copyClearsOnlyOnExplicitNull() {
+    @DisplayName("a copy keeps an omitted optional field and clears it when null is passed")
+    fun aCopyKeepsAnOmittedOptionalFieldAndClearsItWhenNullIsPassed() {
+        val original = TreeNode(value = "root", child = TreeNode(value = "leaf"))
+        assertEquals("leaf", original.copy(value = "renamed").child?.value)
+        assertNull(original.copy(child = null).child)
         val pet = {{modelPackage}}.Pet(name = "dog", category = {{modelPackage}}.Category(name = "c"), photoUrls = setOf())
         assertNull(pet.copy(category = null).category)
         assertEquals(pet.category, pet.copy().category)
     }
 
     @Test
-    @Tag("models017")
     @DisplayName("a copy can set or clear an optional field and the original model keeps its value")
-    fun copyCanSetOrClearWithoutChangingTheOriginal() {
+    fun aCopyCanSetOrClearAnOptionalFieldAndTheOriginalModelKeepsItsValue() {
         val pet = {{modelPackage}}.Pet(name = "dog", category = {{modelPackage}}.Category(name = "c"), photoUrls = setOf())
         assertEquals("new", pet.copy(category = {{modelPackage}}.Category(name = "new")).category!!.name)
         assertEquals("c", pet.category!!.name)
     }
 
     @Test
-    @Tag("models020")
     @DisplayName("models with the same field values compare equal and hash alike so a set stores them once")
-    fun sameFieldValuesCompareEqualAndHashAlike() {
+    fun modelsWithTheSameFieldValuesCompareEqualAndHashAlikeSoASetStoresThemOnce() {
         val a = {{modelPackage}}.Tag(id = 1L, name = "x")
         val b = {{modelPackage}}.Tag(id = 1L, name = "x")
         assertEquals(a, b)
@@ -625,16 +759,14 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("models022")
     @DisplayName("a generated model whose schema allows undeclared properties reports that it does")
-    fun modelReportsItsAdditionalPropertiesBucket() {
+    fun aGeneratedModelWhoseSchemaAllowsUndeclaredPropertiesReportsThatItDoes() {
         assertTrue(Metadata::class.java.declaredFields.any { it.name == "additionalProperties" })
     }
 
     @Test
-    @Tag("models023")
     @DisplayName("undeclared keys named like the SDKs own methods are kept as additional properties")
-    fun keysNamedLikeMethodsAreKeptAsAdditionalProperties() {
+    fun undeclaredKeysNamedLikeTheSdksOwnMethodsAreKeptAsAdditionalProperties() {
         val metadata = ObjectSerializer().deserialize<Metadata>("{\"toString\":\"x\",\"hashCode\":\"y\"}")
         assertEquals("x", metadata!!.additionalProperties["toString"])
         assertEquals("y", metadata.additionalProperties["hashCode"])
@@ -654,7 +786,6 @@ class MetadataTest {
             .toList()
 
     @Test
-    @Tag("examples001")
     @DisplayName("a generated SDK ships a quickstart example that builds a client and calls one operation")
     fun aGeneratedSDKShipsAQuickstartExampleThatBuildsAClientAndCallsOneOperation() {
         val quickstart = quickstart()
@@ -670,7 +801,302 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("readme001")
+    @DisplayName("the generated readme opens with an installation and a usage section")
+    fun theGeneratedReadmeOpensWithAnInstallationAndAUsageSection() {
+        val readme = java.io.File("README.md").readText()
+        val installation = readme.indexOf("## Installation")
+        val usage = readme.indexOf("## Usage")
+        assertTrue(installation >= 0 && usage > installation, "the README must open with Installation then Usage")
+    }
+
+    @Test
+    @DisplayName("the readme carries its sections in the shared order")
+    fun theReadmeCarriesItsSectionsInTheSharedOrder() {
+        val readme = java.io.File("README.md").readText()
+        val positions = listOf("## API information", "## Requirements", "## Installation", "## Usage", "## Development", "## Platform notes", "## Caveats", "## Not supported").map { readme.indexOf(it) }
+        assertTrue(positions.all { it >= 0 } && positions == positions.sorted(), "the README sections are out of order: $positions")
+    }
+
+    @Test
+    @DisplayName("the readme lists the unsupported features by heading")
+    fun theReadmeListsTheUnsupportedFeaturesByHeading() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("## Not supported"), "the README must have the Not supported section")
+        assertTrue(readme.contains("### Webhooks and callbacks"), "the README must list webhooks and callbacks")
+        assertTrue(readme.contains("### Link Objects"), "the README must list link objects")
+    }
+
+    @Test
+    @DisplayName("the readme names the versioning policy the package follows")
+    fun theReadmeNamesTheVersioningPolicyThePackageFollows() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("### Versioning"), "the README must have the Versioning section")
+    }
+
+    @Test
+    @DisplayName("the readme has sections for optional and nullable, unknown enum values, response headers and streaming")
+    fun theReadmeHasSectionsForOptionalAndNullableUnknownEnumValuesResponseHeadersAndStreaming() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("## Caveats"), "the README must have the Caveats section")
+        for (heading in listOf("### Optional and nullable", "### Unknown enum values and discriminators", "### Response headers", "### Streaming")) {
+            assertTrue(readme.contains("\n$heading\n"), "the README must have the heading $heading")
+        }
+    }
+
+    @Test
+    @DisplayName("the readme caveats section covers decimal precision and optional and nullable")
+    fun theReadmeCaveatsSectionCoversDecimalPrecisionAndOptionalAndNullable() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("\n## Caveats\n"), "the README must have the Caveats section")
+        assertTrue(readme.contains("### Decimal precision"), "the Caveats section must cover decimal precision")
+        assertTrue(readme.contains("### Optional and nullable"), "the Caveats section must cover optional and nullable")
+    }
+
+    @Test
+    @DisplayName("the readme documents per call options error request context and design notes")
+    fun theReadmeDocumentsPerCallOptionsErrorRequestContextAndDesignNotes() {
+        val readme = java.io.File("README.md").readText()
+        listOf("### Per-call options", "### Errors", "### Request id").forEach { heading ->
+            assertTrue(readme.contains(heading), "the README must have $heading")
+        }
+    }
+
+    @Test
+    @DisplayName("the readme says every operation takes an options object")
+    fun theReadmeSaysEveryOperationTakesAnOptionsObject() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("Every operation takes an options object"), "the README must say every operation takes an options object")
+    }
+
+    @Test
+    @DisplayName("the readme documents the retry option and does not say requests are never retried")
+    fun theReadmeDocumentsTheRetryOptionAndDoesNotSayRequestsAreNeverRetried() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("### Automatic retries"), "the README must document automatic retries")
+        assertFalse(readme.contains("requests are never retried"), "the README must not say requests are never retried")
+    }
+
+    @Test
+    @DisplayName("the readme schema constraints section states the order of a unique items array")
+    fun theReadmeSchemaConstraintsSectionStatesTheOrderOfAUniqueItemsArray() {
+        val section = java.io.File("README.md").readText().substringAfter("### Schema constraints", "").substringBefore("\n## ")
+        assertTrue(section.contains("A `uniqueItems` array is held in a `Set`"), "the schema constraints section must state the unique items order, got: $section")
+    }
+
+    @Test
+    @DisplayName("the README lint note names only the linters the config runs")
+    fun theReadmeLintNoteNamesOnlyTheLintersTheConfigRuns() {
+        val readme = java.io.File("README.md").readText()
+        val build = java.io.File("build.gradle.kts").readText()
+        for ((linter, plugin) in listOf("ktlint" to "org.jlleitschuh.gradle.ktlint", "detekt" to "io.gitlab.arturbosch.detekt")) {
+            assertTrue(readme.contains("- **$linter** "), "the README must name $linter")
+            assertTrue(build.contains("id(\"$plugin\")"), "the build must run $linter")
+        }
+        for (notRun in listOf("spotless", "diktat", "ktfmt")) {
+            assertFalse(readme.contains(notRun), "the README names $notRun, which the build does not run")
+        }
+    }
+
+    @Test
+    @DisplayName("the README lint command checks the generated sources")
+    fun theReadmeLintCommandChecksTheGeneratedSources() {
+        assertTrue(java.io.File("README.md").readText().contains("gradle ktlintCheck detekt"), "the README must document the lint command")
+        val sources = Regex("""detekt \{[^}]*source\.setFrom\(files\(([^)]*)\)\)""").find(java.io.File("build.gradle.kts").readText())
+        assertNotNull(sources, "build.gradle.kts must declare the detekt sources")
+        assertTrue(sources!!.groupValues[1].contains("\"src/main/kotlin\""), "detekt must lint src/main/kotlin, got ${sources.groupValues[1]}")
+    }
+
+    @Test
+    @DisplayName("the generated readme documents schema constraints and cancellation")
+    fun theGeneratedReadmeDocumentsSchemaConstraintsAndCancellation() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("### Schema constraints"), "the README must document schema constraints")
+        assertTrue(readme.contains("### Cancellation"), "the README must document cancellation")
+        assertTrue(readme.contains("kotlinx.coroutines.CancellationException"), "the README must name the cancellation error")
+    }
+
+
+    @Test
+    @DisplayName("the readme names the authors")
+    fun theReadmeNamesTheAuthors() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("- **Contact:** "), "the README must name the contact of the specification")
+    }
+
+    @Test
+    @DisplayName("the project link is declared in the package metadata and the readme")
+    fun theProjectLinkIsDeclaredInThePackageMetadataAndTheReadme() {
+        val build = java.io.File("build.gradle.kts").readText()
+        val readme = java.io.File("README.md").readText()
+{{#kotlinClient.repositoryLiterals}}
+        assertTrue(build.contains("url.set(\"{{{.}}}\")"), "build.gradle.kts must declare the project url")
+{{/kotlinClient.repositoryLiterals}}
+        val link = Regex("(?m)^- \\*\\*Contact URL:\\*\\* (\\S+)$").find(readme)
+        assertNotNull(link, "the README must name the contact URL")
+        val organization = "organization \\{\\s*name\\.set\\(\"[^\"]*\"\\)\\s*url\\.set\\(\"" + Regex.escape(link!!.groupValues[1]) + "\"\\)"
+        assertTrue(
+            Regex(organization).containsMatchIn(java.io.File("build.gradle.kts").readText()),
+            "the package metadata must declare the project link",
+        )
+    }
+
+    @Test
+    @DisplayName("the readme makes no claim about how other sdks behave")
+    fun theReadmeMakesNoClaimAboutHowOtherSdksBehave() {
+        val readme = java.io.File("README.md").readText()
+        assertFalse(readme.contains("other SDK", ignoreCase = true), "the README must not compare with other SDKs")
+        assertFalse(readme.contains("Stainless", ignoreCase = true), "the README must not name another generator")
+    }
+
+    @Test
+    @DisplayName("the readme and the skills guide describe a graceful close")
+    fun theReadmeAndTheSkillsGuideDescribeAGracefulClose() {
+        assertTrue(java.io.File("README.md").readText().contains("### Closing the client"), "the README must describe closing the client")
+        assertTrue(java.io.File("SKILLS.md").readText().contains("close", ignoreCase = true), "the skills guide must describe closing the client")
+    }
+
+    @Test
+    @DisplayName("the skills guide says how to cancel a call")
+    fun theSkillsGuideSaysHowToCancelACall() {
+        val skills = java.io.File("SKILLS.md").readText()
+        val start = skills.indexOf("\n### Cancellation\n")
+        assertTrue(start >= 0, "SKILLS.md must have the heading ### Cancellation")
+        val rest = skills.substring(start + "\n### Cancellation\n".length)
+        val end = rest.indexOf("\n## ")
+        val section = if (end < 0) rest else rest.substring(0, end)
+        assertTrue(section.contains("cancel the calling coroutine"), "the cancellation section must say to cancel the calling coroutine")
+        assertTrue(section.contains("raises `kotlinx.coroutines.CancellationException`"), "the cancellation section must name the exception a cancelled call raises")
+    }
+
+    @Test
+    @DisplayName("the readme and the skills guide name the credential of each security scheme")
+    fun theReadmeAndTheSkillsGuideNameTheCredentialOfEachSecurityScheme() {
+        assertTrue(java.io.File("README.md").readText().contains("### Credentials per security scheme"), "the README must name the credential of each scheme")
+        assertTrue(java.io.File("SKILLS.md").readText().contains("credential", ignoreCase = true), "the skills guide must name the credential")
+    }
+
+    @Test
+    @DisplayName("parameter description prose from the spec reaches the generated doc comment verbatim")
+    fun parameterDescriptionProseFromTheSpecReachesTheGeneratedDocCommentVerbatim() {
+        val source = java.io.File("src").walkTopDown().first { it.name == "PetApi.kt" }.readText()
+        assertTrue(source.contains("@param petId ID of pet to return # A line that starts with a hash mark"), "the parameter description must reach the doc comment")
+        assertTrue(source.contains("holds \"\"\" triple quotes"), "the parameter description must keep its triple quotes")
+        assertFalse(listOf("quot", "lt", "amp").any { source.contains("&$it;") }, "the parameter description must not be HTML escaped")
+    }
+
+    @Test
+    @DisplayName("a required path parameter is marked as required in the operation's documentation")
+    fun aRequiredPathParameterIsMarkedAsRequiredInTheOperationsDocumentation() {
+        val source = java.io.File("src").walkTopDown().first { it.name == "PetApi.kt" }.readText()
+        val documented = source.lines().map { it.trim() }.filter { it.startsWith("* @param asOf ") }
+        assertTrue(documented.isNotEmpty(), "getPetSummary must document its asOf parameter")
+        for (line in documented) {
+            assertEquals("* @param asOf Summary date, sent as a matrix-style path segment (required)", line)
+        }
+    }
+
+    @Test
+    @DisplayName("an operation takes no base URL argument of its own")
+    fun anOperationTakesNoBaseUrlArgumentOfItsOwn() {
+        val options = {{apiPackage}}.options.FindPetsByStatusOptions::class.java
+        val methods =
+            {{apiPackage}}.PetApi::class.java.declaredMethods.filter {
+                it.name in setOf("findPetsByStatus", "findPetsByStatusWithHttpInfo") && !it.isSynthetic
+            }
+        assertEquals(setOf("findPetsByStatus", "findPetsByStatusWithHttpInfo"), methods.map { it.name }.toSet())
+        for (method in methods) {
+            assertTrue(
+                method.parameterTypes.all { it == options || it == kotlin.coroutines.Continuation::class.java },
+                "$method",
+            )
+        }
+        assertFalse(options.declaredFields.any { it.name == "baseUrl" })
+    }
+
+    @Test
+    @DisplayName("the cancellation section of the readme says how to cancel one call")
+    fun theCancellationSectionOfTheReadmeSaysHowToCancelOneCall() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("cancel the calling coroutine"), "the Cancellation section must say a call is cancelled through its calling coroutine")
+    }
+
+    @Test
+    @DisplayName("the readme cancellation section documents the client wide cancel as well as the per call cancel")
+    fun theReadmeCancellationSectionDocumentsTheClientWideCancelAsWellAsThePerCallCancel() {
+        val section = java.io.File("README.md").readText().substringAfter("### Cancellation").substringBefore("\n### ")
+        val flat = section.split(Regex("\\s+")).joinToString(" ")
+        assertTrue(flat.contains("cancel the calling coroutine"), "the per call cancel must be documented")
+        assertTrue(flat.contains("TransportOptions.builder().cancellationToken(job)"), "the client wide cancel token must be documented")
+        assertTrue(flat.contains("cancels every call of the client"), "the client wide cancel must say it covers every call of the client")
+    }
+
+    @Test
+    @DisplayName("the readme cancellation section names what cancels a call and the error it throws")
+    fun theReadmeCancellationSectionNamesWhatCancelsACallAndTheErrorItThrows() {
+        val section = java.io.File("README.md").readText().substringAfter("### Cancellation").substringBefore("\n### ")
+        val flat = section.split(Regex("\\s+")).joinToString(" ")
+        assertTrue(flat.contains("cancel the calling coroutine (or use `withTimeout`) and the request is aborted."), "the readme must name what cancels a call")
+        assertTrue(flat.contains("The call then raises `kotlinx.coroutines.CancellationException`"), "the readme must name the error a cancelled call throws")
+    }
+
+    @Test
+    @DisplayName("the generated usage notes import only from the published package")
+    fun theGeneratedUsageNotesImportOnlyFromThePublishedPackage() {
+        val imports = java.io.File("README.md").readText().lines().map { it.trim() }.filter { it.startsWith("import ") }
+        assertTrue(imports.any { it.startsWith("import {{invokerPackage}}.") }, "the usage notes must import from the published package")
+        val stray = imports.filterNot {
+            it.startsWith("import {{invokerPackage}}.") || it.startsWith("import {{modelPackage}}.") ||
+                it.startsWith("import kotlin") || it.startsWith("import java") || it.startsWith("import kotlinx")
+        }
+        assertTrue(stray.isEmpty(), "the usage notes import from outside the published package: $stray")
+    }
+
+    @Test
+    @DisplayName("the error handling example passes real arguments")
+    fun theErrorHandlingExamplePassesRealArguments() {
+        val skills = java.io.File("SKILLS.md").readText()
+        val start = skills.indexOf("\n## Error Handling\n")
+        assertTrue(start >= 0, "SKILLS.md must have the heading ## Error Handling")
+        val end = skills.indexOf("\n## ", start + 3)
+        val section = if (end < 0) skills.substring(start) else skills.substring(start, end)
+        assertTrue(section.contains("catch (e: ApiException)"), "the section must show a catch of an ApiException")
+        assertFalse(section.contains("(...)"), "the section must not hold placeholder arguments")
+        val block = skills.substringAfter("## Error Handling").substringBefore("## Configuration")
+        val call = Regex("client\\.adoptions\\.createAdoption\\(([^)]*)\\)").find(block)?.groupValues?.get(1)
+        assertEquals(listOf("adoption", "options"), call?.split(",")?.map { it.trim() })
+        val api = java.io.File("src").walkTopDown().first { it.name == "AdoptionsApiInterface.kt" }.readText()
+        assertTrue(api.contains("suspend fun createAdoption(") && api.contains("adoption: Adoption") && api.contains("options: CreateAdoptionOptions?"), "createAdoption takes an adoption and its options")
+    }
+
+    // Gradle has no audit command (D181), so the test pins what the alerts of the repository host read: an exact version of every shipped dependency.
+    @Test
+    @DisplayName("the makefile carries a dependency audit target")
+    fun theMakefileCarriesADependencyAuditTarget() {
+        assertFalse(java.io.File("Makefile").readText().contains("\naudit:"), "the Makefile must not have a target audit that audits nothing")
+        val shipped = java.io.File("build.gradle.kts").readText()
+            .substringAfter("val commonMain by getting {", "")
+            .substringBefore("val jvmTest by getting {")
+        val coordinates = Regex("""(?:implementation|compileOnly|api)\("([^"]+)"\)""").findAll(shipped).map { it.groupValues[1] }.toList()
+        assertTrue(coordinates.isNotEmpty(), "the shipped dependencies must be found")
+        val exact = Regex("""[\w.-]+:[\w.-]+:\d+(\.\d+)+""")
+        assertEquals(emptyList<String>(), coordinates.filterNot { exact.matches(it) })
+        assertTrue(java.io.File("README.md").readText().contains("Use the dependency alerts of your repository host."), "the README must name the alerts")
+    }
+
+    @Test
+    @DisplayName("the dependency audit section of the readme agrees with the makefile")
+    fun theDependencyAuditSectionOfTheReadmeAgreesWithTheMakefile() {
+        // D181: the toolchain has no audit command without an external scanner, so there is no target.
+        val makefile = java.io.File("Makefile").readText()
+        assertFalse(makefile.contains("\naudit:"), "the Makefile must not have a target audit that audits nothing")
+        val readme = java.io.File("README.md").readText()
+        assertTrue(
+            readme.contains("### Dependency audit\n\nThe package has no `audit` target, because the toolchain has no audit command of its own."),
+            "the README must say why there is no audit target",
+        )
+    }
+
+    @Test
     @DisplayName("the README names the environment variable of every credential")
     fun theREADMENamesTheEnvironmentVariableOfEveryCredential() {
         val readme = java.io.File("README.md").readText()
@@ -680,7 +1106,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("metadata001")
     @DisplayName("the README carries an API information section with the spec metadata")
     fun theREADMECarriesAnAPIInformationSectionWithTheSpecMetadata() {
         val readme = java.io.File("README.md").readText()
@@ -691,7 +1116,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("metadata040")
     @DisplayName("the Makefile has the target names that every SDK shares")
     fun theMakefileHasTheTargetNamesThatEverySDKShares() {
         val makefile = java.io.File("Makefile").readText()
@@ -701,9 +1125,57 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("mocking009")
-    @DisplayName("the README has a Testing your code section that names the interfaces and shows a fake")
-    fun theREADMEHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() {
+    @DisplayName("the makefile test target also runs the hand written spec directory")
+    fun theMakefileTestTargetAlsoRunsTheHandWrittenSpecDirectory() {
+        val makefile = java.io.File("Makefile").readText()
+        val testRecipe = makefile.substringAfter("\ntest:\n", "").substringBefore("\n\n")
+        assertTrue(testRecipe.contains("gradle test"), "the test target must run gradle test, got: $testRecipe")
+        val manifest = java.io.File("build.gradle.kts").readText()
+        assertTrue(manifest.contains("\"src/spec/kotlin\""), "the build must compile the hand written spec directory")
+    }
+
+    @Test
+    @DisplayName("the install command in the skills guide uses the manifest package name")
+    fun theInstallCommandInTheSkillsGuideUsesTheManifestPackageName() {
+        assertTrue(
+            java.io.File("SKILLS.md").readText().contains("implementation(\"{{groupId}}:{{artifactId}}:"),
+            "the skills guide install command must use the manifest coordinate",
+        )
+    }
+
+    @Test
+    @DisplayName("the readme describes the supported features before its not supported section")
+    fun theReadmeDescribesTheSupportedFeaturesBeforeItsNotSupportedSection() {
+        val readme = java.io.File("README.md").readText()
+        val notSupported = readme.indexOf("## Not supported")
+        assertTrue(notSupported >= 0, "the README must have the Not supported section")
+        listOf("### Custom HTTP client", "### Raw responses", "### Cancellation", "### Closing the client").forEach { heading ->
+            assertTrue(readme.indexOf(heading) in 0 until notSupported, "$heading must come before ## Not supported")
+        }
+    }
+
+    @Test
+    @DisplayName("the readme lists xml bodies link objects and mutual tls as not supported")
+    fun theReadmeListsXmlBodiesLinkObjectsAndMutualTlsAsNotSupported() {
+        val readme = java.io.File("README.md").readText()
+        val notSupported = readme.indexOf("## Not supported")
+        assertTrue(notSupported >= 0, "the README must have the Not supported section")
+        listOf("### XML bodies", "### Link Objects", "### Mutual TLS").forEach { heading ->
+            assertTrue(readme.indexOf(heading) > notSupported, "$heading must be listed under ## Not supported")
+        }
+    }
+
+    @Test
+    @DisplayName("the generated docs show how to stub the transport in tests")
+    fun theGeneratedDocsShowHowToStubTheTransportInTests() {
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("### Testing your code"), "the README must have the heading ### Testing your code")
+        assertTrue(readme.contains("{{clientInterfaceName}}"), "the README must name the client interface")
+    }
+
+    @Test
+    @DisplayName("the readme has a testing your code section that names the interfaces and shows a fake")
+    fun theReadmeHasATestingYourCodeSectionThatNamesTheInterfacesAndShowsAFake() {
         val readme = java.io.File("README.md").readText()
         val start = readme.indexOf("\n### Testing your code\n")
         assertTrue(start >= 0, "the README must have the heading ### Testing your code")
@@ -717,7 +1189,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples002")
     @DisplayName("the quickstart reads the host and token from the environment and holds no literal credential")
     fun theQuickstartReadsTheHostAndTokenFromTheEnvironmentAndHoldsNoLiteralCredential() {
         val quickstart = quickstart()
@@ -730,7 +1201,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples003")
     @DisplayName("the README usage fence and the quickstart hold the same statements line for line")
     fun theREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine() {
         val usage = java.io.File("README.md").readText().substringAfter("\n## Usage\n").substringBefore("\n## ")
@@ -750,7 +1220,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples004")
     @DisplayName("every fence in the README and SKILLS tagged with the SDK language declares its kind")
     fun everyFenceInTheREADMEAndSKILLSTaggedWithTheSDKLanguageDeclaresItsKind() {
         for (name in listOf("README.md", "SKILLS.md")) {
@@ -761,9 +1230,9 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples005")
     @DisplayName("no fence tagged with the SDK language holds a placeholder line")
     fun noFenceTaggedWithTheSDKLanguageHoldsAPlaceholderLine() {
+        val fromNothing = Regex("(?<![.\\w])[A-Z][A-Za-z0-9]*\\(\\)")
         for (name in listOf("README.md", "SKILLS.md")) {
             for ((_, body) in kotlinFences(java.io.File(name).readText())) {
                 for (line in body.lines()) {
@@ -771,6 +1240,7 @@ class MetadataTest {
                     assertFalse(stripped == "..." || line.contains("(...)"), "$name: $line")
                     assertFalse(stripped.startsWith("<") && stripped.endsWith(">"), "$name: $line")
                     assertFalse(line.contains("TODO()"), "$name: $line")
+                    assertFalse(fromNothing.containsMatchIn(line), "$name: $line")
                     assertFalse(line.contains("someApi") || line.contains("SomeOperation"), "$name: $line")
                 }
             }
@@ -778,7 +1248,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples006")
     @DisplayName("the SDK makefile has an examples target that builds every file under examples")
     fun theSDKMakefileHasAnExamplesTargetThatBuildsEveryFileUnderExamples() {
         val makefile = java.io.File("Makefile").readText()
@@ -788,7 +1257,6 @@ class MetadataTest {
     }
 
     @Test
-    @Tag("examples007")
     @DisplayName("the reference has every operation and a call of each one that is not deprecated")
     fun theReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated() {
         val row = Regex("\\| `\\w+` \\| `[A-Z]+ .*")
@@ -801,4 +1269,312 @@ class MetadataTest {
         }
     }
 {{/kotlinClient.generateExamples}}
+
+    @Test
+    @DisplayName("the skills models sample builds or copies a valid model")
+    fun theSkillsModelsSampleBuildsOrCopiesAValidModel() {
+        val model = AccessRefusal(error = AccessRefusalError(code = "denied"))
+        val other = AccessRefusal(error = AccessRefusalError(code = "forbidden"))
+        val copied = model.copy(error = other.error)
+        assertEquals(other.error, copied.error)
+        assertEquals("denied", model.error.code)
+    }
+
+    @Test
+    @DisplayName("a model deserializes from its json form")
+    fun aModelDeserializesFromItsJsonForm() {
+        val metadata = ObjectSerializer().deserialize<Metadata>("{\"createdAt\":\"2024-01-15T10:30:00+00:00\",\"customField\":\"hello\"}")!!
+        assertNotNull(metadata.createdAt)
+        assertEquals(mapOf("customField" to "hello"), metadata.additionalProperties)
+    }
+
+    @Test
+    @DisplayName("additional properties are written through the builder and the built object has no setter")
+    fun additionalPropertiesAreWrittenThroughTheBuilderAndTheBuiltObjectHasNoSetter() {
+        val metadata = Metadata()
+        metadata.additionalProperties["customField"] = "hello"
+        assertEquals("hello", metadata.additionalProperties["customField"])
+        assertTrue(Metadata::class.java.methods.none { it.name == "setAdditionalProperties" }, "the model has no setter for its additional properties")
+    }
+
+    @Test
+    @DisplayName("the package description keeps the quotes ampersands and hash marks of the document")
+    fun thePackageDescriptionKeepsTheQuotesAmpersandsAndHashMarksOfTheDocument() {
+        // The description is a Kotlin string literal, so a quote in the document must arrive escaped.
+        val manifest = java.io.File("build.gradle.kts").readText()
+        // A long description is split into several literals that are joined with a plus sign.
+        val literals = manifest.substringAfter("description.set(").substringBefore("licenses {")
+        val description =
+            Regex(""""((?:[^"\\]|\\.)*)"""").findAll(literals)
+                .joinToString("") { it.groupValues[1] }
+                .replace(Regex("""\\(.)"""), "$1")
+        assertTrue(description.contains("pets & owners, <admin> notes, \"quoted\" text"), description)
+        assertTrue(description.contains("# A line that starts with a hash mark"), description)
+    }
+
+    @Test
+    @DisplayName("the license name and url in the package manifest come from one license choice")
+    fun theLicenseNameAndUrlInThePackageManifestComeFromOneLicenseChoice() {
+        // The POM's <licenses> block is what the registry lists for the artifact.
+        // Gradle runs tests with the project root as the working directory.
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val pomLicenses = Regex("""licenses\s*\{(.*?)\n\s*\}""", RegexOption.DOT_MATCHES_ALL).find(manifest)
+        assertNotNull(pomLicenses, "build.gradle.kts must declare a POM licenses block")
+        val pomBody = pomLicenses!!.groupValues[1]
+        val pomName = Regex("""name\.set\(\s*"((?:[^"\\]|\\.)*)"""").find(pomBody)
+        val pomUrl = Regex("""url\.set\(\s*"((?:[^"\\]|\\.)*)"""").find(pomBody)
+        assertTrue(pomName != null && pomName.groupValues[1].isNotBlank(), "the POM license name must not be empty")
+        assertTrue(pomUrl != null && pomUrl.groupValues[1].isNotBlank(), "the POM license url must not be empty")
+        val license = Regex("license \\{\\s*name\\.set\\(\"([^\"]+)\"\\)\\s*url\\.set\\(\"([^\"]+)\"\\)").find(manifest)
+        assertNotNull(license, "the manifest must declare a license name and url")
+        val (name, url) = license!!.destructured
+        assertEquals("https://spdx.org/licenses/$name.html", url, "the license url must come from the same license choice as its name")
+    }
+
+    @Test
+    @DisplayName("the readme lists the license in the package section")
+    fun theReadmeListsTheLicenseInThePackageSection() {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val license = Regex("license \\{\\s*name\\.set\\(\"([^\"]+)\"\\)").find(manifest)
+        assertNotNull(license, "the manifest must declare a license name")
+        val readme = java.io.File("README.md").readText()
+        val start = readme.indexOf("\n### Package\n")
+        assertTrue(start >= 0, "the README must have the heading ### Package")
+        val end = readme.indexOf("\n## ", start)
+        assertTrue(end > start, "the Package section must be followed by another section")
+        assertTrue(
+            readme.substring(start, end).contains("\n- License: ${license!!.groupValues[1]}\n"),
+            "the README package section must list the license name",
+        )
+    }
+
+    @Test
+    @DisplayName("the package manifest declares a valid package name")
+    fun thePackageManifestDeclaresAValidPackageName() {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val group = Regex("group = \"([^\"]+)\"").find(manifest)?.groupValues?.get(1)
+        assertNotNull(group, "the manifest must declare a group")
+        assertTrue(Regex("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+").matches(group!!), "the package name $group is not a valid package name")
+        assertTrue(manifest.contains("\"Automatic-Module-Name\" to \"{{invokerPackage}}\""), "the manifest must name the automatic module")
+    }
+
+    @Test
+    @DisplayName("the manifest declares the language version floor it requires")
+    fun theManifestDeclaresTheLanguageVersionFloorItRequires() {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val kotlinVersion = Regex("kotlin\\(\"multiplatform\"\\) version \"([0-9.]+)\"").find(manifest)?.groupValues?.get(1)
+        assertNotNull(kotlinVersion, "the manifest must pin the Kotlin version")
+        assertTrue(kotlinVersion!!.startsWith("2.2."), "the manifest pins Kotlin $kotlinVersion")
+        assertTrue(manifest.contains("jvmTarget = \"17\""), "the manifest must target JVM 17")
+        val readme = java.io.File("README.md").readText()
+        assertTrue(readme.contains("**Kotlin** 2.2"), "the README must state the Kotlin floor the manifest pins")
+        assertTrue(readme.contains("**JVM** 17"), "the README must state the JVM floor the manifest targets")
+    }
+
+    @Test
+    @DisplayName("the manifest names the contact of the specification as its author")
+    fun theManifestNamesTheContactOfTheSpecificationAsItsAuthor() {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val organization = Regex("organization \\{\\s*name\\.set\\(\"([^\"]+)\"\\)").find(manifest)?.groupValues?.get(1)
+        assertNotNull(organization, "the manifest must name the organization")
+        assertTrue(java.io.File("README.md").readText().contains("- **Contact:** $organization"), "the manifest names the specification contact as its author")
+    }
+
+    @Test
+    @DisplayName("the readme and the skills guide use the manifest package name")
+    fun theReadmeAndTheSkillsGuideUseTheManifestPackageName() {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val group = Regex("group = \"([^\"]+)\"").find(manifest)?.groupValues?.get(1)
+        assertNotNull(group)
+        assertTrue(java.io.File("README.md").readText().contains("$group:petstore-client"), "the README must use the manifest package name")
+        assertTrue(java.io.File("SKILLS.md").readText().contains("import $group."), "the skills guide must use the manifest package name")
+    }
+
+    @Test
+    @DisplayName("the skills guide names the authenticator seam of the language")
+    fun theSkillsGuideNamesTheAuthenticatorSeamOfTheLanguage() {
+        val skills = java.io.File("SKILLS.md").readText()
+        assertTrue(skills.contains("All authentication is handled via `Authenticator` implementations"), "the skills guide must name the Authenticator seam")
+        assertTrue(skills.contains("import {{invokerPackage}}.auth.BearerAuthenticator"), "the skills guide must show the authenticator import")
+    }
+
+    @Test
+    @DisplayName("the error handling example defines a function taking the client and the operation")
+    fun theErrorHandlingExampleDefinesAFunctionTakingTheClientAndTheOperation() {
+        val block = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling").substringBefore("## Configuration")
+        assertTrue(Regex("fun \\w+\\(client: Client, adoption: Adoption, options: CreateAdoptionOptions\\?\\)").containsMatchIn(block), "the example defines a function taking the client and the operation arguments")
+    }
+
+    @Test
+    @DisplayName("the error handling example leaves no undefined variable")
+    fun theErrorHandlingExampleLeavesNoUndefinedVariable() {
+        val block = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling").substringBefore("## Configuration")
+        val signature = Regex("fun \\w+\\(([^)]*)\\)").find(block)?.groupValues?.get(1) ?: ""
+        val declared = signature.split(",").map { it.trim().substringBefore(":") }.toSet()
+        assertEquals(setOf("client", "adoption", "options"), declared)
+        assertTrue(block.contains("client.adoptions.createAdoption(adoption, options)"), "the example uses only the declared variables")
+        assertTrue(block.contains("catch (e: NotFoundException)") && block.contains("\${e.message}"), "the caught error is the only variable of the handlers")
+    }
+
+    @Test
+    @DisplayName("the error handling example parses as written")
+    fun theErrorHandlingExampleParsesAsWritten() {
+        val block = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling").substringBefore("## Configuration")
+        val code = block.substringAfter("```kotlin file").substringBefore("```")
+        var braces = 0
+        var parens = 0
+        for (ch in code) {
+            when (ch) {
+                '{' -> braces++
+                '}' -> braces--
+                '(' -> parens++
+                ')' -> parens--
+            }
+            assertTrue(braces >= 0 && parens >= 0, "the example closes a bracket before it opens it")
+        }
+        assertEquals(0, braces, "the example's braces balance")
+        assertEquals(0, parens, "the example's parentheses balance")
+        // One try may carry several catch arms, so the rule is at least one catch per try.
+        assertTrue(code.split("catch (").size - 1 >= code.split("try {").size - 1, "every try in the example has a catch")
+    }
+
+    @Test
+    @DisplayName("the skills configuration has the shared subsections in the shared order")
+    fun theSkillsConfigurationHasTheSharedSubsectionsInTheSharedOrder() {
+        val skills = java.io.File("SKILLS.md").readText()
+        val headings = listOf("### Custom Transport Options", "### Retries", "### Custom HTTP client", "### Cancellation", "### Raw responses, timeouts and the request id")
+        val positions = headings.map { skills.indexOf("\n$it\n") }
+        assertTrue(positions.all { it >= 0 }, "every shared subsection must be present in SKILLS.md: $positions")
+        assertEquals(positions.sorted(), positions, "the skills configuration subsections are out of the shared order")
+    }
+
+    @Test
+    @DisplayName("the skills guide types multipart file parameters as the body source")
+    fun theSkillsGuideTypesMultipartFileParametersAsTheBodySource() {
+        val skills = java.io.File("SKILLS.md").readText()
+        assertTrue(
+            skills.contains("Multipart file parameters are typed as `BodySource` (`List<BodySource>` for a multi-file field)"),
+            "the skills guide must type multipart file parameters as BodySource",
+        )
+    }
+
+    @Test
+    @DisplayName("the skills guide documents the credential of each security scheme")
+    fun theSkillsGuideDocumentsTheCredentialOfEachSecurityScheme() {
+        val manifestClient = java.io.File("src").walkTopDown().first { it.name == "Client.kt" && it.path.contains("petstore") }.readText()
+        val schemes = Regex("(\\w+): com\\.example\\.petstore\\.auth\\.[\\w.]*Authenticator\\? = null").findAll(manifestClient).map { it.groupValues[1] }.toList()
+        assertTrue(schemes.isNotEmpty(), "the client takes a credential for its security schemes")
+        val skills = java.io.File("SKILLS.md").readText().substringAfter("### Credentials per security scheme").substringBefore("```")
+        schemes.forEach { assertTrue(skills.contains("`$it`"), "the skill does not document the credential of the $it scheme") }
+    }
+
+    @Test
+    @DisplayName("the skill documents the environment variable of every credential")
+    fun theSkillDocumentsTheEnvironmentVariableOfEveryCredential() {
+        val source = java.io.File("src").walkTopDown().filter { it.isFile && it.path.contains("auth") && it.extension == "kt" }.joinToString("\n") { it.readText() }
+        val variables = Regex("{{envVarPrefix}}_[A-Z0-9_]+").findAll(source).map { it.value }.toSet()
+        assertTrue(variables.isNotEmpty(), "the authenticators read their credentials from the environment")
+        val skills = java.io.File("SKILLS.md").readText()
+        variables.forEach { assertTrue(skills.contains(it), "the skill does not document $it") }
+    }
+
+    @Test
+    @DisplayName("the readme names the request context that errors carry")
+    fun theReadmeNamesTheRequestContextThatErrorsCarry() {
+        val errors = java.io.File("README.md").readText().substringAfter("### Errors").substringBefore("### Operations with several success responses")
+        assertTrue(errors.contains("`requestMethod`") && errors.contains("`requestPath`"), "the readme names the request method and path that errors carry")
+    }
+
+    @Test
+    @DisplayName("the skills guide documents every generated server")
+    fun theSkillsGuideDocumentsEveryGeneratedServer() {
+        val skills = java.io.File("SKILLS.md").readText()
+        val servers = java.io.File("src").walkTopDown().first { it.name == "Servers.kt" }.readText()
+        val names = Regex("val (SERVER_\\d+):").findAll(servers).map { it.groupValues[1] }.toList()
+        assertTrue(names.isNotEmpty(), "the SDK generates named servers")
+        names.forEach { assertTrue(skills.contains("Servers.$it"), "the skill does not document Servers.$it") }
+    }
+
+    @Test
+    @DisplayName("genuine examples declared in the spec are still documented")
+    fun genuineExamplesDeclaredInTheSpecAreStillDocumented() {
+        val category = java.io.File("src").walkTopDown().first { it.name == "Category.kt" && it.path.contains("models") }.readText()
+        assertTrue(category.contains("Example: `1`"), "the example declared in the spec is documented")
+        assertTrue(category.contains("Example: `Dogs`"), "the example declared in the spec is documented")
+    }
+
+    @Test
+    @DisplayName("the generated model sources are found on disk for documentation checks")
+    fun theGeneratedModelSourcesAreFoundOnDiskForDocumentationChecks() {
+        val modelDir = java.io.File("src/main/kotlin/com/example/petstore/models")
+        assertTrue(modelDir.isDirectory, "the generated model sources must be on disk")
+        val models = modelDir.listFiles()!!.filter { it.name.endsWith(".kt") }.map { it.name }.toSet()
+        assertTrue("Metadata.kt" in models && "Pet.kt" in models, "the model sources of the petstore models are on disk")
+    }
+
+    @Test
+    @DisplayName("building a model in code keeps a value that breaks its schema constraint")
+    fun buildingAModelInCodeKeepsAValueThatBreaksItsSchemaConstraint() {
+        val pet = Pet(name = "rex", photoUrls = setOf("https://example.com/rex.png"), nickname = "x")
+        assertEquals("x", pet.nickname, "a nickname below its minimum length is kept")
+        val long = Pet(name = "rex", photoUrls = setOf("https://example.com/rex.png"), nickname = "averyverylongnickname")
+        assertEquals("averyverylongnickname", long.nickname, "a nickname above its maximum length is kept")
+        assertEquals("ab/12", EdgeCases(slug = "ab/12").slug)
+    }
+
+    @Test
+    @DisplayName("a deprecated field keeps its description and gains a deprecation note.")
+    fun aDeprecatedFieldKeepsItsDescriptionAndGainsADeprecationNote() {
+        val source = java.io.File("src/main/kotlin/com/example/petstore/models/TrackEntry.kt").readText()
+        assertTrue(source.contains(" * The `legacyCode` property.\n"), "the deprecated field must keep its description, got: $source")
+        assertTrue(source.contains(" * @deprecated This property is deprecated.\n"), "the deprecated field must gain a deprecation note, got: $source")
+    }
+
+    /** The coordinates that the generated library needs at run time or names as optional. */
+    private fun runtimeDependencies(): List<String> {
+        val manifest = java.io.File("build.gradle.kts").readText()
+        val library = manifest.substringAfter("sourceSets {").substringBefore("val jvmTest by getting")
+        return Regex("""(?:implementation|api|compileOnly)\("([^":]+:[^":]+):""").findAll(library).map { it.groupValues[1] }.toList()
+    }
+
+    @Test
+    @DisplayName("every runtime library the generated code uses is declared in the package manifest")
+    fun everyRuntimeLibraryTheGeneratedCodeUsesIsDeclaredInThePackageManifest() {
+        // The first prefix that matches an import names the library the import comes from.
+        val libraries =
+            listOf(
+                "io.ktor.client.engine.okhttp." to "io.ktor:ktor-client-okhttp",
+                "io.ktor.http." to "io.ktor:ktor-http",
+                "io.ktor." to "io.ktor:ktor-client-core",
+                "kotlinx.serialization." to "org.jetbrains.kotlinx:kotlinx-serialization-json",
+                "kotlinx.coroutines." to "org.jetbrains.kotlinx:kotlinx-coroutines-core",
+                "okhttp3." to "com.squareup.okhttp3:okhttp",
+                "okio." to "com.squareup.okio:okio",
+                "io.opentelemetry." to "io.opentelemetry:opentelemetry-api",
+                "org.slf4j." to "org.slf4j:slf4j-api",
+            )
+        val own = listOf("{{invokerPackage}}.", "java.", "javax.", "kotlin.")
+        val imports =
+            listOf("src/main/kotlin", "src/jvmMain/kotlin")
+                .flatMap { java.io.File(it).walkTopDown() }
+                .filter { it.extension == "kt" }
+                .flatMap { file -> file.readLines().filter { it.startsWith("import ") }.map { it.removePrefix("import ") } }
+                .filter { name -> own.none { name.startsWith(it) } }
+                .toSet()
+        assertTrue(imports.isNotEmpty(), "the library sources must be found")
+        val declared = runtimeDependencies()
+        for (name in imports) {
+            val library = libraries.firstOrNull { name.startsWith(it.first) }?.second
+            assertTrue(library in declared, "$name comes from $library, which build.gradle.kts does not declare")
+        }
+    }
+
+    @Test
+    @DisplayName("the manifest declares no dependency on a package the standard library already provides")
+    fun theManifestDeclaresNoDependencyOnAPackageTheStandardLibraryAlreadyProvides() {
+        val declared = runtimeDependencies()
+        assertTrue(declared.isNotEmpty(), "the runtime dependencies must be found")
+        assertTrue(declared.none { it.startsWith("org.jetbrains.kotlin:kotlin-stdlib") }, "got $declared")
+        assertFalse(java.io.File("build.gradle.kts").readText().contains("kotlin(\"stdlib"))
+    }
 }

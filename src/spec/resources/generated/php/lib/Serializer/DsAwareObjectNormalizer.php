@@ -108,6 +108,23 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
     {
         if (is_array($data)) {
+            /* json_decode reads an object whose keys are 0, 1, ... as a list too, which only a model
+             * with such a property, or one that keeps undeclared properties, can hold. */
+            if ($data !== [] && array_is_list($data)) {
+                /* A model holds a JSON object whose keys are 0, 1, ... when it declares a property of the
+                 * name 0, or keeps the properties it does not declare. */
+                $readsNumericKeys = !class_exists($type) || property_exists($type, 'additionalProperties');
+                foreach ($readsNumericKeys ? [] : (new \ReflectionClass($type))->getProperties() as $property) {
+                    if (\PetstoreClient\ObjectSerializer::wireNameOf($property) === '0') {
+                        $readsNumericKeys = true;
+                        break;
+                    }
+                }
+                if (!$readsNumericKeys) {
+                    throw new \InvalidArgumentException(\PetstoreClient\ObjectSerializer::notAnObject($type, $data));
+                }
+            }
+            \PetstoreClient\ObjectSerializer::refuseNullForDefaults($data, $type);
             $data = \PetstoreClient\ObjectSerializer::readDateFields($data, $type);
         }
 
@@ -427,6 +444,26 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
         }
         if ($innerType === 'object' && is_array($item)) {
             return \PetstoreClient\ObjectSerializer::toFreeFormObject($item);
+        }
+        /* A nested list or map is a container, so a null in it is refused. */
+        if ($innerIsContainer && $item === null) {
+            throw new \InvalidArgumentException("Null is not a valid '$innerType' element");
+        }
+        /* A model is a JSON object, so any other value than null stops here. */
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        if ($innerType !== null && $item !== null && str_starts_with($innerType, 'PetstoreClient\Models\\') && class_exists($innerType)) {
+            throw new \InvalidArgumentException(\PetstoreClient\ObjectSerializer::notAnObject($innerType, $item));
+        }
+        $matches = match ($innerType) {
+            'string' => is_string($item),
+            'bool' => is_bool($item),
+            'float' => is_int($item) || is_float($item),
+            default => true,
+        };
+        if ($item !== null && !$matches) {
+            throw new \InvalidArgumentException(
+                sprintf("Expected a JSON value of type '%s' but got %s", $innerType, get_debug_type($item))
+            );
         }
         /* PHP reads an integer beyond 64 bits as a float, and nothing below this
          * point checks an element, so a value that is not an integer stops here. */

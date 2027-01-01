@@ -55,3 +55,5 @@ public struct Note: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.text), forKey: .text)
   }
 }
+
+extension Note: JSONObjectModel {}

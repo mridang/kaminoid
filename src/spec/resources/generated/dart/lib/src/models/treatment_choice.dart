@@ -77,12 +77,12 @@ class TreatmentChoice {
         'Cannot serialize TreatmentChoice: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is Medication || v is Surgery || false)) {
       throw SerializationException(
-        'Cannot serialize TreatmentChoice: ${v.runtimeType} is not a variant of TreatmentChoice',
+        'TreatmentChoice holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {

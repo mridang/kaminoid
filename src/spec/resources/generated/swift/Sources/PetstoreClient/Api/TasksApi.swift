@@ -37,6 +37,8 @@ public final class TasksApi: BaseApi, TasksApiProtocol, @unchecked Sendable {
   ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
   ///
   /// - Tags: tasks
+  ///
+  /// `GET /tasks/current`
   public func getCurrentTask(options: GetCurrentTaskOptions? = nil) async throws -> Task {
     let result = try await getCurrentTaskWithHTTPInfo(options: options)
     guard let data = result.data else {
@@ -53,6 +55,8 @@ public final class TasksApi: BaseApi, TasksApiProtocol, @unchecked Sendable {
   /// The getCurrentTask operation, with its status code, headers and body.
   ///
   /// - Tags: tasks
+  ///
+  /// `GET /tasks/current`
   public func getCurrentTaskWithHTTPInfo(options: GetCurrentTaskOptions? = nil) async throws
     -> ApiResult<Task>
   {
@@ -102,6 +106,8 @@ public final class TasksApi: BaseApi, TasksApiProtocol, @unchecked Sendable {
   /// call hook is not called.
   ///
   /// - Tags: tasks
+  ///
+  /// `GET /tasks/current`
   public func getCurrentTaskAsRequest(options: GetCurrentTaskOptions? = nil) async throws
     -> BuiltRequest
   {
@@ -113,6 +119,8 @@ public final class TasksApi: BaseApi, TasksApiProtocol, @unchecked Sendable {
   /// close it.
   ///
   /// - Tags: tasks
+  ///
+  /// `GET /tasks/current`
   public func getCurrentTaskWithStreamingResponse(options: GetCurrentTaskOptions? = nil)
     async throws -> ByteStream
   {

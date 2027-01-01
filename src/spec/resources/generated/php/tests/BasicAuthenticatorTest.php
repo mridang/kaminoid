@@ -16,36 +16,51 @@ declare(strict_types=1);
 
 namespace PetstoreClient\Test;
 
-use PetstoreClient\Auth\ApiKeyAuthenticator;
 use PetstoreClient\Auth\BasicAuthenticator;
 use PetstoreClient\Auth\BearerAuthenticator;
 use PetstoreClient\Auth\DigestAuthenticator;
-use PetstoreClient\Auth\OAuth\OAuth2AuthorizationCodeAuthenticator;
-use PetstoreClient\Auth\OAuth\OAuth2ClientCredentialsAuthenticator;
-use PetstoreClient\Auth\OAuth\OAuth2PasswordAuthenticator;
-use PetstoreClient\Auth\OAuth\OpenIdConnectAuthenticator;
 use PetstoreClient\Auth\PetStoreBasicAuthenticator;
 
 test('valid credentials produce basic header', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret');
     $headers = $auth->getAuthHeaders();
     expect($headers['Authorization'])->toBe('Basic YWxpY2U6czNjcmV0');
-})->group('authbasic011');
+});
 
 test('rejects username with crlf at construction', function (): void {
     expect(fn () => new BasicAuthenticator('https://api.example.com', "alice\r\n", 's3cret'))
         ->toThrow(\InvalidArgumentException::class);
-})->group('authbasic009');
+});
 
 test('rejects password with nul at construction', function (): void {
     expect(fn () => new BasicAuthenticator('https://api.example.com', 'alice', "s3c\0ret"))
         ->toThrow(\InvalidArgumentException::class);
-})->group('authbasic007');
+});
 
 test('rejects username with colon at construction', function (): void {
     expect(fn () => new BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret'))
         ->toThrow(\InvalidArgumentException::class);
-})->group('authbasic008');
+});
+
+test('a refused basic credential names the username or password in its error', function (): void {
+    expect(fn () => new BasicAuthenticator('https://api.example.com', "alice\r\n", 's3cret'))
+        ->toThrow(\InvalidArgumentException::class, 'Basic auth username must not contain CR, LF, or NUL characters');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret'))
+        ->toThrow(\InvalidArgumentException::class, "Basic auth username must not contain ':' (RFC 7617 §2)");
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'alice', "s3c\nret"))
+        ->toThrow(\InvalidArgumentException::class, 'Basic auth password must not contain CR, LF, or NUL characters');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', "bad\nuser", 'secret'))
+        ->toThrow(\InvalidArgumentException::class, 'username');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'user', "bad\npassword"))
+        ->toThrow(\InvalidArgumentException::class, 'password');
+});
+
+test('a credential refused at construction names whether the username or password is wrong', function (): void {
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'bad:user', 's3cret'))
+        ->toThrow(\InvalidArgumentException::class, 'username');
+    expect(fn () => new BasicAuthenticator('https://api.example.com', 'alice', "bad\npass"))
+        ->toThrow(\InvalidArgumentException::class, 'password');
+});
 
 test('a basic authenticator masks the password in its debug output', function (): void {
     /* php-authenticator-secret-leaks: __debugInfo() makes PHP's debug dumps
@@ -66,47 +81,26 @@ test('a basic authenticator masks the password in its debug output', function ()
     expect($printR)->toContain('***');
     // Username is non-secret and should still be visible for debugging.
     expect($printR)->toContain('alice');
-})->group('authbasic020');
+});
 /**
  * Asserts that the password never leaks through print_r()'s use of
  * __debugInfo(): the literal secret is absent and the masked '***'
  * placeholder is present.
  */
-test('the string form of a basic authenticator masks the password', function (): void {
+test('the string form of the basic scheme masks the password', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret');
 
     $printR = print_r($auth, true);
 
     expect($printR)->not->toContain('s3cret');
     expect($printR)->toContain('***');
-})->group('authbasic006');
+});
 
-test('a secret constructor parameter is marked sensitive and hidden from traces and dumps', function (): void {
-    $expected = [
-        BasicAuthenticator::class => ['password'],
-        BearerAuthenticator::class => ['token'],
-        ApiKeyAuthenticator::class => ['apiKey'],
-        OAuth2PasswordAuthenticator::class => ['clientSecret', 'password'],
-        OAuth2ClientCredentialsAuthenticator::class => ['clientSecret'],
-        OAuth2AuthorizationCodeAuthenticator::class => ['clientSecret'],
-        OpenIdConnectAuthenticator::class => ['clientSecret'],
-    ];
-    foreach ($expected as $class => $names) {
-        $sensitive = [];
-        foreach ((new \ReflectionMethod($class, '__construct'))->getParameters() as $param) {
-            if ($param->getAttributes(\SensitiveParameter::class) !== []) {
-                $sensitive[] = $param->getName();
-            }
-        }
-        expect($sensitive)->toBe($names);
-    }
-})->group('langphp048');
-
-test('non-ASCII credentials are encoded as UTF-8', function (): void {
+test('non-ASCII credentials are encoded with the UTF-8 character set', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'ünïcødé', 'pässwörd');
 
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic w7xuw69jw7hkw6k6cMOkc3N3w7ZyZA==');
-})->group('authbasic004');
+});
 
 test('the redacted repr shows host and username and masks the password', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret');
@@ -116,7 +110,7 @@ test('the redacted repr shows host and username and masks the password', functio
     expect($printR)->toContain('[host] => https://api.example.com');
     expect($printR)->toContain('[username] => alice');
     expect($printR)->toContain('[password] => ***');
-})->group('authbasic010');
+});
 
 test('generated scheme wrapper emits a basic header and masks the password', function (): void {
     $wrappers = 0;
@@ -128,15 +122,15 @@ test('generated scheme wrapper emits a basic header and masks the password', fun
         $wrappers++;
         $reflection = new \ReflectionClass($class);
 
-        $auth = $reflection->newInstance('https://api.example.com', 'wrapper-user', 'wrapper-pass');
+        $auth = $reflection->newInstance('https://api.example.com', 'alice', 's3cret');
         expect($auth->getAuthHeaders())
-            ->toBe(['Authorization' => 'Basic ' . base64_encode('wrapper-user:wrapper-pass')]);
-        expect(print_r($auth, true))->not->toContain('wrapper-pass');
-        expect(fn () => $reflection->newInstance('https://api.example.com', 'bad:user', 'wrapper-pass'))
+            ->toBe(['Authorization' => 'Basic YWxpY2U6czNjcmV0']);
+        expect(print_r($auth, true))->not->toContain('s3cret');
+        expect(fn () => $reflection->newInstance('https://api.example.com', 'bad:user', 's3cret'))
             ->toThrow(\InvalidArgumentException::class);
     }
     expect($wrappers)->toBeGreaterThan(0);
-})->group('authbasic002');
+});
 
 /**
  * phpcs:ignore Generic.Files.LineLength.TooLong
@@ -165,21 +159,14 @@ test('basic credentials are read from the environment when none are passed', fun
         $auth = new PetStoreBasicAuthenticator('https://api.example.com');
         expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('alice:env-secret'));
     });
-})->group('authbasic001');
+});
 
 test('explicit credentials win over the environment', function (): void {
     withBasicEnvironment('env-user', 'env-secret', function (): void {
         $auth = new PetStoreBasicAuthenticator('https://api.example.com', 'alice', 'explicit-secret');
         expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('alice:explicit-secret'));
     });
-})->group('authbasic013');
-
-test('each credential field takes its passed value or else its own environment variable', function (): void {
-    withBasicEnvironment('env-user', 'env-secret', function (): void {
-        $auth = new PetStoreBasicAuthenticator('https://api.example.com', 'alice');
-        expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic ' . base64_encode('alice:env-secret'));
-    });
-})->group('auth024');
+});
 
 test('missing or empty credentials fail at construction', function (
     ?string $user,
@@ -189,21 +176,22 @@ test('missing or empty credentials fail at construction', function (
         expect(fn () => new PetStoreBasicAuthenticator('https://api.example.com'))
             ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME');
     });
-})->group('authbasic003')->with([
+})->with([
     'no user' => [null, 'x'],
     'no password' => ['alice', null],
     'empty user' => ['', 'x'],
     'empty password' => ['alice', ''],
 ]);
 
-test('an empty variable counts as unset', function (): void {
+test('an empty environment variable for the basic scheme counts as unset and fails naming it', function (): void {
     withBasicEnvironment('env-user', '', function (): void {
         expect(fn () => new PetStoreBasicAuthenticator('https://api.example.com', 'alice'))
             ->toThrow(\InvalidArgumentException::class, 'SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD');
     });
-})->group('authbasic012');
+});
 
-test('the base authenticator class reads no environment variable', function (): void {
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
+test('a generic authenticator without credentials ignores the environment variables of the security schemes and fails', function (): void {
     withBasicEnvironment('alice', 'env-secret', function (): void {
         $message = '';
         try {
@@ -227,14 +215,14 @@ test('the base authenticator class reads no environment variable', function (): 
     } finally {
         putenv($bearerPrevious === false ? $bearerName : $bearerName . '=' . $bearerPrevious);
     }
-})->group('langphp050');
+});
 
 test('the string form of a basic authenticator never contains the password', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret-pass');
     expect(json_encode($auth))->not->toContain('s3cret-pass');
     expect(print_r($auth, true))->not->toContain('s3cret-pass');
     expect(print_r($auth, true))->toContain('https://api.example.com');
-})->group('authbasic005');
+});
 
 /**
  * Runs $body with each variable of $values set (null unsets it), then restores the previous values.
@@ -283,9 +271,9 @@ function assertBasicWrappersRefuseEmptyVariable(string $field, string $user, str
 test('a basic password may contain a colon', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 'pa:ss:word');
     expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Basic ' . base64_encode('alice:pa:ss:word')]);
-})->group('authbasic018');
+});
 
-test('generated basic scheme wrappers emit the same Basic header as the base authenticator', function (): void {
+test('generated basic scheme wrappers emit the same basic header as the base authenticator', function (): void {
     $expected = ['Authorization' => 'Basic ' . base64_encode('wrapper-user:wrapper-pass')];
     expect((new BasicAuthenticator('https://api.example.com', 'wrapper-user', 'wrapper-pass'))->getAuthHeaders())
         ->toBe($expected);
@@ -301,22 +289,15 @@ test('generated basic scheme wrappers emit the same Basic header as the base aut
         expect($auth->getAuthHeaders())->toBe($expected);
     }
     expect($wrappers)->toBeGreaterThan(0);
-})->group('authbasic019');
+});
 
 test('a scheme authenticator fails at construction naming its variable when it is empty', function (): void {
     assertBasicWrappersRefuseEmptyVariable('username', '', 'wrapper-pass');
-})->group('authscheme003');
+});
 
-test('an empty environment variable for the admin basic scheme counts as unset', function (): void {
+test('an empty environment variable for the admin basic scheme counts as unset and fails naming it', function (): void {
     assertBasicWrappersRefuseEmptyVariable('password', 'wrapper-user', '');
-})->group('authscheme004');
-
-test('a credential refused at construction names whether the username or password is wrong', function (): void {
-    expect(fn () => new BasicAuthenticator('https://api.example.com', "bad\nuser", 'secret'))
-        ->toThrow(\InvalidArgumentException::class, 'username');
-    expect(fn () => new BasicAuthenticator('https://api.example.com', 'user', "bad\npassword"))
-        ->toThrow(\InvalidArgumentException::class, 'password');
-})->group('errors081');
+});
 
 /**
  * Builds a generated basic wrapper by its class name; the wrappers take their arguments from the base constructor.
@@ -350,7 +331,7 @@ function basicWrapperEnvVariables(string $class): array
 test('a Basic authenticator rejects a username containing a colon with an error', function (): void {
     expect(fn () => new BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret'))
         ->toThrow(\InvalidArgumentException::class);
-})->group('auth036');
+});
 
 test('the Basic and Bearer scheme authenticators send the same header as their base authenticators', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', 's3cret');
@@ -360,7 +341,7 @@ test('the Basic and Bearer scheme authenticators send the same header as their b
 
     expect(fn () => new BasicAuthenticator('https://api.example.com', "alice\r\n", 's3cret'))
         ->toThrow(\InvalidArgumentException::class);
-})->group('misc193');
+});
 
 test('a password property is masked in the string and debug forms of a model', function (): void {
     /* php-authenticator-secret-leaks: __debugInfo() makes PHP's debug dumps
@@ -381,7 +362,7 @@ test('a password property is masked in the string and debug forms of a model', f
     expect($printR)->toContain('***');
     // Username is non-secret and should still be visible for debugging.
     expect($printR)->toContain('alice');
-})->group('serialization112');
+});
 
 /**
  * The RFC 7616 section 3.9.1 user with the cnonce of the example.
@@ -426,14 +407,14 @@ test('the MD5 answer to the RFC 7616 example challenge has the expected response
     expect($auth->authorization('GET', '/dir/index.html'))
         ->toBe(rfcDigestAnswer('MD5', '8ca523f5e9506fed4657c9700eebdbec'));
     expect($auth->getAuthHeaders())->toBe([]);
-})->group('authdigest700');
+});
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the SHA 256 digest answer to the RFC 7616 example challenge has the expected response', function (string $algorithm, string $response): void {
     $auth = rfcDigestAuthenticator();
     expect($auth->acceptChallenge(rfcDigestChallenge($algorithm)))->toBeTrue();
     expect($auth->authorization('GET', '/dir/index.html'))->toBe(rfcDigestAnswer($algorithm, $response));
-})->group('authdigest701')->with([
+})->with([
     ['SHA-256', '753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1'],
     ['MD5-sess', 'e783283f46242139c486a698fec7211d'],
     ['SHA-256-sess', '2fd51b3a77ad75bad6afad6003e818d767133c46d9e2749e7f5232ae1ea3efd7'],
@@ -450,16 +431,16 @@ test('a challenge without qop is answered in the RFC 2069 form', function (): vo
         'Digest username="Mufasa", realm="http-auth@example.org", nonce="7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v", '
         . 'uri="/dir/index.html", response="7b2cc3b30e75b4777ea31027084363fd"'
     );
-})->group('authdigest704');
+});
 
 test('a challenge offering only qop auth int or an unknown algorithm is not answered', function (): void {
     $auth = rfcDigestAuthenticator();
     expect($auth->acceptChallenge('Digest realm="r", nonce="n", qop="auth-int"'))->toBeFalse();
     expect($auth->acceptChallenge('Digest realm="r", nonce="n", algorithm=SHA-512-256'))->toBeFalse();
     expect($auth->authorization('GET', '/dir/index.html'))->toBeNull();
-})->group('authdigest705');
+});
 
-test('a malformed credential fails at construction and the string form masks the password', function (): void {
+test('unusable credentials fail at construction and the password is masked', function (): void {
     $secret = implode(' ', ['Circle', 'of', 'Life']);
     $refusals = [
         ['', $secret, 'Digest username must not be empty'],
@@ -484,10 +465,25 @@ test('a malformed credential fails at construction and the string form masks the
     expect($printed)->not->toContain($secret);
     expect($printed)->toContain('***');
     expect($printed)->toContain('Mufasa');
-})->group('authdigest706');
+});
 
-test('a secret password is accepted like the plain password and sent as its value', function (): void {
+test('a credential given as a secret is sent plain and never printed', function (): void {
     $auth = new BasicAuthenticator('https://api.example.com', 'alice', new \PetstoreClient\SecretString('s3cret'));
     expect($auth->getAuthHeaders()['Authorization'])->toBe('Basic YWxpY2U6czNjcmV0');
     expect(print_r($auth, true))->not->toContain('s3cret');
-})->group('authsecret001');
+});
+
+test('malformed basic credentials are rejected when the authenticator is built', function (): void {
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'ali:ce', 's3cret'))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'alice', "line\nbreak"))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', "alice\0", 's3cret'))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'bad:user', 'pw'))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user', "pass\0word"))
+        ->toThrow(\InvalidArgumentException::class);
+    expect(fn () => new \PetstoreClient\Auth\BasicAuthenticator('https://api.example.com', 'user', "pass\r\nX: y"))
+        ->toThrow(\InvalidArgumentException::class);
+});

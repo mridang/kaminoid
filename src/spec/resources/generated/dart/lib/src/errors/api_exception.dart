@@ -224,7 +224,7 @@ class ApiException extends OpenAPIException {
   /// the declared response, when it has them. [requestMethod] and
   /// [requestPath] name the request that failed and are written on a `Request:`
   /// line by [toString], so the message never carries them. [requestPath] is
-  /// cut at the first `?` or `#`, so a query string never reaches the text.
+  /// reduced to its path, so a host or a query string never reaches the text.
   static ApiException fromResponse(
     int statusCode,
     ResponseHeaders? responseHeaders,
@@ -609,10 +609,16 @@ class ApiException extends OpenAPIException {
     );
   }
 
-  /// [path] without its query string or fragment.
+  /// The path of the request target [path], a full URL or a bare path, without
+  /// its query string or fragment.
   static String stripQuery(String path) {
-    final end = path.indexOf(RegExp(r'[?#]'));
-    return end < 0 ? path : path.substring(0, end);
+    final target = path.replaceFirst(
+      RegExp(r'^[A-Za-z][A-Za-z0-9+.-]*://[^/?#]*'),
+      '',
+    );
+    final end = target.indexOf(RegExp(r'[?#]'));
+    final stripped = end < 0 ? target : target.substring(0, end);
+    return stripped.isEmpty && path.isNotEmpty ? '/' : stripped;
   }
 
   /// Deserialize the raw response body into the given type.

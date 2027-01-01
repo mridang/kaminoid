@@ -55,6 +55,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a fallback, declaring a default response
      * Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetFallbackOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -89,6 +91,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a fallback, declaring a default response, with its status code, headers and body.
      * Tags: problems
+     *
+     * GET /fallbacks/{fallbackId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetFallbackOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -235,6 +239,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a member, declaring a 404 with a different schema
      * Tags: problems
+     *
+     * GET /members/{memberId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetMemberOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -269,6 +275,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
      * Tags: problems
+     *
+     * GET /members/{memberId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetMemberOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -414,6 +422,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a project, declaring a 404 with its own schema
      * Tags: problems
+     *
+     * GET /projects/{projectId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetProjectOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -448,6 +458,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
      * Tags: problems
+     *
+     * GET /projects/{projectId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetProjectOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -594,6 +606,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a range, declaring one schema for every 4XX status
      * Tags: problems
+     *
+     * GET /ranges/{rangeId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetRangeOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -628,6 +642,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
      * Tags: problems
+     *
+     * GET /ranges/{rangeId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetRangeOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -773,6 +789,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read an upstream, declaring one schema for every 5XX status
      * Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetUpstreamOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -807,6 +825,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
      * Tags: problems
+     *
+     * GET /upstreams/{upstreamId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param GetUpstreamOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -953,6 +973,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Take a lock, declaring one schema under two statuses
      * Tags: problems
+     *
+     * PUT /locks/{lockId}
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param TakeLockOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @throws \PetstoreClient\Errors\ApiException
@@ -989,6 +1011,8 @@ class ProblemsApi extends BaseApi implements ProblemsApiInterface
     /**
      * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
      * Tags: problems
+     *
+     * PUT /locks/{lockId}
      *
      * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param TakeLockOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

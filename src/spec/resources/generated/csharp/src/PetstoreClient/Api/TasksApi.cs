@@ -61,6 +61,7 @@ public class TasksApi : BaseApi, ITasksApi
     /// <summary>
     ///
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -109,6 +110,7 @@ public class TasksApi : BaseApi, ITasksApi
     /// <summary>
     /// The GetCurrentTask operation, with its status code, headers and body.
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     /// <param name="options">The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.</param>
     /// <param name="cancellationToken">Token that cancels the request. Cancellation surfaces as <see cref="OperationCanceledException"/>, distinct from <see cref="NetworkTimeoutException"/>.</param>
@@ -174,6 +176,7 @@ public class TasksApi : BaseApi, ITasksApi
     /// URL, the headers with the credential, and the body. The arguments are those of the operation,
     /// and the call hook is not called.
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     /// <returns>The finished request.</returns>
     [PetstoreClient.OperationDetails(
@@ -197,6 +200,7 @@ public class TasksApi : BaseApi, ITasksApi
     /// Performs the <c>GetCurrentTask</c> operation and returns once the response headers arrive, with
     /// the body unread and undecoded, so a very large response can be read as a stream.
     /// <para>Tags: tasks</para>
+    /// <para><![CDATA[GET /tasks/current]]></para>
     /// </summary>
     /// <returns>The open stream; dispose it (<c>await using</c>) when you stop early.</returns>
     /// <exception cref="ApiException">Thrown when the API call fails.</exception>

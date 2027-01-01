@@ -65,3 +65,5 @@ public struct Packet: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.weightKg), forKey: .weightKg)
   }
 }
+
+extension Packet: JSONObjectModel {}

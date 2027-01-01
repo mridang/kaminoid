@@ -60,3 +60,5 @@ public struct ShelfCounts: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.byBin), forKey: .byBin)
   }
 }
+
+extension ShelfCounts: JSONObjectModel {}

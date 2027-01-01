@@ -79,12 +79,12 @@ class AdoptionResult {
         'Cannot serialize AdoptionResult: it holds no variant',
       );
     }
-    if (v is Map || v is List) return wireValue(v);
     if (!(v is ApprovedAdoption || v is RejectedAdoption || false)) {
       throw SerializationException(
-        'Cannot serialize AdoptionResult: ${v.runtimeType} is not a variant of AdoptionResult',
+        'AdoptionResult holds a value that is not one of its variants',
       );
     }
+    if (v is Map || v is List) return wireValue(v);
     try {
       return (v as dynamic).toJson();
     } catch (_) {
@@ -96,7 +96,7 @@ class AdoptionResult {
   factory AdoptionResult.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
       throw SerializationException(
-        'Data does not match any oneOf schemas for AdoptionResult',
+        'Expected a JSON object for AdoptionResult, got ${jsonTypeName(json)}',
       );
     }
     final disc = json['outcome'];

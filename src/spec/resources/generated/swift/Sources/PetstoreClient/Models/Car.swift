@@ -73,3 +73,5 @@ public struct Car: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.doorCount), forKey: .doorCount)
   }
 }
+
+extension Car: JSONObjectModel {}

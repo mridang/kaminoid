@@ -295,7 +295,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     return try await api.invokeAPI(params(query: query, headers: headers))
   }
 
-  // bhv: telemetry001
   @Test("the span is named with the spec operation id and has kind client")
   func testTheSpanIsNamedWithTheSpecOperationIdAndHasKindClient() async throws {
     let rig = Rig()
@@ -307,14 +306,8 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(span.kind == .client)
   }
 
-  // bhv: telemetry002
-  @Test(
-    "a 2xx response sets the method, URL template, server address and status code on the span and leaves the span status unset"
-  )
-  func
-    testA2xxResponseSetsTheMethodURLTemplateServerAddressAndStatusCodeOnTheSpanAndLeavesTheSpanStatusUnset()
-    async throws
-  {
+  @Test("a 2xx response sets method url server and status attributes with span status unset")
+  func testA2xxResponseSetsMethodURLServerAndStatusAttributesWithSpanStatusUnset() async throws {
     let rig = Rig()
 
     try await call(rig.hook())
@@ -328,10 +321,8 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(span.status == .unset)
   }
 
-  // bhv: telemetry003
-  @Test(
-    "a 4xx or 5xx response sets the error type to the status code and marks the span as an error")
-  func testA4xxOr5xxResponseSetsTheErrorTypeToTheStatusCodeAndMarksTheSpanAsAnError() async throws {
+  @Test("a 4xx or 5xx status becomes the error type and marks the span failed")
+  func testA4xxOr5xxStatusBecomesTheErrorTypeAndMarksTheSpanFailed() async throws {
     for status in [404, 503] {
       let rig = Rig()
 
@@ -350,7 +341,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     }
   }
 
-  // bhv: telemetry004
   @Test("the error type is timeout network error serialization error cancelled or OTHER as matched")
   func testTheErrorTypeIsTimeoutNetworkErrorSerializationErrorCancelledOrOTHERAsMatched() throws {
     struct Unknown: Error {}
@@ -376,7 +366,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     }
   }
 
-  // bhv: telemetry005
   @Test("a call with no response sets no status code on the span")
   func testACallWithNoResponseSetsNoStatusCodeOnTheSpan() async throws {
     let rig = Rig()
@@ -392,7 +381,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(span.attributes["error.type"] == .string("network_error"))
   }
 
-  // bhv: telemetry006
   @Test("the span is a child of the callers active span and the traceparent names it as parent")
   func testTheSpanIsAChildOfTheCallersActiveSpanAndTheTraceparentNamesItAsParent() async throws {
     let rig = Rig()
@@ -413,7 +401,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(sent["traceparent"] == "00-\(span.traceId.hexString)-\(span.spanId.hexString)-01")
   }
 
-  // bhv: telemetry007
   @Test("a call retried by the transport records one span and one count")
   func testACallRetriedByTheTransportRecordsOneSpanAndOneCount() async throws {
     let rig = Rig()
@@ -426,7 +413,28 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(rig.collected.requests.count == 1)
   }
 
-  // bhv: telemetry008
+  /* The metrics API of opentelemetry-swift cannot name a unit, so the recipe creates no instrument: it hands the
+     count and the duration in seconds to closures, and gives the span of a failed call no description. */
+  @Test("metric instruments carry a name and a unit but no description")
+  func testMetricInstrumentsCarryANameAndAUnitButNoDescription() async throws {
+    let rig = Rig()
+
+    await #expect(throws: ApiException.self) {
+      try await call(
+        rig.hook(),
+        transport: Transport(status: 503, clock: ManualClock(), elapse: .milliseconds(1500)))
+    }
+
+    let span = try #require(rig.spans.first)
+    guard case .error(let description) = span.status else {
+      Issue.record("the span of a failed call must be marked as an error")
+      return
+    }
+    #expect(description.isEmpty)
+    #expect(rig.collected.requests == [span.attributes])
+    #expect(rig.collected.timings.map(\.0) == [1.5])
+  }
+
   @Test("the request count is incremented once per call with the same attributes as the span")
   func testTheRequestCountIsIncrementedOncePerCallWithTheSameAttributesAsTheSpan() async throws {
     let rig = Rig()
@@ -437,7 +445,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(rig.collected.requests == [span.attributes])
   }
 
-  // bhv: telemetry009
   @Test("the duration histogram records one value in seconds per call with the spans attributes")
   func testTheDurationHistogramRecordsOneValueInSecondsPerCallWithTheSpansAttributes() async throws
   {
@@ -453,7 +460,18 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(timing.1 == span.attributes)
   }
 
-  // bhv: telemetry010
+  @Test("the duration histogram records the outcome duration in seconds")
+  func testTheDurationHistogramRecordsTheOutcomeDurationInSeconds() async throws {
+    let rig = Rig()
+
+    let transport = Transport(clock: ManualClock(), elapse: .milliseconds(1500))
+    try await call(rig.hook(), transport: transport)
+
+    let timing = try #require(rig.collected.timings.first)
+    #expect(rig.collected.timings.count == 1)
+    #expect(timing.0 == 1.5)
+  }
+
   @Test(
     "the instrumentation scope is named after the published package and carries the SDK version")
   func testTheInstrumentationScopeIsNamedAfterThePublishedPackageAndCarriesTheSDKVersion()
@@ -468,7 +486,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(span.instrumentationScope.version == "2.4.1")
   }
 
-  // bhv: telemetry011
   @Test("a provider handed to the adapter is used instead of the global one")
   func testAProviderHandedToTheAdapterIsUsedInsteadOfTheGlobalOne() async throws {
     let rig = Rig()
@@ -480,9 +497,8 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(transport.sent.first?["traceparent"]?.contains(span.spanId.hexString) == true)
   }
 
-  // bhv: telemetry040
-  @Test("a propagator handed to the adapter writes the trace headers instead of the global one")
-  func testAPropagatorHandedToTheAdapterWritesTheTraceHeadersInsteadOfTheGlobalOne() async throws {
+  @Test("a propagator handed to the adapter writes trace headers instead of the global one")
+  func testAPropagatorHandedToTheAdapterWritesTraceHeadersInsteadOfTheGlobalOne() async throws {
     let rig = Rig()
     let transport = Transport()
 
@@ -493,7 +509,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(transport.sent.first?["traceparent"] == nil)
   }
 
-  // bhv: telemetry012
   @Test("with no provider configured the adapter does nothing and the call is unchanged")
   func testWithNoProviderConfiguredTheAdapterDoesNothingAndTheCallIsUnchanged() async throws {
     let plain = Transport()
@@ -508,7 +523,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(first.body == second.body)
   }
 
-  // bhv: telemetry013
   @Test("the span ends exactly once, also when the call fails")
   func testTheSpanEndsExactlyOnceAlsoWhenTheCallFails() async throws {
     let rig = Rig()
@@ -524,7 +538,6 @@ private final class SpanObserver: CallObserver, @unchecked Sendable {
     #expect(rig.collected.requests.count == 1)
   }
 
-  // bhv: telemetry014
   @Test("no attribute carries a query string a header value or a credential")
   func testNoAttributeCarriesAQueryStringAHeaderValueOrACredential() async throws {
     let rig = Rig()

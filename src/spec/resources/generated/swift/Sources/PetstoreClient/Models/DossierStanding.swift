@@ -55,3 +55,5 @@ public struct DossierStanding: Codable, Sendable, Equatable, Hashable {
     try container.encode(ObjectSerializer.ordered(self.credit), forKey: .credit)
   }
 }
+
+extension DossierStanding: JSONObjectModel {}

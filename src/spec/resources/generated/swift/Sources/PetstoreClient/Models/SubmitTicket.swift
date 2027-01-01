@@ -86,3 +86,5 @@ public struct SubmitTicket: Codable, Sendable, Equatable, Hashable {
       ObjectSerializer.ordered(self.replyChannels), forKey: .replyChannels)
   }
 }
+
+extension SubmitTicket: JSONObjectModel {}

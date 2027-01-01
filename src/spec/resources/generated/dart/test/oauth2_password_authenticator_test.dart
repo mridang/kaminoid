@@ -68,25 +68,31 @@ OAuth2PasswordAuthenticator _createAuthenticator() {
 void main() {
   group('OAuth2PasswordAuthenticator', () {
     test(
-      'the synchronous header accessor raises instead of returning no credentials',
-      tags: ['langdart059'],
-      () {
+      'a password scheme authenticator keeps its credentials and the URLs the spec declares',
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"tok1","expires_in":3600}');
+        final auth = _createAuthenticator();
+        auth.setApiClient(client);
+
+        expect(auth.host(), equals('https://api.example.com'));
+        await auth.authHeadersAsync();
+
+        expect(client.lastUrl, equals('https://auth.example.com/token'));
         expect(
-          () => _createAuthenticator().authHeaders(),
-          throwsA(
-            isA<StateError>().having(
-              (e) => e.message,
-              'message',
-              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
-            ),
-          ),
+          client.lastBody!.split('&'),
+          containsAll([
+            'client_id=my-client-id',
+            'client_secret=my-client-secret',
+            'username=testuser',
+            'password=testpass',
+          ]),
         );
       },
     );
 
     test(
       'the password grant token request body uses a fixed parameter order',
-      tags: ['authoauthtwopassword021'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -106,59 +112,7 @@ void main() {
     );
 
     test(
-      'the token request uses the password grant type',
-      tags: ['authoauthtwopassword014'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.lastBody, isNotNull);
-        expect(client.lastBody!, contains('grant_type=password'));
-      },
-    );
-
-    test(
-      'the token request carries the username and password',
-      tags: ['authoauthtwopassword016'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.lastBody!, contains('username=testuser'));
-        expect(client.lastBody!, contains('password=testpass'));
-      },
-    );
-
-    test(
-      'sends client id and secret',
-      tags: ['authoauthtwoclientcred011'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        expect(client.lastBody!, contains('client_id=my-client-id'));
-        expect(client.lastBody!, contains('client_secret=my-client-secret'));
-      },
-    );
-
-    test(
-      'returns authorization bearer header',
-      tags: ['authoauthtwoclientcred008'],
+      'the access token is returned as a bearer authorization header',
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok-pwd","expires_in":3600}');
@@ -169,77 +123,74 @@ void main() {
         final headers = await auth.authHeadersAsync();
 
         expect(headers['Authorization'], equals('Bearer tok-pwd'));
-      },
-    );
-
-    test(
-      'uses refresh token on subsequent calls',
-      tags: ['authoauthtwopassword019'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
+        expect(
+          () => auth.authHeaders(),
+          throwsA(
+            isA<StateError>().having(
+              (e) => e.message,
+              'message',
+              'OAuth2 authenticators require async token exchange; use authHeadersAsync() instead.',
+            ),
+          ),
         );
-        client.enqueue('{"access_token":"tok2","expires_in":3600}');
-
-        final auth = _createAuthenticator();
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-        await auth.authHeadersAsync();
-
-        expect(client.lastBody!, contains('grant_type=refresh_token'));
-        expect(client.lastBody!, contains('refresh_token=ref1'));
       },
     );
 
+    test('uses refresh token on subsequent calls', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
+      );
+      client.enqueue('{"access_token":"tok2","expires_in":3600}');
+
+      final auth = _createAuthenticator();
+      auth.setApiClient(client);
+
+      await auth.authHeadersAsync();
+      await auth.authHeadersAsync();
+
+      expect(client.lastBody!, contains('grant_type=refresh_token'));
+      expect(client.lastBody!, contains('refresh_token=ref1'));
+    });
+
+    test('the authenticator reports the host it was configured with', () {
+      final auth = _createAuthenticator();
+
+      expect(auth.host(), equals('https://api.example.com'));
+    });
+
+    test('basic auth url encodes client id and secret', () async {
+      // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
+      // client_id and client_secret MUST be application/x-www-form-
+      // urlencoded BEFORE being joined with ':' and base64-encoded.
+      final client = _FakeApiClient();
+      client.enqueue('{"access_token":"at","expires_in":3600}');
+
+      final auth = OAuth2PasswordAuthenticator(
+        'https://api.example.com',
+        'id+with/special',
+        'secret&with=stuff',
+        'https://auth.example.com/token',
+        'testuser',
+        'testpass',
+        ['read'],
+        clientAuthMethod: ClientAuthMethod.basic,
+      );
+      auth.setApiClient(client);
+
+      await auth.authHeadersAsync();
+
+      final authHeader = client.lastHeaders['Authorization'];
+      expect(authHeader, isNotNull);
+      expect(authHeader!, startsWith('Basic '));
+      final b64 = authHeader.substring('Basic '.length);
+      final decoded = utf8.decode(base64.decode(b64));
+      // Expected: form-urlencoded id ':' form-urlencoded secret
+      expect(decoded, equals('id%2Bwith%2Fspecial:secret%26with%3Dstuff'));
+    });
+
     test(
-      'get host returns configured host',
-      tags: ['authoauthtwoauthcode014'],
-      () {
-        final auth = _createAuthenticator();
-
-        expect(auth.host(), equals('https://api.example.com'));
-      },
-    );
-
-    test(
-      'basic auth url encodes client id and secret',
-      tags: ['authoauthtwoclientcred002'],
-      () async {
-        // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
-        // client_id and client_secret MUST be application/x-www-form-
-        // urlencoded BEFORE being joined with ':' and base64-encoded.
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"at","expires_in":3600}');
-
-        final auth = OAuth2PasswordAuthenticator(
-          'https://api.example.com',
-          'id+with/special',
-          'secret&with=stuff',
-          'https://auth.example.com/token',
-          'testuser',
-          'testpass',
-          ['read'],
-          clientAuthMethod: ClientAuthMethod.basic,
-        );
-        auth.setApiClient(client);
-
-        await auth.authHeadersAsync();
-
-        final authHeader = client.lastHeaders['Authorization'];
-        expect(authHeader, isNotNull);
-        expect(authHeader!, startsWith('Basic '));
-        final b64 = authHeader.substring('Basic '.length);
-        final decoded = utf8.decode(base64.decode(b64));
-        // Expected: form-urlencoded id ':' form-urlencoded secret
-        expect(decoded, equals('id%2Bwith%2Fspecial:secret%26with%3Dstuff'));
-      },
-    );
-
-    test(
-      'invalidateAccessToken keeps the refresh token and refreshes with it',
-      tags: ['authoauthtwopassword004'],
+      'invalidate access token keeps the refresh token and refreshes with it',
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -260,8 +211,7 @@ void main() {
     );
 
     test(
-      'the password authenticator hides its secrets when printed',
-      tags: ['authbasic006'],
+      'the string form of the password scheme masks the client secret and the password',
       () {
         final auth = OAuth2PasswordAuthenticator(
           'https://api.example.com',
@@ -293,8 +243,7 @@ void main() {
         );
 
     test(
-      'the first grant goes to tokenUrl and the refresh grant to refreshUrl',
-      tags: ['authoauthtwopassword017'],
+      'the first grant goes to token url and the refresh grant to refresh url',
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -323,7 +272,6 @@ void main() {
 
     test(
       'the password grant posts to the token URL and refreshes at the refresh URL',
-      tags: ['auth051'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -351,7 +299,6 @@ void main() {
 
     test(
       'a rejected unreachable or malformed refresh falls back to the original grant',
-      tags: ['auth057'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -374,7 +321,6 @@ void main() {
 
     test(
       'a request that needs a new token uses the refresh grant first when a refresh token is held',
-      tags: ['auth058'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -397,40 +343,30 @@ void main() {
       },
     );
 
-    test(
-      'refresh in body mode carries the client credentials',
-      tags: ['authoauthtwopassword009'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
-        );
-        client.enqueue('{"access_token":"tok2","expires_in":3600}');
-        final auth = build(
-          refreshUrl: 'https://auth.example.com/oauth/refresh',
-        );
-        auth.setApiClient(client);
+    test('refresh in body mode carries the client credentials', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
+      );
+      client.enqueue('{"access_token":"tok2","expires_in":3600}');
+      final auth = build(refreshUrl: 'https://auth.example.com/oauth/refresh');
+      auth.setApiClient(client);
 
-        await auth.authHeadersAsync();
-        await auth.authHeadersAsync();
+      await auth.authHeadersAsync();
+      await auth.authHeadersAsync();
 
-        expect(
-          client.urls[1],
-          equals('https://auth.example.com/oauth/refresh'),
-        );
-        expect(
-          client.bodies[1],
-          equals(
-            'grant_type=refresh_token&refresh_token=ref1'
-            '&client_id=my-client-id&client_secret=my-client-secret',
-          ),
-        );
-      },
-    );
+      expect(client.urls[1], equals('https://auth.example.com/oauth/refresh'));
+      expect(
+        client.bodies[1],
+        equals(
+          'grant_type=refresh_token&refresh_token=ref1'
+          '&client_id=my-client-id&client_secret=my-client-secret',
+        ),
+      );
+    });
 
     test(
       'refresh in basic mode carries the basic header and no client id',
-      tags: ['authoauthtwopassword008'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -460,31 +396,26 @@ void main() {
       },
     );
 
-    test(
-      'rejected refresh re runs the password grant',
-      tags: ['authoauthtwopassword010'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue(
-          '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
-        );
-        client.enqueue('{"error":"invalid_grant"}', statusCode: 400);
-        client.enqueue('{"access_token":"tok3","expires_in":3600}');
-        final auth = build();
-        auth.setApiClient(client);
+    test('rejected refresh re runs the password grant', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
+      );
+      client.enqueue('{"error":"invalid_grant"}', statusCode: 400);
+      client.enqueue('{"access_token":"tok3","expires_in":3600}');
+      final auth = build();
+      auth.setApiClient(client);
 
-        await auth.authHeadersAsync();
-        final headers = await auth.authHeadersAsync();
+      await auth.authHeadersAsync();
+      final headers = await auth.authHeadersAsync();
 
-        expect(headers['Authorization'], equals('Bearer tok3'));
-        expect(client.urls[2], equals('https://auth.example.com/token'));
-        expect(client.bodies[2], startsWith('grant_type=password&'));
-      },
-    );
+      expect(headers['Authorization'], equals('Bearer tok3'));
+      expect(client.urls[2], equals('https://auth.example.com/token'));
+      expect(client.bodies[2], startsWith('grant_type=password&'));
+    });
 
     test(
       'the password refresh grant goes to the refresh URL and falls back to the token URL',
-      tags: ['authoauthtwopassword006'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -507,29 +438,24 @@ void main() {
       },
     );
 
-    test(
-      'sends scopes with spaces as plus in the token body',
-      tags: ['authoauthtwopassword015'],
-      () async {
-        final client = _FakeApiClient();
-        client.enqueue('{"access_token":"tok1","expires_in":3600}');
-        final auth = build();
-        auth.setApiClient(client);
+    test('sends scopes with spaces as plus in the token body', () async {
+      final client = _FakeApiClient();
+      client.enqueue('{"access_token":"tok1","expires_in":3600}');
+      final auth = build();
+      auth.setApiClient(client);
 
-        await auth.authHeadersAsync();
+      await auth.authHeadersAsync();
 
-        expect(
-          client.lastBody,
-          equals(
-            'grant_type=password&username=testuser&password=testpass&client_id=my-client-id&client_secret=my-client-secret&scope=read+write',
-          ),
-        );
-      },
-    );
+      expect(
+        client.lastBody,
+        equals(
+          'grant_type=password&username=testuser&password=testpass&client_id=my-client-id&client_secret=my-client-secret&scope=read+write',
+        ),
+      );
+    });
 
     test(
       'the password token body keeps tilde literal and percent encodes reserved punctuation',
-      tags: ['authoauthtwoclientcred006'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -557,7 +483,6 @@ void main() {
 
     test(
       'basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation',
-      tags: ['authoauthtwoclientcred001'],
       () async {
         final client = _FakeApiClient();
         client.enqueue('{"access_token":"tok1","expires_in":3600}');
@@ -583,24 +508,19 @@ void main() {
       },
     );
 
-    test(
-      'the redacted repr shows the non secret fields',
-      tags: ['authoauthtwoauthcode025'],
-      () {
-        expect(
-          build().toString(),
-          equals(
-            'OAuth2PasswordAuthenticator(host: https://api.example.com, clientId: my-client-id, clientSecret: ***, tokenUrl: https://auth.example.com/token, refreshUrl: https://auth.example.com/token, username: testuser, password: ***, scopes: [read, write], clientAuthMethod: body)',
-          ),
-        );
-      },
-    );
+    test('the redacted repr shows the non secret fields', () {
+      expect(
+        build().toString(),
+        equals(
+          'OAuth2PasswordAuthenticator(host: https://api.example.com, clientId: my-client-id, clientSecret: ***, tokenUrl: https://auth.example.com/token, refreshUrl: https://auth.example.com/token, username: testuser, password: ***, scopes: [read, write], clientAuthMethod: body)',
+        ),
+      );
+    });
   });
 
   group('OAuth2PasswordAuthenticator scheme wrapper', () {
     test(
       'the password wrapper sends the first grant to the token URL and refreshes at its URL',
-      tags: ['authoauthtwopassword022'],
       () async {
         final client = _FakeApiClient();
         client.enqueue(
@@ -630,47 +550,111 @@ void main() {
     );
 
     test(
-      'the password scheme wrapper sends the spec scopes and urls',
-      tags: ['authoauthtwoauthcode020'],
+      'a password scheme wrapper keeps its username password and token url',
       () async {
         final client = _FakeApiClient();
-        client.enqueue(
-          '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
-        );
-        client.enqueue('{"access_token":"tok2","expires_in":3600}');
+        client.enqueue('{"access_token":"tok1","expires_in":3600}');
         final auth = LegacyAuthPasswordAuthenticator(
           host: 'https://api.example.com',
-          clientId: 'cid',
-          clientSecret: 'sec',
-          username: 'u',
-          password: 'p',
+          clientId: 'id',
+          clientSecret: 'secret',
+          username: 'user',
+          password: 'pass',
         );
         auth.setApiClient(client);
 
         await auth.authHeadersAsync();
-        await auth.authHeadersAsync();
 
-        expect(
-          client.urls,
-          equals([
-            'https://auth.example.com/oauth/token',
-            'https://auth.example.com/oauth/refresh',
-          ]),
-        );
-        expect(
-          client.bodies[0],
-          equals(
-            'grant_type=password&username=u&password=p&client_id=cid&client_secret=sec&scope=read',
-          ),
-        );
+        expect(auth.host(), equals('https://api.example.com'));
+        final pairs = client.bodies.single.split('&');
+        expect(pairs, contains('client_id=id'));
+        expect(pairs, contains('client_secret=secret'));
+        expect(pairs, contains('username=user'));
+        expect(pairs, contains('password=pass'));
+        expect(client.urls, equals(['https://auth.example.com/oauth/token']));
       },
     );
+
+    test('the password scheme wrapper sends the spec scopes and urls', () async {
+      final client = _FakeApiClient();
+      client.enqueue(
+        '{"access_token":"tok1","refresh_token":"ref1","expires_in":0}',
+      );
+      client.enqueue('{"access_token":"tok2","expires_in":3600}');
+      final auth = LegacyAuthPasswordAuthenticator(
+        host: 'https://api.example.com',
+        clientId: 'cid',
+        clientSecret: 'sec',
+        username: 'u',
+        password: 'p',
+      );
+      auth.setApiClient(client);
+
+      await auth.authHeadersAsync();
+      await auth.authHeadersAsync();
+
+      expect(
+        client.urls,
+        equals([
+          'https://auth.example.com/oauth/token',
+          'https://auth.example.com/oauth/refresh',
+        ]),
+      );
+      expect(
+        client.bodies[0],
+        equals(
+          'grant_type=password&username=u&password=p&client_id=cid&client_secret=sec&scope=read',
+        ),
+      );
+    });
   });
 
   group('OAuth2PasswordAuthenticator token parameters and revocation', () {
     test(
+      'the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication',
+      () async {
+        final client = _FakeApiClient()
+          ..enqueue('{"access_token":"tok1","expires_in":3600}')
+          ..enqueue('');
+        final saved = <String>[];
+        final auth =
+            OAuth2PasswordAuthenticator(
+                'https://api.example.com',
+                'my-client-id',
+                'my-client-secret',
+                'https://auth.example.com/token',
+                'testuser',
+                'testpass',
+                const [],
+              )
+              ..setApiClient(client)
+              ..setTokenParams({'audience': 'a'})
+              ..setTokenListener(
+                (token) => saved.add(token.accessToken.expose()),
+              );
+
+        await auth.authHeadersAsync();
+        expect(saved, equals(['tok1']));
+        expect(client.lastBody, endsWith('&audience=a'));
+        await auth.revokeToken(
+          revocationUrl: 'https://auth.example.com/revoke',
+        );
+
+        expect(client.lastUrl, equals('https://auth.example.com/revoke'));
+        expect(
+          client.lastBody,
+          equals(
+            'client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token',
+          ),
+        );
+        expect(client.lastHeaders['Authorization'], isNull);
+      },
+    );
+  });
+
+  group('OAuth2PasswordAuthenticator construction', () {
+    test(
       'a client id, client secret, username or password with a control character is refused when the authenticator is built',
-      tags: ['authoauthtwopassword951'],
       () {
         for (final (id, secret, user, pass, credential) in [
           ('a\r\nb', 'my-client-secret', 'testuser', 'testpass', 'client id'),
@@ -713,45 +697,40 @@ void main() {
     );
 
     test(
-      'the password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication',
-      tags: ['authoauthtwopassword950'],
-      () async {
-        final client = _FakeApiClient()
-          ..enqueue('{"access_token":"tok1","expires_in":3600}')
-          ..enqueue('');
-        final saved = <String>[];
-        final auth =
-            OAuth2PasswordAuthenticator(
-                'https://api.example.com',
-                'my-client-id',
-                'my-client-secret',
-                'https://auth.example.com/token',
-                'testuser',
-                'testpass',
-                const [],
-              )
-              ..setApiClient(client)
-              ..setTokenParams({'audience': 'a'})
-              ..setTokenListener(
-                (token) => saved.add(token.accessToken.expose()),
-              );
-
-        await auth.authHeadersAsync();
-        expect(saved, equals(['tok1']));
-        expect(client.lastBody, endsWith('&audience=a'));
-        await auth.revokeToken(
-          revocationUrl: 'https://auth.example.com/revoke',
-        );
-
-        expect(client.lastUrl, equals('https://auth.example.com/revoke'));
-        expect(
-          client.lastBody,
-          equals(
-            'client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token',
-          ),
-        );
-        expect(client.lastHeaders['Authorization'], isNull);
+      'a password authenticator refuses a missing token url username or password',
+      () {
+        const passed = [
+          'https://api.example.com',
+          'my_client_id',
+          'my_client_secret',
+        ];
+        for (final arguments in [
+          passed,
+          [...passed, 'https://auth.example.com/token', 'testuser'],
+        ]) {
+          expect(
+            () => Function.apply(OAuth2PasswordAuthenticator.new, arguments),
+            throwsA(isA<NoSuchMethodError>()),
+          );
+        }
       },
     );
+
+    test('the credentials of an authenticator cannot be reassigned', () {
+      final dynamic auth = _createAuthenticator();
+
+      expect(
+        () => auth.password = 'rotated',
+        throwsA(isA<NoSuchMethodError>()),
+      );
+      expect(
+        () => auth.username = 'mallory',
+        throwsA(isA<NoSuchMethodError>()),
+      );
+      expect(
+        () => auth.clientSecret = 'rotated',
+        throwsA(isA<NoSuchMethodError>()),
+      );
+    });
   });
 }

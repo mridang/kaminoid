@@ -55,3 +55,5 @@ public struct UniqueRosters: Codable, Sendable, Equatable, Hashable {
     try container.encodeIfPresent(ObjectSerializer.ordered(self.rosters), forKey: .rosters)
   }
 }
+
+extension UniqueRosters: JSONObjectModel {}

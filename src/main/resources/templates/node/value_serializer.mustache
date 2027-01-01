@@ -1,8 +1,7 @@
 {{>api_info}}
 
-import { ObjectSerializer, isNonFinite, plainDate } from './object-serializer{{importFileExtension}}';
+import { ObjectSerializer, isNonFinite, isScalarObject, plainDate } from './object-serializer{{importFileExtension}}';
 import { SerializationException } from './errors/serialization-exception{{importFileExtension}}';
-import { isDecimal } from './brand{{importFileExtension}}';
 
 /**
  * Serializes parameter values for HTTP requests based on their location and format.
@@ -10,6 +9,8 @@ import { isDecimal } from './brand{{importFileExtension}}';
  * Converts values into their string representations suitable for HTTP request
  * paths, query strings, and headers. Handles null values, collections with various
  * collection formats, and URL encoding.
+ *
+ * @internal Not part of the public API.
  */
 export class ValueSerializer {
   /**
@@ -34,7 +35,7 @@ export class ValueSerializer {
     value = ValueSerializer.normalize(value, schemaType, 'value');
 
     if (Array.isArray(value)) {
-      const items = value.map((v) => ObjectSerializer.stringify(v));
+      const items = value.map((v, i) => ValueSerializer.listItem('value', v, i));
       if (location === 'query') {
         if (collectionFormat === 'multi') return items;
         if (collectionFormat === 'ssv') return items.join(' ');
@@ -47,6 +48,10 @@ export class ValueSerializer {
       }
     }
 
+    /* An object in a header is its JSON text, sent verbatim (a `content:` parameter). */
+    if (location === 'header' && ValueSerializer.isObjectValue(value)) {
+      return JSON.stringify(value);
+    }
     const str = ObjectSerializer.stringify(value);
 
     if (location === 'path') {
@@ -54,6 +59,68 @@ export class ValueSerializer {
     }
 
     return str;
+  }
+
+  /**
+   * The text of one item of a list parameter. An item that is an object or a
+   * list has no OAS style that writes it, so it is refused by its index
+   * before anything is sent. A union wrapper is unwrapped first, and a date,
+   * bytes, a Decimal or a temporal value is a scalar and stays legal.
+   *
+   * @param paramName the parameter name, for the error message
+   * @param item the list item
+   * @param index the zero-based index of the item
+   * @returns the item as text
+   * @throws SerializationException if the item is an object or a list
+   */
+  private static listItem(paramName: string, item: unknown, index: number): string {
+    const scalar =
+      item !== null && typeof item === 'object' && 'actualInstance' in item
+        ? (item as { actualInstance: unknown }).actualInstance
+        : item;
+    if (Array.isArray(scalar) || ValueSerializer.isObjectValue(scalar)) {
+      throw new SerializationException(
+        `Parameter '${paramName}' has a nested value under '${index}', which cannot be written in this style`
+      );
+    }
+    return ObjectSerializer.stringify(scalar);
+  }
+
+  /**
+   * The text of a query value given by name to a request the document does not
+   * describe, or as a default query parameter: a list gives one text per item
+   * and its null items are left out.
+   *
+   * @param name the name of the query parameter, for the error message
+   * @param value the value
+   * @returns the text or the texts to send, or undefined for an absent value
+   * @throws SerializationException if the value is an object, or a list with an item that is an object or a list
+   */
+  static queryValue(name: string, value: unknown): string | string[] | undefined {
+    if (value === null || value === undefined) {
+      return undefined;
+    }
+    const normalized = ValueSerializer.normalize(value, '', name);
+    if (Array.isArray(normalized)) {
+      return normalized.flatMap((item: unknown, index) =>
+        item === null || item === undefined ? [] : [ValueSerializer.listItem(name, item, index)]
+      );
+    }
+    const scalar =
+      typeof normalized === 'object' && normalized !== null && 'actualInstance' in normalized
+        ? normalized.actualInstance
+        : normalized;
+    if (ValueSerializer.isObjectValue(scalar)) {
+      const keys = scalar instanceof Map ? [...scalar.keys()].map(String) : Object.keys(scalar);
+      const prototype: unknown = Object.getPrototypeOf(scalar);
+      if (prototype === Object.prototype || prototype === null || scalar instanceof Map) {
+        keys.sort();
+      }
+      throw new SerializationException(
+        `Parameter '${name}' has a nested value under '${keys[0] ?? ''}', which cannot be written in this style`
+      );
+    }
+    return ObjectSerializer.stringify(scalar);
   }
 
   /**
@@ -137,7 +204,7 @@ export class ValueSerializer {
     switch (style) {
       case 'matrix': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => encodeIfPath(ObjectSerializer.stringify(v)));
+          const items = value.map((v, i) => encodeIfPath(ValueSerializer.listItem(paramName, v, i)));
           if (explode) {
             return items.map((item) => `;${paramName}=${item}`).join('');
           }
@@ -147,7 +214,7 @@ export class ValueSerializer {
       }
       case 'label': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => encodeIfPath(ObjectSerializer.stringify(v)));
+          const items = value.map((v, i) => encodeIfPath(ValueSerializer.listItem(paramName, v, i)));
           if (explode) {
             return '.' + items.join('.');
           }
@@ -157,13 +224,13 @@ export class ValueSerializer {
       }
       case 'simple': {
         if (Array.isArray(value)) {
-          return value.map((v) => encodeIfPath(ObjectSerializer.stringify(v))).join(',');
+          return value.map((v, i) => encodeIfPath(ValueSerializer.listItem(paramName, v, i))).join(',');
         }
         return encodeIfPath(ObjectSerializer.stringify(value));
       }
       case 'form': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => ObjectSerializer.stringify(v));
+          const items = value.map((v, i) => ValueSerializer.listItem(paramName, v, i));
           if (explode) {
             return items;
           }
@@ -173,7 +240,7 @@ export class ValueSerializer {
       }
       case 'spaceDelimited': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => ObjectSerializer.stringify(v));
+          const items = value.map((v, i) => ValueSerializer.listItem(paramName, v, i));
           if (explode) {
             return items;
           }
@@ -183,7 +250,7 @@ export class ValueSerializer {
       }
       case 'pipeDelimited': {
         if (Array.isArray(value)) {
-          const items = value.map((v) => ObjectSerializer.stringify(v));
+          const items = value.map((v, i) => ValueSerializer.listItem(paramName, v, i));
           if (explode) {
             return items;
           }
@@ -257,6 +324,46 @@ export class ValueSerializer {
    */
   static stringifyDates(values: Iterable<Date | string>): string[] {
     return Array.from(values, (value) => ValueSerializer.stringifyDate(value));
+  }
+
+  /**
+   * Formats a request body whose schema is `format: date`, or a list or map of
+   * them at any depth, so every date is written as YYYY-MM-DD and never as a
+   * date-time.
+   *
+   * @param body the date, or the list, Set or map of dates; an absent date stays absent
+   * @returns the body with its dates as `YYYY-MM-DD`
+   * @throws TypeError when a value is not a real calendar date
+   */
+  static datesOfBody(body: unknown): unknown {
+    return ValueSerializer.leavesOfBody(body, (value) => ValueSerializer.stringifyDate(value as Date | string));
+  }
+
+  /**
+   * Formats a request body whose schema is a `type: string` with
+   * `format: decimal`, or a list or map of them at any depth, so every decimal
+   * is written as a JSON string of its plain digits and never as a number.
+   *
+   * @param body the decimal, or the list, Set or map of decimals; an absent one stays absent
+   * @returns the body with its decimals as text
+   * @throws SerializationException when a value is not finite
+   */
+  static decimalTextsOfBody(body: unknown): unknown {
+    return ValueSerializer.leavesOfBody(body, (value) => ObjectSerializer.stringify(value));
+  }
+
+  /** A copy of a body with every present leaf of its lists, Sets and maps written by `write`. */
+  private static leavesOfBody(body: unknown, write: (leaf: unknown) => string): unknown {
+    if (body === null || body === undefined) {
+      return body;
+    }
+    if (Array.isArray(body) || body instanceof Set) {
+      return Array.from(body as Iterable<unknown>, (item) => ValueSerializer.leavesOfBody(item, write));
+    }
+    if (typeof body === 'object' && !isScalarObject(body)) {
+      return Object.fromEntries(Object.entries(body).map(([key, item]) => [key, ValueSerializer.leavesOfBody(item, write)]));
+    }
+    return write(body);
   }
 
   /**
@@ -395,7 +502,7 @@ export class ValueSerializer {
     };
     const normalized = ValueSerializer.normalize(value, '', name);
     if (Array.isArray(normalized)) {
-      const items = normalized.map((item) => octet(ObjectSerializer.stringify(item)));
+      const items = normalized.map((item, i) => octet(ValueSerializer.listItem(name, item, i)));
       if (items.length === 0) {
         return '';
       }
@@ -418,13 +525,13 @@ export class ValueSerializer {
   /**
    * Whether a parameter value is an object (a model or a free-form map) that
    * the OAS style rules expand into name and value pairs, as opposed to a
-   * scalar-like value (a `Date`, a byte array, a Decimal or a Temporal value).
+   * scalar-like value (a `Date`, a byte array, a Decimal, a secret or a Temporal value).
    */
   private static isObjectValue(value: unknown): value is object {
     if (value === null || typeof value !== 'object' || Array.isArray(value)) {
       return false;
     }
-    if (value instanceof Date || value instanceof ArrayBuffer || ArrayBuffer.isView(value) || isDecimal(value)) {
+    if (isScalarObject(value) || value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
       return false;
     }
     const tag = (value as { [Symbol.toStringTag]?: unknown })[Symbol.toStringTag];
@@ -725,7 +832,7 @@ export class ValueSerializer {
 /**
  * Wraps a query value so the query-string builder preserves RFC 3986
  * reserved characters (OAS `allowReserved: true`) instead of percent-encoding
- * them. Produced by {@link ValueSerializer.maybeAllowReserved} and unwrapped
+ * them. Produced by `ValueSerializer.maybeAllowReserved` and unwrapped
  * when the query string is assembled.
  *
  * @remarks The wrapped value is a string, or a string[] for exploded parameters.
@@ -736,7 +843,7 @@ export class AllowReservedValue {
 
 /**
  * A multipart field value with the part Content-Type and part headers its
- * Encoding Object declares. Produced by {@link ValueSerializer.encodedPart};
+ * Encoding Object declares. Produced by `ValueSerializer.encodedPart`;
  * the multipart encoder writes the declared Content-Type in place of the one
  * it would choose, then each header as `Name: value` in declaration order.
  */
@@ -782,7 +889,7 @@ export interface NestedEncoding {
 
 /**
  * The parts of an ordered multipart body, sent in order and without field names. Each part is its plain value or
- * an {@link EncodedPart} carrying the encoding of its position. Produced by {@link ValueSerializer.orderedParts}.
+ * an {@link EncodedPart} carrying the encoding of its position. Produced by `ValueSerializer.orderedParts`.
  */
 export class OrderedParts {
   constructor(readonly parts: ReadonlyArray<unknown>) {}

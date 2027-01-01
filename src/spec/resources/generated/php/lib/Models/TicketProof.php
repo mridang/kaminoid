@@ -81,6 +81,9 @@ class TicketProof implements \Ds\Hashable, \Stringable
          * which wrapped the raw array in a oneOf container — the result
          * couldn't be `instanceof DryFood`-checked. The other 10 SDKs
          * throw — PHP now matches. */
+        if ($data !== null && !is_array($data)) {
+            throw new \InvalidArgumentException(\PetstoreClient\ObjectSerializer::notAnObject(self::class, $data));
+        }
         if (!is_array($data) || !isset($data[self::DISCRIMINATOR_PROPERTY])) {
             throw new \InvalidArgumentException(
                 "Missing discriminator property '" . self::DISCRIMINATOR_PROPERTY

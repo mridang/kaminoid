@@ -55,7 +55,7 @@ module Petstore::Client
       caller_thread = Thread.current
       running_lock = Mutex.new
       running = true
-      unregister = token.on_cancel do
+      unregister = token.__send__(:on_cancel) do
         running_lock.synchronize { caller_thread.raise(Errors::CancelledException) if running }
       end
       begin
@@ -65,6 +65,8 @@ module Petstore::Client
         unregister.call
       end
     end
+
+    private
 
     # Runs the block on cancellation, or at once when the token is already
     # cancelled.
