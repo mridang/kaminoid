@@ -260,7 +260,10 @@ jobs:
 
       - name: Show what each container fetched during its setup
         if: always()
-        run: sort -u build/setup-network.log || true
+        run: |
+          grep '^Setup network' build/setup-network.log | sort -u || true
+          echo '--- the largest commands:'
+          grep '^Command network' build/setup-network.log | sort -t' ' -k5 -rn | head -40 | cut -c1-230 || true
 
       - name: Show what each language cached
         if: always()

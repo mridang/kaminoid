@@ -346,6 +346,7 @@ final class SharedRuntimeContainer {
 
       for (String command : commands) {
         logger.info("Executing: {}", command);
+        long commandReceivedBefore = receivedBytes(container);
         String shown = command.length() > 240 ? command.substring(0, 240) + " ..." : command;
 
         org.testcontainers.containers.Container.ExecResult result =
@@ -362,6 +363,17 @@ final class SharedRuntimeContainer {
           output.append("TIMED OUT after ").append(COMMAND_TIMEOUT_SECONDS).append(" seconds\n");
         }
         logger.info("Exit code: {}", result.getExitCode());
+        java.nio.file.Files.writeString(
+            Path.of("build", "setup-network.log"),
+            "Command network: "
+                + container.getDockerImageName()
+                + " received "
+                + (receivedBytes(container) - commandReceivedBefore) / 1024
+                + " KiB: "
+                + shown.replace('\n', ' ')
+                + System.lineSeparator(),
+            java.nio.file.StandardOpenOption.CREATE,
+            java.nio.file.StandardOpenOption.APPEND);
         if (!result.getStdout().isEmpty()) {
           logger.info("Output:\n{}", result.getStdout());
         }
