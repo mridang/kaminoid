@@ -61,7 +61,7 @@ class TransportOptionsTest {
 
     @Test
     @DisplayName("a supplied transport that does not follow redirects on its own is accepted")
-    void aSuppliedTransportThatDoesNotFollowRedirectsOnItsOwnIsAccepted() {
+    void suppliedTransportThatDoesNotFollowRedirectsOnItsOwnIsAccepted() {
         java.net.http.HttpClient supplied = java.net.http.HttpClient.newBuilder()
                 .followRedirects(java.net.http.HttpClient.Redirect.NEVER)
                 .build();
@@ -434,7 +434,7 @@ class TransportOptionsTest {
 
     @Test
     @DisplayName("a proxy url error drops the query string and the fragment")
-    void aProxyUrlErrorDropsTheQueryStringAndTheFragment() {
+    void proxyUrlErrorDropsTheQueryStringAndTheFragment() {
         IllegalArgumentException ex = assertThrowsExactly(IllegalArgumentException.class, () ->
                 TransportOptions.builder()
                         .proxy("socks5://svc:s3cret@proxy.example.com:1080/relay?token=query-value#part").build());

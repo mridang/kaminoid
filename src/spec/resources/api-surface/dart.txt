@@ -4294,7 +4294,7 @@ SerializationException::final String? responseBody
 SerializationException::final int? statusCode
 ServerConfiguration serverByName(String name)
 ServerConfiguration::ServerConfiguration({required String urlTemplate, String description = '', Map<String, ServerVariable> variables = const {}, String name = ''})
-ServerConfiguration::String url([Map<String, String>? overrides])
+ServerConfiguration::String url([Map<String, String> overrides = const {}])
 ServerConfiguration::final Map<String, ServerVariable> variables
 ServerConfiguration::final String description
 ServerConfiguration::final String name

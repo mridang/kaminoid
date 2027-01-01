@@ -787,7 +787,7 @@ class OAuth2AuthorizationCodeAuthenticatorTest {
 
     @Test
     @DisplayName("a pkce code verifier is sent only on first code exchange, never on refresh")
-    void aPkceCodeVerifierIsSentOnlyOnFirstCodeExchangeNeverOnRefresh() {
+    void pkceCodeVerifierIsSentOnlyOnFirstCodeExchangeNeverOnRefresh() {
         java.util.List<String> bodies = new java.util.ArrayList<>();
         ApiClient client = (method, url, headers, body) -> {
             bodies.add(body != null ? body.toString() : "");

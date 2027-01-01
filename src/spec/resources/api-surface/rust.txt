@@ -1666,6 +1666,7 @@ field petstore::api_client::RequestOptions::max_retries: Option<u32>
 field petstore::api_client::RequestOptions::no_default_headers: bool
 field petstore::api_client::RequestOptions::no_redirect: bool
 field petstore::api_client::RequestOptions::omit_default_headers: Vec<String>
+field petstore::api_client::RequestOptions::timeout: Option<Duration>
 field petstore::auth::AuthenticationChallenge::acr_values: Option<String>
 field petstore::auth::AuthenticationChallenge::error: Option<String>
 field petstore::auth::AuthenticationChallenge::error_description: Option<String>
@@ -2236,6 +2237,7 @@ field petstore::models::Wrapper::inner: Option<petstore::models::WrapperInner>
 field petstore::models::WrapperInner::extra: Option<String>
 field petstore::models::WrapperInner::modes: Option<Vec<petstore::models::WrapperInnerModesEnum>>
 fn petstore::ApiClient::attempt_header(&self, &[String]) -> Option<String> (provided)
+fn petstore::ApiClient::client_cancellation_token(&self) -> Option<tokio_util::CancellationToken> (provided)
 fn petstore::ApiClient::clock(&self) -> Arc<dyn petstore::Clock> (provided)
 fn petstore::ApiClient::close(&self) (provided)
 fn petstore::ApiClient::compresses_requests(&self, &[String]) -> bool (provided)
@@ -2328,6 +2330,7 @@ fn petstore::Configuration::validate_constraints(&self) -> bool
 fn petstore::ConfigurationBuilder::base_url(self, &str) -> Self
 fn petstore::ConfigurationBuilder::build(self) -> petstore::Configuration
 fn petstore::ConfigurationBuilder::call_hook(self, Arc<dyn petstore::CallHook>) -> Self
+fn petstore::ConfigurationBuilder::clear_call_hook(self) -> Self
 fn petstore::ConfigurationBuilder::default_header(self, &str, &str) -> Self
 fn petstore::ConfigurationBuilder::default_headers(self, HashMap<String, String>) -> Self
 fn petstore::ConfigurationBuilder::default_query_params(self, Vec<(String, petstore::JsonValue)>) -> Self
@@ -4102,6 +4105,7 @@ fn petstore::api_client::RequestOptions::new() -> Self
 fn petstore::api_client::RequestOptions::no_default_headers(self, bool) -> Self
 fn petstore::api_client::RequestOptions::no_redirect(self, bool) -> Self
 fn petstore::api_client::RequestOptions::omit_default_headers(self, &[&str]) -> Self
+fn petstore::api_client::RequestOptions::timeout(self, Option<Duration>) -> Self
 fn petstore::api_client::ordered_multipart_part(petstore::api_client::MultipartValue, usize, &[petstore::api_client::PartEncoding], Option<&petstore::api_client::PartEncoding>) -> petstore::api_client::MultipartValue
 fn petstore::auth::AdminBasicAuthenticator::new(&str, Option<&str>, Option<&str>) -> Result<Self, petstore::errors::ConfigurationException>
 fn petstore::auth::ApiKeyAuthenticator::new(&str, &str, impl Into<petstore::SecretString>, petstore::auth::ApiKeyLocation) -> Result<Self, petstore::errors::ConfigurationException>

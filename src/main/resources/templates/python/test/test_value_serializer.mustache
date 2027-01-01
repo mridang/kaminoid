@@ -110,8 +110,8 @@ class TestValueSerializerQuery:
 
 
     def test_a_set_parameter_is_expanded_like_a_list(self) -> None:
-        assert sorted(ValueSerializer.serialize(frozenset({'red', 'green'}), 'query', 'array', 'multi')) == ['green', 'red']
-        assert sorted(ValueSerializer.serialize(frozenset({'red', 'blue'}), 'query', 'array', 'csv').split(',')) == ['blue', 'red']
+        assert sorted(list(ValueSerializer.serialize(frozenset({'red', 'green'}), 'query', 'array', 'multi') or [])) == ['green', 'red']
+        assert sorted(str(ValueSerializer.serialize(frozenset({'red', 'blue'}), 'query', 'array', 'csv')).split(',')) == ['blue', 'red']
         result = ValueSerializer.serialize_styled('c', frozenset({'a', 'b'}), 'query', 'array', None, 'form', True)
         assert sorted(list(result or [])) == ['a', 'b']
 

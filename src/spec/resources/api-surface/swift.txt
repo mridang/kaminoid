@@ -7631,7 +7631,7 @@ PetstoreClient.TooManyRequestsException: conforms to Swift.SendableMetatype
 PetstoreClient.TooManyRequestsException: inherits from PetstoreClient.ClientException
 PetstoreClient.TooManyRequestsException: init(message: String = "", responseBody: String? = nil, responseHeaders: ResponseHeaders? = nil, errorBody: Any? = nil, underlyingError: (any Error)? = nil, requestMethod: String? = nil, requestPath: String? = nil)
 PetstoreClient.TraceContextUtil: static func injectTraceContext(headers: inout [String: String])
-PetstoreClient.TraceContextUtil: static var propagator: ((inout [String: String]) -> Void)?
+PetstoreClient.TraceContextUtil: static var propagator: ((inout [String: String]) -> Void)? { get set }
 PetstoreClient.TraceMemoOptions: conforms to Swift.Sendable
 PetstoreClient.TraceMemoOptions: conforms to Swift.SendableMetatype
 PetstoreClient.TraceMemoOptions: init(timeout: Int? = nil, headers: [String: String]? = nil, maxRetries: Int? = nil, rawQuery: String? = nil, rawBody: [String: AnyCodable]? = nil, omitHeaders: [String]? = nil, requestUrl: String? = nil, shouldRetry: ((RetryInfo, Bool) -> Bool)? = nil)

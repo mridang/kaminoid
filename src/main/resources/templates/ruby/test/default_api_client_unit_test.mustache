@@ -5314,7 +5314,7 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a streamed upload with a known length sends Content-Length' do
-    payload = (0...100_000).map { |i| ((i * 31 + 7) % 256).chr }.join.b
+    payload = (0...100_000).map { |i| (((i * 31) + 7) % 256).chr }.join.b
     Dir.mktmpdir do |dir|
       path = File.join(dir, 'payload.bin')
       File.binwrite(path, payload)
@@ -5343,7 +5343,7 @@ describe 'DefaultApiClientUnit' do
   end
 
   it 'a caller supplied upload stream is never closed by the SDK' do
-    payload = (0...5_000).map { |i| ((i * 31 + 7) % 256).chr }.join.b
+    payload = (0...5_000).map { |i| (((i * 31) + 7) % 256).chr }.join.b
     server, received = upload_server(200, 503, 200, retry_after: 0)
     mine = StringIO.new(payload)
     _(upload(uploading_client, server, {{moduleName}}::BodySource.once(mine)).status_code).must_equal 200

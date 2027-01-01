@@ -4,8 +4,8 @@ PetstoreClient\AbstractApiClient::protected const SENSITIVE_HEADER_NAMES = [ 0 =
 PetstoreClient\AbstractApiClient::protected function cancelOpenStreams(): void
 PetstoreClient\AbstractApiClient::protected function contentDecoders(): array [doc return array<string,callable>]
 PetstoreClient\AbstractApiClient::protected function decodeTextBody(string $body, string $contentType): string [doc $body: string; $contentType: string; return string]
-PetstoreClient\AbstractApiClient::protected function decompressBody(string $body, string $encoding): string [doc $body: string; $encoding: string; return string]
-PetstoreClient\AbstractApiClient::protected function decompressWithin(string $body, string $encoding, int $limit): ?string [doc $body: string; $encoding: string; $limit: int; return string|null; throws RuntimeException]
+PetstoreClient\AbstractApiClient::protected function decompressBody(string $body, string $encoding): string [doc $body: string; $encoding: string; return string; throws UnderflowException; throws RuntimeException]
+PetstoreClient\AbstractApiClient::protected function decompressWithin(string $body, string $encoding, int $limit): ?string [doc $body: string; $encoding: string; $limit: int; return string|null; throws UnderflowException; throws RuntimeException]
 PetstoreClient\AbstractApiClient::protected function executeStreaming(string $method, string $url, array $headers, mixed $body, ?float $idleSeconds): PetstoreClient\RawStreamResponse [doc $headers: array<string,string>; $body: mixed; $idleSeconds: float|null; throws BadMethodCallException; throws PetstoreClient\Errors\ApiException]
 PetstoreClient\AbstractApiClient::protected function extractCharset(string $contentType): ?string [doc $contentType: string; return string|null]
 PetstoreClient\AbstractApiClient::protected function generateUuid(): string [doc return string]
@@ -4073,6 +4073,7 @@ PetstoreClient\Models\NullableBalance::public function equals(mixed $other): boo
 PetstoreClient\Models\NullableBalance::public function hash(): mixed
 PetstoreClient\Models\NullableBalance::public function withBalance(?Brick\Math\BigDecimal $balance): PetstoreClient\Models\NullableBalance
 PetstoreClient\Models\NullableBalance::public readonly ?Brick\Math\BigDecimal $balance
+PetstoreClient\Models\NullableContainers::protected const REQUIRED_DEFAULT_PROPERTIES = [ 0 => 'counters']
 PetstoreClient\Models\NullableContainers::protected const REQUIRED_NULLABLE_PROPERTIES = [ 0 => 'labels']
 PetstoreClient\Models\NullableContainers::public function __construct(?Ds\Map $labels, ?Ds\Map $counters = NULL, ?Ds\Vector $tags = NULL, ?Ds\Map $aliases = NULL) [doc $labels: Ds\Map<string,string>|null; $counters: Ds\Map<string,int>|null; $tags: Ds\Vector<string>|null; $aliases: Ds\Map<string,string>|null]
 PetstoreClient\Models\NullableContainers::public function __toString(): string

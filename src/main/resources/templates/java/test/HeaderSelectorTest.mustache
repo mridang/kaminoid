@@ -60,7 +60,7 @@ class HeaderSelectorTest {
 
         @Test
         @DisplayName("a media type is matched without its parameters and in any letter case")
-        void aMediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase() {
+        void mediaTypeIsMatchedWithoutItsParametersAndInAnyLetterCase() {
             assertTrue(headerSelector.isJsonMime("APPLICATION/JSON ; charset=utf-8"));
             assertFalse(headerSelector.isJsonMime("TEXT/PLAIN ; charset=utf-8"));
         }

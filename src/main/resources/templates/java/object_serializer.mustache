@@ -250,14 +250,7 @@ public final class ObjectSerializer {
                         && (!ownReader
                                 || String.valueOf(wrongShape.getOriginalMessage()).startsWith(OBJECT_EXPECTED))) {
                     String text = jsonString.stripLeading();
-                    String found =
-                            switch (text.isEmpty() ? '{' : text.charAt(0)) {
-                                case '[' -> "array";
-                                case '"' -> "string";
-                                case 't', 'f' -> "boolean";
-                                case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> "number";
-                                default -> null;
-                            };
+                    String found = jsonKindOf(text.isEmpty() ? '{' : text.charAt(0));
                     if (found != null) {
                         mismatch = OBJECT_EXPECTED + model.getSimpleName() + ", got " + found;
                     }
@@ -276,6 +269,17 @@ public final class ObjectSerializer {
     /** The names written without quotes in the path of a decode error (D452). */
     private static final java.util.regex.Pattern PLAIN_PATH_NAME =
             java.util.regex.Pattern.compile("[{{{decodePath.plainNameClass}}}]+");
+
+    /** Names the JSON type that a document opening with {@code first} holds, or null for an object. */
+    private static String jsonKindOf(char first) {
+        return switch (first) {
+            case '[' -> "array";
+            case '"' -> "string";
+            case 't', 'f' -> "boolean";
+            case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' -> "number";
+            default -> null;
+        };
+    }
 
     /**
      * The path of the value that failed to decode, written for the end of an error text, such as

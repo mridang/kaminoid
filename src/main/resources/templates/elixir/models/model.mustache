@@ -96,7 +96,11 @@ defmodule {{moduleName}}.Models.{{classname}} do
 
   @doc false
   # Whether each element can be null, in index order.
-  @spec null_elements() :: [boolean()]
+  @spec null_elements() :: [
+  {{#exFields}}
+          {{nullable}}{{comma}}
+  {{/exFields}}
+        ]
   def null_elements do
     [
   {{#exFields}}

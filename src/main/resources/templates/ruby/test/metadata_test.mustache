@@ -319,7 +319,7 @@ describe 'generated file header' do
     _(header).wont_include('\\"')
 
     root = File.expand_path('..', File.dirname(__FILE__))
-    headers = Dir.glob(File.join(root, 'lib', '**', '*.rb')).sort.filter_map do |file|
+    headers = Dir.glob(File.join(root, 'lib', '**', '*.rb')).filter_map do |file|
       head = File.readlines(file).first(3)
       head if head.first.to_s.start_with?('#')
     end

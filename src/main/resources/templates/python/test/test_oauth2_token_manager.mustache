@@ -2181,4 +2181,4 @@ class TestSharedTokenRequestOrdering:
             thread.join()
         assert state['peak'] == 1
         assert state['sent'] == 2
-        assert sorted(results) == ['token-1', 'token-2']
+        assert sorted(str(result) for result in results) == ['token-1', 'token-2']

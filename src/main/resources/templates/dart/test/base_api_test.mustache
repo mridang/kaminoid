@@ -575,16 +575,6 @@ class _EventStreamClient implements StreamingApiClient {
   }
 }
 
-PetApi _chasmApi({Map<String, Authenticator>? schemes}) {
-  final config = ConfigurationBuilder()
-      .baseUrl(chasmHttpUrl)
-      .build();
-  return PetApi(
-      apiClient: DefaultApiClient(),
-      config: config,
-      schemeAuthenticators: schemes);
-}
-
 /// An authenticator whose credential lookup suspends before it answers.
 /* An authenticator that fetches its token with a request of its own, passing
  * on the call's cancellation, and records what the call handed it: the token

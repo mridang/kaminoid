@@ -761,30 +761,32 @@ public abstract class AbstractApiClient implements ApiClient {
                     return n;
                 }
             };
-            this.codec = switch (encoding) {
-                case "gzip", "x-gzip" -> new GzipMembers(counted);
-                case "deflate" -> new InflaterInputStream(counted);
-                default -> {
-                    /* A codec of an optional library, loaded by reflection. */
-                    try {
-                        yield Class.forName(className)
-                                .asSubclass(InputStream.class)
-                                .getConstructor(InputStream.class)
-                                .newInstance(counted);
-                    } catch (java.lang.reflect.InvocationTargetException e) {
-                        Throwable cause = e.getCause() != null ? e.getCause() : e;
-                        if (cause instanceof IOException io) {
-                            throw failureOf(io);
-                        }
-                        throw new IOException("Failed to decode " + encoding + "-encoded response", cause);
-                    } catch (ReflectiveOperationException | LinkageError e) {
-                        throw new IOException(
-                                "Received a " + encoding + "-encoded response but the " + encoding
-                                        + " library is unavailable",
-                                e);
+            InputStream opened;
+            if (encoding.equals("gzip") || encoding.equals("x-gzip")) {
+                opened = new GzipMembers(counted);
+            } else if (encoding.equals("deflate")) {
+                opened = new InflaterInputStream(counted);
+            } else {
+                /* A codec of an optional library, loaded by reflection. */
+                try {
+                    opened = Class.forName(className)
+                            .asSubclass(InputStream.class)
+                            .getConstructor(InputStream.class)
+                            .newInstance(counted);
+                } catch (java.lang.reflect.InvocationTargetException e) {
+                    Throwable cause = e.getCause() != null ? e.getCause() : e;
+                    if (cause instanceof IOException io) {
+                        throw failureOf(io);
                     }
+                    throw new IOException("Failed to decode " + encoding + "-encoded response", cause);
+                } catch (ReflectiveOperationException | LinkageError e) {
+                    throw new IOException(
+                            "Received a " + encoding + "-encoded response but the " + encoding
+                                    + " library is unavailable",
+                            e);
                 }
-            };
+            }
+            this.codec = opened;
         }
 
         @Override
