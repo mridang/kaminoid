@@ -31,7 +31,7 @@ jobs:
       # One small spec per language is enough to start each container and run its setup; pass
       # groups and a broader filter to run more.
       SPEC_FILTER: ${{ inputs.filter || '*ClientSpec' }}
-      GROUPS_TO_RUN: ${{ inputs.groups || 'swift,ruby' }}
+      GROUPS_TO_RUN: ${{ inputs.groups || 'swift' }}
 
     steps:
       # Checkout comes first so that cache-key-files can hash the manifest templates.
