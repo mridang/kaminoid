@@ -18,7 +18,7 @@ void main() {
       final Function build = config.url;
 
       expect(() => build(null), throwsA(isA<TypeError>()));
-      expect(config.getUrl(), equals('https://prod.example.com'));
+      expect(config.url(), equals('https://prod.example.com'));
     });
 
     test('a server without a description is allowed', () {
@@ -34,7 +34,7 @@ void main() {
         },
       );
 
-      expect(config.getUrl(), equals('https://staging.api.example.com'));
+      expect(config.url(), equals('https://staging.api.example.com'));
       expect(ConfigurationBuilder().server(server1).build().baseUrl, equals('https://api.example.com/api/v3'));
     });
 
@@ -48,7 +48,7 @@ void main() {
         },
       );
 
-      expect(config.getUrl({'env': value}), equals('https://$value.api.example.com'));
+      expect(config.url({'env': value}), equals('https://$value.api.example.com'));
     });
 
 
@@ -67,7 +67,7 @@ void main() {
       );
 
       expect(
-        config.getUrl({'env': 'staging'}),
+        config.url({'env': 'staging'}),
         equals('https://staging.api.example.com/v1'),
       );
     });
@@ -84,7 +84,7 @@ void main() {
       );
 
       for (final value in ['prod', 'staging', 'dev']) {
-        expect(config.getUrl({'env': value}), equals('https://$value.api.example.com'));
+        expect(config.url({'env': value}), equals('https://$value.api.example.com'));
       }
     });
 
@@ -98,7 +98,7 @@ void main() {
         },
       );
 
-      expect(config.getUrl(), equals('https://api.example.com:8443/v2'));
+      expect(config.url(), equals('https://api.example.com:8443/v2'));
     });
 
     test('a null description is allowed', () {
@@ -122,7 +122,7 @@ void main() {
       );
 
       expect(
-        () => config.getUrl({'env': 'dev'}),
+        () => config.url({'env': 'dev'}),
         throwsA(isA<ArgumentError>()
             .having((e) => e, 'not an SDK exception', isNot(isA<{{rootErrorClassName}}>()))),
       );
@@ -164,7 +164,7 @@ void main() {
       );
 
       expect(
-        () => config.getUrl(),
+        () => config.url(),
         throwsA(
           isA<ArgumentError>().having(
             (e) => e.message,
@@ -182,7 +182,7 @@ void main() {
       );
 
       expect(
-        config.getUrl({'env': 'anything'}),
+        config.url({'env': 'anything'}),
         equals('https://anything.api.example.com'),
       );
     });
@@ -192,7 +192,7 @@ void main() {
         urlTemplate: 'https://api.example.com/v1',
       );
 
-      expect(config.getUrl(), equals('https://api.example.com/v1'));
+      expect(config.url(), equals('https://api.example.com/v1'));
     });
 
     test('a variable repeated in the template is replaced everywhere', () {
@@ -201,9 +201,9 @@ void main() {
         variables: {'region': ServerVariable(defaultValue: 'eu')},
       );
 
-      expect(config.getUrl(), equals('https://eu.example.com/eu'));
+      expect(config.url(), equals('https://eu.example.com/eu'));
       expect(
-        config.getUrl({'region': 'us'}),
+        config.url({'region': 'us'}),
         equals('https://us.example.com/us'),
       );
     });
@@ -223,8 +223,8 @@ void main() {
     test('a server URL with special characters in its defaults and enum values resolves them raw', () {
       final server = allServers[2];
 
-      expect(server.getUrl(), equals('https://o\'neil.example.com/api'));
-      expect(server.getUrl({'tenant': 'a&b'}), equals('https://a&b.example.com/api'));
+      expect(server.url(), equals('https://o\'neil.example.com/api'));
+      expect(server.url({'tenant': 'a&b'}), equals('https://a&b.example.com/api'));
     });
 
     test('a server variable value containing replacement patterns is substituted literally', () {
@@ -232,7 +232,7 @@ void main() {
         urlTemplate: 'https://{host}/v1',
         variables: {'host': ServerVariable(defaultValue: 'api.example.com')},
       );
-      expect(config.getUrl({'host': r'x$&y$1$$'}), equals(r'https://x$&y$1$$/v1'));
+      expect(config.url({'host': r'x$&y$1$$'}), equals(r'https://x$&y$1$$/v1'));
     });
 
     test('does not expand a placeholder that a substituted value introduces', () {
@@ -244,7 +244,7 @@ void main() {
         },
       );
 
-      expect(config.getUrl(), equals('https://{version}.api.example.com/v2'));
+      expect(config.url(), equals('https://{version}.api.example.com/v2'));
     });
 
 
@@ -254,7 +254,7 @@ void main() {
         variables: {'host': ServerVariable(defaultValue: 'h')},
       );
 
-      expect(config.getUrl(), equals('https://h/{unknown}'));
+      expect(config.url(), equals('https://h/{unknown}'));
     });
 
     test('editing the variables map from a server configuration does not change the configuration', () {
@@ -283,7 +283,7 @@ void main() {
       expect(() => variables['extra'] = const ServerVariable(defaultValue: 'x'), throwsUnsupportedError);
 
       expect(config.variables.keys, equals(['env']));
-      expect(config.getUrl(), equals('https://api.example.com'));
+      expect(config.url(), equals('https://api.example.com'));
     });
 
     test('a server built with explicit variable values resolves those values into its URL', () {
@@ -295,14 +295,14 @@ void main() {
         },
       );
 
-      expect(config.getUrl({'env': 'prod'}), equals('https://prod.example.com/v2'));
+      expect(config.url({'env': 'prod'}), equals('https://prod.example.com/v2'));
     });
 
     test('a server built with a fixed URL reports exactly that URL unchanged', () {
       const config = ServerConfiguration(urlTemplate: 'https://api.example.com/fixed');
 
       expect(config.urlTemplate, equals('https://api.example.com/fixed'));
-      expect(config.getUrl(), equals('https://api.example.com/fixed'));
+      expect(config.url(), equals('https://api.example.com/fixed'));
     });
 
     test('the list of all generated servers keeps the order in which they are declared', () {
@@ -323,7 +323,7 @@ void main() {
         },
       );
 
-      expect(config.getUrl(), equals('https://prod.example.com/v2'));
+      expect(config.url(), equals('https://prod.example.com/v2'));
 
       final server = ServerConfiguration(
         urlTemplate: 'https://{env}.example.com/api/{version}',
@@ -332,7 +332,7 @@ void main() {
           'version': ServerVariable(defaultValue: 'v3', enumValues: ['v2', 'v3']),
         },
       );
-      expect(server.getUrl(), equals('https://api.example.com/api/v3'));
+      expect(server.url(), equals('https://api.example.com/api/v3'));
     });
     test('server URL template variables are replaced with the supplied values when the URL is built', () {
       final config = ServerConfiguration(
@@ -345,7 +345,7 @@ void main() {
       );
 
       expect(
-        config.getUrl({'region': 'us', 'port': '9443', 'version': '2'}),
+        config.url({'region': 'us', 'port': '9443', 'version': '2'}),
         equals('https://us.api.example.com:9443/v2'),
       );
     });

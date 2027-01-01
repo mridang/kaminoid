@@ -1124,6 +1124,8 @@ public abstract class AbstractApiClient implements ApiClient {
         private volatile boolean idleExpired;
         private boolean ended;
         @Nullable private Runnable disarmTimer;
+        private final java.util.concurrent.locks.ReentrantLock turn =
+                new java.util.concurrent.locks.ReentrantLock();
 
         StreamBody(
                 String method,
@@ -1157,6 +1159,21 @@ public abstract class AbstractApiClient implements ApiClient {
             if (length == 0) {
                 return 0;
             }
+            /* Reads take turns: two at the same time would take each other's bytes off the connection. */
+            try {
+                turn.lockInterruptibly();
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new java.util.concurrent.CancellationException("The call was cancelled");
+            }
+            try {
+                return readOwnTurn(buffer, offset, length);
+            } finally {
+                turn.unlock();
+            }
+        }
+
+        private int readOwnTurn(byte[] buffer, int offset, int length) throws IOException {
             if (cancelledByClient) {
                 throw new IllegalStateException(CLOSED_MESSAGE);
             }

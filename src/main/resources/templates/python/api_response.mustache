@@ -44,6 +44,13 @@ class ResponseHeaders:
         """Every value of ``name`` in the order received; an empty tuple when absent."""
         return self._lines.get(name.lower(), ())
 
+    def without(self, *names: str) -> 'ResponseHeaders':
+        """A copy without the headers of these names, in any letter case."""
+        left_out = {name.lower() for name in names}
+        return ResponseHeaders(
+            [(name, value) for name, values in self._lines.items() if name not in left_out for value in values]
+        )
+
     def __contains__(self, name: object) -> bool:
         return isinstance(name, str) and name.lower() in self._lines
 

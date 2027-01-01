@@ -159,12 +159,12 @@ class ConfigurationBuilder {
   /// Set the base URL by resolving a server configuration with optional
   /// variable overrides.
   ///
-  /// This is a convenience method that calls [ServerConfiguration.getUrl] with
+  /// This is a convenience method that calls [ServerConfiguration.url] with
   /// the given [variables] and stores the result as the base URL. If the user
   /// also calls [baseUrl] after this method, the explicit base URL wins.
   /// Variables not present in [variables] use their default values.
   ConfigurationBuilder server(ServerConfiguration server, [Map<String, String>? variables]) {
-    _baseUrl = server.getUrl(variables ?? const {});
+    _baseUrl = server.url(variables ?? const {});
     return this;
   }
 

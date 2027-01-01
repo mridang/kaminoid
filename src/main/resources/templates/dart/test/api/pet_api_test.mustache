@@ -2857,7 +2857,7 @@ void main() {
 
     test('passing null for an enum variable is rejected with an error instead of being substituted', () {
       expect(
-        () => (server1 as dynamic).getUrl({'environment': null}),
+        () => (server1 as dynamic).url({'environment': null}),
         throwsA(isA<TypeError>()),
       );
       expect(

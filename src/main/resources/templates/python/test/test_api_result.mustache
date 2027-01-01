@@ -134,9 +134,10 @@ class TestSharedResponseHeaderLookup:
         assert len(result.headers) == 0
         assert not result.headers
 
-    def test_the_response_headers_say_whether_they_are_empty(self) -> None:
+    def test_the_response_headers_say_whether_they_are_empty_and_give_a_copy_without_the_named_headers(self) -> None:
         assert not ResponseHeaders()
         assert not ResponseHeaders({})
         headers = ResponseHeaders({'content-type': 'application/json', 'x-id': '7'})
         assert headers
+        assert list(headers.without('X-ID')) == ['content-type']
         assert list(headers) == ['content-type', 'x-id']
