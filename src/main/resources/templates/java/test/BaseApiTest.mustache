@@ -1887,32 +1887,31 @@ public class BaseApiTest {
                     Arguments.of(502, BadGatewayException.class));
         }
 
-        @ParameterizedTest
-        @MethodSource("statusToException")
-        @DisplayName("a response status raises the exception class declared for that status")
-        void responseStatusRaisesTheExceptionClassDeclaredForThatStatus(int status, Class<? extends ApiException> expected) {
-            var ex =
-                    assertThrowsExactly(
-                            expected,
-                            () ->
-                                    api().call(
-                                            "GET",
-                                            "/test/status/" + status,
-                                            new HashMap<>(),
-                                            new HashMap<>(),
-                                            null,
-                                            new String[] {"application/json"},
-                                            "application/json",
-                                            null,
-                                            null));
-            assertEquals(status, ex.getStatusCode());
-            assertNotNull(ex.getResponseBody());
-            assertFalse(ex.getResponseBody().isEmpty());
-        }
-
         @Test
         @DisplayName("a response status raises the exception class declared for that status")
-        void aResponseStatusBuiltByFromResponseRaisesTheExceptionClassDeclaredForThatStatus() {
+        void responseStatusRaisesTheExceptionClassDeclaredForThatStatus() {
+            statusToException().forEach(args -> {
+                int httpStatus = (Integer) args.get()[0];
+                @SuppressWarnings("unchecked")
+                Class<? extends ApiException> httpExpected = (Class<? extends ApiException>) args.get()[1];
+                var ex =
+                        assertThrowsExactly(
+                                httpExpected,
+                                () ->
+                                        api().call(
+                                                "GET",
+                                                "/test/status/" + httpStatus,
+                                                new HashMap<>(),
+                                                new HashMap<>(),
+                                                null,
+                                                new String[] {"application/json"},
+                                                "application/json",
+                                                null,
+                                                null));
+                assertEquals(httpStatus, ex.getStatusCode());
+                assertNotNull(ex.getResponseBody());
+                assertFalse(ex.getResponseBody().isEmpty());
+            });
             Object[][] cases = {
                 {400, BadRequestException.class},
                 {401, UnauthorizedException.class},

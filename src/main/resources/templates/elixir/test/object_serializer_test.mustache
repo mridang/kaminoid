@@ -1174,16 +1174,6 @@ defmodule {{moduleName}}.ObjectSerializerTest do
       assert length(Enum.uniq(members)) == 4
     end
 
-    test "inline enum wire values on a field decode to their constants and re encode" do
-      for {wire, member} <- [{"In-Stock", :in_stock}, {"on-hold", :on_hold}, {"OUT_OF_STOCK", :out_of_stock}] do
-        decoded =
-          {{moduleName}}.ObjectSerializer.deserialize(Jason.encode!(%{"phase" => wire}), "EdgeCases")
-
-        assert decoded.phase == member
-        assert Jason.decode!({{moduleName}}.ObjectSerializer.serialize(decoded))["phase"] == wire
-      end
-    end
-
     test "every Availability member hostile ones included round trips its wire value" do
       err =
         assert_raise {{moduleName}}.Errors.SerializationException, fn ->
@@ -3063,6 +3053,14 @@ defmodule {{moduleName}}.ObjectSerializerTest do
         {{moduleName}}.ObjectSerializer.deserialize(~s({"confirmed":true}), "Allowance")
 
       assert allowance.confirmed == :_true
+
+      for {wire, member} <- [{"In-Stock", :in_stock}, {"on-hold", :on_hold}, {"OUT_OF_STOCK", :out_of_stock}] do
+        decoded =
+          {{moduleName}}.ObjectSerializer.deserialize(Jason.encode!(%{"phase" => wire}), "EdgeCases")
+
+        assert decoded.phase == member
+        assert Jason.decode!({{moduleName}}.ObjectSerializer.serialize(decoded))["phase"] == wire
+      end
     end
 
     test "a generated enum lists its members maps each to its wire value and refuses other values" do

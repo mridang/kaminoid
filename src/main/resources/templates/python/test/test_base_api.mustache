@@ -6213,7 +6213,8 @@ class TestEventStreams:
 
         returned = typing.get_type_hints(StoreApi.export_orders_stream)['return']
         assert (typing.get_origin(returned) or returned) is JsonLinesStream
-        assert typing.get_type_hints(StoreApi.watch_notices_stream)['return'] is SseStream
+        notices = typing.get_type_hints(StoreApi.watch_notices_stream)['return']
+        assert (typing.get_origin(notices) or notices) is SseStream
 
     async def test_a_json_lines_stream_asks_the_server_for_the_json_lines_media_type(self) -> None:
         client = _EventStreamClient('{"id":1}\n')

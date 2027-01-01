@@ -3574,7 +3574,7 @@ func (a *rotatingAuth) AuthHeaders() map[string]string {
 
 func TestBaseApi_ARetryAsksTheAuthenticatorForTheHeadersAgain(t *testing.T) {
 	t.Parallel()
-	srv := newScriptedServer(t, scriptedReply{status: http.StatusUnauthorized}, scriptedReply{status: http.StatusOK})
+	srv := newScriptedServer(t, scriptedReply{status: http.StatusServiceUnavailable, retryAfter: "0"}, scriptedReply{status: http.StatusOK})
 	authObj := &rotatingAuth{baseApiAuth: *newBaseApiAuth()}
 	api := retryApi(t, srv, nil, authObj)
 
@@ -4778,7 +4778,7 @@ func TestBaseApi_FreshAuthenticationHeadersOfAReplayReplaceAHookHeaderOfTheSameN
 	srv.mu.Lock()
 	defer srv.mu.Unlock()
 	/* The server accepts only tok2, so the hook's header was refused with a 401 before the replay. */
-	if len(srv.auth) != 2 || srv.auth[0] != "Bearer hook" || srv.auth[1] != "Bearer t2" {
+	if len(srv.auth) != 2 || srv.auth[0] != "Bearer hook" || srv.auth[1] != "Bearer tok2" {
 		t.Errorf("expected the hook's header and then the fresh token, got %v", srv.auth)
 	}
 }
@@ -6113,18 +6113,16 @@ func TestBaseApi_AStreamingCallRetriesA503BeforeTheHeadersAndThenStreamsTheRetri
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte("hello"))
 	}))
+	config := {{packageName}}.NewConfigurationBuilder().BaseURL(srv.URL).Build()
 	client := {{packageName}}.NewDefaultApiClient(nil)
 	t.Cleanup(func() { _ = client.Close() })
+	api := {{packageName}}.NewPetApi(client, config, nil, {{packageName}}.Credentials{})
 
-	response, err := client.SendStreaming("GET", srv.URL+"/items/blob", map[string]string{}, nil, nil)
+	stream, err := api.GetPetAvatar(context.Background(), int64(1))
 	if err != nil {
 		t.Fatalf("expected the retried response to be streamed, got %v", err)
 	}
-	t.Cleanup(func() { _ = response.Body.Close() })
-	if response.StatusCode != 200 {
-		t.Errorf("expected status 200, got %d", response.StatusCode)
-	}
-	body, err := io.ReadAll(response.Body)
+	body, err := stream.ReadAll()
 	if err != nil || string(body) != "hello" {
 		t.Errorf("expected the body of the second response %q, got %q (%v)", "hello", body, err)
 	}

@@ -386,14 +386,14 @@ func (c *DefaultApiClient) prepareRequest(method string, headers map[string]stri
 			return nil, nil, nil, fmt.Errorf("failed to build multipart body: %w", err)
 		}
 		source = built
-		mergeHeaders(merged, map[string]string{"Content-Type": contentType})
+		mergeHeaders(merged, map[string]string{"Content-Type": declaredMultipartType(merged, contentType)})
 	case map[string]any:
 		built, contentType, err := buildTransportMultipartBody(b)
 		if err != nil {
 			return nil, nil, nil, fmt.Errorf("failed to build multipart body: %w", err)
 		}
 		source = built
-		mergeHeaders(merged, map[string]string{"Content-Type": contentType})
+		mergeHeaders(merged, map[string]string{"Content-Type": declaredMultipartType(merged, contentType)})
 	default:
 		return nil, nil, nil, fmt.Errorf("%w: unsupported body type %T", ErrInvalidRequest, body)
 	}
@@ -1695,6 +1695,23 @@ func isTextContentType(contentType string) bool {
 		mediaType == "application/javascript" ||
 		strings.HasSuffix(mediaType, "+json") ||
 		strings.HasSuffix(mediaType, "+xml")
+}
+
+// declaredMultipartType keeps the multipart subtype the caller declared in its
+// Content-Type header (multipart/mixed, multipart/related) on the boundary
+// parameter of a built body; an absent or unsafe declaration stays form-data.
+func declaredMultipartType(headers map[string]string, built string) string {
+	for k, v := range headers {
+		if !strings.EqualFold(k, "Content-Type") {
+			continue
+		}
+		if mediaType, ok := multipartMediaType(v); ok {
+			if _, boundary, found := strings.Cut(built, "; boundary="); found {
+				return mediaType + "; boundary=" + boundary
+			}
+		}
+	}
+	return built
 }
 
 // buildTransportOrderedBody builds the multipart/form-data body of an ordered list of unnamed parts

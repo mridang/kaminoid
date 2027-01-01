@@ -181,6 +181,7 @@ import Testing
     /// An authenticator that sends its credential in the query string and no header.
     private final class KeyedAuth: BaseAuthenticator, @unchecked Sendable {
         override func host() -> String { return "" }
+        override func authHeaders() async -> [String: String] { return [:] }
         override func queryParams() -> [String: String] { return ["api_key": "k1"] }
     }
 

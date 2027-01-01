@@ -150,6 +150,7 @@ template rust/test/object_serializer_test.mustache
 template rust/test/openid_connect_authenticator_test.mustache
 template rust/test/raw_server.mustache
 template rust/test/scheme_authenticator_test.mustache
+template rust/test/scheme_authenticator_test_basic_expectation.mustache
 template rust/test/server_configuration_test.mustache
 template rust/test/server_variable_test.mustache
 template rust/test/testcontainers_helper.mustache

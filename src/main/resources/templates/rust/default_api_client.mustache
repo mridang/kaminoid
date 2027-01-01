@@ -2895,14 +2895,14 @@ mod tests {
     /* ── Response charset decoding ── */
 
     #[test]
-    fn a_response_body_with_a_declared_iso_8859_1_charset_is_decoded_to_utf_8_text() {
+    fn decoding_a_body_bytes_slice_with_a_declared_iso_8859_1_charset_gives_utf_8_text() {
         /* 0xE9 is "é" in ISO-8859-1. */
         let decoded = decode_text_body(b"caf\xE9", "text/plain; Charset=ISO-8859-1");
         assert_eq!(decoded, "café");
     }
 
     #[test]
-    fn a_response_body_with_no_declared_charset_is_decoded_with_the_utf_8_encoding() {
+    fn decoding_a_body_bytes_slice_with_no_declared_charset_uses_the_utf_8_encoding() {
         let decoded = decode_text_body("héllo".as_bytes(), "text/plain");
         assert_eq!(decoded, "héllo");
     }

@@ -222,7 +222,6 @@ mod tests {
             );
         }
 
-        // Through a server: an override whose value is a placeholder is written as is.
         let declared = HashMap::from([
             ("env".to_string(), ServerVariable::new("prod".to_string(), String::new(), Vec::new())),
             ("version".to_string(), ServerVariable::new("v1".to_string(), String::new(), Vec::new())),
@@ -241,7 +240,6 @@ mod tests {
             server.url(&overrides).unwrap()
         );
 
-        // Through the declared defaults, in either variable order.
         let declared = HashMap::from([
             ("env".to_string(), ServerVariable::new("{version}".to_string(), String::new(), Vec::new())),
             ("version".to_string(), ServerVariable::new("v2".to_string(), String::new(), Vec::new())),
