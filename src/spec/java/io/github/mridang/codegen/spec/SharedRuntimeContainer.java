@@ -263,8 +263,28 @@ final class SharedRuntimeContainer {
             List<String> setupCommands = spec.getSetupCommands();
             for (String command : setupCommands) {
               logger.info("Running setup command for {}: {}", name, command);
+              long setupBefore = receivedBytes(container);
               org.testcontainers.containers.Container.ExecResult result =
                   container.execInContainer("sh", "-c", bounded(command));
+              long setupKiB = (receivedBytes(container) - setupBefore) / 1024;
+              if (setupKiB > 1024) {
+                java.nio.file.Files.writeString(
+                    Path.of("build", "setup-network.log"),
+                    "Setup command network: "
+                        + name
+                        + " received "
+                        + setupKiB
+                        + " KiB: "
+                        + command
+                        + "\nBIG-OUTPUT-BEGIN\n"
+                        + result.getStdout().substring(0, Math.min(5000, result.getStdout().length()))
+                        + "\n--- stderr\n"
+                        + result.getStderr().substring(0, Math.min(3000, result.getStderr().length()))
+                        + "\nBIG-OUTPUT-END"
+                        + System.lineSeparator(),
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+              }
 
               if (!result.getStdout().isEmpty()) {
                 logger.info("Setup output:\n{}", result.getStdout());

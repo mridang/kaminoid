@@ -26,7 +26,7 @@ interface RubySpec extends LanguageSpec {
   @Override
   default List<String> getSetupCommands() {
     return List.of(
-        "bundle install --quiet");
+        "bundle install --verbose 2>&1 | grep -aE \"Fetching|Downloading|GET|Installing|Using|Resolving\" | head -80");
   }
 
   @Override
