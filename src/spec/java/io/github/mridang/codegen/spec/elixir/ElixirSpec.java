@@ -1,29 +1,19 @@
 package io.github.mridang.codegen.spec.elixir;
 
-import io.github.mridang.codegen.spec.DockerImageSpec;
 import io.github.mridang.codegen.spec.LanguageSpec;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Tag;
-import org.testcontainers.utility.DockerImageName;
 
 @Tag("elixir")
-interface ElixirSpec extends LanguageSpec, DockerImageSpec {
+interface ElixirSpec extends LanguageSpec {
 
   @Override
   default String getGeneratorName() {
     return "elixir-plus";
   }
 
-  @Override
-  default DockerImageName getRuntimeImage() {
-    return DockerImageName.parse("elixir:1.19-alpine");
-  }
 
-  @Override
-  default String getDockerImage() {
-    return "elixir:1.19-alpine";
-  }
 
   @Override
   default List<String> getSetupCommands() {
@@ -31,15 +21,7 @@ interface ElixirSpec extends LanguageSpec, DockerImageSpec {
      * directory, which still holds the previous run's JUnit report; drop it so
      * no later spec copies it back. */
     return List.of(
-        /* The Elixir image is Alpine and ships without make, which the SDK's own
-         * Makefile targets (docs, test, lint) need. Installed once with the
-         * shared container, unpinned like the other Alpine languages: a pinned
-         * revision (make=4.4.1-r4) is not on the mirror and breaks apk's solver.
-         * Retries because the package mirror is flaky on CI runners. */
-        "for i in 1 2 3 4 5; do apk add --no-cache make && break;"
-            + " echo \"apk attempt $i failed; retrying\" >&2; sleep 3; done;"
-            + " command -v make > /dev/null || { echo \"make missing after retries\" >&2; exit 1; }",
-        "find .out/reports -mindepth 1 -delete 2>/dev/null; true",
+"find .out/reports -mindepth 1 -delete 2>/dev/null; true",
         "mix local.hex --force && mix local.rebar --force",
         "mix deps.get",
         /* Compile the dependencies once here so every spec starts from the

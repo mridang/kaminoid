@@ -27,9 +27,7 @@ public class RustWasmSpec extends AbstractWasmSpec implements RustSpec {
 
   @Override
   public List<String> getSetupCommands() {
-    return List.of(
-        "find .out/reports -mindepth 1 -delete 2>/dev/null; true",
-        "rustup target add wasm32-unknown-unknown");
+    return List.of("find .out/reports -mindepth 1 -delete 2>/dev/null; true");
   }
 
   @Override

@@ -8,7 +8,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Verifies the RBI definitions the gem ships (D480) with Sorbet itself: they pass on their own, the
@@ -61,19 +60,16 @@ public class RubySorbetSpec extends AbstractIntegrationSpec implements RubySpec 
       RUBY
       """;
 
-  @Override
-  public DockerImageName getRuntimeImage() {
-    return DockerImageName.parse("ruby:4.0-slim");
-  }
 
   @Override
   public String getImageVariant() {
     return "-sorbet";
   }
 
+  /* The type checker is part of the image, and this spec needs none of the SDK's own gems. */
   @Override
   public List<String> getSetupCommands() {
-    return List.of("gem install --no-document sorbet-static -v 0.6.13812");
+    return List.of();
   }
 
   @Override

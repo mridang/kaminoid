@@ -1,9 +1,6 @@
 package io.github.mridang.codegen.spec.csharp;
 
 import io.github.mridang.codegen.spec.AbstractWasmSpec;
-import java.util.List;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.parallel.ResourceLock;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -95,14 +92,6 @@ public class CSharpWasmSpec extends AbstractWasmSpec implements CSharpSpec {
   @Override
   public String getImageVariant() {
     return "-wasm";
-  }
-
-  @Override
-  public List<String> getSetupCommands() {
-    return Stream.concat(
-            CSharpSpec.super.getSetupCommands().stream(),
-            Stream.of("dotnet workload install wasm-tools wasi-experimental"))
-        .collect(Collectors.toList());
   }
 
   @Override

@@ -18,7 +18,7 @@ public class PhpDocsSpec extends AbstractDocsSpec implements PhpSpec {
   @Override
   protected String[] getDocsCommands() {
     return new String[] {
-      "mkdir -p .phpdoc && cp /root/.cache/php/phpdoc/phpDocumentor.phar .phpdoc/phpDocumentor.phar",
+      "mkdir -p .phpdoc && cp /opt/phpdoc/phpDocumentor.phar .phpdoc/phpDocumentor.phar",
       "make docs"
     };
   }

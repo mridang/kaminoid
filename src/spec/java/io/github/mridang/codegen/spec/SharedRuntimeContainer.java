@@ -139,7 +139,7 @@ final class SharedRuntimeContainer {
           }
 
           GenericContainer<?> container =
-              new GenericContainer<>(spec.getRuntimeImage())
+              new GenericContainer<>(SpecImages.forSpec(spec))
                   .withNetwork(sharedNetwork)
                   .withFileSystemBind(
                       outputDir.toAbsolutePath().toString(), "/app", BindMode.READ_WRITE)
@@ -233,7 +233,7 @@ final class SharedRuntimeContainer {
           container.start();
 
           logger.info("Shared container started:");
-          logger.info("  - Image: {}", spec.getRuntimeImage());
+          logger.info("  - Image: {}", SpecImages.forSpec(spec));
           logger.info("  - Container ID: {}", container.getContainerId());
 
           try {
