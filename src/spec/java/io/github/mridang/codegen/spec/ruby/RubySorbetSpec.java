@@ -3,6 +3,7 @@ package io.github.mridang.codegen.spec.ruby;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.mridang.codegen.spec.AbstractIntegrationSpec;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -63,6 +64,12 @@ public class RubySorbetSpec extends AbstractIntegrationSpec implements RubySpec 
   @Override
   public String getImageVariant() {
     return "-sorbet";
+  }
+
+  /* The type checker is part of the image, and this spec needs none of the SDK's own gems. */
+  @Override
+  public List<String> getSetupCommands() {
+    return List.of();
   }
 
   @Override
