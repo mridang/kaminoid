@@ -258,6 +258,10 @@ jobs:
           before=$(cat "$RUNNER_TEMP/net-rx-before")
           echo "NETWORK-RX during tests: $(( (after - before) / 1048576 )) MiB"
 
+      - name: Show what each container fetched during its setup
+        if: always()
+        run: sort -u build/setup-network.log || true
+
       - name: Show what each language cached
         if: always()
         run: |
