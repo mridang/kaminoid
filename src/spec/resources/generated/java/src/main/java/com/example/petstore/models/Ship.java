@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Ship. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Ship.Builder.class)
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
@@ -23,9 +23,7 @@ import javax.annotation.Nullable;
     defaultImpl = Ship.class)
 public class Ship extends Vessel {
 
-  /**
-   * The {@code tonnage} property.
-   */
+  /** The {@code tonnage} property. */
   @JsonProperty("tonnage")
   public final Integer tonnage;
 
@@ -43,10 +41,11 @@ public class Ship extends Vessel {
    * constructor, the builder and deserialization alike. A collection is copied into an
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Ship(Builder builder) {
-    super(builder.vesselType, java.util.Objects.requireNonNull(builder.registration, "registration is required"));
+    super(
+        builder.vesselType,
+        java.util.Objects.requireNonNull(builder.registration, "registration is required"));
     builder.requireNullableProperties();
-    this.tonnage =
-        java.util.Objects.requireNonNull(builder.tonnage, "tonnage is required");
+    this.tonnage = java.util.Objects.requireNonNull(builder.tonnage, "tonnage is required");
   }
 
   /**
@@ -59,8 +58,8 @@ public class Ship extends Vessel {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -106,7 +105,8 @@ public class Ship extends Vessel {
      * @return this builder
      */
     @JsonProperty("registration")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder registration(String registration) {
       this.registration = registration;
       return this;
@@ -119,15 +119,15 @@ public class Ship extends Vessel {
      * @return this builder
      */
     @JsonProperty("tonnage")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder tonnage(Integer tonnage) {
       this.tonnage = tonnage;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -154,7 +154,9 @@ public class Ship extends Vessel {
     if (!(o instanceof Ship other)) {
       return false;
     }
-    return java.util.Objects.equals(this.vesselType, other.vesselType) && java.util.Objects.equals(this.registration, other.registration) && java.util.Objects.equals(this.tonnage, other.tonnage);
+    return java.util.Objects.equals(this.vesselType, other.vesselType)
+        && java.util.Objects.equals(this.registration, other.registration)
+        && java.util.Objects.equals(this.tonnage, other.tonnage);
   }
 
   @Override

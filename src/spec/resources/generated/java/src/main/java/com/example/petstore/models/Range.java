@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,20 +14,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Range. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Range.Builder.class)
 public class Range {
 
-  /**
-   * The {@code min} property.
-   */
+  /** The {@code min} property. */
   @JsonProperty("min")
   @Nullable
   public final String min;
 
-  /**
-   * The {@code max} property.
-   */
+  /** The {@code max} property. */
   @JsonProperty("max")
   @Nullable
   public final String max;
@@ -41,10 +37,8 @@ public class Range {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Range(Builder builder) {
     builder.requireNullableProperties();
-    this.min =
-        builder.min;
-    this.max =
-        builder.max;
+    this.min = builder.min;
+    this.max = builder.max;
   }
 
   /**
@@ -57,8 +51,8 @@ public class Range {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -108,8 +102,7 @@ public class Range {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -136,7 +129,8 @@ public class Range {
     if (!(o instanceof Range other)) {
       return false;
     }
-    return java.util.Objects.equals(this.min, other.min) && java.util.Objects.equals(this.max, other.max);
+    return java.util.Objects.equals(this.min, other.min)
+        && java.util.Objects.equals(this.max, other.max);
   }
 
   @Override

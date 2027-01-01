@@ -48,5 +48,10 @@ defmodule PetstoreClient.RequestOptions do
           should_retry: (PetstoreClient.RetryInfo.t(), boolean() -> boolean()) | nil
         }
 
-  defstruct timeout: nil, max_retries: nil, cancellation_token: nil, credential_origins: nil, omit_headers: nil, should_retry: nil
+  defstruct timeout: nil,
+            max_retries: nil,
+            cancellation_token: nil,
+            credential_origins: nil,
+            omit_headers: nil,
+            should_retry: nil
 end

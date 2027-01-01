@@ -13,29 +13,30 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
-enum class DossierFormType(val value: String) {
-  @SerialName("DOSSIER_FORM_TYPE_UNKNOWN")
-  DOSSIER_FORM_TYPE_UNKNOWN("DOSSIER_FORM_TYPE_UNKNOWN"),
-  @SerialName("DOSSIER_FORM_TYPE_SHORT")
-  DOSSIER_FORM_TYPE_SHORT("DOSSIER_FORM_TYPE_SHORT"),
-  @SerialName("DOSSIER_FORM_TYPE_LONG")
-  DOSSIER_FORM_TYPE_LONG("DOSSIER_FORM_TYPE_LONG");
+enum class DossierFormType(
+    val value: String,
+) {
+    @SerialName("DOSSIER_FORM_TYPE_UNKNOWN")
+    DOSSIER_FORM_TYPE_UNKNOWN("DOSSIER_FORM_TYPE_UNKNOWN"),
 
-  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-  override fun toString(): String = value.toString()
+    @SerialName("DOSSIER_FORM_TYPE_SHORT")
+    DOSSIER_FORM_TYPE_SHORT("DOSSIER_FORM_TYPE_SHORT"),
 
-  companion object {
-    fun fromValue(value: String): DossierFormType =
-      entries.firstOrNull { it.value == value }
-        ?: throw IllegalArgumentException("Unexpected value '$value' for enum DossierFormType")
-  }
+    @SerialName("DOSSIER_FORM_TYPE_LONG")
+    DOSSIER_FORM_TYPE_LONG("DOSSIER_FORM_TYPE_LONG"),
+    ;
+
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
+
+    companion object {
+        fun fromValue(value: String): DossierFormType =
+            entries.firstOrNull { it.value == value }
+                ?: throw IllegalArgumentException("Unexpected value '$value' for enum DossierFormType")
+    }
 }

@@ -17,11 +17,11 @@ package com.example.petstore
  */
 @PublishedApi
 internal class HeaderSelector {
-
-    private val jsonMimePattern = Regex(
-        "^application/(json|[\\w!#\$&.+\\-^_]+\\+json)\\s*(;|$)",
-        RegexOption.IGNORE_CASE
-    )
+    private val jsonMimePattern =
+        Regex(
+            "^application/(json|[\\w!#\$&.+\\-^_]+\\+json)\\s*(;|$)",
+            RegexOption.IGNORE_CASE,
+        )
 
     /**
      * Select headers for an API request.
@@ -34,7 +34,7 @@ internal class HeaderSelector {
     fun selectHeaders(
         accept: Array<String>?,
         contentType: String?,
-        isMultipart: Boolean
+        isMultipart: Boolean,
     ): MutableMap<String, String> {
         val headers = mutableMapOf<String, String>()
 

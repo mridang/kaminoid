@@ -266,10 +266,10 @@ func (s *callState) end(failure *error) {
 		return
 	}
 	outcome := CallOutcome{
-		StatusCode: s.status,
-		Headers:    s.headers,
-		Error:      *failure,
-		Duration:   s.clk.Since(s.startedAt),
+		StatusCode:      s.status,
+		Headers:         s.headers,
+		Error:           *failure,
+		Duration:        s.clk.Since(s.startedAt),
 		RequestBodySize: s.bodySize,
 	}
 	observer := s.observer

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Category. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Category.Builder.class)
 public class Category {
 
@@ -41,16 +41,12 @@ public class Category {
   @Nullable
   public final String name;
 
-  /**
-   * A free-form value, or null. An anyOf of untyped branches.
-   */
+  /** A free-form value, or null. An anyOf of untyped branches. */
   @JsonProperty("annotation")
   @Nullable
   public final Object annotation;
 
-  /**
-   * The {@code type} property.
-   */
+  /** The {@code type} property. */
   @JsonProperty("type")
   @Nullable
   public final String type;
@@ -65,14 +61,10 @@ public class Category {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Category(Builder builder) {
     builder.requireNullableProperties();
-    this.id =
-        builder.id;
-    this.name =
-        builder.name;
-    this.annotation =
-        builder.annotation;
-    this.type =
-        builder.type;
+    this.id = builder.id;
+    this.name = builder.name;
+    this.annotation = builder.annotation;
+    this.type = builder.type;
   }
 
   /**
@@ -85,8 +77,8 @@ public class Category {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -164,8 +156,7 @@ public class Category {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -192,7 +183,10 @@ public class Category {
     if (!(o instanceof Category other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.name, other.name) && java.util.Objects.equals(this.annotation, other.annotation) && java.util.Objects.equals(this.type, other.type);
+    return java.util.Objects.equals(this.id, other.id)
+        && java.util.Objects.equals(this.name, other.name)
+        && java.util.Objects.equals(this.annotation, other.annotation)
+        && java.util.Objects.equals(this.type, other.type);
   }
 
   @Override

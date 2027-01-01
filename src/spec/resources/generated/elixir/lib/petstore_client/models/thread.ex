@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Thread do
       topic: "String.t()"
     }
   end
-
 end

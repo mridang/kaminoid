@@ -22,8 +22,12 @@ fn sample_headers() -> HashMap<String, String> {
 #[test]
 /* bhv: results003 */
 fn exposes_status_code_data_raw_body_and_headers() {
-    let result: ApiResult<String> =
-        ApiResult::new(200, Some("ok".to_string()), "ok".to_string(), ResponseHeaders::default());
+    let result: ApiResult<String> = ApiResult::new(
+        200,
+        Some("ok".to_string()),
+        "ok".to_string(),
+        ResponseHeaders::default(),
+    );
     assert_eq!(result.status_code(), 200);
 }
 
@@ -91,7 +95,12 @@ fn an_api_result_exposes_the_response_headers_it_was_built_with() {
 fn the_headers_of_an_api_result_are_a_read_only_copy_taken_when_the_result_is_built() {
     let mut source = HashMap::new();
     source.insert("X-Trace".to_string(), "one".to_string());
-    let result: ApiResult<String> = ApiResult::new(200, None, String::new(), ResponseHeaders::from(source.clone()));
+    let result: ApiResult<String> = ApiResult::new(
+        200,
+        None,
+        String::new(),
+        ResponseHeaders::from(source.clone()),
+    );
     source.insert("X-Trace".to_string(), "two".to_string());
     assert_eq!(result.headers().get("X-Trace").as_deref(), Some("one"));
 }

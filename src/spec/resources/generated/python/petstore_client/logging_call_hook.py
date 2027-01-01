@@ -23,23 +23,31 @@ from petstore_client.errors.serialization_exception import SerializationExceptio
 # The logging module names no level below DEBUG; 5 is the usual number of a trace level.
 _TRACE = 5
 
+
 def _trace_id(headers: Mapping[str, str]) -> Optional[str]:
     """The trace id of the ``traceparent`` header, or ``None`` when the call sends none."""
     for name, value in headers.items():
-        if name.lower() == 'traceparent':
-            parts = value.split('-')
+        if name.lower() == "traceparent":
+            parts = value.split("-")
             return parts[1] if len(parts) > 1 and len(parts[1]) == 32 else None
     return None
 
+
 def _names(headers: Iterable[str]) -> str:
-    return ','.join(sorted({name.lower() for name in headers}))
+    return ",".join(sorted({name.lower() for name in headers}))
+
 
 def _retry_reason(info: RetryInfo) -> str:
     if info.status_code == 429:
-        return 'rate_limit'
+        return "rate_limit"
     if info.status_code > 0:
-        return 'status'
-    return 'timeout' if isinstance(info.error, NetworkTimeoutException) else 'network_error'
+        return "status"
+    return (
+        "timeout"
+        if isinstance(info.error, NetworkTimeoutException)
+        else "network_error"
+    )
+
 
 def _error_type(outcome: CallOutcome) -> Optional[str]:
     """What went wrong in the words of the span of the OpenTelemetry hook, or ``None`` on success."""
@@ -49,16 +57,17 @@ def _error_type(outcome: CallOutcome) -> Optional[str]:
     if error is None:
         return None
     if isinstance(error, NetworkTimeoutException):
-        return 'timeout'
+        return "timeout"
     if isinstance(error, NetworkException):
-        return 'network_error'
+        return "network_error"
     if isinstance(error, SerializationException):
-        return 'serialization_error'
+        return "serialization_error"
     if isinstance(error, asyncio.CancelledError) or (
-        type(error) is RuntimeError and str(error) == 'The call was cancelled'
+        type(error) is RuntimeError and str(error) == "The call was cancelled"
     ):
-        return 'cancelled'
-    return '_OTHER'
+        return "cancelled"
+    return "_OTHER"
+
 
 class _Fields:
     """The fields of one record as text, for a formatter that prints only the message."""
@@ -67,11 +76,16 @@ class _Fields:
         self._fields = fields
 
     def __str__(self) -> str:
-        return ' '.join(f'{name}={value}' for name, value in self._fields.items())
+        return " ".join(f"{name}={value}" for name, value in self._fields.items())
+
 
 class _Observer:
     def __init__(
-        self, logger: logging.Logger, info: CallInfo, trace_id: Optional[str], request_header_names: str
+        self,
+        logger: logging.Logger,
+        info: CallInfo,
+        trace_id: Optional[str],
+        request_header_names: str,
     ) -> None:
         self._logger = logger
         self._info = info
@@ -83,61 +97,74 @@ class _Observer:
         self._attempts += 1
         self._write(
             logging.WARNING,
-            'HTTP call will be retried',
+            "HTTP call will be retried",
             {
                 **self._described(),
-                'retry.reason': _retry_reason(info),
-                'retry.attempt': info.attempt,
-                'retry.delay': info.delay.total_seconds(),
-                'http.response.status_code': info.status_code or None,
-                'trace_id': self._trace_id,
+                "retry.reason": _retry_reason(info),
+                "retry.attempt": info.attempt,
+                "retry.delay": info.delay.total_seconds(),
+                "http.response.status_code": info.status_code or None,
+                "trace_id": self._trace_id,
             },
         )
 
     def finish(self, outcome: CallOutcome) -> None:
         headers = outcome.headers
         if self._logger.isEnabledFor(logging.DEBUG):
-            length = (headers.get('content-length') if headers is not None else None) or ''
-            content_type = headers.get('content-type') if headers is not None else None
+            length = (
+                headers.get("content-length") if headers is not None else None
+            ) or ""
+            content_type = headers.get("content-type") if headers is not None else None
             self._write(
                 logging.DEBUG,
-                'HTTP call finished',
+                "HTTP call finished",
                 {
-                    **self._described(','.join(self._info.tags) or None),
-                    'http.response.status_code': outcome.status_code or None,
-                    'http.client.request.duration': outcome.duration.total_seconds(),
-                    'http.request.attempts': self._attempts,
-                    'http.request.body.size': outcome.request_body_size,
-                    'http.response.body.size': int(length) if length.isdecimal() else None,
-                    'http.response.content_type': content_type.split(';')[0].strip().lower() if content_type else None,
-                    'error.type': _error_type(outcome),
-                    'http.response.request_id': headers.get('x-request-id') if headers is not None else None,
-                    'trace_id': self._trace_id,
+                    **self._described(",".join(self._info.tags) or None),
+                    "http.response.status_code": outcome.status_code or None,
+                    "http.client.request.duration": outcome.duration.total_seconds(),
+                    "http.request.attempts": self._attempts,
+                    "http.request.body.size": outcome.request_body_size,
+                    "http.response.body.size": int(length)
+                    if length.isdecimal()
+                    else None,
+                    "http.response.content_type": content_type.split(";")[0]
+                    .strip()
+                    .lower()
+                    if content_type
+                    else None,
+                    "error.type": _error_type(outcome),
+                    "http.response.request_id": headers.get("x-request-id")
+                    if headers is not None
+                    else None,
+                    "trace_id": self._trace_id,
                 },
             )
         if self._logger.isEnabledFor(_TRACE):
             self._write(
                 _TRACE,
-                'HTTP call headers',
+                "HTTP call headers",
                 {
-                    'operation.name': self._info.operation_id,
-                    'http.request.header_names': self._request_header_names,
-                    'http.response.header_names': _names(headers if headers is not None else ()),
+                    "operation.name": self._info.operation_id,
+                    "http.request.header_names": self._request_header_names,
+                    "http.response.header_names": _names(
+                        headers if headers is not None else ()
+                    ),
                 },
             )
 
     def _described(self, tags: Optional[str] = None) -> Dict[str, object]:
         return {
-            'operation.name': self._info.operation_id,
-            'operation.tags': tags,
-            'http.request.method': self._info.method,
-            'server.address': self._info.server_address,
-            'url.template': self._info.url_template,
+            "operation.name": self._info.operation_id,
+            "operation.tags": tags,
+            "http.request.method": self._info.method,
+            "server.address": self._info.server_address,
+            "url.template": self._info.url_template,
         }
 
     def _write(self, level: int, message: str, fields: Mapping[str, object]) -> None:
         present = {name: value for name, value in fields.items() if value is not None}
-        self._logger.log(level, f'{message} %s', _Fields(present), extra=present)
+        self._logger.log(level, f"{message} %s", _Fields(present), extra=present)
+
 
 class LoggingCallHook:
     """Logs every call through the standard ``logging`` module.
@@ -157,8 +184,10 @@ class LoggingCallHook:
     """
 
     def __init__(self, logger: Optional[logging.Logger] = None) -> None:
-        self._logger = logger if logger is not None else logging.getLogger('petstore_client')
+        self._logger = (
+            logger if logger is not None else logging.getLogger("petstore_client")
+        )
 
     def start(self, info: CallInfo, headers: Dict[str, str]) -> Optional[CallObserver]:
-        names = _names(headers) if self._logger.isEnabledFor(_TRACE) else ''
+        names = _names(headers) if self._logger.isEnabledFor(_TRACE) else ""
         return _Observer(self._logger, info, _trace_id(headers), names)

@@ -46,8 +46,11 @@ class OAuth2ServerException extends OpenAPIException {
     this.description,
     this.uri,
     this.rawBody,
-  ) : message = ApiException.messageOf(statusCode, rawBody,
-            description: description ?? code);
+  ) : message = ApiException.messageOf(
+        statusCode,
+        rawBody,
+        description: description ?? code,
+      );
 
   @override
   String toString() => 'OAuth2ServerException: $message';

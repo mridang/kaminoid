@@ -44,7 +44,9 @@ impl<'de> serde::Deserialize<'de> for Stage {
             "paused" => Ok(Stage::OnHold),
             "active" => Ok(Stage::Active),
             "live" => Ok(Stage::Active2),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Stage"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum Stage"
+            ))),
         }
     }
 }
@@ -52,10 +54,6 @@ impl<'de> serde::Deserialize<'de> for Stage {
 impl Stage {
     /// Returns all allowed values of Stage.
     pub fn all_values() -> Vec<Stage> {
-        vec![
-            Stage::OnHold,
-            Stage::Active,
-            Stage::Active2,
-        ]
+        vec![Stage::OnHold, Stage::Active, Stage::Active2]
     }
 }

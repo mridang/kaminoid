@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,34 +14,25 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** TicketSettings. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = TicketSettings.Builder.class)
 public class TicketSettings {
 
-  /**
-   * The {@code options} property.
-   */
+  /** The {@code options} property. */
   @JsonProperty("options")
   @Nullable
   public final SubmitTicketOptionsModel options;
 
-  /**
-   * The {@code server} property.
-   */
+  /** The {@code server} property. */
   @JsonProperty("server")
   @Nullable
   public final GetStagingPetInfoServerModel server;
 
-  /**
-   * The {@code pace} property.
-   */
+  /** The {@code pace} property. */
   @JsonProperty("pace")
   @Nullable
   public final TicketSettingsPace pace;
 
-  /**
-   * The {@code proof} property.
-   */
+  /** The {@code proof} property. */
   @JsonProperty("proof")
   @Nullable
   public final TicketProof proof;
@@ -55,14 +47,10 @@ public class TicketSettings {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private TicketSettings(Builder builder) {
     builder.requireNullableProperties();
-    this.options =
-        builder.options;
-    this.server =
-        builder.server;
-    this.pace =
-        builder.pace;
-    this.proof =
-        builder.proof;
+    this.options = builder.options;
+    this.server = builder.server;
+    this.pace = builder.pace;
+    this.proof = builder.proof;
   }
 
   /**
@@ -75,8 +63,8 @@ public class TicketSettings {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -154,8 +142,7 @@ public class TicketSettings {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -182,7 +169,10 @@ public class TicketSettings {
     if (!(o instanceof TicketSettings other)) {
       return false;
     }
-    return java.util.Objects.equals(this.options, other.options) && java.util.Objects.equals(this.server, other.server) && java.util.Objects.equals(this.pace, other.pace) && java.util.Objects.equals(this.proof, other.proof);
+    return java.util.Objects.equals(this.options, other.options)
+        && java.util.Objects.equals(this.server, other.server)
+        && java.util.Objects.equals(this.pace, other.pace)
+        && java.util.Objects.equals(this.proof, other.proof);
   }
 
   @Override

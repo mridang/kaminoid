@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,13 +14,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** DossierStanding. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DossierStanding.Builder.class)
 public class DossierStanding {
 
-  /**
-   * The {@code credit} property.
-   */
+  /** The {@code credit} property. */
   @JsonProperty("credit")
   public final String credit;
 
@@ -37,8 +35,7 @@ public class DossierStanding {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DossierStanding(Builder builder) {
     builder.requireNullableProperties();
-    this.credit =
-        java.util.Objects.requireNonNull(builder.credit, "credit is required");
+    this.credit = java.util.Objects.requireNonNull(builder.credit, "credit is required");
   }
 
   /**
@@ -51,8 +48,8 @@ public class DossierStanding {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -82,15 +79,15 @@ public class DossierStanding {
      * @return this builder
      */
     @JsonProperty("credit")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder credit(String credit) {
       this.credit = credit;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.

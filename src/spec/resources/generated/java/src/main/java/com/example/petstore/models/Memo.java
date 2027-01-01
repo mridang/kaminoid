@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,33 +14,24 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Memo. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Memo.Builder.class)
 public class Memo {
 
-  /**
-   * The {@code memoId} property.
-   */
+  /** The {@code memoId} property. */
   @JsonProperty("memoId")
   public final String memoId;
 
-  /**
-   * The {@code text} property.
-   */
+  /** The {@code text} property. */
   @JsonProperty("text")
   @Nullable
   public final String text;
 
-  /**
-   * The {@code roots} property.
-   */
+  /** The {@code roots} property. */
   @JsonProperty("roots")
   @Nullable
   public final PackageRoots roots;
 
-  /**
-   * The {@code quota} property.
-   */
+  /** The {@code quota} property. */
   @JsonProperty("quota")
   @Nullable
   public final Quota quota;
@@ -58,14 +50,10 @@ public class Memo {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Memo(Builder builder) {
     builder.requireNullableProperties();
-    this.memoId =
-        java.util.Objects.requireNonNull(builder.memoId, "memoId is required");
-    this.text =
-        builder.text;
-    this.roots =
-        builder.roots;
-    this.quota =
-        builder.quota;
+    this.memoId = java.util.Objects.requireNonNull(builder.memoId, "memoId is required");
+    this.text = builder.text;
+    this.roots = builder.roots;
+    this.quota = builder.quota;
   }
 
   /**
@@ -78,8 +66,8 @@ public class Memo {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -115,7 +103,8 @@ public class Memo {
      * @return this builder
      */
     @JsonProperty("memoId")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder memoId(String memoId) {
       this.memoId = memoId;
       return this;
@@ -158,8 +147,7 @@ public class Memo {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -186,7 +174,10 @@ public class Memo {
     if (!(o instanceof Memo other)) {
       return false;
     }
-    return java.util.Objects.equals(this.memoId, other.memoId) && java.util.Objects.equals(this.text, other.text) && java.util.Objects.equals(this.roots, other.roots) && java.util.Objects.equals(this.quota, other.quota);
+    return java.util.Objects.equals(this.memoId, other.memoId)
+        && java.util.Objects.equals(this.text, other.text)
+        && java.util.Objects.equals(this.roots, other.roots)
+        && java.util.Objects.equals(this.quota, other.quota);
   }
 
   @Override

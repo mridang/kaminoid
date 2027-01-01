@@ -39,7 +39,10 @@ class DefaultApiClient extends AbstractApiClient {
   /// cannot express -- proxy, custom CA certificate, or TLS-verification-off --
   /// is requested, so the misconfiguration fails fast rather than being
   /// silently dropped.
-  factory DefaultApiClient({TransportOptions? transportOptions, Clock clock = const SystemClock()}) {
+  factory DefaultApiClient({
+    TransportOptions? transportOptions,
+    Clock clock = const SystemClock(),
+  }) {
     final options = transportOptions ?? TransportOptionsBuilder().build();
     if (options.proxy != null ||
         options.caCertPath != null ||
@@ -77,15 +80,20 @@ class DefaultApiClient extends AbstractApiClient {
   /// The browser's fetch layer decodes these before the SDK sees the body, so
   /// a content decoder registered under one of them is never used.
   @override
-  Set<String> get runtimeDecodedEncodings =>
-      const {'gzip', 'x-gzip', 'deflate', 'br', 'zstd'};
+  Set<String> get runtimeDecodedEncodings => const {
+    'gzip',
+    'x-gzip',
+    'deflate',
+    'br',
+    'zstd',
+  };
 
   /// Compresses a request body with the `CompressionStream` of the browser.
   @override
   Future<Uint8List> compressBytes(Uint8List bytes) async {
-    final compressed = _Blob([bytes.toJS].toJS)
-        .stream()
-        .pipeThrough(_CompressionStream('gzip'));
+    final compressed = _Blob(
+      [bytes.toJS].toJS,
+    ).stream().pipeThrough(_CompressionStream('gzip'));
     final buffer = await _Response(compressed).arrayBuffer().toDart;
     return buffer.toDart.asUint8List();
   }

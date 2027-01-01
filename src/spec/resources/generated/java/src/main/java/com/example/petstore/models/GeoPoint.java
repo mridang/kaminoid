@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,18 +11,16 @@
 package com.example.petstore.models;
 
 /**
- * <p>Encoded as a JSON array of exactly 3 elements, in index order.
+ * Encoded as a JSON array of exactly 3 elements, in index order.
+ *
  * @param item0 the element at index 0
  * @param item1 the element at index 1
  * @param item2 the element at index 2
  */
 @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = GeoPoint.GeoPointSerializer.class)
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = GeoPoint.GeoPointDeserializer.class)
-public record GeoPoint(
-    Double item0,
-    Double item1,
-    String item2
-) {
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    using = GeoPoint.GeoPointDeserializer.class)
+public record GeoPoint(Double item0, Double item1, String item2) {
 
   /** Writes the tuple as a JSON array, one element per index in order. */
   static final class GeoPointSerializer
@@ -51,21 +50,15 @@ public record GeoPoint(
       com.fasterxml.jackson.databind.JsonNode node = ctxt.readTree(p);
       if (!node.isArray() || node.size() != 3) {
         throw com.fasterxml.jackson.databind.exc.MismatchedInputException.from(
-            p,
-            GeoPoint.class,
-            "GeoPoint must be a JSON array of 3 elements");
+            p, GeoPoint.class, "GeoPoint must be a JSON array of 3 elements");
       }
       return new GeoPoint(
           GeoPoint.<Double>readElement(
-              ctxt, node, 0,
-              new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
+              ctxt, node, 0, new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
           GeoPoint.<Double>readElement(
-              ctxt, node, 1,
-              new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
+              ctxt, node, 1, new com.fasterxml.jackson.core.type.TypeReference<Double>() {}),
           GeoPoint.<String>readElement(
-              ctxt, node, 2,
-              new com.fasterxml.jackson.core.type.TypeReference<String>() {})
-      );
+              ctxt, node, 2, new com.fasterxml.jackson.core.type.TypeReference<String>() {}));
     }
   }
 

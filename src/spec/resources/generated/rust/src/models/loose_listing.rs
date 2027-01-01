@@ -19,9 +19,7 @@ pub struct LooseListing {
 impl LooseListing {
     /// Creates a new LooseListing instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            members: None,
-        }
+        Self { members: None }
     }
 
     /// Returns this value with `members` replaced, every other field kept.

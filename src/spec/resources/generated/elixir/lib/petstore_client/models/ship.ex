@@ -109,5 +109,4 @@ defmodule PetstoreClient.Models.Ship do
       vessel_type: "String.t()"
     }
   end
-
 end

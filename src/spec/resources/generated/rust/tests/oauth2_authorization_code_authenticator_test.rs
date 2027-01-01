@@ -16,12 +16,12 @@ use std::sync::{Arc, Mutex};
 
 use petstore::api_client::{ApiClient, RequestBody};
 use petstore::api_http_response::ApiHttpResponse;
-use petstore::{ConfigurationException, OAuth2AuthorizationCodeException, SecretString};
 use petstore::auth::oauth::{
     OAuth2AuthorizationCodeAuthenticator, OAuth2Token, UserAuthAuthorizationCodeAuthenticator,
 };
 use petstore::auth::Authenticator;
 use petstore::auth::HttpAwareAuthenticator;
+use petstore::{ConfigurationException, OAuth2AuthorizationCodeException, SecretString};
 
 struct FakeApiClient {
     responses: Mutex<Vec<ApiHttpResponse>>,
@@ -47,7 +47,11 @@ impl FakeApiClient {
 
     fn enqueue(&self, body: &str, status_code: u16) {
         let mut responses = self.responses.lock().unwrap();
-        responses.push(ApiHttpResponse::new(status_code, body.to_string(), petstore::ResponseHeaders::default()));
+        responses.push(ApiHttpResponse::new(
+            status_code,
+            body.to_string(),
+            petstore::ResponseHeaders::default(),
+        ));
     }
 
     fn last_body(&self) -> Option<String> {
@@ -62,7 +66,13 @@ impl ApiClient for FakeApiClient {
         url: &str,
         _headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         {
             let mut last_url = self.last_url.lock().unwrap();
             *last_url = Some(url.to_string());
@@ -90,7 +100,8 @@ fn create_authenticator() -> OAuth2AuthorizationCodeAuthenticator {
         "https://app.example.com/callback",
         vec!["read".to_string(), "write".to_string()],
         "",
-    ).expect("a valid authenticator")
+    )
+    .expect("a valid authenticator")
 }
 
 #[tokio::test]
@@ -104,7 +115,11 @@ async fn builds_authorization_url_with_required_params() {
     assert!(url.contains("response_type=code"));
     assert!(url.contains("client_id=my-client-id"));
     assert!(url.contains("redirect_uri="));
-    assert!(url.contains("&scope=read%20write"), "authorization url: {}", url);
+    assert!(
+        url.contains("&scope=read%20write"),
+        "authorization url: {}",
+        url
+    );
 }
 
 /// The authorization URL writes a space as `%20` and encodes every character
@@ -121,15 +136,24 @@ async fn the_authorization_url_percent_encodes_reserved_punctuation_and_keeps_ti
         "https://app.example.com/call~back",
         vec!["a~b".to_string(), "c*d!e'f(g)".to_string()],
         "",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("st~*!'()");
 
     let query = url.split_once('?').expect("a query string").1;
     let pairs: Vec<&str> = query.split('&').collect();
-    assert!(pairs.contains(&"scope=a~b%20c%2Ad%21e%27f%28g%29"), "{}", url);
+    assert!(
+        pairs.contains(&"scope=a~b%20c%2Ad%21e%27f%28g%29"),
+        "{}",
+        url
+    );
     assert!(pairs.contains(&"state=st~%2A%21%27%28%29"), "{}", url);
-    assert!(pairs.contains(&"redirect_uri=https%3A%2F%2Fapp.example.com%2Fcall~back"), "{}", url);
+    assert!(
+        pairs.contains(&"redirect_uri=https%3A%2F%2Fapp.example.com%2Fcall~back"),
+        "{}",
+        url
+    );
 }
 
 /// The code exchange goes to the token URL and the refresh grant to the
@@ -138,11 +162,17 @@ async fn the_authorization_url_percent_encodes_reserved_punctuation_and_keeps_ti
 /* bhv: authoauthtwoauthcode024 */
 async fn the_code_exchange_goes_to_token_url_and_the_refresh_grant_to_refresh_url() {
     for (refresh_url, expected_refresh_target) in [
-        ("https://auth.example.com/refresh", "https://auth.example.com/refresh"),
+        (
+            "https://auth.example.com/refresh",
+            "https://auth.example.com/refresh",
+        ),
         ("", "https://auth.example.com/token"),
     ] {
         let client = Arc::new(FakeApiClient::new());
-        client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+        client.enqueue(
+            r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+            200,
+        );
         client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
         let mut auth = OAuth2AuthorizationCodeAuthenticator::new(
             "https://api.example.com",
@@ -153,10 +183,13 @@ async fn the_code_exchange_goes_to_token_url_and_the_refresh_grant_to_refresh_ur
             "https://app.example.com/callback",
             vec!["read".to_string()],
             refresh_url,
-        ).expect("a valid authenticator");
+        )
+        .expect("a valid authenticator");
         auth.set_api_client(client.clone());
 
-        auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+        auth.exchange_code("auth-code-xyz")
+            .await
+            .expect("should succeed");
         auth.auth_headers().await;
 
         assert_eq!(
@@ -177,17 +210,25 @@ async fn the_code_exchange_goes_to_token_url_and_the_refresh_grant_to_refresh_ur
 /* bhv: langrust040 */
 async fn the_authorization_code_scheme_wrapper_sends_each_grant_to_its_declared_url() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = UserAuthAuthorizationCodeAuthenticator::new(
         "https://api.example.com",
         Some("id"),
         Some("secret"),
         Some("https://app.example.com/callback"),
-    ).unwrap();
-    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
+    )
+    .unwrap();
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
 
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("should succeed");
     auth.auth_headers().await;
 
     assert_eq!(
@@ -235,7 +276,9 @@ async fn exchanges_code_with_correct_grant_type() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("should succeed");
 
     let body = client.last_body().expect("should have body");
     assert!(body.contains("grant_type=authorization_code"));
@@ -256,7 +299,10 @@ async fn exchanging_an_empty_authorization_code_is_refused() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    let err = auth.exchange_code("").await.expect_err("empty code must be rejected before the token POST");
+    let err = auth
+        .exchange_code("")
+        .await
+        .expect_err("empty code must be rejected before the token POST");
     assert_eq!(
         err.downcast_ref::<OAuth2AuthorizationCodeException>(),
         Some(&OAuth2AuthorizationCodeException::EmptyCode),
@@ -317,7 +363,9 @@ async fn includes_refresh_token_on_refresh() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("should succeed");
 
     // GetAuthHeaders triggers a refresh since token is expired
     let headers = auth.auth_headers().await;
@@ -337,7 +385,11 @@ async fn a_request_made_before_the_authorization_code_is_exchanged_fails() {
     // exchange_code was never called -- it soft-fails to an empty map. The API
     // client calls try_auth_headers instead, which reports the error.
     let headers = auth.auth_headers().await;
-    assert!(headers.is_empty(), "expected empty headers before exchange_code, got {:?}", headers);
+    assert!(
+        headers.is_empty(),
+        "expected empty headers before exchange_code, got {:?}",
+        headers
+    );
 }
 
 #[tokio::test]
@@ -380,13 +432,27 @@ async fn authorize_url_with_existing_query_string_uses_amp_separator() {
         "https://app.example.com/callback",
         vec!["read".to_string()],
         "",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("");
 
-    assert!(url.contains("audience=api"), "existing query param must be preserved: {}", url);
-    assert!(url.contains("response_type=code"), "response_type param must be appended: {}", url);
-    assert_eq!(1, url.matches('?').count(), "result must contain exactly one '?': {}", url);
+    assert!(
+        url.contains("audience=api"),
+        "existing query param must be preserved: {}",
+        url
+    );
+    assert!(
+        url.contains("response_type=code"),
+        "response_type param must be appended: {}",
+        url
+    );
+    assert_eq!(
+        1,
+        url.matches('?').count(),
+        "result must contain exactly one '?': {}",
+        url
+    );
 }
 
 #[test]
@@ -406,12 +472,14 @@ fn the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls() {
         Some("id"),
         Some("secret"),
         Some("https://app.example.com/callback"),
-    ).unwrap();
+    )
+    .unwrap();
 
     let url = auth.build_authorization_url("");
 
     assert!(
-        url.split(['?', '&']).any(|pair| pair == "scope=pets%3Aread%20pets%3Awrite"),
+        url.split(['?', '&'])
+            .any(|pair| pair == "scope=pets%3Aread%20pets%3Awrite"),
         "authorization url: {}",
         url
     );
@@ -424,15 +492,28 @@ fn the_authorization_code_scheme_wrapper_sends_the_spec_scopes_and_urls() {
 /* bhv: authoauthtwoauthcode026 */
 async fn the_refresh_grant_carries_the_client_credentials() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.exchange_code("code-a").await.expect("exchange succeeds");
+    auth.exchange_code("code-a")
+        .await
+        .expect("exchange succeeds");
 
-    let err = auth.try_auth_headers().await.expect_err("the refresh is rejected");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("the refresh is rejected");
 
-    assert!(err.downcast_ref::<petstore::OAuth2ServerException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<petstore::OAuth2ServerException>()
+            .is_some(),
+        "got: {}",
+        err
+    );
     assert_eq!(2, client.urls().len(), "{:?}", client.urls());
     assert_eq!(
         Some(
@@ -449,15 +530,28 @@ async fn the_refresh_grant_carries_the_client_credentials() {
 /* bhv: authoauthtwoauthcode002 */
 async fn a_rejected_refresh_surfaces_oauth2_server_exception_after_one_post() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.exchange_code("code-a").await.expect("exchange succeeds");
+    auth.exchange_code("code-a")
+        .await
+        .expect("exchange succeeds");
 
-    let err = auth.try_auth_headers().await.expect_err("the refresh is rejected");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("the refresh is rejected");
 
-    assert!(err.downcast_ref::<petstore::OAuth2ServerException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<petstore::OAuth2ServerException>()
+            .is_some(),
+        "got: {}",
+        err
+    );
     assert_eq!(2, client.urls().len(), "{:?}", client.urls());
 }
 
@@ -467,18 +561,32 @@ async fn a_rejected_refresh_surfaces_oauth2_server_exception_after_one_post() {
 /* bhv: authoauthtwoauthcode021 */
 async fn second_exchange_code_sends_the_new_code() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("code-a").await.expect("first exchange succeeds");
-    auth.exchange_code("code-b").await.expect("second exchange succeeds");
+    auth.exchange_code("code-a")
+        .await
+        .expect("first exchange succeeds");
+    auth.exchange_code("code-b")
+        .await
+        .expect("second exchange succeeds");
     let headers = auth.try_auth_headers().await.expect("headers");
 
     let body = client.last_body().expect("should have body");
-    assert!(body.starts_with("grant_type=authorization_code&code=code-b&"), "{}", body);
-    assert_eq!(Some(&"Bearer tok2".to_string()), headers.get("Authorization"));
+    assert!(
+        body.starts_with("grant_type=authorization_code&code=code-b&"),
+        "{}",
+        body
+    );
+    assert_eq!(
+        Some(&"Bearer tok2".to_string()),
+        headers.get("Authorization")
+    );
     assert_eq!(2, client.urls().len());
 }
 
@@ -489,19 +597,40 @@ async fn second_exchange_code_sends_the_new_code() {
 /* bhv: authoauthtwoauthcode022 */
 async fn second_exchange_without_refresh_token_drops_the_old_refresh_token() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":0}"#, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("code-a").await.expect("first exchange succeeds");
-    auth.exchange_code("code-b").await.expect("second exchange succeeds");
-    let err = auth.try_auth_headers().await.expect_err("an expired token with no refresh token must not be served");
-    assert_eq!("The access token has expired and no refresh token is held", err.to_string());
+    auth.exchange_code("code-a")
+        .await
+        .expect("first exchange succeeds");
+    auth.exchange_code("code-b")
+        .await
+        .expect("second exchange succeeds");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("an expired token with no refresh token must not be served");
+    assert_eq!(
+        "The access token has expired and no refresh token is held",
+        err.to_string()
+    );
 
     let body = client.last_body().expect("should have body");
-    assert!(body.starts_with("grant_type=authorization_code&code=code-b&"), "{}", body);
-    assert!(!body.contains("grant_type=refresh_token"), "an empty refresh grant was sent: {}", body);
+    assert!(
+        body.starts_with("grant_type=authorization_code&code=code-b&"),
+        "{}",
+        body
+    );
+    assert!(
+        !body.contains("grant_type=refresh_token"),
+        "an empty refresh grant was sent: {}",
+        body
+    );
 }
 
 /// A rejected code leaves the previous session in place.
@@ -509,16 +638,29 @@ async fn second_exchange_without_refresh_token_drops_the_old_refresh_token() {
 /* bhv: authoauthtwoauthcode013 */
 async fn failed_exchange_keeps_the_previous_session() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("code-a").await.expect("first exchange succeeds");
-    auth.exchange_code("bad").await.expect_err("the bad code is rejected");
-    let headers = auth.try_auth_headers().await.expect("the old session still works");
+    auth.exchange_code("code-a")
+        .await
+        .expect("first exchange succeeds");
+    auth.exchange_code("bad")
+        .await
+        .expect_err("the bad code is rejected");
+    let headers = auth
+        .try_auth_headers()
+        .await
+        .expect("the old session still works");
 
-    assert_eq!(Some(&"Bearer tok1".to_string()), headers.get("Authorization"));
+    assert_eq!(
+        Some(&"Bearer tok1".to_string()),
+        headers.get("Authorization")
+    );
     assert_eq!(2, client.urls().len());
 }
 
@@ -531,7 +673,10 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
     use sha2::{Digest, Sha256};
 
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
@@ -545,7 +690,9 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
         .expect("a code_challenge")
         .to_string();
 
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("should succeed");
 
     let body = client.last_body().expect("should have body");
     let verifier = body
@@ -556,7 +703,10 @@ async fn the_authorization_url_carries_a_pkce_s256_challenge_that_the_code_excha
     assert_eq!(43, verifier.len(), "RFC 7636 verifier length: {}", verifier);
     let expected = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(Sha256::digest(verifier.as_bytes()));
-    assert_eq!(expected, challenge, "the challenge must be the S256 hash of the verifier");
+    assert_eq!(
+        expected, challenge,
+        "the challenge must be the S256 hash of the verifier"
+    );
 }
 
 /* Every authorization URL starts a new PKCE pair. */
@@ -588,7 +738,9 @@ async fn a_code_exchange_without_a_built_authorization_url_sends_no_code_verifie
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("auth-code-xyz").await.expect("the exchange succeeds");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("the exchange succeeds");
 
     let body = client.last_body().expect("should have body");
     assert!(!body.contains("code_verifier"), "{}", body);
@@ -603,7 +755,11 @@ async fn omits_an_empty_state_from_the_authorization_url() {
     let url = auth.build_authorization_url("");
 
     let query = url.split_once('?').expect("a query string").1;
-    assert!(!query.split('&').any(|pair| pair.starts_with("state=")), "{}", url);
+    assert!(
+        !query.split('&').any(|pair| pair.starts_with("state=")),
+        "{}",
+        url
+    );
 }
 
 /// Invalidating the access token drops it, and the next request renews through
@@ -612,18 +768,30 @@ async fn omits_an_empty_state_from_the_authorization_url() {
 /* bhv: authoauthtwoauthcode016 */
 async fn invalidate_access_token_drops_the_access_token_and_keeps_the_refresh_token() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("should succeed");
 
     assert!(auth.invalidate_access_token().await);
     let headers = auth.try_auth_headers().await.expect("the refresh succeeds");
 
-    assert_eq!(Some(&"Bearer tok2".to_string()), headers.get("Authorization"));
+    assert_eq!(
+        Some(&"Bearer tok2".to_string()),
+        headers.get("Authorization")
+    );
     let body = client.last_body().expect("should have body");
-    assert!(body.starts_with("grant_type=refresh_token&refresh_token=ref1&"), "{}", body);
+    assert!(
+        body.starts_with("grant_type=refresh_token&refresh_token=ref1&"),
+        "{}",
+        body
+    );
 }
 
 /// The code exchange keeps ~ literal and percent-encodes * ! ' ( ) in the code.
@@ -635,10 +803,17 @@ async fn the_code_exchange_body_keeps_tilde_literal_and_percent_encodes_reserved
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("a~b*!'()").await.expect("should succeed");
+    auth.exchange_code("a~b*!'()")
+        .await
+        .expect("should succeed");
 
     let body = client.last_body().expect("should have body");
-    assert!(body.split('&').any(|pair| pair == "code=a~b%2A%21%27%28%29"), "{}", body);
+    assert!(
+        body.split('&')
+            .any(|pair| pair == "code=a~b%2A%21%27%28%29"),
+        "{}",
+        body
+    );
 }
 
 /// Headers requested before the code is exchanged fail with the canonical
@@ -647,14 +822,20 @@ async fn the_code_exchange_body_keeps_tilde_literal_and_percent_encodes_reserved
 /* bhv: authoauthtwoauthcode030 */
 async fn auth_headers_before_the_code_exchange_fail_naming_the_exchange_call_to_make_first() {
     let auth = create_authenticator();
-    let err = auth.try_auth_headers().await.expect_err("headers need an exchanged code");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("headers need an exchanged code");
     assert!(
         err.downcast_ref::<OAuth2AuthorizationCodeException>()
             == Some(&OAuth2AuthorizationCodeException::CodeNotExchanged),
         "expected OAuth2AuthorizationCodeException::CodeNotExchanged, got {:?}",
         err
     );
-    assert_eq!("Must call exchange_code() before making API requests", err.to_string());
+    assert_eq!(
+        "Must call exchange_code() before making API requests",
+        err.to_string()
+    );
 }
 
 /// The code exchange body is written in the canonical key order on every run.
@@ -666,7 +847,9 @@ async fn the_authorization_code_exchange_body_uses_a_fixed_parameter_order() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("C").await.expect("the exchange succeeds");
+    auth.exchange_code("C")
+        .await
+        .expect("the exchange succeeds");
 
     assert_eq!(
         "grant_type=authorization_code&code=C&client_id=my-client-id&client_secret=my-client-secret&redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback",
@@ -677,7 +860,8 @@ async fn the_authorization_code_exchange_body_uses_a_fixed_parameter_order() {
 /// The authorization URL separates scopes with `%20` and never with a plus sign.
 #[tokio::test]
 /* bhv: auth014 */
-async fn the_authorization_url_encodes_spaces_between_scopes_as_percent_20_and_never_as_a_plus_sign() {
+async fn the_authorization_url_encodes_spaces_between_scopes_as_percent_20_and_never_as_a_plus_sign(
+) {
     let auth = create_authenticator();
 
     let url = auth.build_authorization_url("");
@@ -689,7 +873,8 @@ async fn the_authorization_url_encodes_spaces_between_scopes_as_percent_20_and_n
 /// The authorization URL lists its parameters in one fixed order on every build.
 #[tokio::test]
 /* bhv: auth019 */
-async fn the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter_order_and_encoding() {
+async fn the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter_order_and_encoding(
+) {
     let auth = create_authenticator();
 
     let url = auth.build_authorization_url("s");
@@ -700,7 +885,15 @@ async fn the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter
         .collect();
 
     assert_eq!(
-        vec!["response_type", "client_id", "redirect_uri", "scope", "state", "code_challenge", "code_challenge_method"],
+        vec![
+            "response_type",
+            "client_id",
+            "redirect_uri",
+            "scope",
+            "state",
+            "code_challenge",
+            "code_challenge_method"
+        ],
         names,
         "{}",
         url
@@ -712,20 +905,38 @@ async fn the_authorization_url_and_token_request_bodies_keep_one_fixed_parameter
 /* bhv: auth020 */
 async fn a_pkce_code_verifier_is_sent_only_with_the_first_code_exchange_and_never_with_a_refresh() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
-    client.enqueue(r#"{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
+    client.enqueue(
+        r#"{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}"#,
+        200,
+    );
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
     let _ = auth.build_authorization_url("s");
 
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("should succeed");
     let exchange_body = client.last_body().expect("should have body");
-    assert!(exchange_body.contains("code_verifier="), "{}", exchange_body);
+    assert!(
+        exchange_body.contains("code_verifier="),
+        "{}",
+        exchange_body
+    );
 
     assert!(auth.invalidate_access_token().await);
-    auth.try_auth_headers().await.expect("the refresh grant succeeds");
+    auth.try_auth_headers()
+        .await
+        .expect("the refresh grant succeeds");
     let refresh_body = client.last_body().expect("should have body");
-    assert!(refresh_body.contains("grant_type=refresh_token"), "{}", refresh_body);
+    assert!(
+        refresh_body.contains("grant_type=refresh_token"),
+        "{}",
+        refresh_body
+    );
     assert!(!refresh_body.contains("code_verifier"), "{}", refresh_body);
 }
 
@@ -738,8 +949,13 @@ async fn when_the_first_code_exchange_fails_no_session_is_recorded() {
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("auth-code-xyz").await.expect_err("the exchange is rejected");
-    let err = auth.try_auth_headers().await.expect_err("no session was recorded");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect_err("the exchange is rejected");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("no session was recorded");
 
     assert_eq!(
         err.downcast_ref::<OAuth2AuthorizationCodeException>(),
@@ -752,7 +968,10 @@ async fn when_the_first_code_exchange_fails_no_session_is_recorded() {
 /* bhv: auth048 */
 async fn the_authorization_code_flow_builds_the_exact_authorize_url_with_the_declared_scopes() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = OAuth2AuthorizationCodeAuthenticator::new(
         "https://api.example.com",
@@ -763,7 +982,8 @@ async fn the_authorization_code_flow_builds_the_exact_authorize_url_with_the_dec
         "https://app.example.com/callback",
         vec!["read".to_string(), "write".to_string()],
         "https://auth.example.com/refresh",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     let url = auth.build_authorization_url("");
@@ -774,10 +994,18 @@ async fn the_authorization_code_flow_builds_the_exact_authorize_url_with_the_dec
     );
     assert!(url.contains("&scope=read%20write"), "{}", url);
 
-    auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+    auth.exchange_code("auth-code-xyz")
+        .await
+        .expect("should succeed");
     auth.auth_headers().await;
-    let refresh_body = client.last_body().expect("the refresh grant must send a body");
-    assert!(refresh_body.contains("grant_type=refresh_token"), "{}", refresh_body);
+    let refresh_body = client
+        .last_body()
+        .expect("the refresh grant must send a body");
+    assert!(
+        refresh_body.contains("grant_type=refresh_token"),
+        "{}",
+        refresh_body
+    );
 }
 
 /// a code exchange replaces the session, so a refresh token held before it is discarded when the new response carries none.
@@ -785,24 +1013,40 @@ async fn the_authorization_code_flow_builds_the_exact_authorize_url_with_the_dec
 /* bhv: auth053 */
 async fn exchanging_a_code_discards_any_refresh_token_previously_held() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    auth.exchange_code("first-code").await.expect("first exchange");
-    auth.exchange_code("second-code").await.expect("second exchange");
+    auth.exchange_code("first-code")
+        .await
+        .expect("first exchange");
+    auth.exchange_code("second-code")
+        .await
+        .expect("second exchange");
     auth.invalidate_access_token().await;
 
     let body = client.last_body().expect("a token request must follow");
-    assert!(!body.contains("refresh_token"), "the discarded refresh token was used: {}", body);
-    assert!(!body.contains("ref1"), "the discarded refresh token was used: {}", body);
+    assert!(
+        !body.contains("refresh_token"),
+        "the discarded refresh token was used: {}",
+        body
+    );
+    assert!(
+        !body.contains("ref1"),
+        "the discarded refresh token was used: {}",
+        body
+    );
 }
 
 #[tokio::test]
 /* bhv: misc058 */
-async fn the_configured_authorization_endpoint_and_redirect_uri_reach_the_url_exactly_as_configured() {
+async fn the_configured_authorization_endpoint_and_redirect_uri_reach_the_url_exactly_as_configured(
+) {
     let auth = OAuth2AuthorizationCodeAuthenticator::new(
         "https://api.example.com",
         "my-client-id",
@@ -812,11 +1056,16 @@ async fn the_configured_authorization_endpoint_and_redirect_uri_reach_the_url_ex
         "https://App.Example.com:443/callback",
         vec!["read".to_string()],
         "",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("");
 
-    assert!(url.starts_with("https://Auth.Example.com:443/authorize?"), "authorization url: {}", url);
+    assert!(
+        url.starts_with("https://Auth.Example.com:443/authorize?"),
+        "authorization url: {}",
+        url
+    );
     assert!(
         url.contains("redirect_uri=https%3A%2F%2FApp.Example.com%3A443%2Fcallback"),
         "authorization url: {}",
@@ -832,12 +1081,14 @@ fn the_authorization_url_from_a_per_scheme_wrapper_carries_that_schemes_declared
         Some("id"),
         Some("secret"),
         Some("https://app.example.com/callback"),
-    ).unwrap();
+    )
+    .unwrap();
 
     let url = auth.build_authorization_url("");
 
     assert!(
-        url.split(['?', '&']).any(|pair| pair == "scope=pets%3Aread%20pets%3Awrite"),
+        url.split(['?', '&'])
+            .any(|pair| pair == "scope=pets%3Aread%20pets%3Awrite"),
         "authorization url: {}",
         url
     );
@@ -853,7 +1104,9 @@ async fn a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_ev
         let mut auth = create_authenticator();
         auth.set_api_client(client.clone());
         auth.build_authorization_url("s");
-        auth.exchange_code("auth-code-xyz").await.expect("should succeed");
+        auth.exchange_code("auth-code-xyz")
+            .await
+            .expect("should succeed");
         let body = client.last_body().expect("should have body");
         let verifier = body
             .split('&')
@@ -865,7 +1118,9 @@ async fn a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_ev
     for verifier in &verifiers {
         assert_eq!(43, verifier.len(), "RFC 7636 verifier length: {}", verifier);
         assert!(
-            verifier.chars().all(|c| c.is_ascii_alphanumeric() || "-._~".contains(c)),
+            verifier
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-._~".contains(c)),
             "verifier: {}",
             verifier
         );
@@ -875,7 +1130,8 @@ async fn a_generated_pkce_verifier_is_43_unreserved_characters_and_differs_on_ev
 
 #[test]
 /* bhv: authoauthtwoauthcode951 */
-fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built() {
+fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+) {
     for (id, secret, credential) in [
         ("a\r\nb", "my-client-secret", "client id"),
         ("my-client-id", "a\nb", "client secret"),
@@ -903,7 +1159,10 @@ fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_aut
 /* bhv: authoauthtwoauthcode950 */
 async fn a_restored_token_needs_no_code_exchange_and_a_revoked_one_needs_a_new_exchange() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok2","refresh_token":"ref2","expires_in":3600}"#,
+        200,
+    );
     client.enqueue("", 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
@@ -917,20 +1176,32 @@ async fn a_restored_token_needs_no_code_exchange_and_a_revoked_one_needs_a_new_e
     let saved = Arc::new(Mutex::new(Vec::new()));
     let sink = saved.clone();
     auth.set_token_listener(Some(Arc::new(move |token| {
-        sink.lock().unwrap().push(token.refresh_token.map(|secret| secret.expose().to_string()));
+        sink.lock().unwrap().push(
+            token
+                .refresh_token
+                .map(|secret| secret.expose().to_string()),
+        );
         Box::pin(std::future::ready(Ok(())))
     })));
 
     let headers = auth.try_auth_headers().await.expect("the refresh succeeds");
-    assert_eq!(Some("Bearer tok2"), headers.get("Authorization").map(String::as_str));
+    assert_eq!(
+        Some("Bearer tok2"),
+        headers.get("Authorization").map(String::as_str)
+    );
     assert_eq!(vec![Some("ref2".to_string())], *saved.lock().unwrap());
 
-    auth.revoke_token(Some("https://auth.example.com/revoke")).await.expect("the revocation succeeds");
+    auth.revoke_token(Some("https://auth.example.com/revoke"))
+        .await
+        .expect("the revocation succeeds");
     assert_eq!(
         Some("client_id=my-client-id&client_secret=my-client-secret&token=ref2&token_type_hint=refresh_token"),
         client.last_body().as_deref()
     );
-    let error = auth.try_auth_headers().await.expect_err("the session is gone");
+    let error = auth
+        .try_auth_headers()
+        .await
+        .expect_err("the session is gone");
     assert_eq!(
         Some(&OAuth2AuthorizationCodeException::CodeNotExchanged),
         error.downcast_ref::<OAuth2AuthorizationCodeException>()

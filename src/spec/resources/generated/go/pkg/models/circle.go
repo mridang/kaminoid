@@ -17,9 +17,9 @@ import (
 
 // Circle is a model class generated from the OpenAPI schema.
 type Circle struct {
-	ShapeType string `json:"shapeType"`
-	Label *string `json:"label,omitempty"`
-	Radius float64 `json:"radius"`
+	ShapeType string  `json:"shapeType"`
+	Label     *string `json:"label,omitempty"`
+	Radius    float64 `json:"radius"`
 }
 
 // Equal reports whether this Circle is value-equal to other.
@@ -69,7 +69,7 @@ func (o Circle) WithRadius(value float64) Circle {
 func NewCircle(radius float64) *Circle {
 	var defaultShapeType string = "Circle"
 	return &Circle{
-		Radius: radius,
+		Radius:    radius,
 		ShapeType: defaultShapeType,
 	}
 }

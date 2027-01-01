@@ -107,5 +107,4 @@ defmodule PetstoreClient.Models.WireNameShapes do
       code: "String.t()"
     }
   end
-
 end

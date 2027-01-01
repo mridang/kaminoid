@@ -10,17 +10,14 @@ class SubmitTicketResponseHeaders {
   final List<String>? setCookie;
 
   /// Creates the headers from values already parsed.
-  const SubmitTicketResponseHeaders({
-    this.setCookie,
-  });
+  const SubmitTicketResponseHeaders({this.setCookie});
 
   /// Reads each declared header from [headers] by name, in any case. An absent
   /// header leaves its field null; a value that does not parse as the declared
   /// type raises [SerializationException]. A `Set-Cookie` field is the list of
   /// every line the response carried, never a joined string.
-  factory SubmitTicketResponseHeaders.from(ResponseHeaders headers) => SubmitTicketResponseHeaders(
-        setCookie: _lines(headers, 'Set-Cookie'),
-      );
+  factory SubmitTicketResponseHeaders.from(ResponseHeaders headers) =>
+      SubmitTicketResponseHeaders(setCookie: _lines(headers, 'Set-Cookie'));
 
   /// Every line of the header [name], or null when the response did not carry
   /// it.

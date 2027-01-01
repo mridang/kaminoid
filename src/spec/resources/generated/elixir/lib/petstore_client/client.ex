@@ -188,7 +188,11 @@ defmodule PetstoreClient.Client do
     api_client = PetstoreClient.DefaultApiClient.new(transport_options)
 
     authenticator = authenticator && inject_api_client(authenticator, api_client)
-    credentials = Enum.map(credentials, fn {scheme_id, credential} -> {scheme_id, inject_api_client(credential, api_client)} end)
+
+    credentials =
+      Enum.map(credentials, fn {scheme_id, credential} ->
+        {scheme_id, inject_api_client(credential, api_client)}
+      end)
 
     host_source = authenticator || credentials |> hd() |> elem(1)
     credentials = Map.new(credentials)
@@ -207,12 +211,15 @@ defmodule PetstoreClient.Client do
       authenticator: authenticator,
       config: config,
       schemes: credentials,
-      adoptions: PetstoreClient.Api.AdoptionsApi.new(api_client, config, authenticator, credentials),
-      documents: PetstoreClient.Api.DocumentsApi.new(api_client, config, authenticator, credentials),
+      adoptions:
+        PetstoreClient.Api.AdoptionsApi.new(api_client, config, authenticator, credentials),
+      documents:
+        PetstoreClient.Api.DocumentsApi.new(api_client, config, authenticator, credentials),
       health: PetstoreClient.Api.HealthApi.new(api_client, config, authenticator, credentials),
       notices: PetstoreClient.Api.NoticesApi.new(api_client, config, authenticator, credentials),
       pet: PetstoreClient.Api.PetApi.new(api_client, config, authenticator, credentials),
-      problems: PetstoreClient.Api.ProblemsApi.new(api_client, config, authenticator, credentials),
+      problems:
+        PetstoreClient.Api.ProblemsApi.new(api_client, config, authenticator, credentials),
       store: PetstoreClient.Api.StoreApi.new(api_client, config, authenticator, credentials),
       tasks: PetstoreClient.Api.TasksApi.new(api_client, config, authenticator, credentials)
     }
@@ -242,9 +249,15 @@ defmodule PetstoreClient.Client do
 
     A configured client instance.
   """
-  @spec with_token(String.t(), String.t(), PetstoreClient.TransportOptions.t() | nil, keyword()) :: t()
+  @spec with_token(String.t(), String.t(), PetstoreClient.TransportOptions.t() | nil, keyword()) ::
+          t()
   def with_token(host, access_token, transport_options \\ nil, opts \\ []) do
-    new(PetstoreClient.Auth.BearerAuthenticator.new(host, access_token), transport_options, [], opts)
+    new(
+      PetstoreClient.Auth.BearerAuthenticator.new(host, access_token),
+      transport_options,
+      [],
+      opts
+    )
   end
 
   @doc """
@@ -404,7 +417,9 @@ defmodule PetstoreClient.Client do
     :ok = PetstoreClient.DefaultApiClient.close(api_client)
 
     if PetstoreClient.DefaultApiClient.claim_release(api_client) do
-      PetstoreClient.Api.BaseApi.release_authenticators([client.authenticator | Map.values(client.schemes)])
+      PetstoreClient.Api.BaseApi.release_authenticators([
+        client.authenticator | Map.values(client.schemes)
+      ])
     end
 
     :ok

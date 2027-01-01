@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,87 +15,89 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /**
- * Abstract base class providing default implementations for optional
- * {@link Authenticator} methods. Concrete authenticators should extend this class.
+ * Abstract base class providing default implementations for optional {@link Authenticator} methods.
+ * Concrete authenticators should extend this class.
  */
 public abstract class BaseAuthenticator implements Authenticator {
 
-    private final ChallengeResponder challengeResponder;
+  private final ChallengeResponder challengeResponder;
 
-    /** Creates a new authenticator. */
-    protected BaseAuthenticator() {
-        this(new ChallengeResponder());
+  /** Creates a new authenticator. */
+  protected BaseAuthenticator() {
+    this(new ChallengeResponder());
+  }
+
+  /**
+   * Creates an authenticator that answers challenges together with another one, for a view of the
+   * same credentials.
+   *
+   * @param challengeResponder the responder of the other authenticator
+   */
+  protected BaseAuthenticator(ChallengeResponder challengeResponder) {
+    this.challengeResponder = challengeResponder;
+  }
+
+  /**
+   * Refuses an empty client id or client secret. Like {@link #requireNoControlCharacters}, it
+   * throws here and not in the constructor of the caller.
+   *
+   * @param clientId the OAuth2 client id
+   * @param clientSecret the OAuth2 client secret
+   * @throws IllegalArgumentException if either is missing or empty
+   */
+  protected static void requireClientCredentials(String clientId, String clientSecret) {
+    if (clientId == null || clientId.isEmpty() || clientSecret == null || clientSecret.isEmpty()) {
+      throw new IllegalArgumentException(
+          "OAuth2 client credentials need both a client id and a client secret");
     }
+  }
 
-    /**
-     * Creates an authenticator that answers challenges together with another one, for a view of the
-     * same credentials.
-     *
-     * @param challengeResponder the responder of the other authenticator
-     */
-    protected BaseAuthenticator(ChallengeResponder challengeResponder) {
-        this.challengeResponder = challengeResponder;
+  /**
+   * Returns an OAuth2 credential, or refuses it when it holds CR, LF or NUL, which would let a
+   * value read from an environment variable or a prompt smuggle a header. The refusal is thrown
+   * here, and not in the constructor of the caller, which could then not be extended without
+   * tripping SpotBugs CT_CONSTRUCTOR_THROW.
+   *
+   * @param name what the credential is, for the message
+   * @param value the credential
+   * @return the credential
+   * @throws IllegalArgumentException if the credential holds CR, LF or NUL
+   */
+  protected static String requireNoControlCharacters(String name, String value) {
+    if (value.chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
+      throw new IllegalArgumentException(
+          "OAuth2 " + name + " must not contain CR, LF, or NUL characters");
     }
+    return value;
+  }
 
-    /**
-     * Refuses an empty client id or client secret. Like {@link #requireNoControlCharacters}, it throws here and
-     * not in the constructor of the caller.
-     *
-     * @param clientId     the OAuth2 client id
-     * @param clientSecret the OAuth2 client secret
-     * @throws IllegalArgumentException if either is missing or empty
-     */
-    protected static void requireClientCredentials(String clientId, String clientSecret) {
-        if (clientId == null || clientId.isEmpty() || clientSecret == null || clientSecret.isEmpty()) {
-            throw new IllegalArgumentException("OAuth2 client credentials need both a client id and a client secret");
-        }
-    }
+  /**
+   * Set the callback that answers the challenge of a call the API refused with 401 or 403. When it
+   * returns new credentials the call is sent once more with them, and later calls use them too.
+   * Setting a callback goes back to the credentials of this authenticator.
+   *
+   * @param challengeCallback the callback, or {@code null} to remove it
+   */
+  public void setChallengeCallback(@Nullable ChallengeCallback challengeCallback) {
+    challengeResponder.setCallback(challengeCallback);
+  }
 
-    /**
-     * Returns an OAuth2 credential, or refuses it when it holds CR, LF or NUL, which would let a value read
-     * from an environment variable or a prompt smuggle a header. The refusal is thrown here, and not in the
-     * constructor of the caller, which could then not be extended without tripping SpotBugs
-     * CT_CONSTRUCTOR_THROW.
-     *
-     * @param name  what the credential is, for the message
-     * @param value the credential
-     * @return the credential
-     * @throws IllegalArgumentException if the credential holds CR, LF or NUL
-     */
-    protected static String requireNoControlCharacters(String name, String value) {
-        if (value.chars().anyMatch(c -> c == '\r' || c == '\n' || c == '\0')) {
-            throw new IllegalArgumentException("OAuth2 " + name + " must not contain CR, LF, or NUL characters");
-        }
-        return value;
-    }
+  /**
+   * The state of the challenge callback. This is an internal contract of the SDK: it is public only
+   * because the dispatch lives in another package.
+   *
+   * @return the responder
+   */
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP",
+      justification = "the dispatch works on the state itself")
+  public final ChallengeResponder challengeResponder() {
+    return challengeResponder;
+  }
 
-    /**
-     * Set the callback that answers the challenge of a call the API refused with 401 or 403. When
-     * it returns new credentials the call is sent once more with them, and later calls use them too.
-     * Setting a callback goes back to the credentials of this authenticator.
-     *
-     * @param challengeCallback the callback, or {@code null} to remove it
-     */
-    public void setChallengeCallback(@Nullable ChallengeCallback challengeCallback) {
-        challengeResponder.setCallback(challengeCallback);
-    }
+  @Override
+  public abstract String getHost();
 
-    /**
-     * The state of the challenge callback. This is an internal contract of the SDK: it is public only
-     * because the dispatch lives in another package.
-     *
-     * @return the responder
-     */
-    @SuppressFBWarnings(
-            value = "EI_EXPOSE_REP",
-            justification = "the dispatch works on the state itself")
-    public final ChallengeResponder challengeResponder() {
-        return challengeResponder;
-    }
-
-    @Override
-    public abstract String getHost();
-
-    @Override
-    public abstract Map<String, String> getAuthHeaders();
+  @Override
+  public abstract Map<String, String> getAuthHeaders();
 }

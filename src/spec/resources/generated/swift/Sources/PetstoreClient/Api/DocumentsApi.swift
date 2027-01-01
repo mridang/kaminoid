@@ -11,107 +11,118 @@ import Foundation
 
 /// DocumentsApi provides methods for the Documents API group.
 public final class DocumentsApi: BaseApi, DocumentsApiProtocol, @unchecked Sendable {
-    /// Creates a new `DocumentsApi`.
-    public override init(
-        apiClient: ApiClient? = nil, config: Configuration? = nil, authenticator: Authenticator? = nil,
-        schemeAuthenticators: [String: Authenticator] = [:]
-    ) {
-        super.init(
-            apiClient: apiClient, config: config, authenticator: authenticator,
-            schemeAuthenticators: schemeAuthenticators)
+  /// Creates a new `DocumentsApi`.
+  public override init(
+    apiClient: ApiClient? = nil, config: Configuration? = nil, authenticator: Authenticator? = nil,
+    schemeAuthenticators: [String: Authenticator] = [:]
+  ) {
+    super.init(
+      apiClient: apiClient, config: config, authenticator: authenticator,
+      schemeAuthenticators: schemeAuthenticators)
+  }
+
+  /* What the specification says about searchDocuments. */
+  private static let searchDocumentsMetadata = OperationMetadata(
+    operationId: "searchDocuments",
+    method: "GET",
+    urlTemplate: "/search/documents",
+    tags: ["documents"],
+    summary: "",
+    deprecated: false,
+    security: [],
+    extensions: [:])
+
+  ///
+  /// - Parameters:
+  ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// - Tags: documents
+  public func searchDocuments(options: SearchDocumentsOptions? = nil) async throws -> DocumentShapes
+  {
+    let result = try await searchDocumentsWithHTTPInfo(options: options)
+    guard let data = result.data else {
+      throw ApiException(
+        statusCode: result.statusCode,
+        message: "Expected a response body for searchDocuments but received none",
+        responseBody: result.rawBody,
+        responseHeaders: result.headers
+      )
+    }
+    return data
+  }
+
+  /// The searchDocuments operation, with its status code, headers and body.
+  ///
+  /// - Tags: documents
+  public func searchDocumentsWithHTTPInfo(options: SearchDocumentsOptions? = nil) async throws
+    -> ApiResult<DocumentShapes>
+  {
+    let params = try searchDocumentsParams(options: options)
+
+    return try await invokeAPIForResult(params, as: DocumentShapes.self)
+  }
+
+  /* Checks the arguments of searchDocuments and describes its call. */
+  private func searchDocumentsParams(options: SearchDocumentsOptions?) throws -> InvokeAPIParams {
+
+    let path = "/search/documents"
+
+    var queryParams: OrderedParams<Any?> = [:]
+    if let options = options, let val = options.contentTypes {
+      queryParams["contentTypes"] = ValueSerializer.maybeAllowReserved(
+        try ValueSerializer.serializeStyled(
+          "contentTypes", value: val, location: "query", schemaType: "array",
+          collectionFormat: "csv", style: "form", explode: false), allowReserved: false)
     }
 
-    /* What the specification says about searchDocuments. */
-    private static let searchDocumentsMetadata = OperationMetadata(
-        operationId: "searchDocuments",
-        method: "GET",
-        urlTemplate: "/search/documents",
-        tags: ["documents"],
-        summary: "",
-        deprecated: false,
-        security: [],
-        extensions: [:])
+    let headerParams: [String: String] = [:]
 
-    ///
-    /// - Parameters:
-    ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-    ///
-    /// - Tags: documents
-    public func searchDocuments(options: SearchDocumentsOptions? = nil) async throws -> DocumentShapes {
-        let result = try await searchDocumentsWithHTTPInfo(options: options)
-        guard let data = result.data else {
-            throw ApiException(
-                statusCode: result.statusCode,
-                message: "Expected a response body for searchDocuments but received none",
-                responseBody: result.rawBody,
-                responseHeaders: result.headers
-            )
-        }
-        return data
-    }
+    let requestBody: Any? = nil
+    return try atRequestUrl(
+      InvokeAPIParams(
+        method: Self.searchDocumentsMetadata.method,
+        path: path,
+        queryParams: queryParams,
+        headerParams: headerParams,
+        body: requestBody,
+        accepts: ["application/json"],
+        contentType: "application/json",
+        returnType: "DocumentShapes",
+        auth: BaseApi.noAuthSentinel,
+        operation: "DocumentsApi.searchDocuments",
+        operationId: Self.searchDocumentsMetadata.operationId,
+        urlTemplate: Self.searchDocumentsMetadata.urlTemplate,
+        metadata: Self.searchDocumentsMetadata,
+        timeout: options?.timeout,
+        requestHeaders: options?.headers,
+        omitHeaders: options?.omitHeaders,
+        maxRetries: options?.maxRetries,
+        shouldRetry: options?.shouldRetry,
+        rawQuery: options?.rawQuery,
+        rawBodyFields: options?.rawBody,
+        requestUrl: options?.requestUrl
+      ))
+  }
 
-    /// The searchDocuments operation, with its status code, headers and body.
-    ///
-    /// - Tags: documents
-    public func searchDocumentsWithHTTPInfo(options: SearchDocumentsOptions? = nil) async throws -> ApiResult<DocumentShapes> {
-        let params = try searchDocumentsParams(options: options)
+  /// Builds the request of searchDocuments and returns it without sending it: the method, the URL,
+  /// the headers with the credential, and the body. The arguments are those of the operation, and the
+  /// call hook is not called.
+  ///
+  /// - Tags: documents
+  public func searchDocumentsAsRequest(options: SearchDocumentsOptions? = nil) async throws
+    -> BuiltRequest
+  {
+    return try await buildRequest(searchDocumentsParams(options: options))
+  }
 
-        return try await invokeAPIForResult(params, as: DocumentShapes.self)
-    }
-
-    /* Checks the arguments of searchDocuments and describes its call. */
-    private func searchDocumentsParams(options: SearchDocumentsOptions?) throws -> InvokeAPIParams {
-
-        let path = "/search/documents"
-
-        var queryParams: OrderedParams<Any?> = [:]
-        if let options = options, let val = options.contentTypes {
-            queryParams["contentTypes"] = ValueSerializer.maybeAllowReserved(try ValueSerializer.serializeStyled("contentTypes", value: val, location: "query", schemaType: "array", collectionFormat: "csv", style: "form", explode: false), allowReserved: false)
-        }
-
-        let headerParams: [String: String] = [:]
-
-        let requestBody: Any? = nil
-        return try atRequestUrl(InvokeAPIParams(
-            method: Self.searchDocumentsMetadata.method,
-            path: path,
-            queryParams: queryParams,
-            headerParams: headerParams,
-            body: requestBody,
-            accepts: ["application/json"],
-            contentType: "application/json",
-            returnType: "DocumentShapes",
-            auth: BaseApi.noAuthSentinel,
-            operation: "DocumentsApi.searchDocuments",
-            operationId: Self.searchDocumentsMetadata.operationId,
-            urlTemplate: Self.searchDocumentsMetadata.urlTemplate,
-            metadata: Self.searchDocumentsMetadata,
-            timeout: options?.timeout,
-            requestHeaders: options?.headers,
-            omitHeaders: options?.omitHeaders,
-            maxRetries: options?.maxRetries,
-            shouldRetry: options?.shouldRetry,
-            rawQuery: options?.rawQuery,
-            rawBodyFields: options?.rawBody,
-            requestUrl: options?.requestUrl
-        ))
-    }
-
-    /// Builds the request of searchDocuments and returns it without sending it: the method, the URL,
-    /// the headers with the credential, and the body. The arguments are those of the operation, and the
-    /// call hook is not called.
-    ///
-    /// - Tags: documents
-    public func searchDocumentsAsRequest(options: SearchDocumentsOptions? = nil) async throws -> BuiltRequest {
-        return try await buildRequest(searchDocumentsParams(options: options))
-    }
-
-    /// Performs the searchDocuments operation and returns once the response headers arrive, with the body
-    /// unread and undecoded, so a very large response can be read as a stream. Read the ``ByteStream`` and
-    /// close it.
-    ///
-    /// - Tags: documents
-    public func searchDocumentsWithStreamingResponse(options: SearchDocumentsOptions? = nil) async throws -> ByteStream {
-        return try await openedStream(searchDocumentsParams(options: options))
-    }
+  /// Performs the searchDocuments operation and returns once the response headers arrive, with the body
+  /// unread and undecoded, so a very large response can be read as a stream. Read the ``ByteStream`` and
+  /// close it.
+  ///
+  /// - Tags: documents
+  public func searchDocumentsWithStreamingResponse(options: SearchDocumentsOptions? = nil)
+    async throws -> ByteStream
+  {
+    return try await openedStream(searchDocumentsParams(options: options))
+  }
 }

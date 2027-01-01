@@ -49,8 +49,7 @@ func (o DossierTag) WithoutText() DossierTag {
 
 // NewDossierTag creates a new DossierTag instance.
 func NewDossierTag() *DossierTag {
-	return &DossierTag{
-	}
+	return &DossierTag{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

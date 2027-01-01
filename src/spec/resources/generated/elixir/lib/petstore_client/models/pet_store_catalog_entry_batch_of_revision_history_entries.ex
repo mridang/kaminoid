@@ -15,7 +15,11 @@ defmodule PetstoreClient.Models.PetStoreCatalogEntryBatchOfRevisionHistoryEntrie
   """
 
   @type t :: %__MODULE__{
-          entries: [PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t()] | nil
+          entries:
+            [
+              PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t()
+            ]
+            | nil
         }
 
   defstruct [
@@ -89,8 +93,8 @@ defmodule PetstoreClient.Models.PetStoreCatalogEntryBatchOfRevisionHistoryEntrie
   @spec openapi_types() :: %{atom() => String.t()}
   def openapi_types do
     %{
-      entries: "[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields]"
+      entries:
+        "[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields]"
     }
   end
-
 end

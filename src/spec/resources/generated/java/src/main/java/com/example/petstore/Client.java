@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,6 +11,7 @@
 package com.example.petstore;
 
 import com.example.petstore.api.AdoptionsApi;
+import com.example.petstore.api.BaseApi;
 import com.example.petstore.api.DocumentsApi;
 import com.example.petstore.api.HealthApi;
 import com.example.petstore.api.NoticesApi;
@@ -17,30 +19,29 @@ import com.example.petstore.api.PetApi;
 import com.example.petstore.api.ProblemsApi;
 import com.example.petstore.api.StoreApi;
 import com.example.petstore.api.TasksApi;
-import com.example.petstore.api.BaseApi;
+import com.example.petstore.auth.AdminBasicAuthenticator;
+import com.example.petstore.auth.ApiKeyHeaderAuthenticator;
+import com.example.petstore.auth.ApiKeyQueryAuthenticator;
+import com.example.petstore.auth.ApiKeySchemeAuthenticator;
+import com.example.petstore.auth.ArchiveDigestAuthenticator;
 import com.example.petstore.auth.Authenticator;
 import com.example.petstore.auth.BearerAuthenticator;
 import com.example.petstore.auth.HttpAwareAuthenticator;
+import com.example.petstore.auth.InternalApiKeyAuthenticator;
 import com.example.petstore.auth.PetStoreBasicAuthenticator;
-import com.example.petstore.auth.AdminBasicAuthenticator;
-import com.example.petstore.auth.ArchiveDigestAuthenticator;
 import com.example.petstore.auth.PetStoreBearerAuthenticator;
 import com.example.petstore.auth.ServiceTokenAuthenticator;
-import com.example.petstore.auth.ApiKeyHeaderAuthenticator;
-import com.example.petstore.auth.InternalApiKeyAuthenticator;
-import com.example.petstore.auth.ApiKeyQueryAuthenticator;
 import com.example.petstore.auth.SessionCookieAuthenticator;
-import com.example.petstore.auth.ApiKeySchemeAuthenticator;
-import com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator;
-import com.example.petstore.auth.oauth.LegacyAuthPasswordAuthenticator;
-import com.example.petstore.auth.oauth.UserAuthAuthorizationCodeAuthenticator;
+import com.example.petstore.auth.oauth.AdoptionAuthAuthorizationCodeAuthenticator;
+import com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator;
 import com.example.petstore.auth.oauth.BrowserAuthImplicitAuthenticator;
 import com.example.petstore.auth.oauth.DeviceAuthDeviceAuthorizationAuthenticator;
-import com.example.petstore.auth.oauth.AdoptionAuthAuthorizationCodeAuthenticator;
-import com.example.petstore.auth.oauth.PkceAuthAuthorizationCodeAuthenticator;
-import com.example.petstore.auth.oauth.AdoptionClientAuthClientCredentialsAuthenticator;
-import com.example.petstore.auth.oauth.SsoAuthAuthenticator;
+import com.example.petstore.auth.oauth.LegacyAuthPasswordAuthenticator;
+import com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator;
 import com.example.petstore.auth.oauth.PartnerAuthClientCredentialsAuthenticator;
+import com.example.petstore.auth.oauth.PkceAuthAuthorizationCodeAuthenticator;
+import com.example.petstore.auth.oauth.SsoAuthAuthenticator;
+import com.example.petstore.auth.oauth.UserAuthAuthorizationCodeAuthenticator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -50,18 +51,19 @@ import javax.annotation.Nullable;
 /**
  * Unified entry point for all API services.
  *
- * <p>Takes an {@link Authenticator} (one credential for every operation) or, through
- * {@link #builder(String)}, one optional credential per security scheme named after the
- * scheme, and optionally {@link TransportOptions}. It then exposes each API group as a typed
- * property. If an authenticator implements {@link HttpAwareAuthenticator}, the shared
- * {@link ApiClient} is injected so that authentication HTTP calls (token exchange, discovery)
- * use the same transport configuration as regular API calls.
+ * <p>Takes an {@link Authenticator} (one credential for every operation) or, through {@link
+ * #builder(String)}, one optional credential per security scheme named after the scheme, and
+ * optionally {@link TransportOptions}. It then exposes each API group as a typed property. If an
+ * authenticator implements {@link HttpAwareAuthenticator}, the shared {@link ApiClient} is injected
+ * so that authentication HTTP calls (token exchange, discovery) use the same transport
+ * configuration as regular API calls.
  *
  * <p>Each operation uses the credential of the first scheme in its own security list that the
- * client holds, falls back to the single authenticator when it holds none of them, and sends
- * no credential when there is neither. There is no per-call scheme override.
+ * client holds, falls back to the single authenticator when it holds none of them, and sends no
+ * credential when there is neither. There is no per-call scheme override.
  *
  * <p>Usage:
+ *
  * <pre>{@code
  * // One credential for every operation
  * Client client = new Client(authenticator);
@@ -99,11 +101,11 @@ import javax.annotation.Nullable;
  *     .build();
  * }</pre>
  *
- * <p>The client is {@link AutoCloseable}, and {@link #close()} is graceful and idempotent: it
- * marks the client closed and returns, requests already in flight finish, and the HTTP stack
- * the SDK built itself is released when the last of them completes. It never closes a
- * {@link java.net.http.HttpClient} the caller supplied through {@link TransportOptions}. A
- * request issued after closing fails with an {@link IllegalStateException}.
+ * <p>The client is {@link AutoCloseable}, and {@link #close()} is graceful and idempotent: it marks
+ * the client closed and returns, requests already in flight finish, and the HTTP stack the SDK
+ * built itself is released when the last of them completes. It never closes a {@link
+ * java.net.http.HttpClient} the caller supplied through {@link TransportOptions}. A request issued
+ * after closing fails with an {@link IllegalStateException}.
  */
 @SuppressWarnings("checkstyle:AbbreviationAsWordInName")
 /* A tag the spec spells with an acronym -- BetaOIDCService -- keeps that
@@ -111,611 +113,627 @@ import javax.annotation.Nullable;
  * spells it the same way. */
 public final class Client implements ClientInterface {
 
-    /** The version of this SDK, which the default User-Agent and the telemetry scope carry. */
-    public static final String VERSION = "2.4.1";
+  /** The version of this SDK, which the default User-Agent and the telemetry scope carry. */
+  public static final String VERSION = "2.4.1";
 
-    private final ApiClient apiClient;
+  private final ApiClient apiClient;
 
-    /** Sends the requests of {@link #request}, through the same pipeline as the API groups. */
-    private final Requester requester;
+  /** Sends the requests of {@link #request}, through the same pipeline as the API groups. */
+  private final Requester requester;
 
-    /** API operations for the AdoptionsApi group. */
-    public final AdoptionsApi adoptions;
-    /** API operations for the DocumentsApi group. */
-    public final DocumentsApi documents;
-    /** API operations for the HealthApi group. */
-    public final HealthApi health;
-    /** API operations for the NoticesApi group. */
-    public final NoticesApi notices;
-    /** API operations for the PetApi group. */
-    public final PetApi pet;
-    /** API operations for the ProblemsApi group. */
-    public final ProblemsApi problems;
-    /** API operations for the StoreApi group. */
-    public final StoreApi store;
-    /** API operations for the TasksApi group. */
-    public final TasksApi tasks;
+  /** API operations for the AdoptionsApi group. */
+  public final AdoptionsApi adoptions;
 
-    /**
-     * Creates a new client with the given authenticator and default transport settings.
-     *
-     * @param authenticator provides host URL and auth headers
-     * @throws IllegalArgumentException if the transport cannot be configured (never
-     *     thrown for default transport, which configures no custom CA certificate)
-     */
-    public Client(Authenticator authenticator) {
-        this(authenticator, TransportOptions.builder().build());
+  /** API operations for the DocumentsApi group. */
+  public final DocumentsApi documents;
+
+  /** API operations for the HealthApi group. */
+  public final HealthApi health;
+
+  /** API operations for the NoticesApi group. */
+  public final NoticesApi notices;
+
+  /** API operations for the PetApi group. */
+  public final PetApi pet;
+
+  /** API operations for the ProblemsApi group. */
+  public final ProblemsApi problems;
+
+  /** API operations for the StoreApi group. */
+  public final StoreApi store;
+
+  /** API operations for the TasksApi group. */
+  public final TasksApi tasks;
+
+  /**
+   * Creates a new client with the given authenticator and default transport settings.
+   *
+   * @param authenticator provides host URL and auth headers
+   * @throws IllegalArgumentException if the transport cannot be configured (never thrown for
+   *     default transport, which configures no custom CA certificate)
+   */
+  public Client(Authenticator authenticator) {
+    this(authenticator, TransportOptions.builder().build());
+  }
+
+  /**
+   * Creates a new client with the given authenticator and transport options.
+   *
+   * <p>The authenticator is the credential for every operation. If it implements {@link
+   * HttpAwareAuthenticator}, the shared {@link ApiClient} is injected so that token exchange and
+   * discovery requests use the same proxy, TLS, and timeout settings.
+   *
+   * @param authenticator provides host URL and auth headers
+   * @param transportOptions HTTP transport configuration (proxy, TLS, timeouts, etc.)
+   * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+   */
+  public Client(Authenticator authenticator, TransportOptions transportOptions) {
+    this(hostOf(authenticator), authenticator, Map.of(), transportOptions, null, Map.of());
+  }
+
+  private Client(
+      String host,
+      @Nullable Authenticator authenticator,
+      Map<String, Authenticator> schemeAuthenticators,
+      TransportOptions transportOptions,
+      @Nullable CallHook callHook,
+      Map<String, Object> defaultQueryParams) {
+    ApiClient apiClient = new DelegatingApiClient(transportOptions);
+    this.apiClient = apiClient;
+
+    if (authenticator instanceof HttpAwareAuthenticator httpAware) {
+      httpAware.setApiClient(apiClient);
+    }
+    for (Authenticator scheme : schemeAuthenticators.values()) {
+      if (scheme instanceof HttpAwareAuthenticator httpAware) {
+        httpAware.setApiClient(apiClient);
+      }
+    }
+
+    Configuration config =
+        Configuration.builder()
+            .baseUrl(host)
+            .callHook(callHook)
+            .defaultQueryParams(defaultQueryParams)
+            .build();
+    this.requester = new Requester(apiClient, config, authenticator, schemeAuthenticators);
+    this.adoptions = new AdoptionsApi(apiClient, config, authenticator, schemeAuthenticators);
+    this.documents = new DocumentsApi(apiClient, config, authenticator, schemeAuthenticators);
+    this.health = new HealthApi(apiClient, config, authenticator, schemeAuthenticators);
+    this.notices = new NoticesApi(apiClient, config, authenticator, schemeAuthenticators);
+    this.pet = new PetApi(apiClient, config, authenticator, schemeAuthenticators);
+    this.problems = new ProblemsApi(apiClient, config, authenticator, schemeAuthenticators);
+    this.store = new StoreApi(apiClient, config, authenticator, schemeAuthenticators);
+    this.tasks = new TasksApi(apiClient, config, authenticator, schemeAuthenticators);
+  }
+
+  private static String hostOf(Authenticator authenticator) {
+    return Objects.requireNonNull(authenticator, "authenticator").getHost();
+  }
+
+  /**
+   * Starts a client that holds one optional credential per security scheme, each named after its
+   * scheme. An operation uses the credential of the first scheme in its own security list that the
+   * client holds; an operation none of whose schemes has a credential is sent without one.
+   *
+   * @param host API base URL
+   * @return a builder for the client
+   */
+  public static Builder builder(String host) {
+    return new Builder(host);
+  }
+
+  /** Builds a client that holds one credential per security scheme. */
+  public static final class Builder {
+
+    private final String host;
+    private final Map<String, Authenticator> schemes = new LinkedHashMap<>();
+    @Nullable private TransportOptions transportOptions;
+    @Nullable private CallHook callHook;
+    private final Map<String, Object> defaultQueryParams = new LinkedHashMap<>();
+
+    private Builder(String host) {
+      this.host = Objects.requireNonNull(host, "host");
     }
 
     /**
-     * Creates a new client with the given authenticator and transport options.
+     * Sets the credential for the {@code petStoreBasic} security scheme.
      *
-     * <p>The authenticator is the credential for every operation. If it implements
-     * {@link HttpAwareAuthenticator}, the shared {@link ApiClient} is injected so that token
-     * exchange and discovery requests use the same proxy, TLS, and timeout settings.
-     *
-     * @param authenticator  provides host URL and auth headers
-     * @param transportOptions HTTP transport configuration (proxy, TLS, timeouts, etc.)
-     * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    public Client(Authenticator authenticator, TransportOptions transportOptions) {
-        this(hostOf(authenticator), authenticator, Map.of(), transportOptions, null, Map.of());
-    }
-
-    private Client(
-            String host,
-            @Nullable Authenticator authenticator,
-            Map<String, Authenticator> schemeAuthenticators,
-            TransportOptions transportOptions,
-            @Nullable CallHook callHook,
-            Map<String, Object> defaultQueryParams) {
-        ApiClient apiClient = new DelegatingApiClient(transportOptions);
-        this.apiClient = apiClient;
-
-        if (authenticator instanceof HttpAwareAuthenticator httpAware) {
-            httpAware.setApiClient(apiClient);
-        }
-        for (Authenticator scheme : schemeAuthenticators.values()) {
-            if (scheme instanceof HttpAwareAuthenticator httpAware) {
-                httpAware.setApiClient(apiClient);
-            }
-        }
-
-        Configuration config = Configuration.builder()
-                .baseUrl(host)
-                .callHook(callHook)
-                .defaultQueryParams(defaultQueryParams)
-                .build();
-        this.requester = new Requester(apiClient, config, authenticator, schemeAuthenticators);
-        this.adoptions = new AdoptionsApi(apiClient, config, authenticator, schemeAuthenticators);
-        this.documents = new DocumentsApi(apiClient, config, authenticator, schemeAuthenticators);
-        this.health = new HealthApi(apiClient, config, authenticator, schemeAuthenticators);
-        this.notices = new NoticesApi(apiClient, config, authenticator, schemeAuthenticators);
-        this.pet = new PetApi(apiClient, config, authenticator, schemeAuthenticators);
-        this.problems = new ProblemsApi(apiClient, config, authenticator, schemeAuthenticators);
-        this.store = new StoreApi(apiClient, config, authenticator, schemeAuthenticators);
-        this.tasks = new TasksApi(apiClient, config, authenticator, schemeAuthenticators);
-    }
-
-    private static String hostOf(Authenticator authenticator) {
-        return Objects.requireNonNull(authenticator, "authenticator").getHost();
+    public Builder petStoreBasic(@Nullable PetStoreBasicAuthenticator authenticator) {
+      return scheme("petStoreBasic", authenticator);
     }
 
     /**
-     * Starts a client that holds one optional credential per security scheme, each named after
-     * its scheme. An operation uses the credential of the first scheme in its own security list
-     * that the client holds; an operation none of whose schemes has a credential is sent
-     * without one.
+     * Sets the credential for the {@code adminBasic} security scheme.
      *
-     * @param host API base URL
-     * @return a builder for the client
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    public static Builder builder(String host) {
-        return new Builder(host);
-    }
-
-    /** Builds a client that holds one credential per security scheme. */
-    public static final class Builder {
-
-        private final String host;
-        private final Map<String, Authenticator> schemes = new LinkedHashMap<>();
-        @Nullable private TransportOptions transportOptions;
-        @Nullable private CallHook callHook;
-        private final Map<String, Object> defaultQueryParams = new LinkedHashMap<>();
-
-        private Builder(String host) {
-            this.host = Objects.requireNonNull(host, "host");
-        }
-
-        /**
-         * Sets the credential for the {@code petStoreBasic} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder petStoreBasic(@Nullable PetStoreBasicAuthenticator authenticator) {
-            return scheme("petStoreBasic", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code adminBasic} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder adminBasic(@Nullable AdminBasicAuthenticator authenticator) {
-            return scheme("adminBasic", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code archiveDigest} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder archiveDigest(@Nullable ArchiveDigestAuthenticator authenticator) {
-            return scheme("archiveDigest", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code petStoreBearer} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder petStoreBearer(@Nullable PetStoreBearerAuthenticator authenticator) {
-            return scheme("petStoreBearer", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code serviceToken} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder serviceToken(@Nullable ServiceTokenAuthenticator authenticator) {
-            return scheme("serviceToken", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code apiKeyHeader} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder apiKeyHeader(@Nullable ApiKeyHeaderAuthenticator authenticator) {
-            return scheme("apiKeyHeader", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code internalApiKey} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder internalApiKey(@Nullable InternalApiKeyAuthenticator authenticator) {
-            return scheme("internalApiKey", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code apiKeyQuery} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder apiKeyQuery(@Nullable ApiKeyQueryAuthenticator authenticator) {
-            return scheme("apiKeyQuery", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code sessionCookie} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder sessionCookie(@Nullable SessionCookieAuthenticator authenticator) {
-            return scheme("sessionCookie", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code api_key} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder apiKey(@Nullable ApiKeySchemeAuthenticator authenticator) {
-            return scheme("api_key", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code machineAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder machineAuth(@Nullable MachineAuthClientCredentialsAuthenticator authenticator) {
-            return scheme("machineAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code legacyAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder legacyAuth(@Nullable LegacyAuthPasswordAuthenticator authenticator) {
-            return scheme("legacyAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code userAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder userAuth(@Nullable UserAuthAuthorizationCodeAuthenticator authenticator) {
-            return scheme("userAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code browserAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder browserAuth(@Nullable BrowserAuthImplicitAuthenticator authenticator) {
-            return scheme("browserAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code deviceAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder deviceAuth(@Nullable DeviceAuthDeviceAuthorizationAuthenticator authenticator) {
-            return scheme("deviceAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code adoptionAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder adoptionAuth(@Nullable AdoptionAuthAuthorizationCodeAuthenticator authenticator) {
-            return scheme("adoptionAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code pkceAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder pkceAuth(@Nullable PkceAuthAuthorizationCodeAuthenticator authenticator) {
-            return scheme("pkceAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code adoptionClientAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder adoptionClientAuth(@Nullable AdoptionClientAuthClientCredentialsAuthenticator authenticator) {
-            return scheme("adoptionClientAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code ssoAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder ssoAuth(@Nullable SsoAuthAuthenticator authenticator) {
-            return scheme("ssoAuth", authenticator);
-        }
-
-        /**
-         * Sets the credential for the {@code partnerAuth} security scheme.
-         *
-         * @param authenticator the credential, or {@code null} for none
-         * @return this builder
-         */
-        public Builder partnerAuth(@Nullable PartnerAuthClientCredentialsAuthenticator authenticator) {
-            return scheme("partnerAuth", authenticator);
-        }
-
-        /**
-         * Sets the HTTP transport configuration (proxy, TLS, timeouts, etc.).
-         *
-         * @param transportOptions the transport options, or {@code null} for the defaults
-         * @return this builder
-         */
-        public Builder transportOptions(@Nullable TransportOptions transportOptions) {
-            this.transportOptions = transportOptions;
-            return this;
-        }
-
-        /**
-         * Sets the hook that runs around every operation call. Combine several with
-         * {@link CallHook#chain(CallHook...)}.
-         *
-         * @param callHook the hook, or {@code null} for none
-         * @return this builder
-         */
-        public Builder callHook(@Nullable CallHook callHook) {
-            this.callHook = callHook;
-            return this;
-        }
-
-        /**
-         * Sets query parameters that every request of the client carries, for example a tenant or
-         * an API version. A parameter the call sends itself under the same name wins.
-         *
-         * @param params the values by name: a string, number or boolean, or a list of them
-         * @return this builder
-         */
-        public Builder defaultQueryParams(Map<String, ?> params) {
-            this.defaultQueryParams.putAll(params);
-            return this;
-        }
-
-        /**
-         * Creates the client.
-         *
-         * @return the configured client
-         * @throws IllegalArgumentException if a configured custom CA certificate cannot be read
-         *     or parsed
-         */
-        public Client build() {
-            TransportOptions transport =
-                    transportOptions != null ? transportOptions : TransportOptions.builder().build();
-            return new Client(host, null, new LinkedHashMap<>(schemes), transport, callHook, defaultQueryParams);
-        }
-
-        private Builder scheme(String schemeId, @Nullable Authenticator authenticator) {
-            if (authenticator == null) {
-                schemes.remove(schemeId);
-            } else {
-                schemes.put(schemeId, authenticator);
-            }
-            return this;
-        }
+    public Builder adminBasic(@Nullable AdminBasicAuthenticator authenticator) {
+      return scheme("adminBasic", authenticator);
     }
 
     /**
-     * Returns the API operations of the AdoptionsApi group, the interface form of the
-     * {@link #adoptions} field.
+     * Sets the credential for the {@code archiveDigest} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public AdoptionsApi getAdoptions() {
-        return adoptions;
+    public Builder archiveDigest(@Nullable ArchiveDigestAuthenticator authenticator) {
+      return scheme("archiveDigest", authenticator);
     }
 
     /**
-     * Returns the API operations of the DocumentsApi group, the interface form of the
-     * {@link #documents} field.
+     * Sets the credential for the {@code petStoreBearer} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public DocumentsApi getDocuments() {
-        return documents;
+    public Builder petStoreBearer(@Nullable PetStoreBearerAuthenticator authenticator) {
+      return scheme("petStoreBearer", authenticator);
     }
 
     /**
-     * Returns the API operations of the HealthApi group, the interface form of the
-     * {@link #health} field.
+     * Sets the credential for the {@code serviceToken} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public HealthApi getHealth() {
-        return health;
+    public Builder serviceToken(@Nullable ServiceTokenAuthenticator authenticator) {
+      return scheme("serviceToken", authenticator);
     }
 
     /**
-     * Returns the API operations of the NoticesApi group, the interface form of the
-     * {@link #notices} field.
+     * Sets the credential for the {@code apiKeyHeader} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public NoticesApi getNotices() {
-        return notices;
+    public Builder apiKeyHeader(@Nullable ApiKeyHeaderAuthenticator authenticator) {
+      return scheme("apiKeyHeader", authenticator);
     }
 
     /**
-     * Returns the API operations of the PetApi group, the interface form of the
-     * {@link #pet} field.
+     * Sets the credential for the {@code internalApiKey} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public PetApi getPet() {
-        return pet;
+    public Builder internalApiKey(@Nullable InternalApiKeyAuthenticator authenticator) {
+      return scheme("internalApiKey", authenticator);
     }
 
     /**
-     * Returns the API operations of the ProblemsApi group, the interface form of the
-     * {@link #problems} field.
+     * Sets the credential for the {@code apiKeyQuery} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public ProblemsApi getProblems() {
-        return problems;
+    public Builder apiKeyQuery(@Nullable ApiKeyQueryAuthenticator authenticator) {
+      return scheme("apiKeyQuery", authenticator);
     }
 
     /**
-     * Returns the API operations of the StoreApi group, the interface form of the
-     * {@link #store} field.
+     * Sets the credential for the {@code sessionCookie} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public StoreApi getStore() {
-        return store;
+    public Builder sessionCookie(@Nullable SessionCookieAuthenticator authenticator) {
+      return scheme("sessionCookie", authenticator);
     }
 
     /**
-     * Returns the API operations of the TasksApi group, the interface form of the
-     * {@link #tasks} field.
+     * Sets the credential for the {@code api_key} security scheme.
      *
-     * @return the group
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public TasksApi getTasks() {
-        return tasks;
+    public Builder apiKey(@Nullable ApiKeySchemeAuthenticator authenticator) {
+      return scheme("api_key", authenticator);
     }
 
     /**
-     * Sends a request to an endpoint the document does not describe. It goes through the same
-     * authentication, default headers and query parameters, call hook, retries, redirects, timeout and errors as a
-     * documented operation, and the call hook sees the operation id {@code request} and
-     * the path as the URL template. A non-2xx answer raises the typed error of its status.
+     * Sets the credential for the {@code machineAuth} security scheme.
      *
-     * @param method  one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE, in any case
-     * @param path    a path that starts with {@code /}, which is joined to the base URL, or an
-     *     absolute {@code http} or {@code https} URL, which is used as it is and gets the credential
-     *     of the client only when its scheme, host and port are those of the base URL or of one of
-     *     the {@code credentialOrigins} of the options
-     * @param query   query values by name: a string, number or boolean, or a list of them (the key
-     *     repeats); a {@code null} value is left out; {@code null} for none
-     * @param headers request headers, which win over the default headers, or {@code null}
-     * @param body    any JSON value, sent as {@code application/json} unless {@code headers} names
-     *     its own content type, or {@code null} to send no body
-     * @param options settings for this call only, or {@code null} to use the client's
-     * @return the status code, the headers, the raw body and, when the answer is JSON and not empty,
-     *     the decoded JSON as maps, lists, strings, numbers, booleans and {@code null}
-     * @throws IllegalArgumentException if the method or the path is not accepted
-     * @throws com.example.petstore.errors.ApiException if the call fails
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    public ApiResult<Object> request(
-            String method,
-            String path,
-            @Nullable Map<String, Object> query,
-            @Nullable Map<String, String> headers,
-            @Nullable Object body,
-            @Nullable RequestOptions options) {
-        return requester.send(
-                method,
-                path,
-                query,
-                headers,
-                body,
-                options == null ? null : options.timeout(),
-                options == null ? null : options.maxRetries(),
-                options == null ? List.of() : options.credentialOrigins(),
-                options == null ? null : options.omitHeaders(),
-                options == null ? null : options.shouldRetry());
-    }
-
-    /** The API class behind {@link #request}: it holds no operation, only the shared pipeline. */
-    private static final class Requester extends BaseApi {
-
-        Requester(
-                ApiClient apiClient,
-                Configuration config,
-                @Nullable Authenticator authenticator,
-                Map<String, Authenticator> schemeAuthenticators) {
-            super(apiClient, config, authenticator, schemeAuthenticators);
-        }
-
-        ApiResult<Object> send(
-                String method,
-                String path,
-                @Nullable Map<String, Object> query,
-                @Nullable Map<String, String> headers,
-                @Nullable Object body,
-                @Nullable Integer timeoutMillis,
-                @Nullable Integer maxRetries,
-                List<String> credentialOrigins,
-                @Nullable List<String> omitHeaders,
-                @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
-            return invokeRequest(
-                    method, path, query, headers, body, timeoutMillis, maxRetries, credentialOrigins,
-                    omitHeaders, shouldRetry);
-        }
+    public Builder machineAuth(@Nullable MachineAuthClientCredentialsAuthenticator authenticator) {
+      return scheme("machineAuth", authenticator);
     }
 
     /**
-     * Closes the client gracefully. The first call marks it closed and returns at once; requests
-     * already in flight finish, and the HTTP stack the SDK built is released when the last of
-     * them completes. Later calls do nothing. A transport the caller supplied is never closed,
-     * and a request issued after closing fails with an {@link IllegalStateException}.
+     * Sets the credential for the {@code legacyAuth} security scheme.
+     *
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    @Override
-    public void close() {
-        apiClient.close();
-    }
-
-    /** The transport shared by every API group; for tests in this package. */
-    ApiClient transport() {
-        return apiClient;
+    public Builder legacyAuth(@Nullable LegacyAuthPasswordAuthenticator authenticator) {
+      return scheme("legacyAuth", authenticator);
     }
 
     /**
-     * Creates a client authenticated with a static Bearer token.
+     * Sets the credential for the {@code userAuth} security scheme.
      *
-     * @param host             API base URL
-     * @param accessToken      Bearer token
-     * @param transportOptions optional HTTP transport configuration (proxy, TLS, timeouts, etc.)
-     * @return configured client instance
-     * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    public static Client withToken(
-            String host,
-            String accessToken,
-            @javax.annotation.Nullable TransportOptions transportOptions) {
-        return (transportOptions != null)
-                ? new Client(new BearerAuthenticator(host, accessToken), transportOptions)
-                : new Client(new BearerAuthenticator(host, accessToken));
+    public Builder userAuth(@Nullable UserAuthAuthorizationCodeAuthenticator authenticator) {
+      return scheme("userAuth", authenticator);
     }
 
     /**
-     * Creates a client authenticated with a static Bearer token.
+     * Sets the credential for the {@code browserAuth} security scheme.
      *
-     * @param host        API base URL
-     * @param accessToken Bearer token
-     * @return configured client instance
-     * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    public static Client withToken(String host, String accessToken) {
-        return withToken(host, accessToken, null);
+    public Builder browserAuth(@Nullable BrowserAuthImplicitAuthenticator authenticator) {
+      return scheme("browserAuth", authenticator);
     }
 
     /**
-     * Creates a client from any {@link Authenticator} implementation with default transport.
+     * Sets the credential for the {@code deviceAuth} security scheme.
      *
-     * <p>This is the generic entry point for bespoke authentication strategies such as
-     * OAuth2 client credentials, JWT private-key (service account), or a personal access
-     * token (PAT). Supply any {@link Authenticator} implementation; if it also implements
-     * {@link HttpAwareAuthenticator}, the shared {@link ApiClient} is injected so its HTTP
-     * calls reuse the same transport configuration.
-     *
-     * @param authenticator provides host URL and auth headers
-     * @return configured client instance
-     * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    public static Client withAuthenticator(Authenticator authenticator) {
-        return new Client(authenticator);
+    public Builder deviceAuth(@Nullable DeviceAuthDeviceAuthorizationAuthenticator authenticator) {
+      return scheme("deviceAuth", authenticator);
     }
 
     /**
-     * Creates a client from any {@link Authenticator} implementation with the given transport.
+     * Sets the credential for the {@code adoptionAuth} security scheme.
      *
-     * @param authenticator    provides host URL and auth headers
-     * @param transportOptions HTTP transport configuration (proxy, TLS, timeouts, etc.)
-     * @return configured client instance
-     * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
      */
-    public static Client withAuthenticator(
-            Authenticator authenticator, TransportOptions transportOptions) {
-        return new Client(authenticator, transportOptions);
+    public Builder adoptionAuth(
+        @Nullable AdoptionAuthAuthorizationCodeAuthenticator authenticator) {
+      return scheme("adoptionAuth", authenticator);
     }
+
+    /**
+     * Sets the credential for the {@code pkceAuth} security scheme.
+     *
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
+     */
+    public Builder pkceAuth(@Nullable PkceAuthAuthorizationCodeAuthenticator authenticator) {
+      return scheme("pkceAuth", authenticator);
+    }
+
+    /**
+     * Sets the credential for the {@code adoptionClientAuth} security scheme.
+     *
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
+     */
+    public Builder adoptionClientAuth(
+        @Nullable AdoptionClientAuthClientCredentialsAuthenticator authenticator) {
+      return scheme("adoptionClientAuth", authenticator);
+    }
+
+    /**
+     * Sets the credential for the {@code ssoAuth} security scheme.
+     *
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
+     */
+    public Builder ssoAuth(@Nullable SsoAuthAuthenticator authenticator) {
+      return scheme("ssoAuth", authenticator);
+    }
+
+    /**
+     * Sets the credential for the {@code partnerAuth} security scheme.
+     *
+     * @param authenticator the credential, or {@code null} for none
+     * @return this builder
+     */
+    public Builder partnerAuth(@Nullable PartnerAuthClientCredentialsAuthenticator authenticator) {
+      return scheme("partnerAuth", authenticator);
+    }
+
+    /**
+     * Sets the HTTP transport configuration (proxy, TLS, timeouts, etc.).
+     *
+     * @param transportOptions the transport options, or {@code null} for the defaults
+     * @return this builder
+     */
+    public Builder transportOptions(@Nullable TransportOptions transportOptions) {
+      this.transportOptions = transportOptions;
+      return this;
+    }
+
+    /**
+     * Sets the hook that runs around every operation call. Combine several with {@link
+     * CallHook#chain(CallHook...)}.
+     *
+     * @param callHook the hook, or {@code null} for none
+     * @return this builder
+     */
+    public Builder callHook(@Nullable CallHook callHook) {
+      this.callHook = callHook;
+      return this;
+    }
+
+    /**
+     * Sets query parameters that every request of the client carries, for example a tenant or an
+     * API version. A parameter the call sends itself under the same name wins.
+     *
+     * @param params the values by name: a string, number or boolean, or a list of them
+     * @return this builder
+     */
+    public Builder defaultQueryParams(Map<String, ?> params) {
+      this.defaultQueryParams.putAll(params);
+      return this;
+    }
+
+    /**
+     * Creates the client.
+     *
+     * @return the configured client
+     * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or
+     *     parsed
+     */
+    public Client build() {
+      TransportOptions transport =
+          transportOptions != null ? transportOptions : TransportOptions.builder().build();
+      return new Client(
+          host, null, new LinkedHashMap<>(schemes), transport, callHook, defaultQueryParams);
+    }
+
+    private Builder scheme(String schemeId, @Nullable Authenticator authenticator) {
+      if (authenticator == null) {
+        schemes.remove(schemeId);
+      } else {
+        schemes.put(schemeId, authenticator);
+      }
+      return this;
+    }
+  }
+
+  /**
+   * Returns the API operations of the AdoptionsApi group, the interface form of the {@link
+   * #adoptions} field.
+   *
+   * @return the group
+   */
+  @Override
+  public AdoptionsApi getAdoptions() {
+    return adoptions;
+  }
+
+  /**
+   * Returns the API operations of the DocumentsApi group, the interface form of the {@link
+   * #documents} field.
+   *
+   * @return the group
+   */
+  @Override
+  public DocumentsApi getDocuments() {
+    return documents;
+  }
+
+  /**
+   * Returns the API operations of the HealthApi group, the interface form of the {@link #health}
+   * field.
+   *
+   * @return the group
+   */
+  @Override
+  public HealthApi getHealth() {
+    return health;
+  }
+
+  /**
+   * Returns the API operations of the NoticesApi group, the interface form of the {@link #notices}
+   * field.
+   *
+   * @return the group
+   */
+  @Override
+  public NoticesApi getNotices() {
+    return notices;
+  }
+
+  /**
+   * Returns the API operations of the PetApi group, the interface form of the {@link #pet} field.
+   *
+   * @return the group
+   */
+  @Override
+  public PetApi getPet() {
+    return pet;
+  }
+
+  /**
+   * Returns the API operations of the ProblemsApi group, the interface form of the {@link
+   * #problems} field.
+   *
+   * @return the group
+   */
+  @Override
+  public ProblemsApi getProblems() {
+    return problems;
+  }
+
+  /**
+   * Returns the API operations of the StoreApi group, the interface form of the {@link #store}
+   * field.
+   *
+   * @return the group
+   */
+  @Override
+  public StoreApi getStore() {
+    return store;
+  }
+
+  /**
+   * Returns the API operations of the TasksApi group, the interface form of the {@link #tasks}
+   * field.
+   *
+   * @return the group
+   */
+  @Override
+  public TasksApi getTasks() {
+    return tasks;
+  }
+
+  /**
+   * Sends a request to an endpoint the document does not describe. It goes through the same
+   * authentication, default headers and query parameters, call hook, retries, redirects, timeout
+   * and errors as a documented operation, and the call hook sees the operation id {@code request}
+   * and the path as the URL template. A non-2xx answer raises the typed error of its status.
+   *
+   * @param method one of GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS, TRACE, in any case
+   * @param path a path that starts with {@code /}, which is joined to the base URL, or an absolute
+   *     {@code http} or {@code https} URL, which is used as it is and gets the credential of the
+   *     client only when its scheme, host and port are those of the base URL or of one of the
+   *     {@code credentialOrigins} of the options
+   * @param query query values by name: a string, number or boolean, or a list of them (the key
+   *     repeats); a {@code null} value is left out; {@code null} for none
+   * @param headers request headers, which win over the default headers, or {@code null}
+   * @param body any JSON value, sent as {@code application/json} unless {@code headers} names its
+   *     own content type, or {@code null} to send no body
+   * @param options settings for this call only, or {@code null} to use the client's
+   * @return the status code, the headers, the raw body and, when the answer is JSON and not empty,
+   *     the decoded JSON as maps, lists, strings, numbers, booleans and {@code null}
+   * @throws IllegalArgumentException if the method or the path is not accepted
+   * @throws com.example.petstore.errors.ApiException if the call fails
+   */
+  public ApiResult<Object> request(
+      String method,
+      String path,
+      @Nullable Map<String, Object> query,
+      @Nullable Map<String, String> headers,
+      @Nullable Object body,
+      @Nullable RequestOptions options) {
+    return requester.send(
+        method,
+        path,
+        query,
+        headers,
+        body,
+        options == null ? null : options.timeout(),
+        options == null ? null : options.maxRetries(),
+        options == null ? List.of() : options.credentialOrigins(),
+        options == null ? null : options.omitHeaders(),
+        options == null ? null : options.shouldRetry());
+  }
+
+  /** The API class behind {@link #request}: it holds no operation, only the shared pipeline. */
+  private static final class Requester extends BaseApi {
+
+    Requester(
+        ApiClient apiClient,
+        Configuration config,
+        @Nullable Authenticator authenticator,
+        Map<String, Authenticator> schemeAuthenticators) {
+      super(apiClient, config, authenticator, schemeAuthenticators);
+    }
+
+    ApiResult<Object> send(
+        String method,
+        String path,
+        @Nullable Map<String, Object> query,
+        @Nullable Map<String, String> headers,
+        @Nullable Object body,
+        @Nullable Integer timeoutMillis,
+        @Nullable Integer maxRetries,
+        List<String> credentialOrigins,
+        @Nullable List<String> omitHeaders,
+        @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+      return invokeRequest(
+          method,
+          path,
+          query,
+          headers,
+          body,
+          timeoutMillis,
+          maxRetries,
+          credentialOrigins,
+          omitHeaders,
+          shouldRetry);
+    }
+  }
+
+  /**
+   * Closes the client gracefully. The first call marks it closed and returns at once; requests
+   * already in flight finish, and the HTTP stack the SDK built is released when the last of them
+   * completes. Later calls do nothing. A transport the caller supplied is never closed, and a
+   * request issued after closing fails with an {@link IllegalStateException}.
+   */
+  @Override
+  public void close() {
+    apiClient.close();
+  }
+
+  /** The transport shared by every API group; for tests in this package. */
+  ApiClient transport() {
+    return apiClient;
+  }
+
+  /**
+   * Creates a client authenticated with a static Bearer token.
+   *
+   * @param host API base URL
+   * @param accessToken Bearer token
+   * @param transportOptions optional HTTP transport configuration (proxy, TLS, timeouts, etc.)
+   * @return configured client instance
+   * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+   */
+  public static Client withToken(
+      String host,
+      String accessToken,
+      @javax.annotation.Nullable TransportOptions transportOptions) {
+    return (transportOptions != null)
+        ? new Client(new BearerAuthenticator(host, accessToken), transportOptions)
+        : new Client(new BearerAuthenticator(host, accessToken));
+  }
+
+  /**
+   * Creates a client authenticated with a static Bearer token.
+   *
+   * @param host API base URL
+   * @param accessToken Bearer token
+   * @return configured client instance
+   * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+   */
+  public static Client withToken(String host, String accessToken) {
+    return withToken(host, accessToken, null);
+  }
+
+  /**
+   * Creates a client from any {@link Authenticator} implementation with default transport.
+   *
+   * <p>This is the generic entry point for bespoke authentication strategies such as OAuth2 client
+   * credentials, JWT private-key (service account), or a personal access token (PAT). Supply any
+   * {@link Authenticator} implementation; if it also implements {@link HttpAwareAuthenticator}, the
+   * shared {@link ApiClient} is injected so its HTTP calls reuse the same transport configuration.
+   *
+   * @param authenticator provides host URL and auth headers
+   * @return configured client instance
+   * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+   */
+  public static Client withAuthenticator(Authenticator authenticator) {
+    return new Client(authenticator);
+  }
+
+  /**
+   * Creates a client from any {@link Authenticator} implementation with the given transport.
+   *
+   * @param authenticator provides host URL and auth headers
+   * @param transportOptions HTTP transport configuration (proxy, TLS, timeouts, etc.)
+   * @return configured client instance
+   * @throws IllegalArgumentException if a configured custom CA certificate cannot be read or parsed
+   */
+  public static Client withAuthenticator(
+      Authenticator authenticator, TransportOptions transportOptions) {
+    return new Client(authenticator, transportOptions);
+  }
 }

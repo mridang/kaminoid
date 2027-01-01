@@ -15,7 +15,10 @@
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_identifier() -> Option<uuid::Uuid> {
-    Some(uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f").expect("the default is a uuid"))
+    Some(
+        uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f")
+            .expect("the default is a uuid"),
+    )
 }
 
 /// Serde default for the optional `homepage` field: when the property is
@@ -96,7 +99,11 @@ fn default_total() -> Option<rust_decimal::Decimal> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_created_on() -> Option<chrono::NaiveDate> {
-    Some("2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date"))
+    Some(
+        "2024-01-02"
+            .parse::<chrono::NaiveDate>()
+            .expect("the default is a date"),
+    )
 }
 
 /// Serde default for the optional `created_at` field: when the property is
@@ -105,33 +112,89 @@ fn default_created_on() -> Option<chrono::NaiveDate> {
 /// the schema default. An explicit `null` still maps to `None`, and a present
 /// value is taken as-is.
 fn default_created_at() -> Option<crate::date_time::DateTime> {
-    Some("2024-01-02T03:04:05Z".parse::<crate::date_time::DateTime>().expect("the default is a date-time"))
+    Some(
+        "2024-01-02T03:04:05Z"
+            .parse::<crate::date_time::DateTime>()
+            .expect("the default is a date-time"),
+    )
 }
 
 /// FormatDefaults is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct FormatDefaults {
-    #[serde(rename = "identifier", default = "default_identifier", skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::canonical_uuid::option")]
+    #[serde(
+        rename = "identifier",
+        default = "default_identifier",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::object_serializer::canonical_uuid::option"
+    )]
     pub identifier: Option<uuid::Uuid>,
-    #[serde(rename = "homepage", default = "default_homepage", skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::absolute_uri::option")]
+    #[serde(
+        rename = "homepage",
+        default = "default_homepage",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::object_serializer::absolute_uri::option"
+    )]
     pub homepage: Option<String>,
-    #[serde(rename = "alarm", default = "default_alarm", skip_serializing_if = "Option::is_none", with = "crate::object_serializer::naive_time::option")]
+    #[serde(
+        rename = "alarm",
+        default = "default_alarm",
+        skip_serializing_if = "Option::is_none",
+        with = "crate::object_serializer::naive_time::option"
+    )]
     pub alarm: Option<chrono::NaiveTime>,
-    #[serde(rename = "interval", default = "default_interval", skip_serializing_if = "Option::is_none", with = "crate::proto_duration::option")]
+    #[serde(
+        rename = "interval",
+        default = "default_interval",
+        skip_serializing_if = "Option::is_none",
+        with = "crate::proto_duration::option"
+    )]
     pub interval: Option<chrono::TimeDelta>,
-    #[serde(rename = "token", default = "default_token", skip_serializing_if = "Option::is_none", with = "super::base64_serde::option")]
+    #[serde(
+        rename = "token",
+        default = "default_token",
+        skip_serializing_if = "Option::is_none",
+        with = "super::base64_serde::option"
+    )]
     pub token: Option<Vec<u8>>,
-    #[serde(rename = "gateway", default = "default_gateway", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "gateway",
+        default = "default_gateway",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub gateway: Option<std::net::Ipv4Addr>,
-    #[serde(rename = "relay", default = "default_relay", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "relay",
+        default = "default_relay",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub relay: Option<std::net::Ipv6Addr>,
-    #[serde(rename = "fee", default = "default_fee", skip_serializing_if = "Option::is_none", with = "crate::object_serializer::decimal_number::option")]
+    #[serde(
+        rename = "fee",
+        default = "default_fee",
+        skip_serializing_if = "Option::is_none",
+        with = "crate::object_serializer::decimal_number::option"
+    )]
     pub fee: Option<rust_decimal::Decimal>,
-    #[serde(rename = "total", default = "default_total", skip_serializing_if = "Option::is_none", with = "crate::object_serializer::decimal_string::option")]
+    #[serde(
+        rename = "total",
+        default = "default_total",
+        skip_serializing_if = "Option::is_none",
+        with = "crate::object_serializer::decimal_string::option"
+    )]
     pub total: Option<rust_decimal::Decimal>,
-    #[serde(rename = "createdOn", default = "default_created_on", skip_serializing_if = "Option::is_none", deserialize_with = "crate::object_serializer::naive_date::deserialize")]
+    #[serde(
+        rename = "createdOn",
+        default = "default_created_on",
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "crate::object_serializer::naive_date::deserialize"
+    )]
     pub created_on: Option<chrono::NaiveDate>,
-    #[serde(rename = "createdAt", default = "default_created_at", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "createdAt",
+        default = "default_created_at",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub created_at: Option<crate::date_time::DateTime>,
 }
 
@@ -139,17 +202,36 @@ impl FormatDefaults {
     /// Creates a new FormatDefaults instance with required parameters.
     pub fn new() -> Self {
         Self {
-            identifier: Some(uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f").expect("the default is a uuid")),
+            identifier: Some(
+                uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f")
+                    .expect("the default is a uuid"),
+            ),
             homepage: Some(String::from("https://example.com/start")),
-            alarm: Some(chrono::NaiveTime::from_hms_nano_opt(8, 30, 15, 0).expect("the default is a time")),
+            alarm: Some(
+                chrono::NaiveTime::from_hms_nano_opt(8, 30, 15, 0).expect("the default is a time"),
+            ),
             interval: Some(chrono::TimeDelta::new(5400, 0).expect("the default is a duration")),
             token: Some(vec![104, 101, 108, 108, 111]),
             gateway: Some(std::net::Ipv4Addr::new(192, 0, 2, 1)),
             relay: Some(std::net::Ipv6Addr::new(8193, 3512, 0, 0, 0, 0, 0, 1)),
-            fee: Some(rust_decimal::Decimal::from_str_exact("12.5").expect("the default is an exact decimal")),
-            total: Some(rust_decimal::Decimal::from_str_exact("7.25").expect("the default is an exact decimal")),
-            created_on: Some("2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date")),
-            created_at: Some("2024-01-02T03:04:05Z".parse::<crate::date_time::DateTime>().expect("the default is a date-time")),
+            fee: Some(
+                rust_decimal::Decimal::from_str_exact("12.5")
+                    .expect("the default is an exact decimal"),
+            ),
+            total: Some(
+                rust_decimal::Decimal::from_str_exact("7.25")
+                    .expect("the default is an exact decimal"),
+            ),
+            created_on: Some(
+                "2024-01-02"
+                    .parse::<chrono::NaiveDate>()
+                    .expect("the default is a date"),
+            ),
+            created_at: Some(
+                "2024-01-02T03:04:05Z"
+                    .parse::<crate::date_time::DateTime>()
+                    .expect("the default is a date-time"),
+            ),
         }
     }
 
@@ -255,7 +337,10 @@ impl std::default::Default for FormatDefaults {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            identifier: Some(uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f").expect("the default is a uuid")),
+            identifier: Some(
+                uuid::Uuid::parse_str("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f")
+                    .expect("the default is a uuid"),
+            ),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
@@ -263,7 +348,9 @@ impl std::default::Default for FormatDefaults {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            alarm: Some(chrono::NaiveTime::from_hms_nano_opt(8, 30, 15, 0).expect("the default is a time")),
+            alarm: Some(
+                chrono::NaiveTime::from_hms_nano_opt(8, 30, 15, 0).expect("the default is a time"),
+            ),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
@@ -283,19 +370,33 @@ impl std::default::Default for FormatDefaults {
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            fee: Some(rust_decimal::Decimal::from_str_exact("12.5").expect("the default is an exact decimal")),
+            fee: Some(
+                rust_decimal::Decimal::from_str_exact("12.5")
+                    .expect("the default is an exact decimal"),
+            ),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            total: Some(rust_decimal::Decimal::from_str_exact("7.25").expect("the default is an exact decimal")),
+            total: Some(
+                rust_decimal::Decimal::from_str_exact("7.25")
+                    .expect("the default is an exact decimal"),
+            ),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            created_on: Some("2024-01-02".parse::<chrono::NaiveDate>().expect("the default is a date")),
+            created_on: Some(
+                "2024-01-02"
+                    .parse::<chrono::NaiveDate>()
+                    .expect("the default is a date"),
+            ),
             /* Optional field with a schema default: seed the declared default
              * so `default()` matches `new()` (and the wire output of the other
              * SDKs) rather than emitting `None`. */
-            created_at: Some("2024-01-02T03:04:05Z".parse::<crate::date_time::DateTime>().expect("the default is a date-time")),
+            created_at: Some(
+                "2024-01-02T03:04:05Z"
+                    .parse::<crate::date_time::DateTime>()
+                    .expect("the default is a date-time"),
+            ),
         }
     }
 }

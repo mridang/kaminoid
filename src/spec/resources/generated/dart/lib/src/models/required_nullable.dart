@@ -13,9 +13,7 @@ import '../object_serializer.dart';
 class RequiredNullable {
   final String? note;
 
-  const RequiredNullable({
-    required this.note,
-  });
+  const RequiredNullable({required this.note});
 
   /// Creates a [RequiredNullable] from a JSON map.
   factory RequiredNullable.fromJson(Map<String, dynamic> json) {
@@ -23,12 +21,13 @@ class RequiredNullable {
        explicit null is a legal value and is kept. */
     if (!json.containsKey('note')) {
       throw SerializationException(
-          "Missing required field 'note' for RequiredNullable");
+        "Missing required field 'note' for RequiredNullable",
+      );
     }
     try {
-    return RequiredNullable(
-      note: decodeAt('note', () => json['note'] as String?),
-    );
+      return RequiredNullable(
+        note: decodeAt('note', () => json['note'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('RequiredNullable', e);
     }
@@ -51,12 +50,8 @@ class RequiredNullable {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  RequiredNullable copyWith({
-    Object? note = copyUnset,
-  }) {
-    return RequiredNullable(
-      note: copyField<String>(note, this.note),
-    );
+  RequiredNullable copyWith({Object? note = copyUnset}) {
+    return RequiredNullable(note: copyField<String>(note, this.note));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -66,8 +61,7 @@ class RequiredNullable {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is RequiredNullable &&
-        note == other.note;
+    return other is RequiredNullable && note == other.note;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

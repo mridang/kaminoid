@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // ListPetArchiveOptions carries the parameters for the ListPetArchive operation.
 type ListPetArchiveOptions struct {
 	Cursor *string

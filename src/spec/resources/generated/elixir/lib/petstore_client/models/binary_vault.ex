@@ -102,5 +102,4 @@ defmodule PetstoreClient.Models.BinaryVault do
       labels: "%{String.t() => binary()}"
     }
   end
-
 end

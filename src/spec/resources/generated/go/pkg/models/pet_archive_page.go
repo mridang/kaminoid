@@ -13,7 +13,7 @@ package models
 
 // PetArchivePage is a model class generated from the OpenAPI schema.
 type PetArchivePage struct {
-	Items *[]Pet `json:"items,omitempty"`
+	Items      *[]Pet  `json:"items,omitempty"`
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
@@ -62,8 +62,7 @@ func (o PetArchivePage) WithoutNextCursor() PetArchivePage {
 
 // NewPetArchivePage creates a new PetArchivePage instance.
 func NewPetArchivePage() *PetArchivePage {
-	return &PetArchivePage{
-	}
+	return &PetArchivePage{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

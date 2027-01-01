@@ -63,8 +63,7 @@ func (o PetOffsetPage) WithoutHasMore() PetOffsetPage {
 
 // NewPetOffsetPage creates a new PetOffsetPage instance.
 func NewPetOffsetPage() *PetOffsetPage {
-	return &PetOffsetPage{
-	}
+	return &PetOffsetPage{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

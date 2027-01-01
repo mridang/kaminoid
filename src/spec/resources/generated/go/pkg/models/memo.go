@@ -17,10 +17,10 @@ import (
 
 // Memo is a model class generated from the OpenAPI schema.
 type Memo struct {
-	MemoId string `json:"memoId"`
-	Text *string `json:"text,omitempty"`
-	Roots *PackageRoots `json:"roots,omitempty"`
-	Quota *Quota `json:"quota,omitempty"`
+	MemoId string        `json:"memoId"`
+	Text   *string       `json:"text,omitempty"`
+	Roots  *PackageRoots `json:"roots,omitempty"`
+	Quota  *Quota        `json:"quota,omitempty"`
 }
 
 // Equal reports whether this Memo is value-equal to other.

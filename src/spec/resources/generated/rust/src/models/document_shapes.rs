@@ -34,7 +34,9 @@ impl<'de> serde::Deserialize<'de> for DocumentShapesSignersEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "email" => Ok(DocumentShapesSignersEnum::Email),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DocumentShapesSignersEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum DocumentShapesSignersEnum"
+            ))),
         }
     }
 }
@@ -69,7 +71,9 @@ impl<'de> serde::Deserialize<'de> for DocumentShapesModeEnum {
         match value.as_str() {
             "on" => Ok(DocumentShapesModeEnum::On),
             "off" => Ok(DocumentShapesModeEnum::Off),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DocumentShapesModeEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum DocumentShapesModeEnum"
+            ))),
         }
     }
 }
@@ -114,7 +118,9 @@ impl<'de> serde::Deserialize<'de> for DocumentShapesDirectionEnum {
             "DESC" => Ok(DocumentShapesDirectionEnum::DESC),
             "asc" => Ok(DocumentShapesDirectionEnum::Asc2),
             "desc" => Ok(DocumentShapesDirectionEnum::Desc2),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DocumentShapesDirectionEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum DocumentShapesDirectionEnum"
+            ))),
         }
     }
 }

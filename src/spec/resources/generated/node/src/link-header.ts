@@ -24,7 +24,7 @@ export function nextLink(header: string | null | undefined): string | null {
     return null;
   }
   for (const link of parseLinkHeader(header)) {
-    if (link.relations.includes('next')) {
+    if (link.relations.includes("next")) {
       return link.target;
     }
   }
@@ -45,19 +45,19 @@ export function parseLinkHeader(header: string): Link[] {
   const links: Link[] = [];
   const n = header.length;
   let i = 0;
-  const blank = (c: string | undefined): boolean => c === ' ' || c === '\t';
+  const blank = (c: string | undefined): boolean => c === " " || c === "\t";
   while (i < n) {
-    while (i < n && (blank(header[i]) || header[i] === ',')) {
+    while (i < n && (blank(header[i]) || header[i] === ",")) {
       i++;
     }
     if (i >= n) {
       break;
     }
-    if (header[i] !== '<') {
+    if (header[i] !== "<") {
       i = skipToComma(header, i);
       continue;
     }
-    const close = header.indexOf('>', i + 1);
+    const close = header.indexOf(">", i + 1);
     if (close < 0) {
       break;
     }
@@ -69,10 +69,10 @@ export function parseLinkHeader(header: string): Link[] {
       while (i < n && blank(header[i])) {
         i++;
       }
-      if (i >= n || header[i] === ',') {
+      if (i >= n || header[i] === ",") {
         break;
       }
-      if (header[i] !== ';') {
+      if (header[i] !== ";") {
         i = skipToComma(header, i);
         break;
       }
@@ -81,17 +81,17 @@ export function parseLinkHeader(header: string): Link[] {
         i++;
       }
       const nameStart = i;
-      while (i < n && !'=;, \t'.includes(header[i] as string)) {
+      while (i < n && !"=;, \t".includes(header[i] as string)) {
         i++;
       }
       const name = header.substring(nameStart, i).toLowerCase();
-      let value = '';
-      if (i < n && header[i] === '=') {
+      let value = "";
+      if (i < n && header[i] === "=") {
         i++;
         if (i < n && header[i] === '"') {
           i++;
           while (i < n && header[i] !== '"') {
-            if (header[i] === '\\' && i + 1 < n) {
+            if (header[i] === "\\" && i + 1 < n) {
               i++;
             }
             value += header[i];
@@ -99,16 +99,16 @@ export function parseLinkHeader(header: string): Link[] {
           }
           i++;
         } else {
-          while (i < n && !';, \t'.includes(header[i] as string)) {
+          while (i < n && !";, \t".includes(header[i] as string)) {
             value += header[i];
             i++;
           }
         }
       }
-      if (name === 'rel' && !seenRel) {
+      if (name === "rel" && !seenRel) {
         seenRel = true;
         for (const relation of value.trim().split(/\s+/)) {
-          if (relation !== '') {
+          if (relation !== "") {
             relations.push(relation.toLowerCase());
           }
         }
@@ -126,18 +126,18 @@ function skipToComma(text: string, from: number): number {
   for (let i = from; i < text.length; i++) {
     const c = text[i];
     if (quoted) {
-      if (c === '\\') {
+      if (c === "\\") {
         i++;
       } else if (c === '"') {
         quoted = false;
       }
     } else if (c === '"') {
       quoted = true;
-    } else if (c === '<') {
+    } else if (c === "<") {
       bracketed = true;
-    } else if (c === '>') {
+    } else if (c === ">") {
       bracketed = false;
-    } else if (c === ',' && !bracketed) {
+    } else if (c === "," && !bracketed) {
       return i;
     }
   }

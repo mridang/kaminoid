@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -33,7 +35,7 @@ use PetstoreClient\Api\Options\SearchDocumentsOptions;
 class DocumentsApi extends BaseApi implements DocumentsApiInterface
 {
     /** What the specification says about searchDocuments. */
-    private const SEARCH_DOCUMENTS_OPERATION = [
+    private const array SEARCH_DOCUMENTS_OPERATION = [
         'operationId' => 'searchDocuments',
         'method' => 'GET',
         'urlTemplate' => '/search/documents',
@@ -45,11 +47,12 @@ class DocumentsApi extends BaseApi implements DocumentsApiInterface
     ];
 
     /**
-     * 
+     *
      * Tags: documents
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return \PetstoreClient\Models\DocumentShapes
      * @throws \PetstoreClient\Errors\ApiException
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @throws \PetstoreClient\Errors\SerializationException when the request or response body cannot be encoded or decoded
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
@@ -79,9 +82,11 @@ class DocumentsApi extends BaseApi implements DocumentsApiInterface
      * The searchDocuments operation, with its status code, headers and body.
      * Tags: documents
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return ApiResult<\PetstoreClient\Models\DocumentShapes>
      * @throws \PetstoreClient\Errors\ApiException
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @throws \PetstoreClient\Errors\SerializationException when the request or response body cannot be encoded or decoded
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
@@ -99,6 +104,7 @@ class DocumentsApi extends BaseApi implements DocumentsApiInterface
     /**
      * Checks the arguments of searchDocuments and describes its call.
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return array<string, mixed>
      */
@@ -113,7 +119,8 @@ class DocumentsApi extends BaseApi implements DocumentsApiInterface
          * The set is empty for every other operation, so encoding is
          * unchanged. */
         $allowReservedKeys = [];
-        if ($options !== null && $options->contentTypes !== null) {
+        if ($options instanceof \PetstoreClient\Api\Options\SearchDocumentsOptions && $options->contentTypes !== null) {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             $queryParams = ValueSerializer::putQueryParam($queryParams, 'contentTypes', ValueSerializer::serializeStyled(
                 'contentTypes',
                 $options->contentTypes,
@@ -162,8 +169,8 @@ class DocumentsApi extends BaseApi implements DocumentsApiInterface
      * call hook is not called.
      * Tags: documents
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return BuiltRequest
      * @throws \PetstoreClient\Errors\ApiException when the authenticator cannot get its token
      * @throws \PetstoreClient\Errors\SerializationException when the request body cannot be encoded
      */
@@ -178,8 +185,8 @@ class DocumentsApi extends BaseApi implements DocumentsApiInterface
      * undecoded, so a very large response can be read as a stream. Read the {@see ByteStream} and close it.
      * Tags: documents
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return ByteStream
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\SerializationException when the request body cannot be encoded
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's

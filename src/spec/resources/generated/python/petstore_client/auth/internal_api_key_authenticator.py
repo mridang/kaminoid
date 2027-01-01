@@ -14,6 +14,7 @@ from .api_key_location import ApiKeyLocation
 from petstore_client.auth._credentials import resolve_credential
 from petstore_client.secret_string import SecretString
 
+
 class InternalApiKeyAuthenticator(ApiKeyAuthenticator):
     """Scheme-specific authenticator for the internalApiKey security scheme.
 
@@ -37,8 +38,16 @@ class InternalApiKeyAuthenticator(ApiKeyAuthenticator):
     ) -> None:
         if api_key_provider is not None:
             if api_key is not None:
-                raise ValueError('Pass either api_key or api_key_provider, not both')
-            super().__init__(host, "X-Internal-Key", api_key, ApiKeyLocation.HEADER, api_key_provider=api_key_provider)
+                raise ValueError("Pass either api_key or api_key_provider, not both")
+            super().__init__(
+                host,
+                "X-Internal-Key",
+                api_key,
+                ApiKeyLocation.HEADER,
+                api_key_provider=api_key_provider,
+            )
             return
-        api_key = resolve_credential(api_key, 'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY', 'api_key')
+        api_key = resolve_credential(
+            api_key, "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY", "api_key"
+        )
         super().__init__(host, "X-Internal-Key", api_key, ApiKeyLocation.HEADER)

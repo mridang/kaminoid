@@ -10,12 +10,14 @@
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
+
 @dataclass(frozen=True)
 class Link:
     """One link of a ``Link`` header: the URI reference and the relation types of its ``rel`` parameter."""
 
     target: str
     relations: Tuple[str, ...]
+
 
 def next_link(header: Optional[str]) -> Optional[str]:
     """The URI reference of the first link whose relation type is ``next`` (RFC 8288).
@@ -29,9 +31,10 @@ def next_link(header: Optional[str]) -> Optional[str]:
     if header is None:
         return None
     for link in parse_links(header):
-        if 'next' in link.relations:
+        if "next" in link.relations:
             return link.target
     return None
+
 
 def parse_links(header: str) -> List[Link]:
     """Parse a ``Link`` header value into its links.
@@ -45,57 +48,60 @@ def parse_links(header: str) -> List[Link]:
     i = 0
     n = len(header)
     while i < n:
-        while i < n and header[i] in ' \t,':
+        while i < n and header[i] in " \t,":
             i += 1
         if i >= n:
             break
-        if header[i] != '<':
+        if header[i] != "<":
             i = _skip_to_comma(header, i)
             continue
-        close = header.find('>', i + 1)
+        close = header.find(">", i + 1)
         if close < 0:
             break
         target = header[i + 1 : close]
         i = close + 1
         relations: Optional[List[str]] = None
         while i < n:
-            while i < n and header[i] in ' \t':
+            while i < n and header[i] in " \t":
                 i += 1
-            if i >= n or header[i] == ',':
+            if i >= n or header[i] == ",":
                 break
-            if header[i] != ';':
+            if header[i] != ";":
                 i = _skip_to_comma(header, i)
                 break
             i += 1
-            while i < n and header[i] in ' \t':
+            while i < n and header[i] in " \t":
                 i += 1
             name_start = i
-            while i < n and header[i] not in '=;, \t':
+            while i < n and header[i] not in "=;, \t":
                 i += 1
             name = header[name_start:i].lower()
-            value = ''
-            if i < n and header[i] == '=':
+            value = ""
+            if i < n and header[i] == "=":
                 i += 1
                 if i < n and header[i] == '"':
                     i += 1
                     quoted: List[str] = []
                     while i < n and header[i] != '"':
-                        if header[i] == '\\' and i + 1 < n:
+                        if header[i] == "\\" and i + 1 < n:
                             i += 1
                         quoted.append(header[i])
                         i += 1
                     i += 1
-                    value = ''.join(quoted)
+                    value = "".join(quoted)
                 else:
                     start = i
-                    while i < n and header[i] not in ';, \t':
+                    while i < n and header[i] not in ";, \t":
                         i += 1
                     value = header[start:i]
             # The first rel counts, even an empty one; a later one is ignored (RFC 8288 section 3.3).
-            if name == 'rel' and relations is None:
-                relations = [relation.lower() for relation in value.strip().split() if relation]
+            if name == "rel" and relations is None:
+                relations = [
+                    relation.lower() for relation in value.strip().split() if relation
+                ]
         links.append(Link(target, tuple(relations or ())))
     return links
+
 
 def _skip_to_comma(text: str, start: int) -> int:
     """The index of the next comma that is outside brackets and quotes, or the end."""
@@ -105,17 +111,17 @@ def _skip_to_comma(text: str, start: int) -> int:
     while i < len(text):
         char = text[i]
         if quoted:
-            if char == '\\':
+            if char == "\\":
                 i += 1
             elif char == '"':
                 quoted = False
         elif char == '"':
             quoted = True
-        elif char == '<':
+        elif char == "<":
             bracketed = True
-        elif char == '>':
+        elif char == ">":
             bracketed = False
-        elif char == ',' and not bracketed:
+        elif char == "," and not bracketed:
             return i
         i += 1
     return len(text)

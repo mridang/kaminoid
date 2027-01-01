@@ -3,8 +3,6 @@
 package options
 
 import (
-	"strings"
-
 	pkgerrors "petstore/pkg/errors"
 )
 

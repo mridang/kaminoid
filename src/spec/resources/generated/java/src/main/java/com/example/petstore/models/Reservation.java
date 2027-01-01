@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Reservation. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Reservation.Builder.class)
 public class Reservation {
 
@@ -50,8 +50,7 @@ public class Reservation {
     builder.requireNullableProperties();
     this.reservationId =
         java.util.Objects.requireNonNull(builder.reservationId, "reservationId is required");
-    this.quantity =
-        java.util.Objects.requireNonNull(builder.quantity, "quantity is required");
+    this.quantity = java.util.Objects.requireNonNull(builder.quantity, "quantity is required");
   }
 
   /**
@@ -64,8 +63,8 @@ public class Reservation {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -97,7 +96,8 @@ public class Reservation {
      * @return this builder
      */
     @JsonProperty("reservationId")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder reservationId(Long reservationId) {
       this.reservationId = reservationId;
       return this;
@@ -110,15 +110,15 @@ public class Reservation {
      * @return this builder
      */
     @JsonProperty("quantity")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder quantity(Integer quantity) {
       this.quantity = quantity;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -145,7 +145,8 @@ public class Reservation {
     if (!(o instanceof Reservation other)) {
       return false;
     }
-    return java.util.Objects.equals(this.reservationId, other.reservationId) && java.util.Objects.equals(this.quantity, other.quantity);
+    return java.util.Objects.equals(this.reservationId, other.reservationId)
+        && java.util.Objects.equals(this.quantity, other.quantity);
   }
 
   @Override

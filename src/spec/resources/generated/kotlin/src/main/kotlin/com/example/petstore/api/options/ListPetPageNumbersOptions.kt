@@ -63,6 +63,7 @@ class ListPetPageNumbersOptions(
      * map that was passed in afterwards does not change the call.
      */
     val headers: Map<String, String>? = headers?.toMap()
+
     /**
      * Returns a copy of these options with the given values: every parameter, the timeout, the retry
      * count, the headers, the raw query, the raw body, the omitted headers, the request URL and the retry

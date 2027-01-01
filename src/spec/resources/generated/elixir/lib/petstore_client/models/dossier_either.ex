@@ -27,7 +27,8 @@ defmodule PetstoreClient.Models.DossierEither do
   Wraps a `DossierLetter` as a `DossierEither`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_dossier_letter(PetstoreClient.Models.DossierLetter.t()) :: PetstoreClient.Models.DossierLetter.t()
+  @spec from_dossier_letter(PetstoreClient.Models.DossierLetter.t()) ::
+          PetstoreClient.Models.DossierLetter.t()
   def from_dossier_letter(%{__struct__: PetstoreClient.Models.DossierLetter} = value), do: value
 
   def from_dossier_letter(value) do
@@ -52,7 +53,8 @@ defmodule PetstoreClient.Models.DossierEither do
   Wraps a `DossierParcel` as a `DossierEither`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_dossier_parcel(PetstoreClient.Models.DossierParcel.t()) :: PetstoreClient.Models.DossierParcel.t()
+  @spec from_dossier_parcel(PetstoreClient.Models.DossierParcel.t()) ::
+          PetstoreClient.Models.DossierParcel.t()
   def from_dossier_parcel(%{__struct__: PetstoreClient.Models.DossierParcel} = value), do: value
 
   def from_dossier_parcel(value) do
@@ -78,7 +80,7 @@ defmodule PetstoreClient.Models.DossierEither do
   def build(data) do
     candidates =
       openapi_any_of()
-      |> Enum.reject(& &1 == "AnyType")
+      |> Enum.reject(&(&1 == "AnyType"))
       |> Enum.map(fn type_name ->
         fn d -> PetstoreClient.ObjectSerializer.convert_to_type(d, type_name) end
       end)

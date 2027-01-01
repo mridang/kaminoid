@@ -19,9 +19,7 @@ pub struct ShelfSlot {
 impl ShelfSlot {
     /// Creates a new ShelfSlot instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            aisle: None,
-        }
+        Self { aisle: None }
     }
 
     /// Returns this value with `aisle` replaced, every other field kept.

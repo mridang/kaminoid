@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -11,9 +13,10 @@
  */
 
 declare(strict_types=1);
+
 namespace PetstoreClient\Models;
 
-class DefaultsMeasure implements \Ds\Hashable
+class DefaultsMeasure implements \Ds\Hashable, \Stringable
 {
     /**
      * The types of the variants, which the serializer refuses any other value by; null when one of
@@ -27,7 +30,9 @@ class DefaultsMeasure implements \Ds\Hashable
     private static function anyOfCandidates(): array
     {
         return [
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('string')),
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             fn(mixed $d): mixed => \PetstoreClient\ObjectSerializer::deserialize(is_string($d) ? json_encode($d, JSON_THROW_ON_ERROR) : $d, \PetstoreClient\ObjectSerializer::qualifySchemaName('int')),
         ];
     }
@@ -173,7 +178,7 @@ class DefaultsMeasure implements \Ds\Hashable
      */
     public function hash(): mixed
     {
-        $parts = [$this::class];
+        $parts = [static::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -182,5 +187,4 @@ class DefaultsMeasure implements \Ds\Hashable
 
         return md5(implode("\0", $parts));
     }
-
 }

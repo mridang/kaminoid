@@ -9,25 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictBool
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictBool, StrictStr
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class AppendPetNoteRequest(ApiModel):
     """
     AppendPetNoteRequest
     """
 
-    note: Optional[StrictStr] = Field(default=None, alias='note')
-    pinned: Optional[StrictBool] = Field(default=None, alias='pinned')
+    note: Optional[StrictStr] = Field(default=None, alias="note")
+    pinned: Optional[StrictBool] = Field(default=None, alias="pinned")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,13 +37,14 @@ class AppendPetNoteRequest(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 AppendPetNoteRequestDict = typing.TypedDict(
-    'AppendPetNoteRequestDict',
+    "AppendPetNoteRequestDict",
     {
-        'note': 'Optional[StrictStr]',
-        'pinned': 'Optional[StrictBool]',
+        "note": "Optional[StrictStr]",
+        "pinned": "Optional[StrictBool]",
     },
     total=False,
 )

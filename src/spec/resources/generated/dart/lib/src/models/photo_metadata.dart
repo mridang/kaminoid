@@ -31,12 +31,24 @@ class PhotoMetadata {
   /// Creates a [PhotoMetadata] from a JSON map.
   factory PhotoMetadata.fromJson(Map<String, dynamic> json) {
     try {
-    return PhotoMetadata(
-      caption: decodeAt('caption', () => json['caption'] as String?),
-      isPrimary: decodeAt('isPrimary', () => json['isPrimary'] as bool?),
-      takenAt: decodeAt('takenAt', () => json['takenAt'] != null ? parseDateTime(json['takenAt'] as String) : null),
-      location: decodeAt('location', () => json['location'] != null ? PhotoMetadataLocation.fromJson(json['location'] as Map<String, dynamic>) : null),
-    );
+      return PhotoMetadata(
+        caption: decodeAt('caption', () => json['caption'] as String?),
+        isPrimary: decodeAt('isPrimary', () => json['isPrimary'] as bool?),
+        takenAt: decodeAt(
+          'takenAt',
+          () => json['takenAt'] != null
+              ? parseDateTime(json['takenAt'] as String)
+              : null,
+        ),
+        location: decodeAt(
+          'location',
+          () => json['location'] != null
+              ? PhotoMetadataLocation.fromJson(
+                  json['location'] as Map<String, dynamic>,
+                )
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('PhotoMetadata', e);
     }
@@ -106,5 +118,6 @@ class PhotoMetadata {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'PhotoMetadata(caption: $caption, isPrimary: $isPrimary, takenAt: $takenAt, location: $location)';
+  String toString() =>
+      'PhotoMetadata(caption: $caption, isPrimary: $isPrimary, takenAt: $takenAt, location: $location)';
 }

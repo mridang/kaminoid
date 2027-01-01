@@ -54,7 +54,8 @@ defmodule PetstoreClient.Errors.PayloadTooLargeException do
   def exception(msg) when is_binary(msg), do: %__MODULE__{message: msg, status_code: 413}
 
   @impl true
-  def message(%__MODULE__{} = error), do: ApiException.message(struct(ApiException, Map.from_struct(error)))
+  def message(%__MODULE__{} = error),
+    do: ApiException.message(struct(ApiException, Map.from_struct(error)))
 
   @doc """
   Returns `true` if `term` is a `PayloadTooLargeException` or an error generated for a declared error schema that

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -24,48 +25,45 @@ import javax.annotation.Nullable;
  *     {@code null} when the call has no body or streams it (a source or a multipart body)
  */
 public record CallOutcome(
-        int statusCode,
-        @Nullable ApiHttpResponse.ResponseHeaders headers,
-        @Nullable Throwable error,
-        Duration duration,
-        @Nullable Long requestBodySize) {
+    int statusCode,
+    @Nullable ApiHttpResponse.ResponseHeaders headers,
+    @Nullable Throwable error,
+    Duration duration,
+    @Nullable Long requestBodySize) {
 
-    /**
-     * Creates an outcome without a request body size.
-     *
-     * @param statusCode the HTTP status code, or 0 when no response arrived
-     * @param headers the response headers, or {@code null} when no response arrived
-     * @param error the very error the caller receives, or {@code null} on success
-     * @param duration the time from the start of the call to its end, on the client's clock
-     */
-    public CallOutcome(
-            int statusCode,
-            @Nullable ApiHttpResponse.ResponseHeaders headers,
-            @Nullable Throwable error,
-            Duration duration) {
-        this(statusCode, headers, error, duration, null);
-    }
+  /**
+   * Creates an outcome without a request body size.
+   *
+   * @param statusCode the HTTP status code, or 0 when no response arrived
+   * @param headers the response headers, or {@code null} when no response arrived
+   * @param error the very error the caller receives, or {@code null} on success
+   * @param duration the time from the start of the call to its end, on the client's clock
+   */
+  public CallOutcome(
+      int statusCode,
+      @Nullable ApiHttpResponse.ResponseHeaders headers,
+      @Nullable Throwable error,
+      Duration duration) {
+    this(statusCode, headers, error, duration, null);
+  }
 
-    /**
-     * Creates an outcome.
-     */
-    @SuppressFBWarnings(
-        value = "EI_EXPOSE_REP2",
-        justification = "the outcome carries the very error the caller receives")
-    public CallOutcome {
-    }
+  /** Creates an outcome. */
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP2",
+      justification = "the outcome carries the very error the caller receives")
+  public CallOutcome {}
 
-    /**
-     * The error the caller receives.
-     *
-     * @return the error, or {@code null} on success
-     */
-    @Override
-    @Nullable
-    @SuppressFBWarnings(
-        value = "EI_EXPOSE_REP",
-        justification = "the outcome carries the very error the caller receives")
-    public Throwable error() {
-        return error;
-    }
+  /**
+   * The error the caller receives.
+   *
+   * @return the error, or {@code null} on success
+   */
+  @Override
+  @Nullable
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP",
+      justification = "the outcome carries the very error the caller receives")
+  public Throwable error() {
+    return error;
+  }
 }

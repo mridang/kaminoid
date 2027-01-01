@@ -14,7 +14,10 @@ pub struct GetMemo404ResponseHeaders {
 /// The error for a header value that does not parse as its declared type.
 fn invalid(name: &str, kind: &str, value: &str) -> SerializationException {
     SerializationException::new(
-        format!("Response header '{}' is not a valid {}: '{}'", name, kind, value),
+        format!(
+            "Response header '{}' is not a valid {}: '{}'",
+            name, kind, value
+        ),
         None,
     )
 }
@@ -33,7 +36,8 @@ impl GetMemo404ResponseHeaders {
                 .get("Retry-After")
                 .as_deref()
                 .map(|item| {
-                    item.parse::<i32>().map_err(|_| invalid("Retry-After", "long", item))
+                    item.parse::<i32>()
+                        .map_err(|_| invalid("Retry-After", "long", item))
                 })
                 .transpose()?,
         })

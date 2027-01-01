@@ -49,8 +49,7 @@ func (o ResponseTooLarge) WithoutReason() ResponseTooLarge {
 
 // NewResponseTooLarge creates a new ResponseTooLarge instance.
 func NewResponseTooLarge() *ResponseTooLarge {
-	return &ResponseTooLarge{
-	}
+	return &ResponseTooLarge{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -17,7 +17,7 @@ import (
 
 // ReservedWordRequired A required property named after a keyword in Go and C#.
 type ReservedWordRequired struct {
-	Type string `json:"type"`
+	Type  string `json:"type"`
 	Event string `json:"event"`
 }
 
@@ -55,7 +55,7 @@ func (o ReservedWordRequired) WithEvent(value string) ReservedWordRequired {
 // NewReservedWordRequired creates a new ReservedWordRequired instance.
 func NewReservedWordRequired(_type string, event string) *ReservedWordRequired {
 	return &ReservedWordRequired{
-		Type: _type,
+		Type:  _type,
 		Event: event,
 	}
 }

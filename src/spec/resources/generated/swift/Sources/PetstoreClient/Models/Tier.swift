@@ -11,16 +11,16 @@ import Foundation
 
 /// Tier is an enumeration of allowed values.
 public enum Tier: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-    /// The smallest tier.
-    case small = "s"
-    /// The medium tier.
-    case medium = "m"
-    /// The largest tier. Ends with */ and #{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.
-    case large = "l"
+  /// The smallest tier.
+  case small = "s"
+  /// The medium tier.
+  case medium = "m"
+  /// The largest tier. Ends with */ and #{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.
+  case large = "l"
 
-    /// The wire value (`"active"`, `2`), not the case name, so interpolating
-    /// the enum prints what the server sees.
-    public var description: String {
-        return "\(rawValue)"
-    }
+  /// The wire value (`"active"`, `2`), not the case name, so interpolating
+  /// the enum prints what the server sees.
+  public var description: String {
+    return "\(rawValue)"
+  }
 }

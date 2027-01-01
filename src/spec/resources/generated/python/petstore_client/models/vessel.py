@@ -9,28 +9,23 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, Optional, Union
+
+from pydantic import ConfigDict, Field, StrictStr, ValidationInfo, model_validator
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
-from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
-    from petstore_client.models.boat import Boat
-    from petstore_client.models.ship import Ship
+    pass
+
 
 class Vessel(ApiModel):
     """
     Vessel
     """
 
-    vessel_type: Optional[StrictStr] = Field(default=None, alias='vesselType')
-    registration: StrictStr = Field(alias='registration')
+    vessel_type: Optional[StrictStr] = Field(default=None, alias="vesselType")
+    registration: StrictStr = Field(alias="registration")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -45,10 +40,11 @@ class Vessel(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-    __discriminator_property_name: ClassVar[str] = 'vesselType'
+    __discriminator_property_name: ClassVar[str] = "vesselType"
 
     __discriminator_value_class_map: ClassVar[Dict[str, str]] = {
-        'boat': 'Boat','ship': 'Ship',
+        "boat": "Boat",
+        "ship": "Ship",
     }
 
     @classmethod
@@ -76,8 +72,7 @@ class Vessel(ApiModel):
             )
             if mapped is None:
                 raise ValueError(
-                    f"Unknown discriminator value '{discriminator_value}' "
-                    f"for Vessel"
+                    f"Unknown discriminator value '{discriminator_value}' for Vessel"
                 )
             return mapped
         else:
@@ -86,7 +81,7 @@ class Vessel(ApiModel):
                 f"in Vessel payload"
             )
 
-    @model_validator(mode='wrap')
+    @model_validator(mode="wrap")
     @classmethod
     def _route_to_subtype(cls, data: Any, handler: Any, info: ValidationInfo) -> Any:
         """Decode the base type into the subtype its discriminator names.
@@ -98,14 +93,16 @@ class Vessel(ApiModel):
         if cls is not Vessel or not isinstance(data, dict):
             return handler(data)
         import petstore_client.models as _models
+
         subtype = getattr(_models, cls.get_discriminator_value(data))
-        wire = bool(info.context and info.context.get('wire_decode'))
+        wire = bool(info.context and info.context.get("wire_decode"))
         return subtype.model_validate(
             data,
             by_alias=True if wire else None,
             by_name=False if wire else None,
             context=info.context,
         )
+
 
 import typing
 
@@ -114,23 +111,25 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.ship import ShipDict
 
 _VesselDictRequired = typing.TypedDict(
-    '_VesselDictRequired',
+    "_VesselDictRequired",
     {
-        'registration': 'StrictStr',
+        "registration": "StrictStr",
     },
 )
 
 _VesselDictOptional = typing.TypedDict(
-    '_VesselDictOptional',
+    "_VesselDictOptional",
     {
-        'vesselType': 'Optional[StrictStr]',
+        "vesselType": "Optional[StrictStr]",
     },
     total=False,
 )
 
+
 class _VesselDictFields(_VesselDictRequired, _VesselDictOptional):
     """The dict form of :class:`Vessel`."""
 
-VesselDict: typing.TypeAlias = Union['_VesselDictFields', 'BoatDict', 'ShipDict']
+
+VesselDict: typing.TypeAlias = Union["_VesselDictFields", "BoatDict", "ShipDict"]
 
 Vessel.model_rebuild(raise_errors=False)

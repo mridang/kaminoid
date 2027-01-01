@@ -100,5 +100,4 @@ defmodule PetstoreClient.Models.Packet do
       kind: "String.t()"
     }
   end
-
 end

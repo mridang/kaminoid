@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -12,11 +13,6 @@ package com.example.petstore;
 import com.sun.net.httpserver.HttpContext;
 import com.sun.net.httpserver.HttpHandler;
 import com.sun.net.httpserver.HttpServer;
-import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.Network;
-import org.testcontainers.containers.wait.strategy.Wait;
-import org.testcontainers.utility.MountableFile;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.InetAddress;
@@ -25,266 +21,289 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.Executors;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.Network;
+import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.utility.MountableFile;
 
 /**
  * Singleton Chasm mock server container shared across all test classes.
  *
- * When CHASM_HTTP_URL is set, an already-running instance is used and no container is started.
+ * <p>When CHASM_HTTP_URL is set, an already-running instance is used and no container is started.
  */
 public final class ChasmContainer {
 
-    private static final boolean EXTERNAL = System.getenv("CHASM_HTTP_URL") != null;
+  private static final boolean EXTERNAL = System.getenv("CHASM_HTTP_URL") != null;
 
-    private ChasmContainer() {}
+  private ChasmContainer() {}
 
-    /** The container, started on first use and only when no running instance was supplied. */
-    private static final class Started {
+  /** The container, started on first use and only when no running instance was supplied. */
+  private static final class Started {
 
-        /** Shared Docker network so Squid can reach Chasm via container alias. */
-        static final Network PROXY_NETWORK = Network.newNetwork();
+    /** Shared Docker network so Squid can reach Chasm via container alias. */
+    static final Network PROXY_NETWORK = Network.newNetwork();
 
-        static final GenericContainer<?> INSTANCE = start();
+    static final GenericContainer<?> INSTANCE = start();
 
-        private static GenericContainer<?> start() {
-        GenericContainer<?> instance = new GenericContainer<>("mridang/chasm:1.3.0")
-            .withExposedPorts(4010, 8443)
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("/app/src/test/resources/openapi.yaml")),
-                "/tmp/openapi.yaml")
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
-                "/certs/cert.pem")
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server-key.pem")),
-                "/certs/key.pem")
-            .withCommand("mock", "/tmp/openapi.yaml", "--host", "0.0.0.0",
-                "--tls-cert", "/certs/cert.pem",
-                "--tls-key", "/certs/key.pem",
-                "--tls-port", "8443")
-            .withNetwork(PROXY_NETWORK)
-            .withNetworkAliases("chasm")
-            .waitingFor(Wait.forLogMessage(".*Listening on.*", 1))
-            .withStartupTimeout(Duration.ofMinutes(2))
-            .withLabel("com.mridang.openapi.testcontainer", "true");
-        instance.start();
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (instance.isRunning()) {
-                instance.stop();
-            }
-            if (PROXY_NETWORK != null) {
-                try {
-                    PROXY_NETWORK.close();
-                } catch (Exception e) {
-                    e.printStackTrace(System.err);
-                }
-            }
-        }));
-        return instance;
-        }
+    private static GenericContainer<?> start() {
+      GenericContainer<?> instance =
+          new GenericContainer<>("mridang/chasm:1.3.0")
+              .withExposedPorts(4010, 8443)
+              .withCopyFileToContainer(
+                  MountableFile.forHostPath(Path.of("/app/src/test/resources/openapi.yaml")),
+                  "/tmp/openapi.yaml")
+              .withCopyFileToContainer(
+                  MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
+                  "/certs/cert.pem")
+              .withCopyFileToContainer(
+                  MountableFile.forHostPath(
+                      Path.of("/app/src/test/resources/certs/server-key.pem")),
+                  "/certs/key.pem")
+              .withCommand(
+                  "mock",
+                  "/tmp/openapi.yaml",
+                  "--host",
+                  "0.0.0.0",
+                  "--tls-cert",
+                  "/certs/cert.pem",
+                  "--tls-key",
+                  "/certs/key.pem",
+                  "--tls-port",
+                  "8443")
+              .withNetwork(PROXY_NETWORK)
+              .withNetworkAliases("chasm")
+              .waitingFor(Wait.forLogMessage(".*Listening on.*", 1))
+              .withStartupTimeout(Duration.ofMinutes(2))
+              .withLabel("com.mridang.openapi.testcontainer", "true");
+      instance.start();
+      Runtime.getRuntime()
+          .addShutdownHook(
+              new Thread(
+                  () -> {
+                    if (instance.isRunning()) {
+                      instance.stop();
+                    }
+                    if (PROXY_NETWORK != null) {
+                      try {
+                        PROXY_NETWORK.close();
+                      } catch (Exception e) {
+                        e.printStackTrace(System.err);
+                      }
+                    }
+                  }));
+      return instance;
+    }
+  }
+
+  /**
+   * Returns the Docker network Chasm and Squid share.
+   *
+   * @return the network
+   */
+  static Network proxyNetwork() {
+    return Started.PROXY_NETWORK;
+  }
+
+  /**
+   * Returns the plain HTTP URL of the mock server.
+   *
+   * @return the base URL
+   */
+  public static String getBaseUrl() {
+    if (EXTERNAL) {
+      return System.getenv("CHASM_HTTP_URL");
+    }
+    return "http://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(4010);
+  }
+
+  /**
+   * Returns the HTTPS URL of the mock server.
+   *
+   * @return the HTTPS base URL
+   */
+  public static String getHttpsBaseUrl() {
+    if (EXTERNAL) {
+      return System.getenv("CHASM_HTTPS_URL");
+    }
+    return "https://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(8443);
+  }
+
+  /**
+   * Returns the port the mock server serves HTTPS on.
+   *
+   * @return the HTTPS port
+   */
+  public static int getHttpsPort() {
+    if (EXTERNAL) {
+      return java.net.URI.create(System.getenv("CHASM_HTTPS_URL")).getPort();
+    }
+    return Started.INSTANCE.getMappedPort(8443);
+  }
+
+  public static String getInternalHttpUrl() {
+    return "http://chasm:4010";
+  }
+
+  public static String getInternalHttpsUrl() {
+    return "https://chasm:8443";
+  }
+
+  /**
+   * The HTTP/2 front of the mock server (fixtures/http2/nginx.conf), which names the protocol it
+   * saw in {@code X-Protocol}. When HTTP2_URL is set, an already-running front is used.
+   */
+  private static final class Front {
+
+    static final GenericContainer<?> INSTANCE = start();
+
+    private static GenericContainer<?> start() {
+      /* The front resolves the mock server by its alias, so that one starts first. */
+      Network network = proxyNetwork();
+      GenericContainer<?> instance =
+          new GenericContainer<>("nginx:1.29-alpine")
+              .withExposedPorts(8443, 8444, 8080)
+              .withCopyFileToContainer(
+                  MountableFile.forHostPath(Path.of("/app/src/test/resources/http2/nginx.conf")),
+                  "/etc/nginx/conf.d/default.conf")
+              .withCopyFileToContainer(
+                  MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
+                  "/certs/cert.pem")
+              .withCopyFileToContainer(
+                  MountableFile.forHostPath(
+                      Path.of("/app/src/test/resources/certs/server-key.pem")),
+                  "/certs/key.pem")
+              .withNetwork(network)
+              .withNetworkAliases("h2front")
+              .waitingFor(Wait.forListeningPort())
+              .withStartupTimeout(Duration.ofMinutes(2))
+              .withLabel("com.mridang.openapi.testcontainer", "true");
+      instance.start();
+      Runtime.getRuntime()
+          .addShutdownHook(
+              new Thread(
+                  () -> {
+                    if (instance.isRunning()) {
+                      instance.stop();
+                    }
+                  }));
+      return instance;
+    }
+  }
+
+  private static String front(String variable, String scheme, int port) {
+    String external = System.getenv(variable);
+    if (external != null) {
+      return external;
+    }
+    return scheme + "://" + Front.INSTANCE.getHost() + ":" + Front.INSTANCE.getMappedPort(port);
+  }
+
+  /**
+   * Returns the TLS URL that offers HTTP/2 and HTTP/1.1.
+   *
+   * @return the URL
+   */
+  public static String getHttp2Url() {
+    return front("HTTP2_URL", "https", 8443);
+  }
+
+  /**
+   * Returns the TLS URL that offers only HTTP/1.1.
+   *
+   * @return the URL
+   */
+  public static String getHttp1TlsUrl() {
+    return front("HTTP1_TLS_URL", "https", 8444);
+  }
+
+  /**
+   * Returns the plain HTTP URL of the front.
+   *
+   * @return the URL
+   */
+  public static String getHttp2PlainUrl() {
+    return front("HTTP2_PLAIN_URL", "http", 8080);
+  }
+
+  /**
+   * Returns the HTTP/2 URL as the proxy reaches it, on the network of the containers.
+   *
+   * @return the URL
+   */
+  public static String getHttp2InternalUrl() {
+    String external = System.getenv("HTTP2_INTERNAL_URL");
+    if (external != null) {
+      return external;
+    }
+    java.util.Objects.requireNonNull(Front.INSTANCE);
+    return "https://h2front:8443";
+  }
+
+  /** One in-process server for every test in this JVM, started on first use. */
+  private static final class InProcess {
+
+    static final HttpServer SERVER = start();
+
+    private static HttpServer start() {
+      try {
+        HttpServer server =
+            HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        // The tests run at the same time, so a slow handler must not hold up the others.
+        server.setExecutor(
+            Executors.newCachedThreadPool(
+                task -> {
+                  Thread thread = new Thread(task);
+                  thread.setDaemon(true);
+                  return thread;
+                }));
+        server.start();
+        return server;
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
+  }
+
+  /** The handler of one test below a path of its own on the in-process server. */
+  public static final class Mount implements AutoCloseable {
+
+    private final HttpContext context;
+
+    private Mount(HttpContext context) {
+      this.context = context;
     }
 
     /**
-     * Returns the Docker network Chasm and Squid share.
-     *
-     * @return the network
-     */
-    static Network proxyNetwork() {
-        return Started.PROXY_NETWORK;
-    }
-
-    /**
-     * Returns the plain HTTP URL of the mock server.
+     * Returns the URL the handler answers for, along with everything below it.
      *
      * @return the base URL
      */
-    public static String getBaseUrl() {
-        if (EXTERNAL) {
-            return System.getenv("CHASM_HTTP_URL");
-        }
-        return "http://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(4010);
+    public String url() {
+      return "http://127.0.0.1:" + InProcess.SERVER.getAddress().getPort() + path();
     }
 
     /**
-     * Returns the HTTPS URL of the mock server.
+     * Returns the path the handler is mounted at, which starts the path of every request.
      *
-     * @return the HTTPS base URL
+     * @return the path
      */
-    public static String getHttpsBaseUrl() {
-        if (EXTERNAL) {
-            return System.getenv("CHASM_HTTPS_URL");
-        }
-        return "https://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(8443);
+    public String path() {
+      return context.getPath();
     }
 
-    /**
-     * Returns the port the mock server serves HTTPS on.
-     *
-     * @return the HTTPS port
-     */
-    public static int getHttpsPort() {
-        if (EXTERNAL) {
-            return java.net.URI.create(System.getenv("CHASM_HTTPS_URL")).getPort();
-        }
-        return Started.INSTANCE.getMappedPort(8443);
+    @Override
+    public void close() {
+      InProcess.SERVER.removeContext(context);
     }
+  }
 
-    public static String getInternalHttpUrl() {
-        return "http://chasm:4010";
-    }
-
-    public static String getInternalHttpsUrl() {
-        return "https://chasm:8443";
-    }
-
-    /**
-     * The HTTP/2 front of the mock server (fixtures/http2/nginx.conf), which names the protocol it
-     * saw in {@code X-Protocol}. When HTTP2_URL is set, an already-running front is used.
-     */
-    private static final class Front {
-
-        static final GenericContainer<?> INSTANCE = start();
-
-        private static GenericContainer<?> start() {
-            /* The front resolves the mock server by its alias, so that one starts first. */
-            Network network = proxyNetwork();
-            GenericContainer<?> instance = new GenericContainer<>("nginx:1.29-alpine")
-                .withExposedPorts(8443, 8444, 8080)
-                .withCopyFileToContainer(
-                    MountableFile.forHostPath(Path.of("/app/src/test/resources/http2/nginx.conf")),
-                    "/etc/nginx/conf.d/default.conf")
-                .withCopyFileToContainer(
-                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
-                    "/certs/cert.pem")
-                .withCopyFileToContainer(
-                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server-key.pem")),
-                    "/certs/key.pem")
-                .withNetwork(network)
-                .withNetworkAliases("h2front")
-                .waitingFor(Wait.forListeningPort())
-                .withStartupTimeout(Duration.ofMinutes(2))
-                .withLabel("com.mridang.openapi.testcontainer", "true");
-            instance.start();
-            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                if (instance.isRunning()) {
-                    instance.stop();
-                }
-            }));
-            return instance;
-        }
-    }
-
-    private static String front(String variable, String scheme, int port) {
-        String external = System.getenv(variable);
-        if (external != null) {
-            return external;
-        }
-        return scheme + "://" + Front.INSTANCE.getHost() + ":" + Front.INSTANCE.getMappedPort(port);
-    }
-
-    /**
-     * Returns the TLS URL that offers HTTP/2 and HTTP/1.1.
-     *
-     * @return the URL
-     */
-    public static String getHttp2Url() {
-        return front("HTTP2_URL", "https", 8443);
-    }
-
-    /**
-     * Returns the TLS URL that offers only HTTP/1.1.
-     *
-     * @return the URL
-     */
-    public static String getHttp1TlsUrl() {
-        return front("HTTP1_TLS_URL", "https", 8444);
-    }
-
-    /**
-     * Returns the plain HTTP URL of the front.
-     *
-     * @return the URL
-     */
-    public static String getHttp2PlainUrl() {
-        return front("HTTP2_PLAIN_URL", "http", 8080);
-    }
-
-    /**
-     * Returns the HTTP/2 URL as the proxy reaches it, on the network of the containers.
-     *
-     * @return the URL
-     */
-    public static String getHttp2InternalUrl() {
-        String external = System.getenv("HTTP2_INTERNAL_URL");
-        if (external != null) {
-            return external;
-        }
-        java.util.Objects.requireNonNull(Front.INSTANCE);
-        return "https://h2front:8443";
-    }
-
-    /** One in-process server for every test in this JVM, started on first use. */
-    private static final class InProcess {
-
-        static final HttpServer SERVER = start();
-
-        private static HttpServer start() {
-            try {
-                HttpServer server =
-                    HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
-                // The tests run at the same time, so a slow handler must not hold up the others.
-                server.setExecutor(Executors.newCachedThreadPool(task -> {
-                    Thread thread = new Thread(task);
-                    thread.setDaemon(true);
-                    return thread;
-                }));
-                server.start();
-                return server;
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-    }
-
-    /** The handler of one test below a path of its own on the in-process server. */
-    public static final class Mount implements AutoCloseable {
-
-        private final HttpContext context;
-
-        private Mount(HttpContext context) {
-            this.context = context;
-        }
-
-        /**
-         * Returns the URL the handler answers for, along with everything below it.
-         *
-         * @return the base URL
-         */
-        public String url() {
-            return "http://127.0.0.1:" + InProcess.SERVER.getAddress().getPort() + path();
-        }
-
-        /**
-         * Returns the path the handler is mounted at, which starts the path of every request.
-         *
-         * @return the path
-         */
-        public String path() {
-            return context.getPath();
-        }
-
-        @Override
-        public void close() {
-            InProcess.SERVER.removeContext(context);
-        }
-    }
-
-    /**
-     * Serves a handler on the in-process server until the mount is closed.
-     *
-     * @param handler answers every request below the mount
-     * @return the mount
-     */
-    public static Mount mount(HttpHandler handler) {
-        return new Mount(InProcess.SERVER.createContext("/" + UUID.randomUUID(), handler));
-    }
+  /**
+   * Serves a handler on the in-process server until the mount is closed.
+   *
+   * @param handler answers every request below the mount
+   * @return the mount
+   */
+  public static Mount mount(HttpHandler handler) {
+    return new Mount(InProcess.SERVER.createContext("/" + UUID.randomUUID(), handler));
+  }
 }

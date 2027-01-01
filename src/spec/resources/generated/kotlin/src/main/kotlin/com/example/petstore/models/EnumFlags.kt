@@ -13,87 +13,87 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 @Serializable
 data class EnumFlags(
-  /**
-   * The `flag` property.
-   */
-  @SerialName("flag")
-  val flag: FlagEnum = FlagEnum.TRUE,
-  /**
-   * The `ratio` property.
-   */
-  @SerialName("ratio")
-  val ratio: RatioEnum? = null,
-  /**
-   * The `name` property.
-   */
-  @SerialName("name")
-  val name: String? = null,
+    /**
+     * The `flag` property.
+     */
+    @SerialName("flag")
+    val flag: FlagEnum = FlagEnum.TRUE,
+    /**
+     * The `ratio` property.
+     */
+    @SerialName("ratio")
+    val ratio: RatioEnum? = null,
+    /**
+     * The `name` property.
+     */
+    @SerialName("name")
+    val name: String? = null,
 ) {
+    @Serializable(with = FlagEnum.Serializer::class)
+    enum class FlagEnum(
+        val value: Boolean,
+    ) {
+        TRUE(true),
+        ;
 
-  @Serializable(with = FlagEnum.Serializer::class)
-  enum class FlagEnum(val value: Boolean) {
-    TRUE(true);
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        companion object {
+            fun fromValue(value: Boolean): FlagEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum FlagEnum")
+        }
 
-    companion object {
-      fun fromValue(value: Boolean): FlagEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum FlagEnum")
+        internal object Serializer : kotlinx.serialization.KSerializer<FlagEnum> {
+            private val wire = serializer<Boolean>()
+
+            override val descriptor = wire.descriptor
+
+            override fun serialize(
+                encoder: kotlinx.serialization.encoding.Encoder,
+                value: FlagEnum,
+            ) = encoder.encodeSerializableValue(wire, value.value)
+
+            override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): FlagEnum = fromValue(decoder.decodeSerializableValue(wire))
+        }
     }
 
-    internal object Serializer : kotlinx.serialization.KSerializer<FlagEnum> {
-      private val wire = serializer<Boolean>()
+    @Serializable(with = RatioEnum.Serializer::class)
+    enum class RatioEnum(
+        val value: Double,
+    ) {
+        NUMBER_1_DOT_5(1.5),
+        NUMBER_2_DOT_5(2.5),
+        ;
 
-      override val descriptor = wire.descriptor
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-      override fun serialize(
-        encoder: kotlinx.serialization.encoding.Encoder,
-        value: FlagEnum,
-      ) = encoder.encodeSerializableValue(wire, value.value)
+        companion object {
+            fun fromValue(value: Double): RatioEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum RatioEnum")
+        }
 
-      override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): FlagEnum =
-        fromValue(decoder.decodeSerializableValue(wire))
+        internal object Serializer : kotlinx.serialization.KSerializer<RatioEnum> {
+            private val wire = serializer<Double>()
+
+            override val descriptor = wire.descriptor
+
+            override fun serialize(
+                encoder: kotlinx.serialization.encoding.Encoder,
+                value: RatioEnum,
+            ) = encoder.encodeSerializableValue(wire, value.value)
+
+            override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): RatioEnum = fromValue(decoder.decodeSerializableValue(wire))
+        }
     }
-  }
-
-  @Serializable(with = RatioEnum.Serializer::class)
-  enum class RatioEnum(val value: Double) {
-    NUMBER_1_DOT_5(1.5),
-    NUMBER_2_DOT_5(2.5);
-
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-      fun fromValue(value: Double): RatioEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum RatioEnum")
-    }
-
-    internal object Serializer : kotlinx.serialization.KSerializer<RatioEnum> {
-      private val wire = serializer<Double>()
-
-      override val descriptor = wire.descriptor
-
-      override fun serialize(
-        encoder: kotlinx.serialization.encoding.Encoder,
-        value: RatioEnum,
-      ) = encoder.encodeSerializableValue(wire, value.value)
-
-      override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): RatioEnum =
-        fromValue(decoder.decodeSerializableValue(wire))
-    }
-  }
 }

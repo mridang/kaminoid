@@ -43,13 +43,41 @@ class PetPassport {
   /// Creates a [PetPassport] from a JSON map.
   factory PetPassport.fromJson(Map<String, dynamic> json) {
     try {
-    return PetPassport(
-      pet: decodeAt('pet', () => json['pet'] != null ? Pet.fromJson(json['pet'] as Map<String, dynamic>) : null),
-      thumbnail: decodeAt('thumbnail', () => json['thumbnail'] != null ? decodeBase64(json['thumbnail'] as String) : null),
-      scans: decodeAt('scans', () => json['scans'] != null ? deserializeArray(json['scans'] as List, (Object? e) => decodeBase64(e as String)) : null),
-      issuedAt: decodeAt('issuedAt', () => json['issuedAt'] != null ? parseDateTime(json['issuedAt'] as String) : null),
-      biometricChip: decodeAt('biometricChip', () => json['biometricChip'] != null ? decodeBase64(json['biometricChip'] as String) : null),
-    );
+      return PetPassport(
+        pet: decodeAt(
+          'pet',
+          () => json['pet'] != null
+              ? Pet.fromJson(json['pet'] as Map<String, dynamic>)
+              : null,
+        ),
+        thumbnail: decodeAt(
+          'thumbnail',
+          () => json['thumbnail'] != null
+              ? decodeBase64(json['thumbnail'] as String)
+              : null,
+        ),
+        scans: decodeAt(
+          'scans',
+          () => json['scans'] != null
+              ? deserializeArray(
+                  json['scans'] as List,
+                  (Object? e) => decodeBase64(e as String),
+                )
+              : null,
+        ),
+        issuedAt: decodeAt(
+          'issuedAt',
+          () => json['issuedAt'] != null
+              ? parseDateTime(json['issuedAt'] as String)
+              : null,
+        ),
+        biometricChip: decodeAt(
+          'biometricChip',
+          () => json['biometricChip'] != null
+              ? decodeBase64(json['biometricChip'] as String)
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('PetPassport', e);
     }
@@ -109,7 +137,10 @@ class PetPassport {
         const DeepCollectionEquality().equals(thumbnail, other.thumbnail) &&
         const DeepCollectionEquality().equals(scans, other.scans) &&
         issuedAt == other.issuedAt &&
-        const DeepCollectionEquality().equals(biometricChip, other.biometricChip);
+        const DeepCollectionEquality().equals(
+          biometricChip,
+          other.biometricChip,
+        );
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length
@@ -118,12 +149,19 @@ class PetPassport {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([pet, const DeepCollectionEquality().hash(thumbnail), const DeepCollectionEquality().hash(scans), issuedAt, const DeepCollectionEquality().hash(biometricChip)]);
+  int get hashCode => Object.hashAll([
+    pet,
+    const DeepCollectionEquality().hash(thumbnail),
+    const DeepCollectionEquality().hash(scans),
+    issuedAt,
+    const DeepCollectionEquality().hash(biometricChip),
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'PetPassport(pet: $pet, thumbnail: $thumbnail, scans: $scans, issuedAt: $issuedAt, biometricChip: $biometricChip)';
+  String toString() =>
+      'PetPassport(pet: $pet, thumbnail: $thumbnail, scans: $scans, issuedAt: $issuedAt, biometricChip: $biometricChip)';
 }

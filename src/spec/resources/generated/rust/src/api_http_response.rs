@@ -74,7 +74,10 @@ impl From<HashMap<String, String>> for ResponseHeaders {
     fn from(headers: HashMap<String, String>) -> Self {
         let mut lines: HashMap<String, Vec<String>> = HashMap::new();
         for (name, value) in headers {
-            lines.entry(name.to_ascii_lowercase()).or_default().push(value);
+            lines
+                .entry(name.to_ascii_lowercase())
+                .or_default()
+                .push(value);
         }
         Self { lines }
     }

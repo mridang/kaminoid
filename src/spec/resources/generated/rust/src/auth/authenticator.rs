@@ -46,8 +46,12 @@ pub trait Authenticator: Send + Sync {
         &'a self,
     ) -> Pin<
         Box<
-            dyn Future<Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
+            dyn Future<
+                    Output = Result<
+                        HashMap<String, String>,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
+                > + Send
                 + 'a,
         >,
     > {
@@ -172,8 +176,12 @@ impl<T: Authenticator + ?Sized> Authenticator for Arc<T> {
         &'a self,
     ) -> Pin<
         Box<
-            dyn Future<Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
+            dyn Future<
+                    Output = Result<
+                        HashMap<String, String>,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
+                > + Send
                 + 'a,
         >,
     > {

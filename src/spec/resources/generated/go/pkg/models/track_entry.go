@@ -137,9 +137,9 @@ type TrackEntry struct {
 	// Example: lc-1
 	//
 	// Deprecated: This property is deprecated.
-	LegacyCode string `json:"legacyCode"`
-	Type TrackEntryTypeEnum `json:"type"`
-	Medium *TrackEntryMediumEnum `json:"medium,omitempty"`
+	LegacyCode string                `json:"legacyCode"`
+	Type       TrackEntryTypeEnum    `json:"type"`
+	Medium     *TrackEntryMediumEnum `json:"medium,omitempty"`
 }
 
 // Equal reports whether this TrackEntry is value-equal to other.
@@ -191,8 +191,8 @@ func NewTrackEntry(legacyCode string) *TrackEntry {
 	var defaultMedium TrackEntryMediumEnum = TrackEntryMediumEnumAudio
 	return &TrackEntry{
 		LegacyCode: legacyCode,
-		Type: defaultType,
-		Medium: &defaultMedium,
+		Type:       defaultType,
+		Medium:     &defaultMedium,
 	}
 }
 

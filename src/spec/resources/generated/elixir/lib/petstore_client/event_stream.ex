@@ -31,7 +31,12 @@ defmodule PetstoreClient.EventStream do
           max: pos_integer()
         }
 
-  @type raw_event :: %{id: String.t() | nil, event: String.t(), data: String.t(), retry: non_neg_integer() | nil}
+  @type raw_event :: %{
+          id: String.t() | nil,
+          event: String.t(),
+          data: String.t(),
+          retry: non_neg_integer() | nil
+        }
 
   @type parser :: %{
           lines: lines(),
@@ -99,12 +104,15 @@ defmodule PetstoreClient.EventStream do
   defp strip_bom(line), do: line
 
   defp too_long(what, max) do
-    PetstoreClient.Errors.SerializationException.exception(message: "#{what} is longer than #{max} bytes")
+    PetstoreClient.Errors.SerializationException.exception(
+      message: "#{what} is longer than #{max} bytes"
+    )
   end
 
   # The failure of an event stream whose line or event is over the limit.
   defp event_too_long(exception),
-    do: {:error, %{exception | message: "An event of the stream is too long: #{exception.message}"}}
+    do:
+      {:error, %{exception | message: "An event of the stream is too long: #{exception.message}"}}
 
   @doc "A server-sent events parser; `last_event_id` is the id the stream resumes from."
   @spec new_parser(pos_integer(), String.t() | nil) :: parser()
@@ -195,11 +203,15 @@ defmodule PetstoreClient.EventStream do
   defp field(parser, "event", value), do: {%{parser | name: value}, nil}
 
   defp field(parser, "id", value) do
-    if String.contains?(value, <<0>>), do: {parser, nil}, else: {%{parser | id_buffer: value}, nil}
+    if String.contains?(value, <<0>>),
+      do: {parser, nil},
+      else: {%{parser | id_buffer: value}, nil}
   end
 
   defp field(parser, "retry", value) do
-    if value =~ ~r/\A[0-9]{1,17}\z/, do: {%{parser | retry: String.to_integer(value)}, nil}, else: {parser, nil}
+    if value =~ ~r/\A[0-9]{1,17}\z/,
+      do: {%{parser | retry: String.to_integer(value)}, nil},
+      else: {parser, nil}
   end
 
   defp field(parser, _unknown, _value), do: {parser, nil}
@@ -209,10 +221,19 @@ defmodule PetstoreClient.EventStream do
   value, else `Retry-After`, else `base` milliseconds doubling to 30 seconds, less up to 25%
   for a `jitter` sample between 0 and 1.
   """
-  @spec reconnect_wait(pos_integer(), non_neg_integer(), non_neg_integer() | nil, non_neg_integer() | nil, float()) ::
+  @spec reconnect_wait(
+          pos_integer(),
+          non_neg_integer(),
+          non_neg_integer() | nil,
+          non_neg_integer() | nil,
+          float()
+        ) ::
           non_neg_integer()
-  def reconnect_wait(_attempt, _base, server_retry, _retry_after, _jitter) when is_integer(server_retry), do: server_retry
-  def reconnect_wait(_attempt, _base, _server_retry, retry_after, _jitter) when is_integer(retry_after), do: retry_after
+  def reconnect_wait(_attempt, _base, server_retry, _retry_after, _jitter)
+      when is_integer(server_retry), do: server_retry
+
+  def reconnect_wait(_attempt, _base, _server_retry, retry_after, _jitter)
+      when is_integer(retry_after), do: retry_after
 
   def reconnect_wait(attempt, base, _server_retry, _retry_after, jitter) do
     doubled = min(@max_reconnect_delay, base * Integer.pow(2, min(attempt - 1, 20)))
@@ -261,9 +282,13 @@ defmodule PetstoreClient.EventStream do
   `defaults` added to its headers unless the caller set them (in any casing) and `extra` set
   over them.
   """
-  @spec request_options(keyword(), [{String.t(), String.t()}], [{String.t(), String.t()}]) :: keyword()
+  @spec request_options(keyword(), [{String.t(), String.t()}], [{String.t(), String.t()}]) ::
+          keyword()
   def request_options(opts, defaults, extra) do
-    headers = opts |> Keyword.get(:headers, %{}) |> Map.new(fn {name, value} -> {to_string(name), to_string(value)} end)
+    headers =
+      opts
+      |> Keyword.get(:headers, %{})
+      |> Map.new(fn {name, value} -> {to_string(name), to_string(value)} end)
 
     headers =
       Enum.reduce(defaults, headers, fn {name, value}, acc ->
@@ -272,11 +297,15 @@ defmodule PetstoreClient.EventStream do
 
     headers =
       Enum.reduce(extra, headers, fn {name, value}, acc ->
-        acc |> Enum.reject(fn {key, _value} -> String.downcase(key) == String.downcase(name) end) |> Map.new() |> Map.put(name, value)
+        acc
+        |> Enum.reject(fn {key, _value} -> String.downcase(key) == String.downcase(name) end)
+        |> Map.new()
+        |> Map.put(name, value)
       end)
 
     opts |> Keyword.take(@request_keys) |> Keyword.put(:headers, headers)
   end
 
-  defp has_header?(headers, name), do: Enum.any?(Map.keys(headers), &(String.downcase(&1) == String.downcase(name)))
+  defp has_header?(headers, name),
+    do: Enum.any?(Map.keys(headers), &(String.downcase(&1) == String.downcase(name)))
 end

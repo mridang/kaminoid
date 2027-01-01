@@ -35,12 +35,13 @@ class LoggingCallHook implements CallHook {
   /// Creates a hook that logs to [logger], or to the logger named after this
   /// package.
   LoggingCallHook([logging.Logger? logger])
-      : _logger = logger ?? logging.Logger('petstore_client');
+    : _logger = logger ?? logging.Logger('petstore_client');
 
   final logging.Logger _logger;
 
   @override
-  CallObserver start(CallInfo info, Map<String, String> headers) => _LogObserver(
+  CallObserver start(CallInfo info, Map<String, String> headers) =>
+      _LogObserver(
         _logger,
         info,
         _traceIdOf(headers),
@@ -65,7 +66,11 @@ String _namesOf(Iterable<String> names) =>
 /* Writes the records of one call. */
 class _LogObserver implements RetryObserver {
   _LogObserver(
-      this._logger, this._info, this._traceId, this._requestHeaderNames);
+    this._logger,
+    this._info,
+    this._traceId,
+    this._requestHeaderNames,
+  );
 
   final logging.Logger _logger;
   final CallInfo _info;
@@ -76,64 +81,73 @@ class _LogObserver implements RetryObserver {
   @override
   void retry(RetryInfo info) {
     _attempts++;
-    _logger.warning(() => <String, Object>{
-          ..._described('HTTP call will be retried'),
-          'retry.reason': _reasonOf(info),
-          'retry.attempt': info.attempt,
-          'retry.delay': info.delay.inMicroseconds / 1e6,
-          if (info.statusCode > 0) 'http.response.status_code': info.statusCode,
-          if (_traceId case final id?) 'trace_id': id,
-        });
+    _logger.warning(
+      () => <String, Object>{
+        ..._described('HTTP call will be retried'),
+        'retry.reason': _reasonOf(info),
+        'retry.attempt': info.attempt,
+        'retry.delay': info.delay.inMicroseconds / 1e6,
+        if (info.statusCode > 0) 'http.response.status_code': info.statusCode,
+        if (_traceId case final id?) 'trace_id': id,
+      },
+    );
   }
 
   @override
   void finish(CallOutcome outcome) {
     final headers = outcome.headers;
-    _logger.fine(() => <String, Object>{
-          ..._described('HTTP call finished',
-              tags: _info.tags.join(',')),
-          if (outcome.statusCode > 0)
-            'http.response.status_code': outcome.statusCode,
-          'http.client.request.duration': outcome.duration.inMicroseconds / 1e6,
-          'http.request.attempts': _attempts,
-          if (outcome.requestBodySize case final size?)
-            'http.request.body.size': size,
-          if (int.tryParse(headers?.value('content-length') ?? '')
-              case final size?)
-            'http.response.body.size': size,
-          if (headers?.value('content-type') case final type?)
-            'http.response.content_type':
-                type.split(';').first.trim().toLowerCase(),
-          if (_errorTypeOf(outcome) case final type?) 'error.type': type,
-          if (headers?.value('x-request-id') case final id?)
-            'http.response.request_id': id,
-          if (_traceId case final id?) 'trace_id': id,
-        });
-    _logger.finest(() => <String, Object>{
-          'message': 'HTTP call headers',
-          'operation.name': _info.operationId,
-          'http.request.header_names': _requestHeaderNames,
-          'http.response.header_names':
-              _namesOf((headers ?? ResponseHeaders.empty).names),
-        });
+    _logger.fine(
+      () => <String, Object>{
+        ..._described('HTTP call finished', tags: _info.tags.join(',')),
+        if (outcome.statusCode > 0)
+          'http.response.status_code': outcome.statusCode,
+        'http.client.request.duration': outcome.duration.inMicroseconds / 1e6,
+        'http.request.attempts': _attempts,
+        if (outcome.requestBodySize case final size?)
+          'http.request.body.size': size,
+        if (int.tryParse(headers?.value('content-length') ?? '')
+            case final size?)
+          'http.response.body.size': size,
+        if (headers?.value('content-type') case final type?)
+          'http.response.content_type': type
+              .split(';')
+              .first
+              .trim()
+              .toLowerCase(),
+        if (_errorTypeOf(outcome) case final type?) 'error.type': type,
+        if (headers?.value('x-request-id') case final id?)
+          'http.response.request_id': id,
+        if (_traceId case final id?) 'trace_id': id,
+      },
+    );
+    _logger.finest(
+      () => <String, Object>{
+        'message': 'HTTP call headers',
+        'operation.name': _info.operationId,
+        'http.request.header_names': _requestHeaderNames,
+        'http.response.header_names': _namesOf(
+          (headers ?? ResponseHeaders.empty).names,
+        ),
+      },
+    );
   }
 
   /* Only the record of a finished call carries the tags. */
   Map<String, Object> _described(String message, {String tags = ''}) => {
-        'message': message,
-        'operation.name': _info.operationId,
-        if (tags.isNotEmpty) 'operation.tags': tags,
-        'http.request.method': _info.method,
-        'server.address': _info.serverAddress,
-        'url.template': _info.urlTemplate,
-      };
+    'message': message,
+    'operation.name': _info.operationId,
+    if (tags.isNotEmpty) 'operation.tags': tags,
+    'http.request.method': _info.method,
+    'server.address': _info.serverAddress,
+    'url.template': _info.urlTemplate,
+  };
 
   static String _reasonOf(RetryInfo retry) => switch (retry) {
-        RetryInfo(statusCode: 429) => 'rate_limit',
-        RetryInfo(statusCode: > 0) => 'status',
-        RetryInfo(error: NetworkTimeoutException()) => 'timeout',
-        _ => 'network_error',
-      };
+    RetryInfo(statusCode: 429) => 'rate_limit',
+    RetryInfo(statusCode: > 0) => 'status',
+    RetryInfo(error: NetworkTimeoutException()) => 'timeout',
+    _ => 'network_error',
+  };
 
   /* What went wrong in the words of the span of the OpenTelemetry hook, or null
    * on success. */

@@ -41,19 +41,21 @@ defmodule PetstoreClient.Models.LetterRoute do
     data
     |> Enum.zip(Enum.with_index(element_types()))
     |> Enum.map(fn {item, {type, index}} ->
-      PetstoreClient.ObjectSerializer.decode_at(index, fn -> PetstoreClient.ObjectSerializer.convert_to_type(item, type) end)
+      PetstoreClient.ObjectSerializer.decode_at(index, fn ->
+        PetstoreClient.ObjectSerializer.convert_to_type(item, type)
+      end)
     end)
     |> List.to_tuple()
   end
 
   def build(data) when is_list(data) do
     raise PetstoreClient.Errors.SerializationException,
-          message: "Expected a JSON array of 2 elements for LetterRoute, got #{length(data)} elements"
+      message: "Expected a JSON array of 2 elements for LetterRoute, got #{length(data)} elements"
   end
 
   def build(data) do
     raise PetstoreClient.Errors.SerializationException,
-          message: "Expected a JSON array for LetterRoute, got #{inspect(data)}"
+      message: "Expected a JSON array for LetterRoute, got #{inspect(data)}"
   end
 
   @doc """
@@ -69,6 +71,6 @@ defmodule PetstoreClient.Models.LetterRoute do
 
   def serialize(value) do
     raise PetstoreClient.Errors.SerializationException,
-          message: "Expected a 2-element tuple for LetterRoute, got #{inspect(value)}"
+      message: "Expected a 2-element tuple for LetterRoute, got #{inspect(value)}"
   end
 end

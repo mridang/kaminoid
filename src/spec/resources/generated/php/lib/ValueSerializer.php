@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -51,8 +53,7 @@ final class ValueSerializer
         string $location,
         string $schemaType,
         ?string $collectionFormat = null,
-    ): string|array|null
-    {
+    ): string|array|null {
         $value = self::expandCollection($value);
 
         if ($value === null) {
@@ -120,7 +121,7 @@ final class ValueSerializer
     public static function formatDateOnly(mixed $value): mixed
     {
         if (is_array($value)) {
-            return array_map(static fn (mixed $item): mixed => self::formatDateOnly($item), $value);
+            return array_map(self::formatDateOnly(...), $value);
         }
 
         return $value instanceof \DateTimeInterface ? $value->format('Y-m-d') : $value;
@@ -131,6 +132,7 @@ final class ValueSerializer
      * leading positions take $prefix in order and every later position takes $item (none when it is null).
      *
      * @param list<mixed>                                                     $items
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param list<array{contentType: ?string, headers: array<string, string>, nested?: array<string, mixed>|null}> $prefix
      * @param array{contentType: ?string, headers: array<string, string>, nested?: array<string, mixed>|null}|null $item
      * @return OrderedParts the ordered parts
@@ -190,8 +192,10 @@ final class ValueSerializer
         }
         $bare = strtolower(trim(explode(';', $chosen, 2)[0]));
         foreach ($allowed as $entry) {
-            if ($entry === $bare || $entry === '*/*'
-                || (str_ends_with($entry, '/*') && str_starts_with($bare, substr($entry, 0, -1)))) {
+            if (
+                $entry === $bare || $entry === '*/*'
+                || (str_ends_with($entry, '/*') && str_starts_with($bare, substr($entry, 0, -1)))
+            ) {
                 return $chosen;
             }
         }
@@ -393,6 +397,7 @@ final class ValueSerializer
     {
         if (preg_match('/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/', $value) !== 1) {
             throw new \InvalidArgumentException(
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                 "Cookie value for '$name' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
             );
         }
@@ -692,7 +697,7 @@ final class ValueSerializer
                 : ObjectSerializer::stringify($v);
         }
 
-        return [ObjectSerializer::class, 'stringify'];
+        return ObjectSerializer::stringify(...);
     }
 
     /**
@@ -857,6 +862,7 @@ final class ValueSerializer
         }
         $case = $type::tryFrom($data);
         if ($case === null) {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             throw new NotNormalizableValueException(sprintf('%s is not a valid value for enum %s.', json_encode($data), $type));
         }
 

@@ -107,5 +107,4 @@ defmodule PetstoreClient.Models.Surgery do
       notes: "String.t()"
     }
   end
-
 end

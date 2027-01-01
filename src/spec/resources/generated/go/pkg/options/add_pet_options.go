@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // AddPetOptions carries the parameters for the AddPet operation.
 type AddPetOptions struct {
 }

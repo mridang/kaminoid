@@ -19,9 +19,7 @@ pub struct Token {
 impl Token {
     /// Creates a new Token instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            token: None,
-        }
+        Self { token: None }
     }
 
     /// Returns this value with `token` replaced, every other field kept.

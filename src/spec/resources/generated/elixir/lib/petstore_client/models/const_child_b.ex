@@ -18,10 +18,10 @@ defmodule PetstoreClient.Models.ConstChildB do
     @moduledoc "Allowed values of ConstChildB.object"
 
     @typedoc "One of the allowed enum atoms for ConstChildB.object."
-    @type t :: :"other_item"
+    @type t :: :other_item
 
     @doc "Represents the value \"other_item\"."
-    def other_item, do: :"other_item"
+    def other_item, do: :other_item
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -31,7 +31,7 @@ defmodule PetstoreClient.Models.ConstChildB do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"other_item"), do: "other_item"
+    def value(:other_item), do: "other_item"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -39,7 +39,7 @@ defmodule PetstoreClient.Models.ConstChildB do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("other_item"), do: :"other_item"
+    def from_value("other_item"), do: :other_item
     def from_value(value), do: {:error, value}
   end
 
@@ -50,9 +50,7 @@ defmodule PetstoreClient.Models.ConstChildB do
   @enforce_keys [
     :object
   ]
-  defstruct [
-    object: :other_item
-  ]
+  defstruct object: :other_item
 
   @doc "Attribute mapping from Elixir field name to JSON key."
   @spec attribute_map() :: %{atom() => String.t()}
@@ -124,5 +122,4 @@ defmodule PetstoreClient.Models.ConstChildB do
       object: "Enum<other_item=other_item>"
     }
   end
-
 end

@@ -219,9 +219,7 @@ module Petstore::Client
       rescue URI::InvalidURIError
         raise ArgumentError, mask_userinfo("Invalid proxy URL: #{val}")
       end
-      unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
-        raise ArgumentError, mask_userinfo("Invalid proxy URL (must use http or https scheme): #{val}")
-      end
+      raise ArgumentError, mask_userinfo("Invalid proxy URL (must use http or https scheme): #{val}") unless uri.scheme && %w[http https].include?(uri.scheme.downcase)
       raise ArgumentError, mask_userinfo("Invalid proxy URL (missing host): #{val}") unless uri.host && !uri.host.empty?
     end
 
@@ -235,9 +233,7 @@ module Petstore::Client
     def self.validate_timeout!(val)
       return nil if val.nil?
 
-      unless val.is_a?(Numeric) && val.finite? && val >= 1
-        raise ArgumentError, "Invalid timeout: must be a positive number of milliseconds (got #{val.inspect})"
-      end
+      raise ArgumentError, "Invalid timeout: must be a positive number of milliseconds (got #{val.inspect})" unless val.is_a?(Numeric) && val.finite? && val >= 1
 
       val
     end
@@ -249,9 +245,7 @@ module Petstore::Client
     # @return [Integer] +val+
     # @raise [ArgumentError] if it is not a non-negative integer
     def self.validate_max_retries!(val)
-      unless val.is_a?(Integer) && val >= 0
-        raise ArgumentError, "Invalid maxRetries: must be a non-negative integer (got #{val.inspect})"
-      end
+      raise ArgumentError, "Invalid maxRetries: must be a non-negative integer (got #{val.inspect})" unless val.is_a?(Integer) && val >= 0
 
       val
     end
@@ -277,9 +271,7 @@ module Petstore::Client
     def self.validate_idle_timeout!(val)
       return nil if val.nil? || (val.is_a?(Numeric) && val.zero?)
 
-      unless (val.is_a?(Integer) || val.is_a?(Float)) && val.positive?
-        raise ArgumentError, "Invalid idleTimeout: must be a non-negative number of milliseconds (got #{val.inspect})"
-      end
+      raise ArgumentError, "Invalid idleTimeout: must be a non-negative number of milliseconds (got #{val.inspect})" unless (val.is_a?(Integer) || val.is_a?(Float)) && val.positive?
 
       val
     end
@@ -294,9 +286,7 @@ module Petstore::Client
     def self.validate_max_response_bytes!(val)
       return nil if val.nil?
 
-      unless val.is_a?(Integer) && val.positive?
-        raise ArgumentError, "Invalid maxResponseBytes: must be a positive number of bytes (got #{val})"
-      end
+      raise ArgumentError, "Invalid maxResponseBytes: must be a positive number of bytes (got #{val})" unless val.is_a?(Integer) && val.positive?
 
       val
     end
@@ -342,9 +332,7 @@ module Petstore::Client
     def self.validate_header_name!(option, val)
       return nil if val.nil?
 
-      unless val.is_a?(String) && val.match?(/\A[A-Za-z0-9!#$%&'*+\-.^_`|~]+\z/)
-        raise ArgumentError, "Invalid #{option}: must be a valid HTTP header name (got '#{val}')"
-      end
+      raise ArgumentError, "Invalid #{option}: must be a valid HTTP header name (got '#{val}')" unless val.is_a?(String) && val.match?(/\A[A-Za-z0-9!#$%&'*+\-.^_`|~]+\z/)
 
       val
     end
@@ -368,7 +356,7 @@ module Petstore::Client
     # @return [Hash{String => #call}] a frozen copy keyed by lower-case name
     # @raise [ArgumentError] if a name is invalid
     def self.validate_content_decoders!(decoders)
-      validated = {} #: Hash[String, _ContentDecoder]
+      validated = {} # : Hash[String, _ContentDecoder]
       decoders.each do |name, decoder|
         validated[validate_content_decoder_name!(name)] = decoder
       end
@@ -383,9 +371,7 @@ module Petstore::Client
     def self.validate_max_redirects!(val)
       return nil if val.nil?
 
-      unless val.is_a?(Integer) && val >= 0
-        raise ArgumentError, "Invalid maxRedirects: must be a non-negative integer (got #{val.inspect})"
-      end
+      raise ArgumentError, "Invalid maxRedirects: must be a non-negative integer (got #{val.inspect})" unless val.is_a?(Integer) && val >= 0
 
       val
     end
@@ -414,9 +400,7 @@ module Petstore::Client
 
       raise ArgumentError, 'connection must be a Faraday::Connection' unless connection.respond_to?(:run_request)
 
-      if follows_redirects?(connection)
-        raise ArgumentError, 'A custom connection must not follow redirects itself: the SDK follows them'
-      end
+      raise ArgumentError, 'A custom connection must not follow redirects itself: the SDK follows them' if follows_redirects?(connection)
 
       return if proxy.nil? && ca_cert_path.nil? && verify_ssl
 
@@ -471,7 +455,7 @@ module Petstore::Client
     # @param headers [Hash{String => Object}] header or parameter names to values
     # @return [Hash{String => Object}]
     def self.redact_headers(headers)
-      redacted = {} #: Hash[String, untyped]
+      redacted = {} # : Hash[String, untyped]
       headers.each { |name, value| redacted[name] = sensitive_header?(name) ? '***' : value }
       redacted
     end
@@ -527,7 +511,7 @@ module Petstore::Client
         @follow_redirects = true
         @max_redirects = nil
         @user_agent = "petstore_client/#{VERSION} (ruby)"
-        @default_headers = {} #: Hash[String, String]
+        @default_headers = {} # : Hash[String, String]
         @inject_request_id = false
         @idempotency_header = nil
         @attempt_header = nil
@@ -536,7 +520,7 @@ module Petstore::Client
         @jitter = true
         @idle_timeout = 60_000
         @max_response_bytes = nil
-        @content_decoders = {} #: Hash[String, _ContentDecoder]
+        @content_decoders = {} # : Hash[String, _ContentDecoder]
         @connection = nil
         @cancellation_token = nil
         @http1_only = false

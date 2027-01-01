@@ -103,7 +103,8 @@ defmodule PetstoreClient.DefaultApiClient do
   defp merge_req_options(caller_options, sdk_options) do
     merged = Keyword.merge(caller_options, sdk_options)
 
-    case {Keyword.get(caller_options, :connect_options), Keyword.get(sdk_options, :connect_options)} do
+    case {Keyword.get(caller_options, :connect_options),
+          Keyword.get(sdk_options, :connect_options)} do
       {caller, sdk} when is_list(caller) and is_list(sdk) ->
         Keyword.put(merged, :connect_options, Keyword.merge(caller, sdk))
 
@@ -239,8 +240,16 @@ defmodule PetstoreClient.DefaultApiClient do
     :ok = PetstoreClient.CancellationToken.check!(tokens)
 
     opts = client.transport_options
+
     {merged, serialized_body} =
-      prepare_request(client, method, headers, body, request_opts, buffered_accept_encoding(opts.content_decoders))
+      prepare_request(
+        client,
+        method,
+        headers,
+        body,
+        request_opts,
+        buffered_accept_encoding(opts.content_decoders)
+      )
 
     # Req re-sends Authorization / Cookie / Proxy-Authorization
     # across cross-origin 3xx redirects by default, which leaks bearer
@@ -264,13 +273,15 @@ defmodule PetstoreClient.DefaultApiClient do
           merged,
           serialized_body,
           opts.max_redirects || 20,
-          {no_redirect, Keyword.get(request_opts, :deadline), Keyword.get(request_opts, :timeout), :buffered, tokens}
+          {no_redirect, Keyword.get(request_opts, :deadline), Keyword.get(request_opts, :timeout),
+           :buffered, tokens}
         )
       end)
 
     headers = ResponseHeaders.new(response.headers)
     content_type = ResponseHeaders.get(headers, "content-type") || ""
     content_encoding = ResponseHeaders.get(headers, "content-encoding") || ""
+
     body_binary =
       try do
         decompress_body(
@@ -301,7 +312,10 @@ defmodule PetstoreClient.DefaultApiClient do
       (response.body || "") != "" and
         String.downcase(String.trim(content_encoding)) not in ["", "identity"]
 
-    headers = if decoded?, do: ResponseHeaders.drop(headers, ["content-encoding", "content-length"]), else: headers
+    headers =
+      if decoded?,
+        do: ResponseHeaders.drop(headers, ["content-encoding", "content-length"]),
+        else: headers
 
     %PetstoreClient.ApiHttpResponse{
       status_code: response.status,
@@ -350,7 +364,10 @@ defmodule PetstoreClient.DefaultApiClient do
     :ok = PetstoreClient.CancellationToken.check!(tokens)
 
     opts = client.transport_options
-    {merged, serialized_body} = prepare_request(client, method, headers, body, request_opts, stream_accept_encoding())
+
+    {merged, serialized_body} =
+      prepare_request(client, method, headers, body, request_opts, stream_accept_encoding())
+
     no_redirect = Keyword.get(request_opts, :no_redirect, false)
     idle_timeout = Keyword.get(request_opts, :idle_timeout, opts.idle_timeout)
     idle_timeout = if idle_timeout == 0, do: nil, else: idle_timeout
@@ -365,7 +382,8 @@ defmodule PetstoreClient.DefaultApiClient do
           merged,
           serialized_body,
           opts.max_redirects || 20,
-          {no_redirect, Keyword.get(request_opts, :deadline), Keyword.get(request_opts, :timeout), {:stream, idle_timeout}, tokens}
+          {no_redirect, Keyword.get(request_opts, :deadline), Keyword.get(request_opts, :timeout),
+           {:stream, idle_timeout}, tokens}
         )
       end)
 
@@ -396,7 +414,9 @@ defmodule PetstoreClient.DefaultApiClient do
   def response_text(bytes, headers) do
     content_type = ResponseHeaders.get(headers, "content-type") || ""
 
-    if text_content_type?(content_type), do: decode_text_body(bytes, content_type), else: Base.encode64(bytes)
+    if text_content_type?(content_type),
+      do: decode_text_body(bytes, content_type),
+      else: Base.encode64(bytes)
   end
 
   # Raises the SDK's error for a failure that produced no HTTP response: a
@@ -445,7 +465,13 @@ defmodule PetstoreClient.DefaultApiClient do
   # The cancellation tokens of one call: its own `:cancellation_token` option and the
   # client's `TransportOptions.cancellation_token`, either of which cancels it.
   defp cancel_tokens(client, request_opts) do
-    Enum.reject([Keyword.get(request_opts, :cancellation_token), Map.get(client.transport_options, :cancellation_token)], &is_nil/1)
+    Enum.reject(
+      [
+        Keyword.get(request_opts, :cancellation_token),
+        Map.get(client.transport_options, :cancellation_token)
+      ],
+      &is_nil/1
+    )
   end
 
   # A malformed or non-HTTP request URL is a caller mistake, not a network
@@ -471,7 +497,11 @@ defmodule PetstoreClient.DefaultApiClient do
     default_headers =
       if Keyword.get(request_opts, :no_default_headers, false),
         do: %{},
-        else: without_headers(opts.default_headers, Keyword.get(request_opts, :omit_default_headers, []))
+        else:
+          without_headers(
+            opts.default_headers,
+            Keyword.get(request_opts, :omit_default_headers, [])
+          )
 
     merged = merge_headers(default_headers, headers)
     check_header_characters!(merged)
@@ -530,7 +560,8 @@ defmodule PetstoreClient.DefaultApiClient do
           raise ArgumentError, "Invalid value for header '#{name}'"
 
         outside_ascii?(to_string(value)) ->
-          raise ArgumentError, "Header '#{name}' contains a character outside visible ASCII; the value is not shown"
+          raise ArgumentError,
+                "Header '#{name}' contains a character outside visible ASCII; the value is not shown"
 
         true ->
           :ok
@@ -539,10 +570,13 @@ defmodule PetstoreClient.DefaultApiClient do
   end
 
   defp control_character?(text) do
-    text |> :binary.bin_to_list() |> Enum.any?(fn byte -> (byte < 0x20 and byte != ?\t) or byte == 0x7F end)
+    text
+    |> :binary.bin_to_list()
+    |> Enum.any?(fn byte -> (byte < 0x20 and byte != ?\t) or byte == 0x7F end)
   end
 
-  defp outside_ascii?(text), do: text |> :binary.bin_to_list() |> Enum.any?(fn byte -> byte > 0x7F end)
+  defp outside_ascii?(text),
+    do: text |> :binary.bin_to_list() |> Enum.any?(fn byte -> byte > 0x7F end)
 
   # Only advertise "br" when the optional :brotli NIF is actually loaded, and
   # "zstd" when Erlang/OTP ships the :zstd module (OTP 28); otherwise a server
@@ -651,7 +685,8 @@ defmodule PetstoreClient.DefaultApiClient do
         e ->
           reraise PetstoreClient.Errors.ApiException,
                   [
-                    message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
+                    message:
+                      "Failed to decompress #{label} response body: #{Exception.message(e)}",
                     status_code: status,
                     cause: e
                   ],
@@ -667,13 +702,27 @@ defmodule PetstoreClient.DefaultApiClient do
 
   defp built_in_body(body, token, status, limit) do
     case token do
-      "" -> body
-      "identity" -> body
-      "gzip" -> gunzip_body(body, "gzip", status, limit)
-      "x-gzip" -> gunzip_body(body, "x-gzip", status, limit)
-      "deflate" -> inflate_body(body, status, limit)
-      "br" -> brotli_body(body, status, limit)
-      "zstd" -> zstd_body(body, status, limit)
+      "" ->
+        body
+
+      "identity" ->
+        body
+
+      "gzip" ->
+        gunzip_body(body, "gzip", status, limit)
+
+      "x-gzip" ->
+        gunzip_body(body, "x-gzip", status, limit)
+
+      "deflate" ->
+        inflate_body(body, status, limit)
+
+      "br" ->
+        brotli_body(body, status, limit)
+
+      "zstd" ->
+        zstd_body(body, status, limit)
+
       other ->
         raise PetstoreClient.Errors.ApiException,
           message: "Unsupported Content-Encoding '#{other}'",
@@ -683,8 +732,9 @@ defmodule PetstoreClient.DefaultApiClient do
 
   # Only gunzip when the body actually carries the gzip magic bytes (0x1F 0x8B).
   # Window bits 31 is gzip framing for the bounded inflater.
-  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, limit) when is_integer(limit),
-    do: bounded_inflate(body, 31, label, status, limit)
+  defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, limit)
+       when is_integer(limit),
+       do: bounded_inflate(body, 31, label, status, limit)
 
   defp gunzip_body(<<0x1F, 0x8B, _rest::binary>> = body, label, status, _limit) do
     :zlib.gunzip(body)
@@ -694,8 +744,7 @@ defmodule PetstoreClient.DefaultApiClient do
       # exception may escape) but keeps the stack the decompression died on.
       reraise PetstoreClient.Errors.ApiException,
               [
-                message:
-                  "Failed to decompress #{label} response body: #{Exception.message(e)}",
+                message: "Failed to decompress #{label} response body: #{Exception.message(e)}",
                 status_code: status,
                 cause: e
               ],
@@ -730,8 +779,7 @@ defmodule PetstoreClient.DefaultApiClient do
       # exception may escape) but keeps the stack the decompression died on.
       reraise PetstoreClient.Errors.ApiException,
               [
-                message:
-                  "Failed to decompress deflate response body: #{Exception.message(e)}",
+                message: "Failed to decompress deflate response body: #{Exception.message(e)}",
                 status_code: status,
                 cause: e
               ],
@@ -823,7 +871,8 @@ defmodule PetstoreClient.DefaultApiClient do
   defp ensure_within_limit!(response, limit) do
     body = response.body
 
-    if Req.Response.get_private(response, :sdk_too_large, false) or (is_binary(body) and byte_size(body) > limit) do
+    if Req.Response.get_private(response, :sdk_too_large, false) or
+         (is_binary(body) and byte_size(body) > limit) do
       raise PetstoreClient.Errors.ResponseTooLargeException,
         status_code: response.status,
         limit: limit,
@@ -1197,6 +1246,7 @@ defmodule PetstoreClient.DefaultApiClient do
       redirect: false,
       retry: false
     ]
+
     _ = opts.follow_redirects
 
     # `:timeout` arms every deadline this client is allowed to set:
@@ -1300,7 +1350,9 @@ defmodule PetstoreClient.DefaultApiClient do
     "proxy-authorization",
     "set-cookie",
     "www-authenticate",
-    "x-api-key",    "x-internal-key",    "x-legacy'n&key"
+    "x-api-key",
+    "x-internal-key",
+    "x-legacy'n&key"
   ]
 
   # The options of one hop that differ from the client's own.
@@ -1393,7 +1445,15 @@ defmodule PetstoreClient.DefaultApiClient do
   # deadline stops there. The socket's own receive timeout is lifted because
   # the deadline (for the headers) and the idle timeout (for the body) are
   # enforced by the SDK and one socket setting cannot be both.
-  defp send_hop(client, method, url, headers, body, {deadline, call_timeout, tokens}, {:stream, idle_timeout}) do
+  defp send_hop(
+         client,
+         method,
+         url,
+         headers,
+         body,
+         {deadline, call_timeout, tokens},
+         {:stream, idle_timeout}
+       ) do
     {body, headers} = hop_body(body, headers)
 
     options =
@@ -1425,7 +1485,8 @@ defmodule PetstoreClient.DefaultApiClient do
 
       :timeout ->
         raise PetstoreClient.Errors.NetworkTimeoutException,
-          message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
+          message:
+            "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
           status_code: 0
     end
   end
@@ -1439,17 +1500,28 @@ defmodule PetstoreClient.DefaultApiClient do
 
   defp ensure_not_past_deadline!(client, deadline) do
     if deadline <= PetstoreClient.Clock.for_client(client).monotonic_ms() do
-      raise PetstoreClient.Errors.NetworkTimeoutException, message: "The call timed out before it was sent", status_code: 0
+      raise PetstoreClient.Errors.NetworkTimeoutException,
+        message: "The call timed out before it was sent",
+        status_code: 0
     end
 
     :ok
   end
 
   defp run_hop(deadline, req_fun, client, {call_timeout, tokens}) when tokens != [] do
-    total = if deadline, do: max(deadline - PetstoreClient.Clock.for_client(client).monotonic_ms(), 0), else: :infinity
+    total =
+      if deadline,
+        do: max(deadline - PetstoreClient.Clock.for_client(client).monotonic_ms(), 0),
+        else: :infinity
+
     task = Task.async(req_fun)
 
-    case PetstoreClient.CancellationToken.await(task, tokens, total, PetstoreClient.Clock.for_client(client)) do
+    case PetstoreClient.CancellationToken.await(
+           task,
+           tokens,
+           total,
+           PetstoreClient.Clock.for_client(client)
+         ) do
       {:ok, {:ok, result}} ->
         result
 
@@ -1461,7 +1533,8 @@ defmodule PetstoreClient.DefaultApiClient do
 
       :timeout ->
         raise PetstoreClient.Errors.NetworkTimeoutException,
-          message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
+          message:
+            "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
           status_code: 0
     end
   end
@@ -1493,7 +1566,8 @@ defmodule PetstoreClient.DefaultApiClient do
 
           nil ->
             raise PetstoreClient.Errors.NetworkTimeoutException,
-              message: "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
+              message:
+                "Request timed out after #{call_timeout || client.transport_options.timeout} ms",
               status_code: 0
         end
     end
@@ -1508,8 +1582,16 @@ defmodule PetstoreClient.DefaultApiClient do
         {bytes, headers}
 
       {stream, length} ->
-        headers = Map.reject(headers, fn {name, _value} -> String.downcase(to_string(name)) in ["content-length", "transfer-encoding"] end)
-        headers = if is_integer(length), do: Map.put(headers, "Content-Length", Integer.to_string(length)), else: headers
+        headers =
+          Map.reject(headers, fn {name, _value} ->
+            String.downcase(to_string(name)) in ["content-length", "transfer-encoding"]
+          end)
+
+        headers =
+          if is_integer(length),
+            do: Map.put(headers, "Content-Length", Integer.to_string(length)),
+            else: headers
+
         {stream, headers}
     end
   end
@@ -1521,7 +1603,15 @@ defmodule PetstoreClient.DefaultApiClient do
   defp discard_hop(%{stream: stream}), do: PetstoreClient.StreamBody.close(stream)
   defp discard_hop(_buffered), do: :ok
 
-  defp do_request_with_redirects(client, method, url, headers, body, max_redirects, {no_redirect, given_deadline, call_timeout, mode, tokens}) do
+  defp do_request_with_redirects(
+         client,
+         method,
+         url,
+         headers,
+         body,
+         max_redirects,
+         {no_redirect, given_deadline, call_timeout, mode, tokens}
+       ) do
     # One end-to-end budget for the whole call: the deadline is fixed here and
     # every redirect hop spends what is left of it, never a fresh timeout. A
     # deadline handed in by the caller (a retry of the same operation) is kept.
@@ -1532,13 +1622,33 @@ defmodule PetstoreClient.DefaultApiClient do
         {given, _total} -> given
       end
 
-    do_request_with_redirects(client, method, url, url, headers, body, {max_redirects, 0}, {no_redirect, deadline, call_timeout, mode, tokens})
+    do_request_with_redirects(
+      client,
+      method,
+      url,
+      url,
+      headers,
+      body,
+      {max_redirects, 0},
+      {no_redirect, deadline, call_timeout, mode, tokens}
+    )
   end
 
-  defp do_request_with_redirects(client, method, url, orig_url, headers, body, {max, hops}, {no_redirect, deadline, call_timeout, mode, tokens}) do
-    response = send_hop(client, method, url, headers, body, {deadline, call_timeout, tokens}, mode)
+  defp do_request_with_redirects(
+         client,
+         method,
+         url,
+         orig_url,
+         headers,
+         body,
+         {max, hops},
+         {no_redirect, deadline, call_timeout, mode, tokens}
+       ) do
+    response =
+      send_hop(client, method, url, headers, body, {deadline, call_timeout, tokens}, mode)
 
-    if not no_redirect and client.transport_options.follow_redirects and redirect_status?(response.status) do
+    if not no_redirect and client.transport_options.follow_redirects and
+         redirect_status?(response.status) do
       case redirect_location(response.headers) do
         nil ->
           response
@@ -1558,7 +1668,8 @@ defmodule PetstoreClient.DefaultApiClient do
               discard_hop(response)
 
               raise PetstoreClient.Errors.ApiException,
-                message: "Refusing to follow redirect to non-HTTP(S) URL: #{redact_url(next_url)}",
+                message:
+                  "Refusing to follow redirect to non-HTTP(S) URL: #{redact_url(next_url)}",
                 status_code: response.status
 
             true ->
@@ -1567,7 +1678,8 @@ defmodule PetstoreClient.DefaultApiClient do
               # A single use body was read to its end by the first hop. It is
               # never buffered to make a replay possible, so a redirect that
               # keeps the method (and so the body) is refused.
-              if next_method_keeps_body?(response.status, method) and PetstoreClient.BodySource.single_use?(body) do
+              if next_method_keeps_body?(response.status, method) and
+                   PetstoreClient.BodySource.single_use?(body) do
                 discard_hop(response)
 
                 raise PetstoreClient.Errors.ApiException,
@@ -1601,7 +1713,10 @@ defmodule PetstoreClient.DefaultApiClient do
 
               stripped_headers =
                 if cross_origin do
-                  strip_sensitive_headers(headers, [client.transport_options.idempotency_header, client.transport_options.attempt_header])
+                  strip_sensitive_headers(headers, [
+                    client.transport_options.idempotency_header,
+                    client.transport_options.attempt_header
+                  ])
                 else
                   headers
                 end
@@ -1645,7 +1760,8 @@ defmodule PetstoreClient.DefaultApiClient do
   defp redirect_status?(code) when code in [301, 302, 303, 307, 308], do: true
   defp redirect_status?(_), do: false
 
-  defp redirect_location(%ResponseHeaders{} = headers), do: ResponseHeaders.get(headers, "location")
+  defp redirect_location(%ResponseHeaders{} = headers),
+    do: ResponseHeaders.get(headers, "location")
 
   defp redirect_location(headers) when is_map(headers) do
     Enum.find_value(headers, fn {k, v} ->
@@ -1710,7 +1826,10 @@ defmodule PetstoreClient.DefaultApiClient do
   def same_origin?(a, b) do
     pa = URI.parse(a)
     pb = URI.parse(b)
-    same_scheme = pa.scheme && pb.scheme && String.downcase(pa.scheme) == String.downcase(pb.scheme)
+
+    same_scheme =
+      pa.scheme && pb.scheme && String.downcase(pa.scheme) == String.downcase(pb.scheme)
+
     same_host = pa.host && pb.host && String.downcase(pa.host) == String.downcase(pb.host)
     port_a = pa.port || default_port(pa.scheme)
     port_b = pb.port || default_port(pb.scheme)
@@ -1826,7 +1945,9 @@ defmodule PetstoreClient.DefaultApiClient do
 
     {declared, headers} =
       Enum.reduce(headers, {nil, %{}}, fn {k, v}, {found, acc} ->
-        if String.downcase(to_string(k)) == "content-type", do: {v, acc}, else: {found, Map.put(acc, k, v)}
+        if String.downcase(to_string(k)) == "content-type",
+          do: {v, acc},
+          else: {found, Map.put(acc, k, v)}
       end)
 
     subtype =
@@ -1834,7 +1955,8 @@ defmodule PetstoreClient.DefaultApiClient do
         do: String.downcase(declared),
         else: "multipart/form-data"
 
-    {build_multipart_source(body, boundary), Map.put(headers, "Content-Type", "#{subtype}; boundary=#{boundary}")}
+    {build_multipart_source(body, boundary),
+     Map.put(headers, "Content-Type", "#{subtype}; boundary=#{boundary}")}
   end
 
   @doc false
@@ -1891,7 +2013,9 @@ defmodule PetstoreClient.DefaultApiClient do
     {disposition, source_content_type(content) || declared || content_type, headers, content}
   end
 
-  defp source_content_type(%PetstoreClient.BodySource{content_type: content_type}), do: set_text(content_type)
+  defp source_content_type(%PetstoreClient.BodySource{content_type: content_type}),
+    do: set_text(content_type)
+
   defp source_content_type(_content), do: nil
 
   # An empty filename or media type of a `BodySource` counts as not set.
@@ -1910,8 +2034,9 @@ defmodule PetstoreClient.DefaultApiClient do
   end
 
   # Whether a part's declared Content-Type is multipart, the only type a nested encoding applies to (#69).
-  defp nested_part?({content_type, _headers, nested}) when is_map(nested) and is_binary(content_type),
-    do: String.starts_with?(String.downcase(content_type), "multipart/")
+  defp nested_part?({content_type, _headers, nested})
+       when is_map(nested) and is_binary(content_type),
+       do: String.starts_with?(String.downcase(content_type), "multipart/")
 
   defp nested_part?(_encoding), do: false
 
@@ -1919,15 +2044,23 @@ defmodule PetstoreClient.DefaultApiClient do
   defp render_nested_part(name, value, {content_type, headers, nested}, boundary) do
     inner = generate_uuid()
     {disposition, _type, _content} = if name, do: multipart_part(name, ""), else: unnamed_part("")
-    header_lines = Enum.map_join(headers, fn {header, text} -> "#{part_header_text(header)}: #{part_header_text(text)}\r\n" end)
-    head = "--#{boundary}\r\n#{disposition}\r\nContent-Type: #{part_header_text("#{content_type}; boundary=#{inner}")}\r\n#{header_lines}\r\n"
+
+    header_lines =
+      Enum.map_join(headers, fn {header, text} ->
+        "#{part_header_text(header)}: #{part_header_text(text)}\r\n"
+      end)
+
+    head =
+      "--#{boundary}\r\n#{disposition}\r\nContent-Type: #{part_header_text("#{content_type}; boundary=#{inner}")}\r\n#{header_lines}\r\n"
+
     [head | nested_body_parts(value, nested, inner)] ++ ["--#{inner}--\r\n", "\r\n"]
   end
 
   # The parts of a nested body: a positional body takes one unnamed part per item with the encoding of its position,
   # and a named body takes each property of its JSON form with the encoding declared for it. A binary property is sent
   # as its base64 text (a recorded limit, D287).
-  defp nested_body_parts(value, %{prefix: prefix, item: item}, inner) when prefix != [] or item != nil do
+  defp nested_body_parts(value, %{prefix: prefix, item: item}, inner)
+       when prefix != [] or item != nil do
     value
     |> Enum.with_index()
     |> Enum.flat_map(fn
@@ -1964,15 +2097,24 @@ defmodule PetstoreClient.DefaultApiClient do
 
   # The text of a nested property: a structured value is JSON, anything else its plain text.
   defp nested_text(item) when is_binary(item), do: {item, nil}
-  defp nested_text(item) when is_map(item) or is_list(item), do: {Jason.encode!(item), "application/json"}
+
+  defp nested_text(item) when is_map(item) or is_list(item),
+    do: {Jason.encode!(item), "application/json"}
+
   defp nested_text(item), do: {to_string(item), nil}
 
   # A part is its head and its content and the line break that ends it. A file
   # part given as a `BodySource` stays a piece of its own, so it is read as the
   # body is sent; any other content is written in place.
   defp render_part({disposition, content_type, headers, content}, boundary) do
-    type_line = if content_type, do: "Content-Type: #{part_header_text(content_type)}\r\n", else: ""
-    header_lines = Enum.map_join(headers, fn {name, value} -> "#{part_header_text(name)}: #{part_header_text(value)}\r\n" end)
+    type_line =
+      if content_type, do: "Content-Type: #{part_header_text(content_type)}\r\n", else: ""
+
+    header_lines =
+      Enum.map_join(headers, fn {name, value} ->
+        "#{part_header_text(name)}: #{part_header_text(value)}\r\n"
+      end)
+
     head = "--#{boundary}\r\n#{disposition}\r\n#{type_line}#{header_lines}\r\n"
 
     case content do
@@ -1985,7 +2127,8 @@ defmodule PetstoreClient.DefaultApiClient do
     text = to_string(text)
 
     if String.contains?(text, ["\r", "\n", <<0>>]) do
-      raise ArgumentError, "multipart part header must not contain CR, LF or NUL characters (got: #{inspect(text)})"
+      raise ArgumentError,
+            "multipart part header must not contain CR, LF or NUL characters (got: #{inspect(text)})"
     end
 
     text
@@ -1996,21 +2139,38 @@ defmodule PetstoreClient.DefaultApiClient do
   # it. Its content type follows the value as for a named part.
   defp unnamed_part(%PetstoreClient.BodySource{} = source) do
     case set_text(source.filename) do
-      nil -> {"Content-Disposition: form-data", "application/octet-stream", source}
-      filename -> {"Content-Disposition: form-data" <> filename_directive(filename), guess_mime_type(filename), source}
+      nil ->
+        {"Content-Disposition: form-data", "application/octet-stream", source}
+
+      filename ->
+        {"Content-Disposition: form-data" <> filename_directive(filename),
+         guess_mime_type(filename), source}
     end
   end
 
-  defp unnamed_part(value) when is_binary(value), do: {"Content-Disposition: form-data", nil, value}
+  defp unnamed_part(value) when is_binary(value),
+    do: {"Content-Disposition: form-data", nil, value}
 
-  defp unnamed_part(%struct{} = value) when struct in [DateTime, NaiveDateTime, Date, Time, Duration, Decimal, PetstoreClient.SecretString] do
+  defp unnamed_part(%struct{} = value)
+       when struct in [
+              DateTime,
+              NaiveDateTime,
+              Date,
+              Time,
+              Duration,
+              Decimal,
+              PetstoreClient.SecretString
+            ] do
     {"Content-Disposition: form-data", nil, PetstoreClient.ObjectSerializer.stringify(value)}
   end
 
   defp unnamed_part(value) when is_map(value),
-    do: {"Content-Disposition: form-data", "application/json", PetstoreClient.ObjectSerializer.serialize(value)}
+    do:
+      {"Content-Disposition: form-data", "application/json",
+       PetstoreClient.ObjectSerializer.serialize(value)}
 
-  defp unnamed_part(value), do: {"Content-Disposition: form-data", nil, PetstoreClient.ObjectSerializer.stringify(value)}
+  defp unnamed_part(value),
+    do: {"Content-Disposition: form-data", nil, PetstoreClient.ObjectSerializer.stringify(value)}
 
   # Each part is `{content_disposition, content_type_or_nil, content}`.
   defp multipart_part(name, {:file, filename, content}) do
@@ -2021,7 +2181,8 @@ defmodule PetstoreClient.DefaultApiClient do
     multipart_file_part(name, filename, content, content_type)
   end
 
-  defp multipart_part(name, {:raw, %PetstoreClient.BodySource{} = source}), do: multipart_part(name, source)
+  defp multipart_part(name, {:raw, %PetstoreClient.BodySource{} = source}),
+    do: multipart_part(name, source)
 
   # A raw-bytes part carries binary content with no explicit filename. The
   # cross-language contract (go/node/java) reuses the field name as the
@@ -2045,7 +2206,15 @@ defmodule PetstoreClient.DefaultApiClient do
   # the canonical stringify form, like a boolean, number or enum, with no part
   # Content-Type. Only an object/model/map is an application/json part.
   defp multipart_part(name, %struct{} = value)
-       when struct in [DateTime, NaiveDateTime, Date, Time, Duration, Decimal, PetstoreClient.SecretString] do
+       when struct in [
+              DateTime,
+              NaiveDateTime,
+              Date,
+              Time,
+              Duration,
+              Decimal,
+              PetstoreClient.SecretString
+            ] do
     multipart_text_part(name, value)
   end
 
@@ -2059,7 +2228,8 @@ defmodule PetstoreClient.DefaultApiClient do
     {text_disposition(name), nil, PetstoreClient.ObjectSerializer.stringify(value)}
   end
 
-  defp text_disposition(name), do: "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\""
+  defp text_disposition(name),
+    do: "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\""
 
   # Validate/escape a multipart form field name before
   # interpolating it into a Content-Disposition header. Rejects
@@ -2076,7 +2246,8 @@ defmodule PetstoreClient.DefaultApiClient do
   end
 
   defp multipart_file_part(name, filename, content, content_type) do
-    {build_content_disposition(name, filename), content_type || guess_mime_type(filename), content}
+    {build_content_disposition(name, filename), content_type || guess_mime_type(filename),
+     content}
   end
 
   @doc """
@@ -2092,6 +2263,7 @@ defmodule PetstoreClient.DefaultApiClient do
   @spec build_content_disposition(String.t(), String.t()) :: String.t()
   def build_content_disposition(name, filename) when is_binary(filename) do
     directive = filename_directive(filename)
+
     # The field name is checked for CR, LF and NUL too, and its quotes and backslashes are escaped.
     "Content-Disposition: form-data; name=\"#{sanitize_multipart_field_name(name)}\"" <> directive
   end
@@ -2211,7 +2383,10 @@ defmodule PetstoreClient.DefaultApiClient do
   # userinfo are dropped, so a credential never reaches a log.
   @spec redact_url(String.t()) :: String.t()
   def redact_url(url) do
-    url |> URI.parse() |> Map.merge(%{query: nil, userinfo: nil, fragment: nil}) |> URI.to_string()
+    url
+    |> URI.parse()
+    |> Map.merge(%{query: nil, userinfo: nil, fragment: nil})
+    |> URI.to_string()
   end
 
   # RFC 9110 section 5.1: header field names are case-insensitive, so a
@@ -2229,7 +2404,10 @@ defmodule PetstoreClient.DefaultApiClient do
 
   def without_headers(headers, names) do
     omitted = Enum.map(names, &String.downcase(&1, :ascii))
-    Map.reject(headers, fn {name, _value} -> String.downcase(to_string(name), :ascii) in omitted end)
+
+    Map.reject(headers, fn {name, _value} ->
+      String.downcase(to_string(name), :ascii) in omitted
+    end)
   end
 
   # Later layer wins and keeps its own spelling: a header the caller passes

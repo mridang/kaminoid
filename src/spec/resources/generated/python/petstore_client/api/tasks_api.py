@@ -9,23 +9,25 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Protocol
-from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
+from typing import Any, Dict, Mapping, Optional, Protocol
 
 from petstore_client.models.task import Task
 from petstore_client.byte_stream import ByteStream
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
+from ..operation_metadata import (
+    OperationMetadata,
+    operation_details as _operation_details,
+)
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
-from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
+from .base_api import BaseApi, _ApiCall
 from .base_api import NO_AUTH
-from ..value_serializer import ValueSerializer
 from ..auth.authenticator import Authenticator
 from ..errors import ApiException
 from .options.get_current_task_options import GetCurrentTaskOptions
+
 
 class TasksApiProtocol(Protocol):
     """The contract of :class:`TasksApi`: every operation of the Tasks API group and its
@@ -45,7 +47,7 @@ class TasksApiProtocol(Protocol):
     async def get_current_task_with_http_info(
         self,
         options: Optional[GetCurrentTaskOptions] = None,
-    ) -> 'ApiResult[Task]':
+    ) -> "ApiResult[Task]":
         """The ``get_current_task`` operation with its status code, headers and body.
         Tags: tasks
         """
@@ -69,9 +71,9 @@ class TasksApiProtocol(Protocol):
         """
         ...
 
+
 class TasksApi(BaseApi):
-    r"""TasksApi provides methods for the Tasks API group.
-    """
+    r"""TasksApi provides methods for the Tasks API group."""
 
     def __init__(
         self,
@@ -90,7 +92,7 @@ class TasksApi(BaseApi):
         summary="",
         deprecated=False,
         security=[],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_get_current_task_operation)
@@ -115,7 +117,7 @@ class TasksApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_current_task but received none',
+                message="Expected a response body for get_current_task but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -125,7 +127,7 @@ class TasksApi(BaseApi):
     async def get_current_task_with_http_info(
         self,
         options: Optional[GetCurrentTaskOptions] = None,
-    ) -> 'ApiResult[Task]':
+    ) -> "ApiResult[Task]":
         """The get_current_task operation, with its status code, headers and body.
         Tags: tasks
         :param options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -142,21 +144,21 @@ class TasksApi(BaseApi):
         options: Optional[GetCurrentTaskOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_current_task`` and describe its call."""
-        path = '/tasks/current'
+        path = "/tasks/current"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Task',
+            ["application/json"],
+            "application/json",
+            "Task",
             auth=NO_AUTH,
-            operation_name='get_current_task',
+            operation_name="get_current_task",
             metadata=self._get_current_task_operation,
             request_options=options,
         )

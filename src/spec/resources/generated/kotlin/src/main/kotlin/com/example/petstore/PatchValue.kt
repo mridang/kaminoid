@@ -36,8 +36,7 @@ class PatchValue<out T : Any> private constructor(
         get() = !isAbsent && value == null
 
     /** Equal when both are absent, both are null, or both hold equal values; bytes are compared by content. */
-    override fun equals(other: Any?): Boolean =
-        this === other || (other is PatchValue<*> && isAbsent == other.isAbsent && sameValue(value, other.value))
+    override fun equals(other: Any?): Boolean = this === other || (other is PatchValue<*> && isAbsent == other.isAbsent && sameValue(value, other.value))
 
     /** The hash of the value, which agrees with [equals]. */
     override fun hashCode(): Int = 31 * isAbsent.hashCode() + valueHash(value)

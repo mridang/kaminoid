@@ -12,6 +12,7 @@ from enum import Enum
 from typing import Dict, Optional, Tuple
 from urllib.parse import quote_plus
 
+
 class ClientAuthMethod(str, Enum):
     """How OAuth2 client credentials are transmitted to the token endpoint.
 
@@ -20,8 +21,9 @@ class ClientAuthMethod(str, Enum):
     Authorization header (BASIC).
     """
 
-    BODY = 'body'
-    BASIC = 'basic'
+    BODY = "body"
+    BASIC = "basic"
+
 
 def _client_credentials(
     client_id: str, client_secret: str, method: ClientAuthMethod
@@ -32,9 +34,9 @@ def _client_credentials(
         The form fields, and the headers of the BASIC method.
     """
     if method != ClientAuthMethod.BASIC:
-        return {'client_id': client_id, 'client_secret': client_secret}, None
+        return {"client_id": client_id, "client_secret": client_secret}, None
     # RFC 6749 §2.3.1: form-urlencode the client_id and client_secret
     # separately before joining with ':' and base64-encoding.
-    joined = f'{quote_plus(client_id)}:{quote_plus(client_secret)}'
-    credentials = base64.b64encode(joined.encode('utf-8')).decode('ascii')
-    return {}, {'Authorization': f'Basic {credentials}'}
+    joined = f"{quote_plus(client_id)}:{quote_plus(client_secret)}"
+    credentials = base64.b64encode(joined.encode("utf-8")).decode("ascii")
+    return {}, {"Authorization": f"Basic {credentials}"}

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,13 +15,10 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** NestedMapHolder. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = NestedMapHolder.Builder.class)
 public class NestedMapHolder {
 
-  /**
-   * The {@code scopes} property.
-   */
+  /** The {@code scopes} property. */
   @JsonProperty("scopes")
   @Nullable
   public final Map<String, Map<String, Tag>> scopes;
@@ -36,7 +34,9 @@ public class NestedMapHolder {
   private NestedMapHolder(Builder builder) {
     builder.requireNullableProperties();
     this.scopes =
-        builder.scopes == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.scopes));
+        builder.scopes == null
+            ? null
+            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.scopes));
   }
 
   /**
@@ -49,8 +49,8 @@ public class NestedMapHolder {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -81,13 +81,15 @@ public class NestedMapHolder {
      */
     @JsonProperty("scopes")
     public Builder scopes(@Nullable Map<String, Map<String, Tag>> scopes) {
-      this.scopes = scopes == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(scopes));
+      this.scopes =
+          scopes == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(scopes));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.

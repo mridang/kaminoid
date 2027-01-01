@@ -9,25 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import List, Optional
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, Int64, hash_model
+
 
 class Ledger(ApiModel):
     """
     Ledger
     """
 
-    entry_id: Int64 = Field(alias='entryId')
-    entry_ids: Optional[List[Int64]] = Field(default=None, alias='entryIds')
+    entry_id: Int64 = Field(alias="entryId")
+    entry_ids: Optional[List[Int64]] = Field(default=None, alias="entryIds")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,24 +37,27 @@ class Ledger(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _LedgerDictRequired = typing.TypedDict(
-    '_LedgerDictRequired',
+    "_LedgerDictRequired",
     {
-        'entryId': 'Int64',
+        "entryId": "Int64",
     },
 )
 
 _LedgerDictOptional = typing.TypedDict(
-    '_LedgerDictOptional',
+    "_LedgerDictOptional",
     {
-        'entryIds': 'Optional[List[Int64]]',
+        "entryIds": "Optional[List[Int64]]",
     },
     total=False,
 )
 
+
 class LedgerDict(_LedgerDictRequired, _LedgerDictOptional):
     """The dict form of :class:`Ledger`."""
+
 
 Ledger.model_rebuild(raise_errors=False)

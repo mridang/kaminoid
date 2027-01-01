@@ -81,8 +81,9 @@ class _ChainedCallHook implements CallHook {
         /* The hooks that already started learn that the call was refused. It never began, so its
          * duration is zero (D141). */
         try {
-          _ChainedObserver(observers.reversed.toList())
-              .finish(CallOutcome(statusCode: 0, headers: null, error: failure));
+          _ChainedObserver(
+            observers.reversed.toList(),
+          ).finish(CallOutcome(statusCode: 0, headers: null, error: failure));
         } catch (_) {
           /* An error thrown by finish never hides the refusal. */
         }

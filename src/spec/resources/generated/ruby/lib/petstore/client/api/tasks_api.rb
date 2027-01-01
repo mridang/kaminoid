@@ -12,7 +12,6 @@
 # :nodoc:
 module Petstore::Client
   module Api
-
     # TasksApi provides methods for the Tasks API group.
     class TasksApi < BaseApi
       def initialize(api_client = nil, config = ::Petstore::Client::Configuration.default_configuration, authenticator = nil,
@@ -29,11 +28,11 @@ module Petstore::Client
         summary: '',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_CURRENT_TASK_METADATA
 
-      # 
+      #
       #
       # - Tags: tasks
       # @param options [GetCurrentTaskOptions] The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.

@@ -14,6 +14,7 @@ from typing import Dict, Union
 from .base_authenticator import BaseAuthenticator
 from ..secret_string import SecretString, plain
 
+
 @dataclass(frozen=True, eq=False)
 class BasicAuthenticator(BaseAuthenticator):
     """Authenticator for HTTP Basic authentication."""
@@ -32,28 +33,26 @@ class BasicAuthenticator(BaseAuthenticator):
         # separator) and neither user-id nor password may carry CR/LF/NUL
         # (header-injection / smuggling vectors common when credentials
         # are read from .env files or interactive prompts).
-        if any(c in ('\r', '\n', '\x00') for c in self.username):
+        if any(c in ("\r", "\n", "\x00") for c in self.username):
             raise ValueError(
-                'Basic auth username must not contain CR, LF, or NUL characters'
+                "Basic auth username must not contain CR, LF, or NUL characters"
             )
-        if ':' in self.username:
+        if ":" in self.username:
+            raise ValueError("Basic auth username must not contain ':' (RFC 7617 §2)")
+        if any(c in ("\r", "\n", "\x00") for c in raw):
             raise ValueError(
-                "Basic auth username must not contain ':' (RFC 7617 §2)"
+                "Basic auth password must not contain CR, LF, or NUL characters"
             )
-        if any(c in ('\r', '\n', '\x00') for c in raw):
-            raise ValueError(
-                'Basic auth password must not contain CR, LF, or NUL characters'
-            )
-        object.__setattr__(self, 'password', SecretString(raw))
+        object.__setattr__(self, "password", SecretString(raw))
 
     def get_host(self) -> str:
         return self.host
 
     def get_auth_headers(self) -> Dict[str, str]:
         credentials = base64.b64encode(
-            f'{self.username}:{plain(self.password)}'.encode('utf-8')
-        ).decode('utf-8')
-        return {'Authorization': f'Basic {credentials}'}
+            f"{self.username}:{plain(self.password)}".encode("utf-8")
+        ).decode("utf-8")
+        return {"Authorization": f"Basic {credentials}"}
 
     def __repr__(self) -> str:
         """Redacts the password so it never leaks into logs or tracebacks.

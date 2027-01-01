@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,9 +14,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * What the specification says about one operation. Every operation method holds one constant of this
- * type, which the {@link CallInfo} of its calls is built from, and carries the same data in its
- * {@link OperationDetails} annotation.
+ * What the specification says about one operation. Every operation method holds one constant of
+ * this type, which the {@link CallInfo} of its calls is built from, and carries the same data in
+ * its {@link OperationDetails} annotation.
  *
  * @param operationId the operation id exactly as written in the spec
  * @param method the upper-case HTTP method
@@ -28,33 +29,34 @@ import java.util.Map;
  * @param extensions the vendor extensions of the operation, each value as JSON text
  */
 public record OperationMetadata(
-        String operationId,
-        String method,
-        String urlTemplate,
-        List<String> tags,
-        String summary,
-        boolean deprecated,
-        List<List<SecurityRequirement>> security,
-        Map<String, String> extensions) {
+    String operationId,
+    String method,
+    String urlTemplate,
+    List<String> tags,
+    String summary,
+    boolean deprecated,
+    List<List<SecurityRequirement>> security,
+    Map<String, String> extensions) {
 
-    /**
-     * Copies the collections, so that the metadata cannot be changed.
-     */
-    public OperationMetadata {
-        tags = List.copyOf(tags);
-        security = List.copyOf(security.stream().map(List::copyOf).collect(java.util.stream.Collectors.toList()));
-        extensions = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(extensions));
-    }
+  /** Copies the collections, so that the metadata cannot be changed. */
+  public OperationMetadata {
+    tags = List.copyOf(tags);
+    security =
+        List.copyOf(
+            security.stream().map(List::copyOf).collect(java.util.stream.Collectors.toList()));
+    extensions = java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(extensions));
+  }
 
-    /**
-     * Creates the metadata of a request that no operation of the specification describes.
-     *
-     * @param operationId the name of the call
-     * @param method the upper-case HTTP method
-     * @param urlTemplate the path of the call
-     * @return metadata with no tags, summary, security or extensions
-     */
-    public static OperationMetadata of(String operationId, String method, String urlTemplate) {
-        return new OperationMetadata(operationId, method, urlTemplate, List.of(), "", false, List.of(), Map.of());
-    }
+  /**
+   * Creates the metadata of a request that no operation of the specification describes.
+   *
+   * @param operationId the name of the call
+   * @param method the upper-case HTTP method
+   * @param urlTemplate the path of the call
+   * @return metadata with no tags, summary, security or extensions
+   */
+  public static OperationMetadata of(String operationId, String method, String urlTemplate) {
+    return new OperationMetadata(
+        operationId, method, urlTemplate, List.of(), "", false, List.of(), Map.of());
+  }
 }

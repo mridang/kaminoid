@@ -44,7 +44,9 @@ impl<'de> serde::Deserialize<'de> for Swatch {
             "red" => Ok(Swatch::Red),
             "green" => Ok(Swatch::Green),
             "blue" => Ok(Swatch::Blue),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Swatch"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum Swatch"
+            ))),
         }
     }
 }
@@ -52,10 +54,6 @@ impl<'de> serde::Deserialize<'de> for Swatch {
 impl Swatch {
     /// Returns all allowed values of Swatch.
     pub fn all_values() -> Vec<Swatch> {
-        vec![
-            Swatch::Red,
-            Swatch::Green,
-            Swatch::Blue,
-        ]
+        vec![Swatch::Red, Swatch::Green, Swatch::Blue]
     }
 }

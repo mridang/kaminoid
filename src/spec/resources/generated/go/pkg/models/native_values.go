@@ -29,12 +29,12 @@ type NativeValues struct {
 	// Example: 192.0.2.1
 	Address4 *netip.Addr `json:"address4,omitempty"`
 	// Example: 2001:db8::1
-	Address6 *netip.Addr `json:"address6,omitempty"`
+	Address6  *netip.Addr   `json:"address6,omitempty"`
 	Addresses *[]netip.Addr `json:"addresses,omitempty"`
 	// Example: https://example.com/a
 	Homepage *string `json:"homepage,omitempty"`
 	// Example: 12.345678901234567
-	Amount *decimal.Decimal `json:"amount,omitempty"`
+	Amount  *decimal.Decimal   `json:"amount,omitempty"`
 	Amounts *[]decimal.Decimal `json:"amounts,omitempty"`
 	// Example: 12.50
 	Ledger *decimal.Decimal `json:"ledger,omitempty"`
@@ -201,8 +201,7 @@ func (o NativeValues) WithoutContact() NativeValues {
 
 // NewNativeValues creates a new NativeValues instance.
 func NewNativeValues() *NativeValues {
-	return &NativeValues{
-	}
+	return &NativeValues{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

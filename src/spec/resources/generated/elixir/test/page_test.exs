@@ -9,7 +9,11 @@ defmodule PetstoreClient.PageTest do
       raw_body: ~s(["secret-item","other-item"])
     }
 
-    page = %PetstoreClient.Page{items: ["secret-item", "other-item"], next_cursor: "c2", result: result}
+    page = %PetstoreClient.Page{
+      items: ["secret-item", "other-item"],
+      next_cursor: "c2",
+      result: result
+    }
 
     assert inspect(page) == "#PetstoreClient.Page<items: 2, status_code: 200>"
   end

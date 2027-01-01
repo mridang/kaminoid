@@ -11,166 +11,169 @@ import Foundation
 
 /// CatalogEntry is a union type (oneOf).
 public struct CatalogEntry: Codable, @unchecked Sendable {
-    private let _value: Any
+  private let _value: Any
 
-    /// Wraps a `TrackEntry` as this union's value, so a request body can be
-    /// built in code and not only decoded from JSON.
-    public init(_ value: TrackEntry) {
-        self._value = value
+  /// Wraps a `TrackEntry` as this union's value, so a request body can be
+  /// built in code and not only decoded from JSON.
+  public init(_ value: TrackEntry) {
+    self._value = value
+  }
+
+  /// Wraps a `EpisodeEntry` as this union's value, so a request body can be
+  /// built in code and not only decoded from JSON.
+  public init(_ value: EpisodeEntry) {
+    self._value = value
+  }
+
+  /// Wraps a `TrackEntry` as this union's value; the named form of `init(_:)`.
+  public static func fromTrackEntry(_ value: TrackEntry) -> CatalogEntry {
+    return CatalogEntry(value)
+  }
+
+  /// Whether this union holds a `TrackEntry`.
+  public var isTrackEntry: Bool {
+    return _value is TrackEntry
+  }
+
+  /// The held value as a `TrackEntry`, or nil when this union holds another variant.
+  public var asTrackEntry: TrackEntry? {
+    return _value as? TrackEntry
+  }
+
+  /// Wraps a `EpisodeEntry` as this union's value; the named form of `init(_:)`.
+  public static func fromEpisodeEntry(_ value: EpisodeEntry) -> CatalogEntry {
+    return CatalogEntry(value)
+  }
+
+  /// Whether this union holds a `EpisodeEntry`.
+  public var isEpisodeEntry: Bool {
+    return _value is EpisodeEntry
+  }
+
+  /// The held value as a `EpisodeEntry`, or nil when this union holds another variant.
+  public var asEpisodeEntry: EpisodeEntry? {
+    return _value as? EpisodeEntry
+  }
+
+  /// Calls the function of the variant this union holds and returns its result.
+  /// There is one function per variant, so a variant that the document gains
+  /// later is a compile error here and never a case that is silently missed.
+  /// The first declared variant that holds is the one called.
+  ///
+  /// - Parameters:
+  ///   - onTrackEntry: Called with a `TrackEntry`.
+  ///   - onEpisodeEntry: Called with a `EpisodeEntry`.
+  /// - Returns: What the called function returned.
+  /// - Throws: What the called function threw.
+  public func match<R>(
+    onTrackEntry: (TrackEntry) throws -> R,
+    onEpisodeEntry: (EpisodeEntry) throws -> R
+  ) rethrows -> R {
+    if let value = asTrackEntry {
+      return try onTrackEntry(value)
     }
-
-    /// Wraps a `EpisodeEntry` as this union's value, so a request body can be
-    /// built in code and not only decoded from JSON.
-    public init(_ value: EpisodeEntry) {
-        self._value = value
+    if let value = asEpisodeEntry {
+      return try onEpisodeEntry(value)
     }
+    preconditionFailure("The CatalogEntry union holds no declared variant")
+  }
 
-    /// Wraps a `TrackEntry` as this union's value; the named form of `init(_:)`.
-    public static func fromTrackEntry(_ value: TrackEntry) -> CatalogEntry {
-        return CatalogEntry(value)
+  public init(from decoder: Decoder) throws {
+    /* Use discriminator to determine type */
+    let container = try decoder.singleValueContainer()
+    let data = try container.decode(AnyCodable.self)
+
+    struct DiscriminatorHelper: Decodable {
+      let value: String?
+
+      enum CodingKeys: String, CodingKey {
+        case value = "type"
+      }
     }
+    let rawData = try ObjectSerializer.encodeToData(data)
+    let disc = try ObjectSerializer.decodeDiscriminator(
+      rawData, as: DiscriminatorHelper.self, at: decoder.codingPath)
 
-    /// Whether this union holds a `TrackEntry`.
-    public var isTrackEntry: Bool {
-        return _value is TrackEntry
+    if disc.value == nil {
+      throw DecodingError.dataCorrupted(
+        DecodingError.Context(
+          codingPath: decoder.codingPath,
+          debugDescription: "Missing discriminator property 'type' in CatalogEntry"
+        )
+      )
     }
-
-    /// The held value as a `TrackEntry`, or nil when this union holds another variant.
-    public var asTrackEntry: TrackEntry? {
-        return _value as? TrackEntry
+    switch disc.value ?? "" {
+    case "episode":
+      let v = try ObjectSerializer.decodeVariant(
+        rawData, as: EpisodeEntry.self, at: decoder.codingPath)
+      self._value = v
+      return
+    case "track":
+      let v = try ObjectSerializer.decodeVariant(
+        rawData, as: TrackEntry.self, at: decoder.codingPath)
+      self._value = v
+      return
+    default:
+      throw DecodingError.dataCorrupted(
+        DecodingError.Context(
+          codingPath: decoder.codingPath,
+          debugDescription: "Unknown discriminator value '\(disc.value ?? "")' for CatalogEntry"
+        )
+      )
     }
+  }
 
-    /// Wraps a `EpisodeEntry` as this union's value; the named form of `init(_:)`.
-    public static func fromEpisodeEntry(_ value: EpisodeEntry) -> CatalogEntry {
-        return CatalogEntry(value)
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    /* A `format: byte` variant is represented as Data (scalar) or [Data]
+       (array). Encoding Data through its own Encodable conformance
+       (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
+       encoder's base64 data strategy. Routing it through the single-value
+       container instead applies the configured .base64 strategy, so a byte
+       variant rides the wire as a base64 string (and an array of byte values
+       as an array of base64 strings), matching the bare format:byte field. */
+    switch _value {
+    case let bytes as Data:
+      try container.encode(bytes)
+    case let byteArrays as [Data]:
+      try container.encode(byteArrays)
+    case let encodable as Encodable:
+      try encodable.encode(to: encoder)
+    default:
+      throw EncodingError.invalidValue(
+        self,
+        EncodingError.Context(
+          codingPath: encoder.codingPath,
+          debugDescription: "CatalogEntry holds no value and cannot be encoded"
+        )
+      )
     }
+  }
 
-    /// Whether this union holds a `EpisodeEntry`.
-    public var isEpisodeEntry: Bool {
-        return _value is EpisodeEntry
-    }
+  /// Returns the matched value of the union type.
+  public func actualInstance() -> Any {
+    return _value
+  }
 
-    /// The held value as a `EpisodeEntry`, or nil when this union holds another variant.
-    public var asEpisodeEntry: EpisodeEntry? {
-        return _value as? EpisodeEntry
-    }
-
-    /// Calls the function of the variant this union holds and returns its result.
-    /// There is one function per variant, so a variant that the document gains
-    /// later is a compile error here and never a case that is silently missed.
-    /// The first declared variant that holds is the one called.
-    ///
-    /// - Parameters:
-    ///   - onTrackEntry: Called with a `TrackEntry`.
-    ///   - onEpisodeEntry: Called with a `EpisodeEntry`.
-    /// - Returns: What the called function returned.
-    /// - Throws: What the called function threw.
-    public func match<R>(
-        onTrackEntry: (TrackEntry) throws -> R,
-        onEpisodeEntry: (EpisodeEntry) throws -> R
-    ) rethrows -> R {
-        if let value = asTrackEntry {
-            return try onTrackEntry(value)
-        }
-        if let value = asEpisodeEntry {
-            return try onEpisodeEntry(value)
-        }
-        preconditionFailure("The CatalogEntry union holds no declared variant")
-    }
-
-    public init(from decoder: Decoder) throws {
-        /* Use discriminator to determine type */
-        let container = try decoder.singleValueContainer()
-        let data = try container.decode(AnyCodable.self)
-
-        struct DiscriminatorHelper: Decodable {
-            let value: String?
-
-            enum CodingKeys: String, CodingKey {
-                case value = "type"
-            }
-        }
-        let rawData = try ObjectSerializer.encodeToData(data)
-        let disc = try ObjectSerializer.decodeDiscriminator(rawData, as: DiscriminatorHelper.self, at: decoder.codingPath)
-
-        if disc.value == nil {
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "Missing discriminator property 'type' in CatalogEntry"
-                )
-            )
-        }
-        switch disc.value ?? "" {
-        case "episode":
-            let v = try ObjectSerializer.decodeVariant(rawData, as: EpisodeEntry.self, at: decoder.codingPath)
-            self._value = v
-            return
-        case "track":
-            let v = try ObjectSerializer.decodeVariant(rawData, as: TrackEntry.self, at: decoder.codingPath)
-            self._value = v
-            return
-        default:
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "Unknown discriminator value '\(disc.value ?? "")' for CatalogEntry"
-                )
-            )
-        }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        /* A `format: byte` variant is represented as Data (scalar) or [Data]
-           (array). Encoding Data through its own Encodable conformance
-           (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
-           encoder's base64 data strategy. Routing it through the single-value
-           container instead applies the configured .base64 strategy, so a byte
-           variant rides the wire as a base64 string (and an array of byte values
-           as an array of base64 strings), matching the bare format:byte field. */
-        switch _value {
-        case let bytes as Data:
-            try container.encode(bytes)
-        case let byteArrays as [Data]:
-            try container.encode(byteArrays)
-        case let encodable as Encodable:
-            try encodable.encode(to: encoder)
-        default:
-            throw EncodingError.invalidValue(
-                self,
-                EncodingError.Context(
-                    codingPath: encoder.codingPath,
-                    debugDescription: "CatalogEntry holds no value and cannot be encoded"
-                )
-            )
-        }
-    }
-
-    /// Returns the matched value of the union type.
-    public func actualInstance() -> Any {
-        return _value
-    }
-
-    /// Returns the matched value cast to the specified type.
-    public func actualInstance<T>(as type: T.Type) -> T? {
-        return _value as? T
-    }
+  /// Returns the matched value cast to the specified type.
+  public func actualInstance<T>(as type: T.Type) -> T? {
+    return _value as? T
+  }
 }
 
 /* Union wrappers compare by value: two wrappers are equal when they encode to
    the same canonical JSON, and hash the same bytes. */
 extension CatalogEntry: Hashable {
-    private var canonicalJson: Data? {
-        return try? ObjectSerializer.encodeToData(self)
-    }
+  private var canonicalJson: Data? {
+    return try? ObjectSerializer.encodeToData(self)
+  }
 
-    public static func == (lhs: CatalogEntry, rhs: CatalogEntry) -> Bool {
-        guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
-        return left == right
-    }
+  public static func == (lhs: CatalogEntry, rhs: CatalogEntry) -> Bool {
+    guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
+    return left == right
+  }
 
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(canonicalJson)
-    }
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(canonicalJson)
+  }
 }

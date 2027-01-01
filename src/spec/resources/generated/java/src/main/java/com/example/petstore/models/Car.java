@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Car. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Car.Builder.class)
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
@@ -23,9 +23,7 @@ import javax.annotation.Nullable;
     defaultImpl = Car.class)
 public class Car extends Vehicle {
 
-  /**
-   * The {@code doorCount} property.
-   */
+  /** The {@code doorCount} property. */
   @JsonProperty("doorCount")
   public final Integer doorCount;
 
@@ -43,10 +41,11 @@ public class Car extends Vehicle {
    * constructor, the builder and deserialization alike. A collection is copied into an
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Car(Builder builder) {
-    super(java.util.Objects.requireNonNull(builder.vehicleType, "vehicleType is required"), java.util.Objects.requireNonNull(builder.plate, "plate is required"));
+    super(
+        java.util.Objects.requireNonNull(builder.vehicleType, "vehicleType is required"),
+        java.util.Objects.requireNonNull(builder.plate, "plate is required"));
     builder.requireNullableProperties();
-    this.doorCount =
-        java.util.Objects.requireNonNull(builder.doorCount, "doorCount is required");
+    this.doorCount = java.util.Objects.requireNonNull(builder.doorCount, "doorCount is required");
   }
 
   /**
@@ -59,8 +58,8 @@ public class Car extends Vehicle {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -94,7 +93,8 @@ public class Car extends Vehicle {
      * @return this builder
      */
     @JsonProperty("vehicleType")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder vehicleType(String vehicleType) {
       this.vehicleType = vehicleType;
       return this;
@@ -107,7 +107,8 @@ public class Car extends Vehicle {
      * @return this builder
      */
     @JsonProperty("plate")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder plate(String plate) {
       this.plate = plate;
       return this;
@@ -120,15 +121,15 @@ public class Car extends Vehicle {
      * @return this builder
      */
     @JsonProperty("doorCount")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder doorCount(Integer doorCount) {
       this.doorCount = doorCount;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -155,7 +156,9 @@ public class Car extends Vehicle {
     if (!(o instanceof Car other)) {
       return false;
     }
-    return java.util.Objects.equals(this.vehicleType, other.vehicleType) && java.util.Objects.equals(this.plate, other.plate) && java.util.Objects.equals(this.doorCount, other.doorCount);
+    return java.util.Objects.equals(this.vehicleType, other.vehicleType)
+        && java.util.Objects.equals(this.plate, other.plate)
+        && java.util.Objects.equals(this.doorCount, other.doorCount);
   }
 
   @Override

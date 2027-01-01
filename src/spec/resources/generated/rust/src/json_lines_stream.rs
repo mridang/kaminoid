@@ -21,7 +21,8 @@ use crate::errors::serialization_exception::SerializationException;
 use crate::event_stream::LineSplitter;
 
 /// Decodes one line of a JSON Lines response into an item.
-pub(crate) type LineDecoder<T> = Box<dyn Fn(&str) -> Result<T, SerializationException> + Send + Sync>;
+pub(crate) type LineDecoder<T> =
+    Box<dyn Fn(&str) -> Result<T, SerializationException> + Send + Sync>;
 
 /// The record separator of RFC 7464.
 const RECORD_SEPARATOR: &str = "\u{1e}";
@@ -177,7 +178,11 @@ impl<T> JsonLinesStream<T> {
     /// for `multipart/mixed`, whose boundary is quoted or bare, or records or lines.
     fn choose_mode(&mut self) {
         self.mode_chosen = true;
-        let content_type = self.source.headers().get("content-type").unwrap_or_default();
+        let content_type = self
+            .source
+            .headers()
+            .get("content-type")
+            .unwrap_or_default();
         let mut segments = content_type.split(';');
         let media_type = segments.next().unwrap_or("").trim().to_ascii_lowercase();
         self.record_separated = Self::frames_records(&media_type, self.record_separated);
@@ -189,7 +194,10 @@ impl<T> JsonLinesStream<T> {
             if let Some((name, value)) = segment.split_once('=') {
                 if name.trim().eq_ignore_ascii_case("boundary") {
                     let boundary = value.trim();
-                    self.boundary = if boundary.len() >= 2 && boundary.starts_with('"') && boundary.ends_with('"') {
+                    self.boundary = if boundary.len() >= 2
+                        && boundary.starts_with('"')
+                        && boundary.ends_with('"')
+                    {
                         boundary[1..boundary.len() - 1].to_string()
                     } else {
                         boundary.to_string()
@@ -252,17 +260,32 @@ impl<T> JsonLinesStream<T> {
 
     /// Decodes one finished part: the item, the serialization error that ends the
     /// stream, or nothing for a part with a blank body.
-    fn decode_part(&mut self, text: &str, number: u64) -> Option<Result<T, Box<dyn std::error::Error + Send + Sync>>> {
+    fn decode_part(
+        &mut self,
+        text: &str,
+        number: u64,
+    ) -> Option<Result<T, Box<dyn std::error::Error + Send + Sync>>> {
         self.decode_unit(text, format!("Part {} of the multipart response", number))
     }
 
     /// Decodes one finished record: the item, the serialization error that ends the
     /// stream, or nothing for a record with no content.
-    fn decode_record(&mut self, text: &str, number: u64) -> Option<Result<T, Box<dyn std::error::Error + Send + Sync>>> {
-        self.decode_unit(text, format!("Record {} of the JSON sequence response", number))
+    fn decode_record(
+        &mut self,
+        text: &str,
+        number: u64,
+    ) -> Option<Result<T, Box<dyn std::error::Error + Send + Sync>>> {
+        self.decode_unit(
+            text,
+            format!("Record {} of the JSON sequence response", number),
+        )
     }
 
-    fn decode_unit(&mut self, text: &str, label: String) -> Option<Result<T, Box<dyn std::error::Error + Send + Sync>>> {
+    fn decode_unit(
+        &mut self,
+        text: &str,
+        label: String,
+    ) -> Option<Result<T, Box<dyn std::error::Error + Send + Sync>>> {
         if text.trim().is_empty() {
             return None;
         }
@@ -293,7 +316,11 @@ impl<T> JsonLinesStream<T> {
         self.source.close();
     }
 
-    fn failure(&self, message: String, cause: Option<Box<dyn std::error::Error + Send + Sync>>) -> Box<dyn std::error::Error + Send + Sync> {
+    fn failure(
+        &self,
+        message: String,
+        cause: Option<Box<dyn std::error::Error + Send + Sync>>,
+    ) -> Box<dyn std::error::Error + Send + Sync> {
         Box::new(
             SerializationException::new(message, cause)
                 .with_response(self.source.status_code(), self.source.headers(), "")
@@ -310,7 +337,10 @@ impl<T> Stream for JsonLinesStream<T> {
         if !this.done && !this.mode_chosen {
             this.choose_mode();
             if this.multipart && this.boundary.is_empty() {
-                let failure = this.failure("The multipart response has no boundary in its Content-Type".to_string(), None);
+                let failure = this.failure(
+                    "The multipart response has no boundary in its Content-Type".to_string(),
+                    None,
+                );
                 this.close();
                 return Poll::Ready(Some(Err(failure)));
             }
@@ -386,10 +416,21 @@ impl<T> Stream for JsonLinesStream<T> {
             }
             if let Some(message) = this.failed_line.take() {
                 let text = if this.multipart {
-                    let number = if this.part_open { this.part_number } else { this.part_number + 1 };
-                    format!("Part {} of the multipart response is too long: {}", number, message)
+                    let number = if this.part_open {
+                        this.part_number
+                    } else {
+                        this.part_number + 1
+                    };
+                    format!(
+                        "Part {} of the multipart response is too long: {}",
+                        number, message
+                    )
                 } else {
-                    format!("Line {} of the JSON Lines response is too long: {}", this.line_number + 1, message)
+                    format!(
+                        "Line {} of the JSON Lines response is too long: {}",
+                        this.line_number + 1,
+                        message
+                    )
                 };
                 let failure = this.failure(text, None);
                 this.close();
@@ -495,7 +536,13 @@ mod tests {
     }
 
     fn text_lines(source: ByteStream, limit: usize) -> JsonLinesStream<String> {
-        JsonLinesStream::new(source, Box::new(|line| Ok(line.to_string())), limit, "GET", "/items")
+        JsonLinesStream::new(
+            source,
+            Box::new(|line| Ok(line.to_string())),
+            limit,
+            "GET",
+            "/items",
+        )
     }
 
     async fn collect(mut stream: JsonLinesStream<String>) -> Vec<String> {
@@ -524,44 +571,93 @@ mod tests {
     /* bhv: streaming004 */
     async fn a_json_lines_line_that_does_not_decode_raises_a_serialization_error_naming_its_line() {
         let decoder: LineDecoder<i64> = Box::new(|line| {
-            line.parse::<i64>()
-                .map_err(|e| SerializationException::new("not a number".to_string(), Some(Box::new(e))))
+            line.parse::<i64>().map_err(|e| {
+                SerializationException::new("not a number".to_string(), Some(Box::new(e)))
+            })
         });
-        let mut stream = JsonLinesStream::new(bytes("1\n2\nnope\n4\n"), decoder, 1024, "GET", "/items");
+        let mut stream =
+            JsonLinesStream::new(bytes("1\n2\nnope\n4\n"), decoder, 1024, "GET", "/items");
         assert_eq!(1, stream.next().await.expect("item").expect("decoded"));
         assert_eq!(2, stream.next().await.expect("item").expect("decoded"));
-        let failure = stream.next().await.expect("the failure").expect_err("line 3 does not decode");
-        let failure = failure.downcast::<SerializationException>().expect("a serialization error");
-        assert!(failure.to_string().contains("Line 3 of the JSON Lines response does not decode: "), "{}", failure);
+        let failure = stream
+            .next()
+            .await
+            .expect("the failure")
+            .expect_err("line 3 does not decode");
+        let failure = failure
+            .downcast::<SerializationException>()
+            .expect("a serialization error");
+        assert!(
+            failure
+                .to_string()
+                .contains("Line 3 of the JSON Lines response does not decode: "),
+            "{}",
+            failure
+        );
         assert_eq!(Some(200), failure.status_code());
-        assert!(stream.next().await.is_none(), "the stream ended at the bad line");
-        assert_eq!("JsonLinesStream(status_code=200, lines_read=3)", format!("{stream}"));
+        assert!(
+            stream.next().await.is_none(),
+            "the stream ended at the bad line"
+        );
+        assert_eq!(
+            "JsonLinesStream(status_code=200, lines_read=3)",
+            format!("{stream}")
+        );
     }
 
     #[tokio::test]
     /* bhv: streaming801 */
-    async fn a_null_item_of_a_json_lines_or_json_sequence_stream_raises_the_serialization_error_naming_its_line_or_record() {
+    async fn a_null_item_of_a_json_lines_or_json_sequence_stream_raises_the_serialization_error_naming_its_line_or_record(
+    ) {
         let mut lines = text_lines(bytes("{\"a\":1}\nnull\n"), 1024);
-        assert_eq!("{\"a\":1}", lines.next().await.expect("item").expect("decoded"));
-        let failure = lines.next().await.expect("the failure").expect_err("line 2 is null");
-        let failure = failure.downcast::<SerializationException>().expect("a serialization error");
+        assert_eq!(
+            "{\"a\":1}",
+            lines.next().await.expect("item").expect("decoded")
+        );
+        let failure = lines
+            .next()
+            .await
+            .expect("the failure")
+            .expect_err("line 2 is null");
+        let failure = failure
+            .downcast::<SerializationException>()
+            .expect("a serialization error");
         assert!(
-            failure.to_string().contains("Line 2 of the JSON Lines response does not decode: the item is null"),
+            failure
+                .to_string()
+                .contains("Line 2 of the JSON Lines response does not decode: the item is null"),
             "{}",
             failure
         );
-        assert!(lines.next().await.is_none(), "the stream ended at the null item");
+        assert!(
+            lines.next().await.is_none(),
+            "the stream ended at the null item"
+        );
 
         let mut sequence = records("\u{1e}{\"a\":1}\n\u{1e}null\n");
-        assert_eq!("{\"a\":1}", sequence.next().await.expect("item").expect("decoded"));
-        let failure = sequence.next().await.expect("the failure").expect_err("record 2 is null");
-        let failure = failure.downcast::<SerializationException>().expect("a serialization error");
+        assert_eq!(
+            "{\"a\":1}",
+            sequence.next().await.expect("item").expect("decoded")
+        );
+        let failure = sequence
+            .next()
+            .await
+            .expect("the failure")
+            .expect_err("record 2 is null");
+        let failure = failure
+            .downcast::<SerializationException>()
+            .expect("a serialization error");
         assert!(
-            failure.to_string().contains("Record 2 of the JSON sequence response does not decode: the item is null"),
+            failure.to_string().contains(
+                "Record 2 of the JSON sequence response does not decode: the item is null"
+            ),
             "{}",
             failure
         );
-        assert!(sequence.next().await.is_none(), "the stream ended at the null record");
+        assert!(
+            sequence.next().await.is_none(),
+            "the stream ended at the null record"
+        );
     }
 
     fn records(text: &'static str) -> JsonLinesStream<String> {
@@ -591,11 +687,12 @@ mod tests {
 
     #[tokio::test]
     /* bhv: streaming037 */
-    async fn a_json_sequence_record_that_does_not_decode_names_its_record_number_and_ends_the_stream() {
+    async fn a_json_sequence_record_that_does_not_decode_names_its_record_number_and_ends_the_stream(
+    ) {
         let decoder: LineDecoder<i64> = Box::new(|record| {
-            record
-                .parse::<i64>()
-                .map_err(|e| SerializationException::new("not a number".to_string(), Some(Box::new(e))))
+            record.parse::<i64>().map_err(|e| {
+                SerializationException::new("not a number".to_string(), Some(Box::new(e)))
+            })
         });
         let mut stream = JsonLinesStream::new(
             bytes("\u{1e}1\n\u{1e}2\n\u{1e}nope\n\u{1e}4\n"),
@@ -607,18 +704,40 @@ mod tests {
         .with_record_separator(true);
         assert_eq!(1, stream.next().await.expect("item").expect("decoded"));
         assert_eq!(2, stream.next().await.expect("item").expect("decoded"));
-        let failure = stream.next().await.expect("the failure").expect_err("record 3 does not decode");
-        let failure = failure.downcast::<SerializationException>().expect("a serialization error");
-        assert!(failure.to_string().contains("Record 3 of the JSON sequence response does not decode: "), "{}", failure);
-        assert!(stream.next().await.is_none(), "the stream ended at the bad record");
+        let failure = stream
+            .next()
+            .await
+            .expect("the failure")
+            .expect_err("record 3 does not decode");
+        let failure = failure
+            .downcast::<SerializationException>()
+            .expect("a serialization error");
+        assert!(
+            failure
+                .to_string()
+                .contains("Record 3 of the JSON sequence response does not decode: "),
+            "{}",
+            failure
+        );
+        assert!(
+            stream.next().await.is_none(),
+            "the stream ended at the bad record"
+        );
     }
 
     #[tokio::test]
     /* bhv: streaming038 */
-    async fn a_json_sequence_body_with_no_record_separator_is_a_serialization_error_naming_record_1() {
+    async fn a_json_sequence_body_with_no_record_separator_is_a_serialization_error_naming_record_1(
+    ) {
         let mut stream = records("{\"a\":1}\n");
-        let failure = stream.next().await.expect("the failure").expect_err("no record separator");
-        let failure = failure.downcast::<SerializationException>().expect("a serialization error");
+        let failure = stream
+            .next()
+            .await
+            .expect("the failure")
+            .expect_err("no record separator");
+        let failure = failure
+            .downcast::<SerializationException>()
+            .expect("a serialization error");
         assert!(failure.to_string().contains("Record 1"), "{}", failure);
     }
 
@@ -628,7 +747,8 @@ mod tests {
 
     #[tokio::test]
     /* bhv: streaming039 */
-    async fn a_multipart_mixed_stream_yields_one_decoded_item_per_part_and_ignores_the_preamble_and_the_epilogue() {
+    async fn a_multipart_mixed_stream_yields_one_decoded_item_per_part_and_ignores_the_preamble_and_the_epilogue(
+    ) {
         let items = collect(parts(
             "preamble\r\n--XYZ\r\nContent-Type: application/json\r\n\r\na\r\n--XYZ\r\n\r\nb\r\n--XYZ--\r\nepilogue\r\n",
         ))
@@ -654,8 +774,9 @@ mod tests {
     /* bhv: streaming042 */
     async fn a_multipart_part_that_does_not_decode_names_its_part_number_and_ends_the_stream() {
         let decoder: LineDecoder<i64> = Box::new(|part| {
-            part.parse::<i64>()
-                .map_err(|e| SerializationException::new("not a number".to_string(), Some(Box::new(e))))
+            part.parse::<i64>().map_err(|e| {
+                SerializationException::new("not a number".to_string(), Some(Box::new(e)))
+            })
         });
         let mut stream = JsonLinesStream::new(
             multipart_bytes(
@@ -669,10 +790,19 @@ mod tests {
         );
         assert_eq!(1, stream.next().await.expect("item").expect("decoded"));
         assert_eq!(2, stream.next().await.expect("item").expect("decoded"));
-        let failure = stream.next().await.expect("the failure").expect_err("part 3 does not decode");
-        let failure = failure.downcast::<SerializationException>().expect("a serialization error");
+        let failure = stream
+            .next()
+            .await
+            .expect("the failure")
+            .expect_err("part 3 does not decode");
+        let failure = failure
+            .downcast::<SerializationException>()
+            .expect("a serialization error");
         assert!(failure.to_string().contains("Part 3"), "{}", failure);
-        assert!(stream.next().await.is_none(), "the stream ended at the bad part");
+        assert!(
+            stream.next().await.is_none(),
+            "the stream ended at the bad part"
+        );
     }
 
     #[tokio::test]
@@ -685,9 +815,18 @@ mod tests {
     #[tokio::test]
     /* bhv: streaming044 */
     async fn a_multipart_mixed_response_with_no_boundary_is_a_serialization_error() {
-        let mut stream = text_lines(multipart_bytes("multipart/mixed", "--XYZ\n\na\n--XYZ--\n"), 1024);
-        let failure = stream.next().await.expect("the failure").expect_err("no boundary");
-        let failure = failure.downcast::<SerializationException>().expect("a serialization error");
+        let mut stream = text_lines(
+            multipart_bytes("multipart/mixed", "--XYZ\n\na\n--XYZ--\n"),
+            1024,
+        );
+        let failure = stream
+            .next()
+            .await
+            .expect("the failure")
+            .expect_err("no boundary");
+        let failure = failure
+            .downcast::<SerializationException>()
+            .expect("a serialization error");
         assert!(failure.to_string().contains("no boundary"), "{}", failure);
         assert!(stream.next().await.is_none(), "the stream ended");
     }
@@ -695,10 +834,13 @@ mod tests {
     #[tokio::test]
     /* bhv: streaming045 */
     async fn a_json_stream_is_read_in_the_framing_of_its_response_content_type() {
-        let lines = text_lines(multipart_bytes("application/jsonl", "1\n2\n"), 1024).with_record_separator(true);
+        let lines = text_lines(multipart_bytes("application/jsonl", "1\n2\n"), 1024)
+            .with_record_separator(true);
         assert_eq!(vec!["1", "2"], collect(lines).await);
         let records = text_lines(
-            multipart_bytes("application/json-seq; charset=utf-8", "\u{1e}1\n\u{1e}2\n"), 1024);
+            multipart_bytes("application/json-seq; charset=utf-8", "\u{1e}1\n\u{1e}2\n"),
+            1024,
+        );
         assert_eq!(vec!["1", "2"], collect(records).await);
     }
 }

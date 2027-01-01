@@ -9,27 +9,22 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import LaxFloat
-from pydantic import StrictStr
 from typing import Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import LaxFloat, hash_model
 from petstore_client.models.shape import Shape
-from decimal import Decimal
-from enum import Enum
+
 
 class Circle(Shape):
     """
     Circle
     """
 
-    shape_type: StrictStr = Field(default="Circle", alias='shapeType')
-    label: Optional[StrictStr] = Field(default=None, alias='label')
-    radius: LaxFloat = Field(alias='radius')
+    shape_type: StrictStr = Field(default="Circle", alias="shapeType")
+    label: Optional[StrictStr] = Field(default=None, alias="label")
+    radius: LaxFloat = Field(alias="radius")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -44,26 +39,29 @@ class Circle(Shape):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _CircleDictRequired = typing.TypedDict(
-    '_CircleDictRequired',
+    "_CircleDictRequired",
     {
-        'shapeType': 'StrictStr',
-        'radius': 'LaxFloat',
+        "shapeType": "StrictStr",
+        "radius": "LaxFloat",
     },
 )
 
 _CircleDictOptional = typing.TypedDict(
-    '_CircleDictOptional',
+    "_CircleDictOptional",
     {
-        'label': 'Optional[StrictStr]',
+        "label": "Optional[StrictStr]",
     },
     total=False,
 )
 
+
 class CircleDict(_CircleDictRequired, _CircleDictOptional):
     """The dict form of :class:`Circle`."""
+
 
 from petstore_client.models.shape import Shape
 

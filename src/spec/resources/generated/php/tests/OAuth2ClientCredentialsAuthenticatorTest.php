@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -205,6 +207,7 @@ test('one token is requested and cached per scope set', function (): void {
         $tokens[] = $authenticator->withScopes($scopes)->getAuthHeaders()['Authorization'];
     }
 
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($tokens)->toBe(['Bearer read', 'Bearer write-read', 'Bearer read', 'Bearer write-read', 'Bearer base', 'Bearer base']);
     expect($client->capturedRequests)->toHaveCount(3);
 })->group('authscopes001');
@@ -440,12 +443,16 @@ test('invalidate access token drops the cached token so the next call fetches a 
 })->group('authoauthtwoclientcred005');
 
 test('a scheme that declares a metadata URL exposes it as a constant on its wrapper', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(\PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::METADATA_URL)->toBe('https://auth.example.com/.well-known/oauth-authorization-server');
 })->group('authscheme700');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the authenticator of a scheme that declares x-revocation-url revokes there without an argument', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $constructor = new \ReflectionMethod(\PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator::class, '__construct');
     $arguments = array_fill(0, $constructor->getNumberOfParameters() - 1, 'value');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $authenticator = new \PetstoreClient\Auth\OAuth\MachineAuthClientCredentialsAuthenticator('https://api.example.com', ...$arguments);
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, '', new ResponseHeaders([])));
@@ -464,6 +471,7 @@ test('scheme wrapper sends the spec scopes to the spec token url', function (): 
         'expires_in' => 3600,
     ]), new ResponseHeaders(['Content-Type' => 'application/json'])));
 
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $authenticator = new MachineAuthClientCredentialsAuthenticator('https://api.example.com', 'my-client-id', 'my-client-secret');
     $authenticator->setApiClient($client);
 
@@ -471,12 +479,13 @@ test('scheme wrapper sends the spec scopes to the spec token url', function (): 
 
     expect($client->capturedRequests)->toHaveCount(1);
     expect($client->capturedRequests[0]['url'])->toBe('https://auth.example.com/oauth/token');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($client->capturedRequests[0]['body'] ?? '')->toContain('scope=' . str_replace('%20', '+', rawurlencode(implode(' ', ['pets:read', 'pets:write']))));
 })->group('authoauthtwoclientcred009');
 
 test('an empty client credentials environment variable counts as unset and fails naming it', function (): void {
     $wrappers = 0;
-    foreach (glob(dirname(__DIR__) . '/lib/Auth/OAuth/*.php') ?: [] as $file) {
+    foreach (glob(__DIR__ . '/../lib/Auth/OAuth/*.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\OAuth\\' . basename($file, '.php');
         if (!is_subclass_of($class, OAuth2ClientCredentialsAuthenticator::class)) {
             continue;
@@ -577,8 +586,10 @@ test('a new client credentials grant without expires in clears the expiry of the
     expect($client->capturedRequests)->toHaveCount(2);
 })->group('misc198');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('the client credentials authenticator sends its token parameters hands its token to the listener and revokes it with its own client authentication', function (): void {
     $client = new MockTokenApiClient();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $client->enqueueResponse(new ApiHttpResponse(200, '{"access_token":"tok1","expires_in":3600}', new ResponseHeaders([])));
     $client->enqueueResponse(new ApiHttpResponse(200, '', new ResponseHeaders([])));
     $authenticator = new OAuth2ClientCredentialsAuthenticator(
@@ -604,6 +615,7 @@ test('the client credentials authenticator sends its token parameters hands its 
     $revocation = $client->capturedRequests[1];
     expect($revocation['url'])->toBe('https://auth.example.com/revoke');
     expect($revocation['body'])->toBe('token=tok1&token_type_hint=access_token');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($revocation['headers']['Authorization'] ?? null)->toBe('Basic ' . base64_encode('my-client-id:my-client-secret'));
 })->group('authoauthtwoclientcred950');
 
@@ -613,6 +625,7 @@ test('an error of the token listener on the renewal after a 401 reaches the call
             ? replyJson($socket, 200, '{"access_token":"tok' . $hit . '"}')
             : replyJson($socket, 401, '{}');
         PHP);
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $authenticator = new OAuth2ClientCredentialsAuthenticator($server->url(''), 'id', 'sec', $server->url('/token'), []);
     $failure = new \RuntimeException('the disk is full');
     $authenticator->setTokenListener(function (OAuth2Token $token) use ($failure): void {

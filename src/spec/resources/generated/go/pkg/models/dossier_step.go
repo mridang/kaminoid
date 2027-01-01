@@ -79,16 +79,16 @@ func (v DossierStepEffectEnum) MarshalJSON() ([]byte, error) {
 
 type DossierStep struct {
 	/* Outputs What the step produces */
-	Outputs *[]string `json:"outputs,omitempty"`
-	Gate *DossierStepGate `json:"gate,omitempty"`
+	Outputs *[]string        `json:"outputs,omitempty"`
+	Gate    *DossierStepGate `json:"gate,omitempty"`
 	/* Effect What the step does */
-	Effect *DossierStepEffectEnum `json:"effect,omitempty"`
-	Kind *DossierStepKind `json:"kind,omitempty"`
-	Verdict *DossierVerdict `json:"verdict,omitempty"`
-	Phase *DossierStepKind `json:"phase,omitempty"`
-	Labels *[]string `json:"labels,omitempty"`
-	Mode *DossierMode `json:"mode,omitempty"`
-	Tag *DossierTag `json:"tag,omitempty"`
+	Effect  *DossierStepEffectEnum `json:"effect,omitempty"`
+	Kind    *DossierStepKind       `json:"kind,omitempty"`
+	Verdict *DossierVerdict        `json:"verdict,omitempty"`
+	Phase   *DossierStepKind       `json:"phase,omitempty"`
+	Labels  *[]string              `json:"labels,omitempty"`
+	Mode    *DossierMode           `json:"mode,omitempty"`
+	Tag     *DossierTag            `json:"tag,omitempty"`
 }
 
 // Equal reports whether this DossierStep is value-equal to other.

@@ -63,16 +63,15 @@ var _ DocumentsApiInterface = (*DocumentsApi)(nil)
 // metadataDocumentsApiSearchDocuments is what the specification says about SearchDocuments.
 var metadataDocumentsApiSearchDocuments = operationMetadata{
 	OperationID: "searchDocuments",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/search/documents",
-	Tags: []string{ "documents" },
-	Summary: "",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"documents"},
+	Summary:     "",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
-//
 // param ctx: Context for cancellation and deadlines; cancelling it aborts the request.
 // param options: The query, header, form and cookie parameters.
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
@@ -206,18 +205,18 @@ func (a *DocumentsApi) searchDocumentsParams(ctx context.Context, options *opts.
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataDocumentsApiSearchDocuments,
-		order:        []string{ "contentTypes", },
+		order:        []string{"contentTypes"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "DocumentShapes",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 

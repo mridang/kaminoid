@@ -13,20 +13,15 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class ConflictErrorModel(
-  /**
-   * The `reason` property.
-   */
-  @SerialName("reason")
-  val reason: String? = null,
-) {
-}
+    /**
+     * The `reason` property.
+     */
+    @SerialName("reason")
+    val reason: String? = null,
+)

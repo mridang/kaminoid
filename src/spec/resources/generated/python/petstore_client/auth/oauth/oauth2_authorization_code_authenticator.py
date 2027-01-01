@@ -19,6 +19,7 @@ from ..http_aware_authenticator import HttpAwareAuthenticator
 from .oauth2_token import OAuth2Token
 from .oauth2_token_manager import OAuth2TokenManager
 
+
 class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     """Authenticator for the OAuth2 Authorization Code flow.
 
@@ -71,9 +72,14 @@ class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthentic
                 already built. OpenID Connect passes the previous delegate's
                 verifier here when a rediscovery names new endpoints.
         """
-        for credential, value in (('client id', client_id), ('client secret', client_secret)):
-            if any(c in ('\r', '\n', '\x00') for c in value):
-                raise ValueError(f'OAuth2 {credential} must not contain CR, LF, or NUL characters')
+        for credential, value in (
+            ("client id", client_id),
+            ("client secret", client_secret),
+        ):
+            if any(c in ("\r", "\n", "\x00") for c in value):
+                raise ValueError(
+                    f"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )
         self._host = host
         self._client_id = client_id
         self._client_secret = client_secret
@@ -106,7 +112,9 @@ class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthentic
         """
         self._token_manager.set_token_params(params)
 
-    def set_token_listener(self, listener: Optional[Callable[[OAuth2Token], None]]) -> None:
+    def set_token_listener(
+        self, listener: Optional[Callable[[OAuth2Token], None]]
+    ) -> None:
         """Set the function told of every token this authenticator obtains.
 
         It is called after a grant or a refresh, so that the token can be
@@ -156,7 +164,7 @@ class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthentic
             ValueError: If there is no revocation URL, before anything is sent.
             OAuth2ServerException: If the server refuses; the token is then kept.
         """
-        params = {'client_id': self._client_id, 'client_secret': self._client_secret}
+        params = {"client_id": self._client_id, "client_secret": self._client_secret}
         self._token_manager.revoke_token(revocation_url, params)
 
     def invalidate_access_token(self) -> None:
@@ -194,27 +202,29 @@ class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthentic
             The authorization URL.
         """
         params = {
-            'response_type': 'code',
-            'client_id': self._client_id,
-            'redirect_uri': self._redirect_uri,
+            "response_type": "code",
+            "client_id": self._client_id,
+            "redirect_uri": self._redirect_uri,
         }
         if self._scopes:
-            params['scope'] = ' '.join(self._scopes)
+            params["scope"] = " ".join(self._scopes)
         if state:
-            params['state'] = state
+            params["state"] = state
         # RFC 7636 / RFC 9700 section 2.1.1: bind the code to this client with a
         # PKCE S256 challenge. 32 random bytes encode to a 43-character verifier;
         # it is kept for exchange_code().
         self._pkce_verifier = secrets.token_urlsafe(32)
-        params['code_challenge'] = self._pkce_challenge(self._pkce_verifier)
-        params['code_challenge_method'] = 'S256'
+        params["code_challenge"] = self._pkce_challenge(self._pkce_verifier)
+        params["code_challenge_method"] = "S256"
         # RFC 6749 §3.1: the authorization endpoint URI MAY already include
         # a query component. Use '&' as the separator when one is already
         # present so existing params are preserved, '?' otherwise.
-        separator = '&' if '?' in self._authorization_url else '?'
+        separator = "&" if "?" in self._authorization_url else "?"
         # quote_via=quote emits %20 for a space (RFC 3986 query component), not
         # '+'; a strict server reads '+' as a literal plus. Matches the other SDKs.
-        return f'{self._authorization_url}{separator}{urlencode(params, quote_via=quote)}'
+        return (
+            f"{self._authorization_url}{separator}{urlencode(params, quote_via=quote)}"
+        )
 
     def exchange_code(self, code: str) -> None:
         """Exchange an authorization code for an access token.
@@ -240,17 +250,19 @@ class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthentic
         is replaced.
         """
         if not code or not code.strip():
-            raise ValueError('Authorization code must not be empty')
+            raise ValueError("Authorization code must not be empty")
         params = {
-            'grant_type': 'authorization_code',
-            'code': code,
-            'client_id': self._client_id,
-            'client_secret': self._client_secret,
-            'redirect_uri': self._redirect_uri,
+            "grant_type": "authorization_code",
+            "code": code,
+            "client_id": self._client_id,
+            "client_secret": self._client_secret,
+            "redirect_uri": self._redirect_uri,
         }
         if self._pkce_verifier is not None:
-            params['code_verifier'] = self._pkce_verifier
-        self._token_manager.exchange(self._token_url, params, id_token_check=id_token_check)
+            params["code_verifier"] = self._pkce_verifier
+        self._token_manager.exchange(
+            self._token_url, params, id_token_check=id_token_check
+        )
         self._pkce_verifier = None
 
     def get_host(self) -> str:
@@ -267,25 +279,25 @@ class OAuth2AuthorizationCodeAuthenticator(BaseAuthenticator, HttpAwareAuthentic
             Dict with the Authorization header.
         """
         if not self._token_manager.exchanged:
-            raise RuntimeError('Must call exchange_code() before making API requests')
+            raise RuntimeError("Must call exchange_code() before making API requests")
         # RFC 6749 section 6: the refresh authenticates the client the same
         # way the code exchange did (client_secret_post).
         params = {
-            'grant_type': 'refresh_token',
-            'refresh_token': self._token_manager.refresh_token or '',
-            'client_id': self._client_id,
-            'client_secret': self._client_secret,
+            "grant_type": "refresh_token",
+            "refresh_token": self._token_manager.refresh_token or "",
+            "client_id": self._client_id,
+            "client_secret": self._client_secret,
         }
         token = self._token_manager.get_access_token(self._refresh_url, params)
-        return {'Authorization': f'Bearer {token}'}
+        return {"Authorization": f"Bearer {token}"}
 
     @staticmethod
     def _pkce_challenge(verifier: str) -> str:
         """The S256 code challenge of a verifier: ``BASE64URL(SHA256(verifier))`` without padding."""
         return (
-            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode('ascii')).digest())
-            .rstrip(b'=')
-            .decode('ascii')
+            base64.urlsafe_b64encode(hashlib.sha256(verifier.encode("ascii")).digest())
+            .rstrip(b"=")
+            .decode("ascii")
         )
 
     def __repr__(self) -> str:

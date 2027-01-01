@@ -172,9 +172,9 @@ defmodule PetstoreClient.Http2Adapter do
 
   defp await_sent({_connection, tag, monitor} = stream, timeout) do
     receive do
-      { {:upload, ^tag}, :sent} -> :sent
-      { {:upload, ^tag}, :progress} -> await_sent(stream, timeout)
-      { {:upload, ^tag}, :stop} -> :stop
+      {{:upload, ^tag}, :sent} -> :sent
+      {{:upload, ^tag}, :progress} -> await_sent(stream, timeout)
+      {{:upload, ^tag}, :stop} -> :stop
       {:DOWN, ^monitor, :process, _pid, _reason} -> {:error, %Req.TransportError{reason: :closed}}
     after
       timeout -> {:error, %Req.TransportError{reason: :timeout}}
@@ -268,7 +268,7 @@ defmodule PetstoreClient.Http2Adapter do
   defp flush(tag) do
     receive do
       {^tag, _message} -> flush(tag)
-      { {:upload, ^tag}, _message} -> flush(tag)
+      {{:upload, ^tag}, _message} -> flush(tag)
     after
       0 -> :ok
     end

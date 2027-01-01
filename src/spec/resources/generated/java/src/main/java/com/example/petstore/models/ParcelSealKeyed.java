@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,19 +14,14 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** ParcelSealKeyed. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ParcelSealKeyed.Builder.class)
 public class ParcelSealKeyed {
 
-  /**
-   * The {@code kind} property.
-   */
+  /** The {@code kind} property. */
   @JsonProperty("kind")
   public final String kind;
 
-  /**
-   * The {@code key} property.
-   */
+  /** The {@code key} property. */
   @JsonProperty("key")
   public final String key;
 
@@ -43,10 +39,8 @@ public class ParcelSealKeyed {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private ParcelSealKeyed(Builder builder) {
     builder.requireNullableProperties();
-    this.kind =
-        java.util.Objects.requireNonNull(builder.kind, "kind is required");
-    this.key =
-        java.util.Objects.requireNonNull(builder.key, "key is required");
+    this.kind = java.util.Objects.requireNonNull(builder.kind, "kind is required");
+    this.key = java.util.Objects.requireNonNull(builder.key, "key is required");
   }
 
   /**
@@ -59,8 +53,8 @@ public class ParcelSealKeyed {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -92,7 +86,8 @@ public class ParcelSealKeyed {
      * @return this builder
      */
     @JsonProperty("kind")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder kind(String kind) {
       this.kind = kind;
       return this;
@@ -105,15 +100,15 @@ public class ParcelSealKeyed {
      * @return this builder
      */
     @JsonProperty("key")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder key(String key) {
       this.key = key;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -140,7 +135,8 @@ public class ParcelSealKeyed {
     if (!(o instanceof ParcelSealKeyed other)) {
       return false;
     }
-    return java.util.Objects.equals(this.kind, other.kind) && java.util.Objects.equals(this.key, other.key);
+    return java.util.Objects.equals(this.kind, other.kind)
+        && java.util.Objects.equals(this.key, other.key);
   }
 
   @Override

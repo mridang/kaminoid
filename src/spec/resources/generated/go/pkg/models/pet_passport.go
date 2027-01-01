@@ -18,7 +18,7 @@ type PetPassport struct {
 	// Example: dGVzdC10aHVtYm5haWw=
 	Thumbnail *[]byte `json:"thumbnail,omitempty"`
 	/* Scans Base64-encoded scans of each passport page */
-	Scans *[][]byte `json:"scans,omitempty"`
+	Scans    *[][]byte `json:"scans,omitempty"`
 	IssuedAt *DateTime `json:"issuedAt,omitempty"`
 	/* BiometricChip Embedded chip data (OAS 3.1 contentEncoding form) Content media type: application/octet-stream */
 	BiometricChip *[]byte `json:"biometricChip,omitempty"`
@@ -105,8 +105,7 @@ func (o PetPassport) WithoutBiometricChip() PetPassport {
 
 // NewPetPassport creates a new PetPassport instance.
 func NewPetPassport() *PetPassport {
-	return &PetPassport{
-	}
+	return &PetPassport{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

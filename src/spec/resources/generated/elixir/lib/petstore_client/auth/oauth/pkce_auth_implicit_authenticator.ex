@@ -25,8 +25,18 @@ defmodule PetstoreClient.Auth.OAuth.PkceAuthImplicitAuthenticator do
   Creates an authenticator for the `pkceAuth` security scheme.
   """
   def new(host, client_id \\ nil) do
-    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID")
+    client_id =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_id,
+        "CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID"
+      )
 
-    PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.new(host, client_id, "https://auth.example.com/authorize", ["pets:read"])
+    PetstoreClient.Auth.OAuth.OAuth2ImplicitAuthenticator.new(
+      host,
+      client_id,
+      "https://auth.example.com/authorize",
+      ["pets:read"]
+    )
   end
 end

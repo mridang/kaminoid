@@ -5,7 +5,11 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     defstruct [:agent]
 
     def new(responses) do
-      {:ok, agent} = Agent.start_link(fn -> %{responses: responses, last_url: nil, last_body: nil, last_method: nil, get_count: 0} end)
+      {:ok, agent} =
+        Agent.start_link(fn ->
+          %{responses: responses, last_url: nil, last_body: nil, last_method: nil, get_count: 0}
+        end)
+
       %__MODULE__{agent: agent}
     end
 
@@ -16,7 +20,16 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         Agent.get_and_update(agent, fn state ->
           [response | rest] = state.responses
           get_count = if method == :get, do: state.get_count + 1, else: state.get_count
-          new_state = %{state | responses: rest, last_url: url, last_body: body, last_method: method, get_count: get_count}
+
+          new_state = %{
+            state
+            | responses: rest,
+              last_url: url,
+              last_body: body,
+              last_method: method,
+              get_count: get_count
+          }
+
           {response, new_state}
         end)
 
@@ -62,7 +75,11 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       count = Agent.get_and_update(agent, fn count -> {count + 1, count + 1} end)
 
       if count == 1 do
-        %PetstoreClient.ApiHttpResponse{status_code: 503, headers: %{"retry-after" => "0"}, body: ""}
+        %PetstoreClient.ApiHttpResponse{
+          status_code: 503,
+          headers: %{"retry-after" => "0"},
+          body: ""
+        }
       else
         %PetstoreClient.ApiHttpResponse{
           status_code: 200,
@@ -91,43 +108,60 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
   end
 
   defp strip_pkce(url) do
-    Regex.replace(~r/&code_challenge=[A-Za-z0-9_-]+&code_challenge_method=S256&nonce=[A-Za-z0-9_-]+\z/, url, "")
+    Regex.replace(
+      ~r/&code_challenge=[A-Za-z0-9_-]+&code_challenge_method=S256&nonce=[A-Za-z0-9_-]+\z/,
+      url,
+      ""
+    )
   end
 
   describe "OpenIdConnectAuthenticator" do
     @tag bhv: "authoidc951"
     test "a client id or client secret with a control character is refused when the authenticator is built" do
-      for {id, secret, credential} <- [{"a\r\nb", "secret", "client id"}, {"id", "a\nb", "client secret"}] do
-        assert_raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters", fn ->
-          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(
-            "https://api.example.com",
-            "https://auth.example.com/.well-known/openid-configuration",
-            id,
-            secret,
-            "https://app.example.com/callback",
-            ["openid"]
-          )
-        end
+      for {id, secret, credential} <- [
+            {"a\r\nb", "secret", "client id"},
+            {"id", "a\nb", "client secret"}
+          ] do
+        assert_raise ArgumentError,
+                     "OAuth2 #{credential} must not contain CR, LF, or NUL characters",
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(
+                         "https://api.example.com",
+                         "https://auth.example.com/.well-known/openid-configuration",
+                         id,
+                         secret,
+                         "https://app.example.com/callback",
+                         ["openid"]
+                       )
+                     end
       end
     end
 
     @tag bhv: "authoidc002"
     test "builds authorization url from discovery" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
-      url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "my-state")
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      url =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(
+          auth,
+          "my-state"
+        )
 
       assert String.starts_with?(url, "https://auth.example.com/authorize?")
       assert String.contains?(url, "response_type=code")
@@ -144,16 +178,18 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
             {["openid", "openid"], "openid"},
             {["OpenID", "profile"], "openid OpenID profile"}
           ] do
-        fake_client = FakeApiClient.new([
-          %PetstoreClient.ApiHttpResponse{
-            status_code: 200,
-            body: Jason.encode!(%{
-              "issuer" => "https://auth.example.com",
-              "authorization_endpoint" => "https://auth.example.com/authorize",
-              "token_endpoint" => "https://auth.example.com/token"
-            })
-          }
-        ])
+        fake_client =
+          FakeApiClient.new([
+            %PetstoreClient.ApiHttpResponse{
+              status_code: 200,
+              body:
+                Jason.encode!(%{
+                  "issuer" => "https://auth.example.com",
+                  "authorization_endpoint" => "https://auth.example.com/authorize",
+                  "token_endpoint" => "https://auth.example.com/token"
+                })
+            }
+          ])
 
         auth =
           PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(
@@ -165,29 +201,37 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
             given
           )
 
-        auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+        auth =
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
         url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
-        scope = url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("scope")
+        scope =
+          url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("scope")
+
         assert scope == expected
       end
     end
 
     @tag bhv: "authoauthtwoauthcode018"
     test "omits an empty state from the authorization url" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "")
 
@@ -197,45 +241,55 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "authoidc010"
     test "the OpenID Connect authenticator fetches the discovery document" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
       assert FakeApiClient.last_method(fake_client) == :get
-      assert FakeApiClient.last_url(fake_client) == "https://auth.example.com/.well-known/openid-configuration"
+
+      assert FakeApiClient.last_url(fake_client) ==
+               "https://auth.example.com/.well-known/openid-configuration"
     end
 
     @tag bhv: "authoidc017"
     test "obtains token after code exchange" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        },
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
 
@@ -246,27 +300,31 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "authoidc013"
     test "get auth headers returns bearer after exchange" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        },
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        },
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
       headers = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)
@@ -279,23 +337,27 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     # must ready the client's copy.
     @tag bhv: "langelixir014"
     test "exchanging a code on a copy of the authenticator readies the copy the client holds" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        },
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
+          }
+        ])
 
       auth = create_authenticator()
-      client_copy = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      client_copy =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       _ = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
       headers = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(client_copy)
@@ -341,7 +403,9 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
       err =
         assert_raise PetstoreClient.Errors.NetworkException, fn ->
-          discover.(PetstoreClient.Errors.NetworkException.exception(message: "connection refused"))
+          discover.(
+            PetstoreClient.Errors.NetworkException.exception(message: "connection refused")
+          )
         end
 
       assert err.status_code == 0
@@ -360,8 +424,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     # opaque "invalid JSON" parse error.
     @tag bhv: "authoidc033"
     test "a failed discovery request reports its method and path in the error" do
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       error =
         assert_raise PetstoreClient.Errors.NotFoundException, fn ->
@@ -374,15 +444,18 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "authoidc027"
     test "a discovery response with a non-2xx status raises an error" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 500,
-          body: "<html><body>Internal Server Error</body></html>"
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 500,
+            body: "<html><body>Internal Server Error</body></html>"
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       err =
         assert_raise PetstoreClient.Errors.InternalServerErrorException, fn ->
@@ -397,35 +470,47 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     # a delegate with empty endpoint URLs.
     @tag bhv: "authoidc025"
     test "a discovery document without an authorization endpoint is refused" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"token_endpoint" => "https://auth.example.com/token"})
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"token_endpoint" => "https://auth.example.com/token"})
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       # An incomplete discovery document is a SerializationException.
       assert_raise PetstoreClient.Errors.SerializationException,
                    ~r/OIDC discovery document is missing 'authorization_endpoint'/,
                    fn ->
-                     PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
+                     PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(
+                       auth
+                     )
                    end
     end
 
     @tag bhv: "authoidc026"
     test "a discovery document without a token endpoint is refused" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"issuer" => "https://auth.example.com", "authorization_endpoint" => "https://auth.example.com/authorize"})
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize"
+              })
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       assert_raise PetstoreClient.Errors.SerializationException, ~r/token_endpoint/, fn ->
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -440,12 +525,24 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         "token_endpoint" => "http://auth.example.com/token"
       }
 
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: Jason.encode!(document)}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{status_code: 200, body: Jason.encode!(document)}
+        ])
 
-      assert_raise PetstoreClient.Errors.SerializationException, ~r/'token_endpoint' must be an https URL/, fn ->
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
-      end
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
+
+      assert_raise PetstoreClient.Errors.SerializationException,
+                   ~r/'token_endpoint' must be an https URL/,
+                   fn ->
+                     PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(
+                       auth
+                     )
+                   end
     end
 
     @tag bhv: "authoidc005"
@@ -457,7 +554,10 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
           ])
 
         auth =
-          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+            create_authenticator(),
+            fake_client
+          )
 
         assert_raise PetstoreClient.Errors.SerializationException, pattern, fn ->
           PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -470,7 +570,10 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         "token_endpoint" => "https://auth.example.com/token"
       }
 
-      refuse.(%{good | "token_endpoint" => "http://auth.example.com/token"}, ~r/'token_endpoint' must be an https URL/)
+      refuse.(
+        %{good | "token_endpoint" => "http://auth.example.com/token"},
+        ~r/'token_endpoint' must be an https URL/
+      )
 
       refuse.(
         %{good | "authorization_endpoint" => "http://auth.example.com/authorize"},
@@ -481,24 +584,55 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     @tag bhv: "authoidc024"
     test "a discovery issuer that does not match the discovery URL is refused" do
       for doc <- [
-            %{"issuer" => "https://evil.example.com", "authorization_endpoint" => "https://auth.example.com/authorize", "token_endpoint" => "https://auth.example.com/token"},
-            %{"authorization_endpoint" => "https://auth.example.com/authorize", "token_endpoint" => "https://auth.example.com/token"}
+            %{
+              "issuer" => "https://evil.example.com",
+              "authorization_endpoint" => "https://auth.example.com/authorize",
+              "token_endpoint" => "https://auth.example.com/token"
+            },
+            %{
+              "authorization_endpoint" => "https://auth.example.com/authorize",
+              "token_endpoint" => "https://auth.example.com/token"
+            }
           ] do
-        fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: Jason.encode!(doc)}])
-        auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+        fake_client =
+          FakeApiClient.new([
+            %PetstoreClient.ApiHttpResponse{status_code: 200, body: Jason.encode!(doc)}
+          ])
 
-        assert_raise PetstoreClient.Errors.SerializationException, ~r/issuer does not match/, fn ->
-          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
-        end
+        auth =
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+            create_authenticator(),
+            fake_client
+          )
+
+        assert_raise PetstoreClient.Errors.SerializationException,
+                     ~r/issuer does not match/,
+                     fn ->
+                       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(
+                         auth
+                       )
+                     end
       end
     end
 
     # Builds an authorization URL from a client that serves the document, and
     # returns the client too, so a test can count its requests.
     defp build_from(document, discovery_url \\ @discovery_url) do
-      client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: Jason.encode!(document)}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(discovery_url), client)
-      {client, fn -> PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth) end}
+      client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{status_code: 200, body: Jason.encode!(document)}
+        ])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(discovery_url),
+          client
+        )
+
+      {client,
+       fn ->
+         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
+       end}
     end
 
     @endpoints %{
@@ -512,21 +646,33 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         {_client, build} = build_from(Map.merge(@endpoints, issuer))
 
         error = assert_raise PetstoreClient.Errors.SerializationException, build
-        assert Exception.message(error) =~ "OIDC discovery document issuer does not match the discovery URL"
+
+        assert Exception.message(error) =~
+                 "OIDC discovery document issuer does not match the discovery URL"
       end
     end
 
     @tag bhv: "authoidc051"
     test "a clear text discovery url on a host that is not loopback is refused before any request is sent" do
-      for host <- ["auth.example.com", "idp.localhost", "127.example.com", "127.0.0.1.example.com", "192.168.1.10"] do
-        {client, build} = build_from(@endpoints, "http://#{host}/.well-known/openid-configuration")
+      for host <- [
+            "auth.example.com",
+            "idp.localhost",
+            "127.example.com",
+            "127.0.0.1.example.com",
+            "192.168.1.10"
+          ] do
+        {client, build} =
+          build_from(@endpoints, "http://#{host}/.well-known/openid-configuration")
 
         assert_raise ArgumentError, "OIDC discovery URL must use https", build
         assert FakeApiClient.get_count(client) == 0
       end
 
       document = Map.put(@endpoints, "issuer", "http://127.0.0.2:8080")
-      {_client, build} = build_from(document, "http://127.0.0.2:8080/.well-known/openid-configuration")
+
+      {_client, build} =
+        build_from(document, "http://127.0.0.2:8080/.well-known/openid-configuration")
+
       assert String.starts_with?(build.(), "https://auth.example.com/authorize?")
     end
 
@@ -542,7 +688,9 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       for host <- ["idp.localhost", "127.example.com", "127.0.0.1.example.com", "192.168.1.10"] do
         {_client, build} = build_from(%{document | "token_endpoint" => "http://#{host}/token"})
         error = assert_raise PetstoreClient.Errors.SerializationException, build
-        assert Exception.message(error) =~ "OIDC discovery document 'token_endpoint' must be an https URL"
+
+        assert Exception.message(error) =~
+                 "OIDC discovery document 'token_endpoint' must be an https URL"
       end
     end
 
@@ -554,7 +702,12 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         body: Jason.encode!(Map.put(@endpoints, "issuer", "https://auth.example.com"))
       }
 
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), FakeApiClient.new([discovery]))
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          FakeApiClient.new([discovery])
+        )
+
       before = System.monotonic_time(:millisecond)
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
@@ -568,7 +721,12 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       {:ok, agent} = Agent.start_link(fn -> 0 end)
       transport = PetstoreClient.TransportOptions.new(max_retries: 2)
       client = %RetryingApiClient{agent: agent, transport_options: transport}
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          client
+        )
 
       url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
@@ -578,8 +736,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "authoidc007"
     test "a discovery response with status 404 raises the not found error" do
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       err =
         assert_raise PetstoreClient.Errors.NotFoundException, fn ->
@@ -591,8 +755,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "misc070"
     test "a discovery document that is not a JSON object raises a serialization error without the body" do
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "[1, 2]"}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "[1, 2]"}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       err =
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
@@ -606,8 +776,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "langelixir103"
     test "a discovery document that is not JSON raises a serialization error without the parser text" do
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "<html>"}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "<html>"}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       err =
         assert_raise PetstoreClient.Errors.SerializationException, fn ->
@@ -627,8 +803,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
           "token_endpoint" => "https://auth.example.com/token"
         })
 
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: discovery}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: discovery}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       url = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
@@ -638,8 +820,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "authoidc016"
     test "malformed discovery document raises serialization exception" do
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "[1, 2]"}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 200, body: "[1, 2]"}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       assert_raise PetstoreClient.Errors.SerializationException, ~r/not a JSON object/, fn ->
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -671,7 +859,10 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         ])
 
       auth =
-        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth) =~
                "http://127.0.0.1:8080/authorize"
@@ -694,7 +885,12 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       spawn(fn ->
         {:ok, first} = :gen_tcp.accept(listen, 5000)
         {:ok, _request} = :gen_tcp.recv(first, 0, 5000)
-        :gen_tcp.send(first, "HTTP/1.1 302 Found\r\nLocation: /doc\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+
+        :gen_tcp.send(
+          first,
+          "HTTP/1.1 302 Found\r\nLocation: /doc\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        )
+
         :gen_tcp.close(first)
 
         {:ok, second} = :gen_tcp.accept(listen, 5000)
@@ -712,7 +908,9 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         :gen_tcp.close(second)
       end)
 
-      transport = PetstoreClient.TransportOptions.new(default_headers: %{"X-Default" => "transport"})
+      transport =
+        PetstoreClient.TransportOptions.new(default_headers: %{"X-Default" => "transport"})
+
       client = PetstoreClient.DefaultApiClient.new(transport)
 
       auth =
@@ -753,45 +951,61 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     test "the authenticator reports the host it was configured with" do
       auth = create_authenticator()
 
-      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.host(auth) == "https://api.example.com"
+      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.host(auth) ==
+               "https://api.example.com"
     end
 
     @tag bhv: "authoidc015"
     test "invalidate access token keeps the session and the refresh token" do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
-      fake_client = FakeApiClient.new([
-        discovery,
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "tok1", "refresh_token" => "ref1", "expires_in" => 3600})
-        },
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          discovery,
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "access_token" => "tok1",
+                "refresh_token" => "ref1",
+                "expires_in" => 3600
+              })
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "tok2", "expires_in" => 3600})
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
-      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.invalidate_access_token(auth) == :ok
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.invalidate_access_token(auth) ==
+               :ok
 
       auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
 
-      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)["Authorization"] ==
+      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)[
+               "Authorization"
+             ] ==
                "Bearer tok1"
 
-      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.invalidate_access_token(auth) == :ok
+      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.invalidate_access_token(auth) ==
+               :ok
 
-      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)["Authorization"] ==
+      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)[
+               "Authorization"
+             ] ==
                "Bearer tok2"
 
       assert FakeApiClient.last_body(fake_client) =~ "grant_type=refresh_token"
@@ -812,24 +1026,28 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
         headers: %{"Cache-Control" => "max-age=0"},
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
-      fake_client = FakeApiClient.new([
-        discovery,
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        },
-        discovery
-      ])
+      fake_client =
+        FakeApiClient.new([
+          discovery,
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
+          },
+          discovery
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
       headers = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)
@@ -846,24 +1064,28 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
         headers: %{"Cache-Control" => "max-age=0"},
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
-      fake_client = FakeApiClient.new([
-        discovery,
-        discovery,
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          discovery,
+          discovery,
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body: Jason.encode!(%{"access_token" => "oidc-tok", "expires_in" => 3600})
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       params =
         auth
@@ -878,10 +1100,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
 
       assert FakeApiClient.get_count(fake_client) == 2
-      verifier = FakeApiClient.last_body(fake_client) |> URI.decode_query() |> Map.fetch!("code_verifier")
+
+      verifier =
+        FakeApiClient.last_body(fake_client) |> URI.decode_query() |> Map.fetch!("code_verifier")
 
       assert byte_size(verifier) == 43
-      assert params["code_challenge"] == Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false)
+
+      assert params["code_challenge"] ==
+               Base.url_encode64(:crypto.hash(:sha256, verifier), padding: false)
     end
 
     # The discovery document is cached for the max-age of its Cache-Control
@@ -899,22 +1125,26 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         discovery = %PetstoreClient.ApiHttpResponse{
           status_code: 200,
           headers: headers,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
+          body:
+            Jason.encode!(%{
+              "issuer" => "https://auth.example.com",
+              "authorization_endpoint" => "https://auth.example.com/authorize",
+              "token_endpoint" => "https://auth.example.com/token"
+            })
         }
 
         fake_client = FakeApiClient.new([discovery, discovery])
 
         auth = create_authenticator()
-        auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+        auth =
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
-        assert FakeApiClient.get_count(fake_client) == 1, "discovery refetched for #{inspect(headers)}"
+        assert FakeApiClient.get_count(fake_client) == 1,
+               "discovery refetched for #{inspect(headers)}"
       end
     end
 
@@ -923,11 +1153,12 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
         headers: %{"Cache-Control" => "max-age=0"},
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
       fake_client =
@@ -937,7 +1168,9 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       first = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
       second = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -951,17 +1184,20 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
         headers: %{"Cache-Control" => "max-age=1"},
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
       fake_client = FakeApiClient.new([discovery, discovery])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
       assert FakeApiClient.get_count(fake_client) == 1
@@ -977,17 +1213,21 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
         headers: %{"Cache-Control" => "max-age=99999999999999"},
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
       fake_client = FakeApiClient.new([discovery])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
       before = System.monotonic_time(:millisecond)
 
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -1002,16 +1242,19 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
         headers: %{"Cache-Control" => "max-age=1"},
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
       fake_client = FakeApiClient.new([discovery, discovery])
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
       Process.sleep(1_100)
@@ -1025,16 +1268,19 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     test "a discovery document whose issuer names another server is rejected" do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
-        body: Jason.encode!(%{
-          "issuer" => "https://evil.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://evil.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
       fake_client = FakeApiClient.new([discovery])
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       assert_raise PetstoreClient.Errors.SerializationException, ~r/issuer does not match/, fn ->
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -1043,8 +1289,14 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "misc201"
     test "a failed OIDC discovery request reports its request path without the query string" do
-      fake_client = FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
+      fake_client =
+        FakeApiClient.new([%PetstoreClient.ApiHttpResponse{status_code: 404, body: "missing"}])
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
 
       error =
         assert_raise PetstoreClient.Errors.NotFoundException, fn ->
@@ -1060,17 +1312,20 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
       discovery = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
         headers: %{"Cache-Control" => "max-age=0"},
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
       fake_client = FakeApiClient.new([discovery, discovery])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -1084,20 +1339,25 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     test "concurrent callers on a cold authenticator share one discovery request" do
       document = %PetstoreClient.ApiHttpResponse{
         status_code: 200,
-        body: Jason.encode!(%{
-          "issuer" => "https://auth.example.com",
-          "authorization_endpoint" => "https://auth.example.com/authorize",
-          "token_endpoint" => "https://auth.example.com/token"
-        })
+        body:
+          Jason.encode!(%{
+            "issuer" => "https://auth.example.com",
+            "authorization_endpoint" => "https://auth.example.com/authorize",
+            "token_endpoint" => "https://auth.example.com/token"
+          })
       }
 
       fake_client = FakeApiClient.new(List.duplicate(document, 8))
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       1..8
       |> Enum.map(fn _ ->
-        Task.async(fn -> PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth) end)
+        Task.async(fn ->
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
+        end)
       end)
       |> Enum.each(&Task.await/1)
 
@@ -1106,27 +1366,32 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
     @tag bhv: "authoidc011"
     test "fetches discovery document only once" do
-      fake_client = FakeApiClient.new([
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        },
-        %PetstoreClient.ApiHttpResponse{
-          status_code: 200,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
-        }
-      ])
+      fake_client =
+        FakeApiClient.new([
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          },
+          %PetstoreClient.ApiHttpResponse{
+            status_code: 200,
+            body:
+              Jason.encode!(%{
+                "issuer" => "https://auth.example.com",
+                "authorization_endpoint" => "https://auth.example.com/authorize",
+                "token_endpoint" => "https://auth.example.com/token"
+              })
+          }
+        ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
       PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
@@ -1140,22 +1405,26 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         discovery = %PetstoreClient.ApiHttpResponse{
           status_code: 200,
           headers: headers,
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => "https://auth.example.com/authorize",
-            "token_endpoint" => "https://auth.example.com/token"
-          })
+          body:
+            Jason.encode!(%{
+              "issuer" => "https://auth.example.com",
+              "authorization_endpoint" => "https://auth.example.com/authorize",
+              "token_endpoint" => "https://auth.example.com/token"
+            })
         }
 
         fake_client = FakeApiClient.new([discovery, discovery])
 
         auth = create_authenticator()
-        auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+        auth =
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
         PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth)
 
-        assert FakeApiClient.get_count(fake_client) == 1, "discovery refetched for #{inspect(headers)}"
+        assert FakeApiClient.get_count(fake_client) == 1,
+               "discovery refetched for #{inspect(headers)}"
       end
     end
 
@@ -1165,11 +1434,12 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         %PetstoreClient.ApiHttpResponse{
           status_code: 200,
           headers: %{"Cache-Control" => "max-age=#{max_age}"},
-          body: Jason.encode!(%{
-            "issuer" => "https://auth.example.com",
-            "authorization_endpoint" => endpoint,
-            "token_endpoint" => "https://auth.example.com/token"
-          })
+          body:
+            Jason.encode!(%{
+              "issuer" => "https://auth.example.com",
+              "authorization_endpoint" => endpoint,
+              "token_endpoint" => "https://auth.example.com/token"
+            })
         }
       end
 
@@ -1180,7 +1450,9 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
         ])
 
       auth = create_authenticator()
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
+
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(auth, fake_client)
 
       assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth) =~
                "https://auth.example.com/authorize-v1?"
@@ -1194,10 +1466,22 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     @tag bhv: "authoidc034"
     test "each authorization url carries a fresh nonce" do
       fake_client = FakeApiClient.new([issuer_discovery()])
-      auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
 
-      first = nonce_of(PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "s"))
-      second = nonce_of(PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "s"))
+      auth =
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+          create_authenticator(),
+          fake_client
+        )
+
+      first =
+        nonce_of(
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "s")
+        )
+
+      second =
+        nonce_of(
+          PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "s")
+        )
 
       assert first =~ ~r/\A[A-Za-z0-9_-]{43}\z/
       refute first == second
@@ -1209,7 +1493,9 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
       auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
 
-      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)["Authorization"] == "Bearer oidc-tok"
+      assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth)[
+               "Authorization"
+             ] == "Bearer oidc-tok"
     end
 
     @tag bhv: "authoidc036"
@@ -1221,19 +1507,22 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
           PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
         end
 
-      assert Exception.message(error) == "The id_token nonce does not match the authorization request"
+      assert Exception.message(error) ==
+               "The id_token nonce does not match the authorization request"
     end
 
     @tag bhv: "authoidc037"
     test "an id token with a different issuer from the discovered issuer is rejected" do
-      auth = authenticator_returning(&id_token(claims(&1, %{"iss" => "https://evil.example.com"})))
+      auth =
+        authenticator_returning(&id_token(claims(&1, %{"iss" => "https://evil.example.com"})))
 
       error =
         assert_raise PetstoreClient.Errors.OAuth2TokenException, fn ->
           PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.exchange_code(auth, "oidc-code")
         end
 
-      assert Exception.message(error) == "The id_token issuer does not match the discovered issuer"
+      assert Exception.message(error) ==
+               "The id_token issuer does not match the discovered issuer"
     end
 
     @tag bhv: "authoidc038"
@@ -1289,16 +1578,29 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
 
   @tag bhv: "authoidc950"
   test "a token restored before the first discovery needs no code exchange and a revoked one needs a new one" do
-    fake_client = FakeApiClient.new([issuer_discovery(), %PetstoreClient.ApiHttpResponse{status_code: 200, body: ""}])
-    saved = %PetstoreClient.Auth.OAuth.OAuth2Token{access_token: PetstoreClient.SecretString.new("saved")}
+    fake_client =
+      FakeApiClient.new([
+        issuer_discovery(),
+        %PetstoreClient.ApiHttpResponse{status_code: 200, body: ""}
+      ])
+
+    saved = %PetstoreClient.Auth.OAuth.OAuth2Token{
+      access_token: PetstoreClient.SecretString.new("saved")
+    }
 
     auth =
       create_authenticator()
       |> PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.restore_token(saved)
       |> PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(fake_client)
 
-    assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth) == %{"Authorization" => "Bearer saved"}
-    assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.revoke_token(auth, "https://auth.example.com/revoke") == :ok
+    assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.auth_headers(auth) == %{
+             "Authorization" => "Bearer saved"
+           }
+
+    assert PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.revoke_token(
+             auth,
+             "https://auth.example.com/revoke"
+           ) == :ok
 
     assert FakeApiClient.last_body(fake_client) ==
              "client_id=my-client-id&client_secret=my-client-secret&token=saved&token_type_hint=access_token"
@@ -1320,7 +1622,8 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
     }
   end
 
-  defp nonce_of(url), do: url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("nonce")
+  defp nonce_of(url),
+    do: url |> URI.parse() |> Map.fetch!(:query) |> URI.decode_query() |> Map.fetch!("nonce")
 
   # An unsigned compact JWT whose payload is the given claims.
   defp id_token(claims) do
@@ -1345,8 +1648,17 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticatorTest do
   # endpoint answers with the id_token built from that URL's nonce.
   defp authenticator_returning(id_token_for_nonce) do
     fake_client = FakeApiClient.new([issuer_discovery()])
-    auth = PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(create_authenticator(), fake_client)
-    nonce = nonce_of(PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "s"))
+
+    auth =
+      PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.set_api_client(
+        create_authenticator(),
+        fake_client
+      )
+
+    nonce =
+      nonce_of(
+        PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.build_authorization_url(auth, "s")
+      )
 
     FakeApiClient.push(fake_client, %PetstoreClient.ApiHttpResponse{
       status_code: 200,

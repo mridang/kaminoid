@@ -23,5 +23,5 @@ data class ApiResult<T>(
     val statusCode: Int,
     val data: T?,
     val rawBody: String,
-    val headers: ResponseHeaders
+    val headers: ResponseHeaders,
 )

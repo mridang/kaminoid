@@ -8,7 +8,9 @@ use PetstoreClient\Errors\SerializationException;
 use PetstoreClient\Errors\OpenAPIException;
 use PetstoreClient\Models\Category;
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a typed error body that is valid JSON but not an object is refused with a serialization error', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $err = new \PetstoreClient\Errors\BadRequestException(message: 'boom', responseHeaders: new ResponseHeaders([]), responseBody: '[1,2]');
 
     expect(fn (): mixed => $err->getTypedErrorBody(Category::class))->toThrow(SerializationException::class);
@@ -42,7 +44,9 @@ test('a server error is an SDK root error whose cause is the API error it wraps'
     expect($err)->toBeInstanceOf(OpenAPIException::class);
 })->group('misc022');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a 5xx status with no specific class is a generic server error and any other status is a generic error', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ApiException::fromResponse(520, new ResponseHeaders([]), null))->toBeInstanceOf(\PetstoreClient\Errors\ServerException::class);
     expect(ApiException::fromResponse(399, new ResponseHeaders([]), null)::class)->toBe(ApiException::class);
 })->group('misc023');
@@ -53,7 +57,6 @@ test('exposes status code message body headers error body', function (): void {
         'not found',
         new ResponseHeaders(['content-type' => 'application/json']),
         '{"id":7,"name":"missing"}',
-        null,
     );
 
     expect($ex->getStatusCode())->toBe(404);
@@ -70,8 +73,6 @@ test('an error with no headers and no body marks a transport failure with no res
     $ex = new ApiException(
         0,
         'connection reset',
-        null,
-        null,
     );
 
     expect($ex->getResponseHeaders())->toBeNull();
@@ -97,6 +98,7 @@ test('escapes control characters in the rendered body', function (): void {
     $ex = new ApiException(
         502,
         'bad gateway',
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         new ResponseHeaders(['x-request-id' => 'abc', 'set-cookie' => 'session=1', 'X-Api-Key' => 'k', 'authorization' => 'Bearer t']),
         str_repeat('a', 1024) . "tail\nforged: line"
     );
@@ -322,6 +324,7 @@ test('from response maps every status to its exception', function (int $status, 
     [600, ApiException::class],
 ]);
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an error is retryable exactly for the statuses the client retries', function (int $status, bool $retryable): void {
     expect(ApiException::fromResponse($status, new ResponseHeaders([]), null)->isRetryable())->toBe($retryable);
 })->group('errors201')->with([
@@ -342,7 +345,9 @@ test('an error is retryable exactly for the statuses the client retries', functi
     [302, false],
 ]);
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an error exposes the x request id response header as its request id', /** @param array<string, string>|null $headers */ function (?array $headers, ?string $expected): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ApiException::fromResponse(500, $headers === null ? null : new ResponseHeaders($headers), null)->getRequestId())->toBe($expected);
 })->group('errors202')->with([
     [['X-Request-ID' => 'abc'], 'abc'],
@@ -359,6 +364,7 @@ test('the error factory of an operation is chosen by exact status then range the
     $factories = ['404' => $factory('exact'), '4XX' => $factory('range'), 'default' => $factory('default')];
 
     foreach ([[404, 'exact'], [418, 'range'], [502, 'default']] as [$status, $expected]) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         expect(ApiException::fromResponse($status, new ResponseHeaders([]), '{}', 'GET', '/x', $factories)->getMessage())->toBe($expected);
     }
 
@@ -372,7 +378,8 @@ test('the error factory of an operation is chosen by exact status then range the
 })->group('errors203');
 
 test('the message of an API error is the words of the server read in one fixed order', function (): void {
-    foreach ([
+    foreach (
+        [
         ['{"message":"first","error_description":"second","error":"third","detail":"fourth","title":"fifth"}', 'first'],
         ['{"title":"fifth","detail":"fourth","error":"third","error_description":"second"}', 'second'],
         ['{"title":"fifth","detail":"fourth","error":"third"}', 'third'],
@@ -383,20 +390,23 @@ test('the message of an API error is the words of the server read in one fixed o
         ['{"message":7,"errors":[]}', 'API returned status code 400'],
         ['"just words"', 'just words'],
         ['["words"]', 'API returned status code 400'],
-    ] as [$body, $expected]) {
+        ] as [$body, $expected]
+    ) {
         expect(ApiException::fromResponse(400, new ResponseHeaders([]), $body)->getMessage())->toBe($expected);
     }
 })->group('errors209');
 
 test('a short line of plain text is the message of its error and markup is not', function (): void {
-    foreach ([
+    foreach (
+        [
         ["gone\n", 'gone'],
         ['<html>gone</html>', 'API returned status code 400'],
         ['{"message":', 'API returned status code 400'],
         ["one\ntwo", 'API returned status code 400'],
         ['null', 'API returned status code 400'],
         ['', 'API returned status code 400'],
-    ] as [$body, $expected]) {
+        ] as [$body, $expected]
+    ) {
         expect(ApiException::fromResponse(400, new ResponseHeaders([]), $body)->getMessage())->toBe($expected);
     }
     expect(ApiException::fromResponse(400, new ResponseHeaders([]), str_repeat('a', 513))->getMessage())
@@ -438,12 +448,14 @@ test('an error with no words from the server takes the description of its respon
 test('the member a declared error schema marks as its message is read first', function (): void {
     foreach (['"other"', '7'] as $title) {
         $body = '{"title":' . $title . ',"reason":"marked words"}';
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $ex = \PetstoreClient\Errors\NotImplementedModelException::fromErrorResponse(501, new ResponseHeaders([]), $body);
         expect($ex->getMessage())->toBe('marked words');
     }
 })->group('errors212');
 
 test('a body that does not match its declared error schema keeps the raw body and a cause', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $ex = \PetstoreClient\Errors\UnexpectedFailureException::fromErrorResponse(400, new ResponseHeaders([]), '[1, 2', 'GET', '/x');
 
     expect($ex::class)->toBe(ApiException::fromResponse(400, new ResponseHeaders([]), '[1, 2', 'GET', '/x')::class);
@@ -452,7 +464,9 @@ test('a body that does not match its declared error schema keeps the raw body an
     expect($ex->getPrevious())->toBeInstanceOf(SerializationException::class);
 })->group('errors204');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('from response records the request method and path without the query string', function (int $status, string $expected): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $ex = ApiException::fromResponse($status, new ResponseHeaders([]), '{}', 'get', 'https://api.example.com/v2/items/7?token=secret#top');
 
     expect($ex::class)->toBe($expected);
@@ -484,6 +498,7 @@ test('from response records the request method and path without the query string
 ]);
 
 test('the request method and path appear on their own line and never carry the query string', function (): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $ex = ApiException::fromResponse(404, new ResponseHeaders(['content-type' => 'text/plain']), 'gone', 'GET', '/items?api_key=secret');
 
     expect((string) $ex)->toBe(implode("\n", [
@@ -516,14 +531,14 @@ test('each named error pins its own HTTP status code', function (string $class, 
     \assert($error instanceof \PetstoreClient\Errors\ApiException);
     expect($error->getStatusCode())->toBe($status);
 })->group('errors053')->with([
-    ['\PetstoreClient\Errors\BadRequestException', 400],
-    ['\PetstoreClient\Errors\UnauthorizedException', 401],
-    ['\PetstoreClient\Errors\ForbiddenException', 403],
-    ['\PetstoreClient\Errors\NotFoundException', 404],
-    ['\PetstoreClient\Errors\ConflictException', 409],
-    ['\PetstoreClient\Errors\UnprocessableEntityException', 422],
-    ['\PetstoreClient\Errors\TooManyRequestsException', 429],
-    ['\PetstoreClient\Errors\InternalServerErrorException', 500],
+    [\PetstoreClient\Errors\BadRequestException::class, 400],
+    [\PetstoreClient\Errors\UnauthorizedException::class, 401],
+    [\PetstoreClient\Errors\ForbiddenException::class, 403],
+    [\PetstoreClient\Errors\NotFoundException::class, 404],
+    [\PetstoreClient\Errors\ConflictException::class, 409],
+    [\PetstoreClient\Errors\UnprocessableEntityException::class, 422],
+    [\PetstoreClient\Errors\TooManyRequestsException::class, 429],
+    [\PetstoreClient\Errors\InternalServerErrorException::class, 500],
 ]);
 
 test('status error constructors default the response context to null', function (): void {
@@ -554,6 +569,7 @@ test('an error built from a response with no request keeps the plain message', f
 })->group('errors012');
 
 test('a bare path or query only target reduces to the path', function (string $target, string $expected): void {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ApiException::fromResponse(500, new ResponseHeaders([]), null, 'GET', $target)->getRequestPath())->toBe($expected);
 })->group('langphp054')->with([
     'absolute path' => ['/items/7?x=1', '/items/7'],
@@ -622,6 +638,7 @@ test('every error lives in the errors package and the package root exports it', 
     \PetstoreClient\Errors\OAuth2TokenException::class,
 ]);
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an error built from a response keeps a scalar JSON body as its error body', function (string $body, string|int $expected): void {
     $ex = ApiException::fromResponse(500, new ResponseHeaders([]), $body);
 
@@ -641,6 +658,7 @@ test('the typed error body of a malformed JSON body raises a serialization error
 
 test('renders the message status headers and body', function (): void {
     $ex = new ApiException(404, 'not found', new ResponseHeaders(['x-request-id' => 'abc']), '{"code":7}');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect((string) $ex)->toBe("not found\nHTTP status code: 404\nResponse headers: {\"x-request-id\":\"abc\"}\nResponse body: {\"code\":7}");
 })->group('errors024');
 
@@ -714,6 +732,7 @@ test('the OAuth2 errors are rooted at the branded base not at API error', functi
     expect($error)->not->toBeInstanceOf(ApiException::class);
 })->group('errors045');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an OAuth2 server exception message takes one of three forms by which fields the response carries', function (?string $code, ?string $description, string $rawBody, string $expected): void {
     $error = new \PetstoreClient\Errors\OAuth2ServerException(400, $code, $description, null, $rawBody);
 
@@ -842,6 +861,7 @@ test('an error the SDK did not raise is not classified as one of its own even wh
     expect($wrapped)->not->toBeInstanceOf(\PetstoreClient\Errors\OpenAPIException::class);
 })->group('errors076');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a url written into diagnostics keeps scheme, host, port and path and drops query, userinfo and fragment', function (): void {
     $redact = new \ReflectionMethod(\PetstoreClient\AbstractApiClient::class, 'redactUrl');
 
@@ -869,7 +889,7 @@ test('authorization cookie and challenge headers are masked in the rendered mess
         'Cookie' => 'sid=1',
         'WWW-Authenticate' => 'Basic realm=x',
         'Proxy-Authenticate' => 'Basic realm=y',
-    ]), null);
+    ]));
 
     expect((string) $ex)->toContain('***');
     expect((string) $ex)->not->toContain('Bearer abc');

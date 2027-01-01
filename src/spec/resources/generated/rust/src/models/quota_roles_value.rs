@@ -39,7 +39,9 @@ impl<'de> serde::Deserialize<'de> for QuotaRolesValue {
         match value.as_str() {
             "admin" => Ok(QuotaRolesValue::Admin),
             "guest" => Ok(QuotaRolesValue::Guest),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum QuotaRolesValue"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum QuotaRolesValue"
+            ))),
         }
     }
 }
@@ -47,9 +49,6 @@ impl<'de> serde::Deserialize<'de> for QuotaRolesValue {
 impl QuotaRolesValue {
     /// Returns all allowed values of QuotaRolesValue.
     pub fn all_values() -> Vec<QuotaRolesValue> {
-        vec![
-            QuotaRolesValue::Admin,
-            QuotaRolesValue::Guest,
-        ]
+        vec![QuotaRolesValue::Admin, QuotaRolesValue::Guest]
     }
 }

@@ -18,13 +18,13 @@ defmodule PetstoreClient.Models.EnumFlags do
     @moduledoc "Allowed values of EnumFlags.ratio"
 
     @typedoc "One of the allowed enum atoms for EnumFlags.ratio."
-    @type t :: :"number_1_dot_5" | :"number_2_dot_5"
+    @type t :: :number_1_dot_5 | :number_2_dot_5
 
     @doc "Represents the value 1.5."
-    def number_1_dot_5, do: :"number_1_dot_5"
+    def number_1_dot_5, do: :number_1_dot_5
 
     @doc "Represents the value 2.5."
-    def number_2_dot_5, do: :"number_2_dot_5"
+    def number_2_dot_5, do: :number_2_dot_5
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -34,8 +34,8 @@ defmodule PetstoreClient.Models.EnumFlags do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: float()
-    def value(:"number_1_dot_5"), do: 1.5
-    def value(:"number_2_dot_5"), do: 2.5
+    def value(:number_1_dot_5), do: 1.5
+    def value(:number_2_dot_5), do: 2.5
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -43,8 +43,8 @@ defmodule PetstoreClient.Models.EnumFlags do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value(1.5), do: :"number_1_dot_5"
-    def from_value(2.5), do: :"number_2_dot_5"
+    def from_value(1.5), do: :number_1_dot_5
+    def from_value(2.5), do: :number_2_dot_5
     def from_value(value), do: {:error, value}
   end
 
@@ -52,10 +52,10 @@ defmodule PetstoreClient.Models.EnumFlags do
     @moduledoc "Allowed values of EnumFlags.flag"
 
     @typedoc "One of the allowed enum atoms for EnumFlags.flag."
-    @type t :: :"_true"
+    @type t :: :_true
 
     @doc "Represents the value true."
-    def _true, do: :"_true"
+    def _true, do: :_true
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -65,7 +65,7 @@ defmodule PetstoreClient.Models.EnumFlags do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: true
-    def value(:"_true"), do: true
+    def value(:_true), do: true
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -73,7 +73,7 @@ defmodule PetstoreClient.Models.EnumFlags do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value(true), do: :"_true"
+    def from_value(true), do: :_true
     def from_value(value), do: {:error, value}
   end
 
@@ -168,5 +168,4 @@ defmodule PetstoreClient.Models.EnumFlags do
       flag: "Enum<_true=#true>"
     }
   end
-
 end

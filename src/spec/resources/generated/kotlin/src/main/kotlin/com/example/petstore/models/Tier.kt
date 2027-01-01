@@ -13,32 +13,33 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
-enum class Tier(val value: String) {
-  /** The smallest tier. */
-  @SerialName("s")
-  SMALL("s"),
-  /** The medium tier. */
-  @SerialName("m")
-  MEDIUM("m"),
-  /** The largest tier. Ends with * / and #{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes * / early, and one that holds """ triple quotes. */
-  @SerialName("l")
-  LARGE("l");
+enum class Tier(
+    val value: String,
+) {
+    /** The smallest tier. */
+    @SerialName("s")
+    SMALL("s"),
 
-  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-  override fun toString(): String = value.toString()
+    /** The medium tier. */
+    @SerialName("m")
+    MEDIUM("m"),
 
-  companion object {
-    fun fromValue(value: String): Tier =
-      entries.firstOrNull { it.value == value }
-        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Tier")
-  }
+    /** The largest tier. Ends with * / and #{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes * / early, and one that holds """ triple quotes. */
+    @SerialName("l")
+    LARGE("l"),
+    ;
+
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
+
+    companion object {
+        fun fromValue(value: String): Tier =
+            entries.firstOrNull { it.value == value }
+                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Tier")
+    }
 }

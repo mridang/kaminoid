@@ -64,7 +64,7 @@ func buildMemberNotFoundException(method, path string, statusCode int, headers R
 		return statusFallback(method, path, statusCode, headers, body, messageField, description, nil)
 	}
 	parent.errorBody = &decoded
-	typed := &MemberNotFoundException{ NotFoundException: *parent, body: &decoded}
+	typed := &MemberNotFoundException{NotFoundException: *parent, body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

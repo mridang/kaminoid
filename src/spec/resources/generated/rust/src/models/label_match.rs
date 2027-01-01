@@ -18,10 +18,8 @@ pub struct LabelMatch {
 
 impl LabelMatch {
     /// Creates a new LabelMatch instance with required parameters.
-    pub fn new(label: String, ) -> Self {
-        Self {
-            label,
-        }
+    pub fn new(label: String) -> Self {
+        Self { label }
     }
 
     /// Returns this value with `label` replaced, every other field kept.

@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -70,7 +72,7 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
     /**
      * @var list<class-string>
      */
-    private const DS_CONTAINER_CLASSES = [
+    private const array DS_CONTAINER_CLASSES = [
         \Ds\Vector::class,
         \Ds\Set::class,
         \Ds\Map::class,
@@ -143,6 +145,7 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
     /**
      * @param array<string, mixed> $context
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     protected function getAttributeValue(object $object, string $attribute, ?string $format = null, array $context = []): mixed
     {
         $value = $this->propertyAccessor->getValue($object, $attribute);
@@ -153,14 +156,14 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
         }
         $shape = \PetstoreClient\ObjectSerializer::byteProperties($object::class)[$attribute] ?? null;
 
-        return $shape === null ? $value : self::encodeBytes($value, $shape);
+        return $shape === null ? $value : $this->encodeBytes($value, $shape);
     }
 
     /**
      * Base64-encode the raw bytes of a `format: byte` property for the wire:
      * a scalar string, every element of a list or every value of a map.
      */
-    private static function encodeBytes(mixed $value, string $shape): mixed
+    private function encodeBytes(mixed $value, string $shape): mixed
     {
         $encode = static fn (mixed $raw): mixed => is_string($raw) ? base64_encode($raw) : $raw;
         if ($shape === 'scalar') {
@@ -183,7 +186,7 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
      *
      * @param class-string $class
      */
-    private static function decodeBytes(mixed $wire, string $shape, string $class, string $property): mixed
+    private function decodeBytes(mixed $wire, string $shape, string $class, string $property): mixed
     {
         $decode = static function (mixed $encoded, int|string|null $segment = null) use ($class, $property): mixed {
             if (!is_string($encoded)) {
@@ -220,6 +223,7 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
      * @param array<string, mixed> $context
      * @return \ArrayObject<array-key, mixed>|array<array-key, mixed>|string|int|float|bool|null
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public function normalize(mixed $object, ?string $format = null, array $context = []): \ArrayObject|array|string|int|float|bool|null
     {
         if ($object instanceof \stdClass) {
@@ -238,6 +242,7 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
     /**
      * @param array<string, mixed> $context
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     protected function setAttributeValue(object $object, string $attribute, mixed $value, ?string $format = null, array $context = []): void
     {
         try {
@@ -298,6 +303,7 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
         /* The constructor of a PATCH body also takes the absent case, which no payload holds
          * (D460), so the value is read as the type its property declares. */
         if ($parameter->getType() instanceof \ReflectionUnionType && $class->hasProperty($parameter->getName())) {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             $parameter = new class ([$class->getName(), '__construct'], $parameter->getPosition()) extends \ReflectionParameter {
                 public function getType(): ?\ReflectionType
                 {
@@ -307,7 +313,7 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
         }
         $byteShape = \PetstoreClient\ObjectSerializer::byteProperties($class->getName())[$parameter->getName()] ?? null;
         if ($byteShape !== null) {
-            $parameterData = self::decodeBytes($parameterData, $byteShape, $class->getName(), $parameter->getName());
+            $parameterData = $this->decodeBytes($parameterData, $byteShape, $class->getName(), $parameter->getName());
         }
         $parameterType = $parameter->getType();
         if ($parameterType instanceof \ReflectionNamedType) {
@@ -334,7 +340,6 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
                     return null;
                 }
                 if (!is_array($parameterData)) {
-                    /** @var \Ds\Vector<mixed>|\Ds\Set<mixed>|\Ds\Map<array-key, mixed> */
                     return new $className([$parameterData]);
                 }
 
@@ -343,13 +348,13 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
                 $items = [];
                 foreach ($parameterData as $itemKey => $item) {
                     try {
+                        /* phpcs:ignore Generic.Files.LineLength.TooLong */
                         $items[$itemKey] = $this->denormalizeItem($item, $innerType, $itemKey, $parameter->getName(), $format, $context);
                     } catch (\Throwable $e) {
                         throw \PetstoreClient\ObjectSerializer::failedAt($e, $isMap ? (string) $itemKey : $itemKey);
                     }
                 }
 
-                /** @var \Ds\Vector<mixed>|\Ds\Set<mixed>|\Ds\Map<array-key, mixed> */
                 return new $className($items);
             }
         }
@@ -480,11 +485,13 @@ final class DsAwareObjectNormalizer extends AbstractObjectNormalizer
          * `\Ds\Vector<int>` (up to the last `>` before the param name),
          * matching ObjectSerializer::deserializeInternal's own greedy
          * container regex. */
-        if (!preg_match(
-            '/@param\s+[^\s<]+<(.+)>(?:\|null)?\s+\$' . $escapedParam . '\b/',
-            $doc,
-            $matches,
-        )) {
+        if (
+            !preg_match(
+                '/@param\s+[^\s<]+<(.+)>(?:\|null)?\s+\$' . $escapedParam . '\b/',
+                $doc,
+                $matches,
+            )
+        ) {
             return null;
         }
         /* A Map's list is `KeyType, ValueType`; the bracket-aware split in

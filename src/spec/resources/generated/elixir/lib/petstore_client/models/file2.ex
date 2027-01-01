@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.File2 do
       checksum: "String.t()"
     }
   end
-
 end

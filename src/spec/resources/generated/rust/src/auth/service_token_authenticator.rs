@@ -34,7 +34,10 @@ impl ServiceTokenAuthenticator {
         host: &str,
         token: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let token = crate::auth::resolve_credential(token, "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN")?;
+        let token = crate::auth::resolve_credential(
+            token,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN",
+        )?;
         let token = token.as_str();
         Ok(Self(BearerAuthenticator::new(host, token)?))
     }
@@ -51,7 +54,9 @@ impl ServiceTokenAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for ServiceTokenAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("ServiceTokenAuthenticator").field(&self.0).finish()
+        f.debug_tuple("ServiceTokenAuthenticator")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -72,9 +77,7 @@ impl crate::auth::Authenticator for ServiceTokenAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
-                + Send
-                + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
         >,
     > {
         self.0.auth_headers()

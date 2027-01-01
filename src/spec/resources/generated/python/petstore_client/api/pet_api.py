@@ -12,16 +12,14 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from enum import Enum
 from typing import Any, Dict, List, Mapping, Optional, Protocol
-from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
+from pydantic import StrictStr
 
 from petstore_client.models.adoption import Adoption
 from petstore_client.models.api_response import ApiResponse
-from petstore_client.models.bucket import Bucket
 from petstore_client.models.pet import Pet
 from petstore_client.models.pet_after_page import PetAfterPage
 from petstore_client.models.pet_archive_page import PetArchivePage
 from petstore_client.models.pet_catalog_page import PetCatalogPage
-from petstore_client.models.pet_criteria import PetCriteria
 from petstore_client.models.pet_event_page import PetEventPage
 from petstore_client.models.pet_label import PetLabel
 from petstore_client.models.pet_match_page import PetMatchPage
@@ -31,40 +29,42 @@ from petstore_client.models.pet_offset_page import PetOffsetPage
 from petstore_client.models.pet_page_number_page import PetPageNumberPage
 from petstore_client.models.pet_passport import PetPassport
 from petstore_client.models.pet_profile_update import PetProfileUpdate
-from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import (
+    PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+)
 from petstore_client.models.pet_treatment import PetTreatment
 from petstore_client.models.photo import Photo
-from petstore_client.models.photo_metadata import PhotoMetadata
 from petstore_client.models.post_note_request import PostNoteRequest
 from petstore_client.models.set_pet_avatar_request import SetPetAvatarRequest
-from petstore_client.models.set_pet_avatar_thumbnail_request import SetPetAvatarThumbnailRequest
-from petstore_client.models.swatch import Swatch
-from petstore_client.models.tag import Tag
+from petstore_client.models.set_pet_avatar_thumbnail_request import (
+    SetPetAvatarThumbnailRequest,
+)
 from dataclasses import replace as _replace_options
 from datetime import date
-from petstore_client._duration import ProtobufDuration
-from petstore_client._types import Int32
 from petstore_client._types import Int64
-from petstore_client._types import LaxFloat
-from petstore_client._types import UrlStr
 from petstore_client.body_source import BodySource
 from petstore_client.byte_stream import ByteStream
 from petstore_client.models.adoption import AdoptionDict
 from petstore_client.models.pet import PetDict
 from petstore_client.models.pet_label import PetLabelDict
 from petstore_client.models.pet_profile_update import PetProfileUpdateDict
-from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict
+from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import (
+    PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+)
 from petstore_client.models.pet_treatment import PetTreatmentDict
 from petstore_client.models.post_note_request import PostNoteRequestDict
 from petstore_client.models.set_pet_avatar_request import SetPetAvatarRequestDict
 from petstore_client.object_serializer import as_model
 from petstore_client.paginator import Paginator
 from typing import Union
-import typing
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
+from ..operation_metadata import (
+    OperationMetadata,
+    SecurityRequirement,
+    operation_details as _operation_details,
+)
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
 from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
@@ -128,6 +128,7 @@ from .options.upload_pet_document_options import UploadPetDocumentOptions
 from .options.upload_pet_document_octet_options import UploadPetDocumentOctetOptions
 from .options.upload_pet_scan_options import UploadPetScanOptions
 
+
 class GetExternalPetInfoServer(ABC):
     """Server type for the get_external_pet_info operation."""
 
@@ -136,14 +137,15 @@ class GetExternalPetInfoServer(ABC):
         """Returns the server URL."""
         ...
 
-class GetExternalPetInfoServerServer0(GetExternalPetInfoServer):
 
+class GetExternalPetInfoServerServer0(GetExternalPetInfoServer):
     def __init__(self) -> None:
         pass
 
     def get_url(self) -> str:
-        url = 'https://external-api.example.com/v1'
+        url = "https://external-api.example.com/v1"
         return url
+
 
 class GetMultiServerPetInfoServer(ABC):
     """Server type for the get_multi_server_pet_info operation."""
@@ -153,18 +155,22 @@ class GetMultiServerPetInfoServer(ABC):
         """Returns the server URL."""
         ...
 
+
 class GetMultiServerPetInfoServerRegionalRegion(str, Enum):
-    US = 'us'
-    EU = 'eu'
-    AP = 'ap'
+    US = "us"
+    EU = "eu"
+    AP = "ap"
+
 
 class GetMultiServerPetInfoServerMirrorRegion(str, Enum):
-    US = 'us'
-    EU = 'eu'
+    US = "us"
+    EU = "eu"
+
 
 class GetMultiServerPetInfoServerChannel(str, Enum):
-    A_B = 'a&b'
-    IT_S = 'it\'s'
+    A_B = "a&b"
+    IT_S = "it's"
+
 
 class GetMultiServerPetInfoServerPrimary(GetMultiServerPetInfoServer):
     """Primary"""
@@ -173,8 +179,9 @@ class GetMultiServerPetInfoServerPrimary(GetMultiServerPetInfoServer):
         pass
 
     def get_url(self) -> str:
-        url = 'https://primary.example.com/v1'
+        url = "https://primary.example.com/v1"
         return url
+
 
 class GetMultiServerPetInfoServerRegional(GetMultiServerPetInfoServer):
     """Regional"""
@@ -183,22 +190,28 @@ class GetMultiServerPetInfoServerRegional(GetMultiServerPetInfoServer):
         self.region = region
 
     def get_url(self) -> str:
-        url = 'https://{region}.example.com/v1'
-        url = url.replace('{' + 'region' + '}', self.region.value)
+        url = "https://{region}.example.com/v1"
+        url = url.replace("{" + "region" + "}", self.region.value)
         return url
+
 
 class GetMultiServerPetInfoServerMirror(GetMultiServerPetInfoServer):
     """Mirror"""
 
-    def __init__(self, region: GetMultiServerPetInfoServerMirrorRegion, channel: GetMultiServerPetInfoServerChannel) -> None:
+    def __init__(
+        self,
+        region: GetMultiServerPetInfoServerMirrorRegion,
+        channel: GetMultiServerPetInfoServerChannel,
+    ) -> None:
         self.region = region
         self.channel = channel
 
     def get_url(self) -> str:
-        url = 'https://{region}.mirror.example.com/{channel}/v1'
-        url = url.replace('{' + 'region' + '}', self.region.value)
-        url = url.replace('{' + 'channel' + '}', self.channel.value)
+        url = "https://{region}.mirror.example.com/{channel}/v1"
+        url = url.replace("{" + "region" + "}", self.region.value)
+        url = url.replace("{" + "channel" + "}", self.channel.value)
         return url
+
 
 class GetPetByIdServer(ABC):
     """Server type for the get_pet_by_id operation."""
@@ -208,6 +221,7 @@ class GetPetByIdServer(ABC):
         """Returns the server URL."""
         ...
 
+
 class GetPetByIdServerCDNBackedReadEndpointForPetDetails(GetPetByIdServer):
     """CDN-backed read endpoint for pet details"""
 
@@ -215,8 +229,9 @@ class GetPetByIdServerCDNBackedReadEndpointForPetDetails(GetPetByIdServer):
         pass
 
     def get_url(self) -> str:
-        url = 'https://cdn.petstore.io/v3'
+        url = "https://cdn.petstore.io/v3"
         return url
+
 
 class GetStagingPetInfoServer(ABC):
     """Server type for the get_staging_pet_info operation."""
@@ -226,26 +241,34 @@ class GetStagingPetInfoServer(ABC):
         """Returns the server URL."""
         ...
 
+
 class GetStagingPetInfoServerEnvironment(str, Enum):
-    STAGING = 'staging'
-    SANDBOX = 'sandbox'
+    STAGING = "staging"
+    SANDBOX = "sandbox"
+
 
 class GetStagingPetInfoServerVersion(str, Enum):
-    V2 = 'v2'
-    V3 = 'v3'
+    V2 = "v2"
+    V3 = "v3"
+
 
 class GetStagingPetInfoServerStagingServer(GetStagingPetInfoServer):
     """Staging server"""
 
-    def __init__(self, environment: GetStagingPetInfoServerEnvironment, version: GetStagingPetInfoServerVersion) -> None:
+    def __init__(
+        self,
+        environment: GetStagingPetInfoServerEnvironment,
+        version: GetStagingPetInfoServerVersion,
+    ) -> None:
         self.environment = environment
         self.version = version
 
     def get_url(self) -> str:
-        url = 'https://{environment}.example.com/api/{version}'
-        url = url.replace('{' + 'environment' + '}', self.environment.value)
-        url = url.replace('{' + 'version' + '}', self.version.value)
+        url = "https://{environment}.example.com/api/{version}"
+        url = url.replace("{" + "environment" + "}", self.environment.value)
+        url = url.replace("{" + "version" + "}", self.version.value)
         return url
+
 
 class PetApiProtocol(Protocol):
     """The contract of :class:`PetApi`: every operation of the Pet API group and its
@@ -268,7 +291,7 @@ class PetApiProtocol(Protocol):
         self,
         pet: Union[Pet, PetDict],
         options: Optional[AddPetOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``add_pet`` operation with its status code, headers and body.
         Tags: pet
         Security: apiKeyHeader or petStoreBearer
@@ -314,7 +337,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         pet_label: Union[PetLabel, PetLabelDict],
         options: Optional[AddPetLabelOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``add_pet_label`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -348,7 +371,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: AddPetLabelFormOptions,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``add_pet_label_form`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -381,7 +404,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: AddPetPhotosOptions,
-    ) -> 'ApiResult[List[Photo]]':
+    ) -> "ApiResult[List[Photo]]":
         """The ``add_pet_photos`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -427,7 +450,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         pet_treatment: Union[PetTreatment, PetTreatmentDict],
         options: Optional[AddPetTreatmentOptions] = None,
-    ) -> 'ApiResult[PetTreatment]':
+    ) -> "ApiResult[PetTreatment]":
         """The ``add_pet_treatment`` operation with its status code, headers and body.
         Tags: pet
         Security: petstore_auth (write:pets)
@@ -473,7 +496,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: Optional[AppendPetNoteOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``append_pet_note`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -506,7 +529,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: AttachPetFilesOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """The ``attach_pet_files`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -550,7 +573,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: AttachPetImageOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """The ``attach_pet_image`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -594,7 +617,7 @@ class PetApiProtocol(Protocol):
         self,
         adoption: Union[Adoption, AdoptionDict],
         options: Optional[CreateAdoptionOptions] = None,
-    ) -> 'ApiResult[Adoption]':
+    ) -> "ApiResult[Adoption]":
         """The ``create_adoption`` operation with its status code, headers and body.
         Tags: adoptions, pet
         Security: adoptionAuth (adoptions:write)
@@ -638,7 +661,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: Optional[DeletePetOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``delete_pet`` operation with its status code, headers and body.
         Tags: pet
         Security: adminBasic or machineAuth (pets:write)
@@ -673,7 +696,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         document_id: Int64,
         options: Optional[DownloadPetDocumentOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """The ``download_pet_document`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -707,7 +730,7 @@ class PetApiProtocol(Protocol):
         self,
         born_on: date,
         options: Optional[FindPetsBornOnOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """The ``find_pets_born_on`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -751,7 +774,7 @@ class PetApiProtocol(Protocol):
     async def find_pets_by_status_with_http_info(
         self,
         options: Optional[FindPetsByStatusOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """The ``find_pets_by_status`` operation with its status code, headers and body. This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
         Tags: pet, adoptions
         Deprecated: yes
@@ -787,7 +810,7 @@ class PetApiProtocol(Protocol):
     async def get_external_pet_info(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
     ) -> Pet:
         """The ``get_external_pet_info`` operation.
@@ -799,9 +822,9 @@ class PetApiProtocol(Protocol):
     async def get_external_pet_info_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``get_external_pet_info`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -811,7 +834,7 @@ class PetApiProtocol(Protocol):
     async def get_external_pet_info_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
     ) -> BuiltRequest:
         """The finished request of the ``get_external_pet_info`` operation, not sent.
@@ -823,7 +846,7 @@ class PetApiProtocol(Protocol):
     async def get_external_pet_info_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
     ) -> ByteStream:
         """The ``get_external_pet_info`` operation with its unread response body.
@@ -835,7 +858,7 @@ class PetApiProtocol(Protocol):
     async def get_multi_server_pet_info(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
     ) -> Pet:
         """The ``get_multi_server_pet_info`` operation.
@@ -847,9 +870,9 @@ class PetApiProtocol(Protocol):
     async def get_multi_server_pet_info_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``get_multi_server_pet_info`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -859,7 +882,7 @@ class PetApiProtocol(Protocol):
     async def get_multi_server_pet_info_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
     ) -> BuiltRequest:
         """The finished request of the ``get_multi_server_pet_info`` operation, not sent.
@@ -871,7 +894,7 @@ class PetApiProtocol(Protocol):
     async def get_multi_server_pet_info_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
     ) -> ByteStream:
         """The ``get_multi_server_pet_info`` operation with its unread response body.
@@ -895,7 +918,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: Optional[GetPetAvatarOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """The ``get_pet_avatar`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -928,7 +951,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: Optional[GetPetAvatarThumbnailOptions] = None,
-    ) -> 'ApiResult[bytes]':
+    ) -> "ApiResult[bytes]":
         """The ``get_pet_avatar_thumbnail`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -960,7 +983,7 @@ class PetApiProtocol(Protocol):
     async def get_pet_by_id(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
     ) -> Pet:
         """The ``get_pet_by_id`` operation. This operation is deprecated.
@@ -973,9 +996,9 @@ class PetApiProtocol(Protocol):
     async def get_pet_by_id_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``get_pet_by_id`` operation with its status code, headers and body. This operation is deprecated.
         Tags: pet
         Deprecated: yes
@@ -986,7 +1009,7 @@ class PetApiProtocol(Protocol):
     async def get_pet_by_id_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
     ) -> BuiltRequest:
         """The finished request of the ``get_pet_by_id`` operation, not sent. This operation is deprecated.
@@ -999,7 +1022,7 @@ class PetApiProtocol(Protocol):
     async def get_pet_by_id_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
     ) -> ByteStream:
         """The ``get_pet_by_id`` operation with its unread response body. This operation is deprecated.
@@ -1024,7 +1047,7 @@ class PetApiProtocol(Protocol):
         self,
         name: StrictStr,
         options: GetPetByNameOptions,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``get_pet_by_name`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1066,7 +1089,7 @@ class PetApiProtocol(Protocol):
     async def get_pet_by_note_with_http_info(
         self,
         options: GetPetByNoteOptions,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``get_pet_by_note`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1109,7 +1132,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: Optional[GetPetPassportOptions] = None,
-    ) -> 'ApiResult[PetPassport]':
+    ) -> "ApiResult[PetPassport]":
         """The ``get_pet_passport`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1158,7 +1181,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         photo_id: Int64,
         options: Optional[GetPetPhotoOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """The ``get_pet_photo`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1194,7 +1217,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         photo_id: Int64,
         options: Optional[GetPetPhotoJpegOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """The ``get_pet_photo_jpeg`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1230,7 +1253,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         photo_id: Int64,
         options: Optional[GetPetPhotoPngOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """The ``get_pet_photo_png`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1266,7 +1289,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         as_of: date,
         options: GetPetSummaryOptions,
-    ) -> 'ApiResult[StrictStr]':
+    ) -> "ApiResult[StrictStr]":
         """The ``get_pet_summary`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1314,7 +1337,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         tag_name: StrictStr,
         options: Optional[GetPetTagOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``get_pet_tag`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1348,7 +1371,7 @@ class PetApiProtocol(Protocol):
     async def get_staging_pet_info(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
     ) -> Pet:
         """The ``get_staging_pet_info`` operation.
@@ -1360,9 +1383,9 @@ class PetApiProtocol(Protocol):
     async def get_staging_pet_info_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``get_staging_pet_info`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -1372,7 +1395,7 @@ class PetApiProtocol(Protocol):
     async def get_staging_pet_info_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
     ) -> BuiltRequest:
         """The finished request of the ``get_staging_pet_info`` operation, not sent.
@@ -1384,7 +1407,7 @@ class PetApiProtocol(Protocol):
     async def get_staging_pet_info_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
     ) -> ByteStream:
         """The ``get_staging_pet_info`` operation with its unread response body.
@@ -1406,7 +1429,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_archive_with_http_info(
         self,
         options: Optional[ListPetArchiveOptions] = None,
-    ) -> 'ApiResult[PetArchivePage]':
+    ) -> "ApiResult[PetArchivePage]":
         """The ``list_pet_archive`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1446,7 +1469,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_catalog_with_http_info(
         self,
         options: Optional[ListPetCatalogOptions] = None,
-    ) -> 'ApiResult[PetCatalogPage]':
+    ) -> "ApiResult[PetCatalogPage]":
         """The ``list_pet_catalog`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1476,7 +1499,7 @@ class PetApiProtocol(Protocol):
     def list_pet_catalog_pages(
         self,
         options: Optional[ListPetCatalogOptions] = None,
-    ) -> 'Paginator[Pet, StrictStr]':
+    ) -> "Paginator[Pet, StrictStr]":
         """The ``list_pet_catalog_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1496,7 +1519,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_events_with_http_info(
         self,
         options: Optional[ListPetEventsOptions] = None,
-    ) -> 'ApiResult[PetEventPage]':
+    ) -> "ApiResult[PetEventPage]":
         """The ``list_pet_events`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1526,7 +1549,7 @@ class PetApiProtocol(Protocol):
     def list_pet_events_pages(
         self,
         options: Optional[ListPetEventsOptions] = None,
-    ) -> 'Paginator[StrictStr, StrictStr]':
+    ) -> "Paginator[StrictStr, StrictStr]":
         """The ``list_pet_events_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1546,7 +1569,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_feed_with_http_info(
         self,
         options: Optional[ListPetFeedOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """The ``list_pet_feed`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1576,7 +1599,7 @@ class PetApiProtocol(Protocol):
     def list_pet_feed_pages(
         self,
         options: Optional[ListPetFeedOptions] = None,
-    ) -> 'Paginator[Pet, None]':
+    ) -> "Paginator[Pet, None]":
         """The ``list_pet_feed_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1596,7 +1619,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_matches_with_http_info(
         self,
         options: Optional[ListPetMatchesOptions] = None,
-    ) -> 'ApiResult[PetMatchPage]':
+    ) -> "ApiResult[PetMatchPage]":
         """The ``list_pet_matches`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1636,7 +1659,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_next_url_with_http_info(
         self,
         options: Optional[ListPetNextUrlOptions] = None,
-    ) -> 'ApiResult[PetNextUrlPage]':
+    ) -> "ApiResult[PetNextUrlPage]":
         """The ``list_pet_next_url`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1666,7 +1689,7 @@ class PetApiProtocol(Protocol):
     def list_pet_next_url_pages(
         self,
         options: Optional[ListPetNextUrlOptions] = None,
-    ) -> 'Paginator[Pet, None]':
+    ) -> "Paginator[Pet, None]":
         """The ``list_pet_next_url_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1687,7 +1710,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_notes_with_http_info(
         self,
         options: Optional[ListPetNotesOptions] = None,
-    ) -> 'ApiResult[PetNotePage]':
+    ) -> "ApiResult[PetNotePage]":
         """The ``list_pet_notes`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1720,7 +1743,7 @@ class PetApiProtocol(Protocol):
     def list_pet_notes_pages(
         self,
         options: Optional[ListPetNotesOptions] = None,
-    ) -> 'Paginator[StrictStr, StrictStr]':
+    ) -> "Paginator[StrictStr, StrictStr]":
         """The ``list_pet_notes_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1741,7 +1764,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_offsets_with_http_info(
         self,
         options: Optional[ListPetOffsetsOptions] = None,
-    ) -> 'ApiResult[PetOffsetPage]':
+    ) -> "ApiResult[PetOffsetPage]":
         """The ``list_pet_offsets`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1771,7 +1794,7 @@ class PetApiProtocol(Protocol):
     def list_pet_offsets_pages(
         self,
         options: Optional[ListPetOffsetsOptions] = None,
-    ) -> 'Paginator[Pet, int]':
+    ) -> "Paginator[Pet, int]":
         """The ``list_pet_offsets_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1791,7 +1814,7 @@ class PetApiProtocol(Protocol):
     async def list_pet_page_numbers_with_http_info(
         self,
         options: Optional[ListPetPageNumbersOptions] = None,
-    ) -> 'ApiResult[PetPageNumberPage]':
+    ) -> "ApiResult[PetPageNumberPage]":
         """The ``list_pet_page_numbers`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1821,7 +1844,7 @@ class PetApiProtocol(Protocol):
     def list_pet_page_numbers_pages(
         self,
         options: Optional[ListPetPageNumbersOptions] = None,
-    ) -> 'Paginator[Pet, int]':
+    ) -> "Paginator[Pet, int]":
         """The ``list_pet_page_numbers_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1841,7 +1864,7 @@ class PetApiProtocol(Protocol):
     async def list_pets_after_with_http_info(
         self,
         options: Optional[ListPetsAfterOptions] = None,
-    ) -> 'ApiResult[PetAfterPage]':
+    ) -> "ApiResult[PetAfterPage]":
         """The ``list_pets_after`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -1871,7 +1894,7 @@ class PetApiProtocol(Protocol):
     def list_pets_after_pages(
         self,
         options: Optional[ListPetsAfterOptions] = None,
-    ) -> 'Paginator[Pet, StrictStr]':
+    ) -> "Paginator[Pet, StrictStr]":
         """The ``list_pets_after_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -1892,7 +1915,7 @@ class PetApiProtocol(Protocol):
         self,
         post_note_request: Union[PostNoteRequest, PostNoteRequestDict],
         options: Optional[PostNoteOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``post_note`` operation with its status code, headers and body.
         Tags: pet
         """
@@ -1922,7 +1945,7 @@ class PetApiProtocol(Protocol):
         self,
         post_note_request: Union[PostNoteRequest, PostNoteRequestDict],
         options: Optional[PostNoteXmlOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``post_note_xml`` operation with its status code, headers and body.
         Tags: pet
         """
@@ -1953,7 +1976,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: Optional[ReadPetAsMachineOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``read_pet_as_machine`` operation with its status code, headers and body.
         Tags: pet
         Security: machineAuth (pets:read)
@@ -1985,7 +2008,10 @@ class PetApiProtocol(Protocol):
     async def record_pet_catalog_entry(
         self,
         pet_id: Int64,
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict],
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+        ],
         options: Optional[RecordPetCatalogEntryOptions] = None,
     ) -> None:
         """The ``record_pet_catalog_entry`` operation.
@@ -1997,9 +2023,12 @@ class PetApiProtocol(Protocol):
     async def record_pet_catalog_entry_with_http_info(
         self,
         pet_id: Int64,
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict],
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+        ],
         options: Optional[RecordPetCatalogEntryOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``record_pet_catalog_entry`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2009,7 +2038,10 @@ class PetApiProtocol(Protocol):
     async def record_pet_catalog_entry_as_request(
         self,
         pet_id: Int64,
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict],
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+        ],
         options: Optional[RecordPetCatalogEntryOptions] = None,
     ) -> BuiltRequest:
         """The finished request of the ``record_pet_catalog_entry`` operation, not sent.
@@ -2033,7 +2065,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: RegisterPetWebhookOptions,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``register_pet_webhook`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2068,7 +2100,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         options: SchedulePetReminderOptions,
         pet_label: Optional[Union[PetLabel, PetLabelDict]] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``schedule_pet_reminder`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2101,7 +2133,7 @@ class PetApiProtocol(Protocol):
     async def search_pets_by_owner_with_http_info(
         self,
         options: SearchPetsByOwnerOptions,
-    ) -> 'ApiResult[PetNotePage]':
+    ) -> "ApiResult[PetNotePage]":
         """The ``search_pets_by_owner`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -2134,7 +2166,7 @@ class PetApiProtocol(Protocol):
     def search_pets_by_owner_pages(
         self,
         options: SearchPetsByOwnerOptions,
-    ) -> 'Paginator[StrictStr, StrictStr]':
+    ) -> "Paginator[StrictStr, StrictStr]":
         """The ``search_pets_by_owner_pages`` operation: the items of a paged list as a lazy paginator.
         Tags: pet
         Security: petStoreBearer
@@ -2159,7 +2191,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         set_pet_avatar_request: Union[SetPetAvatarRequest, SetPetAvatarRequestDict],
         options: Optional[SetPetAvatarOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``set_pet_avatar`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2195,7 +2227,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         body: BodySource,
         options: Optional[SetPetAvatarJpegOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``set_pet_avatar_jpeg`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2231,7 +2263,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         body: BodySource,
         options: Optional[SetPetAvatarPngOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``set_pet_avatar_png`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2267,7 +2299,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Optional[SetPetAvatarThumbnailOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``set_pet_avatar_thumbnail`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2301,7 +2333,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: SetPetPreferencesOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """The ``set_pet_preferences`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2347,7 +2379,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         pet: Union[Pet, PetDict],
         options: Optional[UpdatePetOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """The ``update_pet`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2395,7 +2427,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         pet_profile_update: Union[PetProfileUpdate, PetProfileUpdateDict],
         options: Optional[UpdatePetProfileOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``update_pet_profile`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2429,7 +2461,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: UploadPetCertificateOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """The ``upload_pet_certificate`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2473,7 +2505,7 @@ class PetApiProtocol(Protocol):
         self,
         pet_id: Int64,
         options: UploadPetDocumentOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """The ``upload_pet_document`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2519,7 +2551,7 @@ class PetApiProtocol(Protocol):
         pet_id: Int64,
         body: BodySource,
         options: Optional[UploadPetDocumentOctetOptions] = None,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """The ``upload_pet_document_octet`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2569,7 +2601,7 @@ class PetApiProtocol(Protocol):
         body: BodySource,
         options: Optional[UploadPetScanOptions] = None,
         request_content_type: Optional[str] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """The ``upload_pet_scan`` operation with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2588,6 +2620,7 @@ class PetApiProtocol(Protocol):
         Security: petStoreBasic or petStoreBearer
         """
         ...
+
 
 class PetApi(BaseApi):
     r"""PetApi provides methods for the Pet API group.
@@ -2613,8 +2646,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Add a new pet to the store",
         deprecated=False,
-        security=[[SecurityRequirement("apiKeyHeader", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("apiKeyHeader", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_add_pet_operation)
@@ -2644,7 +2680,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for add_pet but received none',
+                message="Expected a response body for add_pet but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -2655,7 +2691,7 @@ class PetApi(BaseApi):
         self,
         pet: Union[Pet, PetDict],
         options: Optional[AddPetOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Add a new pet to the store, with its status code, headers and body.
         Tags: pet
         Security: apiKeyHeader or petStoreBearer
@@ -2678,30 +2714,32 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``add_pet`` and describe its call."""
         if pet is None:
-            raise ValueError("Missing the required parameter 'pet' when calling PetApi.add_pet")
+            raise ValueError(
+                "Missing the required parameter 'pet' when calling PetApi.add_pet"
+            )
 
         pet = as_model(Pet, pet)
-        path = '/pet'
+        path = "/pet"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = pet
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("apiKeyHeader", "petStoreBearer"),
-            operation_name='add_pet',
+            operation_name="add_pet",
             metadata=self._add_pet_operation,
             request_options=options,
             error_schemas={
-                '400': _errors.ApiException._described_factory('Invalid input'),
+                "400": _errors.ApiException._described_factory("Invalid input"),
             },
         )
 
@@ -2756,8 +2794,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Add a label to a pet",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_add_pet_label_operation)
@@ -2791,7 +2832,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         pet_label: Union[PetLabel, PetLabelDict],
         options: Optional[AddPetLabelOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Add a label to a pet, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2818,34 +2859,45 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``add_pet_label`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.add_pet_label")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.add_pet_label"
+            )
 
         if pet_label is None:
-            raise ValueError("Missing the required parameter 'pet_label' when calling PetApi.add_pet_label")
+            raise ValueError(
+                "Missing the required parameter 'pet_label' when calling PetApi.add_pet_label"
+            )
 
         pet_label = as_model(PetLabel, pet_label)
-        path = '/pet/{petId}/label'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/label"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = pet_label
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='add_pet_label',
+            operation_name="add_pet_label",
             metadata=self._add_pet_label_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -2880,8 +2932,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Add a label to a pet",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_add_pet_label_form_operation)
@@ -2911,7 +2966,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: AddPetLabelFormOptions,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Add a label to a pet, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -2935,35 +2990,46 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``add_pet_label_form`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.add_pet_label_form")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.add_pet_label_form"
+            )
 
-        if options is None or options.label is None or options.label == '':
-            raise ValueError("Missing the required parameter 'label' when calling PetApi.add_pet_label_form")
+        if options is None or options.label is None or options.label == "":
+            raise ValueError(
+                "Missing the required parameter 'label' when calling PetApi.add_pet_label_form"
+            )
 
-        path = '/pet/{petId}/label'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/label"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body['label'] = options.label
+            body["label"] = options.label
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/x-www-form-urlencoded',
+            "application/x-www-form-urlencoded",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='add_pet_label_form',
+            operation_name="add_pet_label_form",
             metadata=self._add_pet_label_form_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -2996,8 +3062,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Add photos to the pet's gallery",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_add_pet_photos_operation)
@@ -3028,7 +3097,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for add_pet_photos but received none',
+                message="Expected a response body for add_pet_photos but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3039,7 +3108,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: AddPetPhotosOptions,
-    ) -> 'ApiResult[List[Photo]]':
+    ) -> "ApiResult[List[Photo]]":
         """Add photos to the pet's gallery, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -3063,40 +3132,55 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``add_pet_photos`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.add_pet_photos")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.add_pet_photos"
+            )
 
         if options is None or options.files is None:
-            raise ValueError("Missing the required parameter 'files' when calling PetApi.add_pet_photos")
+            raise ValueError(
+                "Missing the required parameter 'files' when calling PetApi.add_pet_photos"
+            )
 
         if options is None or options.metadata is None:
-            raise ValueError("Missing the required parameter 'metadata' when calling PetApi.add_pet_photos")
+            raise ValueError(
+                "Missing the required parameter 'metadata' when calling PetApi.add_pet_photos"
+            )
 
-        path = '/pet/{petId}/photos'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/photos"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body['files'] = options.files
+            body["files"] = options.files
         if options is not None:
-            body['metadata'] = ValueSerializer.encoded_part(options.metadata, 'application/json', {  }, None)
+            body["metadata"] = ValueSerializer.encoded_part(
+                options.metadata, "application/json", {}, None
+            )
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'multipart/form-data',
-            'List[Photo]',
+            ["application/json"],
+            "multipart/form-data",
+            "List[Photo]",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='add_pet_photos',
+            operation_name="add_pet_photos",
             metadata=self._add_pet_photos_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -3152,7 +3236,7 @@ class PetApi(BaseApi):
         summary="Record a treatment for a pet",
         deprecated=False,
         security=[[SecurityRequirement("petstore_auth", ["write:pets"])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_add_pet_treatment_operation)
@@ -3184,7 +3268,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for add_pet_treatment but received none',
+                message="Expected a response body for add_pet_treatment but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3196,7 +3280,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         pet_treatment: Union[PetTreatment, PetTreatmentDict],
         options: Optional[AddPetTreatmentOptions] = None,
-    ) -> 'ApiResult[PetTreatment]':
+    ) -> "ApiResult[PetTreatment]":
         """Record a treatment for a pet, with its status code, headers and body.
         Tags: pet
         Security: petstore_auth (write:pets)
@@ -3221,28 +3305,39 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``add_pet_treatment`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.add_pet_treatment")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.add_pet_treatment"
+            )
 
         if pet_treatment is None:
-            raise ValueError("Missing the required parameter 'pet_treatment' when calling PetApi.add_pet_treatment")
+            raise ValueError(
+                "Missing the required parameter 'pet_treatment' when calling PetApi.add_pet_treatment"
+            )
 
         pet_treatment = as_model(PetTreatment, pet_treatment)
-        path = '/pet/{petId}/treatment'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/treatment"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = pet_treatment
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetTreatment',
+            ["application/json"],
+            "application/json",
+            "PetTreatment",
             auth=None,
-            operation_name='add_pet_treatment',
+            operation_name="add_pet_treatment",
             metadata=self._add_pet_treatment_operation,
             request_options=options,
         )
@@ -3302,8 +3397,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Appends a note to a pet, where every option is optional and the body is a form",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_append_pet_note_operation)
@@ -3331,7 +3429,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: Optional[AppendPetNoteOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Appends a note to a pet, where every option is optional and the body is a form, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -3353,28 +3451,37 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``append_pet_note`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.append_pet_note")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.append_pet_note"
+            )
 
-        path = '/pet/{petId}/notes/append'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/notes/append"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None and options.note is not None:
-            body['note'] = options.note
+            body["note"] = options.note
         if options is not None and options.pinned is not None:
-            body['pinned'] = options.pinned
+            body["pinned"] = options.pinned
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/x-www-form-urlencoded',
+            "application/x-www-form-urlencoded",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='append_pet_note',
+            operation_name="append_pet_note",
             metadata=self._append_pet_note_operation,
             request_options=options,
         )
@@ -3408,8 +3515,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Attach files in a multipart/mixed request",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_attach_pet_files_operation)
@@ -3439,7 +3549,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for attach_pet_files but received none',
+                message="Expected a response body for attach_pet_files but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3450,7 +3560,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: AttachPetFilesOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """Attach files in a multipart/mixed request, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -3473,31 +3583,47 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``attach_pet_files`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.attach_pet_files")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.attach_pet_files"
+            )
 
         if options is None or options.file is None:
-            raise ValueError("Missing the required parameter 'file' when calling PetApi.attach_pet_files")
+            raise ValueError(
+                "Missing the required parameter 'file' when calling PetApi.attach_pet_files"
+            )
 
-        path = '/pet/{petId}/attachments'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/attachments"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body['file'] = options.file
+            body["file"] = options.file
         if options is not None and options.caption is not None:
-            body['caption'] = ValueSerializer.encoded_part(options.caption, 'text/markdown', {'X-Caption-Format': 'commonmark'}, None)
+            body["caption"] = ValueSerializer.encoded_part(
+                options.caption,
+                "text/markdown",
+                {"X-Caption-Format": "commonmark"},
+                None,
+            )
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'multipart/mixed',
-            'ApiResponse',
+            ["application/json"],
+            "multipart/mixed",
+            "ApiResponse",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='attach_pet_files',
+            operation_name="attach_pet_files",
             metadata=self._attach_pet_files_operation,
             request_options=options,
         )
@@ -3553,8 +3679,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Upload an image whose content type the caller chooses",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_attach_pet_image_operation)
@@ -3584,7 +3713,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for attach_pet_image but received none',
+                message="Expected a response body for attach_pet_image but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3595,7 +3724,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: AttachPetImageOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """Upload an image whose content type the caller chooses, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -3618,33 +3747,60 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``attach_pet_image`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.attach_pet_image")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.attach_pet_image"
+            )
 
         if options is None or options.image is None:
-            raise ValueError("Missing the required parameter 'image' when calling PetApi.attach_pet_image")
+            raise ValueError(
+                "Missing the required parameter 'image' when calling PetApi.attach_pet_image"
+            )
 
-        path = '/pet/{petId}/images'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/images"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
             # The caller may choose the content type or supply the headers of this part (D297, D298).
-            body['image'] = ValueSerializer.encoded_part(options.image, ValueSerializer.part_content_type('image', options.image_content_type, ['image/png', 'image/jpeg']), {}, None)
+            body["image"] = ValueSerializer.encoded_part(
+                options.image,
+                ValueSerializer.part_content_type(
+                    "image", options.image_content_type, ["image/png", "image/jpeg"]
+                ),
+                {},
+                None,
+            )
         if options is not None and options.note is not None:
             # The caller may choose the content type or supply the headers of this part (D297, D298).
-            body['note'] = ValueSerializer.encoded_part(options.note, 'text/plain', ValueSerializer.part_headers('note', {'X-Note-Format': 'plain'}, [('X-Note-Id', options.note_x_note_id)]), None)
+            body["note"] = ValueSerializer.encoded_part(
+                options.note,
+                "text/plain",
+                ValueSerializer.part_headers(
+                    "note",
+                    {"X-Note-Format": "plain"},
+                    [("X-Note-Id", options.note_x_note_id)],
+                ),
+                None,
+            )
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'multipart/form-data',
-            'ApiResponse',
+            ["application/json"],
+            "multipart/form-data",
+            "ApiResponse",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='attach_pet_image',
+            operation_name="attach_pet_image",
             metadata=self._attach_pet_image_operation,
             request_options=options,
         )
@@ -3701,7 +3857,7 @@ class PetApi(BaseApi):
         summary="Create an adoption request",
         deprecated=False,
         security=[[SecurityRequirement("adoptionAuth", ["adoptions:write"])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_create_adoption_operation)
@@ -3731,7 +3887,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for create_adoption but received none',
+                message="Expected a response body for create_adoption but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -3742,7 +3898,7 @@ class PetApi(BaseApi):
         self,
         adoption: Union[Adoption, AdoptionDict],
         options: Optional[CreateAdoptionOptions] = None,
-    ) -> 'ApiResult[Adoption]':
+    ) -> "ApiResult[Adoption]":
         """Create an adoption request, with its status code, headers and body.
         Tags: adoptions, pet
         Security: adoptionAuth (adoptions:write)
@@ -3765,24 +3921,31 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``create_adoption`` and describe its call."""
         if adoption is None:
-            raise ValueError("Missing the required parameter 'adoption' when calling PetApi.create_adoption")
+            raise ValueError(
+                "Missing the required parameter 'adoption' when calling PetApi.create_adoption"
+            )
 
         adoption = as_model(Adoption, adoption)
-        path = '/adoptions'
+        path = "/adoptions"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = adoption
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Adoption',
-            auth=self._scheme_authenticator("adoptionAuth", scopes={ "adoptionAuth": ("adoptions:write",),  }),
-            operation_name='create_adoption',
+            ["application/json"],
+            "application/json",
+            "Adoption",
+            auth=self._scheme_authenticator(
+                "adoptionAuth",
+                scopes={
+                    "adoptionAuth": ("adoptions:write",),
+                },
+            ),
+            operation_name="create_adoption",
             metadata=self._create_adoption_operation,
             request_options=options,
         )
@@ -3838,8 +4001,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Deletes a pet",
         deprecated=False,
-        security=[[SecurityRequirement("adminBasic", [])], [SecurityRequirement("machineAuth", ["pets:write"])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("adminBasic", [])],
+            [SecurityRequirement("machineAuth", ["pets:write"])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_delete_pet_operation)
@@ -3869,7 +4035,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: Optional[DeletePetOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Deletes a pet, with its status code, headers and body.
         Tags: pet
         Security: adminBasic or machineAuth (pets:write)
@@ -3893,10 +4059,19 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``delete_pet`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.delete_pet")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.delete_pet"
+            )
 
-        path = '/pet/{petId}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         cookie_parts = []
@@ -3907,33 +4082,43 @@ class PetApi(BaseApi):
             # A CR/LF or control char here would otherwise allow header
             # injection; fail closed with the same error the auth-cookie path
             # raises rather than emitting a malformed header.
-            cookie_value = str(ValueSerializer.serialize_styled("api_key", options.api_key, "cookie", "string", None, "form", True))
+            cookie_value = str(
+                ValueSerializer.serialize_styled(
+                    "api_key", options.api_key, "cookie", "string", None, "form", True
+                )
+            )
             if not _is_valid_cookie_value(cookie_value):
                 raise ValueError(
                     "Cookie value for 'api_key' contains characters outside the "
                     "RFC 6265 cookie-octet set; percent-encode the value before passing it"
                 )
-            cookie_parts.append(f'api_key={cookie_value}')
+            cookie_parts.append(f"api_key={cookie_value}")
         if cookie_parts:
-            header_params['Cookie'] = '; '.join(cookie_parts)
+            header_params["Cookie"] = "; ".join(cookie_parts)
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'DELETE',
+            "DELETE",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
-            auth=self._scheme_authenticator("adminBasic", "machineAuth", scopes={ "machineAuth": ("pets:write",),  }),
-            operation_name='delete_pet',
+            auth=self._scheme_authenticator(
+                "adminBasic",
+                "machineAuth",
+                scopes={
+                    "machineAuth": ("pets:write",),
+                },
+            ),
+            operation_name="delete_pet",
             metadata=self._delete_pet_operation,
             request_options=options,
             error_schemas={
-                '400': _errors.ApiException._described_factory('Invalid pet value'),
+                "400": _errors.ApiException._described_factory("Invalid pet value"),
             },
         )
 
@@ -3966,8 +4151,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Download a vet document",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_download_pet_document_operation)
@@ -4001,7 +4189,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for download_pet_document but received none',
+                message="Expected a response body for download_pet_document but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4013,7 +4201,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         document_id: Int64,
         options: Optional[DownloadPetDocumentOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """Download a vet document, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -4040,33 +4228,51 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``download_pet_document`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.download_pet_document")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.download_pet_document"
+            )
 
         if document_id is None:
-            raise ValueError("Missing the required parameter 'documentId' when calling PetApi.download_pet_document")
+            raise ValueError(
+                "Missing the required parameter 'documentId' when calling PetApi.download_pet_document"
+            )
 
-        path = '/pet/{petId}/documents/{documentId}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
-        path = path.replace('{' + 'documentId' + '}', str(ValueSerializer.serialize_styled('documentId', document_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/documents/{documentId}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
+        path = path.replace(
+            "{" + "documentId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "documentId", document_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/octet-stream'],
-            'application/json',
+            ["application/octet-stream"],
+            "application/json",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='download_pet_document',
+            operation_name="download_pet_document",
             metadata=self._download_pet_document_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Document not found'),
+                "404": _errors.ApiException._described_factory("Document not found"),
             },
         )
 
@@ -4101,8 +4307,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="List pets born on a given date",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_find_pets_born_on_operation)
@@ -4131,7 +4340,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for find_pets_born_on but received none',
+                message="Expected a response body for find_pets_born_on but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4142,7 +4351,7 @@ class PetApi(BaseApi):
         self,
         born_on: date,
         options: Optional[FindPetsBornOnOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """List pets born on a given date, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -4164,24 +4373,33 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``find_pets_born_on`` and describe its call."""
         if born_on is None:
-            raise ValueError("Missing the required parameter 'bornOn' when calling PetApi.find_pets_born_on")
+            raise ValueError(
+                "Missing the required parameter 'bornOn' when calling PetApi.find_pets_born_on"
+            )
 
-        path = '/pet/born-on/{bornOn}'
-        path = path.replace('{' + 'bornOn' + '}', str(ValueSerializer.serialize_styled('bornOn', born_on, 'path', 'date', None, 'simple', False)))
+        path = "/pet/born-on/{bornOn}"
+        path = path.replace(
+            "{" + "bornOn" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "bornOn", born_on, "path", "date", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'List[Pet]',
+            ["application/json"],
+            "application/json",
+            "List[Pet]",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='find_pets_born_on',
+            operation_name="find_pets_born_on",
             metadata=self._find_pets_born_on_operation,
             request_options=options,
         )
@@ -4237,8 +4455,15 @@ class PetApi(BaseApi):
         tags=["pet", "adoptions"],
         summary="Finds Pets by status",
         deprecated=True,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={ "x-speakeasy-deprecation-message": "\"Listing by status moved to the paged catalog\"", "x-speakeasy-deprecation-replacement": "\"listPetCatalog\"", "x-ms-deprecation": "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}" },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={
+            "x-speakeasy-deprecation-message": '"Listing by status moved to the paged catalog"',
+            "x-speakeasy-deprecation-replacement": '"listPetCatalog"',
+            "x-ms-deprecation": '{"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}',
+        },
     )
 
     @_operation_details(_find_pets_by_status_operation)
@@ -4273,7 +4498,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for find_pets_by_status but received none',
+                message="Expected a response body for find_pets_by_status but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4283,7 +4508,7 @@ class PetApi(BaseApi):
     async def find_pets_by_status_with_http_info(
         self,
         options: Optional[FindPetsByStatusOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """Finds Pets by status, with its status code, headers and body.
         Tags: pet, adoptions
         Deprecated: yes
@@ -4310,37 +4535,97 @@ class PetApi(BaseApi):
         options: Optional[FindPetsByStatusOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``find_pets_by_status`` and describe its call."""
-        path = '/pet/findByStatus'
+        path = "/pet/findByStatus"
         query_params: Dict[str, Any] = {}
         if options is not None and options.status is not None:
-            query_params.update(ValueSerializer.query_entries('status', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('status', options.status, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "status",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "status",
+                            options.status,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.filter is not None:
-            query_params.update(ValueSerializer.serialize_deep_object('filter', options.filter))
+            query_params.update(
+                ValueSerializer.serialize_deep_object("filter", options.filter)
+            )
         if options is not None and options.born_after is not None:
-            query_params.update(ValueSerializer.query_entries('bornAfter', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('bornAfter', options.born_after, 'query', 'date', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "bornAfter",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "bornAfter",
+                            options.born_after,
+                            "query",
+                            "date",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.n2nd_page is not None:
-            query_params.update(ValueSerializer.query_entries('2ndPage', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('2ndPage', options.n2nd_page, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "2ndPage",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "2ndPage",
+                            options.n2nd_page,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         if options is not None and options.report_date is not None:
-            header_params['Report-Date'] = str(ValueSerializer.serialize_styled('Report-Date', options.report_date, 'header', 'date', None, 'simple', False))
+            header_params["Report-Date"] = str(
+                ValueSerializer.serialize_styled(
+                    "Report-Date",
+                    options.report_date,
+                    "header",
+                    "date",
+                    None,
+                    "simple",
+                    False,
+                )
+            )
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'List[Pet]',
+            ["application/json"],
+            "application/json",
+            "List[Pet]",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='find_pets_by_status',
+            operation_name="find_pets_by_status",
             metadata=self._find_pets_by_status_operation,
             request_options=options,
             error_schemas={
-                '400': _errors.ApiException._described_factory('Invalid status value'),
+                "400": _errors.ApiException._described_factory("Invalid status value"),
             },
         )
 
@@ -4401,15 +4686,18 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get external pet info",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_external_pet_info_operation)
     async def get_external_pet_info(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
     ) -> Pet:
         """Get external pet info
@@ -4434,7 +4722,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_external_pet_info but received none',
+                message="Expected a response body for get_external_pet_info but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4444,9 +4732,9 @@ class PetApi(BaseApi):
     async def get_external_pet_info_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Get external pet info, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -4466,33 +4754,42 @@ class PetApi(BaseApi):
     def _get_external_pet_info_call(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_external_pet_info`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_external_pet_info")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_external_pet_info"
+            )
 
-        path = '/pet/{petId}/external'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/external"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         if server is not None:
             _server_url = server.get_url()
-            if _server_url.startswith('http://') or _server_url.startswith('https://'):
+            if _server_url.startswith("http://") or _server_url.startswith("https://"):
                 path = _server_url + path
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_external_pet_info',
+            operation_name="get_external_pet_info",
             metadata=self._get_external_pet_info_operation,
             request_options=options,
         )
@@ -4501,7 +4798,7 @@ class PetApi(BaseApi):
     async def get_external_pet_info_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
     ) -> BuiltRequest:
         """Build the request of ``get_external_pet_info`` and return it without sending it.
@@ -4525,7 +4822,7 @@ class PetApi(BaseApi):
     async def get_external_pet_info_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetExternalPetInfoServer'] = None,
+        server: Optional["GetExternalPetInfoServer"] = None,
         options: Optional[GetExternalPetInfoOptions] = None,
     ) -> ByteStream:
         """Perform the ``get_external_pet_info`` operation and return once the response headers arrive.
@@ -4552,15 +4849,18 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get multi-server pet info",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_multi_server_pet_info_operation)
     async def get_multi_server_pet_info(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
     ) -> Pet:
         """Get multi-server pet info
@@ -4585,7 +4885,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_multi_server_pet_info but received none',
+                message="Expected a response body for get_multi_server_pet_info but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4595,9 +4895,9 @@ class PetApi(BaseApi):
     async def get_multi_server_pet_info_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Get multi-server pet info, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -4617,33 +4917,42 @@ class PetApi(BaseApi):
     def _get_multi_server_pet_info_call(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_multi_server_pet_info`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_multi_server_pet_info")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_multi_server_pet_info"
+            )
 
-        path = '/pet/{petId}/multi'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/multi"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         if server is not None:
             _server_url = server.get_url()
-            if _server_url.startswith('http://') or _server_url.startswith('https://'):
+            if _server_url.startswith("http://") or _server_url.startswith("https://"):
                 path = _server_url + path
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_multi_server_pet_info',
+            operation_name="get_multi_server_pet_info",
             metadata=self._get_multi_server_pet_info_operation,
             request_options=options,
         )
@@ -4652,7 +4961,7 @@ class PetApi(BaseApi):
     async def get_multi_server_pet_info_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
     ) -> BuiltRequest:
         """Build the request of ``get_multi_server_pet_info`` and return it without sending it.
@@ -4676,7 +4985,7 @@ class PetApi(BaseApi):
     async def get_multi_server_pet_info_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetMultiServerPetInfoServer'] = None,
+        server: Optional["GetMultiServerPetInfoServer"] = None,
         options: Optional[GetMultiServerPetInfoOptions] = None,
     ) -> ByteStream:
         """Perform the ``get_multi_server_pet_info`` operation and return once the response headers arrive.
@@ -4703,8 +5012,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get the pet's profile photo",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_avatar_operation)
@@ -4735,7 +5047,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_avatar but received none',
+                message="Expected a response body for get_pet_avatar but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4746,7 +5058,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: Optional[GetPetAvatarOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """Get the pet's profile photo, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -4770,29 +5082,38 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_avatar`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_avatar")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_avatar"
+            )
 
-        path = '/pet/{petId}/avatar'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/avatar"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['image/jpeg', 'image/png'],
-            'application/json',
+            ["image/jpeg", "image/png"],
+            "application/json",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_avatar',
+            operation_name="get_pet_avatar",
             metadata=self._get_pet_avatar_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -4825,8 +5146,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get the pet's avatar thumbnail as base64",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_avatar_thumbnail_operation)
@@ -4857,7 +5181,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_avatar_thumbnail but received none',
+                message="Expected a response body for get_pet_avatar_thumbnail but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -4868,7 +5192,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: Optional[GetPetAvatarThumbnailOptions] = None,
-    ) -> 'ApiResult[bytes]':
+    ) -> "ApiResult[bytes]":
         """Get the pet's avatar thumbnail as base64, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -4892,30 +5216,39 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_avatar_thumbnail`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_avatar_thumbnail")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_avatar_thumbnail"
+            )
 
-        path = '/pet/{petId}/avatar/thumbnail'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/avatar/thumbnail"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'bytes',
+            ["application/json"],
+            "application/json",
+            "bytes",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_avatar_thumbnail',
+            operation_name="get_pet_avatar_thumbnail",
             metadata=self._get_pet_avatar_thumbnail_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -4970,15 +5303,18 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Find pet by ID",
         deprecated=True,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_by_id_operation)
     async def get_pet_by_id(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
     ) -> Pet:
         """Find pet by ID
@@ -5019,7 +5355,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_by_id but received none',
+                message="Expected a response body for get_pet_by_id but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5029,9 +5365,9 @@ class PetApi(BaseApi):
     async def get_pet_by_id_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Find pet by ID, with its status code, headers and body.
         Tags: pet
         Deprecated: yes
@@ -5058,18 +5394,27 @@ class PetApi(BaseApi):
     def _get_pet_by_id_call(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_by_id`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_by_id")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_by_id"
+            )
 
-        path = '/pet/{petId}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         if server is not None:
             _server_url = server.get_url()
-            if _server_url.startswith('http://') or _server_url.startswith('https://'):
+            if _server_url.startswith("http://") or _server_url.startswith("https://"):
                 path = _server_url + path
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
@@ -5077,21 +5422,21 @@ class PetApi(BaseApi):
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_by_id',
+            operation_name="get_pet_by_id",
             metadata=self._get_pet_by_id_operation,
             request_options=options,
             error_schemas={
-                '400': _errors.ApiException._described_factory('Invalid ID supplied'),
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "400": _errors.ApiException._described_factory("Invalid ID supplied"),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -5099,7 +5444,7 @@ class PetApi(BaseApi):
     async def get_pet_by_id_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
     ) -> BuiltRequest:
         """Build the request of ``get_pet_by_id`` and return it without sending it.
@@ -5127,7 +5472,7 @@ class PetApi(BaseApi):
     async def get_pet_by_id_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetPetByIdServer'] = None,
+        server: Optional["GetPetByIdServer"] = None,
         options: Optional[GetPetByIdOptions] = None,
     ) -> ByteStream:
         """Perform the ``get_pet_by_id`` operation and return once the response headers arrive.
@@ -5158,8 +5503,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Look up a pet by name (simple string path param + required query)",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_by_name_operation)
@@ -5188,7 +5536,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_by_name but received none',
+                message="Expected a response body for get_pet_by_name but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5199,7 +5547,7 @@ class PetApi(BaseApi):
         self,
         name: StrictStr,
         options: GetPetByNameOptions,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Look up a pet by name (simple string path param + required query), with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -5220,35 +5568,78 @@ class PetApi(BaseApi):
         options: GetPetByNameOptions,
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_by_name`` and describe its call."""
-        if name is None or name == '':
-            raise ValueError("Missing the required parameter 'name' when calling PetApi.get_pet_by_name")
+        if name is None or name == "":
+            raise ValueError(
+                "Missing the required parameter 'name' when calling PetApi.get_pet_by_name"
+            )
 
-        if options is None or options.category is None or options.category == '':
-            raise ValueError("Missing the required parameter 'category' when calling PetApi.get_pet_by_name")
+        if options is None or options.category is None or options.category == "":
+            raise ValueError(
+                "Missing the required parameter 'category' when calling PetApi.get_pet_by_name"
+            )
 
-        if options is None or options.x_correlation_id is None or options.x_correlation_id == '':
-            raise ValueError("Missing the required parameter 'X-Correlation-Id' when calling PetApi.get_pet_by_name")
+        if (
+            options is None
+            or options.x_correlation_id is None
+            or options.x_correlation_id == ""
+        ):
+            raise ValueError(
+                "Missing the required parameter 'X-Correlation-Id' when calling PetApi.get_pet_by_name"
+            )
 
-        path = '/pet/byName/{name}'
-        path = path.replace('{' + 'name' + '}', str(ValueSerializer.serialize_styled('name', name, 'path', 'string', None, 'simple', False)))
+        path = "/pet/byName/{name}"
+        path = path.replace(
+            "{" + "name" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "name", name, "path", "string", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         if options is not None and options.category is not None:
-            query_params.update(ValueSerializer.query_entries('category', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('category', options.category, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "category",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "category",
+                            options.category,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         if options is not None and options.x_correlation_id is not None:
-            header_params['X-Correlation-Id'] = str(ValueSerializer.serialize_styled('X-Correlation-Id', options.x_correlation_id, 'header', 'string', None, 'simple', False))
+            header_params["X-Correlation-Id"] = str(
+                ValueSerializer.serialize_styled(
+                    "X-Correlation-Id",
+                    options.x_correlation_id,
+                    "header",
+                    "string",
+                    None,
+                    "simple",
+                    False,
+                )
+            )
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_by_name',
+            operation_name="get_pet_by_name",
             metadata=self._get_pet_by_name_operation,
             request_options=options,
         )
@@ -5304,8 +5695,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Look up a pet by note (required query parameters whose value may be null)",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_by_note_operation)
@@ -5331,7 +5725,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_by_note but received none',
+                message="Expected a response body for get_pet_by_note but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5341,7 +5735,7 @@ class PetApi(BaseApi):
     async def get_pet_by_note_with_http_info(
         self,
         options: GetPetByNoteOptions,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Look up a pet by note (required query parameters whose value may be null), with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -5359,35 +5753,59 @@ class PetApi(BaseApi):
         options: GetPetByNoteOptions,
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_by_note`` and describe its call."""
-        if options is None or options.note == '':
-            raise ValueError("Missing the required parameter 'note' when calling PetApi.get_pet_by_note")
+        if options is None or options.note == "":
+            raise ValueError(
+                "Missing the required parameter 'note' when calling PetApi.get_pet_by_note"
+            )
 
         if options is None:
-            raise ValueError("Missing the required parameter 'rank' when calling PetApi.get_pet_by_note")
+            raise ValueError(
+                "Missing the required parameter 'rank' when calling PetApi.get_pet_by_note"
+            )
 
-        path = '/pet/byNote'
+        path = "/pet/byNote"
         query_params: Dict[str, Any] = {}
         if options is not None and options.note is None:
-            query_params['note'] = ''
+            query_params["note"] = ""
         else:
-            query_params.update(ValueSerializer.query_entries('note', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('note', options.note, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "note",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "note", options.note, "query", "string", None, "form", True
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.rank is None:
-            query_params['rank'] = ''
+            query_params["rank"] = ""
         else:
-            query_params.update(ValueSerializer.query_entries('rank', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('rank', options.rank, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "rank",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "rank", options.rank, "query", "integer", None, "form", True
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_by_note',
+            operation_name="get_pet_by_note",
             metadata=self._get_pet_by_note_operation,
             request_options=options,
         )
@@ -5439,8 +5857,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get the pet's passport",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={ "x-fern-availability": "\"beta\"" },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={"x-fern-availability": '"beta"'},
     )
 
     @_operation_details(_get_pet_passport_operation)
@@ -5472,7 +5893,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_passport but received none',
+                message="Expected a response body for get_pet_passport but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5483,7 +5904,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: Optional[GetPetPassportOptions] = None,
-    ) -> 'ApiResult[PetPassport]':
+    ) -> "ApiResult[PetPassport]":
         """Get the pet's passport, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -5508,30 +5929,39 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_passport`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_passport")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_passport"
+            )
 
-        path = '/pet/{petId}/passport'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/passport"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json', 'application/vnd.petstore.passport+json'],
-            'application/json',
-            'PetPassport',
+            ["application/json", "application/vnd.petstore.passport+json"],
+            "application/json",
+            "PetPassport",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_passport',
+            operation_name="get_pet_passport",
             metadata=self._get_pet_passport_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -5588,8 +6018,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get a photo or its metadata",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_photo_operation)
@@ -5623,7 +6056,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_photo but received none',
+                message="Expected a response body for get_pet_photo but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5635,7 +6068,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         photo_id: Int64,
         options: Optional[GetPetPhotoOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """Get a photo or its metadata, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -5662,33 +6095,51 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_photo`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_photo")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_photo"
+            )
 
         if photo_id is None:
-            raise ValueError("Missing the required parameter 'photoId' when calling PetApi.get_pet_photo")
+            raise ValueError(
+                "Missing the required parameter 'photoId' when calling PetApi.get_pet_photo"
+            )
 
-        path = '/pet/{petId}/photos/{photoId}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
-        path = path.replace('{' + 'photoId' + '}', str(ValueSerializer.serialize_styled('photoId', photo_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/photos/{photoId}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
+        path = path.replace(
+            "{" + "photoId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "photoId", photo_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['image/jpeg', 'image/png', 'application/json'],
-            'application/json',
+            ["image/jpeg", "image/png", "application/json"],
+            "application/json",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_photo',
+            operation_name="get_pet_photo",
             metadata=self._get_pet_photo_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Photo not found'),
+                "404": _errors.ApiException._described_factory("Photo not found"),
             },
         )
 
@@ -5723,8 +6174,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get a photo or its metadata",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_photo_jpeg_operation)
@@ -5758,7 +6212,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_photo_jpeg but received none',
+                message="Expected a response body for get_pet_photo_jpeg but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5770,7 +6224,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         photo_id: Int64,
         options: Optional[GetPetPhotoJpegOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """Get a photo or its metadata, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -5797,33 +6251,51 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_photo_jpeg`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_photo_jpeg")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_photo_jpeg"
+            )
 
         if photo_id is None:
-            raise ValueError("Missing the required parameter 'photoId' when calling PetApi.get_pet_photo_jpeg")
+            raise ValueError(
+                "Missing the required parameter 'photoId' when calling PetApi.get_pet_photo_jpeg"
+            )
 
-        path = '/pet/{petId}/photos/{photoId}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
-        path = path.replace('{' + 'photoId' + '}', str(ValueSerializer.serialize_styled('photoId', photo_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/photos/{photoId}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
+        path = path.replace(
+            "{" + "photoId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "photoId", photo_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['image/jpeg'],
-            'application/json',
+            ["image/jpeg"],
+            "application/json",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_photo_jpeg',
+            operation_name="get_pet_photo_jpeg",
             metadata=self._get_pet_photo_jpeg_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Photo not found'),
+                "404": _errors.ApiException._described_factory("Photo not found"),
             },
         )
 
@@ -5858,8 +6330,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get a photo or its metadata",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_photo_png_operation)
@@ -5893,7 +6368,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_photo_png but received none',
+                message="Expected a response body for get_pet_photo_png but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -5905,7 +6380,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         photo_id: Int64,
         options: Optional[GetPetPhotoPngOptions] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """Get a photo or its metadata, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -5932,33 +6407,51 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_photo_png`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_photo_png")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_photo_png"
+            )
 
         if photo_id is None:
-            raise ValueError("Missing the required parameter 'photoId' when calling PetApi.get_pet_photo_png")
+            raise ValueError(
+                "Missing the required parameter 'photoId' when calling PetApi.get_pet_photo_png"
+            )
 
-        path = '/pet/{petId}/photos/{photoId}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
-        path = path.replace('{' + 'photoId' + '}', str(ValueSerializer.serialize_styled('photoId', photo_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/photos/{photoId}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
+        path = path.replace(
+            "{" + "photoId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "photoId", photo_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['image/png'],
-            'application/json',
+            ["image/png"],
+            "application/json",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_photo_png',
+            operation_name="get_pet_photo_png",
             metadata=self._get_pet_photo_png_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Photo not found'),
+                "404": _errors.ApiException._described_factory("Photo not found"),
             },
         )
 
@@ -5991,10 +6484,13 @@ class PetApi(BaseApi):
         method="GET",
         url_template="/pet/{petId}/summary/{asOf}",
         tags=["pet"],
-        summary="Get a <plain> \"text\" summary & it's short",
+        summary='Get a <plain> "text" summary & it\'s short',
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_summary_operation)
@@ -6031,7 +6527,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_summary but received none',
+                message="Expected a response body for get_pet_summary but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6043,7 +6539,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         as_of: date,
         options: GetPetSummaryOptions,
-    ) -> 'ApiResult[StrictStr]':
+    ) -> "ApiResult[StrictStr]":
         """Get a <plain> \"text\" summary & it's short, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -6070,20 +6566,56 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_summary`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_summary")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_summary"
+            )
 
         if as_of is None:
-            raise ValueError("Missing the required parameter 'asOf' when calling PetApi.get_pet_summary")
+            raise ValueError(
+                "Missing the required parameter 'asOf' when calling PetApi.get_pet_summary"
+            )
 
-        if options is None or options.session is None or options.session == '':
-            raise ValueError("Missing the required parameter 'session' when calling PetApi.get_pet_summary")
+        if options is None or options.session is None or options.session == "":
+            raise ValueError(
+                "Missing the required parameter 'session' when calling PetApi.get_pet_summary"
+            )
 
-        path = '/pet/{petId}/summary/{asOf}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
-        path = path.replace('{' + 'asOf' + '}', str(ValueSerializer.serialize_styled('asOf', as_of, 'path', 'date', None, 'matrix', False)))
+        path = "/pet/{petId}/summary/{asOf}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
+        path = path.replace(
+            "{" + "asOf" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "asOf", as_of, "path", "date", None, "matrix", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         if options is not None and options.days is not None:
-            query_params.update(ValueSerializer.query_entries('days', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('days', options.days, 'query', 'date[]', 'multi', 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "days",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "days",
+                            options.days,
+                            "query",
+                            "date[]",
+                            "multi",
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         cookie_parts = []
         if options is not None and options.session is not None:
@@ -6093,33 +6625,37 @@ class PetApi(BaseApi):
             # A CR/LF or control char here would otherwise allow header
             # injection; fail closed with the same error the auth-cookie path
             # raises rather than emitting a malformed header.
-            cookie_value = str(ValueSerializer.serialize_styled("session", options.session, "cookie", "string", None, "form", True))
+            cookie_value = str(
+                ValueSerializer.serialize_styled(
+                    "session", options.session, "cookie", "string", None, "form", True
+                )
+            )
             if not _is_valid_cookie_value(cookie_value):
                 raise ValueError(
                     "Cookie value for 'session' contains characters outside the "
                     "RFC 6265 cookie-octet set; percent-encode the value before passing it"
                 )
-            cookie_parts.append(f'session={cookie_value}')
+            cookie_parts.append(f"session={cookie_value}")
         if cookie_parts:
-            header_params['Cookie'] = '; '.join(cookie_parts)
+            header_params["Cookie"] = "; ".join(cookie_parts)
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['text/plain'],
-            'application/json',
-            'StrictStr',
+            ["text/plain"],
+            "application/json",
+            "StrictStr",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_summary',
+            operation_name="get_pet_summary",
             metadata=self._get_pet_summary_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -6178,8 +6714,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get a tag for a pet",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_pet_tag_operation)
@@ -6211,7 +6750,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_pet_tag but received none',
+                message="Expected a response body for get_pet_tag but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6223,7 +6762,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         tag_name: StrictStr,
         options: Optional[GetPetTagOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Get a tag for a pet, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -6248,48 +6787,202 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``get_pet_tag`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_pet_tag")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_pet_tag"
+            )
 
-        if tag_name is None or tag_name == '':
-            raise ValueError("Missing the required parameter 'tagName' when calling PetApi.get_pet_tag")
+        if tag_name is None or tag_name == "":
+            raise ValueError(
+                "Missing the required parameter 'tagName' when calling PetApi.get_pet_tag"
+            )
 
-        path = '/pet/{petId}/tag/{tagName}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'matrix', False)))
-        path = path.replace('{' + 'tagName' + '}', str(ValueSerializer.serialize_styled('tagName', tag_name, 'path', 'string', None, 'label', False)))
+        path = "/pet/{petId}/tag/{tagName}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "matrix", False
+                )
+            ),
+        )
+        path = path.replace(
+            "{" + "tagName" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "tagName", tag_name, "path", "string", None, "label", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         if options is not None and options.colors is not None:
-            query_params.update(ValueSerializer.query_entries('colors', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('colors', options.colors, 'query', 'array', 'pipes', 'pipeDelimited', False), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "colors",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "colors",
+                            options.colors,
+                            "query",
+                            "array",
+                            "pipes",
+                            "pipeDelimited",
+                            False,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.sizes is not None:
-            query_params.update(ValueSerializer.query_entries('sizes', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('sizes', options.sizes, 'query', 'array', 'ssv', 'spaceDelimited', False), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "sizes",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "sizes",
+                            options.sizes,
+                            "query",
+                            "array",
+                            "ssv",
+                            "spaceDelimited",
+                            False,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.filter is not None:
-            query_params.update(ValueSerializer.query_entries('filter', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('filter', options.filter, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "filter",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "filter",
+                            options.filter,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.revision is not None:
-            query_params.update(ValueSerializer.query_entries('revision', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('revision', options.revision, 'query', 'string', None, 'form', True), True)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "revision",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "revision",
+                            options.revision,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        True,
+                    ),
+                )
+            )
         if options is not None and options.criteria is not None:
-            query_params.update(ValueSerializer.query_entries('criteria', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('criteria', options.criteria, 'query', 'object', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "criteria",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "criteria",
+                            options.criteria,
+                            "query",
+                            "object",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.criteria_csv is not None:
-            query_params.update(ValueSerializer.query_entries('criteriaCsv', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('criteriaCsv', options.criteria_csv, 'query', 'object', None, 'form', False), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "criteriaCsv",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "criteriaCsv",
+                            options.criteria_csv,
+                            "query",
+                            "object",
+                            None,
+                            "form",
+                            False,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.criteria_deep is not None:
-            query_params.update(ValueSerializer.serialize_deep_object('criteriaDeep', options.criteria_deep))
+            query_params.update(
+                ValueSerializer.serialize_deep_object(
+                    "criteriaDeep", options.criteria_deep
+                )
+            )
         if options is not None and options.fingerprint is not None:
-            query_params.update(ValueSerializer.query_entries('fingerprint', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('fingerprint', options.fingerprint, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "fingerprint",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "fingerprint",
+                            options.fingerprint,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         if options is not None and options.x_criteria is not None:
-            header_params['X-Criteria'] = str(ValueSerializer.serialize_styled('X-Criteria', options.x_criteria, 'header', 'object', None, 'simple', False))
+            header_params["X-Criteria"] = str(
+                ValueSerializer.serialize_styled(
+                    "X-Criteria",
+                    options.x_criteria,
+                    "header",
+                    "object",
+                    None,
+                    "simple",
+                    False,
+                )
+            )
         if options is not None and options.x_fingerprint is not None:
-            header_params['X-Fingerprint'] = str(ValueSerializer.serialize_styled('X-Fingerprint', options.x_fingerprint, 'header', 'string', None, 'simple', False))
+            header_params["X-Fingerprint"] = str(
+                ValueSerializer.serialize_styled(
+                    "X-Fingerprint",
+                    options.x_fingerprint,
+                    "header",
+                    "string",
+                    None,
+                    "simple",
+                    False,
+                )
+            )
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_pet_tag',
+            operation_name="get_pet_tag",
             metadata=self._get_pet_tag_operation,
             request_options=options,
         )
@@ -6349,15 +7042,18 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Get staging pet info",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_get_staging_pet_info_operation)
     async def get_staging_pet_info(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
     ) -> Pet:
         """Get staging pet info
@@ -6382,7 +7078,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_staging_pet_info but received none',
+                message="Expected a response body for get_staging_pet_info but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6392,9 +7088,9 @@ class PetApi(BaseApi):
     async def get_staging_pet_info_with_http_info(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Get staging pet info, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -6414,33 +7110,42 @@ class PetApi(BaseApi):
     def _get_staging_pet_info_call(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_staging_pet_info`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.get_staging_pet_info")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.get_staging_pet_info"
+            )
 
-        path = '/pet/{petId}/staging'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/staging"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         if server is not None:
             _server_url = server.get_url()
-            if _server_url.startswith('http://') or _server_url.startswith('https://'):
+            if _server_url.startswith("http://") or _server_url.startswith("https://"):
                 path = _server_url + path
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='get_staging_pet_info',
+            operation_name="get_staging_pet_info",
             metadata=self._get_staging_pet_info_operation,
             request_options=options,
         )
@@ -6449,7 +7154,7 @@ class PetApi(BaseApi):
     async def get_staging_pet_info_as_request(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
     ) -> BuiltRequest:
         """Build the request of ``get_staging_pet_info`` and return it without sending it.
@@ -6473,7 +7178,7 @@ class PetApi(BaseApi):
     async def get_staging_pet_info_with_streaming_response(
         self,
         pet_id: Int64,
-        server: Optional['GetStagingPetInfoServer'] = None,
+        server: Optional["GetStagingPetInfoServer"] = None,
         options: Optional[GetStagingPetInfoOptions] = None,
     ) -> ByteStream:
         """Perform the ``get_staging_pet_info`` operation and return once the response headers arrive.
@@ -6501,7 +7206,7 @@ class PetApi(BaseApi):
         summary="Lists archived pets; it looks paged, and the generator option says it is not",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_archive_operation)
@@ -6527,7 +7232,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_archive but received none',
+                message="Expected a response body for list_pet_archive but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6537,7 +7242,7 @@ class PetApi(BaseApi):
     async def list_pet_archive_with_http_info(
         self,
         options: Optional[ListPetArchiveOptions] = None,
-    ) -> 'ApiResult[PetArchivePage]':
+    ) -> "ApiResult[PetArchivePage]":
         """Lists archived pets; it looks paged, and the generator option says it is not, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -6555,23 +7260,39 @@ class PetApi(BaseApi):
         options: Optional[ListPetArchiveOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_archive`` and describe its call."""
-        path = '/pet/archive'
+        path = "/pet/archive"
         query_params: Dict[str, Any] = {}
         if options is not None and options.cursor is not None:
-            query_params.update(ValueSerializer.query_entries('cursor', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('cursor', options.cursor, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "cursor",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "cursor",
+                            options.cursor,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetArchivePage',
+            ["application/json"],
+            "application/json",
+            "PetArchivePage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_archive',
+            operation_name="list_pet_archive",
             metadata=self._list_pet_archive_operation,
             request_options=options,
         )
@@ -6624,7 +7345,7 @@ class PetApi(BaseApi):
         summary="Lists the pet catalog one page at a time with a next-cursor token",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_catalog_operation)
@@ -6650,7 +7371,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_catalog but received none',
+                message="Expected a response body for list_pet_catalog but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6660,7 +7381,7 @@ class PetApi(BaseApi):
     async def list_pet_catalog_with_http_info(
         self,
         options: Optional[ListPetCatalogOptions] = None,
-    ) -> 'ApiResult[PetCatalogPage]':
+    ) -> "ApiResult[PetCatalogPage]":
         """Lists the pet catalog one page at a time with a next-cursor token, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -6678,27 +7399,75 @@ class PetApi(BaseApi):
         options: Optional[ListPetCatalogOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_catalog`` and describe its call."""
-        path = '/pet/catalog'
+        path = "/pet/catalog"
         query_params: Dict[str, Any] = {}
         if options is not None and options.bucket is not None:
-            query_params.update(ValueSerializer.query_entries('bucket', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('bucket', options.bucket, 'query', 'Bucket', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "bucket",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "bucket",
+                            options.bucket,
+                            "query",
+                            "Bucket",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.limit is not None:
-            query_params.update(ValueSerializer.query_entries('limit', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('limit', options.limit, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "limit",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "limit",
+                            options.limit,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.cursor is not None:
-            query_params.update(ValueSerializer.query_entries('cursor', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('cursor', options.cursor, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "cursor",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "cursor",
+                            options.cursor,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetCatalogPage',
+            ["application/json"],
+            "application/json",
+            "PetCatalogPage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_catalog',
+            operation_name="list_pet_catalog",
             metadata=self._list_pet_catalog_operation,
             request_options=options,
         )
@@ -6747,7 +7516,7 @@ class PetApi(BaseApi):
     def list_pet_catalog_pages(
         self,
         options: Optional[ListPetCatalogOptions] = None,
-    ) -> 'Paginator[Pet, StrictStr]':
+    ) -> "Paginator[Pet, StrictStr]":
         """Lists the pet catalog one page at a time with a next-cursor token (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -6763,7 +7532,7 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetCatalogOptions()
 
-        async def fetch(cursor: Optional[StrictStr]) -> 'ApiResult[PetCatalogPage]':
+        async def fetch(cursor: Optional[StrictStr]) -> "ApiResult[PetCatalogPage]":
             return await self.list_pet_catalog_with_http_info(
                 options=_replace_options(
                     page_options,
@@ -6780,7 +7549,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.items,
             lambda page: page.next_cursor,
-            '/pet/catalog',
+            "/pet/catalog",
         )
 
     _list_pet_events_operation = OperationMetadata(
@@ -6791,7 +7560,7 @@ class PetApi(BaseApi):
         summary="Lists pet events; only the generator option says it is paged",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_events_operation)
@@ -6817,7 +7586,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_events but received none',
+                message="Expected a response body for list_pet_events but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6827,7 +7596,7 @@ class PetApi(BaseApi):
     async def list_pet_events_with_http_info(
         self,
         options: Optional[ListPetEventsOptions] = None,
-    ) -> 'ApiResult[PetEventPage]':
+    ) -> "ApiResult[PetEventPage]":
         """Lists pet events; only the generator option says it is paged, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -6845,23 +7614,39 @@ class PetApi(BaseApi):
         options: Optional[ListPetEventsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_events`` and describe its call."""
-        path = '/pet/events'
+        path = "/pet/events"
         query_params: Dict[str, Any] = {}
         if options is not None and options.since is not None:
-            query_params.update(ValueSerializer.query_entries('since', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('since', options.since, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "since",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "since",
+                            options.since,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetEventPage',
+            ["application/json"],
+            "application/json",
+            "PetEventPage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_events',
+            operation_name="list_pet_events",
             metadata=self._list_pet_events_operation,
             request_options=options,
         )
@@ -6910,7 +7695,7 @@ class PetApi(BaseApi):
     def list_pet_events_pages(
         self,
         options: Optional[ListPetEventsOptions] = None,
-    ) -> 'Paginator[StrictStr, StrictStr]':
+    ) -> "Paginator[StrictStr, StrictStr]":
         """Lists pet events; only the generator option says it is paged (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -6926,7 +7711,7 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetEventsOptions()
 
-        async def fetch(cursor: Optional[StrictStr]) -> 'ApiResult[PetEventPage]':
+        async def fetch(cursor: Optional[StrictStr]) -> "ApiResult[PetEventPage]":
             return await self.list_pet_events_with_http_info(
                 options=_replace_options(
                     page_options,
@@ -6943,7 +7728,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.events,
             lambda page: page.upto,
-            '/pet/events',
+            "/pet/events",
         )
 
     _list_pet_feed_operation = OperationMetadata(
@@ -6954,7 +7739,7 @@ class PetApi(BaseApi):
         summary="Lists the pet feed one page at a time with a Link header",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_feed_operation)
@@ -6980,7 +7765,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_feed but received none',
+                message="Expected a response body for list_pet_feed but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -6990,7 +7775,7 @@ class PetApi(BaseApi):
     async def list_pet_feed_with_http_info(
         self,
         options: Optional[ListPetFeedOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """Lists the pet feed one page at a time with a Link header, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -7008,23 +7793,39 @@ class PetApi(BaseApi):
         options: Optional[ListPetFeedOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_feed`` and describe its call."""
-        path = '/pet/feed'
+        path = "/pet/feed"
         query_params: Dict[str, Any] = {}
         if options is not None and options.limit is not None:
-            query_params.update(ValueSerializer.query_entries('limit', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('limit', options.limit, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "limit",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "limit",
+                            options.limit,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'List[Pet]',
+            ["application/json"],
+            "application/json",
+            "List[Pet]",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_feed',
+            operation_name="list_pet_feed",
             metadata=self._list_pet_feed_operation,
             request_options=options,
         )
@@ -7073,7 +7874,7 @@ class PetApi(BaseApi):
     def list_pet_feed_pages(
         self,
         options: Optional[ListPetFeedOptions] = None,
-    ) -> 'Paginator[Pet, None]':
+    ) -> "Paginator[Pet, None]":
         """Lists the pet feed one page at a time with a Link header (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -7089,19 +7890,21 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetFeedOptions()
 
-        async def fetch(page_url: Optional[str]) -> 'ApiResult[List[Pet]]':
+        async def fetch(page_url: Optional[str]) -> "ApiResult[List[Pet]]":
             return await self.list_pet_feed_with_http_info(
                 options=page_options
                 if page_url is None
                 # The next URL is used as given, so the raw query is not appended again.
-                else _replace_options(page_options, request_url=page_url, raw_query=None),
+                else _replace_options(
+                    page_options, request_url=page_url, raw_query=None
+                ),
             )
 
         return Paginator._of_link(
             self._config.base_url,
             fetch,
             lambda page: page,
-            '/pet/feed',
+            "/pet/feed",
         )
 
     _list_pet_matches_operation = OperationMetadata(
@@ -7112,7 +7915,7 @@ class PetApi(BaseApi):
         summary="Finds pets and their owners; two lists make it ambiguous, so it is not paged",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_matches_operation)
@@ -7138,7 +7941,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_matches but received none',
+                message="Expected a response body for list_pet_matches but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7148,7 +7951,7 @@ class PetApi(BaseApi):
     async def list_pet_matches_with_http_info(
         self,
         options: Optional[ListPetMatchesOptions] = None,
-    ) -> 'ApiResult[PetMatchPage]':
+    ) -> "ApiResult[PetMatchPage]":
         """Finds pets and their owners; two lists make it ambiguous, so it is not paged, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -7166,23 +7969,39 @@ class PetApi(BaseApi):
         options: Optional[ListPetMatchesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_matches`` and describe its call."""
-        path = '/pet/matches'
+        path = "/pet/matches"
         query_params: Dict[str, Any] = {}
         if options is not None and options.cursor is not None:
-            query_params.update(ValueSerializer.query_entries('cursor', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('cursor', options.cursor, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "cursor",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "cursor",
+                            options.cursor,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetMatchPage',
+            ["application/json"],
+            "application/json",
+            "PetMatchPage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_matches',
+            operation_name="list_pet_matches",
             metadata=self._list_pet_matches_operation,
             request_options=options,
         )
@@ -7235,7 +8054,7 @@ class PetApi(BaseApi):
         summary="Lists pets with the URL of the next page in the body",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_next_url_operation)
@@ -7261,7 +8080,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_next_url but received none',
+                message="Expected a response body for list_pet_next_url but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7271,7 +8090,7 @@ class PetApi(BaseApi):
     async def list_pet_next_url_with_http_info(
         self,
         options: Optional[ListPetNextUrlOptions] = None,
-    ) -> 'ApiResult[PetNextUrlPage]':
+    ) -> "ApiResult[PetNextUrlPage]":
         """Lists pets with the URL of the next page in the body, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -7289,23 +8108,39 @@ class PetApi(BaseApi):
         options: Optional[ListPetNextUrlOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_next_url`` and describe its call."""
-        path = '/pet/next'
+        path = "/pet/next"
         query_params: Dict[str, Any] = {}
         if options is not None and options.limit is not None:
-            query_params.update(ValueSerializer.query_entries('limit', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('limit', options.limit, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "limit",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "limit",
+                            options.limit,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetNextUrlPage',
+            ["application/json"],
+            "application/json",
+            "PetNextUrlPage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_next_url',
+            operation_name="list_pet_next_url",
             metadata=self._list_pet_next_url_operation,
             request_options=options,
         )
@@ -7354,7 +8189,7 @@ class PetApi(BaseApi):
     def list_pet_next_url_pages(
         self,
         options: Optional[ListPetNextUrlOptions] = None,
-    ) -> 'Paginator[Pet, None]':
+    ) -> "Paginator[Pet, None]":
         """Lists pets with the URL of the next page in the body (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -7370,12 +8205,14 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetNextUrlOptions()
 
-        async def fetch(page_url: Optional[str]) -> 'ApiResult[PetNextUrlPage]':
+        async def fetch(page_url: Optional[str]) -> "ApiResult[PetNextUrlPage]":
             return await self.list_pet_next_url_with_http_info(
                 options=page_options
                 if page_url is None
                 # The next URL is used as given, so the raw query is not appended again.
-                else _replace_options(page_options, request_url=page_url, raw_query=None),
+                else _replace_options(
+                    page_options, request_url=page_url, raw_query=None
+                ),
             )
 
         return Paginator._of_next_url(
@@ -7383,7 +8220,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.items,
             lambda page: page.next_url,
-            '/pet/next',
+            "/pet/next",
         )
 
     _list_pet_notes_operation = OperationMetadata(
@@ -7394,7 +8231,9 @@ class PetApi(BaseApi):
         summary="Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={ "x-fern-pagination": "{\"cursor\":\"$request.pos\",\"next_cursor\":\"$response.following\",\"results\":\"$response.rows\"}" },
+        extensions={
+            "x-fern-pagination": '{"cursor":"$request.pos","next_cursor":"$response.following","results":"$response.rows"}'
+        },
     )
 
     @_operation_details(_list_pet_notes_operation)
@@ -7421,7 +8260,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_notes but received none',
+                message="Expected a response body for list_pet_notes but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7431,7 +8270,7 @@ class PetApi(BaseApi):
     async def list_pet_notes_with_http_info(
         self,
         options: Optional[ListPetNotesOptions] = None,
-    ) -> 'ApiResult[PetNotePage]':
+    ) -> "ApiResult[PetNotePage]":
         """Lists pet notes; the names are not a known cursor, a vendor hint says it is paged, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -7450,23 +8289,33 @@ class PetApi(BaseApi):
         options: Optional[ListPetNotesOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_notes`` and describe its call."""
-        path = '/pet/notes'
+        path = "/pet/notes"
         query_params: Dict[str, Any] = {}
         if options is not None and options.pos is not None:
-            query_params.update(ValueSerializer.query_entries('pos', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('pos', options.pos, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "pos",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "pos", options.pos, "query", "string", None, "form", True
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetNotePage',
+            ["application/json"],
+            "application/json",
+            "PetNotePage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_notes',
+            operation_name="list_pet_notes",
             metadata=self._list_pet_notes_operation,
             request_options=options,
         )
@@ -7517,7 +8366,7 @@ class PetApi(BaseApi):
     def list_pet_notes_pages(
         self,
         options: Optional[ListPetNotesOptions] = None,
-    ) -> 'Paginator[StrictStr, StrictStr]':
+    ) -> "Paginator[StrictStr, StrictStr]":
         """Lists pet notes; the names are not a known cursor, a vendor hint says it is paged (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -7534,7 +8383,7 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetNotesOptions()
 
-        async def fetch(cursor: Optional[StrictStr]) -> 'ApiResult[PetNotePage]':
+        async def fetch(cursor: Optional[StrictStr]) -> "ApiResult[PetNotePage]":
             return await self.list_pet_notes_with_http_info(
                 options=_replace_options(
                     page_options,
@@ -7551,7 +8400,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.rows,
             lambda page: page.following,
-            '/pet/notes',
+            "/pet/notes",
         )
 
     _list_pet_offsets_operation = OperationMetadata(
@@ -7562,7 +8411,7 @@ class PetApi(BaseApi):
         summary="Lists pets by offset and limit; the list ends on an empty page",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_offsets_operation)
@@ -7588,7 +8437,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_offsets but received none',
+                message="Expected a response body for list_pet_offsets but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7598,7 +8447,7 @@ class PetApi(BaseApi):
     async def list_pet_offsets_with_http_info(
         self,
         options: Optional[ListPetOffsetsOptions] = None,
-    ) -> 'ApiResult[PetOffsetPage]':
+    ) -> "ApiResult[PetOffsetPage]":
         """Lists pets by offset and limit; the list ends on an empty page, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -7616,25 +8465,57 @@ class PetApi(BaseApi):
         options: Optional[ListPetOffsetsOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_offsets`` and describe its call."""
-        path = '/pet/offsets'
+        path = "/pet/offsets"
         query_params: Dict[str, Any] = {}
         if options is not None and options.offset is not None:
-            query_params.update(ValueSerializer.query_entries('offset', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('offset', options.offset, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "offset",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "offset",
+                            options.offset,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.limit is not None:
-            query_params.update(ValueSerializer.query_entries('limit', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('limit', options.limit, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "limit",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "limit",
+                            options.limit,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetOffsetPage',
+            ["application/json"],
+            "application/json",
+            "PetOffsetPage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_offsets',
+            operation_name="list_pet_offsets",
             metadata=self._list_pet_offsets_operation,
             request_options=options,
         )
@@ -7683,7 +8564,7 @@ class PetApi(BaseApi):
     def list_pet_offsets_pages(
         self,
         options: Optional[ListPetOffsetsOptions] = None,
-    ) -> 'Paginator[Pet, int]':
+    ) -> "Paginator[Pet, int]":
         """Lists pets by offset and limit; the list ends on an empty page (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -7700,7 +8581,7 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetOffsetsOptions()
 
-        async def fetch(cursor: Optional[int]) -> 'ApiResult[PetOffsetPage]':
+        async def fetch(cursor: Optional[int]) -> "ApiResult[PetOffsetPage]":
             return await self.list_pet_offsets_with_http_info(
                 options=_replace_options(
                     page_options,
@@ -7717,7 +8598,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.items,
             lambda page: page.has_more,
-            '/pet/offsets',
+            "/pet/offsets",
         )
 
     _list_pet_page_numbers_operation = OperationMetadata(
@@ -7728,7 +8609,7 @@ class PetApi(BaseApi):
         summary="Lists pets one numbered page at a time; the list ends on an empty page",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pet_page_numbers_operation)
@@ -7754,7 +8635,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pet_page_numbers but received none',
+                message="Expected a response body for list_pet_page_numbers but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7764,7 +8645,7 @@ class PetApi(BaseApi):
     async def list_pet_page_numbers_with_http_info(
         self,
         options: Optional[ListPetPageNumbersOptions] = None,
-    ) -> 'ApiResult[PetPageNumberPage]':
+    ) -> "ApiResult[PetPageNumberPage]":
         """Lists pets one numbered page at a time; the list ends on an empty page, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -7782,25 +8663,51 @@ class PetApi(BaseApi):
         options: Optional[ListPetPageNumbersOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pet_page_numbers`` and describe its call."""
-        path = '/pet/pages'
+        path = "/pet/pages"
         query_params: Dict[str, Any] = {}
         if options is not None and options.page is not None:
-            query_params.update(ValueSerializer.query_entries('page', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('page', options.page, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "page",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "page", options.page, "query", "integer", None, "form", True
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.per_page is not None:
-            query_params.update(ValueSerializer.query_entries('per_page', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('per_page', options.per_page, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "per_page",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "per_page",
+                            options.per_page,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetPageNumberPage',
+            ["application/json"],
+            "application/json",
+            "PetPageNumberPage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pet_page_numbers',
+            operation_name="list_pet_page_numbers",
             metadata=self._list_pet_page_numbers_operation,
             request_options=options,
         )
@@ -7849,7 +8756,7 @@ class PetApi(BaseApi):
     def list_pet_page_numbers_pages(
         self,
         options: Optional[ListPetPageNumbersOptions] = None,
-    ) -> 'Paginator[Pet, int]':
+    ) -> "Paginator[Pet, int]":
         """Lists pets one numbered page at a time; the list ends on an empty page (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -7866,7 +8773,7 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetPageNumbersOptions()
 
-        async def fetch(cursor: Optional[int]) -> 'ApiResult[PetPageNumberPage]':
+        async def fetch(cursor: Optional[int]) -> "ApiResult[PetPageNumberPage]":
             return await self.list_pet_page_numbers_with_http_info(
                 options=_replace_options(
                     page_options,
@@ -7883,7 +8790,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.items,
             lambda page: page.has_more,
-            '/pet/pages',
+            "/pet/pages",
         )
 
     _list_pets_after_operation = OperationMetadata(
@@ -7894,7 +8801,7 @@ class PetApi(BaseApi):
         summary="Lists pets after the id of the last one; the has_more flag says when the list ends",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_list_pets_after_operation)
@@ -7920,7 +8827,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for list_pets_after but received none',
+                message="Expected a response body for list_pets_after but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -7930,7 +8837,7 @@ class PetApi(BaseApi):
     async def list_pets_after_with_http_info(
         self,
         options: Optional[ListPetsAfterOptions] = None,
-    ) -> 'ApiResult[PetAfterPage]':
+    ) -> "ApiResult[PetAfterPage]":
         """Lists pets after the id of the last one; the has_more flag says when the list ends, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -7948,25 +8855,57 @@ class PetApi(BaseApi):
         options: Optional[ListPetsAfterOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``list_pets_after`` and describe its call."""
-        path = '/pet/after'
+        path = "/pet/after"
         query_params: Dict[str, Any] = {}
         if options is not None and options.starting_after is not None:
-            query_params.update(ValueSerializer.query_entries('starting_after', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('starting_after', options.starting_after, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "starting_after",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "starting_after",
+                            options.starting_after,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.limit is not None:
-            query_params.update(ValueSerializer.query_entries('limit', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('limit', options.limit, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "limit",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "limit",
+                            options.limit,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetAfterPage',
+            ["application/json"],
+            "application/json",
+            "PetAfterPage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='list_pets_after',
+            operation_name="list_pets_after",
             metadata=self._list_pets_after_operation,
             request_options=options,
         )
@@ -8015,7 +8954,7 @@ class PetApi(BaseApi):
     def list_pets_after_pages(
         self,
         options: Optional[ListPetsAfterOptions] = None,
-    ) -> 'Paginator[Pet, StrictStr]':
+    ) -> "Paginator[Pet, StrictStr]":
         """Lists pets after the id of the last one; the has_more flag says when the list ends (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -8032,7 +8971,7 @@ class PetApi(BaseApi):
         """
         page_options = options if options is not None else ListPetsAfterOptions()
 
-        async def fetch(cursor: Optional[StrictStr]) -> 'ApiResult[PetAfterPage]':
+        async def fetch(cursor: Optional[StrictStr]) -> "ApiResult[PetAfterPage]":
             return await self.list_pets_after_with_http_info(
                 options=_replace_options(
                     page_options,
@@ -8049,7 +8988,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.data,
             lambda page: page.last_id,
-            '/pet/after',
+            "/pet/after",
             lambda page: page.has_more,
         )
 
@@ -8061,7 +9000,7 @@ class PetApi(BaseApi):
         summary="Post a note in either JSON or XML",
         deprecated=False,
         security=[],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_post_note_operation)
@@ -8088,7 +9027,7 @@ class PetApi(BaseApi):
         self,
         post_note_request: Union[PostNoteRequest, PostNoteRequestDict],
         options: Optional[PostNoteOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Post a note in either JSON or XML, with its status code, headers and body.
         Tags: pet
         :param post_note_request:  (required)
@@ -8109,24 +9048,26 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``post_note`` and describe its call."""
         if post_note_request is None:
-            raise ValueError("Missing the required parameter 'post_note_request' when calling PetApi.post_note")
+            raise ValueError(
+                "Missing the required parameter 'post_note_request' when calling PetApi.post_note"
+            )
 
         post_note_request = as_model(PostNoteRequest, post_note_request)
-        path = '/notes'
+        path = "/notes"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = post_note_request
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
             auth=NO_AUTH,
-            operation_name='post_note',
+            operation_name="post_note",
             metadata=self._post_note_operation,
             request_options=options,
         )
@@ -8160,7 +9101,7 @@ class PetApi(BaseApi):
         summary="Post a note in either JSON or XML",
         deprecated=False,
         security=[],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_post_note_xml_operation)
@@ -8187,7 +9128,7 @@ class PetApi(BaseApi):
         self,
         post_note_request: Union[PostNoteRequest, PostNoteRequestDict],
         options: Optional[PostNoteXmlOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Post a note in either JSON or XML, with its status code, headers and body.
         Tags: pet
         :param post_note_request:  (required)
@@ -8208,24 +9149,26 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``post_note_xml`` and describe its call."""
         if post_note_request is None:
-            raise ValueError("Missing the required parameter 'post_note_request' when calling PetApi.post_note_xml")
+            raise ValueError(
+                "Missing the required parameter 'post_note_request' when calling PetApi.post_note_xml"
+            )
 
         post_note_request = as_model(PostNoteRequest, post_note_request)
-        path = '/notes'
+        path = "/notes"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = post_note_request
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/xml',
+            "application/xml",
             None,
             auth=NO_AUTH,
-            operation_name='post_note_xml',
+            operation_name="post_note_xml",
             metadata=self._post_note_xml_operation,
             request_options=options,
         )
@@ -8259,7 +9202,7 @@ class PetApi(BaseApi):
         summary="Reads a pet as a machine client",
         deprecated=False,
         security=[[SecurityRequirement("machineAuth", ["pets:read"])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_read_pet_as_machine_operation)
@@ -8291,7 +9234,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for read_pet_as_machine but received none',
+                message="Expected a response body for read_pet_as_machine but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -8302,7 +9245,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: Optional[ReadPetAsMachineOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Reads a pet as a machine client, with its status code, headers and body.
         Tags: pet
         Security: machineAuth (pets:read)
@@ -8327,30 +9270,44 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``read_pet_as_machine`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.read_pet_as_machine")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.read_pet_as_machine"
+            )
 
-        path = '/pet/{petId}/machine-read'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/machine-read"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
-            auth=self._scheme_authenticator("machineAuth", scopes={ "machineAuth": ("pets:read",),  }),
-            operation_name='read_pet_as_machine',
+            ["application/json"],
+            "application/json",
+            "Pet",
+            auth=self._scheme_authenticator(
+                "machineAuth",
+                scopes={
+                    "machineAuth": ("pets:read",),
+                },
+            ),
+            operation_name="read_pet_as_machine",
             metadata=self._read_pet_as_machine_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -8405,15 +9362,21 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_record_pet_catalog_entry_operation)
     async def record_pet_catalog_entry(
         self,
         pet_id: Int64,
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict],
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+        ],
         options: Optional[RecordPetCatalogEntryOptions] = None,
     ) -> None:
         """Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
@@ -8436,9 +9399,12 @@ class PetApi(BaseApi):
     async def record_pet_catalog_entry_with_http_info(
         self,
         pet_id: Int64,
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict],
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+        ],
         options: Optional[RecordPetCatalogEntryOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -8458,33 +9424,53 @@ class PetApi(BaseApi):
     def _record_pet_catalog_entry_call(
         self,
         pet_id: Int64,
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict],
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+        ],
         options: Optional[RecordPetCatalogEntryOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``record_pet_catalog_entry`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.record_pet_catalog_entry")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.record_pet_catalog_entry"
+            )
 
-        if pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields is None:
-            raise ValueError("Missing the required parameter 'pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields' when calling PetApi.record_pet_catalog_entry")
+        if (
+            pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields
+            is None
+        ):
+            raise ValueError(
+                "Missing the required parameter 'pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields' when calling PetApi.record_pet_catalog_entry"
+            )
 
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields = as_model(PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields)
-        path = '/pet/{petId}/catalog-entries'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields = as_model(
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields,
+        )
+        path = "/pet/{petId}/catalog-entries"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='record_pet_catalog_entry',
+            operation_name="record_pet_catalog_entry",
             metadata=self._record_pet_catalog_entry_operation,
             request_options=options,
         )
@@ -8493,7 +9479,10 @@ class PetApi(BaseApi):
     async def record_pet_catalog_entry_as_request(
         self,
         pet_id: Int64,
-        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict],
+        pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields: Union[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+        ],
         options: Optional[RecordPetCatalogEntryOptions] = None,
     ) -> BuiltRequest:
         """Build the request of ``record_pet_catalog_entry`` and return it without sending it.
@@ -8520,8 +9509,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Registers a callback for a pet, with a uri query parameter and a required uri form field",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_register_pet_webhook_operation)
@@ -8549,7 +9541,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: RegisterPetWebhookOptions,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Registers a callback for a pet, with a uri query parameter and a required uri form field, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -8571,36 +9563,79 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``register_pet_webhook`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.register_pet_webhook")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.register_pet_webhook"
+            )
 
-        if options is None or options.callback_uri is None or options.callback_uri == '':
-            raise ValueError("Missing the required parameter 'callbackUri' when calling PetApi.register_pet_webhook")
+        if (
+            options is None
+            or options.callback_uri is None
+            or options.callback_uri == ""
+        ):
+            raise ValueError(
+                "Missing the required parameter 'callbackUri' when calling PetApi.register_pet_webhook"
+            )
 
-        if options is None or options.url is None or options.url == '':
-            raise ValueError("Missing the required parameter 'Url' when calling PetApi.register_pet_webhook")
+        if options is None or options.url is None or options.url == "":
+            raise ValueError(
+                "Missing the required parameter 'Url' when calling PetApi.register_pet_webhook"
+            )
 
-        path = '/pet/{petId}/webhooks'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/webhooks"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         if options is not None and options.callback_uri is not None:
-            query_params.update(ValueSerializer.query_entries('callbackUri', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('callbackUri', options.callback_uri, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "callbackUri",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "callbackUri",
+                            options.callback_uri,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.filter is not None:
-            query_params.update(ValueSerializer.query_entries('filter', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('filter', options.filter, 'query', 'any', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "filter",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "filter", options.filter, "query", "any", None, "form", True
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body['Url'] = options.url
+            body["Url"] = options.url
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/x-www-form-urlencoded',
+            "application/x-www-form-urlencoded",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='register_pet_webhook',
+            operation_name="register_pet_webhook",
             metadata=self._register_pet_webhook_operation,
             request_options=options,
         )
@@ -8634,8 +9669,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Schedule a reminder for a pet",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_schedule_pet_reminder_operation)
@@ -8668,7 +9706,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         options: SchedulePetReminderOptions,
         pet_label: Optional[Union[PetLabel, PetLabelDict]] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Schedule a reminder for a pet, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -8694,38 +9732,81 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``schedule_pet_reminder`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.schedule_pet_reminder")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.schedule_pet_reminder"
+            )
 
-        if options is None or options.channel is None or options.channel == '':
-            raise ValueError("Missing the required parameter 'channel' when calling PetApi.schedule_pet_reminder")
+        if options is None or options.channel is None or options.channel == "":
+            raise ValueError(
+                "Missing the required parameter 'channel' when calling PetApi.schedule_pet_reminder"
+            )
 
         pet_label = as_model(PetLabel, pet_label)
-        path = '/pet/{petId}/reminder'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/reminder"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         if options is not None and options.snooze_minutes is not None:
-            query_params.update(ValueSerializer.query_entries('snoozeMinutes', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('snoozeMinutes', options.snooze_minutes, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "snoozeMinutes",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "snoozeMinutes",
+                            options.snooze_minutes,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.channel is not None:
-            query_params.update(ValueSerializer.query_entries('channel', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('channel', options.channel, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "channel",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "channel",
+                            options.channel,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = pet_label
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='schedule_pet_reminder',
+            operation_name="schedule_pet_reminder",
             metadata=self._schedule_pet_reminder_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -8761,7 +9842,9 @@ class PetApi(BaseApi):
         summary="Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
         deprecated=False,
         security=[[SecurityRequirement("petStoreBearer", [])]],
-        extensions={ "x-fern-pagination": "{\"cursor\":\"$request.cursor\",\"next_cursor\":\"$response.following\",\"results\":\"$response.rows\"}" },
+        extensions={
+            "x-fern-pagination": '{"cursor":"$request.cursor","next_cursor":"$response.following","results":"$response.rows"}'
+        },
     )
 
     @_operation_details(_search_pets_by_owner_operation)
@@ -8788,7 +9871,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for search_pets_by_owner but received none',
+                message="Expected a response body for search_pets_by_owner but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -8798,7 +9881,7 @@ class PetApi(BaseApi):
     async def search_pets_by_owner_with_http_info(
         self,
         options: SearchPetsByOwnerOptions,
-    ) -> 'ApiResult[PetNotePage]':
+    ) -> "ApiResult[PetNotePage]":
         """Searches pets by owner; a required query sits beside optional array filters, and the list is paged, with its status code, headers and body.
         Tags: pet
         Security: petStoreBearer
@@ -8817,34 +9900,110 @@ class PetApi(BaseApi):
         options: SearchPetsByOwnerOptions,
     ) -> _ApiCall:
         """Check the arguments of ``search_pets_by_owner`` and describe its call."""
-        if options is None or options.owner is None or options.owner == '':
-            raise ValueError("Missing the required parameter 'owner' when calling PetApi.search_pets_by_owner")
+        if options is None or options.owner is None or options.owner == "":
+            raise ValueError(
+                "Missing the required parameter 'owner' when calling PetApi.search_pets_by_owner"
+            )
 
-        path = '/pet/search'
+        path = "/pet/search"
         query_params: Dict[str, Any] = {}
         if options is not None and options.owner is not None:
-            query_params.update(ValueSerializer.query_entries('owner', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('owner', options.owner, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "owner",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "owner",
+                            options.owner,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.tags is not None:
-            query_params.update(ValueSerializer.query_entries('tags', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('tags', options.tags, 'query', 'array', 'multi', 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "tags",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "tags",
+                            options.tags,
+                            "query",
+                            "array",
+                            "multi",
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.ids is not None:
-            query_params.update(ValueSerializer.query_entries('ids', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('ids', options.ids, 'query', 'array', 'multi', 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "ids",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "ids", options.ids, "query", "array", "multi", "form", True
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.owners is not None:
-            query_params.update(ValueSerializer.query_entries('owners', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('owners', options.owners, 'query', 'array', 'multi', 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "owners",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "owners",
+                            options.owners,
+                            "query",
+                            "array",
+                            "multi",
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.cursor is not None:
-            query_params.update(ValueSerializer.query_entries('cursor', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('cursor', options.cursor, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "cursor",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "cursor",
+                            options.cursor,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'PetNotePage',
+            ["application/json"],
+            "application/json",
+            "PetNotePage",
             auth=self._scheme_authenticator("petStoreBearer"),
-            operation_name='search_pets_by_owner',
+            operation_name="search_pets_by_owner",
             metadata=self._search_pets_by_owner_operation,
             request_options=options,
         )
@@ -8895,7 +10054,7 @@ class PetApi(BaseApi):
     def search_pets_by_owner_pages(
         self,
         options: SearchPetsByOwnerOptions,
-    ) -> 'Paginator[StrictStr, StrictStr]':
+    ) -> "Paginator[StrictStr, StrictStr]":
         """Searches pets by owner; a required query sits beside optional array filters, and the list is paged (as a paginator)
         Tags: pet
         Security: petStoreBearer
@@ -8912,7 +10071,7 @@ class PetApi(BaseApi):
         """
         page_options = options
 
-        async def fetch(cursor: Optional[StrictStr]) -> 'ApiResult[PetNotePage]':
+        async def fetch(cursor: Optional[StrictStr]) -> "ApiResult[PetNotePage]":
             return await self.search_pets_by_owner_with_http_info(
                 options=_replace_options(
                     page_options,
@@ -8929,7 +10088,7 @@ class PetApi(BaseApi):
             fetch,
             lambda page: page.rows,
             lambda page: page.following,
-            '/pet/search',
+            "/pet/search",
         )
 
     _set_pet_avatar_operation = OperationMetadata(
@@ -8939,8 +10098,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Set the pet's profile photo",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_set_pet_avatar_operation)
@@ -8974,7 +10136,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         set_pet_avatar_request: Union[SetPetAvatarRequest, SetPetAvatarRequestDict],
         options: Optional[SetPetAvatarOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Set the pet's profile photo, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9001,34 +10163,45 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``set_pet_avatar`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.set_pet_avatar")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.set_pet_avatar"
+            )
 
         if set_pet_avatar_request is None:
-            raise ValueError("Missing the required parameter 'set_pet_avatar_request' when calling PetApi.set_pet_avatar")
+            raise ValueError(
+                "Missing the required parameter 'set_pet_avatar_request' when calling PetApi.set_pet_avatar"
+            )
 
         set_pet_avatar_request = as_model(SetPetAvatarRequest, set_pet_avatar_request)
-        path = '/pet/{petId}/avatar'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/avatar"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = set_pet_avatar_request
         from .. import errors as _errors
 
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='set_pet_avatar',
+            operation_name="set_pet_avatar",
             metadata=self._set_pet_avatar_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -9063,8 +10236,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Set the pet's profile photo",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_set_pet_avatar_jpeg_operation)
@@ -9098,7 +10274,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         body: BodySource,
         options: Optional[SetPetAvatarJpegOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Set the pet's profile photo, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9125,34 +10301,45 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``set_pet_avatar_jpeg`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.set_pet_avatar_jpeg")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.set_pet_avatar_jpeg"
+            )
 
         if body is None:
-            raise ValueError("Missing the required parameter 'body' when calling PetApi.set_pet_avatar_jpeg")
+            raise ValueError(
+                "Missing the required parameter 'body' when calling PetApi.set_pet_avatar_jpeg"
+            )
 
-        path = '/pet/{petId}/avatar'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/avatar"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = body
         from .. import errors as _errors
 
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
             body,
             [],
-            'image/jpeg',
+            "image/jpeg",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
             raw_body=True,
-            operation_name='set_pet_avatar_jpeg',
+            operation_name="set_pet_avatar_jpeg",
             metadata=self._set_pet_avatar_jpeg_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -9187,8 +10374,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Set the pet's profile photo",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_set_pet_avatar_png_operation)
@@ -9222,7 +10412,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         body: BodySource,
         options: Optional[SetPetAvatarPngOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Set the pet's profile photo, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9249,34 +10439,45 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``set_pet_avatar_png`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.set_pet_avatar_png")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.set_pet_avatar_png"
+            )
 
         if body is None:
-            raise ValueError("Missing the required parameter 'body' when calling PetApi.set_pet_avatar_png")
+            raise ValueError(
+                "Missing the required parameter 'body' when calling PetApi.set_pet_avatar_png"
+            )
 
-        path = '/pet/{petId}/avatar'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/avatar"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = body
         from .. import errors as _errors
 
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
             body,
             [],
-            'image/png',
+            "image/png",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
             raw_body=True,
-            operation_name='set_pet_avatar_png',
+            operation_name="set_pet_avatar_png",
             metadata=self._set_pet_avatar_png_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -9311,8 +10512,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Set the pet's avatar thumbnail as base64",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_set_pet_avatar_thumbnail_operation)
@@ -9346,7 +10550,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         set_pet_avatar_thumbnail_request: SetPetAvatarThumbnailRequest,
         options: Optional[SetPetAvatarThumbnailOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Set the pet's avatar thumbnail as base64, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9373,33 +10577,44 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``set_pet_avatar_thumbnail`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.set_pet_avatar_thumbnail")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.set_pet_avatar_thumbnail"
+            )
 
         if set_pet_avatar_thumbnail_request is None:
-            raise ValueError("Missing the required parameter 'set_pet_avatar_thumbnail_request' when calling PetApi.set_pet_avatar_thumbnail")
+            raise ValueError(
+                "Missing the required parameter 'set_pet_avatar_thumbnail_request' when calling PetApi.set_pet_avatar_thumbnail"
+            )
 
-        path = '/pet/{petId}/avatar/thumbnail'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/avatar/thumbnail"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = set_pet_avatar_thumbnail_request
         from .. import errors as _errors
 
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='set_pet_avatar_thumbnail',
+            operation_name="set_pet_avatar_thumbnail",
             metadata=self._set_pet_avatar_thumbnail_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -9434,8 +10649,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Update a pet's notification preferences",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_set_pet_preferences_operation)
@@ -9466,7 +10684,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for set_pet_preferences but received none',
+                message="Expected a response body for set_pet_preferences but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -9477,7 +10695,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: SetPetPreferencesOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """Update a pet's notification preferences, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9501,60 +10719,89 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``set_pet_preferences`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.set_pet_preferences")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.set_pet_preferences"
+            )
 
-        if options is None or options.nickname is None or options.nickname == '':
-            raise ValueError("Missing the required parameter 'nickname' when calling PetApi.set_pet_preferences")
+        if options is None or options.nickname is None or options.nickname == "":
+            raise ValueError(
+                "Missing the required parameter 'nickname' when calling PetApi.set_pet_preferences"
+            )
 
-        path = '/pet/{petId}/preferences'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/preferences"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body['nickname'] = options.nickname
+            body["nickname"] = options.nickname
         if options is not None and options.tags is not None:
-            body['tags'] = options.tags
+            body["tags"] = options.tags
         if options is not None and options.note is not None:
-            body['note'] = options.note
+            body["note"] = options.note
         if options is not None and options.renewal_date is not None:
-            body['renewalDate'] = options.renewal_date
+            body["renewalDate"] = options.renewal_date
         if options is not None and options.reminder is not None:
-            body['reminder'] = options.reminder
+            body["reminder"] = options.reminder
         if options is not None and options.interval_days is not None:
-            body['intervalDays'] = options.interval_days
+            body["intervalDays"] = options.interval_days
         if options is not None and options.ratio is not None:
-            body['ratio'] = options.ratio
+            body["ratio"] = options.ratio
         if options is not None and options.urgent is not None:
-            body['urgent'] = options.urgent
+            body["urgent"] = options.urgent
         if options is not None and options.snooze is not None:
-            body['snooze'] = options.snooze
+            body["snooze"] = options.snooze
         if options is not None and options.route is not None:
-            body['route'] = ValueSerializer.maybe_allow_reserved(options.route, True)
+            body["route"] = ValueSerializer.maybe_allow_reserved(options.route, True)
         if options is not None and options.aliases is not None:
             # The Encoding Object sets style or explode: the field is written with the query rules.
-            body.update(ValueSerializer.query_entries('aliases', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('aliases', options.aliases, 'query', 'array', None, 'pipeDelimited', False), False)))
+            body.update(
+                ValueSerializer.query_entries(
+                    "aliases",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "aliases",
+                            options.aliases,
+                            "query",
+                            "array",
+                            None,
+                            "pipeDelimited",
+                            False,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.limits is not None:
-            body['limits'] = options.limits
+            body["limits"] = options.limits
         if options is not None and options.labels is not None:
-            body['labels'] = ValueSerializer.encoded_part(options.labels, 'application/json', {  }, None)
+            body["labels"] = ValueSerializer.encoded_part(
+                options.labels, "application/json", {}, None
+            )
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/x-www-form-urlencoded',
-            'ApiResponse',
+            ["application/json"],
+            "application/x-www-form-urlencoded",
+            "ApiResponse",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='set_pet_preferences',
+            operation_name="set_pet_preferences",
             metadata=self._set_pet_preferences_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -9609,8 +10856,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Update an existing pet",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_update_pet_operation)
@@ -9644,7 +10894,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for update_pet but received none',
+                message="Expected a response body for update_pet but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -9656,7 +10906,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         pet: Union[Pet, PetDict],
         options: Optional[UpdatePetOptions] = None,
-    ) -> 'ApiResult[Pet]':
+    ) -> "ApiResult[Pet]":
         """Update an existing pet, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9683,35 +10933,46 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``update_pet`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.update_pet")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.update_pet"
+            )
 
         if pet is None:
-            raise ValueError("Missing the required parameter 'pet' when calling PetApi.update_pet")
+            raise ValueError(
+                "Missing the required parameter 'pet' when calling PetApi.update_pet"
+            )
 
         pet = as_model(Pet, pet)
-        path = '/pet/{petId}'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = pet
         from .. import errors as _errors
 
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Pet',
+            ["application/json"],
+            "application/json",
+            "Pet",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='update_pet',
+            operation_name="update_pet",
             metadata=self._update_pet_operation,
             request_options=options,
             error_schemas={
-                '400': _errors.ApiException._described_factory('Invalid ID supplied'),
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "400": _errors.ApiException._described_factory("Invalid ID supplied"),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -9770,8 +11031,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Update a part of a pet's profile",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_update_pet_profile_operation)
@@ -9804,7 +11068,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         pet_profile_update: Union[PetProfileUpdate, PetProfileUpdateDict],
         options: Optional[UpdatePetProfileOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Update a part of a pet's profile, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9830,28 +11094,39 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``update_pet_profile`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.update_pet_profile")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.update_pet_profile"
+            )
 
         if pet_profile_update is None:
-            raise ValueError("Missing the required parameter 'pet_profile_update' when calling PetApi.update_pet_profile")
+            raise ValueError(
+                "Missing the required parameter 'pet_profile_update' when calling PetApi.update_pet_profile"
+            )
 
         pet_profile_update = as_model(PetProfileUpdate, pet_profile_update)
-        path = '/pet/{petId}/profile'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/profile"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = pet_profile_update
         return _ApiCall(
-            'PATCH',
+            "PATCH",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/json',
+            "application/json",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='update_pet_profile',
+            operation_name="update_pet_profile",
             metadata=self._update_pet_profile_operation,
             request_options=options,
         )
@@ -9887,8 +11162,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Upload the pet's adoption certificate",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_upload_pet_certificate_operation)
@@ -9919,7 +11197,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for upload_pet_certificate but received none',
+                message="Expected a response body for upload_pet_certificate but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -9930,7 +11208,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: UploadPetCertificateOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """Upload the pet's adoption certificate, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -9954,35 +11232,46 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``upload_pet_certificate`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.upload_pet_certificate")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.upload_pet_certificate"
+            )
 
         if options is None or options.file is None:
-            raise ValueError("Missing the required parameter 'file' when calling PetApi.upload_pet_certificate")
+            raise ValueError(
+                "Missing the required parameter 'file' when calling PetApi.upload_pet_certificate"
+            )
 
-        path = '/pet/{petId}/certificate'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/certificate"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body['file'] = options.file
+            body["file"] = options.file
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'multipart/form-data',
-            'ApiResponse',
+            ["application/json"],
+            "multipart/form-data",
+            "ApiResponse",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='upload_pet_certificate',
+            operation_name="upload_pet_certificate",
             metadata=self._upload_pet_certificate_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -10037,8 +11326,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Attach a vet document or health record",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_upload_pet_document_operation)
@@ -10069,7 +11361,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for upload_pet_document but received none',
+                message="Expected a response body for upload_pet_document but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -10080,7 +11372,7 @@ class PetApi(BaseApi):
         self,
         pet_id: Int64,
         options: UploadPetDocumentOptions,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """Attach a vet document or health record, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -10104,47 +11396,58 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``upload_pet_document`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.upload_pet_document")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.upload_pet_document"
+            )
 
         if options is None or options.file is None:
-            raise ValueError("Missing the required parameter 'file' when calling PetApi.upload_pet_document")
+            raise ValueError(
+                "Missing the required parameter 'file' when calling PetApi.upload_pet_document"
+            )
 
-        path = '/pet/{petId}/documents'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/documents"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None:
-            body['file'] = options.file
+            body["file"] = options.file
         if options is not None and options.document_type is not None:
-            body['documentType'] = options.document_type
+            body["documentType"] = options.document_type
         if options is not None and options.notes is not None:
-            body['notes'] = options.notes
+            body["notes"] = options.notes
         if options is not None and options.is_primary is not None:
-            body['isPrimary'] = options.is_primary
+            body["isPrimary"] = options.is_primary
         if options is not None and options.page_count is not None:
-            body['pageCount'] = options.page_count
+            body["pageCount"] = options.page_count
         if options is not None and options.taken_at is not None:
-            body['takenAt'] = options.taken_at
+            body["takenAt"] = options.taken_at
         if options is not None and options.swatch is not None:
-            body['swatch'] = options.swatch
+            body["swatch"] = options.swatch
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'multipart/form-data',
-            'ApiResponse',
+            ["application/json"],
+            "multipart/form-data",
+            "ApiResponse",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='upload_pet_document',
+            operation_name="upload_pet_document",
             metadata=self._upload_pet_document_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -10199,8 +11502,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Attach a vet document or health record",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_upload_pet_document_octet_operation)
@@ -10234,7 +11540,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for upload_pet_document_octet but received none',
+                message="Expected a response body for upload_pet_document_octet but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -10246,7 +11552,7 @@ class PetApi(BaseApi):
         pet_id: Int64,
         body: BodySource,
         options: Optional[UploadPetDocumentOctetOptions] = None,
-    ) -> 'ApiResult[ApiResponse]':
+    ) -> "ApiResult[ApiResponse]":
         """Attach a vet document or health record, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -10273,34 +11579,45 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``upload_pet_document_octet`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.upload_pet_document_octet")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.upload_pet_document_octet"
+            )
 
         if body is None:
-            raise ValueError("Missing the required parameter 'body' when calling PetApi.upload_pet_document_octet")
+            raise ValueError(
+                "Missing the required parameter 'body' when calling PetApi.upload_pet_document_octet"
+            )
 
-        path = '/pet/{petId}/documents'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/documents"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = body
         from .. import errors as _errors
 
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/octet-stream',
-            'ApiResponse',
+            ["application/json"],
+            "application/octet-stream",
+            "ApiResponse",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
             raw_body=True,
-            operation_name='upload_pet_document_octet',
+            operation_name="upload_pet_document_octet",
             metadata=self._upload_pet_document_octet_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 
@@ -10359,8 +11676,11 @@ class PetApi(BaseApi):
         tags=["pet"],
         summary="Upload a scan of the pet's paperwork",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_upload_pet_scan_operation)
@@ -10397,7 +11717,7 @@ class PetApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for upload_pet_scan but received none',
+                message="Expected a response body for upload_pet_scan but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -10410,7 +11730,7 @@ class PetApi(BaseApi):
         body: BodySource,
         options: Optional[UploadPetScanOptions] = None,
         request_content_type: Optional[str] = None,
-    ) -> 'ApiResult[ByteStream]':
+    ) -> "ApiResult[ByteStream]":
         """Upload a scan of the pet's paperwork, with its status code, headers and body.
         Tags: pet
         Security: petStoreBasic or petStoreBearer
@@ -10440,13 +11760,24 @@ class PetApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``upload_pet_scan`` and describe its call."""
         if pet_id is None:
-            raise ValueError("Missing the required parameter 'petId' when calling PetApi.upload_pet_scan")
+            raise ValueError(
+                "Missing the required parameter 'petId' when calling PetApi.upload_pet_scan"
+            )
 
         if body is None:
-            raise ValueError("Missing the required parameter 'body' when calling PetApi.upload_pet_scan")
+            raise ValueError(
+                "Missing the required parameter 'body' when calling PetApi.upload_pet_scan"
+            )
 
-        path = '/pet/{petId}/scan'
-        path = path.replace('{' + 'petId' + '}', str(ValueSerializer.serialize_styled('petId', pet_id, 'path', 'integer', None, 'simple', False)))
+        path = "/pet/{petId}/scan"
+        path = path.replace(
+            "{" + "petId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "petId", pet_id, "path", "integer", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = body
@@ -10456,22 +11787,24 @@ class PetApi(BaseApi):
         # unrecognised selector is rejected client-side (ValueError) so a typo
         # never rides the wire as an undeclared Content-Type (matching
         # java/elixir and the other SDKs), rather than being passed through.
-        _declared_consumes = ['image/*']
+        _declared_consumes = ["image/*"]
         if request_content_type is None:
-            content_type = 'application/octet-stream'
+            content_type = "application/octet-stream"
         else:
             # D216: a concrete type inside a declared media range is accepted;
             # a range itself is never sent as a Content-Type.
-            _chosen = request_content_type.split(';', 1)[0].strip().lower()
+            _chosen = request_content_type.split(";", 1)[0].strip().lower()
             _concrete = (
-                _chosen.count('/') == 1
-                and not _chosen.startswith('/')
-                and not _chosen.endswith('/')
-                and '*' not in _chosen
-                and ' ' not in _chosen
+                _chosen.count("/") == 1
+                and not _chosen.startswith("/")
+                and not _chosen.endswith("/")
+                and "*" not in _chosen
+                and " " not in _chosen
             )
-            _in_range = _concrete and any(_chosen.startswith(prefix) for prefix in ['image/'])
-            if '*' in request_content_type or not (
+            _in_range = _concrete and any(
+                _chosen.startswith(prefix) for prefix in ["image/"]
+            )
+            if "*" in request_content_type or not (
                 request_content_type in _declared_consumes or _in_range
             ):
                 raise ValueError(
@@ -10482,20 +11815,20 @@ class PetApi(BaseApi):
         from .. import errors as _errors
 
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
             body,
-            ['*/*'],
+            ["*/*"],
             content_type,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
             raw_body=True,
-            operation_name='upload_pet_scan',
+            operation_name="upload_pet_scan",
             metadata=self._upload_pet_scan_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Pet not found'),
+                "404": _errors.ApiException._described_factory("Pet not found"),
             },
         )
 

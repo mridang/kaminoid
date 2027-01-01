@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -12,28 +13,25 @@ package com.example.petstore;
 import javax.annotation.Nullable;
 
 /**
- * Represents a typed API response with deserialized data, status code,
- * raw body, and headers. Returned by {@code withHttpInfo} methods.
+ * Represents a typed API response with deserialized data, status code, raw body, and headers.
+ * Returned by {@code withHttpInfo} methods.
  *
  * @param <T> the type of the deserialized response data
  * @param statusCode the HTTP status code
  * @param data the deserialized response body (null for void responses)
  * @param rawBody the raw response body string (never null; empty for no body)
- * @param headers the response headers, every repeated line kept (see {@link ApiHttpResponse.ResponseHeaders})
+ * @param headers the response headers, every repeated line kept (see {@link
+ *     ApiHttpResponse.ResponseHeaders})
  */
 public record ApiResult<T>(
-        int statusCode,
-        @Nullable T data,
-        String rawBody,
-        ApiHttpResponse.ResponseHeaders headers) {
+    int statusCode, @Nullable T data, String rawBody, ApiHttpResponse.ResponseHeaders headers) {
 
-    /**
-     * Creates an ApiResult.
-     */
-    public ApiResult(int statusCode, @Nullable T data, String rawBody, ApiHttpResponse.ResponseHeaders headers) {
-        this.statusCode = statusCode;
-        this.data = data;
-        this.rawBody = rawBody;
-        this.headers = headers;
-    }
+  /** Creates an ApiResult. */
+  public ApiResult(
+      int statusCode, @Nullable T data, String rawBody, ApiHttpResponse.ResponseHeaders headers) {
+    this.statusCode = statusCode;
+    this.data = data;
+    this.rawBody = rawBody;
+    this.headers = headers;
+  }
 }

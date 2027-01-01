@@ -72,13 +72,13 @@ func NewOAuth2ClientCredentialsAuthenticator(host, clientID, clientSecret, token
 	}
 	return &OAuth2ClientCredentialsAuthenticator{
 		BaseAuthenticator: auth.NewBaseAuthenticator(),
-		host:             host,
-		clientID:         clientID,
-		clientSecret:     clientSecret,
-		tokenURL:         tokenURL,
-		scopes:           scopes,
-		clientAuthMethod: ClientAuthMethodBody,
-		tokenManager:     NewOAuth2TokenManager(),
+		host:              host,
+		clientID:          clientID,
+		clientSecret:      clientSecret,
+		tokenURL:          tokenURL,
+		scopes:            scopes,
+		clientAuthMethod:  ClientAuthMethodBody,
+		tokenManager:      NewOAuth2TokenManager(),
 	}, nil
 }
 

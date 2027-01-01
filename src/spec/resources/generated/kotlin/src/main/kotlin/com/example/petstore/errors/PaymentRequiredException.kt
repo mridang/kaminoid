@@ -29,5 +29,5 @@ open class PaymentRequiredException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null
+    requestPath: String? = null,
 ) : ClientException(402, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

@@ -16,7 +16,11 @@ from petstore_client.models.shelf_slot import ShelfSlot, ShelfSlotDict
 from petstore_client.object_serializer import as_model
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Union
 from petstore_client.call_hook import RetryInfo
-from petstore_client.transport_options import _validated_call_headers, _validated_omit_headers
+from petstore_client.transport_options import (
+    _validated_call_headers,
+    _validated_omit_headers,
+)
+
 
 @dataclass(frozen=True)
 class PlanShelvesOptions:
@@ -65,7 +69,9 @@ class PlanShelvesOptions:
     """
 
     slots: typing.Mapping[str, Union[ShelfSlot, ShelfSlotDict]]
-    labels: Optional[typing.Mapping[str, typing.Sequence[Union[ShelfLabel, ShelfLabelDict]]]] = None
+    labels: Optional[
+        typing.Mapping[str, typing.Sequence[Union[ShelfLabel, ShelfLabelDict]]]
+    ] = None
     timeout: Optional[int] = None
     headers: Optional[Mapping[str, str]] = None
     max_retries: Optional[int] = None
@@ -78,7 +84,7 @@ class PlanShelvesOptions:
     def __post_init__(self) -> None:
         object.__setattr__(
             self,
-            'headers',
+            "headers",
             _validated_call_headers(
                 self.timeout,
                 self.headers,
@@ -89,6 +95,10 @@ class PlanShelvesOptions:
                 self.should_retry,
             ),
         )
-        object.__setattr__(self, 'omit_headers', _validated_omit_headers(self.omit_headers))
-        object.__setattr__(self, 'slots', as_model(Dict[str, ShelfSlot], self.slots))
-        object.__setattr__(self, 'labels', as_model(Dict[str, List[ShelfLabel]], self.labels))
+        object.__setattr__(
+            self, "omit_headers", _validated_omit_headers(self.omit_headers)
+        )
+        object.__setattr__(self, "slots", as_model(Dict[str, ShelfSlot], self.slots))
+        object.__setattr__(
+            self, "labels", as_model(Dict[str, List[ShelfLabel]], self.labels)
+        )

@@ -1,4 +1,4 @@
-import type { Tag } from '../../models/index.js';
+import type { Tag } from "../../models/index.js";
 
 /**
  * Options for the searchPetsByOwner operation.

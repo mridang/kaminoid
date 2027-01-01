@@ -31,23 +31,54 @@ defmodule PetstoreClient.ConstraintValidator do
   def validate!(body), do: validate_value(body, "")
 
   # The struct is matched exactly, so each model is checked by its own rules.
-  defp validate_value(%PetstoreClient.Models.Allowance{} = value, prefix), do: check_allowance(value, prefix)
-  defp validate_value(%PetstoreClient.Models.AllowanceBadge{} = value, prefix), do: check_allowance_badge(value, prefix)
-  defp validate_value(%PetstoreClient.Models.AllowanceTier{} = value, prefix), do: check_allowance_tier(value, prefix)
-  defp validate_value(%PetstoreClient.Models.Memo{} = value, prefix), do: check_memo(value, prefix)
-  defp validate_value(%PetstoreClient.Models.Order{} = value, prefix), do: check_order(value, prefix)
+  defp validate_value(%PetstoreClient.Models.Allowance{} = value, prefix),
+    do: check_allowance(value, prefix)
+
+  defp validate_value(%PetstoreClient.Models.AllowanceBadge{} = value, prefix),
+    do: check_allowance_badge(value, prefix)
+
+  defp validate_value(%PetstoreClient.Models.AllowanceTier{} = value, prefix),
+    do: check_allowance_tier(value, prefix)
+
+  defp validate_value(%PetstoreClient.Models.Memo{} = value, prefix),
+    do: check_memo(value, prefix)
+
+  defp validate_value(%PetstoreClient.Models.Order{} = value, prefix),
+    do: check_order(value, prefix)
+
   defp validate_value(%PetstoreClient.Models.Pet{} = value, prefix), do: check_pet(value, prefix)
-  defp validate_value(%PetstoreClient.Models.PetProfileUpdate{} = value, prefix), do: check_pet_profile_update(value, prefix)
-  defp validate_value(%PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields{} = value, prefix), do: check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(value, prefix)
-  defp validate_value(%PetstoreClient.Models.PetWithOwner{} = value, prefix), do: check_pet_with_owner(value, prefix)
-  defp validate_value(%PetstoreClient.Models.Quota{} = value, prefix), do: check_quota(value, prefix)
+
+  defp validate_value(%PetstoreClient.Models.PetProfileUpdate{} = value, prefix),
+    do: check_pet_profile_update(value, prefix)
+
+  defp validate_value(
+         %PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields{} =
+           value,
+         prefix
+       ),
+       do:
+         check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(
+           value,
+           prefix
+         )
+
+  defp validate_value(%PetstoreClient.Models.PetWithOwner{} = value, prefix),
+    do: check_pet_with_owner(value, prefix)
+
+  defp validate_value(%PetstoreClient.Models.Quota{} = value, prefix),
+    do: check_quota(value, prefix)
+
   defp validate_value(_value, _prefix), do: :ok
 
   # Checks the properties of the model in declaration order.
   defp check_allowance(value, prefix) do
     check_field(value.label, prefix <> "label", fn field, path ->
-      if shorter?(length(String.to_charlist(field)), 2), do: fail(path, "must be at least 2 characters long")
-      if longer?(length(String.to_charlist(field)), 5), do: fail(path, "must be at most 5 characters long")
+      if shorter?(length(String.to_charlist(field)), 2),
+        do: fail(path, "must be at least 2 characters long")
+
+      if longer?(length(String.to_charlist(field)), 5),
+        do: fail(path, "must be at most 5 characters long")
+
       if mismatch?("^[a-z]+$", field), do: fail(path, "must match the pattern ^[a-z]+$")
       :ok
     end)
@@ -96,6 +127,7 @@ defmodule PetstoreClient.ConstraintValidator do
       field
       |> Enum.with_index()
       |> Enum.each(fn {item, index} -> validate_value(item, "#{path}[#{index}].") end)
+
       :ok
     end)
 
@@ -103,6 +135,7 @@ defmodule PetstoreClient.ConstraintValidator do
       field
       |> Enum.with_index()
       |> Enum.each(fn {item, index} -> validate_value(item, "#{path}[#{index}].") end)
+
       :ok
     end)
 
@@ -127,12 +160,16 @@ defmodule PetstoreClient.ConstraintValidator do
     end)
 
     check_field(value.name, prefix <> "name", fn field, path ->
-      if longer?(length(String.to_charlist(field)), 3), do: fail(path, "must be at most 3 characters long")
+      if longer?(length(String.to_charlist(field)), 3),
+        do: fail(path, "must be at most 3 characters long")
+
       :ok
     end)
 
     check_field(value.serial, prefix <> "serial", fn field, path ->
-      if field > 18014398509481983, do: fail(path, "must be less than or equal to 18014398509481983")
+      if field > 18_014_398_509_481_983,
+        do: fail(path, "must be less than or equal to 18014398509481983")
+
       :ok
     end)
 
@@ -163,9 +200,15 @@ defmodule PetstoreClient.ConstraintValidator do
   # Checks the properties of the model in declaration order.
   defp check_pet(value, prefix) do
     check_field(value.nickname, prefix <> "nickname", fn field, path ->
-      if shorter?(length(String.to_charlist(field)), 2), do: fail(path, "must be at least 2 characters long")
-      if longer?(length(String.to_charlist(field)), 8), do: fail(path, "must be at most 8 characters long")
-      if mismatch?("^(?!admin)[a-z']+$", field), do: fail(path, "must match the pattern ^(?!admin)[a-z']+$")
+      if shorter?(length(String.to_charlist(field)), 2),
+        do: fail(path, "must be at least 2 characters long")
+
+      if longer?(length(String.to_charlist(field)), 8),
+        do: fail(path, "must be at most 8 characters long")
+
+      if mismatch?("^(?!admin)[a-z']+$", field),
+        do: fail(path, "must match the pattern ^(?!admin)[a-z']+$")
+
       :ok
     end)
 
@@ -175,7 +218,9 @@ defmodule PetstoreClient.ConstraintValidator do
   # Checks the properties of the model in declaration order.
   defp check_pet_profile_update(value, prefix) do
     check_field(value.nickname, prefix <> "nickname", fn field, path ->
-      if longer?(length(String.to_charlist(field)), 40), do: fail(path, "must be at most 40 characters long")
+      if longer?(length(String.to_charlist(field)), 40),
+        do: fail(path, "must be at most 40 characters long")
+
       :ok
     end)
 
@@ -183,14 +228,21 @@ defmodule PetstoreClient.ConstraintValidator do
   end
 
   # Checks the properties of the model in declaration order.
-  defp check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(value, prefix) do
+  defp check_pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields(
+         value,
+         prefix
+       ) do
     check_field(value.label, prefix <> "label", fn field, path ->
-      if longer?(length(String.to_charlist(field)), 40), do: fail(path, "must be at most 40 characters long")
+      if longer?(length(String.to_charlist(field)), 40),
+        do: fail(path, "must be at most 40 characters long")
+
       :ok
     end)
 
     check_field(value.note, prefix <> "note", fn field, path ->
-      if longer?(length(String.to_charlist(field)), 120), do: fail(path, "must be at most 120 characters long")
+      if longer?(length(String.to_charlist(field)), 120),
+        do: fail(path, "must be at most 120 characters long")
+
       :ok
     end)
 
@@ -200,9 +252,15 @@ defmodule PetstoreClient.ConstraintValidator do
   # Checks the properties of the model in declaration order.
   defp check_pet_with_owner(value, prefix) do
     check_field(value.nickname, prefix <> "nickname", fn field, path ->
-      if shorter?(length(String.to_charlist(field)), 2), do: fail(path, "must be at least 2 characters long")
-      if longer?(length(String.to_charlist(field)), 8), do: fail(path, "must be at most 8 characters long")
-      if mismatch?("^(?!admin)[a-z']+$", field), do: fail(path, "must match the pattern ^(?!admin)[a-z']+$")
+      if shorter?(length(String.to_charlist(field)), 2),
+        do: fail(path, "must be at least 2 characters long")
+
+      if longer?(length(String.to_charlist(field)), 8),
+        do: fail(path, "must be at most 8 characters long")
+
+      if mismatch?("^(?!admin)[a-z']+$", field),
+        do: fail(path, "must match the pattern ^(?!admin)[a-z']+$")
+
       :ok
     end)
 
@@ -220,6 +278,7 @@ defmodule PetstoreClient.ConstraintValidator do
       field
       |> Enum.with_index()
       |> Enum.each(fn {item, index} -> validate_value(item, "#{path}[#{index}].") end)
+
       :ok
     end)
 
@@ -252,8 +311,12 @@ defmodule PetstoreClient.ConstraintValidator do
 
   defp end_anchored(<<"[", rest::binary>>, false, acc), do: end_anchored(rest, true, acc <> "[")
   defp end_anchored(<<"]", rest::binary>>, true, acc), do: end_anchored(rest, false, acc <> "]")
-  defp end_anchored(<<"$", rest::binary>>, false, acc), do: end_anchored(rest, false, acc <> "\\z")
-  defp end_anchored(<<byte, rest::binary>>, class?, acc), do: end_anchored(rest, class?, acc <> <<byte>>)
+
+  defp end_anchored(<<"$", rest::binary>>, false, acc),
+    do: end_anchored(rest, false, acc <> "\\z")
+
+  defp end_anchored(<<byte, rest::binary>>, class?, acc),
+    do: end_anchored(rest, class?, acc <> <<byte>>)
 
   # Whether the value divided by the limit is a whole number, within 1e-9.
   defp multiple_of?(value, limit) do

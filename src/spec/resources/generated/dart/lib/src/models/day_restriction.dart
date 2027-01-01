@@ -13,16 +13,17 @@ import '../object_serializer.dart';
 class DayRestriction {
   final int? startDayOfWeek;
 
-  const DayRestriction({
-    this.startDayOfWeek,
-  });
+  const DayRestriction({this.startDayOfWeek});
 
   /// Creates a [DayRestriction] from a JSON map.
   factory DayRestriction.fromJson(Map<String, dynamic> json) {
     try {
-    return DayRestriction(
-      startDayOfWeek: decodeAt('start_day_of_week', () => readInt64OrNull(json['start_day_of_week'])),
-    );
+      return DayRestriction(
+        startDayOfWeek: decodeAt(
+          'start_day_of_week',
+          () => readInt64OrNull(json['start_day_of_week']),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('DayRestriction', e);
     }
@@ -42,9 +43,7 @@ class DayRestriction {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DayRestriction copyWith({
-    Object? startDayOfWeek = copyUnset,
-  }) {
+  DayRestriction copyWith({Object? startDayOfWeek = copyUnset}) {
     return DayRestriction(
       startDayOfWeek: copyField<int>(startDayOfWeek, this.startDayOfWeek),
     );
@@ -57,8 +56,7 @@ class DayRestriction {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DayRestriction &&
-        startDayOfWeek == other.startDayOfWeek;
+    return other is DayRestriction && startDayOfWeek == other.startDayOfWeek;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

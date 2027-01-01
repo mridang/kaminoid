@@ -18,16 +18,17 @@ from ..errors.oauth2_token_exception import OAuth2TokenException
 # The fixed order of the token request body keys shared by every SDK; keys outside it
 # follow, sorted.
 _FORM_KEY_ORDER = (
-    'grant_type',
-    'code',
-    'refresh_token',
-    'username',
-    'password',
-    'client_id',
-    'client_secret',
-    'redirect_uri',
-    'scope',
+    "grant_type",
+    "code",
+    "refresh_token",
+    "username",
+    "password",
+    "client_id",
+    "client_secret",
+    "redirect_uri",
+    "scope",
 )
+
 
 class AuthServerClient:
     """Posts forms to an authorization server over a transport of the SDK, with its
@@ -69,8 +70,11 @@ class AuthServerClient:
             # The decoder error holds the text, which can hold a token, so it is not passed on.
             answer = None
         if not isinstance(answer, dict):
-            raise OAuth2TokenException('The authorization server did not answer with a JSON object')
+            raise OAuth2TokenException(
+                "The authorization server did not answer with a JSON object"
+            )
         return answer
+
 
 def _post_form(
     api_client: ApiClient,
@@ -95,8 +99,8 @@ def _post_form(
     body = urlencode([(key, fields[key]) for key in ordered])
 
     headers: Dict[str, str] = {
-        'Content-Type': 'application/x-www-form-urlencoded',
-        'Accept': 'application/json',
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Accept": "application/json",
     }
     if extra_headers:
         headers.update(extra_headers)
@@ -107,7 +111,9 @@ def _post_form(
     # attacker-controlled endpoint. RFC 6749 §3.2 forbids token-endpoint
     # redirection chains in any case, but we enforce it on the client
     # side for defence in depth.
-    response = api_client.send_request('POST', url, headers, body, no_redirect=True, no_default_headers=True)
+    response = api_client.send_request(
+        "POST", url, headers, body, no_redirect=True, no_default_headers=True
+    )
     # RFC 6749 §3.2 forbids redirects at the token endpoint. With
     # no_redirect=True the transport surfaces the 3xx verbatim rather
     # than replaying the credential-bearing POST, so a 3xx fails closed
@@ -122,6 +128,7 @@ def _post_form(
         raise _parse_oauth2_server_error(response.status_code, response.body)
     return response.body
 
+
 def _parse_oauth2_server_error(status_code: int, body: str) -> OAuth2ServerException:
     """Parse an RFC 6749 §5.2 OAuth2 error response body into a typed
     :class:`OAuth2ServerException`. Falls back to a generic error using the
@@ -131,10 +138,10 @@ def _parse_oauth2_server_error(status_code: int, body: str) -> OAuth2ServerExcep
     except ValueError:
         return OAuth2ServerException(status_code, None, None, None, body)
     if isinstance(parsed, dict):
-        code = parsed.get('error')
+        code = parsed.get("error")
         if isinstance(code, str) and code:
-            description = parsed.get('error_description')
-            uri = parsed.get('error_uri')
+            description = parsed.get("error_description")
+            uri = parsed.get("error_uri")
             return OAuth2ServerException(
                 status_code,
                 code,

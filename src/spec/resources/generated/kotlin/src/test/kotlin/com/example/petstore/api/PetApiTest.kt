@@ -9,13 +9,8 @@
 
 package com.example.petstore.api
 
-import com.example.petstore.errors.ApiException
-import com.example.petstore.errors.SerializationException
 import com.example.petstore.*
-import com.example.petstore.auth.AdminBasicAuthenticator
-import com.example.petstore.auth.ApiKeyHeaderAuthenticator
-import com.example.petstore.auth.Authenticator
-import com.example.petstore.auth.PetStoreBearerAuthenticator
+import com.example.petstore.FakeEngine
 import com.example.petstore.api.options.AddPetOptions
 import com.example.petstore.api.options.AddPetPhotosOptions
 import com.example.petstore.api.options.AttachPetFilesOptions
@@ -31,11 +26,16 @@ import com.example.petstore.api.options.SetPetAvatarJpegOptions
 import com.example.petstore.api.options.SetPetPreferencesOptions
 import com.example.petstore.api.options.UploadPetCertificateOptions
 import com.example.petstore.api.options.UploadPetDocumentOptions
+import com.example.petstore.auth.AdminBasicAuthenticator
+import com.example.petstore.auth.ApiKeyHeaderAuthenticator
+import com.example.petstore.auth.Authenticator
+import com.example.petstore.auth.PetStoreBearerAuthenticator
+import com.example.petstore.errors.ApiException
+import com.example.petstore.errors.SerializationException
 import com.example.petstore.models.*
-import io.ktor.client.HttpClient
-import com.example.petstore.FakeEngine
 import com.example.petstore.respond
 import com.example.petstore.toByteArray
+import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
@@ -48,7 +48,6 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 
 class PetApiTest {
-
     companion object {
         private fun getBaseUrl(): String = ChasmContainer.getBaseUrl()
 
@@ -58,7 +57,8 @@ class PetApiTest {
         // in this suite) exhausts Chasm's connection limits and causes
         // EOFException / Connection refused cascades.
         private val sharedConfig: Configuration by lazy {
-            Configuration.builder()
+            Configuration
+                .builder()
                 .baseUrl(getBaseUrl())
                 .defaultHeader("Authorization", "Bearer test-token")
                 .build()
@@ -228,7 +228,8 @@ class PetApiTest {
         fun callingAnOperationWithRequiredFieldsAndNoOptionsObjectNamesTheFirstMissingField() {
             val ex =
                 assertThrows(RuntimeException::class.java) {
-                    com.example.petstore.api.options.GetPetSummaryOptions(session = forceNull())
+                    com.example.petstore.api.options
+                        .GetPetSummaryOptions(session = forceNull())
                 }
 
             assertTrue(ex.message.orEmpty().contains("session"))
@@ -278,7 +279,8 @@ class PetApiTest {
                         api.getPetSummary(
                             1L,
                             forceNull(),
-                            com.example.petstore.api.options.GetPetSummaryOptions(session = "abc"),
+                            com.example.petstore.api.options
+                                .GetPetSummaryOptions(session = "abc"),
                         )
                     }
                 }
@@ -301,7 +303,8 @@ class PetApiTest {
                 api.getPetSummary(
                     1L,
                     java.time.LocalDate.of(2024, 1, 2),
-                    com.example.petstore.api.options.GetPetSummaryOptions(session = "abc123"),
+                    com.example.petstore.api.options
+                        .GetPetSummaryOptions(session = "abc123"),
                 )
             }
 
@@ -311,17 +314,18 @@ class PetApiTest {
         @Test
         @Tag("misc009")
         @DisplayName("an operation called without an options object sends none of the per call headers")
-        fun anOperationCalledWithoutAnOptionsObjectSendsNoneOfThePerCallHeaders() = runBlocking<Unit> {
-            var perCall: String? = "unset"
-            val api =
-                capturingPetApi("{\"id\":1,\"name\":\"Rex\",\"photoUrls\":[]}") { request, _ ->
-                    perCall = request.headers["X-Per-Call"]
-                }
+        fun anOperationCalledWithoutAnOptionsObjectSendsNoneOfThePerCallHeaders() =
+            runBlocking<Unit> {
+                var perCall: String? = "unset"
+                val api =
+                    capturingPetApi("{\"id\":1,\"name\":\"Rex\",\"photoUrls\":[]}") { request, _ ->
+                        perCall = request.headers["X-Per-Call"]
+                    }
 
-            api.getPetById(1L)
+                api.getPetById(1L)
 
-            assertNull(perCall)
-        }
+                assertNull(perCall)
+            }
 
         @Test
         @Tag("misc012")
@@ -377,7 +381,11 @@ class PetApiTest {
         @DisplayName("a transport failure keeps the underlying transport error reachable as its cause")
         fun aTransportFailureKeepsTheUnderlyingTransportErrorReachableAsItsCause() {
             val engine = FakeEngine { throw java.io.IOException("refused") }
-            val transport = com.example.petstore.TransportOptions.builder().maxRetries(0).build()
+            val transport =
+                com.example.petstore.TransportOptions
+                    .builder()
+                    .maxRetries(0)
+                    .build()
             val api = PetApi(DefaultApiClient(HttpClient(engine), transport), Configuration.builder().baseUrl("http://localhost").build())
 
             val ex = assertThrows(com.example.petstore.errors.NetworkException::class.java) { runBlocking { api.getPetById(1L) } }
@@ -433,10 +441,11 @@ class PetApiTest {
         @Tag("operations022")
         @DisplayName("adding a pet sends the pet and returns the stored pet")
         fun testAddPet() {
-            val pet = Pet(
-                name = "TestDog",
-                photoUrls = setOf("http://example.com/photo.jpg")
-            )
+            val pet =
+                Pet(
+                    name = "TestDog",
+                    photoUrls = setOf("http://example.com/photo.jpg"),
+                )
 
             val result = runBlocking { sharedSchemeApi.addPet(pet) }
 
@@ -452,10 +461,11 @@ class PetApiTest {
             // credentials configured on the client (the default Authorization
             // header set on sharedConfig), which must satisfy the secured
             // endpoint.
-            val pet = Pet(
-                name = "DefaultCredsDog",
-                photoUrls = setOf("http://example.com/photo.jpg")
-            )
+            val pet =
+                Pet(
+                    name = "DefaultCredsDog",
+                    photoUrls = setOf("http://example.com/photo.jpg"),
+                )
 
             val result = runBlocking { api.addPet(pet) }
 
@@ -467,10 +477,11 @@ class PetApiTest {
         @Tag("operations025")
         @DisplayName("add pet with http info returns the full result with its status code")
         fun testAddPetWithHttpInfo() {
-            val pet = Pet(
-                name = "TestDog",
-                photoUrls = setOf("http://example.com/photo.jpg")
-            )
+            val pet =
+                Pet(
+                    name = "TestDog",
+                    photoUrls = setOf("http://example.com/photo.jpg"),
+                )
 
             val result = runBlocking { sharedSchemeApi.addPetWithHttpInfo(pet) }
 
@@ -505,10 +516,11 @@ class PetApiTest {
         @Tag("operations087")
         @DisplayName("updating a pet sends the pet and returns the updated pet")
         fun testUpdatePet() {
-            val pet = Pet(
-                name = "UpdatedDog",
-                photoUrls = setOf("http://example.com/updated.jpg")
-            )
+            val pet =
+                Pet(
+                    name = "UpdatedDog",
+                    photoUrls = setOf("http://example.com/updated.jpg"),
+                )
 
             val result = runBlocking { api.updatePet(1L, pet) }
 
@@ -519,10 +531,11 @@ class PetApiTest {
         @Tag("operations088")
         @DisplayName("update pet with http info returns the full result with its status code")
         fun testUpdatePetWithHttpInfo() {
-            val pet = Pet(
-                name = "UpdatedDog",
-                photoUrls = setOf("http://example.com/updated.jpg")
-            )
+            val pet =
+                Pet(
+                    name = "UpdatedDog",
+                    photoUrls = setOf("http://example.com/updated.jpg"),
+                )
 
             val result = runBlocking { api.updatePetWithHttpInfo(1L, pet) }
 
@@ -551,11 +564,12 @@ class PetApiTest {
         @Tag("operations039")
         @DisplayName("finding pets by status returns the matching pets")
         fun testFindPetsByStatus() {
-            val result = runBlocking {
-                api.findPetsByStatus(
-                    FindPetsByStatusOptions(status = "available")
-                )
-            }
+            val result =
+                runBlocking {
+                    api.findPetsByStatus(
+                        FindPetsByStatusOptions(status = "available"),
+                    )
+                }
 
             assertNotNull(result)
             assertTrue(result!!.isNotEmpty())
@@ -565,11 +579,12 @@ class PetApiTest {
         @Tag("operations042")
         @DisplayName("find pets by status with http info returns the full result with its status code")
         fun testFindPetsByStatusWithHttpInfo() {
-            val result = runBlocking {
-                api.findPetsByStatusWithHttpInfo(
-                    FindPetsByStatusOptions(status = "available")
-                )
-            }
+            val result =
+                runBlocking {
+                    api.findPetsByStatusWithHttpInfo(
+                        FindPetsByStatusOptions(status = "available"),
+                    )
+                }
 
             assertNotNull(result)
             assertTrue(result.statusCode in 200..299)
@@ -760,16 +775,17 @@ class PetApiTest {
         @Tag("operations058")
         @DisplayName("getting a pet tag returns the tag")
         fun testGetPetTag() {
-            val result = runBlocking {
-                api.getPetTag(
-                    5L,
-                    "cute",
-                    GetPetTagOptions(
-                        colors = listOf("blue", "black"),
-                        sizes = listOf("S", "M"),
-                    ),
-                )
-            }
+            val result =
+                runBlocking {
+                    api.getPetTag(
+                        5L,
+                        "cute",
+                        GetPetTagOptions(
+                            colors = listOf("blue", "black"),
+                            sizes = listOf("S", "M"),
+                        ),
+                    )
+                }
 
             assertNotNull(result)
         }
@@ -825,7 +841,6 @@ class PetApiTest {
     @Nested
     @DisplayName("Mock tests")
     inner class MockTests {
-
         @Test
         @Tag("operations063")
         @DisplayName("get pet avatar thumbnail rejects malformed base64 with a serialization error")
@@ -1369,7 +1384,13 @@ class PetApiTest {
 
                 val ex =
                     assertThrows(ApiException::class.java) {
-                        runBlocking { api.getPetById(1L, com.example.petstore.api.options.GetPetByIdOptions(maxRetries = 0)) }
+                        runBlocking {
+                            api.getPetById(
+                                1L,
+                                com.example.petstore.api.options
+                                    .GetPetByIdOptions(maxRetries = 0),
+                            )
+                        }
                     }
                 assertEquals(expected, ex::class.java, "wrong class for status $status")
                 assertEquals(status, ex.statusCode)
@@ -1634,7 +1655,12 @@ class PetApiTest {
                         headers = headersOf("Content-Type", contentType),
                     )
                 }
-            val config = Configuration.builder().baseUrl("http://localhost").defaultQueryParams(defaultQueryParams).build()
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultQueryParams(defaultQueryParams)
+                    .build()
             return PetApi(DefaultApiClient(HttpClient(engine)), config)
         }
 
@@ -2036,7 +2062,12 @@ class PetApiTest {
             val cookie =
                 assertThrows(IllegalArgumentException::class.java) {
                     runBlocking {
-                        api.getPetSummary(1L, java.time.LocalDate.of(2024, 1, 2), com.example.petstore.api.options.GetPetSummaryOptions(session = ""))
+                        api.getPetSummary(
+                            1L,
+                            java.time.LocalDate.of(2024, 1, 2),
+                            com.example.petstore.api.options
+                                .GetPetSummaryOptions(session = ""),
+                        )
                     }
                 }
             assertEquals("Missing the required parameter 'session' when calling PetApi.getPetSummary", cookie.message)
@@ -2213,16 +2244,22 @@ class PetApiTest {
             // requestUrl and shouldRetry (F827, D208, D405, D961, D966, D1101).
             val opts = FindPetsByStatusOptions(status = "available")
             assertNotNull(opts)
-            val callSettingsOnly = com.example.petstore.api.options.GetPetByIdOptions(timeout = 1000L, maxRetries = 0)
+            val callSettingsOnly =
+                com.example.petstore.api.options
+                    .GetPetByIdOptions(timeout = 1000L, maxRetries = 0)
             assertEquals(1000L, callSettingsOnly.timeout)
             assertEquals(
                 listOf("headers", "maxRetries", "omitHeaders", "rawBody", "rawQuery", "requestUrl", "shouldRetry", "timeout"),
-                com.example.petstore.api.options.GetPetByIdOptions::class.java.declaredFields.map { it.name }.sorted(),
+                com.example.petstore.api.options.GetPetByIdOptions::class.java.declaredFields
+                    .map { it.name }
+                    .sorted(),
             )
             // AddPetOptions (secured op) carries no auth field either.
             assertEquals(
                 listOf("headers", "maxRetries", "omitHeaders", "rawBody", "rawQuery", "requestUrl", "shouldRetry", "timeout"),
-                AddPetOptions::class.java.declaredFields.map { it.name }.sorted(),
+                AddPetOptions::class.java.declaredFields
+                    .map { it.name }
+                    .sorted(),
             )
         }
 
@@ -2230,11 +2267,12 @@ class PetApiTest {
         @Tag("authintegration011")
         @DisplayName("has no per call authenticator on any Options object")
         fun noOptionsObjectHasAnAuthField() {
-            val optionClasses = listOf(
-                FindPetsByStatusOptions::class.java,
-                AddPetOptions::class.java,
-                com.example.petstore.api.options.GetPetByIdOptions::class.java,
-            )
+            val optionClasses =
+                listOf(
+                    FindPetsByStatusOptions::class.java,
+                    AddPetOptions::class.java,
+                    com.example.petstore.api.options.GetPetByIdOptions::class.java,
+                )
             for (cls in optionClasses) {
                 assertFalse(cls.declaredFields.any { it.name == "auth" }, "${cls.simpleName} must not carry an auth field")
             }
@@ -3143,7 +3181,12 @@ class PetApiTest {
             val ex =
                 assertThrows(IllegalArgumentException::class.java) {
                     runBlocking {
-                        api.getPetSummary(7L, LocalDate.of(2024, 1, 15), com.example.petstore.api.options.GetPetSummaryOptions(session = ""))
+                        api.getPetSummary(
+                            7L,
+                            LocalDate.of(2024, 1, 15),
+                            com.example.petstore.api.options
+                                .GetPetSummaryOptions(session = ""),
+                        )
                     }
                 }
 
@@ -3297,7 +3340,8 @@ class PetApiTest {
             assertEquals("https://eu.mirror.example.com/it's/v1", mirror.getUrl())
             assertEquals(
                 listOf("a&b", "it's"),
-                PetApi.GetMultiServerPetInfoServer.Channel.entries.map { it.value },
+                PetApi.GetMultiServerPetInfoServer.Channel.entries
+                    .map { it.value },
             )
         }
 
@@ -3429,7 +3473,7 @@ class PetApiTest {
         }
     }
 
-    /* One request a [PetRecorder] saw: the method and the target, the headers and the body. */
+    // One request a [PetRecorder] saw: the method and the target, the headers and the body.
     private class PetExchange(
         val line: String,
         private val headers: com.sun.net.httpserver.Headers,
@@ -3438,12 +3482,15 @@ class PetApiTest {
         fun header(name: String): String? = headers.getFirst(name)
     }
 
-    /* A server that answers every request with a pet, after the statuses it is given, and keeps the requests. */
-    private class PetRecorder(vararg statuses: Int) : AutoCloseable {
+    // A server that answers every request with a pet, after the statuses it is given, and keeps the requests.
+    private class PetRecorder(
+        vararg statuses: Int,
+    ) : AutoCloseable {
         val seen: MutableList<PetExchange> = java.util.concurrent.CopyOnWriteArrayList()
         private val server =
             com.sun.net.httpserver.HttpServer.create(
-                java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0,
+                java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0),
+                0,
             )
         val url = "http://127.0.0.1:${server.address.port}"
 
@@ -3479,7 +3526,12 @@ class PetApiTest {
         ): PetApi =
             PetApi(
                 DefaultApiClient(TransportOptions.builder().defaultHeaders(mapOf("X-Transport" to "t")).build()),
-                Configuration.builder().baseUrl("${server.url}/v1").defaultHeaders(defaults).callHook(hook).build(),
+                Configuration
+                    .builder()
+                    .baseUrl("${server.url}/v1")
+                    .defaultHeaders(defaults)
+                    .callHook(hook)
+                    .build(),
                 null,
                 mapOf("petStoreBearer" to PetStoreBearerAuthenticator(server.url, "t0")),
             )
@@ -3519,8 +3571,14 @@ class PetApiTest {
                 }
                 // A transport written by hand before the option existed gets the call without the configured header.
                 val old = CapturingApiClient()
-                PetApi(old, Configuration.builder().baseUrl("http://localhost").defaultHeaders(mapOf("X-Config" to "c", "X-Kept" to "k")).build())
-                    .deletePet(7L, options = DeletePetOptions(omitHeaders = listOf("x-config")))
+                PetApi(
+                    old,
+                    Configuration
+                        .builder()
+                        .baseUrl("http://localhost")
+                        .defaultHeaders(mapOf("X-Config" to "c", "X-Kept" to "k"))
+                        .build(),
+                ).deletePet(7L, options = DeletePetOptions(omitHeaders = listOf("x-config")))
                 assertNull(old.capturedHeaders["X-Config"])
                 assertEquals("k", old.capturedHeaders["X-Kept"])
             }
@@ -3607,9 +3665,13 @@ class PetApiTest {
                 assertTrue(api.credentialAllowed("http://my_host:8080/x", "http://my_host:8080", emptyList()))
                 for (
                 foreign in listOf(
-                    "http://api.example.test/x", "https://api.example.test:8443/x", "https://files.example.test/x",
-                    "https://user@api.example.test/x", "https://other.test\\@api.example.test/x",
-                    "https://api.example.test\\.other.test/x", "https://api.example.test.other.test/x",
+                    "http://api.example.test/x",
+                    "https://api.example.test:8443/x",
+                    "https://files.example.test/x",
+                    "https://user@api.example.test/x",
+                    "https://other.test\\@api.example.test/x",
+                    "https://api.example.test\\.other.test/x",
+                    "https://api.example.test.other.test/x",
                 )
                 ) {
                     assertFalse(api.credentialAllowed(foreign, home, emptyList()), foreign)
@@ -3797,13 +3859,20 @@ class PetApiTest {
         // The attempt number and the compression are in place, and so are the headers of an event stream.
         private suspend fun builtRequestHasTheAttemptNumberTheCompressionAndTheHeadersOfAnEventStream() {
             val transport =
-                TransportOptions.builder().attemptHeader("X-Attempt-Number").compressRequests(true).build()
+                TransportOptions
+                    .builder()
+                    .attemptHeader("X-Attempt-Number")
+                    .compressRequests(true)
+                    .build()
             DefaultApiClient(transport).use { client ->
                 val config = Configuration.builder().baseUrl("https://api.example.test").build()
                 val built = PetApi(client, config).addPetAsRequest(tom())
                 assertEquals("1", built.headers["X-Attempt-Number"])
                 assertEquals("gzip", built.headers["Content-Encoding"])
-                val text = java.util.zip.GZIPInputStream((built.body as ByteArray).inputStream()).use { String(it.readAllBytes(), Charsets.UTF_8) }
+                val text =
+                    java.util.zip
+                        .GZIPInputStream((built.body as ByteArray).inputStream())
+                        .use { String(it.readAllBytes(), Charsets.UTF_8) }
                 assertTrue(text.contains("\"name\":\"tom\""), text)
 
                 val store = StoreApi(client, config)
@@ -3838,7 +3907,8 @@ class PetApiTest {
                 val release = java.util.concurrent.CountDownLatch(1)
                 val server =
                     com.sun.net.httpserver.HttpServer.create(
-                        java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0,
+                        java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0),
+                        0,
                     )
                 server.createContext("/") { exchange ->
                     exchange.responseHeaders.set("Content-Type", "application/json")
@@ -3882,7 +3952,9 @@ class PetApiTest {
 
     // A hand-written fake of the group: a proxy that records every call that reaches it
     // (default methods run their body, so a convenience overload lands on the full form).
-    private class FakePetApi(private val failWith: Throwable? = null) {
+    private class FakePetApi(
+        private val failWith: Throwable? = null,
+    ) {
         val calls = mutableListOf<Pair<String, List<Any?>>>()
 
         fun asInterface(): com.example.petstore.api.PetApiInterface =
@@ -3892,7 +3964,8 @@ class PetApiTest {
             ) { proxy, method, args ->
                 val arguments = args?.toList() ?: emptyList()
                 if (method.isDefault) {
-                    java.lang.reflect.InvocationHandler.invokeDefault(proxy, method, *arguments.toTypedArray())
+                    java.lang.reflect.InvocationHandler
+                        .invokeDefault(proxy, method, *arguments.toTypedArray())
                 } else {
                     calls.add(method.name to arguments.dropLast(1))
                     if (failWith != null) throw failWith
@@ -3902,7 +3975,10 @@ class PetApiTest {
     }
 
     // Code under test: it takes the group interface, never the generated class.
-    private suspend fun lookUp(api: com.example.petstore.api.PetApiInterface, id: Long): Pet = api.getPetById(id)
+    private suspend fun lookUp(
+        api: com.example.petstore.api.PetApiInterface,
+        id: Long,
+    ): Pet = api.getPetById(id)
 
     // The handler a caller writes once for the typed error.
     private fun classify(block: suspend () -> Unit): String =
@@ -3930,7 +4006,9 @@ class PetApiTest {
     @Tag("mocking004")
     @DisplayName("a fake raises the SDK typed error from an operation as the real client does")
     fun fakeRaisesTheTypedErrorTheCallerHandles() {
-        val typed = com.example.petstore.errors.NotFoundException("Pet not found")
+        val typed =
+            com.example.petstore.errors
+                .NotFoundException("Pet not found")
         val fake = FakePetApi(typed)
         val engine =
             FakeEngine { _ ->
@@ -3967,13 +4045,13 @@ class PetApiTest {
     private fun findPetsByStatusInfo(): com.example.petstore.CallInfo {
         val told = mutableListOf<com.example.petstore.CallInfo>()
         val config =
-            Configuration.builder()
+            Configuration
+                .builder()
                 .baseUrl("http://localhost")
                 .callHook { info, _ ->
                     told.add(info)
                     null
-                }
-                .build()
+                }.build()
         val engine =
             FakeEngine { _ ->
                 respond(content = "[]", headers = headersOf("Content-Type", "application/json"))
@@ -4041,13 +4119,13 @@ class PetApiTest {
         val sent = mutableListOf<String>()
         val refusal = IllegalStateException("refused")
         val config =
-            Configuration.builder()
+            Configuration
+                .builder()
                 .baseUrl("http://localhost")
                 .callHook { info, _ ->
                     if ("adoptions" in info.tags) throw refusal
                     null
-                }
-                .build()
+                }.build()
         val engine =
             FakeEngine { request ->
                 sent.add(request.url.toString())

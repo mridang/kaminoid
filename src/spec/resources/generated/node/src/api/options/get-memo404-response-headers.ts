@@ -1,6 +1,6 @@
-import { SerializationException } from '../../errors/serialization-exception.js';
+import { SerializationException } from "../../errors/serialization-exception.js";
 
-import type { ResponseHeaders } from '../../response-headers.js';
+import type { ResponseHeaders } from "../../response-headers.js";
 
 /**
  * The headers the success response of the getMemo operation declares,
@@ -13,11 +13,9 @@ export class GetMemo404ResponseHeaders {
   readonly retryAfter: number | undefined;
 
   private constructor(headers: ResponseHeaders) {
-    this.xRequestId = readHeader(headers, 'X-Request-Id', (value) =>
-      value
-    );
-    this.retryAfter = readHeader(headers, 'Retry-After', (value) =>
-      parseIntegerHeader('Retry-After', 'long', value)
+    this.xRequestId = readHeader(headers, "X-Request-Id", (value) => value);
+    this.retryAfter = readHeader(headers, "Retry-After", (value) =>
+      parseIntegerHeader("Retry-After", "long", value),
     );
   }
 
@@ -36,24 +34,38 @@ export class GetMemo404ResponseHeaders {
 }
 
 /** The value of the header with this name in any case, parsed, or undefined when it is absent. */
-function readHeader<T>(headers: ResponseHeaders, wireName: string, parse: (value: string) => T): T | undefined {
+function readHeader<T>(
+  headers: ResponseHeaders,
+  wireName: string,
+  parse: (value: string) => T,
+): T | undefined {
   const value = headers.get(wireName);
   return value === undefined ? undefined : parse(value);
 }
 
 /** The error for a header value that does not parse as its declared type. */
-function invalidHeader(wireName: string, kind: string, value: string): SerializationException {
-  return new SerializationException(`Response header '${wireName}' is not a valid ${kind}: '${value}'`);
+function invalidHeader(
+  wireName: string,
+  kind: string,
+  value: string,
+): SerializationException {
+  return new SerializationException(
+    `Response header '${wireName}' is not a valid ${kind}: '${value}'`,
+  );
 }
 
 /** A base-10 integer with an optional sign. */
-function parseIntegerHeader(wireName: string, kind: string, value: string): number {
+function parseIntegerHeader(
+  wireName: string,
+  kind: string,
+  value: string,
+): number {
   if (!/^[+-]?\d+$/.test(value)) {
     throw invalidHeader(wireName, kind, value);
   }
   const number = Number(value);
   /* A plain integer is 32 bits wide in every SDK; a long is 64 bits. */
-  if (kind === 'integer' && (number < -2147483648 || number > 2147483647)) {
+  if (kind === "integer" && (number < -2147483648 || number > 2147483647)) {
     throw invalidHeader(wireName, kind, value);
   }
   return number;

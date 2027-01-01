@@ -9,14 +9,15 @@
 
 from enum import Enum
 
+
 class Color(str, Enum):
     """
     A standalone, reusable colour enumeration
     """
 
-    RED = 'red'
-    GREEN = 'green'
-    BLUE = 'blue'
+    RED = "red"
+    GREEN = "green"
+    BLUE = "blue"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

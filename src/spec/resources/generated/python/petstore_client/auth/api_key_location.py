@@ -9,9 +9,10 @@
 
 from enum import Enum
 
+
 class ApiKeyLocation(Enum):
     """Location where the API key should be sent."""
 
-    HEADER = 'header'
-    QUERY = 'query'
-    COOKIE = 'cookie'
+    HEADER = "header"
+    QUERY = "query"
+    COOKIE = "cookie"

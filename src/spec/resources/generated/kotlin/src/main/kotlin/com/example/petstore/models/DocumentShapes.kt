@@ -13,92 +13,100 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class DocumentShapes(
-  /**
-   * Signers, each a list of the fields to collect.
-   *
-   * Example: `\[\[email\], \[email\]\]`
-   */
-  @SerialName("signers")
-  val signers: List<List<SignersEnum>>? = null,
-  /**
-   * The `mode` property.
-   */
-  @SerialName("mode")
-  val mode: ModeEnum? = null,
-  /**
-   * A regular expression used for validation.
-   *
-   * Example: `(^\[a-zA-Z0-9._%+-\]+)`
-   */
-  @SerialName("validation")
-  val validation: String? = null,
-  /**
-   * The sort direction of the matching documents.
-   */
-  @SerialName("direction")
-  val direction: DirectionEnum? = null,
+    /**
+     * Signers, each a list of the fields to collect.
+     *
+     * Example: `\[\[email\], \[email\]\]`
+     */
+    @SerialName("signers")
+    val signers: List<List<SignersEnum>>? = null,
+    /**
+     * The `mode` property.
+     */
+    @SerialName("mode")
+    val mode: ModeEnum? = null,
+    /**
+     * A regular expression used for validation.
+     *
+     * Example: `(^\[a-zA-Z0-9._%+-\]+)`
+     */
+    @SerialName("validation")
+    val validation: String? = null,
+    /**
+     * The sort direction of the matching documents.
+     */
+    @SerialName("direction")
+    val direction: DirectionEnum? = null,
 ) {
+    @Serializable
+    enum class SignersEnum(
+        val value: String,
+    ) {
+        @SerialName("email")
+        EMAIL("email"),
+        ;
 
-  @Serializable
-  enum class SignersEnum(val value: String) {
-    @SerialName("email")
-    EMAIL("email");
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-      fun fromValue(value: String): SignersEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum SignersEnum")
+        companion object {
+            fun fromValue(value: String): SignersEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum SignersEnum")
+        }
     }
-  }
 
-  @Serializable
-  enum class ModeEnum(val value: String) {
-    @SerialName("on")
-    ON("on"),
-    @SerialName("off")
-    OFF("off");
+    @Serializable
+    enum class ModeEnum(
+        val value: String,
+    ) {
+        @SerialName("on")
+        ON("on"),
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        @SerialName("off")
+        OFF("off"),
+        ;
 
-    companion object {
-      fun fromValue(value: String): ModeEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum ModeEnum")
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
+
+        companion object {
+            fun fromValue(value: String): ModeEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum ModeEnum")
+        }
     }
-  }
 
-  @Serializable
-  enum class DirectionEnum(val value: String) {
-    @SerialName("ASC")
-    ASC("ASC"),
-    @SerialName("DESC")
-    DESC("DESC"),
-    @SerialName("asc")
-    ASC2("asc"),
-    @SerialName("desc")
-    DESC2("desc");
+    @Serializable
+    enum class DirectionEnum(
+        val value: String,
+    ) {
+        @SerialName("ASC")
+        ASC("ASC"),
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        @SerialName("DESC")
+        DESC("DESC"),
 
-    companion object {
-      fun fromValue(value: String): DirectionEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum DirectionEnum")
+        @SerialName("asc")
+        ASC2("asc"),
+
+        @SerialName("desc")
+        DESC2("desc"),
+        ;
+
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
+
+        companion object {
+            fun fromValue(value: String): DirectionEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum DirectionEnum")
+        }
     }
-  }
 }

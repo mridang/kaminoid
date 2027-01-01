@@ -46,5 +46,14 @@ defmodule PetstoreClient.OperationMetadata do
         }
 
   @enforce_keys [:operation_id, :method, :url_template]
-  defstruct [:operation_id, :method, :url_template, tags: [], summary: "", deprecated: false, security: [], extensions: %{}]
+  defstruct [
+    :operation_id,
+    :method,
+    :url_template,
+    tags: [],
+    summary: "",
+    deprecated: false,
+    security: [],
+    extensions: %{}
+  ]
 end

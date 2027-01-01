@@ -9,28 +9,25 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import JsonNumber
-from typing import Dict
-from typing import List
-from typing import Optional
-from typing import Set
-from decimal import Decimal
-from enum import Enum
+from typing import Dict, List, Optional, Set, Union
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, JsonNumber, hash_model
+
 
 class DecimalContainers(ApiModel):
     """
     DecimalContainers
     """
 
-    amounts: Optional[List[JsonNumber]] = Field(default=None, alias='amounts')
-    unique_amounts: Optional[Set[JsonNumber]] = Field(default=None, alias='uniqueAmounts')
-    amounts_by_name: Optional[Dict[str, JsonNumber]] = Field(default=None, alias='amountsByName')
+    amounts: Optional[List[JsonNumber]] = Field(default=None, alias="amounts")
+    unique_amounts: Optional[Set[JsonNumber]] = Field(
+        default=None, alias="uniqueAmounts"
+    )
+    amounts_by_name: Optional[Dict[str, JsonNumber]] = Field(
+        default=None, alias="amountsByName"
+    )
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -45,14 +42,15 @@ class DecimalContainers(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 DecimalContainersDict = typing.TypedDict(
-    'DecimalContainersDict',
+    "DecimalContainersDict",
     {
-        'amounts': 'Optional[List[JsonNumber]]',
-        'uniqueAmounts': 'Optional[Union[Set[JsonNumber], List[JsonNumber]]]',
-        'amountsByName': 'Optional[Dict[str, JsonNumber]]',
+        "amounts": "Optional[List[JsonNumber]]",
+        "uniqueAmounts": "Optional[Union[Set[JsonNumber], List[JsonNumber]]]",
+        "amountsByName": "Optional[Dict[str, JsonNumber]]",
     },
     total=False,
 )

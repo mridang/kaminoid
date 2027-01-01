@@ -21,7 +21,11 @@ defmodule PetstoreClient.CallHookTest do
       if opts[:nothing] do
         nil
       else
-        {Map.put(headers, "X-Order", Map.get(headers, "X-Order", "") <> Atom.to_string(opts.name)), opts}
+        {Map.put(
+           headers,
+           "X-Order",
+           Map.get(headers, "X-Order", "") <> Atom.to_string(opts.name)
+         ), opts}
       end
     end
 
@@ -56,14 +60,20 @@ defmodule PetstoreClient.CallHookTest do
 
   @tag bhv: "hooks020"
   test "chained hooks start in order finish their observers in reverse and skip a no op hook" do
-    chained = PetstoreClient.CallHook.chain([hook(:a), hook(:skipped, %{nothing: true}), hook(:b)])
+    chained =
+      PetstoreClient.CallHook.chain([hook(:a), hook(:skipped, %{nothing: true}), hook(:b)])
 
     {headers, observer} = PetstoreClient.CallHook.start_one(chained, info(), %{})
 
     assert headers == %{"X-Order" => "ab"}
     assert events() == [started: :a, started: :skipped, started: :b]
 
-    :ok = PetstoreClient.CallHook.finish_one(chained, observer, %PetstoreClient.CallOutcome{status_code: 200, headers: %{}, duration: %Duration{}})
+    :ok =
+      PetstoreClient.CallHook.finish_one(chained, observer, %PetstoreClient.CallOutcome{
+        status_code: 200,
+        headers: %{},
+        duration: %Duration{}
+      })
 
     assert events() == [finished: :b, finished: :a]
   end
@@ -73,25 +83,51 @@ defmodule PetstoreClient.CallHookTest do
     refusal = RuntimeError.exception("refused")
 
     chained =
-      PetstoreClient.CallHook.chain([hook(:a), hook(:b, %{watch: true}), hook(:refusing, %{start_raises: refusal}), hook(:c)])
+      PetstoreClient.CallHook.chain([
+        hook(:a),
+        hook(:b, %{watch: true}),
+        hook(:refusing, %{start_raises: refusal}),
+        hook(:c)
+      ])
 
-    assert_raise RuntimeError, "refused", fn -> PetstoreClient.CallHook.start_one(chained, info(), %{}) end
+    assert_raise RuntimeError, "refused", fn ->
+      PetstoreClient.CallHook.start_one(chained, info(), %{})
+    end
 
-    assert_received {:outcome, %PetstoreClient.CallOutcome{status_code: 0, headers: nil, error: ^refusal, duration: %Duration{second: 0}}}
+    assert_received {:outcome,
+                     %PetstoreClient.CallOutcome{
+                       status_code: 0,
+                       headers: nil,
+                       error: ^refusal,
+                       duration: %Duration{second: 0}
+                     }}
+
     assert events() == [started: :a, started: :b, started: :refusing, finished: :b, finished: :a]
   end
 
   @tag bhv: "langelixir098"
   test "a later hook that exits or throws from start is reported to the observers as a tagged tuple" do
-    chained = PetstoreClient.CallHook.chain([hook(:a, %{watch: true}), hook(:exiting, %{start_exits: :shutdown})])
+    chained =
+      PetstoreClient.CallHook.chain([
+        hook(:a, %{watch: true}),
+        hook(:exiting, %{start_exits: :shutdown})
+      ])
 
     assert catch_exit(PetstoreClient.CallHook.start_one(chained, info(), %{})) == :shutdown
-    assert_received {:outcome, %PetstoreClient.CallOutcome{status_code: 0, error: {:exit, :shutdown}}}
 
-    chained = PetstoreClient.CallHook.chain([hook(:a, %{watch: true}), hook(:throwing, %{start_throws: :boom})])
+    assert_received {:outcome,
+                     %PetstoreClient.CallOutcome{status_code: 0, error: {:exit, :shutdown}}}
+
+    chained =
+      PetstoreClient.CallHook.chain([
+        hook(:a, %{watch: true}),
+        hook(:throwing, %{start_throws: :boom})
+      ])
 
     assert catch_throw(PetstoreClient.CallHook.start_one(chained, info(), %{})) == :boom
-    assert_received {:outcome, %PetstoreClient.CallOutcome{status_code: 0, error: {:throw, :boom}}}
+
+    assert_received {:outcome,
+                     %PetstoreClient.CallOutcome{status_code: 0, error: {:throw, :boom}}}
   end
 
   @tag bhv: "hooks024"
@@ -105,12 +141,17 @@ defmodule PetstoreClient.CallHookTest do
 
   @tag bhv: "langelixir042"
   test "every call hook observer is finished even when one of them fails" do
-    chained = PetstoreClient.CallHook.chain([hook(:a), hook(:b, %{finish_raises: true}), hook(:c)])
+    chained =
+      PetstoreClient.CallHook.chain([hook(:a), hook(:b, %{finish_raises: true}), hook(:c)])
 
     {_headers, observer} = PetstoreClient.CallHook.start_one(chained, info(), %{})
     events()
 
-    assert :ok = PetstoreClient.CallHook.finish_one(chained, observer, %PetstoreClient.CallOutcome{duration: %Duration{}})
+    assert :ok =
+             PetstoreClient.CallHook.finish_one(chained, observer, %PetstoreClient.CallOutcome{
+               duration: %Duration{}
+             })
+
     assert events() == [finished: :c, finished: :b, finished: :a]
   end
 
@@ -133,7 +174,10 @@ defmodule PetstoreClient.CallHookTest do
     id = :"recording_#{System.unique_integer([:positive])}"
     test = self()
     only_mine = {fn event, _extra -> if event.meta.pid == test, do: event, else: :stop end, nil}
-    :ok = :logger.add_handler(id, __MODULE__, %{config: %{pid: test}, filters: [only_mine: only_mine]})
+
+    :ok =
+      :logger.add_handler(id, __MODULE__, %{config: %{pid: test}, filters: [only_mine: only_mine]})
+
     fun.()
     :ok = :logger.remove_handler(id)
     collected([])
@@ -178,7 +222,9 @@ defmodule PetstoreClient.CallHookTest do
   @tag bhv: "logging001"
   test "the logging hook writes one debug record with the agreed fields" do
     assert [{:debug, report}] = logged_call()
-    assert Enum.map_join(report, ",", fn {name, _value} -> name end) == "message,operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id"
+
+    assert Enum.map_join(report, ",", fn {name, _value} -> name end) ==
+             "message,operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id"
   end
 
   @tag :capture_log

@@ -13,35 +13,30 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Memo(
-  /**
-   * The `memoId` property.
-   */
-  @SerialName("memoId")
-  val memoId: String,
-  /**
-   * The `text` property.
-   */
-  @SerialName("text")
-  val text: String? = null,
-  /**
-   * The `roots` property.
-   */
-  @SerialName("roots")
-  val roots: PackageRoots? = null,
-  /**
-   * The `quota` property.
-   */
-  @SerialName("quota")
-  val quota: Quota? = null,
-) {
-}
+    /**
+     * The `memoId` property.
+     */
+    @SerialName("memoId")
+    val memoId: String,
+    /**
+     * The `text` property.
+     */
+    @SerialName("text")
+    val text: String? = null,
+    /**
+     * The `roots` property.
+     */
+    @SerialName("roots")
+    val roots: PackageRoots? = null,
+    /**
+     * The `quota` property.
+     */
+    @SerialName("quota")
+    val quota: Quota? = null,
+)

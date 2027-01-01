@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,20 +14,15 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** PetCriteria. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetCriteria.Builder.class)
 public class PetCriteria {
 
-  /**
-   * The {@code breed} property.
-   */
+  /** The {@code breed} property. */
   @JsonProperty("breed")
   @Nullable
   public final String breed;
 
-  /**
-   * The {@code minAge} property.
-   */
+  /** The {@code minAge} property. */
   @JsonProperty("min_age")
   @Nullable
   public final Integer minAge;
@@ -41,10 +37,8 @@ public class PetCriteria {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private PetCriteria(Builder builder) {
     builder.requireNullableProperties();
-    this.breed =
-        builder.breed;
-    this.minAge =
-        builder.minAge;
+    this.breed = builder.breed;
+    this.minAge = builder.minAge;
   }
 
   /**
@@ -57,8 +51,8 @@ public class PetCriteria {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -108,8 +102,7 @@ public class PetCriteria {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -136,7 +129,8 @@ public class PetCriteria {
     if (!(o instanceof PetCriteria other)) {
       return false;
     }
-    return java.util.Objects.equals(this.breed, other.breed) && java.util.Objects.equals(this.minAge, other.minAge);
+    return java.util.Objects.equals(this.breed, other.breed)
+        && java.util.Objects.equals(this.minAge, other.minAge);
   }
 
   @Override

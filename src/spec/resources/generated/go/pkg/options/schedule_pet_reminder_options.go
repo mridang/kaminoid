@@ -2,11 +2,8 @@
 
 package options
 
-import (
-)
-
 // SchedulePetReminderOptions carries the parameters for the SchedulePetReminder operation.
 type SchedulePetReminderOptions struct {
-	Channel string
+	Channel       string
 	SnoozeMinutes *int64
 }

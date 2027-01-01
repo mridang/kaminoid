@@ -15,13 +15,13 @@ use std::pin::Pin;
 
 use std::sync::Arc;
 
-use crate::errors::configuration_exception::ConfigurationException;
 use crate::api_client::ApiClient;
 use crate::auth::http_aware_authenticator::HttpAwareAuthenticator;
 use crate::auth::oauth::client_auth_method::{client_credentials, ClientAuthMethod};
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::OAuth2TokenManager;
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
+use crate::errors::configuration_exception::ConfigurationException;
 
 /// Authenticator for the OAuth2 Resource Owner Password flow.
 ///
@@ -60,7 +60,12 @@ impl OAuth2PasswordAuthenticator {
         scopes: Vec<String>,
         refresh_url: &str,
     ) -> Result<Self, ConfigurationException> {
-        for (credential, value) in [("client id", client_id), ("client secret", client_secret), ("username", username), ("password", password)] {
+        for (credential, value) in [
+            ("client id", client_id),
+            ("client secret", client_secret),
+            ("username", username),
+            ("password", password),
+        ] {
             if value.contains(['\r', '\n', '\0']) {
                 return Err(ConfigurationException::InvalidArgument(format!(
                     "OAuth2 {credential} must not contain CR, LF, or NUL characters"
@@ -145,9 +150,14 @@ impl OAuth2PasswordAuthenticator {
         &self,
         revocation_url: Option<&str>,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let (params, extra_headers) =
-            client_credentials(&self.client_id, &self.client_secret, self.client_auth_method);
-        self.token_manager.revoke_token(revocation_url, &params, &extra_headers).await
+        let (params, extra_headers) = client_credentials(
+            &self.client_id,
+            &self.client_secret,
+            self.client_auth_method,
+        );
+        self.token_manager
+            .revoke_token(revocation_url, &params, &extra_headers)
+            .await
     }
 }
 
@@ -184,7 +194,9 @@ impl Authenticator for OAuth2PasswordAuthenticator {
         &'a self,
     ) -> Pin<Box<dyn Future<Output = HashMap<String, String>> + Send + 'a>> {
         Box::pin(async move {
-            self.try_auth_headers().await.unwrap_or_else(|_| HashMap::new())
+            self.try_auth_headers()
+                .await
+                .unwrap_or_else(|_| HashMap::new())
         })
     }
 
@@ -195,14 +207,20 @@ impl Authenticator for OAuth2PasswordAuthenticator {
     ) -> Pin<
         Box<
             dyn Future<
-                    Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>,
+                    Output = Result<
+                        HashMap<String, String>,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
                 > + Send
                 + 'a,
         >,
     > {
         Box::pin(async move {
-            let (mut params, extra_headers) =
-                client_credentials(&self.client_id, &self.client_secret, self.client_auth_method);
+            let (mut params, extra_headers) = client_credentials(
+                &self.client_id,
+                &self.client_secret,
+                self.client_auth_method,
+            );
 
             /* Always the password grant: once a refresh token is held the
              * manager refreshes at refresh_url with the same client
@@ -225,10 +243,7 @@ impl Authenticator for OAuth2PasswordAuthenticator {
                 )
                 .await?;
             let mut headers = HashMap::new();
-            headers.insert(
-                "Authorization".to_string(),
-                format!("Bearer {}", token),
-            );
+            headers.insert("Authorization".to_string(), format!("Bearer {}", token));
             Ok(headers)
         })
     }
@@ -267,9 +282,14 @@ impl Authenticator for OAuth2PasswordAuthenticator {
         })
     }
 
-    fn invalidate_refused_token<'a>(&'a self, refused_token: &'a str) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn invalidate_refused_token<'a>(
+        &'a self,
+        refused_token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            self.token_manager.invalidate_refused_token(refused_token).await;
+            self.token_manager
+                .invalidate_refused_token(refused_token)
+                .await;
             true
         })
     }

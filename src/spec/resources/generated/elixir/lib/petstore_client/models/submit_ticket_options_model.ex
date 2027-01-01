@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.SubmitTicketOptionsModel do
       urgent: "boolean()"
     }
   end
-
 end

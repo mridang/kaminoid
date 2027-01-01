@@ -18,6 +18,7 @@ from .client_auth_method import ClientAuthMethod, _client_credentials
 from .oauth2_token import OAuth2Token
 from .oauth2_token_manager import OAuth2TokenManager
 
+
 @dataclass(frozen=True, eq=False)
 class OAuth2PasswordAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     """Authenticator for the OAuth2 Resource Owner Password flow.
@@ -66,13 +67,20 @@ class OAuth2PasswordAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     )
 
     def __post_init__(self) -> None:
-        for credential, value in (('client id', self.client_id), ('client secret', self.client_secret), ('username', self.username), ('password', self.password)):
-            if any(c in ('\r', '\n', '\x00') for c in value):
-                raise ValueError(f'OAuth2 {credential} must not contain CR, LF, or NUL characters')
+        for credential, value in (
+            ("client id", self.client_id),
+            ("client secret", self.client_secret),
+            ("username", self.username),
+            ("password", self.password),
+        ):
+            if any(c in ("\r", "\n", "\x00") for c in value):
+                raise ValueError(
+                    f"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )
         # Normalise scopes to a tuple so the frozen instance holds an immutable
         # sequence. object.__setattr__ is required to assign on a frozen
         # dataclass.
-        object.__setattr__(self, 'scopes', tuple(self.scopes))
+        object.__setattr__(self, "scopes", tuple(self.scopes))
 
     @property
     def _refresh_url(self) -> str:
@@ -98,7 +106,9 @@ class OAuth2PasswordAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         """
         self._token_manager.set_token_params(params)
 
-    def set_token_listener(self, listener: Optional[Callable[[OAuth2Token], None]]) -> None:
+    def set_token_listener(
+        self, listener: Optional[Callable[[OAuth2Token], None]]
+    ) -> None:
         """Set the function told of every token this authenticator obtains.
 
         It is called after a grant or a refresh, so that the token can be
@@ -201,15 +211,15 @@ class OAuth2PasswordAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
         # with the same client authentication (client_id/client_secret in
         # BODY mode, the Basic header otherwise) against the refresh URL and
         # falls back to re-running this grant when the refresh fails.
-        params['grant_type'] = 'password'
-        params['username'] = self.username
-        params['password'] = self.password
+        params["grant_type"] = "password"
+        params["username"] = self.username
+        params["password"] = self.password
         if self.scopes:
-            params['scope'] = ' '.join(self.scopes)
+            params["scope"] = " ".join(self.scopes)
         token = self._token_manager.get_access_token(
             self.token_url, params, extra_headers, refresh_url=self._refresh_url
         )
-        return {'Authorization': f'Bearer {token}'}
+        return {"Authorization": f"Bearer {token}"}
 
     def __repr__(self) -> str:
         """Redacts the client secret and password so neither leaks into logs.

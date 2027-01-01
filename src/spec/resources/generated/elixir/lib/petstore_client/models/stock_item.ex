@@ -106,5 +106,4 @@ defmodule PetstoreClient.Models.StockItem do
       availability: "Availability"
     }
   end
-
 end

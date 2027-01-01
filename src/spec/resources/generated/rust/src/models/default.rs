@@ -19,9 +19,7 @@ pub struct Default {
 impl Default {
     /// Creates a new Default instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            kind: None,
-        }
+        Self { kind: None }
     }
 
     /// Returns this value with `kind` replaced, every other field kept.

@@ -9,7 +9,7 @@ import (
 	"log"
 	"os"
 
-	"petstore/pkg"
+	petstore "petstore/pkg"
 )
 
 func main() {

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,33 +17,24 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** DossierRecord. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DossierRecord.Builder.class)
 public class DossierRecord {
 
-  /**
-   * The {@code value} property.
-   */
+  /** The {@code value} property. */
   @JsonProperty("value")
   @Nullable
   public final BigDecimal value;
 
-  /**
-   * Seconds a record stays open
-   */
+  /** Seconds a record stays open */
   @JsonProperty("window")
   public final BigDecimal window;
 
-  /**
-   * Free-form annotations of the dossier
-   */
+  /** Free-form annotations of the dossier */
   @JsonProperty("annotations")
   @Nullable
   public final Map<String, String> annotations;
 
-  /**
-   * The {@code steps} property.
-   */
+  /** The {@code steps} property. */
   @JsonProperty("steps")
   @Nullable
   public final List<DossierStep> steps;
@@ -61,14 +53,17 @@ public class DossierRecord {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DossierRecord(Builder builder) {
     builder.requireNullableProperties();
-    this.value =
-        builder.value;
-    this.window =
-        java.util.Objects.requireNonNull(builder.window, "window is required");
+    this.value = builder.value;
+    this.window = java.util.Objects.requireNonNull(builder.window, "window is required");
     this.annotations =
-        builder.annotations == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.annotations));
+        builder.annotations == null
+            ? null
+            : java.util.Collections.unmodifiableMap(
+                new java.util.LinkedHashMap<>(builder.annotations));
     this.steps =
-        builder.steps == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.steps));
+        builder.steps == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.steps));
   }
 
   /**
@@ -81,8 +76,8 @@ public class DossierRecord {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -130,7 +125,8 @@ public class DossierRecord {
      * @return this builder
      */
     @JsonProperty("window")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder window(BigDecimal window) {
       this.window = window;
       return this;
@@ -144,7 +140,10 @@ public class DossierRecord {
      */
     @JsonProperty("annotations")
     public Builder annotations(@Nullable Map<String, String> annotations) {
-      this.annotations = annotations == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(annotations));
+      this.annotations =
+          annotations == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(annotations));
       return this;
     }
 
@@ -156,13 +155,15 @@ public class DossierRecord {
      */
     @JsonProperty("steps")
     public Builder steps(@Nullable List<DossierStep> steps) {
-      this.steps = steps == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(steps));
+      this.steps =
+          steps == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(steps));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -189,12 +190,20 @@ public class DossierRecord {
     if (!(o instanceof DossierRecord other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.value, other.value) && com.example.petstore.ObjectSerializer.structuralEquals(this.window, other.window) && com.example.petstore.ObjectSerializer.structuralEquals(this.annotations, other.annotations) && com.example.petstore.ObjectSerializer.structuralEquals(this.steps, other.steps);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.value, other.value)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.window, other.window)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.annotations, other.annotations)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.steps, other.steps);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(value), com.example.petstore.ObjectSerializer.structuralHashCode(window), com.example.petstore.ObjectSerializer.structuralHashCode(annotations), com.example.petstore.ObjectSerializer.structuralHashCode(steps));
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(value),
+        com.example.petstore.ObjectSerializer.structuralHashCode(window),
+        com.example.petstore.ObjectSerializer.structuralHashCode(annotations),
+        com.example.petstore.ObjectSerializer.structuralHashCode(steps));
   }
 
   @Override
@@ -203,7 +212,8 @@ public class DossierRecord {
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("value=").append(value);
     sb.append(", window=").append(window);
-    sb.append(", annotations=").append(com.example.petstore.ObjectSerializer.structuralToString(annotations));
+    sb.append(", annotations=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(annotations));
     sb.append(", steps=").append(com.example.petstore.ObjectSerializer.structuralToString(steps));
     sb.append("}");
     return sb.toString();

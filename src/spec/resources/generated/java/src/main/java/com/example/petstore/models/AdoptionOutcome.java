@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,13 +14,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** AdoptionOutcome. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = AdoptionOutcome.Builder.class)
 public class AdoptionOutcome {
 
-  /**
-   * The {@code result} property.
-   */
+  /** The {@code result} property. */
   @JsonProperty("result")
   public final AdoptionResult result;
 
@@ -37,8 +35,7 @@ public class AdoptionOutcome {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private AdoptionOutcome(Builder builder) {
     builder.requireNullableProperties();
-    this.result =
-        java.util.Objects.requireNonNull(builder.result, "result is required");
+    this.result = java.util.Objects.requireNonNull(builder.result, "result is required");
   }
 
   /**
@@ -51,8 +48,8 @@ public class AdoptionOutcome {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -82,15 +79,15 @@ public class AdoptionOutcome {
      * @return this builder
      */
     @JsonProperty("result")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder result(AdoptionResult result) {
       this.result = result;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.

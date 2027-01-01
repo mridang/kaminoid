@@ -21,21 +21,51 @@ pub struct NativeValues {
     #[serde(rename = "addresses", skip_serializing_if = "Option::is_none")]
     pub addresses: Option<Vec<std::net::Ipv6Addr>>,
     /// Example: `https://example.com/a`
-    #[serde(rename = "homepage", skip_serializing_if = "Option::is_none", default, deserialize_with = "crate::object_serializer::absolute_uri::option")]
+    #[serde(
+        rename = "homepage",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::object_serializer::absolute_uri::option"
+    )]
     pub homepage: Option<String>,
     /// Example: `12.345678901234567`
-    #[serde(rename = "amount", skip_serializing_if = "Option::is_none", default, with = "crate::object_serializer::decimal_number::option")]
+    #[serde(
+        rename = "amount",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "crate::object_serializer::decimal_number::option"
+    )]
     pub amount: Option<rust_decimal::Decimal>,
-    #[serde(rename = "amounts", skip_serializing_if = "Option::is_none", default, with = "crate::object_serializer::decimal_number::vec_option")]
+    #[serde(
+        rename = "amounts",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "crate::object_serializer::decimal_number::vec_option"
+    )]
     pub amounts: Option<Vec<rust_decimal::Decimal>>,
     /// Example: `12.50`
-    #[serde(rename = "ledger", skip_serializing_if = "Option::is_none", default, with = "crate::object_serializer::decimal_string::option")]
+    #[serde(
+        rename = "ledger",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "crate::object_serializer::decimal_string::option"
+    )]
     pub ledger: Option<rust_decimal::Decimal>,
     /// Example: `3600s`
-    #[serde(rename = "wait", skip_serializing_if = "Option::is_none", default, with = "crate::proto_duration::option")]
+    #[serde(
+        rename = "wait",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "crate::proto_duration::option"
+    )]
     pub wait: Option<chrono::TimeDelta>,
     /// Example: `2024-02-29`
-    #[serde(rename = "since", skip_serializing_if = "Option::is_none", default, deserialize_with = "crate::object_serializer::naive_date::deserialize")]
+    #[serde(
+        rename = "since",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::object_serializer::naive_date::deserialize"
+    )]
     pub since: Option<chrono::NaiveDate>,
     /// Example: `example.com`
     #[serde(rename = "host", skip_serializing_if = "Option::is_none")]

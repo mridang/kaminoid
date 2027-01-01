@@ -101,5 +101,4 @@ defmodule PetstoreClient.Models.TreeNode do
       child: "TreeNode"
     }
   end
-
 end

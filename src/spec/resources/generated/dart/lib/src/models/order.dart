@@ -14,11 +14,12 @@ import '../object_serializer.dart';
 enum OrderStatusEnum {
   /// Represents the value 'placed'.
   placed('placed'),
+
   /// Represents the value 'approved'.
   approved('approved'),
+
   /// Represents the value 'delivered'.
-  delivered('delivered'),
-  ;
+  delivered('delivered');
 
   final String value;
   const OrderStatusEnum(this.value);
@@ -27,7 +28,9 @@ enum OrderStatusEnum {
   static OrderStatusEnum fromJson(String value) {
     return OrderStatusEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum OrderStatusEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum OrderStatusEnum",
+      ),
     );
   }
 
@@ -70,17 +73,34 @@ class Order {
   /// Creates a [Order] from a JSON map.
   factory Order.fromJson(Map<String, dynamic> json) {
     try {
-    return Order(
-      id: decodeAt('id', () => readInt64OrNull(json['id'])),
-      petId: decodeAt('petId', () => readInt64OrNull(json['petId'])),
-      quantity: decodeAt('quantity', () => readInt32OrNull(json['quantity'])),
-      trackingId: decodeAt('trackingId', () => json['trackingId'] != null ? UuidValue.fromString(json['trackingId'] as String) : null),
-      shipDate: decodeAt('shipDate', () => json['shipDate'] != null ? parseDateTime(json['shipDate'] as String) : null),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+      return Order(
+        id: decodeAt('id', () => readInt64OrNull(json['id'])),
+        petId: decodeAt('petId', () => readInt64OrNull(json['petId'])),
+        quantity: decodeAt('quantity', () => readInt32OrNull(json['quantity'])),
+        trackingId: decodeAt(
+          'trackingId',
+          () => json['trackingId'] != null
+              ? UuidValue.fromString(json['trackingId'] as String)
+              : null,
+        ),
+        shipDate: decodeAt(
+          'shipDate',
+          () => json['shipDate'] != null
+              ? parseDateTime(json['shipDate'] as String)
+              : null,
+        ),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      status: json.containsKey('status') ? decodeAt('status', () => json['status'] != null ? OrderStatusEnum.fromJson(json['status'] as String) : null) : OrderStatusEnum.placed,
-      complete: decodeAt('complete', () => json['complete'] as bool?),
-    );
+        status: json.containsKey('status')
+            ? decodeAt(
+                'status',
+                () => json['status'] != null
+                    ? OrderStatusEnum.fromJson(json['status'] as String)
+                    : null,
+              )
+            : OrderStatusEnum.placed,
+        complete: decodeAt('complete', () => json['complete'] as bool?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Order', e);
     }
@@ -161,12 +181,21 @@ class Order {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([id, petId, quantity, trackingId, shipDate, status, complete]);
+  int get hashCode => Object.hashAll([
+    id,
+    petId,
+    quantity,
+    trackingId,
+    shipDate,
+    status,
+    complete,
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Order(id: $id, petId: $petId, quantity: $quantity, trackingId: $trackingId, shipDate: $shipDate, status: $status, complete: $complete)';
+  String toString() =>
+      'Order(id: $id, petId: $petId, quantity: $quantity, trackingId: $trackingId, shipDate: $shipDate, status: $status, complete: $complete)';
 }

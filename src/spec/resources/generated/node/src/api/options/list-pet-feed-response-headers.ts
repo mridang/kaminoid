@@ -1,4 +1,4 @@
-import type { ResponseHeaders } from '../../response-headers.js';
+import type { ResponseHeaders } from "../../response-headers.js";
 
 /**
  * The headers the success response of the listPetFeed operation declares,
@@ -9,9 +9,7 @@ export class ListPetFeedResponseHeaders {
   readonly link: string | undefined;
 
   private constructor(headers: ResponseHeaders) {
-    this.link = readHeader(headers, 'Link', (value) =>
-      value
-    );
+    this.link = readHeader(headers, "Link", (value) => value);
   }
 
   /**
@@ -29,7 +27,11 @@ export class ListPetFeedResponseHeaders {
 }
 
 /** The value of the header with this name in any case, parsed, or undefined when it is absent. */
-function readHeader<T>(headers: ResponseHeaders, wireName: string, parse: (value: string) => T): T | undefined {
+function readHeader<T>(
+  headers: ResponseHeaders,
+  wireName: string,
+  parse: (value: string) => T,
+): T | undefined {
   const value = headers.get(wireName);
   return value === undefined ? undefined : parse(value);
 }

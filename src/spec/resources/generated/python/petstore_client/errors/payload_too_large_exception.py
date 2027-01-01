@@ -12,6 +12,7 @@ from typing import Any, Optional
 from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.errors.client_exception import ClientException
 
+
 class PayloadTooLargeException(ClientException):
     """Exception for HTTP 413 Payload Too Large."""
 
@@ -25,4 +26,13 @@ class PayloadTooLargeException(ClientException):
         request_method: Optional[str] = None,
         request_path: Optional[str] = None,
     ) -> None:
-        super().__init__(status_code=413, message=message, response_headers=response_headers, response_body=response_body, error_body=error_body, cause=cause, request_method=request_method, request_path=request_path)
+        super().__init__(
+            status_code=413,
+            message=message,
+            response_headers=response_headers,
+            response_body=response_body,
+            error_body=error_body,
+            cause=cause,
+            request_method=request_method,
+            request_path=request_path,
+        )

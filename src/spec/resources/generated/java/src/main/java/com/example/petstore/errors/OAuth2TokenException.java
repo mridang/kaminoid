@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,36 +11,33 @@
 package com.example.petstore.errors;
 
 /**
- * Thrown when the OAuth2 token endpoint returns a 2xx response that cannot
- * be used: a body that is not a JSON object, or one whose {@code
- * access_token} field is missing or empty.
- * Also thrown, with no request sent, when the access token has expired and
- * no refresh token is held. Distinct from {@link
- * OAuth2ServerException} (which represents any non-2xx answer) so callers
- * can recover differently — typically a malformed-server-response bug needs
- * operator attention rather than a client-side retry.
+ * Thrown when the OAuth2 token endpoint returns a 2xx response that cannot be used: a body that is
+ * not a JSON object, or one whose {@code access_token} field is missing or empty. Also thrown, with
+ * no request sent, when the access token has expired and no refresh token is held. Distinct from
+ * {@link OAuth2ServerException} (which represents any non-2xx answer) so callers can recover
+ * differently — typically a malformed-server-response bug needs operator attention rather than a
+ * client-side retry.
  */
 @SuppressWarnings("checkstyle:AbbreviationAsWordInName")
 public class OAuth2TokenException extends OpenAPIException {
-    @java.io.Serial
-    private static final long serialVersionUID = 1L;
+  @java.io.Serial private static final long serialVersionUID = 1L;
 
-    /**
-     * Creates a token error with the given detail message.
-     *
-     * @param message the detail message
-     */
-    public OAuth2TokenException(String message) {
-        super(message);
-    }
+  /**
+   * Creates a token error with the given detail message.
+   *
+   * @param message the detail message
+   */
+  public OAuth2TokenException(String message) {
+    super(message);
+  }
 
-    /**
-     * Creates a token error with the given detail message and cause.
-     *
-     * @param message the detail message
-     * @param cause   the underlying failure
-     */
-    public OAuth2TokenException(String message, Throwable cause) {
-        super(message, cause);
-    }
+  /**
+   * Creates a token error with the given detail message and cause.
+   *
+   * @param message the detail message
+   * @param cause the underlying failure
+   */
+  public OAuth2TokenException(String message, Throwable cause) {
+    super(message, cause);
+  }
 }

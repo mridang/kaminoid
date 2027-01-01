@@ -13,16 +13,12 @@ import '../object_serializer.dart';
 class Label {
   final String? text;
 
-  const Label({
-    this.text,
-  });
+  const Label({this.text});
 
   /// Creates a [Label] from a JSON map.
   factory Label.fromJson(Map<String, dynamic> json) {
     try {
-    return Label(
-      text: decodeAt('text', () => json['text'] as String?),
-    );
+      return Label(text: decodeAt('text', () => json['text'] as String?));
     } on TypeError catch (e) {
       throw invalidValue('Label', e);
     }
@@ -42,12 +38,8 @@ class Label {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Label copyWith({
-    Object? text = copyUnset,
-  }) {
-    return Label(
-      text: copyField<String>(text, this.text),
-    );
+  Label copyWith({Object? text = copyUnset}) {
+    return Label(text: copyField<String>(text, this.text));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +49,7 @@ class Label {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Label &&
-        text == other.text;
+    return other is Label && text == other.text;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

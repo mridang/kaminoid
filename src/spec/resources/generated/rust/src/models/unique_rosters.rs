@@ -14,16 +14,18 @@ use super::CrewRoster;
 /// UniqueRosters is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct UniqueRosters {
-    #[serde(rename = "rosters", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_set::option")]
+    #[serde(
+        rename = "rosters",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_set::option"
+    )]
     pub rosters: Option<std::collections::HashSet<CrewRoster>>,
 }
 
 impl UniqueRosters {
     /// Creates a new UniqueRosters instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            rosters: None,
-        }
+        Self { rosters: None }
     }
 
     /// Returns this value with `rosters` replaced, every other field kept.

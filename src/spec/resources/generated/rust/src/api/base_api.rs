@@ -14,27 +14,28 @@ use std::sync::Arc;
 
 use serde::de::DeserializeOwned;
 
-use crate::body_source::BodySource;
-use crate::clock::Clock;
 use crate::api_client::{
-    insert_header, remove_header, without_headers, ApiClient, MultipartValue, RequestBody, RequestOptions,
+    insert_header, remove_header, without_headers, ApiClient, MultipartValue, RequestBody,
+    RequestOptions,
 };
-use crate::errors::api_exception::ApiException;
 use crate::api_http_response::{ApiHttpResponse, ResponseHeaders};
 use crate::api_result::ApiResult;
 use crate::api_stream_response::ApiStreamResponse;
+use crate::auth::{AuthServerClient, AuthenticationChallenge, Authenticator, ChallengeResponder};
+use crate::body_source::BodySource;
 use crate::built_request::BuiltRequest;
 use crate::byte_stream::ByteStream;
+use crate::call_hook::{CallInfo, CallScope};
+use crate::clock::Clock;
+use crate::configuration::Configuration;
+use crate::default_api_client::frame_multipart;
+use crate::errors::api_exception::ApiException;
+use crate::errors::configuration_exception::ConfigurationException;
+use crate::header_selector::HeaderSelector;
 use crate::json_lines_stream::JsonLinesStream;
+use crate::operation_metadata::OperationMetadata;
 use crate::sse_stream::{EventOpener, SseStream};
 use crate::stream_options::StreamOptions;
-use crate::auth::{AuthServerClient, AuthenticationChallenge, Authenticator, ChallengeResponder};
-use crate::call_hook::{CallInfo, CallScope};
-use crate::operation_metadata::OperationMetadata;
-use crate::configuration::Configuration;
-use crate::errors::configuration_exception::ConfigurationException;
-use crate::default_api_client::frame_multipart;
-use crate::header_selector::HeaderSelector;
 use crate::trace_context_util;
 use crate::utils::form_url_encode;
 
@@ -51,7 +52,8 @@ impl Authenticator for CombinedAuthenticator {
 
     fn auth_headers<'a>(
         &'a self,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+    {
         Box::pin(async move {
             let mut merged = HashMap::new();
             for part in &self.parts {
@@ -65,8 +67,12 @@ impl Authenticator for CombinedAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>>
-                + Send
+            dyn std::future::Future<
+                    Output = Result<
+                        HashMap<String, String>,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
+                > + Send
                 + 'a,
         >,
     > {
@@ -101,7 +107,9 @@ impl Authenticator for CombinedAuthenticator {
             .collect()
     }
 
-    fn invalidate_access_token<'a>(&'a self) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
+    fn invalidate_access_token<'a>(
+        &'a self,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
             let mut any = false;
             for part in &self.parts {
@@ -132,7 +140,9 @@ impl Authenticator for CombinedAuthenticator {
     }
 
     fn current_credentials(&self) -> Option<Arc<dyn Authenticator>> {
-        let current = |part: &Arc<dyn Authenticator>| part.current_credentials().unwrap_or_else(|| part.clone());
+        let current = |part: &Arc<dyn Authenticator>| {
+            part.current_credentials().unwrap_or_else(|| part.clone())
+        };
         Some(Arc::new(CombinedAuthenticator {
             parts: self.parts.iter().map(current).collect(),
         }))
@@ -157,7 +167,9 @@ struct Challenged<'a> {
 impl<'a> Challenged<'a> {
     /// The callback of the authenticator of a call, or `None` when none is set.
     fn of(configured: &'a dyn Authenticator) -> Option<Self> {
-        let responder = configured.challenge_responder().filter(|responder| responder.is_active())?;
+        let responder = configured
+            .challenge_responder()
+            .filter(|responder| responder.is_active())?;
         let runs = responder.runs();
         Some(Self {
             configured,
@@ -201,7 +213,9 @@ fn is_kept(kept: &KeptHeaders, name: &str) -> bool {
 
 /// The headers that a call hook changed or removed.
 fn hook_changes(before: &HashMap<String, String>, after: &HashMap<String, String>) -> KeptHeaders {
-    let changed = after.iter().filter(|(name, value)| before.get(*name) != Some(*value));
+    let changed = after
+        .iter()
+        .filter(|(name, value)| before.get(*name) != Some(*value));
     let removed = before.keys().filter(|name| !after.contains_key(*name));
     changed
         .map(|(name, value)| (name.clone(), Some(value.clone())))
@@ -237,7 +251,8 @@ impl Authenticator for NoAuth {
 
     fn auth_headers<'a>(
         &'a self,
-    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+    {
         Box::pin(async { HashMap::new() })
     }
 }
@@ -322,7 +337,11 @@ impl Delivered {
             ),
             Delivered::Streamed(response) => {
                 let bounded = response.read_bounded(STREAM_ERROR_BODY_LIMIT).await;
-                (bounded.status_code(), bounded.headers().clone(), bounded.body().to_string())
+                (
+                    bounded.status_code(),
+                    bounded.headers().clone(),
+                    bounded.body().to_string(),
+                )
             }
         }
     }
@@ -457,7 +476,8 @@ impl OperationCall {
     fn after_event(&self, last_event_id: &str) -> Self {
         let mut call = self.clone();
         if !last_event_id.is_empty() {
-            call.header_params.insert("Last-Event-ID".to_string(), last_event_id.to_string());
+            call.header_params
+                .insert("Last-Event-ID".to_string(), last_event_id.to_string());
         }
         call
     }
@@ -465,7 +485,13 @@ impl OperationCall {
 
 /// Decodes one JSON Lines line or one `data` field as `T`, or hands the text over
 /// as it is when `raw` is set (then `T` is a `String`).
-fn item_decoder<T>(raw: bool) -> Box<dyn Fn(&str) -> Result<T, crate::errors::serialization_exception::SerializationException> + Send + Sync>
+fn item_decoder<T>(
+    raw: bool,
+) -> Box<
+    dyn Fn(&str) -> Result<T, crate::errors::serialization_exception::SerializationException>
+        + Send
+        + Sync,
+>
 where
     T: DeserializeOwned + 'static,
 {
@@ -477,8 +503,9 @@ where
         });
     }
     Box::new(|text| {
-        crate::object_serializer::deserialize::<T>(text.as_bytes())?
-            .ok_or_else(|| SerializationException::new("The value decoded to nothing".to_string(), None))
+        crate::object_serializer::deserialize::<T>(text.as_bytes())?.ok_or_else(|| {
+            SerializationException::new("The value decoded to nothing".to_string(), None)
+        })
     })
 }
 
@@ -589,7 +616,11 @@ impl BaseApi {
 
     /// Creates an API instance with a custom API client, configuration, and
     /// default authenticator (used for operations without explicit auth).
-    pub fn new(api_client: Arc<dyn ApiClient>, config: Configuration, authenticator: Option<Arc<dyn Authenticator>>) -> Self {
+    pub fn new(
+        api_client: Arc<dyn ApiClient>,
+        config: Configuration,
+        authenticator: Option<Arc<dyn Authenticator>>,
+    ) -> Self {
         Self {
             config,
             api_client,
@@ -615,7 +646,10 @@ impl BaseApi {
     }
 
     /// Sets the default query parameters of this API.
-    pub(crate) fn with_default_query_params(mut self, params: Vec<(String, crate::json_value::JsonValue)>) -> Self {
+    pub(crate) fn with_default_query_params(
+        mut self,
+        params: Vec<(String, crate::json_value::JsonValue)>,
+    ) -> Self {
         self.config = self.config.with_default_query_params(params);
         self
     }
@@ -751,7 +785,10 @@ impl BaseApi {
         params: InvokeApiParams<'_>,
         scope: &mut CallScope,
     ) -> Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>> {
-        match self.invoke_scoped_for(params, scope, Delivery::Buffered).await? {
+        match self
+            .invoke_scoped_for(params, scope, Delivery::Buffered)
+            .await?
+        {
             Outcome::Answered(Delivered::Buffered(response)) => Ok(response),
             _ => unreachable!("a buffered call is sent through send_request_with_options"),
         }
@@ -764,7 +801,10 @@ impl BaseApi {
         params: InvokeApiParams<'_>,
         scope: &mut CallScope,
     ) -> Result<ApiStreamResponse, Box<dyn std::error::Error + Send + Sync>> {
-        match self.invoke_scoped_for(params, scope, Delivery::Streamed).await? {
+        match self
+            .invoke_scoped_for(params, scope, Delivery::Streamed)
+            .await?
+        {
             Outcome::Answered(Delivered::Streamed(response)) => Ok(response),
             _ => unreachable!("a stream call is sent through send_streaming"),
         }
@@ -784,10 +824,17 @@ impl BaseApi {
         }
         if call.return_type.starts_with("SseStream<") {
             self.add_event_stream_headers(&mut call);
-            call = call.after_event(options.and_then(StreamOptions::get_last_event_id).unwrap_or_default());
+            call = call.after_event(
+                options
+                    .and_then(StreamOptions::get_last_event_id)
+                    .unwrap_or_default(),
+            );
         }
         let mut scope = CallScope::new();
-        match self.invoke_scoped_for(call.params(), &mut scope, Delivery::Unsent).await? {
+        match self
+            .invoke_scoped_for(call.params(), &mut scope, Delivery::Unsent)
+            .await?
+        {
             Outcome::Built(request) => Ok(request),
             Outcome::Answered(_) => unreachable!("a request that is only built has no response"),
         }
@@ -801,7 +848,8 @@ impl BaseApi {
         delivery: Delivery,
     ) -> Result<Outcome, Box<dyn std::error::Error + Send + Sync>> {
         let method = params.method;
-        let request_path = crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
+        let request_path =
+            crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
         /* Read on the first poll, in the caller's task, before any await. */
         let trace = trace_context_util::TraceContext::capture();
         self.invoke_api_inner(params, &request_path, &trace, scope, delivery)
@@ -822,22 +870,38 @@ impl BaseApi {
                 return Err(Box::new(ConfigurationException::InvalidTimeout(0)));
             }
         }
-        if params.call.raw_query.as_deref().is_some_and(|raw| !is_raw_query(raw)) {
+        if params
+            .call
+            .raw_query
+            .as_deref()
+            .is_some_and(|raw| !is_raw_query(raw))
+        {
             return Err(Box::new(ConfigurationException::InvalidRawQuery));
         }
         /* A raw body is merged into the JSON object body before anything is sent;
          * a body that is not a JSON object refuses the call here. */
-        let raw_body_merged: Option<Vec<u8>> = match params.call.raw_body.as_deref().filter(|extra| !extra.is_empty()) {
+        let raw_body_merged: Option<Vec<u8>> = match params
+            .call
+            .raw_body
+            .as_deref()
+            .filter(|extra| !extra.is_empty())
+        {
             None => None,
             Some(extra) => Some(merge_raw_body(
                 extra,
                 params.body.as_deref(),
-                params.multipart.is_some() || params.ordered_multipart.is_some() || params.source.is_some(),
+                params.multipart.is_some()
+                    || params.ordered_multipart.is_some()
+                    || params.source.is_some(),
                 params.content_type,
             )?),
         };
         /* A header value that cannot be sent is refused before anything is. */
-        for (name, value) in params.header_params.iter().chain(params.call.headers.iter()) {
+        for (name, value) in params
+            .header_params
+            .iter()
+            .chain(params.call.headers.iter())
+        {
             crate::default_api_client::refuse_unsafe_header(name, value)?;
         }
         let mut request_url = self.request_url_of(params.path);
@@ -855,11 +919,17 @@ impl BaseApi {
         };
         /* A 401 to the caller's own Authorization says nothing about the
          * authenticator's credential, so nothing is renewed and nothing is sent again. */
-        let own_authorization = params.call.headers.keys().any(|name| name.eq_ignore_ascii_case("authorization"));
+        let own_authorization = params
+            .call
+            .headers
+            .keys()
+            .any(|name| name.eq_ignore_ascii_case("authorization"));
         /* The credentials a challenge callback gave are sent in place of their
          * authenticator, and everything below looks at those. The state of the
          * callback is read before them. */
-        let mut challenged = configured_auth.filter(|_| !own_authorization).and_then(Challenged::of);
+        let mut challenged = configured_auth
+            .filter(|_| !own_authorization)
+            .and_then(Challenged::of);
         let mut given_auth = configured_auth.and_then(|auth| auth.current_credentials());
         let effective_auth = given_auth.as_deref().or(configured_auth);
         /* The headers the credentials are sent in, for new ones to replace. */
@@ -889,13 +959,16 @@ impl BaseApi {
             request_url = format!("{}{}{}", request_url, joiner, query_string);
         }
         let raw_query = params.call.raw_query.as_deref().unwrap_or_default();
-        request_url = with_default_query(request_url, raw_query, self.config.default_query_params())?;
+        request_url =
+            with_default_query(request_url, raw_query, self.config.default_query_params())?;
         /* The per-call raw query goes after everything the SDK encoded, as written. */
         request_url = append_raw_query(request_url, raw_query);
 
         /* Select headers */
         let is_multipart = params.content_type == "multipart/form-data";
-        let mut headers = self.header_selector.select_headers(&params.accepts, params.content_type, is_multipart);
+        let mut headers =
+            self.header_selector
+                .select_headers(&params.accepts, params.content_type, is_multipart);
 
         /* Merge config default headers */
         let omitted = &params.call.omit_headers;
@@ -915,7 +988,11 @@ impl BaseApi {
 
         /* The idempotency key is made here, once per call, and goes into the map every
          * send of the call is made from, so each of them repeats it. */
-        if let Some(name) = self.api_client.idempotency_header_omitting(omitted).filter(|_| !is_safe_method(params.method)) {
+        if let Some(name) = self
+            .api_client
+            .idempotency_header_omitting(omitted)
+            .filter(|_| !is_safe_method(params.method))
+        {
             if !headers.keys().any(|held| held.eq_ignore_ascii_case(&name)) {
                 headers.insert(name, uuid::Uuid::new_v4().to_string());
             }
@@ -933,7 +1010,9 @@ impl BaseApi {
             /* A challenge authenticator (HTTP Digest) answers the challenge it
              * accepted for this method and request target; before any
              * challenge it adds nothing. */
-            if let Some(answer) = auth.challenge_authorization(params.method, &request_target_of(&request_url)) {
+            if let Some(answer) =
+                auth.challenge_authorization(params.method, &request_target_of(&request_url))
+            {
                 credential_headers.push("Authorization".to_string());
                 insert_header(&mut headers, "Authorization".to_string(), answer);
             }
@@ -956,8 +1035,15 @@ impl BaseApi {
                  * every run. */
                 let order = auth.cookie_order();
                 let mut ordered: Vec<(&String, &String)> = cookies.iter().collect();
-                let rank = |name: &String| order.iter().position(|held| held == name).unwrap_or(order.len());
-                ordered.sort_by(|(left, _), (right, _)| rank(left).cmp(&rank(right)).then(left.cmp(right)));
+                let rank = |name: &String| {
+                    order
+                        .iter()
+                        .position(|held| held == name)
+                        .unwrap_or(order.len())
+                };
+                ordered.sort_by(|(left, _), (right, _)| {
+                    rank(left).cmp(&rank(right)).then(left.cmp(right))
+                });
                 let mut cookie_parts: Vec<String> = Vec::with_capacity(cookies.len());
                 for (k, v) in ordered {
                     if !is_valid_cookie_name(k) {
@@ -975,7 +1061,11 @@ impl BaseApi {
                     cookie_parts.push(format!("{}={}", k, v));
                 }
                 let cookie_str = cookie_parts.join("; ");
-                if let Some(existing) = headers.get("Cookie").filter(|held| !held.is_empty()).cloned() {
+                if let Some(existing) = headers
+                    .get("Cookie")
+                    .filter(|held| !held.is_empty())
+                    .cloned()
+                {
                     headers.insert(
                         "Cookie".to_string(),
                         format!("{}; {}", existing, cookie_str),
@@ -1003,7 +1093,10 @@ impl BaseApi {
          * injected: the headers are final, so it can read and replace any of
          * them. A header it sets stays in this map for every send of the call. */
         let clock = self.api_client.clock();
-        let hook = self.config.call_hook().filter(|_| delivery != Delivery::Unsent);
+        let hook = self
+            .config
+            .call_hook()
+            .filter(|_| delivery != Delivery::Unsent);
         /* What the call hook and a challenge callback are told of the call. */
         let call_info = || CallInfo {
             operation_id: params.operation_id.to_string(),
@@ -1018,7 +1111,11 @@ impl BaseApi {
             security: params.metadata.security,
             extensions: params.metadata.extensions,
         };
-        let before_hook = challenged.as_ref().and(hook).map(|_| headers.clone()).unwrap_or_default();
+        let before_hook = challenged
+            .as_ref()
+            .and(hook)
+            .map(|_| headers.clone())
+            .unwrap_or_default();
         scope.begin(hook, &mut headers, &clock, call_info);
         let hooked = scope.is_hooked();
         if let Some(challenged) = &mut challenged {
@@ -1032,7 +1129,13 @@ impl BaseApi {
         /* What the hook left in the per-call headers is what a retry repeats. */
         let mut kept_headers: KeptHeaders = headers
             .iter()
-            .filter(|(name, _)| params.call.headers.keys().any(|own| own.eq_ignore_ascii_case(name)))
+            .filter(|(name, _)| {
+                params
+                    .call
+                    .headers
+                    .keys()
+                    .any(|own| own.eq_ignore_ascii_case(name))
+            })
             .map(|(name, value)| (name.clone(), Some(value.clone())))
             .collect();
 
@@ -1052,7 +1155,11 @@ impl BaseApi {
             if params.content_type != "multipart/form-data"
                 && params.content_type.starts_with("multipart/")
             {
-                insert_header(&mut headers, "Content-Type".to_string(), params.content_type.to_string());
+                insert_header(
+                    &mut headers,
+                    "Content-Type".to_string(),
+                    params.content_type.to_string(),
+                );
             }
             if fields.is_empty() {
                 None
@@ -1064,7 +1171,11 @@ impl BaseApi {
             if params.content_type != "multipart/form-data"
                 && params.content_type.starts_with("multipart/")
             {
-                insert_header(&mut headers, "Content-Type".to_string(), params.content_type.to_string());
+                insert_header(
+                    &mut headers,
+                    "Content-Type".to_string(),
+                    params.content_type.to_string(),
+                );
             }
             if parts.is_empty() {
                 None
@@ -1078,9 +1189,17 @@ impl BaseApi {
             /* The documented properties and the raw body, as one JSON object. A call that
              * had no body sends it as application/json unless the caller named a type. */
             if params.body.is_none()
-                && !params.call.headers.keys().any(|name| name.eq_ignore_ascii_case("content-type"))
+                && !params
+                    .call
+                    .headers
+                    .keys()
+                    .any(|name| name.eq_ignore_ascii_case("content-type"))
             {
-                insert_header(&mut headers, "Content-Type".to_string(), "application/json".to_string());
+                insert_header(
+                    &mut headers,
+                    "Content-Type".to_string(),
+                    "application/json".to_string(),
+                );
             }
             Some(RequestBody::Bytes(merged))
         } else {
@@ -1103,7 +1222,9 @@ impl BaseApi {
             Some(RequestBody::Bytes(plain))
                 if !plain.is_empty()
                     && self.api_client.compresses_requests(omitted)
-                    && !headers.keys().any(|name| name.eq_ignore_ascii_case("content-encoding")) =>
+                    && !headers
+                        .keys()
+                        .any(|name| name.eq_ignore_ascii_case("content-encoding")) =>
             {
                 headers.insert("Content-Encoding".to_string(), "gzip".to_string());
                 Some(RequestBody::Bytes(gzip_bytes(plain)?))
@@ -1115,11 +1236,21 @@ impl BaseApi {
             let body = gzipped_body.or(serialized_body);
             /* A multipart body is framed here, so the caller gets one body to send and
              * the Content-Type that names its boundary. */
-            let body = match body.as_ref().map(|body| frame_multipart(body, &mut headers)).transpose()?.flatten() {
+            let body = match body
+                .as_ref()
+                .map(|body| frame_multipart(body, &mut headers))
+                .transpose()?
+                .flatten()
+            {
                 Some(framed) => Some(RequestBody::Source(framed)),
                 None => body,
             };
-            return Ok(Outcome::Built(BuiltRequest::new(params.method.to_string(), request_url, headers, body)));
+            return Ok(Outcome::Built(BuiltRequest::new(
+                params.method.to_string(),
+                request_url,
+                headers,
+                body,
+            )));
         }
 
         /* Send the request. A failed call is sent again up to `max_retries`
@@ -1132,9 +1263,14 @@ impl BaseApi {
          * A single-use body source, or a multipart body with a single-use file
          * part, is never sent twice: the first error, or the first response, is
          * the one that is reported. */
-        let replayable = serialized_body.as_ref().is_none_or(RequestBody::is_replayable);
+        let replayable = serialized_body
+            .as_ref()
+            .is_none_or(RequestBody::is_replayable);
         let max_retries = if replayable {
-            params.call.max_retries.unwrap_or_else(|| self.api_client.max_retries())
+            params
+                .call
+                .max_retries
+                .unwrap_or_else(|| self.api_client.max_retries())
         } else {
             0
         };
@@ -1173,13 +1309,7 @@ impl BaseApi {
             let body = gzipped_body.as_ref().or(serialized_body.as_ref());
             let sent = if delivery == Delivery::Streamed {
                 self.api_client
-                    .send_streaming(
-                        params.method,
-                        &request_url,
-                        &headers,
-                        body,
-                        &send_options,
-                    )
+                    .send_streaming(params.method, &request_url, &headers, body, &send_options)
                     .await
                     .map(Delivered::Streamed)
             } else {
@@ -1197,17 +1327,38 @@ impl BaseApi {
             let response = match sent {
                 Ok(response) => response,
                 Err(err) => {
-                    let err = crate::errors::api_exception::attach_request(err, params.method, request_path);
+                    let err = crate::errors::api_exception::attach_request(
+                        err,
+                        params.method,
+                        request_path,
+                    );
                     let by_default = is_idempotent_method(params.method);
                     if attempt < max_retries
                         && (should_retry_of.is_some() || by_default)
                         && is_retryable_error(err.as_ref())
                     {
-                        let delay = retry_delay(attempt, None, jitter_sample(self.api_client.jitter()));
+                        let delay =
+                            retry_delay(attempt, None, jitter_sample(self.api_client.jitter()));
                         if fits_budget(clock.as_ref(), send_options.deadline, delay)
-                            && should_retry_of
-                                .is_none_or(|asked| asked.decide(attempt - spent + 1, delay, 0, Some(err.as_ref()), by_default))
-                            && refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url).await?
+                            && should_retry_of.is_none_or(|asked| {
+                                asked.decide(
+                                    attempt - spent + 1,
+                                    delay,
+                                    0,
+                                    Some(err.as_ref()),
+                                    by_default,
+                                )
+                            })
+                            && refresh_request_headers(
+                                effective_auth,
+                                &mut headers,
+                                &kept_headers,
+                                trace,
+                                hooked,
+                                params.method,
+                                &request_url,
+                            )
+                            .await?
                         {
                             scope.retrying(attempt - spent + 1, delay, 0, Some(err.as_ref()));
                             clock.sleep(delay).await;
@@ -1223,7 +1374,17 @@ impl BaseApi {
              * request, so the body goes out once more as it is; this is no retry. */
             if response.status_code() == 415 && gzipped_body.take().is_some() {
                 remove_header(&mut headers, "Content-Encoding");
-                if refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url).await? {
+                if refresh_request_headers(
+                    effective_auth,
+                    &mut headers,
+                    &kept_headers,
+                    trace,
+                    hooked,
+                    params.method,
+                    &request_url,
+                )
+                .await?
+                {
                     continue;
                 }
             }
@@ -1233,7 +1394,14 @@ impl BaseApi {
                 if let Some(challenged) = &challenged {
                     let refusal = Refusal::of(&response, replayable, call_info());
                     if let Some(given) = self
-                        .answer_challenge(challenged, refusal, &request_url, &mut headers, &mut kept_headers, &mut send_options.deadline)
+                        .answer_challenge(
+                            challenged,
+                            refusal,
+                            &request_url,
+                            &mut headers,
+                            &mut kept_headers,
+                            &mut send_options.deadline,
+                        )
                         .await?
                     {
                         given_auth = given;
@@ -1259,9 +1427,10 @@ impl BaseApi {
                     /* A server may send one line per scheme, so every line is read, joined as one value. */
                     let challenge = response.headers().get_all("www-authenticate").join(", ");
                     if auth.accept_challenge(&challenge) {
-                        if let Some(answer) =
-                            auth.challenge_authorization(params.method, &request_target_of(&request_url))
-                        {
+                        if let Some(answer) = auth.challenge_authorization(
+                            params.method,
+                            &request_target_of(&request_url),
+                        ) {
                             insert_header(&mut headers, "Authorization".to_string(), answer);
                             spent = attempt;
                             continue;
@@ -1289,16 +1458,32 @@ impl BaseApi {
             }
 
             let status = response.status_code();
-            let by_default = should_retry(status, response.headers().get("x-should-retry").as_deref());
+            let by_default =
+                should_retry(status, response.headers().get("x-should-retry").as_deref());
             /* A 401 is answered by the renewal of the credential and never by the caller (D1101). */
             let should_retry_of = should_retry_of.filter(|_| status != 401);
             if attempt < max_retries && status >= 400 && (should_retry_of.is_some() || by_default) {
                 let retry_after = retry_after_of(response.headers(), clock.now());
-                let delay = retry_delay(attempt, retry_after, jitter_sample(self.api_client.jitter()));
+                let delay = retry_delay(
+                    attempt,
+                    retry_after,
+                    jitter_sample(self.api_client.jitter()),
+                );
                 if fits_budget(clock.as_ref(), send_options.deadline, delay)
-                    && should_retry_of
-                        .is_none_or(|asked| asked.decide(attempt - spent + 1, delay, status, None, by_default))
-                    && refresh_request_headers(effective_auth, &mut headers, &kept_headers, trace, hooked, params.method, &request_url).await? {
+                    && should_retry_of.is_none_or(|asked| {
+                        asked.decide(attempt - spent + 1, delay, status, None, by_default)
+                    })
+                    && refresh_request_headers(
+                        effective_auth,
+                        &mut headers,
+                        &kept_headers,
+                        trace,
+                        hooked,
+                        params.method,
+                        &request_url,
+                    )
+                    .await?
+                {
                     scope.retrying(attempt - spent + 1, delay, status, None);
                     clock.sleep(delay).await;
                     attempt += 1;
@@ -1310,7 +1495,14 @@ impl BaseApi {
                 if let Some(challenged) = &challenged {
                     let refusal = Refusal::of(&response, replayable, call_info());
                     if let Some(given) = self
-                        .answer_challenge(challenged, refusal, &request_url, &mut headers, &mut kept_headers, &mut send_options.deadline)
+                        .answer_challenge(
+                            challenged,
+                            refusal,
+                            &request_url,
+                            &mut headers,
+                            &mut kept_headers,
+                            &mut send_options.deadline,
+                        )
                         .await?
                     {
                         given_auth = given;
@@ -1357,7 +1549,8 @@ impl BaseApi {
         headers: &mut HashMap<String, String>,
         kept: &mut KeptHeaders,
         deadline: &mut Option<std::time::Instant>,
-    ) -> Result<Option<Option<Arc<dyn Authenticator>>>, Box<dyn std::error::Error + Send + Sync>> {
+    ) -> Result<Option<Option<Arc<dyn Authenticator>>>, Box<dyn std::error::Error + Send + Sync>>
+    {
         let method = refusal.call.method.clone();
         let clock = refusal.call.clock.clone();
         let is_answered = match refusal.challenge {
@@ -1365,8 +1558,12 @@ impl BaseApi {
             Some(challenge) => {
                 let asked_at = clock.instant();
                 let auth_server = AuthServerClient::new(self.api_client.clone());
-                let answer = challenged.responder.answer(challenge, refusal.call, auth_server, challenged.runs).await?;
-                *deadline = deadline.map(|deadline| deadline + clock.instant().saturating_duration_since(asked_at));
+                let answer = challenged
+                    .responder
+                    .answer(challenge, refusal.call, auth_server, challenged.runs)
+                    .await?;
+                *deadline = deadline
+                    .map(|deadline| deadline + clock.instant().saturating_duration_since(asked_at));
                 answer
             }
         };
@@ -1384,14 +1581,29 @@ impl BaseApi {
             /* Credentials that cannot be read leave the refused response as the answer. */
             Err(error) => return callers_error(error).map(|()| None),
         };
-        if let Some(answer) = renewed.challenge_authorization(&method, &request_target_of(request_url)) {
+        if let Some(answer) =
+            renewed.challenge_authorization(&method, &request_target_of(request_url))
+        {
             fresh.insert("Authorization".to_string(), answer);
         }
         let is_credential = |name: &str| {
-            fresh.keys().chain(&challenged.credential_headers).any(|held| held.eq_ignore_ascii_case(name))
+            fresh
+                .keys()
+                .chain(&challenged.credential_headers)
+                .any(|held| held.eq_ignore_ascii_case(name))
         };
-        kept.extend(challenged.changed_by_hook.iter().filter(|(name, _)| is_credential(name)).cloned());
-        for name in challenged.credential_headers.iter().filter(|name| !is_kept(kept, name)) {
+        kept.extend(
+            challenged
+                .changed_by_hook
+                .iter()
+                .filter(|(name, _)| is_credential(name))
+                .cloned(),
+        );
+        for name in challenged
+            .credential_headers
+            .iter()
+            .filter(|name| !is_kept(kept, name))
+        {
             remove_header(headers, name);
         }
         for (name, value) in fresh.into_iter().filter(|(name, _)| !is_kept(kept, name)) {
@@ -1450,9 +1662,12 @@ impl BaseApi {
             options.validate()?;
         }
         params.call.idle_timeout = options.and_then(|o| o.get_idle_timeout());
-        let max_line_bytes = options.and_then(|o| o.get_max_event_bytes()).unwrap_or(1024 * 1024);
+        let max_line_bytes = options
+            .and_then(|o| o.get_max_event_bytes())
+            .unwrap_or(1024 * 1024);
         let method = params.method.to_string();
-        let request_path = crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
+        let request_path =
+            crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
         let mut scope = CallScope::new();
         let result = self.open_scoped(params, &mut scope).await;
         scope.finish(&result);
@@ -1487,9 +1702,13 @@ impl BaseApi {
         call.call.idle_timeout = options.and_then(|o| o.get_idle_timeout());
         self.add_event_stream_headers(&mut call);
         let has_body = call.body.is_some() || call.source.is_some() || call.multipart.is_some();
-        let single_use_body = call.source.as_ref().is_some_and(|source| !source.is_replayable());
+        let single_use_body = call
+            .source
+            .as_ref()
+            .is_some_and(|source| !source.is_replayable());
         let method = call.method;
-        let request_path = crate::errors::api_exception::request_path_of(&self.request_url_of(&call.path));
+        let request_path =
+            crate::errors::api_exception::request_path_of(&self.request_url_of(&call.path));
         let base = self.clone();
         let call = Arc::new(call);
         let opener: EventOpener = Box::new(move |last_event_id: String| {
@@ -1515,7 +1734,10 @@ impl BaseApi {
     /// Adds the headers that every event stream sends, unless the caller set them.
     fn add_event_stream_headers(&self, call: &mut OperationCall) {
         let defaults = without_headers(self.config.default_headers(), &call.call.omit_headers);
-        for (name, value) in [("Cache-Control", "no-cache"), ("Accept-Encoding", "identity")] {
+        for (name, value) in [
+            ("Cache-Control", "no-cache"),
+            ("Accept-Encoding", "identity"),
+        ] {
             let set = call
                 .header_params
                 .keys()
@@ -1523,7 +1745,8 @@ impl BaseApi {
                 .chain(defaults.keys())
                 .any(|k| k.eq_ignore_ascii_case(name));
             if !set {
-                call.header_params.insert(name.to_string(), value.to_string());
+                call.header_params
+                    .insert(name.to_string(), value.to_string());
             }
         }
     }
@@ -1537,7 +1760,9 @@ impl BaseApi {
         last_event_id: &str,
     ) -> Result<ApiStreamResponse, Box<dyn std::error::Error + Send + Sync>> {
         let mut scope = CallScope::new();
-        let result = self.open_scoped(call.after_event(last_event_id).params(), &mut scope).await;
+        let result = self
+            .open_scoped(call.after_event(last_event_id).params(), &mut scope)
+            .await;
         scope.finish(&result);
         result
     }
@@ -1554,7 +1779,8 @@ impl BaseApi {
         let is_binary_return = params.return_type == "Vec<u8>";
         let operation = params.operation;
         let method = params.method;
-        let request_path = crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
+        let request_path =
+            crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
         let mut scope = CallScope::new();
         let result = match self.invoke_scoped(params, &mut scope).await {
             Ok(response) => decode_response(&response, is_binary_return, operation)
@@ -1579,10 +1805,14 @@ impl BaseApi {
         F: FnOnce(
             u16,
             &[u8],
-        ) -> Result<Option<T>, crate::errors::serialization_exception::SerializationException>,
+        ) -> Result<
+            Option<T>,
+            crate::errors::serialization_exception::SerializationException,
+        >,
     {
         let method = params.method;
-        let request_path = crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
+        let request_path =
+            crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
         let mut scope = CallScope::new();
         let result = match self.invoke_scoped(params, &mut scope).await {
             Ok(response) => {
@@ -1598,8 +1828,12 @@ impl BaseApi {
                     };
                     decode(response.status_code(), body.as_bytes()).map_err(|err| {
                         Box::new(
-                            err.with_response(response.status_code(), response.headers(), response.body())
-                                .with_request(method, &request_path),
+                            err.with_response(
+                                response.status_code(),
+                                response.headers(),
+                                response.body(),
+                            )
+                            .with_request(method, &request_path),
                         ) as Box<dyn std::error::Error + Send + Sync>
                     })
                 };
@@ -1625,9 +1859,11 @@ impl BaseApi {
     pub async fn invoke_api_for_untyped_result(
         &self,
         params: InvokeApiParams<'_>,
-    ) -> Result<ApiResult<crate::json_value::JsonValue>, Box<dyn std::error::Error + Send + Sync>> {
+    ) -> Result<ApiResult<crate::json_value::JsonValue>, Box<dyn std::error::Error + Send + Sync>>
+    {
         let method = params.method;
-        let request_path = crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
+        let request_path =
+            crate::errors::api_exception::request_path_of(&self.request_url_of(params.path));
         let mut scope = CallScope::new();
         let result = match self.invoke_scoped(params, &mut scope).await {
             Ok(response) => decode_untyped_response(&response)
@@ -1682,7 +1918,9 @@ fn decode_untyped_response(
         .get("content-type")
         .is_some_and(|value| HeaderSelector::new().is_json_mime(value.trim()));
     let data = if is_json && !response.body().is_empty() {
-        crate::object_serializer::deserialize::<crate::json_value::JsonValue>(response.body().as_bytes())?
+        crate::object_serializer::deserialize::<crate::json_value::JsonValue>(
+            response.body().as_bytes(),
+        )?
     } else {
         None
     };
@@ -1709,9 +1947,14 @@ impl<'de> serde::Deserialize<'de> for RawObject {
                 f.write_str("a JSON object")
             }
 
-            fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<RawObject, A::Error> {
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<RawObject, A::Error> {
                 let mut members = Vec::new();
-                while let Some(member) = map.next_entry::<String, Box<serde_json::value::RawValue>>()? {
+                while let Some(member) =
+                    map.next_entry::<String, Box<serde_json::value::RawValue>>()?
+                {
                     members.push(member);
                 }
                 Ok(RawObject(members))
@@ -1734,7 +1977,9 @@ fn merge_raw_body(
     other_body: bool,
     content_type: &str,
 ) -> Result<Vec<u8>, Box<dyn std::error::Error + Send + Sync>> {
-    let refused = || -> Box<dyn std::error::Error + Send + Sync> { Box::new(ConfigurationException::InvalidRawBody) };
+    let refused = || -> Box<dyn std::error::Error + Send + Sync> {
+        Box::new(ConfigurationException::InvalidRawBody)
+    };
     if other_body {
         return Err(refused());
     }
@@ -1751,10 +1996,16 @@ fn merge_raw_body(
         }
     };
     let serialization_error = |e: serde_json::Error| -> Box<dyn std::error::Error + Send + Sync> {
-        Box::new(crate::errors::serialization_exception::SerializationException::new(e.to_string(), Some(Box::new(e))))
+        Box::new(
+            crate::errors::serialization_exception::SerializationException::new(
+                e.to_string(),
+                Some(Box::new(e)),
+            ),
+        )
     };
     for (name, value) in extra {
-        let text = serde_json::to_string(&serde_json::Value::from(value.clone())).map_err(serialization_error)?;
+        let text = serde_json::to_string(&serde_json::Value::from(value.clone()))
+            .map_err(serialization_error)?;
         let raw = serde_json::value::RawValue::from_string(text).map_err(serialization_error)?;
         match members.iter_mut().find(|(held, _)| held == name) {
             Some(member) => member.1 = raw,
@@ -1906,7 +2157,10 @@ pub(crate) fn should_retry(status: u16, hint: Option<&str>) -> bool {
     if status < 400 {
         return false;
     }
-    match hint.map(|value| value.trim().to_ascii_lowercase()).as_deref() {
+    match hint
+        .map(|value| value.trim().to_ascii_lowercase())
+        .as_deref()
+    {
         Some("true") => true,
         Some("false") => false,
         _ => is_retryable_status(status),
@@ -1918,7 +2172,10 @@ pub(crate) fn should_retry(status: u16, hint: Option<&str>) -> bool {
 /// to read a body that had already started to arrive. A timeout has used up
 /// the end-to-end budget and is never retried.
 pub(crate) fn is_retryable_error(err: &(dyn std::error::Error + Send + Sync + 'static)) -> bool {
-    if err.downcast_ref::<crate::errors::NetworkException>().is_none() {
+    if err
+        .downcast_ref::<crate::errors::NetworkException>()
+        .is_none()
+    {
         return false;
     }
     let mut cause = err.source();
@@ -1940,9 +2197,16 @@ pub(crate) fn is_retryable_error(err: &(dyn std::error::Error + Send + Sync + 's
 /// is about the peer's identity, so it is reported at once and never retried.
 fn is_tls_failure_message(message: &str) -> bool {
     let lower = message.to_ascii_lowercase();
-    ["certificate", "tls", "ssl", "rustls", "native-tls", "native_tls"]
-        .iter()
-        .any(|needle| lower.contains(needle))
+    [
+        "certificate",
+        "tls",
+        "ssl",
+        "rustls",
+        "native-tls",
+        "native_tls",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
 }
 
 /// Whether a method is idempotent (RFC 9110 section 9.2.2, plus QUERY), so a
@@ -1957,7 +2221,7 @@ pub(crate) fn is_idempotent_method(method: &str) -> bool {
 /// Whether a method (RFC 9110 section 9.2.1) is safe to repeat, so that a call with
 /// it never gets an idempotency key.
 fn is_safe_method(method: &str) -> bool {
-    ["GET", "HEAD", "OPTIONS", "TRACE", ]
+    ["GET", "HEAD", "OPTIONS", "TRACE"]
         .iter()
         .any(|safe| safe.eq_ignore_ascii_case(method))
 }
@@ -1970,7 +2234,11 @@ pub(crate) fn parse_retry_after_ms(value: &str) -> Option<std::time::Duration> {
     if !parts.all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())) {
         return None;
     }
-    let millis = value.parse::<f64>().ok()?.floor().min(RETRY_AFTER_CAP_MS as f64);
+    let millis = value
+        .parse::<f64>()
+        .ok()?
+        .floor()
+        .min(RETRY_AFTER_CAP_MS as f64);
     Some(std::time::Duration::from_millis(millis as u64))
 }
 
@@ -1978,13 +2246,18 @@ pub(crate) fn parse_retry_after_ms(value: &str) -> Option<std::time::Duration> {
 /// date in one of its three forms, read against `now`, the wall clock of the
 /// client. The wait is capped at 60 s and a date in the past is a zero wait;
 /// anything else is `None`.
-pub(crate) fn parse_retry_after(value: &str, now: std::time::SystemTime) -> Option<std::time::Duration> {
+pub(crate) fn parse_retry_after(
+    value: &str,
+    now: std::time::SystemTime,
+) -> Option<std::time::Duration> {
     let value = value.trim();
     let cap = std::time::Duration::from_millis(RETRY_AFTER_CAP_MS);
     let mut parts = value.splitn(2, '.');
     if parts.all(|part| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit())) {
         let seconds = value.parse::<f64>().ok()?;
-        return Some(std::time::Duration::from_secs_f64(seconds.min(cap.as_secs_f64())));
+        return Some(std::time::Duration::from_secs_f64(
+            seconds.min(cap.as_secs_f64()),
+        ));
     }
     let now = chrono::DateTime::<chrono::Utc>::from(now);
     let wait = http_date(value, now)? - now;
@@ -1994,7 +2267,10 @@ pub(crate) fn parse_retry_after(value: &str, now: std::time::SystemTime) -> Opti
 /// Reads an HTTP date (RFC 9110 section 5.6.7): an IMF-fixdate, an RFC 850 date
 /// or an asctime date. The two-digit year of an RFC 850 date is the latest one
 /// that is at most 50 years ahead of `now`.
-fn http_date(value: &str, now: chrono::DateTime<chrono::Utc>) -> Option<chrono::DateTime<chrono::Utc>> {
+fn http_date(
+    value: &str,
+    now: chrono::DateTime<chrono::Utc>,
+) -> Option<chrono::DateTime<chrono::Utc>> {
     use chrono::Datelike as _;
     static FORMS: std::sync::OnceLock<Vec<regex::Regex>> = std::sync::OnceLock::new();
     let forms = FORMS.get_or_init(|| {
@@ -2019,11 +2295,8 @@ fn http_date(value: &str, now: chrono::DateTime<chrono::Utc>) -> Option<chrono::
         year = limit - (limit - year) % 100;
     }
     let month = "JanFebMarAprMayJunJulAugSepOctNovDec".find(&date["month"])? / 3 + 1;
-    let at = chrono::NaiveDate::from_ymd_opt(year, u32::try_from(month).ok()?, number("day")?)?.and_hms_opt(
-        number("hour")?,
-        number("minute")?,
-        number("second")?,
-    )?;
+    let at = chrono::NaiveDate::from_ymd_opt(year, u32::try_from(month).ok()?, number("day")?)?
+        .and_hms_opt(number("hour")?, number("minute")?, number("second")?)?;
     Some(at.and_utc())
 }
 
@@ -2041,7 +2314,11 @@ pub(crate) fn jitter_sample(enabled: bool) -> f64 {
 /// `Retry-After-Ms` value, else the `Retry-After` value, capped at 60 s when the server sent one, otherwise 0.5 s
 /// doubled per attempt up to 8 s and reduced by `jitter` times 25%, where
 /// `jitter` is a sample in [0, 1) (`0.0` gives the exact computed delay).
-pub(crate) fn retry_delay(attempt: u32, retry_after: Option<std::time::Duration>, jitter: f64) -> std::time::Duration {
+pub(crate) fn retry_delay(
+    attempt: u32,
+    retry_after: Option<std::time::Duration>,
+    jitter: f64,
+) -> std::time::Duration {
     match retry_after {
         Some(wait) => wait.min(std::time::Duration::from_millis(RETRY_AFTER_CAP_MS)),
         None => {
@@ -2061,12 +2338,20 @@ pub(crate) fn retry_after_of(
     headers
         .get("retry-after-ms")
         .and_then(|value| parse_retry_after_ms(&value))
-        .or_else(|| headers.get("retry-after").and_then(|value| parse_retry_after(&value, now)))
+        .or_else(|| {
+            headers
+                .get("retry-after")
+                .and_then(|value| parse_retry_after(&value, now))
+        })
 }
 
 /// Whether a wait of `delay` leaves time in the end-to-end budget for another
 /// request, read on `clock`. Without a deadline there is no budget to protect.
-pub(crate) fn fits_budget(clock: &dyn Clock, deadline: Option<std::time::Instant>, delay: std::time::Duration) -> bool {
+pub(crate) fn fits_budget(
+    clock: &dyn Clock,
+    deadline: Option<std::time::Instant>,
+    delay: std::time::Duration,
+) -> bool {
     match deadline {
         Some(deadline) => clock.instant() + delay < deadline,
         None => true,
@@ -2113,7 +2398,8 @@ async fn refresh_request_headers(
             }
         }
         /* A Digest answer carries a nonce count, so a retry answers again. */
-        if let Some(answer) = auth.challenge_authorization(method, &request_target_of(request_url)) {
+        if let Some(answer) = auth.challenge_authorization(method, &request_target_of(request_url))
+        {
             insert_header(headers, "Authorization".to_string(), answer);
         }
         /* A header of the caller replaces the one of the authenticator (D21). */
@@ -2166,7 +2452,11 @@ fn server_address_of(url: &str) -> String {
     match reqwest::Url::parse(strip_query_and_fragment(url)) {
         Ok(parsed) => parsed
             .host_str()
-            .map(|host| host.trim_start_matches('[').trim_end_matches(']').to_ascii_lowercase())
+            .map(|host| {
+                host.trim_start_matches('[')
+                    .trim_end_matches(']')
+                    .to_ascii_lowercase()
+            })
             .unwrap_or_default(),
         Err(_) => String::new(),
     }
@@ -2229,7 +2519,10 @@ fn is_raw_query(text: &str) -> bool {
     while index < bytes.len() {
         let c = bytes[index];
         if c == b'%' {
-            if index + 2 >= bytes.len() || !bytes[index + 1].is_ascii_hexdigit() || !bytes[index + 2].is_ascii_hexdigit() {
+            if index + 2 >= bytes.len()
+                || !bytes[index + 1].is_ascii_hexdigit()
+                || !bytes[index + 2].is_ascii_hexdigit()
+            {
                 return false;
             }
             index += 3;
@@ -2270,7 +2563,10 @@ pub(crate) fn query_pairs(
 
 /// The text a `request` query value is sent as, `None` for `null`: a string,
 /// number or boolean is written as it is, anything else is refused.
-fn query_text(name: &str, value: &serde_json::Value) -> Result<Option<String>, ConfigurationException> {
+fn query_text(
+    name: &str,
+    value: &serde_json::Value,
+) -> Result<Option<String>, ConfigurationException> {
     match value {
         serde_json::Value::Null => Ok(None),
         serde_json::Value::String(text) => Ok(Some(text.clone())),
@@ -2316,7 +2612,11 @@ fn with_default_query(
         .chain(raw_query.split('&'))
         .map(|pair| pair.split_once('=').map_or(pair, |(name, _)| name))
         .collect();
-    missing.retain(|(name, _, _)| !sent.iter().any(|held| *held == name || *held == crate::value_serializer::percent_encode(name)));
+    missing.retain(|(name, _, _)| {
+        !sent
+            .iter()
+            .any(|held| *held == name || *held == crate::value_serializer::percent_encode(name))
+    });
     let query = build_query_string(&missing);
     Ok(append_raw_query(url, &query))
 }
@@ -2399,9 +2699,15 @@ pub(crate) fn serialize_body(
          * then encoded with the query allow-reserved encoder, which keeps
          * `: / ? @ ! $ & ' ( ) * + , ; =` literal and writes a space as `%20`.
          * The key is encoded as usual. */
-        let serialization_error = |e: serde_json::Error| -> Box<dyn std::error::Error + Send + Sync> {
-            Box::new(crate::errors::serialization_exception::SerializationException::new(e.to_string(), Some(Box::new(e))))
-        };
+        let serialization_error =
+            |e: serde_json::Error| -> Box<dyn std::error::Error + Send + Sync> {
+                Box::new(
+                    crate::errors::serialization_exception::SerializationException::new(
+                        e.to_string(),
+                        Some(Box::new(e)),
+                    ),
+                )
+            };
         let pairs: Vec<FormPair> = serde_json::from_slice(&body).map_err(serialization_error)?;
         let mut encoded: Vec<String> = Vec::new();
         for pair in pairs {
@@ -2426,7 +2732,9 @@ pub(crate) fn serialize_body(
                         encoded.push(format!(
                             "{}={}",
                             form_url_encode(&key),
-                            encode_value(&form_value_to_string(&item).map_err(serialization_error)?)
+                            encode_value(
+                                &form_value_to_string(&item).map_err(serialization_error)?
+                            )
                         ));
                     }
                 }
@@ -2476,9 +2784,8 @@ fn is_valid_cookie_name(name: &str) -> bool {
     if name.is_empty() {
         return false;
     }
-    name.chars().all(|c| {
-        c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c)
-    })
+    name.chars()
+        .all(|c| c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c))
 }
 
 /// RFC 6265 cookie-value validation (cookie-octet*).
@@ -2507,16 +2814,25 @@ mod tests {
             let parsed = parse_retry_after(header, UNIX_EPOCH);
             assert!(parsed.is_none(), "{:?} must not parse", header);
             let delay = retry_delay(0, parsed, jitter_sample(true));
-            assert!(delay >= std::time::Duration::from_millis(375), "{:?}: {:?}", header, delay);
-            assert!(delay <= std::time::Duration::from_millis(500), "{:?}: {:?}", header, delay);
+            assert!(
+                delay >= std::time::Duration::from_millis(375),
+                "{:?}: {:?}",
+                header,
+                delay
+            );
+            assert!(
+                delay <= std::time::Duration::from_millis(500),
+                "{:?}: {:?}",
+                header,
+                delay
+            );
         }
     }
 
     use super::{
-        build_query_string, fits_budget, is_retryable_error, is_retryable_status,
-        jitter_sample, parse_retry_after, parse_retry_after_ms, retry_delay, serialize_body, should_retry,
-        BaseApi, CallAuth, CallOptions,
-        InvokeApiParams, OperationCall,
+        build_query_string, fits_budget, is_retryable_error, is_retryable_status, jitter_sample,
+        parse_retry_after, parse_retry_after_ms, retry_delay, serialize_body, should_retry,
+        BaseApi, CallAuth, CallOptions, InvokeApiParams, OperationCall,
     };
     use crate::api_client::{ApiClient, RequestBody};
     use crate::clock::Clock;
@@ -2567,9 +2883,18 @@ mod tests {
         /* 784111777 is the Unix time of "Sun, 06 Nov 1994 08:49:37 GMT", the wall clock of this test. */
         let now = UNIX_EPOCH + Duration::from_secs(784_111_777);
         assert_eq!(Some(Duration::from_secs(7)), parse_retry_after(" 7 ", now));
-        assert_eq!(Some(Duration::ZERO), parse_retry_after("Sun, 06 Nov 1994 08:49:37 GMT", now));
-        assert_eq!(Some(Duration::from_secs(30)), parse_retry_after("Sun, 06 Nov 1994 08:50:07 GMT", now));
-        assert_eq!(Some(Duration::ZERO), parse_retry_after("Sun, 06 Nov 1994 08:49:00 GMT", now));
+        assert_eq!(
+            Some(Duration::ZERO),
+            parse_retry_after("Sun, 06 Nov 1994 08:49:37 GMT", now)
+        );
+        assert_eq!(
+            Some(Duration::from_secs(30)),
+            parse_retry_after("Sun, 06 Nov 1994 08:50:07 GMT", now)
+        );
+        assert_eq!(
+            Some(Duration::ZERO),
+            parse_retry_after("Sun, 06 Nov 1994 08:49:00 GMT", now)
+        );
         assert_eq!(None, parse_retry_after("soon", now));
         assert_eq!(None, parse_retry_after("-3", now));
     }
@@ -2577,7 +2902,8 @@ mod tests {
     /* The clock stands at Sun, 06 Nov 1994 08:49:37 GMT. The two-digit year 01 is 2001, seven years ahead, and not 1901. */
     #[test]
     /* bhv: retries052 */
-    fn the_retry_after_header_is_read_by_one_grammar_and_any_other_value_falls_back_to_the_backoff() {
+    fn the_retry_after_header_is_read_by_one_grammar_and_any_other_value_falls_back_to_the_backoff()
+    {
         let now = UNIX_EPOCH + Duration::from_secs(784_111_777);
         for (value, millis) in [
             ("0", 0),
@@ -2590,7 +2916,11 @@ mod tests {
             ("Sun, 06 Nov 1994 08:49:00 GMT", 0),
             ("Sunday, 06-Nov-01 08:49:47 GMT", 60000),
         ] {
-            assert_eq!(Some(Duration::from_millis(millis)), parse_retry_after(value, now), "{value}");
+            assert_eq!(
+                Some(Duration::from_millis(millis)),
+                parse_retry_after(value, now),
+                "{value}"
+            );
         }
         for value in [
             "1e1",
@@ -2609,7 +2939,11 @@ mod tests {
             "Thu, 31 Feb 2094 08:49:47 GMT",
         ] {
             assert_eq!(None, parse_retry_after(value, now), "{value}");
-            assert_eq!(Duration::from_millis(500), retry_delay(0, parse_retry_after(value, now), 0.0), "{value}");
+            assert_eq!(
+                Duration::from_millis(500),
+                retry_delay(0, parse_retry_after(value, now), 0.0),
+                "{value}"
+            );
         }
     }
 
@@ -2619,7 +2953,10 @@ mod tests {
         for attempt in 0u32..6 {
             let base_ms = (500u64 << attempt).min(8_000) as f64;
             let delay_ms = retry_delay(attempt, None, jitter_sample(true)).as_millis() as f64;
-            assert!(delay_ms >= base_ms * 0.75 && delay_ms <= base_ms * 1.25, "attempt {attempt}: {delay_ms} ms");
+            assert!(
+                delay_ms >= base_ms * 0.75 && delay_ms <= base_ms * 1.25,
+                "attempt {attempt}: {delay_ms} ms"
+            );
         }
     }
 
@@ -2627,11 +2964,28 @@ mod tests {
     /* bhv: retries027 */
     fn backoff_doubles_from_half_a_second_to_eight_seconds_with_quarter_jitter() {
         use std::time::Duration;
-        for (attempt, base_ms) in [(0u32, 500u64), (1, 1_000), (2, 2_000), (3, 4_000), (4, 8_000), (9, 8_000)] {
+        for (attempt, base_ms) in [
+            (0u32, 500u64),
+            (1, 1_000),
+            (2, 2_000),
+            (3, 4_000),
+            (4, 8_000),
+            (9, 8_000),
+        ] {
             for _ in 0..20 {
                 let delay = retry_delay(attempt, None, jitter_sample(true));
-                assert!(delay <= Duration::from_millis(base_ms), "attempt {}: {:?}", attempt, delay);
-                assert!(delay >= Duration::from_millis(base_ms * 3 / 4), "attempt {}: {:?}", attempt, delay);
+                assert!(
+                    delay <= Duration::from_millis(base_ms),
+                    "attempt {}: {:?}",
+                    attempt,
+                    delay
+                );
+                assert!(
+                    delay >= Duration::from_millis(base_ms * 3 / 4),
+                    "attempt {}: {:?}",
+                    attempt,
+                    delay
+                );
             }
         }
     }
@@ -2644,15 +2998,26 @@ mod tests {
             let base_ms = 500u64 * (1u64 << attempt);
             for _ in 0..50 {
                 let delay = retry_delay(attempt, None, jitter_sample(true));
-                assert!(delay >= Duration::from_millis(base_ms * 3 / 4), "attempt {}: {:?}", attempt, delay);
-                assert!(delay <= Duration::from_millis(base_ms), "attempt {}: {:?}", attempt, delay);
+                assert!(
+                    delay >= Duration::from_millis(base_ms * 3 / 4),
+                    "attempt {}: {:?}",
+                    attempt,
+                    delay
+                );
+                assert!(
+                    delay <= Duration::from_millis(base_ms),
+                    "attempt {}: {:?}",
+                    attempt,
+                    delay
+                );
             }
         }
     }
 
     #[test]
     /* bhv: retries041 */
-    fn the_retry_backoff_starts_at_half_a_second_doubles_up_to_eight_seconds_and_has_up_to_25_percent_jitter() {
+    fn the_retry_backoff_starts_at_half_a_second_doubles_up_to_eight_seconds_and_has_up_to_25_percent_jitter(
+    ) {
         use std::time::Duration;
         for _ in 0..50 {
             let first = retry_delay(0, None, jitter_sample(true));
@@ -2660,12 +3025,28 @@ mod tests {
             assert!(first >= Duration::from_millis(375), "{:?}", first);
             for attempt in 4..=12u32 {
                 let delay = retry_delay(attempt, None, jitter_sample(true));
-                assert!(delay <= Duration::from_millis(8_000), "attempt {}: {:?}", attempt, delay);
-                assert!(delay >= Duration::from_millis(6_000), "attempt {}: {:?}", attempt, delay);
+                assert!(
+                    delay <= Duration::from_millis(8_000),
+                    "attempt {}: {:?}",
+                    attempt,
+                    delay
+                );
+                assert!(
+                    delay >= Duration::from_millis(6_000),
+                    "attempt {}: {:?}",
+                    attempt,
+                    delay
+                );
             }
         }
-        assert_eq!(Duration::from_millis(500), retry_delay(0, None, jitter_sample(false)));
-        assert_eq!(Duration::from_millis(8_000), retry_delay(12, None, jitter_sample(false)));
+        assert_eq!(
+            Duration::from_millis(500),
+            retry_delay(0, None, jitter_sample(false))
+        );
+        assert_eq!(
+            Duration::from_millis(8_000),
+            retry_delay(12, None, jitter_sample(false))
+        );
     }
 
     #[test]
@@ -2685,9 +3066,18 @@ mod tests {
     /* bhv: retries065 */
     fn a_retry_after_ms_header_in_milliseconds_wins_over_retry_after() {
         use std::time::Duration;
-        assert_eq!(Some(Duration::from_millis(250)), parse_retry_after_ms("250"));
-        assert_eq!(Some(Duration::from_millis(12)), parse_retry_after_ms("12.5"));
-        assert_eq!(Some(Duration::from_secs(60)), parse_retry_after_ms("900000"));
+        assert_eq!(
+            Some(Duration::from_millis(250)),
+            parse_retry_after_ms("250")
+        );
+        assert_eq!(
+            Some(Duration::from_millis(12)),
+            parse_retry_after_ms("12.5")
+        );
+        assert_eq!(
+            Some(Duration::from_secs(60)),
+            parse_retry_after_ms("900000")
+        );
         assert_eq!(None, parse_retry_after_ms("soon"));
         assert_eq!(None, parse_retry_after_ms("-5"));
         assert_eq!(None, parse_retry_after_ms("1e3"));
@@ -2704,18 +3094,31 @@ mod tests {
     /* bhv: retries023 */
     fn a_retry_after_delay_is_capped_at_60_seconds() {
         use std::time::Duration;
-        assert_eq!(Duration::from_secs(3), retry_delay(0, Some(Duration::from_secs(3)), 0.0));
-        assert_eq!(Duration::from_secs(60), retry_delay(0, Some(Duration::from_secs(3_600)), 0.0));
+        assert_eq!(
+            Duration::from_secs(3),
+            retry_delay(0, Some(Duration::from_secs(3)), 0.0)
+        );
+        assert_eq!(
+            Duration::from_secs(60),
+            retry_delay(0, Some(Duration::from_secs(3_600)), 0.0)
+        );
     }
 
     #[test]
     /* bhv: misc164 */
     fn a_retry_whose_wait_fits_within_the_remaining_timeout_budget_is_sent() {
-        let clock = FixedClock { wall: UNIX_EPOCH, at: Instant::now() };
+        let clock = FixedClock {
+            wall: UNIX_EPOCH,
+            at: Instant::now(),
+        };
         assert!(fits_budget(&clock, None, Duration::from_secs(600)));
         let deadline = clock.at + Duration::from_secs(10);
         assert!(fits_budget(&clock, Some(deadline), Duration::from_secs(1)));
-        assert!(!fits_budget(&clock, Some(deadline), Duration::from_secs(20)));
+        assert!(!fits_budget(
+            &clock,
+            Some(deadline),
+            Duration::from_secs(20)
+        ));
     }
 
     /// Answers every request with a fixed body and Content-Type.
@@ -2741,7 +3144,8 @@ mod tests {
         > {
             let mut headers = HashMap::new();
             headers.insert("Content-Type".to_string(), self.content_type.clone());
-            let response = ApiHttpResponse::new(200, self.body.clone(), ResponseHeaders::from(headers));
+            let response =
+                ApiHttpResponse::new(200, self.body.clone(), ResponseHeaders::from(headers));
             Box::pin(async move { Ok(response) })
         }
     }
@@ -2776,8 +3180,11 @@ mod tests {
      * default (`text/plain`) and the negotiated value (`application/json`). */
     #[tokio::test]
     /* bhv: operations008 */
-    async fn a_default_accept_header_from_the_configuration_wins_over_the_operation_negotiated_accept() {
-        let client = Arc::new(AcceptCapturingClient { accept: std::sync::Mutex::new(None) });
+    async fn a_default_accept_header_from_the_configuration_wins_over_the_operation_negotiated_accept(
+    ) {
+        let client = Arc::new(AcceptCapturingClient {
+            accept: std::sync::Mutex::new(None),
+        });
         let config = ConfigurationBuilder::new()
             .base_url("http://localhost")
             .default_header("Accept", "text/plain")
@@ -2806,9 +3213,14 @@ mod tests {
             error_schemas: &[],
         };
 
-        api.invoke_api(params).await.expect("a 200 response must succeed");
+        api.invoke_api(params)
+            .await
+            .expect("a 200 response must succeed");
 
-        assert_eq!(Some("application/xml".to_string()), *client.accept.lock().unwrap());
+        assert_eq!(
+            Some("application/xml".to_string()),
+            *client.accept.lock().unwrap()
+        );
     }
 
     /// Records every `Accept` entry of the one request it receives, whatever the case of its name.
@@ -2871,7 +3283,9 @@ mod tests {
             .timeout(Some(200))
             .build()
             .expect("valid transport options");
-        let client = Arc::new(crate::default_api_client::DefaultApiClient::new(Some(transport)));
+        let client = Arc::new(crate::default_api_client::DefaultApiClient::new(Some(
+            transport,
+        )));
         let config = ConfigurationBuilder::new().base_url(&base_url).build();
         let api = BaseApi::new(client, config, None);
         let params = InvokeApiParams {
@@ -2891,23 +3305,36 @@ mod tests {
             content_type: "application/json",
             return_type: "",
             auth: None,
-            call: CallOptions { max_retries: Some(2), ..CallOptions::default() },
+            call: CallOptions {
+                max_retries: Some(2),
+                ..CallOptions::default()
+            },
             error_schemas: &[],
         };
 
-        let err = api.invoke_api(params).await.expect_err("a request past the timeout must fail");
+        let err = api
+            .invoke_api(params)
+            .await
+            .expect_err("a request past the timeout must fail");
 
         assert!(
-            err.downcast_ref::<crate::errors::NetworkTimeoutException>().is_some(),
+            err.downcast_ref::<crate::errors::NetworkTimeoutException>()
+                .is_some(),
             "expected a NetworkTimeoutException, got: {err}"
         );
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
-        assert_eq!(1, accepted.load(std::sync::atomic::Ordering::SeqCst), "the timed-out request must be sent once");
+        assert_eq!(
+            1,
+            accepted.load(std::sync::atomic::Ordering::SeqCst),
+            "the timed-out request must be sent once"
+        );
     }
 
     /* Answers the first `failures` connections with 503 and every later one with 200,
      * recording the X-Request-ID header of each request in arrival order. */
-    fn start_flaky_request_id_server(failures: usize) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
+    fn start_flaky_request_id_server(
+        failures: usize,
+    ) -> (String, Arc<std::sync::Mutex<Vec<String>>>) {
         let captured = Arc::new(std::sync::Mutex::new(Vec::new()));
         let recorded = captured.clone();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
@@ -2918,8 +3345,14 @@ mod tests {
                 let mut buf = [0u8; 8192];
                 let n = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
                 let text = String::from_utf8_lossy(&buf[..n]).to_string();
-                if let Some(line) = text.lines().find(|l| l.to_ascii_lowercase().starts_with("x-request-id:")) {
-                    let value = line.split_once(':').map(|(_, v)| v.trim().to_string()).unwrap_or_default();
+                if let Some(line) = text
+                    .lines()
+                    .find(|l| l.to_ascii_lowercase().starts_with("x-request-id:"))
+                {
+                    let value = line
+                        .split_once(':')
+                        .map(|(_, v)| v.trim().to_string())
+                        .unwrap_or_default();
                     recorded.lock().unwrap().push(value);
                 }
                 let response = if i < failures {
@@ -2936,13 +3369,16 @@ mod tests {
     /* every retry carries a request id that differs from the attempts before it. */
     #[tokio::test]
     /* bhv: retries044 */
-    async fn when_request_ids_are_supplied_each_retry_is_sent_with_an_identifier_that_differs_from_earlier_ones() {
+    async fn when_request_ids_are_supplied_each_retry_is_sent_with_an_identifier_that_differs_from_earlier_ones(
+    ) {
         let (base_url, captured) = start_flaky_request_id_server(2);
         let transport = crate::transport_options::TransportOptionsBuilder::new()
             .inject_request_id(true)
             .build()
             .expect("valid transport options");
-        let client = Arc::new(crate::default_api_client::DefaultApiClient::new(Some(transport)));
+        let client = Arc::new(crate::default_api_client::DefaultApiClient::new(Some(
+            transport,
+        )));
         let config = ConfigurationBuilder::new().base_url(&base_url).build();
         let api = BaseApi::new(client, config, None);
         let params = InvokeApiParams {
@@ -2962,19 +3398,36 @@ mod tests {
             content_type: "application/json",
             return_type: "",
             auth: None,
-            call: CallOptions { max_retries: Some(2), ..CallOptions::default() },
+            call: CallOptions {
+                max_retries: Some(2),
+                ..CallOptions::default()
+            },
             error_schemas: &[],
         };
 
         let _ = api.invoke_api(params).await;
 
         let ids = captured.lock().unwrap().clone();
-        assert_eq!(3, ids.len(), "two retries after two 503 responses: {:?}", ids);
-        assert!(ids.iter().all(|id| !id.is_empty()), "every attempt carries an id: {:?}", ids);
+        assert_eq!(
+            3,
+            ids.len(),
+            "two retries after two 503 responses: {:?}",
+            ids
+        );
+        assert!(
+            ids.iter().all(|id| !id.is_empty()),
+            "every attempt carries an id: {:?}",
+            ids
+        );
         let mut unique = ids.clone();
         unique.sort();
         unique.dedup();
-        assert_eq!(unique.len(), ids.len(), "each attempt must carry a new id: {:?}", ids);
+        assert_eq!(
+            unique.len(),
+            ids.len(),
+            "each attempt must carry a new id: {:?}",
+            ids
+        );
     }
 
     /* a request id of the caller is not the SDK's to change, so every attempt carries it. */
@@ -2986,7 +3439,9 @@ mod tests {
             .inject_request_id(true)
             .build()
             .expect("valid transport options");
-        let client = Arc::new(crate::default_api_client::DefaultApiClient::new(Some(transport)));
+        let client = Arc::new(crate::default_api_client::DefaultApiClient::new(Some(
+            transport,
+        )));
         let config = ConfigurationBuilder::new().base_url(&base_url).build();
         let api = BaseApi::new(client, config, None);
         let params = InvokeApiParams {
@@ -3006,7 +3461,10 @@ mod tests {
             content_type: "application/json",
             return_type: "",
             auth: None,
-            call: CallOptions { max_retries: Some(2), ..CallOptions::default() },
+            call: CallOptions {
+                max_retries: Some(2),
+                ..CallOptions::default()
+            },
             error_schemas: &[],
         };
 
@@ -3021,7 +3479,9 @@ mod tests {
     #[tokio::test]
     /* bhv: headers030 */
     async fn a_default_header_in_another_case_replaces_the_negotiated_one_instead_of_joining_it() {
-        let client = Arc::new(AcceptEntriesClient { entries: std::sync::Mutex::new(Vec::new()) });
+        let client = Arc::new(AcceptEntriesClient {
+            entries: std::sync::Mutex::new(Vec::new()),
+        });
         let config = ConfigurationBuilder::new()
             .base_url("http://localhost")
             .default_header("accept", "application/vnd.x+json")
@@ -3048,7 +3508,9 @@ mod tests {
             error_schemas: &[],
         };
 
-        api.invoke_api(params).await.expect("a 200 response must succeed");
+        api.invoke_api(params)
+            .await
+            .expect("a 200 response must succeed");
 
         assert_eq!(
             vec![("accept".to_string(), "application/vnd.x+json".to_string())],
@@ -3105,16 +3567,17 @@ mod tests {
             let outcome: Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>> =
                 if self.network_failure {
                     Err(Box::new(
-                        crate::errors::NetworkException::try_from(crate::errors::ApiException::new(
-                            0,
-                            "refused".to_string(),
-                            None,
-                            None,
-                        ))
+                        crate::errors::NetworkException::try_from(
+                            crate::errors::ApiException::new(0, "refused".to_string(), None, None),
+                        )
                         .expect("status 0"),
                     ))
                 } else {
-                    Ok(ApiHttpResponse::new(self.status, "{}".to_string(), ResponseHeaders::default()))
+                    Ok(ApiHttpResponse::new(
+                        self.status,
+                        "{}".to_string(),
+                        ResponseHeaders::default(),
+                    ))
                 };
             Box::pin(async move { outcome })
         }
@@ -3207,7 +3670,9 @@ mod tests {
 
         let text = err.to_string();
         assert!(
-            text.starts_with("API returned status code 404\nHTTP status code: 404\nRequest: GET /items/7"),
+            text.starts_with(
+                "API returned status code 404\nHTTP status code: 404\nRequest: GET /items/7"
+            ),
             "{text}"
         );
         assert!(!text.contains("secret"), "{text}");
@@ -3235,7 +3700,11 @@ mod tests {
                     + '_,
             >,
         > {
-            let response = ApiHttpResponse::new(self.status, self.body.to_string(), ResponseHeaders::from(self.headers.clone()));
+            let response = ApiHttpResponse::new(
+                self.status,
+                self.body.to_string(),
+                ResponseHeaders::from(self.headers.clone()),
+            );
             Box::pin(async move { Ok(response) })
         }
     }
@@ -3256,8 +3725,14 @@ mod tests {
         let mut headers = HashMap::new();
         headers.insert("content-type".to_string(), "application/json".to_string());
         headers.insert("x-trace".to_string(), "t1".to_string());
-        let client = Arc::new(FixedClient { status: 200, body: r#"{"count":"many"}"#, headers });
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let client = Arc::new(FixedClient {
+            status: 200,
+            body: r#"{"count":"many"}"#,
+            headers,
+        });
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
         let api = BaseApi::new(client, config, None);
 
         let err = api
@@ -3308,8 +3783,12 @@ mod tests {
     #[tokio::test]
     /* bhv: errors027 */
     async fn an_absolute_url_in_a_path_bypasses_the_client_base_url() {
-        let client = Arc::new(UrlCapturingClient { url: std::sync::Mutex::new(None) });
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let client = Arc::new(UrlCapturingClient {
+            url: std::sync::Mutex::new(None),
+        });
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
         let api = BaseApi::new(client.clone(), config, None);
         let params = InvokeApiParams {
             operation: "TestApi.test",
@@ -3352,9 +3831,12 @@ mod tests {
         let mut headers = HashMap::new();
         headers.insert("X-Call".to_string(), "from-call".to_string());
 
-        api.invoke_api(call_params(CallOptions { headers, ..CallOptions::default() }))
-            .await
-            .expect("a 200 response must succeed");
+        api.invoke_api(call_params(CallOptions {
+            headers,
+            ..CallOptions::default()
+        }))
+        .await
+        .expect("a 200 response must succeed");
 
         assert_eq!(
             Some("from-call".to_string()),
@@ -3369,7 +3851,10 @@ mod tests {
         let api = api_for(client.clone());
 
         let result = api
-            .invoke_api(call_params(CallOptions { max_retries: Some(0), ..CallOptions::default() }))
+            .invoke_api(call_params(CallOptions {
+                max_retries: Some(0),
+                ..CallOptions::default()
+            }))
             .await;
 
         assert!(result.is_err());
@@ -3383,7 +3868,10 @@ mod tests {
         let api = api_for(client.clone());
 
         let result = api
-            .invoke_api(call_params(CallOptions { max_retries: Some(1), ..CallOptions::default() }))
+            .invoke_api(call_params(CallOptions {
+                max_retries: Some(1),
+                ..CallOptions::default()
+            }))
             .await;
 
         assert!(result.is_err());
@@ -3392,12 +3880,16 @@ mod tests {
 
     #[tokio::test]
     /* bhv: misc171 */
-    async fn a_per_call_retry_count_above_the_transport_limit_applies_to_that_call_and_allows_more() {
+    async fn a_per_call_retry_count_above_the_transport_limit_applies_to_that_call_and_allows_more()
+    {
         let client = ScriptedClient::custom(500, false, 1);
         let api = api_for(client.clone());
 
         let result = api
-            .invoke_api(call_params(CallOptions { max_retries: Some(3), ..CallOptions::default() }))
+            .invoke_api(call_params(CallOptions {
+                max_retries: Some(3),
+                ..CallOptions::default()
+            }))
             .await;
 
         assert!(result.is_err());
@@ -3415,7 +3907,11 @@ mod tests {
             .await
             .expect_err("every attempt fails");
 
-        assert!(err.downcast_ref::<crate::errors::NetworkException>().is_some(), "{err}");
+        assert!(
+            err.downcast_ref::<crate::errors::NetworkException>()
+                .is_some(),
+            "{err}"
+        );
         assert_eq!(3, client.calls());
     }
 
@@ -3437,20 +3933,37 @@ mod tests {
         for method in ["GET", "HEAD", "OPTIONS", "TRACE", "PUT", "DELETE", "QUERY"] {
             let client = ScriptedClient::custom(200, true, 2);
             let api = api_for(client.clone());
-            let params = InvokeApiParams { method, ..call_params(CallOptions::default()) };
+            let params = InvokeApiParams {
+                method,
+                ..call_params(CallOptions::default())
+            };
 
             let _ = api.invoke_api(params).await;
 
-            assert_eq!(3, client.calls(), "{method} is idempotent and must be retried");
+            assert_eq!(
+                3,
+                client.calls(),
+                "{method} is idempotent and must be retried"
+            );
         }
         for method in ["POST", "PATCH"] {
             let client = ScriptedClient::custom(200, true, 2);
             let api = api_for(client.clone());
-            let params = InvokeApiParams { method, ..call_params(CallOptions::default()) };
+            let params = InvokeApiParams {
+                method,
+                ..call_params(CallOptions::default())
+            };
 
-            let err = api.invoke_api(params).await.expect_err("a dropped request fails the call");
+            let err = api
+                .invoke_api(params)
+                .await
+                .expect_err("a dropped request fails the call");
 
-            assert!(err.downcast_ref::<crate::errors::NetworkException>().is_some(), "{err}");
+            assert!(
+                err.downcast_ref::<crate::errors::NetworkException>()
+                    .is_some(),
+                "{err}"
+            );
             assert_eq!(1, client.calls(), "{method} must be sent exactly once");
         }
     }
@@ -3459,12 +3972,13 @@ mod tests {
     #[test]
     /* bhv: misc170 */
     fn a_tls_or_certificate_failure_is_a_network_error_on_the_first_attempt_and_is_never_retried() {
-        let tls = crate::errors::NetworkException::try_from(crate::errors::ApiException::transport(
-            crate::errors::api_exception::TransportFailure::Network,
-            "error sending request".to_string(),
-            Arc::new(TlsCause),
-        ))
-        .expect("status 0");
+        let tls =
+            crate::errors::NetworkException::try_from(crate::errors::ApiException::transport(
+                crate::errors::api_exception::TransportFailure::Network,
+                "error sending request".to_string(),
+                Arc::new(TlsCause),
+            ))
+            .expect("status 0");
         let refused = crate::errors::NetworkException::try_from(crate::errors::ApiException::new(
             0,
             "refused".to_string(),
@@ -3499,7 +4013,11 @@ mod tests {
             } else {
                 200
             };
-            Ok(ApiHttpResponse::new(status, "{}".to_string(), ResponseHeaders::from(headers)))
+            Ok(ApiHttpResponse::new(
+                status,
+                "{}".to_string(),
+                ResponseHeaders::from(headers),
+            ))
         }
     }
 
@@ -3545,17 +4063,26 @@ mod tests {
     #[tokio::test]
     /* bhv: retries034 */
     async fn a_string_body_is_sent_again_unchanged_on_every_retry() {
-        let client = Arc::new(BodyRecordingClient { bodies: std::sync::Mutex::new(Vec::new()) });
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let client = Arc::new(BodyRecordingClient {
+            bodies: std::sync::Mutex::new(Vec::new()),
+        });
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
         let api = BaseApi::new(client.clone(), config, None);
         let params = InvokeApiParams {
             operation: "TestApi.test",
             body: Some(b"plain text body".to_vec()),
             content_type: "text/plain",
-            ..call_params(CallOptions { max_retries: Some(2), ..CallOptions::default() })
+            ..call_params(CallOptions {
+                max_retries: Some(2),
+                ..CallOptions::default()
+            })
         };
 
-        api.invoke_api(params).await.expect("the third attempt succeeds");
+        api.invoke_api(params)
+            .await
+            .expect("the third attempt succeeds");
 
         let bodies = client.bodies.lock().unwrap();
         assert_eq!(3, bodies.len());
@@ -3585,19 +4112,25 @@ mod tests {
 
     #[tokio::test]
     /* bhv: retries043 */
-    async fn an_unauthorized_response_is_returned_after_one_request_when_no_authenticator_can_refresh() {
+    async fn an_unauthorized_response_is_returned_after_one_request_when_no_authenticator_can_refresh(
+    ) {
         let client = ScriptedClient::new(401);
         let api = api_for(client.clone());
 
         let result = api.invoke_api(call_params(CallOptions::default())).await;
 
         assert!(result.is_err(), "the 401 must reach the caller");
-        assert_eq!(1, client.calls(), "no authenticator can refresh the credential, so it is not replayed");
+        assert_eq!(
+            1,
+            client.calls(),
+            "no authenticator can refresh the credential, so it is not replayed"
+        );
     }
 
     #[tokio::test]
     /* bhv: transport070 */
-    async fn a_per_call_timeout_is_passed_to_the_transport_and_never_exceeded_by_the_request_deadline() {
+    async fn a_per_call_timeout_is_passed_to_the_transport_and_never_exceeded_by_the_request_deadline(
+    ) {
         let client = ScriptedClient::new(200);
         let api = api_for(client.clone());
         let before = std::time::Instant::now();
@@ -3610,7 +4143,11 @@ mod tests {
         .expect("a 200 response must succeed");
 
         let deadline = client.last_deadline.lock().unwrap().expect("a deadline");
-        assert!(deadline >= before + std::time::Duration::from_secs(30) - std::time::Duration::from_millis(50));
+        assert!(
+            deadline
+                >= before + std::time::Duration::from_secs(30)
+                    - std::time::Duration::from_millis(50)
+        );
         assert!(deadline <= std::time::Instant::now() + std::time::Duration::from_secs(30));
     }
 
@@ -3635,7 +4172,10 @@ mod tests {
     #[tokio::test]
     /* bhv: options070 */
     async fn a_per_call_timeout_is_refused_with_the_message_of_the_transport_options() {
-        for timeout in [std::time::Duration::ZERO, std::time::Duration::from_micros(500)] {
+        for timeout in [
+            std::time::Duration::ZERO,
+            std::time::Duration::from_micros(500),
+        ] {
             let client = ScriptedClient::new(200);
             let api = api_for(client.clone());
 
@@ -3670,7 +4210,8 @@ mod tests {
             .expect_err("a zero timeout must be refused");
 
         assert!(
-            err.to_string().contains("Invalid timeout: must be a positive number of milliseconds (got 0)"),
+            err.to_string()
+                .contains("Invalid timeout: must be a positive number of milliseconds (got 0)"),
             "{err}"
         );
         assert_eq!(0, client.calls());
@@ -3683,7 +4224,9 @@ mod tests {
             body: body.to_string(),
             content_type: content_type.to_string(),
         };
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
         let api = BaseApi::new(Arc::new(client), config, None);
         let params = InvokeApiParams {
             operation: "TestApi.test",
@@ -3723,18 +4266,24 @@ mod tests {
 
     #[tokio::test]
     /* bhv: operations161 */
-    async fn a_text_plain_response_is_returned_as_raw_text_and_never_decoded_even_if_it_looks_like_base64() {
+    async fn a_text_plain_response_is_returned_as_raw_text_and_never_decoded_even_if_it_looks_like_base64(
+    ) {
         assert_eq!(
-            string_result("abcd", "text/plain; charset=utf-8").await.as_deref(),
+            string_result("abcd", "text/plain; charset=utf-8")
+                .await
+                .as_deref(),
             Some("abcd")
         );
     }
 
     #[tokio::test]
     /* bhv: serialization128 */
-    async fn a_response_declared_as_bytes_or_string_is_returned_unchanged_whatever_its_content_type() {
+    async fn a_response_declared_as_bytes_or_string_is_returned_unchanged_whatever_its_content_type(
+    ) {
         assert_eq!(
-            string_result("<item id=\"1\"/>", "application/xml").await.as_deref(),
+            string_result("<item id=\"1\"/>", "application/xml")
+                .await
+                .as_deref(),
             Some("<item id=\"1\"/>")
         );
     }
@@ -3743,7 +4292,9 @@ mod tests {
     /* bhv: misc081 */
     async fn a_string_result_under_a_binary_content_type_is_the_decoded_body_never_base64_text() {
         assert_eq!(
-            string_result("aGVsbG8=", "application/pdf").await.as_deref(),
+            string_result("aGVsbG8=", "application/pdf")
+                .await
+                .as_deref(),
             Some("hello")
         );
     }
@@ -3762,13 +4313,14 @@ mod tests {
     /* bhv: serializationwire021 */
     fn serializes_form_urlencoded_body() {
         let json_bytes = encode_form_pairs(&[("name", serde_json::json!("alice"))]);
-        let result = serialize_body(
-            Some(json_bytes),
-            "application/x-www-form-urlencoded",
-        ).unwrap();
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded").unwrap();
         assert!(result.is_some());
         let body_str = String::from_utf8(result.unwrap()).unwrap();
-        assert_eq!(body_str, "name=alice", "expected URL-encoded form data, got: {}", body_str);
+        assert_eq!(
+            body_str, "name=alice",
+            "expected URL-encoded form data, got: {}",
+            body_str
+        );
     }
 
     /* A space in an application/x-www-form-urlencoded value MUST be encoded
@@ -3776,15 +4328,15 @@ mod tests {
     #[test]
     /* bhv: serializationwire012 */
     fn a_form_urlencoded_body_encodes_a_space_as_a_plus_sign_and_never_as_percent_20() {
-        let json_bytes =
-            encode_form_pairs(&[("full name", serde_json::json!("Ada Lovelace"))]);
-        let result = serialize_body(
-            Some(json_bytes),
-            "application/x-www-form-urlencoded",
-        ).unwrap();
+        let json_bytes = encode_form_pairs(&[("full name", serde_json::json!("Ada Lovelace"))]);
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded").unwrap();
         let body_str = String::from_utf8(result.unwrap()).unwrap();
         assert_eq!(body_str, "full+name=Ada+Lovelace");
-        assert!(!body_str.contains("%20"), "space must encode as +, not %20: {}", body_str);
+        assert!(
+            !body_str.contains("%20"),
+            "space must encode as +, not %20: {}",
+            body_str
+        );
     }
 
     /* An array form field MUST serialize as repeated keys (`tags=a&tags=b`),
@@ -3796,18 +4348,27 @@ mod tests {
             ("nickname", serde_json::json!("Rex")),
             ("tags", serde_json::json!(["fluffy", "good boy"])),
         ]);
-        let result = serialize_body(
-            Some(json_bytes),
-            "application/x-www-form-urlencoded",
-        )
-        .unwrap()
-        .unwrap();
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
+            .unwrap()
+            .unwrap();
         let body_str = String::from_utf8(result).unwrap();
         assert_eq!(body_str, "nickname=Rex&tags=fluffy&tags=good+boy");
         /* No bracketed / comma-joined collapse. */
-        assert!(!body_str.contains('['), "must not bracket the array: {}", body_str);
-        assert!(!body_str.contains("tags=fluffy%2Cgood"), "must not comma-join: {}", body_str);
-        assert!(!body_str.contains("tags=fluffy,good"), "must not comma-join: {}", body_str);
+        assert!(
+            !body_str.contains('['),
+            "must not bracket the array: {}",
+            body_str
+        );
+        assert!(
+            !body_str.contains("tags=fluffy%2Cgood"),
+            "must not comma-join: {}",
+            body_str
+        );
+        assert!(
+            !body_str.contains("tags=fluffy,good"),
+            "must not comma-join: {}",
+            body_str
+        );
     }
 
     /* An optional field whose value is null/absent MUST be omitted entirely,
@@ -3819,15 +4380,16 @@ mod tests {
             ("nickname", serde_json::json!("Rex")),
             ("note", serde_json::Value::Null),
         ]);
-        let result = serialize_body(
-            Some(json_bytes),
-            "application/x-www-form-urlencoded",
-        )
-        .unwrap()
-        .unwrap();
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
+            .unwrap()
+            .unwrap();
         let body_str = String::from_utf8(result).unwrap();
         assert_eq!(body_str, "nickname=Rex");
-        assert!(!body_str.contains("note"), "null field must be omitted: {}", body_str);
+        assert!(
+            !body_str.contains("note"),
+            "null field must be omitted: {}",
+            body_str
+        );
     }
 
     /* A nested object, and each object of an array, is written as compact JSON. */
@@ -3835,8 +4397,14 @@ mod tests {
     /* bhv: serializationwire014 */
     fn form_urlencoded_body_writes_a_nested_object_field_as_json() {
         let cases = [
-            (serde_json::json!({"lat": 1.5}), "location=%7B%22lat%22%3A1.5%7D"),
-            (serde_json::json!([{"lat": 1.5}, {"lat": 2.5}]), "location=%7B%22lat%22%3A1.5%7D&location=%7B%22lat%22%3A2.5%7D"),
+            (
+                serde_json::json!({"lat": 1.5}),
+                "location=%7B%22lat%22%3A1.5%7D",
+            ),
+            (
+                serde_json::json!([{"lat": 1.5}, {"lat": 2.5}]),
+                "location=%7B%22lat%22%3A1.5%7D&location=%7B%22lat%22%3A2.5%7D",
+            ),
         ];
         for (value, expected) in cases {
             let json_bytes = encode_form_pairs(&[("location", value)]);
@@ -3851,10 +4419,7 @@ mod tests {
     /* bhv: serializationwire024 */
     fn a_text_plain_body_is_serialized_as_text() {
         let body = b"hello world".to_vec();
-        let result = serialize_body(
-            Some(body),
-            "text/plain",
-        ).unwrap();
+        let result = serialize_body(Some(body), "text/plain").unwrap();
         assert!(result.is_some());
         let body_str = String::from_utf8(result.unwrap()).unwrap();
         assert_eq!(body_str, "hello world");
@@ -3862,12 +4427,10 @@ mod tests {
 
     #[test]
     /* bhv: langrust001 */
-    fn a_body_that_is_already_serialized_json_text_is_sent_without_being_serialized_a_second_time() {
+    fn a_body_that_is_already_serialized_json_text_is_sent_without_being_serialized_a_second_time()
+    {
         let body = b"{\"key\":\"value\"}".to_vec();
-        let result = serialize_body(
-            Some(body.clone()),
-            "application/json",
-        ).unwrap();
+        let result = serialize_body(Some(body.clone()), "application/json").unwrap();
         assert!(result.is_some());
         assert_eq!(result.unwrap(), body);
     }
@@ -3875,10 +4438,7 @@ mod tests {
     #[test]
     /* bhv: operations016 */
     fn a_null_body_sends_no_request_body() {
-        let result = serialize_body(
-            None,
-            "application/json",
-        ).unwrap();
+        let result = serialize_body(None, "application/json").unwrap();
         assert!(result.is_none());
     }
 
@@ -3896,7 +4456,8 @@ mod tests {
     fn a_query_value_keeps_only_unreserved_characters_literal_and_percent_encodes_sub_delimiters() {
         /* The unreserved set (ALPHA, DIGIT, '-', '.', '_', '~') stays literal; every
          * other sub-delimiter, including * ! ' ( ), is percent-encoded. */
-        let query = build_query_string(&[("q".to_string(), "a*b!c'd(e)f~g-h.i_j".to_string(), false)]);
+        let query =
+            build_query_string(&[("q".to_string(), "a*b!c'd(e)f~g-h.i_j".to_string(), false)]);
         assert_eq!(query, "q=a%2Ab%21c%27d%28e%29f~g-h.i_j");
     }
 
@@ -3910,7 +4471,8 @@ mod tests {
 
         fn auth_headers<'a>(
             &'a self,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+        {
             let name = self.0;
             Box::pin(async move {
                 let mut headers = HashMap::new();
@@ -3934,7 +4496,8 @@ mod tests {
 
         fn auth_headers<'a>(
             &'a self,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+        {
             Box::pin(async move { HashMap::new() })
         }
 
@@ -3943,19 +4506,27 @@ mod tests {
         ) -> std::pin::Pin<
             Box<
                 dyn std::future::Future<
-                        Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>,
+                        Output = Result<
+                            HashMap<String, String>,
+                            Box<dyn std::error::Error + Send + Sync>,
+                        >,
                     > + Send
                     + 'a,
             >,
         > {
-            let first = self.token_requests.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0;
+            let first = self
+                .token_requests
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                == 0;
             Box::pin(async move {
                 if first {
                     Ok(HashMap::new())
                 } else {
-                    Err(Box::new(crate::errors::ConfigurationException::InvalidState(
-                        "no token can be obtained".to_string(),
-                    )) as Box<dyn std::error::Error + Send + Sync>)
+                    Err(
+                        Box::new(crate::errors::ConfigurationException::InvalidState(
+                            "no token can be obtained".to_string(),
+                        )) as Box<dyn std::error::Error + Send + Sync>,
+                    )
                 }
             })
         }
@@ -3972,7 +4543,9 @@ mod tests {
     /* bhv: authintegration001 */
     async fn a_failed_re_authentication_leaves_the_401_as_it_is() {
         let client = ScriptedClient::new(401);
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
         let auth: Arc<dyn crate::auth::Authenticator> = Arc::new(RenewalFailsAuthenticator {
             token_requests: std::sync::atomic::AtomicUsize::new(0),
         });
@@ -3984,7 +4557,8 @@ mod tests {
             .expect_err("a 401 that cannot be renewed is an error");
 
         assert!(
-            err.downcast_ref::<crate::errors::UnauthorizedException>().is_some(),
+            err.downcast_ref::<crate::errors::UnauthorizedException>()
+                .is_some(),
             "the 401 must be the error of the call, got: {}",
             err
         );
@@ -3995,18 +4569,28 @@ mod tests {
     /* bhv: authintegration013 */
     async fn a_per_call_auth_option_overrides_the_client_level_authenticator() {
         let client = ScriptedClient::new(200);
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-        let client_level: Arc<dyn crate::auth::Authenticator> = Arc::new(NamedAuthenticator("client"));
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
+        let client_level: Arc<dyn crate::auth::Authenticator> =
+            Arc::new(NamedAuthenticator("client"));
         let api = BaseApi::new(client.clone(), config, Some(client_level));
         let per_call: &dyn crate::auth::Authenticator = &PER_CALL;
         let mut params = call_params(CallOptions::default());
         params.auth = Some(per_call);
 
-        api.invoke_api(params).await.expect("a 200 response must succeed");
+        api.invoke_api(params)
+            .await
+            .expect("a 200 response must succeed");
 
         assert_eq!(
             Some("per-call".to_string()),
-            client.last_headers.lock().unwrap().get("X-Client-Auth").cloned()
+            client
+                .last_headers
+                .lock()
+                .unwrap()
+                .get("X-Client-Auth")
+                .cloned()
         );
     }
 
@@ -4016,8 +4600,11 @@ mod tests {
     /* bhv: authintegration008 */
     async fn a_call_with_no_scheme_credential_falls_back_to_the_client_level_authenticator() {
         let client = ScriptedClient::new(200);
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-        let client_level: Arc<dyn crate::auth::Authenticator> = Arc::new(NamedAuthenticator("client"));
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
+        let client_level: Arc<dyn crate::auth::Authenticator> =
+            Arc::new(NamedAuthenticator("client"));
         let api = BaseApi::new(client.clone(), config, Some(client_level));
 
         api.invoke_api(call_params(CallOptions::default()))
@@ -4026,7 +4613,12 @@ mod tests {
 
         assert_eq!(
             Some("client".to_string()),
-            client.last_headers.lock().unwrap().get("X-Client-Auth").cloned()
+            client
+                .last_headers
+                .lock()
+                .unwrap()
+                .get("X-Client-Auth")
+                .cloned()
         );
     }
 
@@ -4034,13 +4626,22 @@ mod tests {
     #[test]
     /* bhv: authintegration007 */
     fn each_operation_sends_the_credential_of_its_own_scheme() {
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
         let mut schemes: HashMap<String, Arc<dyn crate::auth::Authenticator>> = HashMap::new();
         schemes.insert("bearer".to_string(), Arc::new(NamedAuthenticator("bearer")));
-        schemes.insert("api_key".to_string(), Arc::new(NamedAuthenticator("api_key")));
-        let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
+        schemes.insert(
+            "api_key".to_string(),
+            Arc::new(NamedAuthenticator("api_key")),
+        );
+        let api = BaseApi::new(ScriptedClient::new(200), config, None)
+            .with_scheme_authenticators(schemes);
 
-        let host_for = |scheme: &str| api.authenticator_for(&[scheme]).map(|a| a.host().to_string());
+        let host_for = |scheme: &str| {
+            api.authenticator_for(&[scheme])
+                .map(|a| a.host().to_string())
+        };
 
         assert_eq!(Some("bearer".to_string()), host_for("bearer"));
         assert_eq!(Some("api_key".to_string()), host_for("api_key"));
@@ -4051,13 +4652,17 @@ mod tests {
     #[test]
     /* bhv: authintegration014 */
     fn resolves_the_credential_of_the_first_listed_scheme_the_client_holds() {
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
         let mut schemes: HashMap<String, Arc<dyn crate::auth::Authenticator>> = HashMap::new();
         schemes.insert("b".to_string(), Arc::new(NamedAuthenticator("b")));
         schemes.insert("c".to_string(), Arc::new(NamedAuthenticator("c")));
-        let api = BaseApi::new(ScriptedClient::new(200), config, None).with_scheme_authenticators(schemes);
+        let api = BaseApi::new(ScriptedClient::new(200), config, None)
+            .with_scheme_authenticators(schemes);
 
-        let host_for = |schemes: &[&str]| api.authenticator_for(schemes).map(|a| a.host().to_string());
+        let host_for =
+            |schemes: &[&str]| api.authenticator_for(schemes).map(|a| a.host().to_string());
 
         assert_eq!(Some("b".to_string()), host_for(&["a", "b", "c"]));
         assert_eq!(Some("c".to_string()), host_for(&["a", "c", "b"]));
@@ -4065,14 +4670,16 @@ mod tests {
 
     #[test]
     /* bhv: serialization006 */
-    fn query_names_and_values_percent_encode_reserved_and_space_characters_so_a_value_cannot_add_a_parameter() {
+    fn query_names_and_values_percent_encode_reserved_and_space_characters_so_a_value_cannot_add_a_parameter(
+    ) {
         let query = super::build_query_string(&[("a&b=c".to_string(), "x&y z".to_string(), false)]);
         assert_eq!(query, "a%26b%3Dc=x%26y%20z");
     }
 
     #[test]
     /* bhv: serializationwire514 */
-    fn an_exploded_object_field_named_like_another_query_parameter_leaves_both_pairs_in_declaration_order() {
+    fn an_exploded_object_field_named_like_another_query_parameter_leaves_both_pairs_in_declaration_order(
+    ) {
         let criteria = serde_json::json!({"breed": "pug", "limit": 1});
         let mut pairs: Vec<(String, String, bool)> =
             crate::object_serializer::object_query_pairs("criteria", &criteria, "form", true)
@@ -4081,14 +4688,28 @@ mod tests {
                 .into_iter()
                 .map(|(name, value)| (name, value, false))
                 .collect();
-        crate::value_serializer::push_styled_query(&mut pairs, "limit", Some("2"), None, "", "form", true, false);
-        assert_eq!("breed=pug&limit=1&limit=2", super::build_query_string(&pairs));
+        crate::value_serializer::push_styled_query(
+            &mut pairs,
+            "limit",
+            Some("2"),
+            None,
+            "",
+            "form",
+            true,
+            false,
+        );
+        assert_eq!(
+            "breed=pug&limit=1&limit=2",
+            super::build_query_string(&pairs)
+        );
     }
 
     #[test]
     /* bhv: serialization007 */
-    fn a_literal_plus_sign_is_sent_as_percent_2_b_and_non_ascii_text_as_percent_encoded_utf_8_bytes() {
-        let query = super::build_query_string(&[("q".to_string(), "1+2 \u{e9}".to_string(), false)]);
+    fn a_literal_plus_sign_is_sent_as_percent_2_b_and_non_ascii_text_as_percent_encoded_utf_8_bytes(
+    ) {
+        let query =
+            super::build_query_string(&[("q".to_string(), "1+2 \u{e9}".to_string(), false)]);
         assert_eq!(query, "q=1%2B2%20%C3%A9");
     }
     /* The call hook, recorded: what start saw, what it set and how the call ended. */
@@ -4125,7 +4746,12 @@ mod tests {
         ) -> (Arc<Self>, Arc<std::sync::Mutex<Seen>>) {
             let seen = Arc::new(std::sync::Mutex::new(Seen::default()));
             (
-                Arc::new(Self { seen: seen.clone(), set, panic_in_start, panic_in_finish }),
+                Arc::new(Self {
+                    seen: seen.clone(),
+                    set,
+                    panic_in_start,
+                    panic_in_finish,
+                }),
                 seen,
             )
         }
@@ -4168,11 +4794,7 @@ mod tests {
         }
     }
 
-    fn hooked_api(
-        client: Arc<ScriptedClient>,
-        base_url: &str,
-        hook: Arc<dyn CallHook>,
-    ) -> BaseApi {
+    fn hooked_api(client: Arc<ScriptedClient>, base_url: &str, hook: Arc<dyn CallHook>) -> BaseApi {
         let config = ConfigurationBuilder::new()
             .base_url(base_url)
             .default_header("X-Call", "from-default")
@@ -4183,7 +4805,8 @@ mod tests {
 
     #[tokio::test]
     /* bhv: retries068 */
-    async fn no_idempotency_key_is_added_without_the_option_or_to_a_safe_method_and_each_call_gets_a_new_one() {
+    async fn no_idempotency_key_is_added_without_the_option_or_to_a_safe_method_and_each_call_gets_a_new_one(
+    ) {
         /* A transport that names the header, or none, and keeps the key of every call. */
         struct KeyedClient {
             header: Option<String>,
@@ -4196,10 +4819,28 @@ mod tests {
                 _url: &str,
                 headers: &HashMap<String, String>,
                 _body: Option<&RequestBody>,
-            ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>>
-            {
-                self.keys.lock().unwrap().push(headers.get("Idempotency-Key").cloned());
-                Box::pin(async { Ok(ApiHttpResponse::new(200, String::new(), ResponseHeaders::default())) })
+            ) -> Pin<
+                Box<
+                    dyn Future<
+                            Output = Result<
+                                ApiHttpResponse,
+                                Box<dyn std::error::Error + Send + Sync>,
+                            >,
+                        > + Send
+                        + '_,
+                >,
+            > {
+                self.keys
+                    .lock()
+                    .unwrap()
+                    .push(headers.get("Idempotency-Key").cloned());
+                Box::pin(async {
+                    Ok(ApiHttpResponse::new(
+                        200,
+                        String::new(),
+                        ResponseHeaders::default(),
+                    ))
+                })
             }
 
             fn idempotency_header(&self) -> Option<String> {
@@ -4211,10 +4852,21 @@ mod tests {
                 header: header.map(str::to_string),
                 keys: std::sync::Mutex::new(Vec::new()),
             });
-            let api = BaseApi::new(client.clone(), ConfigurationBuilder::new().base_url("http://localhost").build(), None);
+            let api = BaseApi::new(
+                client.clone(),
+                ConfigurationBuilder::new()
+                    .base_url("http://localhost")
+                    .build(),
+                None,
+            );
             for _ in 0..2 {
-                let params = InvokeApiParams { method, ..call_params(CallOptions::default()) };
-                api.invoke_api(params).await.expect("a 200 response must succeed");
+                let params = InvokeApiParams {
+                    method,
+                    ..call_params(CallOptions::default())
+                };
+                api.invoke_api(params)
+                    .await
+                    .expect("a 200 response must succeed");
             }
             let keys = client.keys.lock().unwrap().clone();
             keys
@@ -4226,11 +4878,22 @@ mod tests {
         let named = crate::DefaultApiClient::new(Some(named)).idempotency_header();
         assert_eq!(Some("Idempotency-Key"), named.as_deref());
 
-        assert_eq!(None, crate::DefaultApiClient::new(None).idempotency_header());
+        assert_eq!(
+            None,
+            crate::DefaultApiClient::new(None).idempotency_header()
+        );
         assert_eq!(vec![None, None], keys_of("POST", None).await);
-        for method in ["GET", "HEAD", "OPTIONS", "TRACE", ] {
-            assert_eq!(vec![None, None], keys_of(method, named.as_deref()).await, "{method}");
-            assert_eq!(vec![None, None], keys_of(&method.to_ascii_lowercase(), named.as_deref()).await, "{method}");
+        for method in ["GET", "HEAD", "OPTIONS", "TRACE"] {
+            assert_eq!(
+                vec![None, None],
+                keys_of(method, named.as_deref()).await,
+                "{method}"
+            );
+            assert_eq!(
+                vec![None, None],
+                keys_of(&method.to_ascii_lowercase(), named.as_deref()).await,
+                "{method}"
+            );
         }
         for method in ["POST", "PUT", "PATCH", "DELETE"] {
             let keys = keys_of(method, named.as_deref()).await;
@@ -4241,7 +4904,8 @@ mod tests {
 
     #[tokio::test]
     /* bhv: hooks001 */
-    async fn without_a_hook_set_a_call_sends_the_same_headers_and_returns_the_same_result_as_before() {
+    async fn without_a_hook_set_a_call_sends_the_same_headers_and_returns_the_same_result_as_before(
+    ) {
         let client = ScriptedClient::new(200);
         let api = api_for(client.clone());
 
@@ -4254,13 +4918,17 @@ mod tests {
         assert_eq!(1, client.calls());
         assert!(ConfigurationBuilder::new().build().call_hook().is_none());
         let sent = client.last_headers.lock().unwrap().clone();
-        assert_eq!(Some("from-parameter"), sent.get("X-Call").map(String::as_str));
+        assert_eq!(
+            Some("from-parameter"),
+            sent.get("X-Call").map(String::as_str)
+        );
         assert!(!sent.keys().any(|name| name.starts_with("X-Hook")));
     }
 
     #[tokio::test]
     /* bhv: hooks002 */
-    async fn start_is_called_once_per_call_with_the_operation_id_method_and_url_without_its_query() {
+    async fn start_is_called_once_per_call_with_the_operation_id_method_and_url_without_its_query()
+    {
         let (hook, seen) = LogHook::new();
         let api = hooked_api(ScriptedClient::new(200), "http://localhost", hook);
 
@@ -4280,7 +4948,8 @@ mod tests {
 
     #[tokio::test]
     /* bhv: hooks003 */
-    async fn the_server_address_is_the_host_without_the_port_and_without_the_brackets_of_an_i_pv6_literal() {
+    async fn the_server_address_is_the_host_without_the_port_and_without_the_brackets_of_an_i_pv6_literal(
+    ) {
         for (base, address) in [
             ("http://[::1]:8080", "::1"),
             ("HTTP://Example.COM:81", "example.com"),
@@ -4293,7 +4962,11 @@ mod tests {
                 .await
                 .expect("a 200 response must succeed");
 
-            assert_eq!(address, seen.lock().unwrap().infos[0].server_address, "{base}");
+            assert_eq!(
+                address,
+                seen.lock().unwrap().infos[0].server_address,
+                "{base}"
+            );
         }
     }
 
@@ -4307,7 +4980,9 @@ mod tests {
             ..call_params(CallOptions::default())
         };
 
-        api.invoke_api(params).await.expect("a 200 response must succeed");
+        api.invoke_api(params)
+            .await
+            .expect("a 200 response must succeed");
 
         let seen = seen.lock().unwrap();
         assert_eq!("https://items.example.org/v2/items/7", seen.infos[0].url);
@@ -4342,12 +5017,21 @@ mod tests {
             ..call_params(CallOptions::default())
         };
 
-        api.invoke_api(params).await.expect("a 200 response must succeed");
+        api.invoke_api(params)
+            .await
+            .expect("a 200 response must succeed");
 
         {
             let seen = seen.lock().unwrap();
-            assert_eq!(Some("from-parameter"), seen.headers[0].get("X-Call").map(String::as_str));
-            assert!(seen.headers[0].contains_key("X-Client-Auth"), "{:?}", seen.headers[0]);
+            assert_eq!(
+                Some("from-parameter"),
+                seen.headers[0].get("X-Call").map(String::as_str)
+            );
+            assert!(
+                seen.headers[0].contains_key("X-Client-Auth"),
+                "{:?}",
+                seen.headers[0]
+            );
             assert_eq!(
                 Some("from-hook".to_string()),
                 client.last_headers.lock().unwrap().get("X-Call").cloned()
@@ -4360,8 +5044,9 @@ mod tests {
             .base_url("http://localhost")
             .call_hook(bearer_hook)
             .build();
-        let bearer: Arc<dyn crate::auth::Authenticator> =
-            Arc::new(RotatingAuthenticator { issued: std::sync::atomic::AtomicUsize::new(0) });
+        let bearer: Arc<dyn crate::auth::Authenticator> = Arc::new(RotatingAuthenticator {
+            issued: std::sync::atomic::AtomicUsize::new(0),
+        });
         let bearer_api = BaseApi::new(ScriptedClient::new(200), bearer_config, Some(bearer));
 
         bearer_api
@@ -4371,7 +5056,9 @@ mod tests {
 
         assert_eq!(
             Some("Bearer t1"),
-            bearer_seen.lock().unwrap().headers[0].get("Authorization").map(String::as_str)
+            bearer_seen.lock().unwrap().headers[0]
+                .get("Authorization")
+                .map(String::as_str)
         );
     }
 
@@ -4388,7 +5075,10 @@ mod tests {
             ..call_params(CallOptions::default())
         };
 
-        let err = api.invoke_api(params).await.expect_err("a body that is not a list of pairs cannot be form-encoded");
+        let err = api
+            .invoke_api(params)
+            .await
+            .expect_err("a body that is not a list of pairs cannot be form-encoded");
 
         let seen = seen.lock().unwrap();
         assert_eq!(0, client.calls());
@@ -4396,7 +5086,9 @@ mod tests {
         assert_eq!(0, seen.finished[0].0);
         assert!(seen.finished[0].1.is_none());
         assert_eq!(err.to_string(), seen.finished[0].2);
-        assert!(err.downcast_ref::<crate::errors::SerializationException>().is_some());
+        assert!(err
+            .downcast_ref::<crate::errors::SerializationException>()
+            .is_some());
     }
 
     #[tokio::test]
@@ -4418,7 +5110,11 @@ mod tests {
             }
         }
         let size = Arc::new(std::sync::Mutex::new(None));
-        let api = hooked_api(ScriptedClient::new(200), "http://localhost", Arc::new(SizeHook(size.clone())));
+        let api = hooked_api(
+            ScriptedClient::new(200),
+            "http://localhost",
+            Arc::new(SizeHook(size.clone())),
+        );
         let params = InvokeApiParams {
             method: "POST",
             body: Some("{\"a\":\"\u{e9}\"}".as_bytes().to_vec()),
@@ -4439,15 +5135,20 @@ mod tests {
             ("tags", serde_json::json!(["a", "b"])),
             ("n", serde_json::json!("1")),
         ]);
-        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded").unwrap().unwrap();
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
+            .unwrap()
+            .unwrap();
         assert_eq!(String::from_utf8(result).unwrap(), "tags=a&tags=b&n=1");
     }
 
     #[test]
     /* bhv: serialization125 */
-    fn form_keys_and_values_percent_encode_reserved_characters_and_a_literal_plus_sign_is_encoded() {
+    fn form_keys_and_values_percent_encode_reserved_characters_and_a_literal_plus_sign_is_encoded()
+    {
         let json_bytes = encode_form_pairs(&[("q", serde_json::json!("a+b&c"))]);
-        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded").unwrap().unwrap();
+        let result = serialize_body(Some(json_bytes), "application/x-www-form-urlencoded")
+            .unwrap()
+            .unwrap();
         assert_eq!(String::from_utf8(result).unwrap(), "q=a%2Bb%26c");
     }
 
@@ -4467,10 +5168,14 @@ mod tests {
     ) {
         std::thread::spawn(move || {
             for response in responses {
-                let Ok((mut stream, _)) = listener.accept() else { return };
+                let Ok((mut stream, _)) = listener.accept() else {
+                    return;
+                };
                 let mut buf = [0u8; 4096];
                 let n_read = std::io::Read::read(&mut stream, &mut buf).unwrap_or(0);
-                log.lock().unwrap().push(String::from_utf8_lossy(&buf[..n_read]).to_string());
+                log.lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&buf[..n_read]).to_string());
                 let _ = std::io::Write::write_all(&mut stream, response.as_bytes());
             }
         });
@@ -4479,7 +5184,9 @@ mod tests {
     async fn refused_header(value: &str, message: &str) {
         use crate::api_client::ApiClient as _;
         let (listener, url) = bind_local_server();
-        listener.set_nonblocking(true).expect("non-blocking listener");
+        listener
+            .set_nonblocking(true)
+            .expect("non-blocking listener");
         let transport = crate::transport_options::TransportOptionsBuilder::new()
             .default_header("X-Name", value)
             .build()
@@ -4488,11 +5195,23 @@ mod tests {
         let client = crate::default_api_client::DefaultApiClient::new(None);
         let headers = HashMap::from([("X-Name".to_string(), value.to_string())]);
 
-        let from_default = defaulting.send_request("GET", &url, &HashMap::new(), None).await;
+        let from_default = defaulting
+            .send_request("GET", &url, &HashMap::new(), None)
+            .await;
         let from_call = client.send_request("GET", &url, &headers, None).await;
 
-        assert_eq!(message, from_default.expect_err("the default header must be refused").to_string());
-        assert_eq!(message, from_call.expect_err("the header of the call must be refused").to_string());
+        assert_eq!(
+            message,
+            from_default
+                .expect_err("the default header must be refused")
+                .to_string()
+        );
+        assert_eq!(
+            message,
+            from_call
+                .expect_err("the header of the call must be refused")
+                .to_string()
+        );
         assert_eq!(
             std::io::ErrorKind::WouldBlock,
             listener.accept().expect_err("nothing was sent").kind()
@@ -4501,13 +5220,15 @@ mod tests {
 
     #[tokio::test]
     /* bhv: headers031 */
-    async fn a_request_header_value_with_a_carriage_return_or_line_feed_is_refused_before_sending() {
+    async fn a_request_header_value_with_a_carriage_return_or_line_feed_is_refused_before_sending()
+    {
         refused_header("secret\r\nvalue", "Invalid value for header 'X-Name'").await;
     }
 
     #[tokio::test]
     /* bhv: headers811 */
-    async fn a_header_value_with_a_control_character_other_than_a_tab_is_refused_without_showing_it() {
+    async fn a_header_value_with_a_control_character_other_than_a_tab_is_refused_without_showing_it(
+    ) {
         use crate::api_client::ApiClient as _;
         for value in ["secret\u{0}value", "secret\u{1}value", "secret\u{7f}value"] {
             refused_header(value, "Invalid value for header 'X-Name'").await;
@@ -4515,7 +5236,11 @@ mod tests {
 
         let (listener, url) = bind_local_server();
         let log = Arc::new(std::sync::Mutex::new(Vec::new()));
-        serve_scripted(listener, vec![empty_ok_response(), empty_ok_response()], log.clone());
+        serve_scripted(
+            listener,
+            vec![empty_ok_response(), empty_ok_response()],
+            log.clone(),
+        );
         let transport = crate::transport_options::TransportOptionsBuilder::new()
             .default_header("X-Name", "a\tb")
             .build()
@@ -4524,18 +5249,34 @@ mod tests {
         let client = crate::default_api_client::DefaultApiClient::new(None);
         let headers = HashMap::from([("X-Name".to_string(), "a\tb".to_string())]);
 
-        defaulting.send_request("GET", &url, &HashMap::new(), None).await.expect("sent");
-        client.send_request("GET", &url, &headers, None).await.expect("sent");
+        defaulting
+            .send_request("GET", &url, &HashMap::new(), None)
+            .await
+            .expect("sent");
+        client
+            .send_request("GET", &url, &headers, None)
+            .await
+            .expect("sent");
 
         let heads = log.lock().unwrap().clone();
         assert_eq!(2, heads.len());
-        assert!(heads.iter().all(|head| head.contains("\r\nx-name: a\tb\r\n")), "{heads:?}");
+        assert!(
+            heads
+                .iter()
+                .all(|head| head.contains("\r\nx-name: a\tb\r\n")),
+            "{heads:?}"
+        );
     }
 
     #[tokio::test]
     /* bhv: headers812 */
     async fn a_header_value_outside_ascii_is_refused_without_showing_it() {
-        for value in ["secret\u{e9}", "secret\u{20ac}", "secret\u{80}", "secret\u{1f600}"] {
+        for value in [
+            "secret\u{e9}",
+            "secret\u{20ac}",
+            "secret\u{80}",
+            "secret\u{1f600}",
+        ] {
             refused_header(value, "Header 'X-Name' contains a character outside visible ASCII; the value is not shown")
                 .await;
         }
@@ -4547,26 +5288,47 @@ mod tests {
     }
 
     fn service_unavailable_response(retry_after: &str) -> String {
-        let retry = if retry_after.is_empty() { String::new() } else { format!("Retry-After: {}\r\n", retry_after) };
-        format!("HTTP/1.1 503 Service Unavailable\r\n{}Content-Length: 0\r\nConnection: close\r\n\r\n", retry)
+        let retry = if retry_after.is_empty() {
+            String::new()
+        } else {
+            format!("Retry-After: {}\r\n", retry_after)
+        };
+        format!(
+            "HTTP/1.1 503 Service Unavailable\r\n{}Content-Length: 0\r\nConnection: close\r\n\r\n",
+            retry
+        )
     }
 
     /* The status code of the `ApiException` found in the source chain of `err`. */
     fn status_of(err: &(dyn std::error::Error + Send + Sync + 'static)) -> u16 {
-        std::iter::successors(Some(err as &(dyn std::error::Error + 'static)), |e| e.source())
-            .find_map(|e| e.downcast_ref::<crate::errors::api_exception::ApiException>())
-            .expect("an ApiException in the chain")
-            .status_code()
+        std::iter::successors(Some(err as &(dyn std::error::Error + 'static)), |e| {
+            e.source()
+        })
+        .find_map(|e| e.downcast_ref::<crate::errors::api_exception::ApiException>())
+        .expect("an ApiException in the chain")
+        .status_code()
     }
 
     /* A `BaseApi` sending through a `DefaultApiClient` built from `transport`, against `base_url`. */
-    fn api_with_transport(base_url: &str, transport: crate::transport_options::TransportOptions) -> BaseApi {
+    fn api_with_transport(
+        base_url: &str,
+        transport: crate::transport_options::TransportOptions,
+    ) -> BaseApi {
         let config = ConfigurationBuilder::new().base_url(base_url).build();
-        BaseApi::new(Arc::new(crate::default_api_client::DefaultApiClient::new(Some(transport))), config, None)
+        BaseApi::new(
+            Arc::new(crate::default_api_client::DefaultApiClient::new(Some(
+                transport,
+            ))),
+            config,
+            None,
+        )
     }
 
     fn get_params() -> InvokeApiParams<'static> {
-        InvokeApiParams { path: "/items/1", ..call_params(CallOptions::default()) }
+        InvokeApiParams {
+            path: "/items/1",
+            ..call_params(CallOptions::default())
+        }
     }
 
     #[tokio::test]
@@ -4574,14 +5336,21 @@ mod tests {
     async fn a_call_that_disables_its_deadline_is_not_cut_short_while_it_waits_to_retry() {
         let (origin, origin_url) = bind_local_server();
         let log = Arc::new(std::sync::Mutex::new(Vec::new()));
-        serve_scripted(origin, vec![service_unavailable_response("1"), empty_ok_response()], log.clone());
+        serve_scripted(
+            origin,
+            vec![service_unavailable_response("1"), empty_ok_response()],
+            log.clone(),
+        );
         let transport = crate::transport_options::TransportOptionsBuilder::new()
             .timeout(None)
             .build()
             .expect("valid transport options");
         let api = api_with_transport(&origin_url, transport);
 
-        let response = api.invoke_api(get_params()).await.expect("unexpected error");
+        let response = api
+            .invoke_api(get_params())
+            .await
+            .expect("unexpected error");
 
         assert_eq!(200, response.status_code());
         assert_eq!(2, log.lock().unwrap().len());
@@ -4589,14 +5358,19 @@ mod tests {
 
     #[tokio::test]
     /* bhv: misc167 */
-    async fn a_request_still_receiving_a_retryable_status_is_attempted_up_to_the_limit_then_fails() {
+    async fn a_request_still_receiving_a_retryable_status_is_attempted_up_to_the_limit_then_fails()
+    {
         let (origin, origin_url) = bind_local_server();
         let log = Arc::new(std::sync::Mutex::new(Vec::new()));
-        serve_scripted(origin, vec![
-            service_unavailable_response("0"),
-            service_unavailable_response("0"),
-            service_unavailable_response("0"),
-        ], log.clone());
+        serve_scripted(
+            origin,
+            vec![
+                service_unavailable_response("0"),
+                service_unavailable_response("0"),
+                service_unavailable_response("0"),
+            ],
+            log.clone(),
+        );
         let transport = crate::transport_options::TransportOptionsBuilder::new()
             .max_retries(2)
             .build()
@@ -4616,11 +5390,15 @@ mod tests {
     async fn with_no_retry_setting_a_failing_request_is_sent_three_times_with_pauses_between() {
         let (origin, origin_url) = bind_local_server();
         let log = Arc::new(std::sync::Mutex::new(Vec::new()));
-        serve_scripted(origin, vec![
-            service_unavailable_response(""),
-            service_unavailable_response(""),
-            service_unavailable_response(""),
-        ], log.clone());
+        serve_scripted(
+            origin,
+            vec![
+                service_unavailable_response(""),
+                service_unavailable_response(""),
+                service_unavailable_response(""),
+            ],
+            log.clone(),
+        );
         let clock = Arc::new(RecordingClock::default());
         let transport = crate::transport_options::TransportOptionsBuilder::new()
             .clock(clock.clone())
@@ -4635,7 +5413,10 @@ mod tests {
 
         assert_eq!(503, status_of(err.as_ref()));
         assert_eq!(3, log.lock().unwrap().len());
-        assert_eq!(vec![Duration::from_millis(500), Duration::from_secs(1)], *clock.slept.lock().unwrap());
+        assert_eq!(
+            vec![Duration::from_millis(500), Duration::from_secs(1)],
+            *clock.slept.lock().unwrap()
+        );
     }
 
     /* A clock that never waits: each sleep is recorded and moves its time on by the duration. */
@@ -4646,7 +5427,10 @@ mod tests {
 
     impl Default for RecordingClock {
         fn default() -> Self {
-            Self { origin: Instant::now(), slept: std::sync::Mutex::new(Vec::new()) }
+            Self {
+                origin: Instant::now(),
+                slept: std::sync::Mutex::new(Vec::new()),
+            }
         }
     }
 
@@ -4691,7 +5475,13 @@ mod tests {
                     + '_,
             >,
         > {
-            Box::pin(async { Ok(ApiHttpResponse::new(200, String::new(), ResponseHeaders::default())) })
+            Box::pin(async {
+                Ok(ApiHttpResponse::new(
+                    200,
+                    String::new(),
+                    ResponseHeaders::default(),
+                ))
+            })
         }
 
         fn send_streaming(
@@ -4720,7 +5510,10 @@ mod tests {
             let response = if first {
                 crate::api_stream_response::ApiStreamResponse::new(
                     200,
-                    ResponseHeaders::from(HashMap::from([("content-type".to_string(), "text/event-stream".to_string())])),
+                    ResponseHeaders::from(HashMap::from([(
+                        "content-type".to_string(),
+                        "text/event-stream".to_string(),
+                    )])),
                     futures_util::stream::iter(vec![Ok(bytes::Bytes::from("data: a\n\n"))]),
                 )
             } else {
@@ -4745,9 +5538,13 @@ mod tests {
 
         fn auth_headers<'a>(
             &'a self,
-        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>> {
+        ) -> std::pin::Pin<Box<dyn std::future::Future<Output = HashMap<String, String>> + Send + 'a>>
+        {
             Box::pin(async move {
-                let issued = self.issued.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
+                let issued = self
+                    .issued
+                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                    + 1;
                 HashMap::from([("Authorization".to_string(), format!("Bearer t{issued}"))])
             })
         }
@@ -4780,11 +5577,18 @@ mod tests {
     /* bhv: sse013 */
     async fn an_sse_reconnect_rebuilds_the_headers_so_a_refreshed_token_is_the_one_sent() {
         use futures_util::StreamExt as _;
-        let client = Arc::new(EventClient { sent: std::sync::Mutex::new(Vec::new()) });
-        let config = ConfigurationBuilder::new().base_url("http://localhost").build();
-        let rotating = Arc::new(RotatingAuthenticator { issued: std::sync::atomic::AtomicUsize::new(0) });
+        let client = Arc::new(EventClient {
+            sent: std::sync::Mutex::new(Vec::new()),
+        });
+        let config = ConfigurationBuilder::new()
+            .base_url("http://localhost")
+            .build();
+        let rotating = Arc::new(RotatingAuthenticator {
+            issued: std::sync::atomic::AtomicUsize::new(0),
+        });
         let api = BaseApi::new(client.clone(), config, Some(rotating));
-        let options = crate::stream_options::StreamOptions::new().reconnect_delay(std::time::Duration::from_millis(1));
+        let options = crate::stream_options::StreamOptions::new()
+            .reconnect_delay(std::time::Duration::from_millis(1));
 
         let mut stream = api
             .invoke_api_for_sse::<String>(event_call(), Some(&options), None, true)
@@ -4805,7 +5609,11 @@ mod tests {
     async fn sends_of(
         method: &'static str,
         response: &str,
-        should_retry: impl Fn(&crate::call_hook::RetryInfo<'_>, bool) -> bool + Clone + Send + Sync + 'static,
+        should_retry: impl Fn(&crate::call_hook::RetryInfo<'_>, bool) -> bool
+            + Clone
+            + Send
+            + Sync
+            + 'static,
     ) -> usize {
         let mut sends = Vec::new();
         for stream in [false, true] {
@@ -4819,7 +5627,10 @@ mod tests {
             let should_retry = Some(crate::call_hook::ShouldRetry::new(should_retry.clone()));
             let params = InvokeApiParams {
                 method,
-                ..call_params(CallOptions { should_retry, ..CallOptions::default() })
+                ..call_params(CallOptions {
+                    should_retry,
+                    ..CallOptions::default()
+                })
             };
             if stream {
                 let _ = api.invoke_api_for_stream(params).await;
@@ -4828,7 +5639,10 @@ mod tests {
             }
             sends.push(log.lock().unwrap().len());
         }
-        assert_eq!(sends[0], sends[1], "a streamed call is sent as often as a buffered one");
+        assert_eq!(
+            sends[0], sends[1],
+            "a streamed call is sent as often as a buffered one"
+        );
         sends[0]
     }
 
@@ -4840,19 +5654,27 @@ mod tests {
     /* bhv: retries971 */
     async fn a_should_retry_that_answers_false_stops_a_retry_the_sdk_would_make() {
         assert_eq!(1, sends_of("GET", &response_of(503), |_, _| false).await);
-        assert_eq!(3, sends_of("GET", &response_of(503), |_, by_default| by_default).await);
+        assert_eq!(
+            3,
+            sends_of("GET", &response_of(503), |_, by_default| by_default).await
+        );
     }
 
     #[tokio::test]
     /* bhv: retries972 */
-    async fn a_should_retry_that_answers_true_retries_a_status_the_sdk_would_not_up_to_max_retries() {
+    async fn a_should_retry_that_answers_true_retries_a_status_the_sdk_would_not_up_to_max_retries()
+    {
         assert_eq!(3, sends_of("POST", &response_of(423), |_, _| true).await);
-        assert_eq!(1, sends_of("POST", &response_of(423), |_, by_default| by_default).await);
+        assert_eq!(
+            1,
+            sends_of("POST", &response_of(423), |_, by_default| by_default).await
+        );
     }
 
     #[tokio::test]
     /* bhv: retries973 */
-    async fn a_should_retry_is_given_each_failed_attempt_and_the_decision_of_the_sdk_and_is_not_asked_for_a_success_or_without_a_retry_left() {
+    async fn a_should_retry_is_given_each_failed_attempt_and_the_decision_of_the_sdk_and_is_not_asked_for_a_success_or_without_a_retry_left(
+    ) {
         for (status, expected) in [
             (503, vec![(1, 503, true), (2, 503, true)]),
             (404, vec![(1, 404, false), (2, 404, false)]),
@@ -4864,22 +5686,31 @@ mod tests {
             let kept = asked.clone();
             sends_of("GET", &response_of(status), move |retry, by_default| {
                 assert!(retry.error.is_none(), "a status has no error");
-                kept.lock().unwrap().push((retry.attempt, retry.status_code, by_default));
+                kept.lock()
+                    .unwrap()
+                    .push((retry.attempt, retry.status_code, by_default));
                 true
             })
             .await;
             /* Once for the buffered call and once for the streamed one. */
-            assert_eq!([expected.clone(), expected].concat(), *asked.lock().unwrap(), "{status}");
+            assert_eq!(
+                [expected.clone(), expected].concat(),
+                *asked.lock().unwrap(),
+                "{status}"
+            );
         }
     }
 
     #[tokio::test]
     /* bhv: retries974 */
-    async fn a_should_retry_can_retry_a_dropped_connection_of_a_post_which_the_sdk_does_not_retry() {
+    async fn a_should_retry_can_retry_a_dropped_connection_of_a_post_which_the_sdk_does_not_retry()
+    {
         let asked = Arc::new(std::sync::Mutex::new(Vec::new()));
         let kept = asked.clone();
         let sends = sends_of("POST", "", move |retry, by_default| {
-            kept.lock().unwrap().push((retry.status_code, retry.error.is_some(), by_default));
+            kept.lock()
+                .unwrap()
+                .push((retry.status_code, retry.error.is_some(), by_default));
             true
         })
         .await;

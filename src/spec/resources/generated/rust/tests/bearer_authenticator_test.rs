@@ -65,7 +65,11 @@ async fn mixed_case_bearer_prefix_is_stripped() {
 fn empty_token_is_rejected_at_construction() {
     match BearerAuthenticator::new("https://api.example.com", "") {
         Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("Bearer token must not be empty"), "{}", reason)
+            assert!(
+                reason.contains("Bearer token must not be empty"),
+                "{}",
+                reason
+            )
         }
         other => panic!(
             "expected ConfigurationException::InvalidArgument for an empty token, got {:?}",
@@ -81,7 +85,10 @@ fn empty_token_is_rejected_at_construction() {
 fn a_bearer_token_containing_crlf_is_rejected_at_construction() {
     match BearerAuthenticator::new("https://api.example.com", "tok\r\nInjected: yes") {
         Err(ConfigurationException::InvalidArgument(_)) => {}
-        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other),
+        other => panic!(
+            "expected ConfigurationException::InvalidArgument, got {:?}",
+            other
+        ),
     }
 }
 
@@ -111,7 +118,11 @@ fn rejects_cr_lf_and_non_ascii_characters_per_rfc_7230() {
 fn whitespace_only_token_is_rejected_at_construction() {
     match BearerAuthenticator::new("https://api.example.com", "   ") {
         Err(ConfigurationException::InvalidArgument(reason)) => {
-            assert!(reason.contains("Bearer token must not be empty"), "{}", reason)
+            assert!(
+                reason.contains("Bearer token must not be empty"),
+                "{}",
+                reason
+            )
         }
         other => panic!(
             "expected ConfigurationException::InvalidArgument for a whitespace token, got {:?}",
@@ -145,7 +156,11 @@ fn unicode_space_is_not_blank_so_the_printable_ascii_check_rejects_it() {
 async fn doubled_bearer_prefix_is_stripped_only_once() {
     let twice = BearerAuthenticator::new("https://api.example.com", "Bearer Bearer xyz").unwrap();
     assert_eq!(
-        twice.auth_headers().await.get("Authorization").map(|s| s.as_str()),
+        twice
+            .auth_headers()
+            .await
+            .get("Authorization")
+            .map(|s| s.as_str()),
         Some("Bearer Bearer xyz")
     );
 }
@@ -157,7 +172,11 @@ async fn doubled_bearer_prefix_is_stripped_only_once() {
 async fn token_that_merely_begins_with_the_word_bearer_is_kept_whole() {
     let lookalike = BearerAuthenticator::new("https://api.example.com", "bearerxyz").unwrap();
     assert_eq!(
-        lookalike.auth_headers().await.get("Authorization").map(|s| s.as_str()),
+        lookalike
+            .auth_headers()
+            .await
+            .get("Authorization")
+            .map(|s| s.as_str()),
         Some("Bearer bearerxyz")
     );
 }
@@ -168,7 +187,11 @@ async fn token_that_merely_begins_with_the_word_bearer_is_kept_whole() {
 async fn a_bearer_token_with_an_inner_space_or_tab_is_sent_as_it_is() {
     let inner = BearerAuthenticator::new("https://api.example.com", "abc def\tghi").unwrap();
     assert_eq!(
-        inner.auth_headers().await.get("Authorization").map(|s| s.as_str()),
+        inner
+            .auth_headers()
+            .await
+            .get("Authorization")
+            .map(|s| s.as_str()),
         Some("Bearer abc def\tghi")
     );
 }
@@ -187,7 +210,8 @@ fn the_string_form_of_a_bearer_authenticator_masks_the_token() {
 #[test]
 /* bhv: authbearer001 */
 fn the_bearer_authenticator_names_itself_with_the_token_masked() {
-    let auth = ServiceTokenAuthenticator::new("https://api.example.com", Some("wrapper-tok")).unwrap();
+    let auth =
+        ServiceTokenAuthenticator::new("https://api.example.com", Some("wrapper-tok")).unwrap();
     let debug = format!("{:?}", auth);
     assert!(debug.starts_with("ServiceTokenAuthenticator("), "{}", debug);
     assert!(!debug.contains("wrapper-tok"), "{}", debug);
@@ -202,7 +226,10 @@ fn a_bearer_authenticator_rejects_a_non_ascii_token_at_construction() {
         Err(ConfigurationException::InvalidArgument(reason)) => {
             assert!(reason.contains("printable ASCII"), "{}", reason)
         }
-        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other.map(|_| ())),
+        other => panic!(
+            "expected ConfigurationException::InvalidArgument, got {:?}",
+            other.map(|_| ())
+        ),
     }
 }
 
@@ -214,7 +241,10 @@ fn a_bearer_authenticator_rejects_a_whitespace_only_token() {
         Err(ConfigurationException::InvalidArgument(reason)) => {
             assert!(reason.contains("must not be empty"), "{}", reason)
         }
-        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other.map(|_| ())),
+        other => panic!(
+            "expected ConfigurationException::InvalidArgument, got {:?}",
+            other.map(|_| ())
+        ),
     }
 }
 
@@ -237,7 +267,11 @@ async fn generated_scheme_wrapper_emits_a_bearer_header_and_masks_the_token() {
     let host = "https://api.example.com";
     let service = ServiceTokenAuthenticator::new(host, Some("bEaReR xyz")).unwrap();
     assert_eq!(
-        service.auth_headers().await.get("Authorization").map(|s| s.as_str()),
+        service
+            .auth_headers()
+            .await
+            .get("Authorization")
+            .map(|s| s.as_str()),
         Some("Bearer xyz")
     );
     assert!(matches!(
@@ -264,7 +298,10 @@ async fn a_token_provider_returns_a_future_of_the_token() {
 
     let headers = auth.try_auth_headers().await.unwrap();
 
-    assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer late-token"));
+    assert_eq!(
+        headers.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer late-token")
+    );
 }
 
 /* F862: a token provider is called for every request, so a renewed token is
@@ -283,19 +320,33 @@ async fn token_provider_is_called_for_every_request() {
     let first = auth.try_auth_headers().await.unwrap();
     let second = auth.try_auth_headers().await.unwrap();
 
-    assert_eq!(first.get("Authorization").map(|s| s.as_str()), Some("Bearer tok1"));
-    assert_eq!(second.get("Authorization").map(|s| s.as_str()), Some("Bearer tok2"));
+    assert_eq!(
+        first.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer tok1")
+    );
+    assert_eq!(
+        second.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer tok2")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authbearer002 */
 async fn a_provider_result_is_validated_like_a_fixed_token() {
-    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("   ".to_string()) }));
+    let provider: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("   ".to_string()) }));
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
-    let err = auth.try_auth_headers().await.expect_err("an empty token must fail");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("an empty token must fail");
 
-    assert!(err.to_string().contains("Bearer token must not be empty"), "{}", err);
+    assert!(
+        err.to_string().contains("Bearer token must not be empty"),
+        "{}",
+        err
+    );
     assert!(auth.auth_headers().await.is_empty());
 }
 
@@ -307,7 +358,10 @@ fn a_bearer_authenticator_refuses_an_empty_token() {
             Err(ConfigurationException::InvalidArgument(reason)) => {
                 assert!(reason.contains("must not be empty"), "{}", reason)
             }
-            other => panic!("expected ConfigurationException::InvalidArgument for {:?}, got {:?}", token, other),
+            other => panic!(
+                "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
+                token, other
+            ),
         }
     }
 }
@@ -320,7 +374,10 @@ fn the_bearer_authenticator_rejects_crlf_and_non_ascii_characters_per_rfc_7230()
             Err(ConfigurationException::InvalidArgument(reason)) => {
                 assert!(reason.contains("printable ASCII"), "{}", reason)
             }
-            other => panic!("expected ConfigurationException::InvalidArgument for {:?}, got {:?}", token, other),
+            other => panic!(
+                "expected ConfigurationException::InvalidArgument for {:?}, got {:?}",
+                token, other
+            ),
         }
     }
 }
@@ -341,7 +398,10 @@ async fn a_key_from_a_provider_function_is_obtained_again_for_each_request() {
     );
     for expected in ["Bearer token-1", "Bearer token-2", "Bearer token-3"] {
         let headers = auth.auth_headers().await;
-        assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some(expected));
+        assert_eq!(
+            headers.get("Authorization").map(|s| s.as_str()),
+            Some(expected)
+        );
     }
     assert_eq!(3, calls.load(Ordering::SeqCst));
 }
@@ -370,19 +430,24 @@ fn each_rejected_credential_raises_a_message_that_states_why_it_was_refused() {
 async fn a_token_or_credentials_provider_is_asked_again_for_each_request() {
     let current = std::sync::Arc::new(std::sync::Mutex::new("first".to_string()));
     let source = current.clone();
-    let provider: petstore::auth::TokenProvider =
-        std::sync::Arc::new(move || {
-            let token = source.lock().unwrap().clone();
-            Box::pin(async move { Ok(token) })
-        });
+    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(move || {
+        let token = source.lock().unwrap().clone();
+        Box::pin(async move { Ok(token) })
+    });
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
     let before = auth.auth_headers().await;
     *current.lock().unwrap() = "second".to_string();
     let after = auth.auth_headers().await;
 
-    assert_eq!(before.get("Authorization").map(|s| s.as_str()), Some("Bearer first"));
-    assert_eq!(after.get("Authorization").map(|s| s.as_str()), Some("Bearer second"));
+    assert_eq!(
+        before.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer first")
+    );
+    assert_eq!(
+        after.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer second")
+    );
 }
 
 #[test]
@@ -390,7 +455,11 @@ async fn a_token_or_credentials_provider_is_asked_again_for_each_request() {
 fn a_construction_error_for_rejected_credentials_never_includes_the_rejected_value() {
     let secret = "bad-token-value-42";
     match BearerAuthenticator::new("https://api.example.com", format!("bad\n{}", secret)) {
-        Err(err) => assert!(!err.to_string().contains(secret), "the value must not be echoed: {}", err),
+        Err(err) => assert!(
+            !err.to_string().contains(secret),
+            "the value must not be echoed: {}",
+            err
+        ),
         Ok(_) => panic!("a token with a line break must be refused"),
     }
 }
@@ -398,12 +467,16 @@ fn a_construction_error_for_rejected_credentials_never_includes_the_rejected_val
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc066 */
 async fn a_token_providers_value_is_sent_as_the_bearer_credential_on_the_authenticated_request() {
-    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("live".to_string()) }));
+    let provider: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("live".to_string()) }));
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
     let headers = auth.try_auth_headers().await.unwrap();
 
-    assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer live"));
+    assert_eq!(
+        headers.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer live")
+    );
 }
 
 /// The error a token provider raises.
@@ -422,13 +495,21 @@ impl std::error::Error for ProviderUnavailable {}
 /* bhv: misc067 */
 async fn when_a_token_provider_raises_an_error_the_request_fails_with_that_same_error() {
     let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| {
-        Box::pin(async { Err(Box::new(ProviderUnavailable) as Box<dyn std::error::Error + Send + Sync>) })
+        Box::pin(async {
+            Err(Box::new(ProviderUnavailable) as Box<dyn std::error::Error + Send + Sync>)
+        })
     });
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
-    let err = auth.try_auth_headers().await.expect_err("a provider error must fail the request");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("a provider error must fail the request");
 
-    assert_eq!(err.downcast_ref::<ProviderUnavailable>(), Some(&ProviderUnavailable));
+    assert_eq!(
+        err.downcast_ref::<ProviderUnavailable>(),
+        Some(&ProviderUnavailable)
+    );
 }
 
 #[test]
@@ -441,39 +522,61 @@ fn printed_output_of_the_authenticator_hides_the_secret() {
 
 #[tokio::test]
 /* bhv: misc193 */
-async fn the_basic_and_bearer_scheme_authenticators_send_the_same_header_as_their_base_authenticators() {
+async fn the_basic_and_bearer_scheme_authenticators_send_the_same_header_as_their_base_authenticators(
+) {
     let auth = BearerAuthenticator::new("https://api.example.com", "tok193").unwrap();
     let headers = auth.auth_headers().await;
-    assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer tok193"));
+    assert_eq!(
+        headers.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer tok193")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc195 */
 async fn a_whitespace_only_token_from_a_token_provider_is_rejected_when_the_request_is_made() {
-    let provider: petstore::auth::TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("   ".to_string()) }));
+    let provider: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("   ".to_string()) }));
     let auth = BearerAuthenticator::with_token_provider("https://api.example.com", provider);
 
-    let err = auth.try_auth_headers().await.expect_err("an empty token must fail");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("an empty token must fail");
 
-    assert!(err.to_string().contains("Bearer token must not be empty"), "{}", err);
+    assert!(
+        err.to_string().contains("Bearer token must not be empty"),
+        "{}",
+        err
+    );
     assert!(auth.auth_headers().await.is_empty());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc194 */
-async fn a_token_from_a_token_provider_is_sent_under_the_same_bearer_prefix_rule_as_a_static_token() {
-    let raw: petstore::auth::TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("xyz".to_string()) }));
-    let prefixed: petstore::auth::TokenProvider = std::sync::Arc::new(|| Box::pin(async { Ok("Bearer xyz".to_string()) }));
+async fn a_token_from_a_token_provider_is_sent_under_the_same_bearer_prefix_rule_as_a_static_token()
+{
+    let raw: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("xyz".to_string()) }));
+    let prefixed: petstore::auth::TokenProvider =
+        std::sync::Arc::new(|| Box::pin(async { Ok("Bearer xyz".to_string()) }));
     let from_raw = BearerAuthenticator::with_token_provider("https://api.example.com", raw)
         .try_auth_headers()
         .await
         .unwrap();
-    let from_prefixed = BearerAuthenticator::with_token_provider("https://api.example.com", prefixed)
-        .try_auth_headers()
-        .await
-        .unwrap();
-    assert_eq!(from_raw.get("Authorization").map(|s| s.as_str()), Some("Bearer xyz"));
-    assert_eq!(from_prefixed.get("Authorization").map(|s| s.as_str()), Some("Bearer xyz"));
+    let from_prefixed =
+        BearerAuthenticator::with_token_provider("https://api.example.com", prefixed)
+            .try_auth_headers()
+            .await
+            .unwrap();
+    assert_eq!(
+        from_raw.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer xyz")
+    );
+    assert_eq!(
+        from_prefixed.get("Authorization").map(|s| s.as_str()),
+        Some("Bearer xyz")
+    );
 }
 
 #[test]
@@ -483,7 +586,10 @@ fn a_scheme_wrapper_with_no_token_from_its_argument_or_environment_fails_with_an
         Err(ConfigurationException::InvalidArgument(reason)) => {
             assert!(reason.contains("The credential is required"), "{}", reason)
         }
-        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other.err()),
+        other => panic!(
+            "expected ConfigurationException::InvalidArgument, got {:?}",
+            other.err()
+        ),
     }
 }
 
@@ -492,7 +598,9 @@ fn a_scheme_wrapper_with_no_token_from_its_argument_or_environment_fails_with_an
 async fn a_secret_token_is_sent_as_its_value_and_never_printed() {
     use petstore::SecretString;
 
-    let auth = BearerAuthenticator::new("https://api.example.com", SecretString::new("opaque-value")).unwrap();
+    let auth =
+        BearerAuthenticator::new("https://api.example.com", SecretString::new("opaque-value"))
+            .unwrap();
     let headers = auth.auth_headers().await;
     assert_eq!(
         headers.get("Authorization").map(|s| s.as_str()),

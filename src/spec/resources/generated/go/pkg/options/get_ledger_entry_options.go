@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // GetLedgerEntryOptions carries the parameters for the GetLedgerEntry operation.
 type GetLedgerEntryOptions struct {
 	AccountId2 *string

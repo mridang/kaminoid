@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,28 +15,22 @@ import java.math.BigDecimal;
 import javax.annotation.Nullable;
 
 /** DryFood. */
-
-@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
+@com.fasterxml.jackson.annotation.JsonTypeInfo(
+    use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DryFood.Builder.class)
 public class DryFood extends PetFood {
   /* A subtype reads its own discriminator as an ordinary property, so an absent key falls back to the
    * builder default (the mapping value) instead of failing as a missing type id. */
 
-  /**
-   * The {@code foodType} property.
-   */
+  /** The {@code foodType} property. */
   @JsonProperty("foodType")
   public final String foodType;
 
-  /**
-   * The {@code weightKg} property.
-   */
+  /** The {@code weightKg} property. */
   @JsonProperty("weightKg")
   public final Double weightKg;
 
-  /**
-   * The {@code pricePerKg} property.
-   */
+  /** The {@code pricePerKg} property. */
   @JsonProperty("pricePerKg")
   @Nullable
   public final BigDecimal pricePerKg;
@@ -54,12 +49,9 @@ public class DryFood extends PetFood {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DryFood(Builder builder) {
     builder.requireNullableProperties();
-    this.foodType =
-        java.util.Objects.requireNonNull(builder.foodType, "foodType is required");
-    this.weightKg =
-        java.util.Objects.requireNonNull(builder.weightKg, "weightKg is required");
-    this.pricePerKg =
-        builder.pricePerKg;
+    this.foodType = java.util.Objects.requireNonNull(builder.foodType, "foodType is required");
+    this.weightKg = java.util.Objects.requireNonNull(builder.weightKg, "weightKg is required");
+    this.pricePerKg = builder.pricePerKg;
   }
 
   /**
@@ -72,8 +64,8 @@ public class DryFood extends PetFood {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -107,7 +99,8 @@ public class DryFood extends PetFood {
      * @return this builder
      */
     @JsonProperty("foodType")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder foodType(String foodType) {
       this.foodType = foodType;
       return this;
@@ -120,7 +113,8 @@ public class DryFood extends PetFood {
      * @return this builder
      */
     @JsonProperty("weightKg")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder weightKg(Double weightKg) {
       this.weightKg = weightKg;
       return this;
@@ -139,8 +133,7 @@ public class DryFood extends PetFood {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -167,12 +160,16 @@ public class DryFood extends PetFood {
     if (!(o instanceof DryFood other)) {
       return false;
     }
-    return java.util.Objects.equals(this.foodType, other.foodType) && java.util.Objects.equals(this.weightKg, other.weightKg) && com.example.petstore.ObjectSerializer.structuralEquals(this.pricePerKg, other.pricePerKg);
+    return java.util.Objects.equals(this.foodType, other.foodType)
+        && java.util.Objects.equals(this.weightKg, other.weightKg)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.pricePerKg, other.pricePerKg);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(foodType, weightKg, com.example.petstore.ObjectSerializer.structuralHashCode(pricePerKg));
+    return java.util.Objects.hash(
+        foodType, weightKg, com.example.petstore.ObjectSerializer.structuralHashCode(pricePerKg));
   }
 
   @Override

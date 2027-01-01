@@ -13,16 +13,14 @@ import '../object_serializer.dart';
 class Measurement {
   final double? value;
 
-  const Measurement({
-    this.value,
-  });
+  const Measurement({this.value});
 
   /// Creates a [Measurement] from a JSON map.
   factory Measurement.fromJson(Map<String, dynamic> json) {
     try {
-    return Measurement(
-      value: decodeAt('value', () => readDoubleOrNull(json['value'])),
-    );
+      return Measurement(
+        value: decodeAt('value', () => readDoubleOrNull(json['value'])),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Measurement', e);
     }
@@ -42,12 +40,8 @@ class Measurement {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Measurement copyWith({
-    Object? value = copyUnset,
-  }) {
-    return Measurement(
-      value: copyField<double>(value, this.value),
-    );
+  Measurement copyWith({Object? value = copyUnset}) {
+    return Measurement(value: copyField<double>(value, this.value));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +51,7 @@ class Measurement {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Measurement &&
-        value == other.value;
+    return other is Measurement && value == other.value;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

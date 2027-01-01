@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.PetArchivePage do
       next_cursor: "String.t()"
     }
   end
-
 end

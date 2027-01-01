@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Vessel. */
-
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
     include = com.fasterxml.jackson.annotation.JsonTypeInfo.As.EXISTING_PROPERTY,
@@ -25,16 +25,12 @@ import javax.annotation.Nullable;
 })
 public abstract class Vessel {
 
-  /**
-   * The {@code vesselType} property.
-   */
+  /** The {@code vesselType} property. */
   @JsonProperty("vesselType")
   @Nullable
   public final String vesselType;
 
-  /**
-   * The {@code registration} property.
-   */
+  /** The {@code registration} property. */
   @JsonProperty("registration")
   public final String registration;
 
@@ -48,9 +44,7 @@ public abstract class Vessel {
    * @param registration the registration property
    */
   protected Vessel(@Nullable String vesselType, String registration) {
-    this.vesselType =
-        vesselType;
-    this.registration =
-        registration;
+    this.vesselType = vesselType;
+    this.registration = registration;
   }
 }

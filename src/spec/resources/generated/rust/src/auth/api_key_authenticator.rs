@@ -14,10 +14,10 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use crate::auth::api_key_location::ApiKeyLocation;
 use super::{Authenticator, ChallengeCallback, ChallengeResponder};
-use crate::secret_string::SecretString;
+use crate::auth::api_key_location::ApiKeyLocation;
 use crate::errors::configuration_exception::ConfigurationException;
+use crate::secret_string::SecretString;
 
 /// Authenticator for API key authentication. Supports sending the key as a
 /// header, query parameter, or cookie.
@@ -116,32 +116,37 @@ fn validate_key(
     key_param_name: &str,
     location: ApiKeyLocation,
 ) -> Result<(), ConfigurationException> {
-        /* Validation applies to ALL locations: empty/ASCII-whitespace API keys
-         * (space, tab, CR, LF, VT, FF; Unicode spaces are valid) are always a caller mistake; CR/LF/NUL would either inject HTTP
-         * headers (header location) or break URL/cookie construction
-         * (query/cookie), so trapping them at construction surfaces the bug
-         * clearly. The RFC 7230 §3.2.6 printable-ASCII rule still applies to
-         * header values. */
-        if raw.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c')) {
-            return Err(ConfigurationException::InvalidArgument(format!(
-                "API key value for '{}' must not be empty",
-                key_param_name
-            )));
-        }
-        if raw.chars().any(|c| c == '\r' || c == '\n' || c == '\0') {
-            return Err(ConfigurationException::InvalidArgument(format!(
-                "API key value for '{}' contains forbidden control characters (CR/LF/NUL)",
-                key_param_name
-            )));
-        }
-        if location == ApiKeyLocation::Header
-            && raw.chars().any(|c| c != '\t' && ((c as u32) < 0x20 || (c as u32) >= 0x7F))
-        {
-            return Err(ConfigurationException::InvalidArgument(format!(
+    /* Validation applies to ALL locations: empty/ASCII-whitespace API keys
+     * (space, tab, CR, LF, VT, FF; Unicode spaces are valid) are always a caller mistake; CR/LF/NUL would either inject HTTP
+     * headers (header location) or break URL/cookie construction
+     * (query/cookie), so trapping them at construction surfaces the bug
+     * clearly. The RFC 7230 §3.2.6 printable-ASCII rule still applies to
+     * header values. */
+    if raw
+        .chars()
+        .all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0b' | '\x0c'))
+    {
+        return Err(ConfigurationException::InvalidArgument(format!(
+            "API key value for '{}' must not be empty",
+            key_param_name
+        )));
+    }
+    if raw.chars().any(|c| c == '\r' || c == '\n' || c == '\0') {
+        return Err(ConfigurationException::InvalidArgument(format!(
+            "API key value for '{}' contains forbidden control characters (CR/LF/NUL)",
+            key_param_name
+        )));
+    }
+    if location == ApiKeyLocation::Header
+        && raw
+            .chars()
+            .any(|c| c != '\t' && ((c as u32) < 0x20 || (c as u32) >= 0x7F))
+    {
+        return Err(ConfigurationException::InvalidArgument(format!(
                 "API key for header '{}' must contain only printable ASCII characters (RFC 7230 §3.2.6)",
                 key_param_name
             )));
-        }
+    }
     Ok(())
 }
 

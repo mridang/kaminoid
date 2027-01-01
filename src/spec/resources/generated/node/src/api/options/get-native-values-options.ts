@@ -1,5 +1,5 @@
-import type { Temporal } from 'temporal-polyfill';
-import type { Decimal } from '../../brand.js';
+import type { Temporal } from "temporal-polyfill";
+import type { Decimal } from "../../brand.js";
 
 /**
  * Options for the getNativeValues operation.

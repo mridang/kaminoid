@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,7 +16,6 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import javax.annotation.Nullable;
 
 /** StampedRecord. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = StampedRecord.Builder.class)
 public class StampedRecord {
 
@@ -77,9 +77,7 @@ public class StampedRecord {
   @Nullable
   public final String id;
 
-  /**
-   * The {@code object} property.
-   */
+  /** The {@code object} property. */
   @JsonProperty("object")
   public final ObjectEnum object;
 
@@ -97,10 +95,8 @@ public class StampedRecord {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private StampedRecord(Builder builder) {
     builder.requireNullableProperties();
-    this.id =
-        builder.id;
-    this.object =
-        java.util.Objects.requireNonNull(builder.object, "object is required");
+    this.id = builder.id;
+    this.object = java.util.Objects.requireNonNull(builder.object, "object is required");
   }
 
   /**
@@ -113,8 +109,8 @@ public class StampedRecord {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -158,15 +154,15 @@ public class StampedRecord {
      * @return this builder
      */
     @JsonProperty("object")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder object(ObjectEnum object) {
       this.object = object;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -193,7 +189,8 @@ public class StampedRecord {
     if (!(o instanceof StampedRecord other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.object, other.object);
+    return java.util.Objects.equals(this.id, other.id)
+        && java.util.Objects.equals(this.object, other.object);
   }
 
   @Override

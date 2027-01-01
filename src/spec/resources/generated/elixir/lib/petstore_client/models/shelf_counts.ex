@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.ShelfCounts do
       by_bin: "%{String.t() => integer()}"
     }
   end
-
 end

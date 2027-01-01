@@ -19,9 +19,7 @@ pub struct Task {
 impl Task {
     /// Creates a new Task instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            title: None,
-        }
+        Self { title: None }
     }
 
     /// Returns this value with `title` replaced, every other field kept.

@@ -11,85 +11,89 @@ import Foundation
 
 /// Freeform is a model class generated from the OpenAPI schema.
 public struct Freeform: Codable, Sendable, Equatable, Hashable {
-    public let label: String?
+  public let label: String?
 
-    /// Additional properties not defined in the schema.
-    public let additionalProperties: [String: AnyCodable]
+  /// Additional properties not defined in the schema.
+  public let additionalProperties: [String: AnyCodable]
 
-    enum CodingKeys: String, CodingKey, CaseIterable {
-        case label = "label"
+  enum CodingKeys: String, CodingKey, CaseIterable {
+    case label = "label"
+  }
+
+  /// Creates a new Freeform instance.
+  public init(label: String? = nil, additionalProperties: [String: AnyCodable] = [:]) {
+    self.label = label
+    self.additionalProperties = additionalProperties
+  }
+
+  /// Returns a copy of this instance with the given properties replaced. A
+  /// property left out keeps its value; to clear an optional property pass
+  /// `.some(nil)`, since a bare `nil` also means "keep".
+  public func copy(label: String?? = .none, additionalProperties: [String: AnyCodable]? = nil)
+    -> Freeform
+  {
+    return Freeform(
+      label: label ?? self.label,
+      additionalProperties: additionalProperties ?? self.additionalProperties)
+  }
+
+  /// Decodes this instance from the given decoder.
+  ///
+  /// Required fields use `decode(_:forKey:)`; optional fields use
+  /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
+  /// payload but the schema declares a `default`, that default is applied —
+  /// matching the cross-language "apply schema default on deserialise"
+  /// expectation. An explicit JSON `null` is a provided value and is
+  /// preserved as `nil` rather than replaced by the default.
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.label = try container.decodeIfPresent(String.self, forKey: .label)
+
+    /* Decode additional properties */
+    let knownKeys = Set(CodingKeys.allCases.map { $0.rawValue })
+    let dynamicContainer = try decoder.container(keyedBy: DynamicCodingKey.self)
+    var additionalProperties = [String: AnyCodable]()
+    for key in dynamicContainer.allKeys {
+      if !knownKeys.contains(key.stringValue) {
+        let value = try dynamicContainer.decode(AnyCodable.self, forKey: key)
+        additionalProperties[key.stringValue] = value
+      }
     }
+    self.additionalProperties = additionalProperties
+  }
 
-    /// Creates a new Freeform instance.
-    public init(label: String? = nil, additionalProperties: [String: AnyCodable] = [:]) {
-        self.label = label
-        self.additionalProperties = additionalProperties
+  /// Encodes this instance, omitting nil optional fields from the JSON output.
+  ///
+  /// Uses `encodeIfPresent` for every optional property so that unset values
+  /// are dropped from the wire payload rather than emitted as `null` — matching
+  /// the cross-language "discard nulls on serialise" expectation. A nullable
+  /// property with a schema default writes its nil as `null` (D222).
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encodeIfPresent(ObjectSerializer.ordered(self.label), forKey: .label)
+
+    /* Encode additional properties */
+    var dynamicContainer = encoder.container(keyedBy: DynamicCodingKey.self)
+    let declaredKeys = Set(CodingKeys.allCases.map { $0.rawValue })
+    for (key, value) in additionalProperties where !declaredKeys.contains(key) {
+      let codingKey = DynamicCodingKey(stringValue: key)
+      try dynamicContainer.encode(value, forKey: codingKey)
     }
-
-    /// Returns a copy of this instance with the given properties replaced. A
-    /// property left out keeps its value; to clear an optional property pass
-    /// `.some(nil)`, since a bare `nil` also means "keep".
-    public func copy(label: String?? = .none, additionalProperties: [String: AnyCodable]? = nil) -> Freeform {
-        return Freeform(label: label ?? self.label, additionalProperties: additionalProperties ?? self.additionalProperties)
-    }
-
-    /// Decodes this instance from the given decoder.
-    ///
-    /// Required fields use `decode(_:forKey:)`; optional fields use
-    /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
-    /// payload but the schema declares a `default`, that default is applied —
-    /// matching the cross-language "apply schema default on deserialise"
-    /// expectation. An explicit JSON `null` is a provided value and is
-    /// preserved as `nil` rather than replaced by the default.
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.label = try container.decodeIfPresent(String.self, forKey: .label)
-
-        /* Decode additional properties */
-        let knownKeys = Set(CodingKeys.allCases.map { $0.rawValue })
-        let dynamicContainer = try decoder.container(keyedBy: DynamicCodingKey.self)
-        var additionalProperties = [String: AnyCodable]()
-        for key in dynamicContainer.allKeys {
-            if !knownKeys.contains(key.stringValue) {
-                let value = try dynamicContainer.decode(AnyCodable.self, forKey: key)
-                additionalProperties[key.stringValue] = value
-            }
-        }
-        self.additionalProperties = additionalProperties
-    }
-
-    /// Encodes this instance, omitting nil optional fields from the JSON output.
-    ///
-    /// Uses `encodeIfPresent` for every optional property so that unset values
-    /// are dropped from the wire payload rather than emitted as `null` — matching
-    /// the cross-language "discard nulls on serialise" expectation. A nullable
-    /// property with a schema default writes its nil as `null` (D222).
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(ObjectSerializer.ordered(self.label), forKey: .label)
-
-        /* Encode additional properties */
-        var dynamicContainer = encoder.container(keyedBy: DynamicCodingKey.self)
-        let declaredKeys = Set(CodingKeys.allCases.map { $0.rawValue })
-        for (key, value) in additionalProperties where !declaredKeys.contains(key) {
-            let codingKey = DynamicCodingKey(stringValue: key)
-            try dynamicContainer.encode(value, forKey: codingKey)
-        }
-    }
+  }
 }
 
 /// A coding key that can represent any string value.
 private struct DynamicCodingKey: CodingKey {
-    var stringValue: String
-    var intValue: Int?
+  var stringValue: String
+  var intValue: Int?
 
-    init(stringValue: String) {
-        self.stringValue = stringValue
-        self.intValue = nil
-    }
+  init(stringValue: String) {
+    self.stringValue = stringValue
+    self.intValue = nil
+  }
 
-    init?(intValue: Int) {
-        self.stringValue = String(intValue)
-        self.intValue = intValue
-    }
+  init?(intValue: Int) {
+    self.stringValue = String(intValue)
+    self.intValue = intValue
+  }
 }

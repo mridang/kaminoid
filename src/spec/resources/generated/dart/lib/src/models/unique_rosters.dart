@@ -17,16 +17,22 @@ import 'crew_roster.dart';
 class UniqueRosters {
   final Set<CrewRoster>? rosters;
 
-  const UniqueRosters({
-    this.rosters,
-  });
+  const UniqueRosters({this.rosters});
 
   /// Creates a [UniqueRosters] from a JSON map.
   factory UniqueRosters.fromJson(Map<String, dynamic> json) {
     try {
-    return UniqueRosters(
-      rosters: decodeAt('rosters', () => json['rosters'] != null ? deserializeArray(json['rosters'] as List, (Object? e) => CrewRoster.fromJson(e as Map<String, dynamic>)).toSet() : null),
-    );
+      return UniqueRosters(
+        rosters: decodeAt(
+          'rosters',
+          () => json['rosters'] != null
+              ? deserializeArray(
+                  json['rosters'] as List,
+                  (Object? e) => CrewRoster.fromJson(e as Map<String, dynamic>),
+                ).toSet()
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('UniqueRosters', e);
     }
@@ -36,7 +42,10 @@ class UniqueRosters {
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     if (rosters != null) {
-      json['rosters'] = wireListOrNull(rosters, rosters?.map((e) => e.toJson()));
+      json['rosters'] = wireListOrNull(
+        rosters,
+        rosters?.map((e) => e.toJson()),
+      );
     }
     return json;
   }
@@ -46,9 +55,7 @@ class UniqueRosters {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  UniqueRosters copyWith({
-    Object? rosters = copyUnset,
-  }) {
+  UniqueRosters copyWith({Object? rosters = copyUnset}) {
     return UniqueRosters(
       rosters: copyField<Set<CrewRoster>>(rosters, this.rosters),
     );
@@ -71,7 +78,8 @@ class UniqueRosters {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(rosters)]);
+  int get hashCode =>
+      Object.hashAll([const DeepCollectionEquality().hash(rosters)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

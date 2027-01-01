@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,9 +14,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Map;
 
 /** A count per label, or a medication. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
-    using = Tally.TallyDeserializer.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = Tally.TallyDeserializer.class)
 public class Tally {
 
   /* Variant type tokens for the union, in schema declaration order (the
@@ -23,9 +22,10 @@ public class Tally {
    * used so that primitive/array/generic variants — e.g. String, byte[],
    * List<String> — are representable; List<String>.class is not legal Java. */
   private static final java.util.List<com.fasterxml.jackson.core.type.TypeReference<?>>
-      ONE_OF_SCHEMAS = java.util.List.of(
-    new com.fasterxml.jackson.core.type.TypeReference<Map<String, Integer>>() {}, new com.fasterxml.jackson.core.type.TypeReference<Medication>() {}
-  );
+      ONE_OF_SCHEMAS =
+          java.util.List.of(
+              new com.fasterxml.jackson.core.type.TypeReference<Map<String, Integer>>() {},
+              new com.fasterxml.jackson.core.type.TypeReference<Medication>() {});
 
   private Object actualInstance;
 
@@ -118,8 +118,7 @@ public class Tally {
         + ")";
   }
 
-  static class TallyDeserializer
-      extends com.fasterxml.jackson.databind.JsonDeserializer<Tally> {
+  static class TallyDeserializer extends com.fasterxml.jackson.databind.JsonDeserializer<Tally> {
     @Override
     public Tally deserialize(
         com.fasterxml.jackson.core.JsonParser p,
@@ -134,7 +133,7 @@ public class Tally {
           return new Tally(value);
         } catch (Exception ignored) {
           /* This union variant did not match; try the next. A total
-             no-match throws after the loop. */
+          no-match throws after the loop. */
         }
       }
       /* No schema in the union matched — throw rather than silently store
@@ -143,9 +142,7 @@ public class Tally {
        * no-match (Python, Swift, Dart, Go, Rust, ...) and with this SDK's
        * own anyOf path, so data-shape bugs surface loudly. */
       throw com.fasterxml.jackson.databind.exc.MismatchedInputException.from(
-          p,
-          Tally.class,
-          "JSON did not match any schema in the Tally union: " + node);
+          p, Tally.class, "JSON did not match any schema in the Tally union: " + node);
     }
   }
 }

@@ -9,22 +9,19 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import Optional, Union
+
+from pydantic import ConfigDict, Field
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
 
 class Wrapper(ApiModel):
     """
     Wrapper
     """
 
-    inner: Optional[WrapperInner] = Field(default=None, alias='inner')
+    inner: Optional[WrapperInner] = Field(default=None, alias="inner")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,15 +36,16 @@ class Wrapper(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.wrapper_inner import WrapperInnerDict
 
 WrapperDict = typing.TypedDict(
-    'WrapperDict',
+    "WrapperDict",
     {
-        'inner': 'Optional[Union[WrapperInner, WrapperInnerDict]]',
+        "inner": "Optional[Union[WrapperInner, WrapperInnerDict]]",
     },
     total=False,
 )

@@ -34,7 +34,9 @@ impl<'de> serde::Deserialize<'de> for ConstChildAObjectEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "thread_item" => Ok(ConstChildAObjectEnum::ThreadItem),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum ConstChildAObjectEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum ConstChildAObjectEnum"
+            ))),
         }
     }
 }

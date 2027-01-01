@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,13 +15,10 @@ import java.time.OffsetDateTime;
 import javax.annotation.Nullable;
 
 /** Metadata. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Metadata.Builder.class)
 public class Metadata {
 
-  /**
-   * The {@code createdAt} property.
-   */
+  /** The {@code createdAt} property. */
   @JsonProperty("createdAt")
   @Nullable
   public final OffsetDateTime createdAt;
@@ -60,8 +58,7 @@ public class Metadata {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Metadata(Builder builder) {
     builder.requireNullableProperties();
-    this.createdAt =
-        builder.createdAt;
+    this.createdAt = builder.createdAt;
     this.additionalProperties = new java.util.LinkedHashMap<>(builder.additionalProperties);
   }
 
@@ -75,8 +72,8 @@ public class Metadata {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -97,7 +94,8 @@ public class Metadata {
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
     @Nullable private OffsetDateTime createdAt;
-    private final java.util.Map<String, String> additionalProperties = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, String> additionalProperties =
+        new java.util.LinkedHashMap<>();
 
     private Builder() {}
 
@@ -126,8 +124,8 @@ public class Metadata {
     }
 
     /**
-     * Adds one additional, undeclared property; deserialization uses it for every key the
-     * schema does not declare.
+     * Adds one additional, undeclared property; deserialization uses it for every key the schema
+     * does not declare.
      *
      * @param key the property name
      * @param value the property value
@@ -153,7 +151,8 @@ public class Metadata {
         throw new IllegalArgumentException("additional property value must not be null");
       }
       if (!value.isTextual()) {
-        throw new IllegalArgumentException("additional property '" + key + "' must be a JSON string");
+        throw new IllegalArgumentException(
+            "additional property '" + key + "' must be a JSON string");
       }
       putAdditionalProperty(key, value.asText());
     }
@@ -181,8 +180,7 @@ public class Metadata {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -211,12 +209,14 @@ public class Metadata {
       return false;
     }
     return java.util.Objects.equals(this.createdAt, other.createdAt)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.additionalProperties, other.additionalProperties);
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.additionalProperties, other.additionalProperties);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(createdAt, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
+    return java.util.Objects.hash(
+        createdAt, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
   }
 
   @Override
@@ -224,7 +224,8 @@ public class Metadata {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("createdAt=").append(createdAt);
-    sb.append(", additionalProperties=").append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
+    sb.append(", additionalProperties=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
     sb.append("}");
     return sb.toString();
   }

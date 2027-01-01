@@ -10,7 +10,8 @@
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
-T = TypeVar('T')
+T = TypeVar("T")
+
 
 @dataclass(frozen=True, repr=False)
 class ServerSentEvent(Generic[T]):
@@ -30,4 +31,4 @@ class ServerSentEvent(Generic[T]):
 
     def __repr__(self) -> str:
         """Shows the event name and id only, never the data."""
-        return f'ServerSentEvent(event={self.event!r}, id={self.id!r})'
+        return f"ServerSentEvent(event={self.event!r}, id={self.id!r})"

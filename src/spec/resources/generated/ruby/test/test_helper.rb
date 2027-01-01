@@ -105,10 +105,10 @@ unless shared_helpers
   CHASM.with_exposed_port(4010)
   CHASM.with_exposed_port(8443)
   CHASM.with_filesystem_binds([
-    "#{spec_path}:/tmp/openapi.yaml:ro",
-    "#{chasm_cert_path}:/certs/cert.pem:ro",
-    "#{chasm_key_path}:/certs/key.pem:ro"
-  ])
+                                "#{spec_path}:/tmp/openapi.yaml:ro",
+                                "#{chasm_cert_path}:/certs/cert.pem:ro",
+                                "#{chasm_key_path}:/certs/key.pem:ro"
+                              ])
   CHASM.with_command(
     'mock', '/tmp/openapi.yaml', '--host', '0.0.0.0',
     '--tls-cert', '/certs/cert.pem',
@@ -238,10 +238,10 @@ unless shared_helpers
   FRONT.singleton_class.prepend(FrontNetwork)
   FRONT.with_exposed_ports(8443, 8444, 8080)
   FRONT.with_filesystem_binds([
-    "#{front_conf_path}:/etc/nginx/conf.d/default.conf:ro",
-    "#{chasm_cert_path}:/certs/cert.pem:ro",
-    "#{chasm_key_path}:/certs/key.pem:ro"
-  ])
+                                "#{front_conf_path}:/etc/nginx/conf.d/default.conf:ro",
+                                "#{chasm_cert_path}:/certs/cert.pem:ro",
+                                "#{chasm_key_path}:/certs/key.pem:ro"
+                              ])
 
   FRONT.start
   # Registered last, so it stops first and leaves the network removable.

@@ -12,51 +12,16 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
-import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiResult
-import com.example.petstore.BuiltRequest
 import com.example.petstore.BodySource
+import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
-import com.example.petstore.Paginator
 import com.example.petstore.Configuration
-import com.example.petstore.ObjectSerializer
+import com.example.petstore.Paginator
 import com.example.petstore.ValueSerializer
-import com.example.petstore.auth.Authenticator
-import com.example.petstore.auth.NoAuth
-import com.example.petstore.models.Adoption
-import com.example.petstore.models.ApiResponse
-import com.example.petstore.models.Bucket
-import java.time.Duration
-import kotlin.collections.List
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import com.example.petstore.models.Pet
-import com.example.petstore.models.PetAfterPage
-import com.example.petstore.models.PetArchivePage
-import com.example.petstore.models.PetCatalogPage
-import com.example.petstore.models.PetCriteria
-import com.example.petstore.models.PetEventPage
-import com.example.petstore.models.PetLabel
-import com.example.petstore.models.PetMatchPage
-import com.example.petstore.models.PetNextUrlPage
-import com.example.petstore.models.PetNotePage
-import com.example.petstore.models.PetOffsetPage
-import com.example.petstore.models.PetPageNumberPage
-import com.example.petstore.models.PetPassport
-import com.example.petstore.models.PetProfileUpdate
-import com.example.petstore.models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-import com.example.petstore.models.PetTreatment
-import com.example.petstore.models.Photo
-import com.example.petstore.models.PhotoMetadata
-import com.example.petstore.models.PostNoteRequest
-import com.example.petstore.models.SetPetAvatarRequest
-import com.example.petstore.models.SetPetAvatarThumbnailRequest
-import com.example.petstore.models.Swatch
-import com.example.petstore.models.Tag
-import java.net.URI
-import com.example.petstore.api.options.AddPetOptions
-import com.example.petstore.api.options.AddPetLabelOptions
 import com.example.petstore.api.options.AddPetLabelFormOptions
+import com.example.petstore.api.options.AddPetLabelOptions
+import com.example.petstore.api.options.AddPetOptions
 import com.example.petstore.api.options.AddPetPhotosOptions
 import com.example.petstore.api.options.AddPetTreatmentOptions
 import com.example.petstore.api.options.AppendPetNoteOptions
@@ -75,8 +40,8 @@ import com.example.petstore.api.options.GetPetByIdOptions
 import com.example.petstore.api.options.GetPetByNameOptions
 import com.example.petstore.api.options.GetPetByNoteOptions
 import com.example.petstore.api.options.GetPetPassportOptions
-import com.example.petstore.api.options.GetPetPhotoOptions
 import com.example.petstore.api.options.GetPetPhotoJpegOptions
+import com.example.petstore.api.options.GetPetPhotoOptions
 import com.example.petstore.api.options.GetPetPhotoPngOptions
 import com.example.petstore.api.options.GetPetSummaryOptions
 import com.example.petstore.api.options.GetPetTagOptions
@@ -98,17 +63,43 @@ import com.example.petstore.api.options.RecordPetCatalogEntryOptions
 import com.example.petstore.api.options.RegisterPetWebhookOptions
 import com.example.petstore.api.options.SchedulePetReminderOptions
 import com.example.petstore.api.options.SearchPetsByOwnerOptions
-import com.example.petstore.api.options.SetPetAvatarOptions
 import com.example.petstore.api.options.SetPetAvatarJpegOptions
+import com.example.petstore.api.options.SetPetAvatarOptions
 import com.example.petstore.api.options.SetPetAvatarPngOptions
 import com.example.petstore.api.options.SetPetAvatarThumbnailOptions
 import com.example.petstore.api.options.SetPetPreferencesOptions
 import com.example.petstore.api.options.UpdatePetOptions
 import com.example.petstore.api.options.UpdatePetProfileOptions
 import com.example.petstore.api.options.UploadPetCertificateOptions
-import com.example.petstore.api.options.UploadPetDocumentOptions
 import com.example.petstore.api.options.UploadPetDocumentOctetOptions
+import com.example.petstore.api.options.UploadPetDocumentOptions
 import com.example.petstore.api.options.UploadPetScanOptions
+import com.example.petstore.auth.Authenticator
+import com.example.petstore.auth.NoAuth
+import com.example.petstore.errors.ApiException
+import com.example.petstore.models.Adoption
+import com.example.petstore.models.ApiResponse
+import com.example.petstore.models.Pet
+import com.example.petstore.models.PetAfterPage
+import com.example.petstore.models.PetArchivePage
+import com.example.petstore.models.PetCatalogPage
+import com.example.petstore.models.PetEventPage
+import com.example.petstore.models.PetLabel
+import com.example.petstore.models.PetMatchPage
+import com.example.petstore.models.PetNextUrlPage
+import com.example.petstore.models.PetNotePage
+import com.example.petstore.models.PetOffsetPage
+import com.example.petstore.models.PetPageNumberPage
+import com.example.petstore.models.PetPassport
+import com.example.petstore.models.PetProfileUpdate
+import com.example.petstore.models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+import com.example.petstore.models.PetTreatment
+import com.example.petstore.models.Photo
+import com.example.petstore.models.PostNoteRequest
+import com.example.petstore.models.SetPetAvatarRequest
+import com.example.petstore.models.SetPetAvatarThumbnailRequest
+import java.time.LocalDate
+import kotlin.collections.List
 
 /**
  * PetApi provides methods for the Pet API group.
@@ -118,8 +109,9 @@ import com.example.petstore.api.options.UploadPetScanOptions
  * A line that closes * / early, and one that holds """ triple quotes.
  * @see <a href="https://example.com/docs/pets">Find out more about pets (it's * / here) on two lines</a>
  */
-class PetApi : BaseApi, PetApiInterface {
-
+class PetApi :
+    BaseApi,
+    PetApiInterface {
     /**
      * Server type for the getExternalPetInfo operation.
      */
@@ -127,7 +119,6 @@ class PetApi : BaseApi, PetApiInterface {
         fun getUrl(): String
 
         object Server0 : GetExternalPetInfoServer {
-
             override fun getUrl(): String = "https://external-api.example.com/v1"
         }
     }
@@ -138,31 +129,37 @@ class PetApi : BaseApi, PetApiInterface {
     sealed interface GetMultiServerPetInfoServer {
         fun getUrl(): String
 
-        enum class RegionalRegion(val value: String) {
+        enum class RegionalRegion(
+            val value: String,
+        ) {
             US("us"),
             EU("eu"),
-            AP("ap");
+            AP("ap"),
         }
 
-        enum class MirrorRegion(val value: String) {
+        enum class MirrorRegion(
+            val value: String,
+        ) {
             US("us"),
-            EU("eu");
+            EU("eu"),
         }
 
-        enum class Channel(val value: String) {
+        enum class Channel(
+            val value: String,
+        ) {
             A_B("a&b"),
-            IT_S("it's");
+            IT_S("it's"),
         }
 
         /** Primary */
         object Primary : GetMultiServerPetInfoServer {
-
             override fun getUrl(): String = "https://primary.example.com/v1"
         }
 
         /** Regional */
-        data class Regional(val region: RegionalRegion) : GetMultiServerPetInfoServer {
-
+        data class Regional(
+            val region: RegionalRegion,
+        ) : GetMultiServerPetInfoServer {
             override fun getUrl(): String {
                 var url = "https://{region}.example.com/v1"
                 url = url.replace("{" + "region" + "}", region.value)
@@ -171,8 +168,10 @@ class PetApi : BaseApi, PetApiInterface {
         }
 
         /** Mirror */
-        data class Mirror(val region: MirrorRegion, val channel: Channel) : GetMultiServerPetInfoServer {
-
+        data class Mirror(
+            val region: MirrorRegion,
+            val channel: Channel,
+        ) : GetMultiServerPetInfoServer {
             override fun getUrl(): String {
                 var url = "https://{region}.mirror.example.com/{channel}/v1"
                 url = url.replace("{" + "region" + "}", region.value)
@@ -190,7 +189,6 @@ class PetApi : BaseApi, PetApiInterface {
 
         /** CDN-backed read endpoint for pet details */
         object CDNBackedReadEndpointForPetDetails : GetPetByIdServer {
-
             override fun getUrl(): String = "https://cdn.petstore.io/v3"
         }
     }
@@ -201,19 +199,25 @@ class PetApi : BaseApi, PetApiInterface {
     sealed interface GetStagingPetInfoServer {
         fun getUrl(): String
 
-        enum class Environment(val value: String) {
+        enum class Environment(
+            val value: String,
+        ) {
             STAGING("staging"),
-            SANDBOX("sandbox");
+            SANDBOX("sandbox"),
         }
 
-        enum class Version(val value: String) {
+        enum class Version(
+            val value: String,
+        ) {
             V2("v2"),
-            V3("v3");
+            V3("v3"),
         }
 
         /** Staging server */
-        data class StagingServer(val environment: Environment, val version: Version) : GetStagingPetInfoServer {
-
+        data class StagingServer(
+            val environment: Environment,
+            val version: Version,
+        ) : GetStagingPetInfoServer {
             override fun getUrl(): String {
                 var url = "https://{environment}.example.com/api/{version}"
                 url = url.replace("{" + "environment" + "}", environment.value)
@@ -253,11 +257,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a new pet to the store",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("apiKeyHeader", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("apiKeyHeader", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPet(pet: Pet, options: AddPetOptions?): Pet {
-        return addPetWithHttpInfo(
+    override suspend fun addPet(
+        pet: Pet,
+        options: AddPetOptions?,
+    ): Pet =
+        addPetWithHttpInfo(
             pet,
             options,
         ).let { result ->
@@ -268,7 +289,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Add a new pet to the store, with its status code, headers and body.
@@ -283,14 +303,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a new pet to the store",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("apiKeyHeader", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("apiKeyHeader", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetWithHttpInfo(pet: Pet, options: AddPetOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                addPetDescribed(pet, options),
+    override suspend fun addPetWithHttpInfo(
+        pet: Pet,
+        options: AddPetOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            addPetDescribed(pet, options),
         )
-    }
 
     /**
      * Builds the request of [addPet] without sending it: the method, the URL, the headers with the credential and the body.
@@ -305,14 +341,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a new pet to the store",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("apiKeyHeader", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("apiKeyHeader", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetAsRequest(pet: Pet, options: AddPetOptions?): BuiltRequest =
-        buildRequest(addPetDescribed(pet, options))
+    override suspend fun addPetAsRequest(
+        pet: Pet,
+        options: AddPetOptions?,
+    ): BuiltRequest = buildRequest(addPetDescribed(pet, options))
 
-    /* Checks the arguments of addPet and describes its call, for every method that sends or builds it. */
-    private fun addPetDescribed(pet: Pet, options: AddPetOptions?): DescribedCall {
+    // Checks the arguments of addPet and describes its call, for every method that sends or builds it.
+    private fun addPetDescribed(
+        pet: Pet,
+        options: AddPetOptions?,
+    ): DescribedCall {
         requireNotNull(pet) {
             "Missing the required parameter 'pet' when calling PetApi.addPet"
         }
@@ -320,27 +375,30 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                pet,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("apiKeyHeader", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "400" to com.example.petstore.errors.ApiException.describedFactory("Invalid input")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            pet,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("apiKeyHeader", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "400" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Invalid input"),
                 ),
-                operation = "PetApi.addPet",
-                metadata = ADD_PET_METADATA,
+            operation = "PetApi.addPet",
+            metadata = ADD_PET_METADATA,
         )
     }
 
@@ -357,11 +415,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a new pet to the store",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("apiKeyHeader", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("apiKeyHeader", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetWithStreamingResponse(pet: Pet, options: AddPetOptions?): ByteStream =
-        openStream(addPetDescribed(pet, options))
+    override suspend fun addPetWithStreamingResponse(
+        pet: Pet,
+        options: AddPetOptions?,
+    ): ByteStream = openStream(addPetDescribed(pet, options))
 
     /**
      * Add a label to a pet
@@ -381,10 +455,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a label to a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetLabel(petId: Long, petLabel: PetLabel, options: AddPetLabelOptions?): Unit {
+    override suspend fun addPetLabel(
+        petId: Long,
+        petLabel: PetLabel,
+        options: AddPetLabelOptions?,
+    ) {
         addPetLabelWithHttpInfo(
             petId,
             petLabel,
@@ -405,14 +497,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a label to a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetLabelWithHttpInfo(petId: Long, petLabel: PetLabel, options: AddPetLabelOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                addPetLabelDescribed(petId, petLabel, options),
+    override suspend fun addPetLabelWithHttpInfo(
+        petId: Long,
+        petLabel: PetLabel,
+        options: AddPetLabelOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            addPetLabelDescribed(petId, petLabel, options),
         )
-    }
 
     /**
      * Builds the request of [addPetLabel] without sending it: the method, the URL, the headers with the credential and the body.
@@ -427,14 +536,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a label to a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetLabelAsRequest(petId: Long, petLabel: PetLabel, options: AddPetLabelOptions?): BuiltRequest =
-        buildRequest(addPetLabelDescribed(petId, petLabel, options))
+    override suspend fun addPetLabelAsRequest(
+        petId: Long,
+        petLabel: PetLabel,
+        options: AddPetLabelOptions?,
+    ): BuiltRequest = buildRequest(addPetLabelDescribed(petId, petLabel, options))
 
-    /* Checks the arguments of addPetLabel and describes its call, for every method that sends or builds it. */
-    private fun addPetLabelDescribed(petId: Long, petLabel: PetLabel, options: AddPetLabelOptions?): DescribedCall {
+    // Checks the arguments of addPetLabel and describes its call, for every method that sends or builds it.
+    private fun addPetLabelDescribed(
+        petId: Long,
+        petLabel: PetLabel,
+        options: AddPetLabelOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.addPetLabel"
         }
@@ -442,34 +572,38 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'petLabel' when calling PetApi.addPetLabel"
         }
         var path =
-                "/pet/{petId}/label"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/label"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                petLabel,
-                listOf(),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            petLabel,
+            listOf(),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.addPetLabel",
-                metadata = ADD_PET_LABEL_METADATA,
+            operation = "PetApi.addPetLabel",
+            metadata = ADD_PET_LABEL_METADATA,
         )
     }
 
@@ -491,10 +625,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a label to a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetLabelForm(petId: Long, options: AddPetLabelFormOptions): Unit {
+    override suspend fun addPetLabelForm(
+        petId: Long,
+        options: AddPetLabelFormOptions,
+    ) {
         addPetLabelFormWithHttpInfo(
             petId,
             options,
@@ -514,14 +665,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a label to a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetLabelFormWithHttpInfo(petId: Long, options: AddPetLabelFormOptions): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                addPetLabelFormDescribed(petId, options),
+    override suspend fun addPetLabelFormWithHttpInfo(
+        petId: Long,
+        options: AddPetLabelFormOptions,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            addPetLabelFormDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [addPetLabelForm] without sending it: the method, the URL, the headers with the credential and the body.
@@ -536,14 +703,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add a label to a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetLabelFormAsRequest(petId: Long, options: AddPetLabelFormOptions): BuiltRequest =
-        buildRequest(addPetLabelFormDescribed(petId, options))
+    override suspend fun addPetLabelFormAsRequest(
+        petId: Long,
+        options: AddPetLabelFormOptions,
+    ): BuiltRequest = buildRequest(addPetLabelFormDescribed(petId, options))
 
-    /* Checks the arguments of addPetLabelForm and describes its call, for every method that sends or builds it. */
-    private fun addPetLabelFormDescribed(petId: Long, options: AddPetLabelFormOptions): DescribedCall {
+    // Checks the arguments of addPetLabelForm and describes its call, for every method that sends or builds it.
+    private fun addPetLabelFormDescribed(
+        petId: Long,
+        options: AddPetLabelFormOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.addPetLabelForm"
         }
@@ -554,37 +740,41 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'label' when calling PetApi.addPetLabelForm"
         }
         var path =
-                "/pet/{petId}/label"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/label"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
         formBody["label"] = options.label
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf(),
-                "application/x-www-form-urlencoded",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf(),
+            "application/x-www-form-urlencoded",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.addPetLabelForm",
-                metadata = ADD_PET_LABEL_FORM_METADATA,
+            operation = "PetApi.addPetLabelForm",
+            metadata = ADD_PET_LABEL_FORM_METADATA,
         )
     }
 
@@ -607,11 +797,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add photos to the pet's gallery",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetPhotos(petId: Long, options: AddPetPhotosOptions): List<Photo> {
-        return addPetPhotosWithHttpInfo(
+    override suspend fun addPetPhotos(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): List<Photo> =
+        addPetPhotosWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -622,7 +829,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Add photos to the pet's gallery, with its status code, headers and body.
@@ -637,14 +843,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add photos to the pet's gallery",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetPhotosWithHttpInfo(petId: Long, options: AddPetPhotosOptions): ApiResult<List<Photo>> {
-        return invokeForResult<List<Photo>>(
-                addPetPhotosDescribed(petId, options),
+    override suspend fun addPetPhotosWithHttpInfo(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): ApiResult<List<Photo>> =
+        invokeForResult<List<Photo>>(
+            addPetPhotosDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [addPetPhotos] without sending it: the method, the URL, the headers with the credential and the body.
@@ -659,14 +881,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add photos to the pet's gallery",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetPhotosAsRequest(petId: Long, options: AddPetPhotosOptions): BuiltRequest =
-        buildRequest(addPetPhotosDescribed(petId, options))
+    override suspend fun addPetPhotosAsRequest(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): BuiltRequest = buildRequest(addPetPhotosDescribed(petId, options))
 
-    /* Checks the arguments of addPetPhotos and describes its call, for every method that sends or builds it. */
-    private fun addPetPhotosDescribed(petId: Long, options: AddPetPhotosOptions): DescribedCall {
+    // Checks the arguments of addPetPhotos and describes its call, for every method that sends or builds it.
+    private fun addPetPhotosDescribed(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.addPetPhotos"
         }
@@ -677,10 +918,11 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'metadata' when calling PetApi.addPetPhotos"
         }
         var path =
-                "/pet/{petId}/photos"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/photos"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
@@ -693,27 +935,30 @@ class PetApi : BaseApi, PetApiInterface {
             )
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf("application/json"),
-                "multipart/form-data",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf("application/json"),
+            "multipart/form-data",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.addPetPhotos",
-                metadata = ADD_PET_PHOTOS_METADATA,
+            operation = "PetApi.addPetPhotos",
+            metadata = ADD_PET_PHOTOS_METADATA,
         )
     }
 
@@ -730,11 +975,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Add photos to the pet's gallery",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetPhotosWithStreamingResponse(petId: Long, options: AddPetPhotosOptions): ByteStream =
-        openStream(addPetPhotosDescribed(petId, options))
+    override suspend fun addPetPhotosWithStreamingResponse(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): ByteStream = openStream(addPetPhotosDescribed(petId, options))
 
     /**
      * Record a treatment for a pet
@@ -753,11 +1014,23 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Record a treatment for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petstore_auth", ["write:pets"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petstore_auth", ["write:pets"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetTreatment(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions?): PetTreatment {
-        return addPetTreatmentWithHttpInfo(
+    override suspend fun addPetTreatment(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions?,
+    ): PetTreatment =
+        addPetTreatmentWithHttpInfo(
             petId,
             petTreatment,
             options,
@@ -769,7 +1042,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Record a treatment for a pet, with its status code, headers and body.
@@ -784,14 +1056,25 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Record a treatment for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petstore_auth", ["write:pets"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petstore_auth", ["write:pets"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetTreatmentWithHttpInfo(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions?): ApiResult<PetTreatment> {
-        return invokeForResult<PetTreatment>(
-                addPetTreatmentDescribed(petId, petTreatment, options),
+    override suspend fun addPetTreatmentWithHttpInfo(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions?,
+    ): ApiResult<PetTreatment> =
+        invokeForResult<PetTreatment>(
+            addPetTreatmentDescribed(petId, petTreatment, options),
         )
-    }
 
     /**
      * Builds the request of [addPetTreatment] without sending it: the method, the URL, the headers with the credential and the body.
@@ -806,14 +1089,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Record a treatment for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petstore_auth", ["write:pets"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petstore_auth", ["write:pets"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetTreatmentAsRequest(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions?): BuiltRequest =
-        buildRequest(addPetTreatmentDescribed(petId, petTreatment, options))
+    override suspend fun addPetTreatmentAsRequest(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions?,
+    ): BuiltRequest = buildRequest(addPetTreatmentDescribed(petId, petTreatment, options))
 
-    /* Checks the arguments of addPetTreatment and describes its call, for every method that sends or builds it. */
-    private fun addPetTreatmentDescribed(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions?): DescribedCall {
+    // Checks the arguments of addPetTreatment and describes its call, for every method that sends or builds it.
+    private fun addPetTreatmentDescribed(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.addPetTreatment"
         }
@@ -821,31 +1119,32 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'petTreatment' when calling PetApi.addPetTreatment"
         }
         var path =
-                "/pet/{petId}/treatment"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/treatment"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                petTreatment,
-                listOf("application/json"),
-                "application/json",
-                null,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.addPetTreatment",
-                metadata = ADD_PET_TREATMENT_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            petTreatment,
+            listOf("application/json"),
+            "application/json",
+            null,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.addPetTreatment",
+            metadata = ADD_PET_TREATMENT_METADATA,
         )
     }
 
@@ -862,11 +1161,22 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Record a treatment for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petstore_auth", ["write:pets"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petstore_auth", ["write:pets"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun addPetTreatmentWithStreamingResponse(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions?): ByteStream =
-        openStream(addPetTreatmentDescribed(petId, petTreatment, options))
+    override suspend fun addPetTreatmentWithStreamingResponse(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions?,
+    ): ByteStream = openStream(addPetTreatmentDescribed(petId, petTreatment, options))
 
     /**
      * Appends a note to a pet, where every option is optional and the body is a form
@@ -884,10 +1194,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Appends a note to a pet, where every option is optional and the body is a form",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun appendPetNote(petId: Long, options: AppendPetNoteOptions?): Unit {
+    override suspend fun appendPetNote(
+        petId: Long,
+        options: AppendPetNoteOptions?,
+    ) {
         appendPetNoteWithHttpInfo(
             petId,
             options,
@@ -907,14 +1234,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Appends a note to a pet, where every option is optional and the body is a form",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun appendPetNoteWithHttpInfo(petId: Long, options: AppendPetNoteOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                appendPetNoteDescribed(petId, options),
+    override suspend fun appendPetNoteWithHttpInfo(
+        petId: Long,
+        options: AppendPetNoteOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            appendPetNoteDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [appendPetNote] without sending it: the method, the URL, the headers with the credential and the body.
@@ -929,51 +1272,71 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Appends a note to a pet, where every option is optional and the body is a form",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun appendPetNoteAsRequest(petId: Long, options: AppendPetNoteOptions?): BuiltRequest =
-        buildRequest(appendPetNoteDescribed(petId, options))
+    override suspend fun appendPetNoteAsRequest(
+        petId: Long,
+        options: AppendPetNoteOptions?,
+    ): BuiltRequest = buildRequest(appendPetNoteDescribed(petId, options))
 
-    /* Checks the arguments of appendPetNote and describes its call, for every method that sends or builds it. */
-    private fun appendPetNoteDescribed(petId: Long, options: AppendPetNoteOptions?): DescribedCall {
+    // Checks the arguments of appendPetNote and describes its call, for every method that sends or builds it.
+    private fun appendPetNoteDescribed(
+        petId: Long,
+        options: AppendPetNoteOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.appendPetNote"
         }
         var path =
-                "/pet/{petId}/notes/append"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/notes/append"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
         if (options?.note != null) {
-        formBody["note"] = options!!.note
+            formBody["note"] = options!!.note
         }
         if (options?.pinned != null) {
-        formBody["pinned"] = options!!.pinned
+            formBody["pinned"] = options!!.pinned
         }
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf(),
-                "application/x-www-form-urlencoded",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.appendPetNote",
-                metadata = APPEND_PET_NOTE_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf(),
+            "application/x-www-form-urlencoded",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.appendPetNote",
+            metadata = APPEND_PET_NOTE_METADATA,
         )
     }
 
@@ -995,11 +1358,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach files in a multipart/mixed request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetFiles(petId: Long, options: AttachPetFilesOptions): ApiResponse {
-        return attachPetFilesWithHttpInfo(
+    override suspend fun attachPetFiles(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): ApiResponse =
+        attachPetFilesWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -1010,7 +1390,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Attach files in a multipart/mixed request, with its status code, headers and body.
@@ -1025,14 +1404,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach files in a multipart/mixed request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetFilesWithHttpInfo(petId: Long, options: AttachPetFilesOptions): ApiResult<ApiResponse> {
-        return invokeForResult<ApiResponse>(
-                attachPetFilesDescribed(petId, options),
+    override suspend fun attachPetFilesWithHttpInfo(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): ApiResult<ApiResponse> =
+        invokeForResult<ApiResponse>(
+            attachPetFilesDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [attachPetFiles] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1047,14 +1442,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach files in a multipart/mixed request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetFilesAsRequest(petId: Long, options: AttachPetFilesOptions): BuiltRequest =
-        buildRequest(attachPetFilesDescribed(petId, options))
+    override suspend fun attachPetFilesAsRequest(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): BuiltRequest = buildRequest(attachPetFilesDescribed(petId, options))
 
-    /* Checks the arguments of attachPetFiles and describes its call, for every method that sends or builds it. */
-    private fun attachPetFilesDescribed(petId: Long, options: AttachPetFilesOptions): DescribedCall {
+    // Checks the arguments of attachPetFiles and describes its call, for every method that sends or builds it.
+    private fun attachPetFilesDescribed(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.attachPetFiles"
         }
@@ -1062,42 +1476,43 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'file' when calling PetApi.attachPetFiles"
         }
         var path =
-                "/pet/{petId}/attachments"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/attachments"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
         formBody["file"] = options._file
         if (options.caption != null) {
-        formBody["caption"] =
-            ValueSerializer.encodedPart(
-                options.caption,
-                "text/markdown",
-                linkedMapOf("X-Caption-Format" to "commonmark"),
-            )
+            formBody["caption"] =
+                ValueSerializer.encodedPart(
+                    options.caption,
+                    "text/markdown",
+                    linkedMapOf("X-Caption-Format" to "commonmark"),
+                )
         }
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf("application/json"),
-                "multipart/mixed",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                operation = "PetApi.attachPetFiles",
-                metadata = ATTACH_PET_FILES_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf("application/json"),
+            "multipart/mixed",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            operation = "PetApi.attachPetFiles",
+            metadata = ATTACH_PET_FILES_METADATA,
         )
     }
 
@@ -1114,11 +1529,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach files in a multipart/mixed request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetFilesWithStreamingResponse(petId: Long, options: AttachPetFilesOptions): ByteStream =
-        openStream(attachPetFilesDescribed(petId, options))
+    override suspend fun attachPetFilesWithStreamingResponse(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): ByteStream = openStream(attachPetFilesDescribed(petId, options))
 
     /**
      * Upload an image whose content type the caller chooses
@@ -1138,11 +1569,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload an image whose content type the caller chooses",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetImage(petId: Long, options: AttachPetImageOptions): ApiResponse {
-        return attachPetImageWithHttpInfo(
+    override suspend fun attachPetImage(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): ApiResponse =
+        attachPetImageWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -1153,7 +1601,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Upload an image whose content type the caller chooses, with its status code, headers and body.
@@ -1168,14 +1615,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload an image whose content type the caller chooses",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetImageWithHttpInfo(petId: Long, options: AttachPetImageOptions): ApiResult<ApiResponse> {
-        return invokeForResult<ApiResponse>(
-                attachPetImageDescribed(petId, options),
+    override suspend fun attachPetImageWithHttpInfo(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): ApiResult<ApiResponse> =
+        invokeForResult<ApiResponse>(
+            attachPetImageDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [attachPetImage] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1190,14 +1653,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload an image whose content type the caller chooses",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetImageAsRequest(petId: Long, options: AttachPetImageOptions): BuiltRequest =
-        buildRequest(attachPetImageDescribed(petId, options))
+    override suspend fun attachPetImageAsRequest(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): BuiltRequest = buildRequest(attachPetImageDescribed(petId, options))
 
-    /* Checks the arguments of attachPetImage and describes its call, for every method that sends or builds it. */
-    private fun attachPetImageDescribed(petId: Long, options: AttachPetImageOptions): DescribedCall {
+    // Checks the arguments of attachPetImage and describes its call, for every method that sends or builds it.
+    private fun attachPetImageDescribed(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.attachPetImage"
         }
@@ -1205,10 +1687,11 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'image' when calling PetApi.attachPetImage"
         }
         var path =
-                "/pet/{petId}/images"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/images"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
@@ -1219,33 +1702,33 @@ class PetApi : BaseApi, PetApiInterface {
                 linkedMapOf(),
             )
         if (options.note != null) {
-        formBody["note"] =
-            ValueSerializer.encodedPart(
-                options.note,
-                "text/plain",
-                ValueSerializer.partHeaders("note", linkedMapOf("X-Note-Format" to "plain"), "X-Note-Id" to options.noteXNoteId),
-            )
+            formBody["note"] =
+                ValueSerializer.encodedPart(
+                    options.note,
+                    "text/plain",
+                    ValueSerializer.partHeaders("note", linkedMapOf("X-Note-Format" to "plain"), "X-Note-Id" to options.noteXNoteId),
+                )
         }
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf("application/json"),
-                "multipart/form-data",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                operation = "PetApi.attachPetImage",
-                metadata = ATTACH_PET_IMAGE_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf("application/json"),
+            "multipart/form-data",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            operation = "PetApi.attachPetImage",
+            metadata = ATTACH_PET_IMAGE_METADATA,
         )
     }
 
@@ -1262,11 +1745,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload an image whose content type the caller chooses",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun attachPetImageWithStreamingResponse(petId: Long, options: AttachPetImageOptions): ByteStream =
-        openStream(attachPetImageDescribed(petId, options))
+    override suspend fun attachPetImageWithStreamingResponse(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): ByteStream = openStream(attachPetImageDescribed(petId, options))
 
     /**
      * Create an adoption request
@@ -1285,11 +1784,22 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("adoptionAuth", ["adoptions:write"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun createAdoption(adoption: Adoption, options: CreateAdoptionOptions?): Adoption {
-        return createAdoptionWithHttpInfo(
+    override suspend fun createAdoption(
+        adoption: Adoption,
+        options: CreateAdoptionOptions?,
+    ): Adoption =
+        createAdoptionWithHttpInfo(
             adoption,
             options,
         ).let { result ->
@@ -1300,7 +1810,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Create an adoption request, with its status code, headers and body.
@@ -1315,14 +1824,24 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("adoptionAuth", ["adoptions:write"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun createAdoptionWithHttpInfo(adoption: Adoption, options: CreateAdoptionOptions?): ApiResult<Adoption> {
-        return invokeForResult<Adoption>(
-                createAdoptionDescribed(adoption, options),
+    override suspend fun createAdoptionWithHttpInfo(
+        adoption: Adoption,
+        options: CreateAdoptionOptions?,
+    ): ApiResult<Adoption> =
+        invokeForResult<Adoption>(
+            createAdoptionDescribed(adoption, options),
         )
-    }
 
     /**
      * Builds the request of [createAdoption] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1337,14 +1856,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("adoptionAuth", ["adoptions:write"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun createAdoptionAsRequest(adoption: Adoption, options: CreateAdoptionOptions?): BuiltRequest =
-        buildRequest(createAdoptionDescribed(adoption, options))
+    override suspend fun createAdoptionAsRequest(
+        adoption: Adoption,
+        options: CreateAdoptionOptions?,
+    ): BuiltRequest = buildRequest(createAdoptionDescribed(adoption, options))
 
-    /* Checks the arguments of createAdoption and describes its call, for every method that sends or builds it. */
-    private fun createAdoptionDescribed(adoption: Adoption, options: CreateAdoptionOptions?): DescribedCall {
+    // Checks the arguments of createAdoption and describes its call, for every method that sends or builds it.
+    private fun createAdoptionDescribed(
+        adoption: Adoption,
+        options: CreateAdoptionOptions?,
+    ): DescribedCall {
         requireNotNull(adoption) {
             "Missing the required parameter 'adoption' when calling PetApi.createAdoption"
         }
@@ -1352,24 +1884,24 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                adoption,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("adoptionAuth", scopes = mapOf("adoptionAuth" to listOf("adoptions:write"))),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.createAdoption",
-                metadata = CREATE_ADOPTION_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            adoption,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("adoptionAuth", scopes = mapOf("adoptionAuth" to listOf("adoptions:write"))),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.createAdoption",
+            metadata = CREATE_ADOPTION_METADATA,
         )
     }
 
@@ -1386,11 +1918,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["adoptions", "pet"],
         summary = "Create an adoption request",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adoptionAuth", ["adoptions:write"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("adoptionAuth", ["adoptions:write"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun createAdoptionWithStreamingResponse(adoption: Adoption, options: CreateAdoptionOptions?): ByteStream =
-        openStream(createAdoptionDescribed(adoption, options))
+    override suspend fun createAdoptionWithStreamingResponse(
+        adoption: Adoption,
+        options: CreateAdoptionOptions?,
+    ): ByteStream = openStream(createAdoptionDescribed(adoption, options))
 
     /**
      * Deletes a pet
@@ -1410,10 +1952,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Deletes a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adminBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("machineAuth", ["pets:write"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("adminBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("machineAuth", ["pets:write"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun deletePet(petId: Long, options: DeletePetOptions?): Unit {
+    override suspend fun deletePet(
+        petId: Long,
+        options: DeletePetOptions?,
+    ) {
         deletePetWithHttpInfo(
             petId,
             options,
@@ -1433,14 +1992,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Deletes a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adminBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("machineAuth", ["pets:write"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("adminBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("machineAuth", ["pets:write"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun deletePetWithHttpInfo(petId: Long, options: DeletePetOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                deletePetDescribed(petId, options),
+    override suspend fun deletePetWithHttpInfo(
+        petId: Long,
+        options: DeletePetOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            deletePetDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [deletePet] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1455,22 +2030,42 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Deletes a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("adminBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("machineAuth", ["pets:write"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("adminBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("machineAuth", ["pets:write"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun deletePetAsRequest(petId: Long, options: DeletePetOptions?): BuiltRequest =
-        buildRequest(deletePetDescribed(petId, options))
+    override suspend fun deletePetAsRequest(
+        petId: Long,
+        options: DeletePetOptions?,
+    ): BuiltRequest = buildRequest(deletePetDescribed(petId, options))
 
-    /* Checks the arguments of deletePet and describes its call, for every method that sends or builds it. */
-    private fun deletePetDescribed(petId: Long, options: DeletePetOptions?): DescribedCall {
+    // Checks the arguments of deletePet and describes its call, for every method that sends or builds it.
+    private fun deletePetDescribed(
+        petId: Long,
+        options: DeletePetOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.deletePet"
         }
         var path =
-                "/pet/{petId}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val cookieParts = mutableListOf<String>()
@@ -1494,27 +2089,30 @@ class PetApi : BaseApi, PetApiInterface {
             headerParams["Cookie"] = cookieParts.joinToString("; ")
         }
         return DescribedCall(
-                "DELETE",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf(),
-                "application/json",
-                schemeAuthenticator("adminBasic", "machineAuth", scopes = mapOf("machineAuth" to listOf("pets:write"))),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "400" to com.example.petstore.errors.ApiException.describedFactory("Invalid pet value")
+            "DELETE",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf(),
+            "application/json",
+            schemeAuthenticator("adminBasic", "machineAuth", scopes = mapOf("machineAuth" to listOf("pets:write"))),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "400" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Invalid pet value"),
                 ),
-                operation = "PetApi.deletePet",
-                metadata = DELETE_PET_METADATA,
+            operation = "PetApi.deletePet",
+            metadata = DELETE_PET_METADATA,
         )
     }
 
@@ -1537,11 +2135,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Download a vet document",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun downloadPetDocument(petId: Long, documentId: Long, options: DownloadPetDocumentOptions?): ByteStream {
-        return downloadPetDocumentWithHttpInfo(
+    override suspend fun downloadPetDocument(
+        petId: Long,
+        documentId: Long,
+        options: DownloadPetDocumentOptions?,
+    ): ByteStream =
+        downloadPetDocumentWithHttpInfo(
             petId,
             documentId,
             options,
@@ -1553,7 +2169,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Download a vet document, with its status code, headers and body.
@@ -1568,14 +2183,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Download a vet document",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun downloadPetDocumentWithHttpInfo(petId: Long, documentId: Long, options: DownloadPetDocumentOptions?): ApiResult<ByteStream> {
-        return invokeForStream(
-                downloadPetDocumentDescribed(petId, documentId, options),
+    override suspend fun downloadPetDocumentWithHttpInfo(
+        petId: Long,
+        documentId: Long,
+        options: DownloadPetDocumentOptions?,
+    ): ApiResult<ByteStream> =
+        invokeForStream(
+            downloadPetDocumentDescribed(petId, documentId, options),
         )
-    }
 
     /**
      * Builds the request of [downloadPetDocument] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1590,14 +2222,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Download a vet document",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun downloadPetDocumentAsRequest(petId: Long, documentId: Long, options: DownloadPetDocumentOptions?): BuiltRequest =
-        buildRequest(downloadPetDocumentDescribed(petId, documentId, options))
+    override suspend fun downloadPetDocumentAsRequest(
+        petId: Long,
+        documentId: Long,
+        options: DownloadPetDocumentOptions?,
+    ): BuiltRequest = buildRequest(downloadPetDocumentDescribed(petId, documentId, options))
 
-    /* Checks the arguments of downloadPetDocument and describes its call, for every method that sends or builds it. */
-    private fun downloadPetDocumentDescribed(petId: Long, documentId: Long, options: DownloadPetDocumentOptions?): DescribedCall {
+    // Checks the arguments of downloadPetDocument and describes its call, for every method that sends or builds it.
+    private fun downloadPetDocumentDescribed(
+        petId: Long,
+        documentId: Long,
+        options: DownloadPetDocumentOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.downloadPetDocument"
         }
@@ -1605,36 +2258,40 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'documentId' when calling PetApi.downloadPetDocument"
         }
         var path =
-                "/pet/{petId}/documents/{documentId}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
-                        .replace(
-                                "{" + "documentId" + "}",
-                                ValueSerializer.serializeStyled("documentId", documentId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/documents/{documentId}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                ).replace(
+                    "{" + "documentId" + "}",
+                    ValueSerializer.serializeStyled("documentId", documentId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/octet-stream"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Document not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/octet-stream"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Document not found"),
                 ),
-                metadata = DOWNLOAD_PET_DOCUMENT_METADATA,
+            metadata = DOWNLOAD_PET_DOCUMENT_METADATA,
         )
     }
 
@@ -1654,11 +2311,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "List pets born on a given date",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun findPetsBornOn(bornOn: LocalDate, options: FindPetsBornOnOptions?): List<Pet> {
-        return findPetsBornOnWithHttpInfo(
+    override suspend fun findPetsBornOn(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions?,
+    ): List<Pet> =
+        findPetsBornOnWithHttpInfo(
             bornOn,
             options,
         ).let { result ->
@@ -1669,7 +2343,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * List pets born on a given date, with its status code, headers and body.
@@ -1684,14 +2357,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "List pets born on a given date",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun findPetsBornOnWithHttpInfo(bornOn: LocalDate, options: FindPetsBornOnOptions?): ApiResult<List<Pet>> {
-        return invokeForResult<List<Pet>>(
-                findPetsBornOnDescribed(bornOn, options),
+    override suspend fun findPetsBornOnWithHttpInfo(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions?,
+    ): ApiResult<List<Pet>> =
+        invokeForResult<List<Pet>>(
+            findPetsBornOnDescribed(bornOn, options),
         )
-    }
 
     /**
      * Builds the request of [findPetsBornOn] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1706,43 +2395,63 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "List pets born on a given date",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun findPetsBornOnAsRequest(bornOn: LocalDate, options: FindPetsBornOnOptions?): BuiltRequest =
-        buildRequest(findPetsBornOnDescribed(bornOn, options))
+    override suspend fun findPetsBornOnAsRequest(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions?,
+    ): BuiltRequest = buildRequest(findPetsBornOnDescribed(bornOn, options))
 
-    /* Checks the arguments of findPetsBornOn and describes its call, for every method that sends or builds it. */
-    private fun findPetsBornOnDescribed(bornOn: LocalDate, options: FindPetsBornOnOptions?): DescribedCall {
+    // Checks the arguments of findPetsBornOn and describes its call, for every method that sends or builds it.
+    private fun findPetsBornOnDescribed(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions?,
+    ): DescribedCall {
         requireNotNull(bornOn) {
             "Missing the required parameter 'bornOn' when calling PetApi.findPetsBornOn"
         }
         var path =
-                "/pet/born-on/{bornOn}"
-                        .replace(
-                                "{" + "bornOn" + "}",
-                                ValueSerializer.serializeStyled("bornOn", bornOn, "path", "date", null, "simple", false) as String)
+            "/pet/born-on/{bornOn}"
+                .replace(
+                    "{" + "bornOn" + "}",
+                    ValueSerializer.serializeStyled("bornOn", bornOn, "path", "date", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.findPetsBornOn",
-                metadata = FIND_PETS_BORN_ON_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.findPetsBornOn",
+            metadata = FIND_PETS_BORN_ON_METADATA,
         )
     }
 
@@ -1759,11 +2468,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "List pets born on a given date",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun findPetsBornOnWithStreamingResponse(bornOn: LocalDate, options: FindPetsBornOnOptions?): ByteStream =
-        openStream(findPetsBornOnDescribed(bornOn, options))
+    override suspend fun findPetsBornOnWithStreamingResponse(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions?,
+    ): ByteStream = openStream(findPetsBornOnDescribed(bornOn, options))
 
     /**
      * Finds Pets by status
@@ -1787,11 +2512,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
+                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
+        ],
     )
-    override suspend fun findPetsByStatus(options: FindPetsByStatusOptions?): List<Pet> {
-        return findPetsByStatusWithHttpInfo(
+    override suspend fun findPetsByStatus(options: FindPetsByStatusOptions?): List<Pet> =
+        findPetsByStatusWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -1801,7 +2545,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Finds Pets by status, with its status code, headers and body.
@@ -1820,14 +2563,32 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
+                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
+        ],
     )
-    override suspend fun findPetsByStatusWithHttpInfo(options: FindPetsByStatusOptions?): ApiResult<List<Pet>> {
-        return invokeForResult<List<Pet>>(
-                findPetsByStatusDescribed(options),
+    override suspend fun findPetsByStatusWithHttpInfo(options: FindPetsByStatusOptions?): ApiResult<List<Pet>> =
+        invokeForResult<List<Pet>>(
+            findPetsByStatusDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [findPetsByStatus] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1845,13 +2606,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
+                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
+        ],
     )
-    override suspend fun findPetsByStatusAsRequest(options: FindPetsByStatusOptions?): BuiltRequest =
-        buildRequest(findPetsByStatusDescribed(options))
+    override suspend fun findPetsByStatusAsRequest(options: FindPetsByStatusOptions?): BuiltRequest = buildRequest(findPetsByStatusDescribed(options))
 
-    /* Checks the arguments of findPetsByStatus and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of findPetsByStatus and describes its call, for every method that sends or builds it.
     private fun findPetsByStatusDescribed(options: FindPetsByStatusOptions?): DescribedCall {
         var path = "/pet/findByStatus"
         val queryParams = mutableMapOf<String, Any?>()
@@ -1873,27 +2652,30 @@ class PetApi : BaseApi, PetApiInterface {
             headerParams["Report-Date"] = ValueSerializer.serializeStyled("Report-Date", options!!.reportDate, "header", "date", null, "simple", false) as String
         }
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "400" to com.example.petstore.errors.ApiException.describedFactory("Invalid status value")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "400" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Invalid status value"),
                 ),
-                operation = "PetApi.findPetsByStatus",
-                metadata = FIND_PETS_BY_STATUS_METADATA,
+            operation = "PetApi.findPetsByStatus",
+            metadata = FIND_PETS_BY_STATUS_METADATA,
         )
     }
 
@@ -1913,11 +2695,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet", "adoptions"],
         summary = "Finds Pets by status",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails.Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails.Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), com.example.petstore.OperationDetails
+                .Extension("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), com.example.petstore.OperationDetails
+                .Extension("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}"),
+        ],
     )
-    override suspend fun findPetsByStatusWithStreamingResponse(options: FindPetsByStatusOptions?): ByteStream =
-        openStream(findPetsByStatusDescribed(options))
+    override suspend fun findPetsByStatusWithStreamingResponse(options: FindPetsByStatusOptions?): ByteStream = openStream(findPetsByStatusDescribed(options))
 
     /**
      * Get external pet info
@@ -1936,11 +2736,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getExternalPetInfo(petId: Long, server: GetExternalPetInfoServer?, options: GetExternalPetInfoOptions?): Pet {
-        return getExternalPetInfoWithHttpInfo(
+    override suspend fun getExternalPetInfo(
+        petId: Long,
+        server: GetExternalPetInfoServer?,
+        options: GetExternalPetInfoOptions?,
+    ): Pet =
+        getExternalPetInfoWithHttpInfo(
             petId,
             server,
             options,
@@ -1952,7 +2770,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get external pet info, with its status code, headers and body.
@@ -1967,14 +2784,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getExternalPetInfoWithHttpInfo(petId: Long, server: GetExternalPetInfoServer?, options: GetExternalPetInfoOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                getExternalPetInfoDescribed(petId, server, options),
+    override suspend fun getExternalPetInfoWithHttpInfo(
+        petId: Long,
+        server: GetExternalPetInfoServer?,
+        options: GetExternalPetInfoOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            getExternalPetInfoDescribed(petId, server, options),
         )
-    }
 
     /**
      * Builds the request of [getExternalPetInfo] without sending it: the method, the URL, the headers with the credential and the body.
@@ -1989,22 +2823,44 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getExternalPetInfoAsRequest(petId: Long, server: GetExternalPetInfoServer?, options: GetExternalPetInfoOptions?): BuiltRequest =
-        buildRequest(getExternalPetInfoDescribed(petId, server, options))
+    override suspend fun getExternalPetInfoAsRequest(
+        petId: Long,
+        server: GetExternalPetInfoServer?,
+        options: GetExternalPetInfoOptions?,
+    ): BuiltRequest = buildRequest(getExternalPetInfoDescribed(petId, server, options))
 
-    /* Checks the arguments of getExternalPetInfo and describes its call, for every method that sends or builds it. */
-    private fun getExternalPetInfoDescribed(petId: Long, server: GetExternalPetInfoServer?, options: GetExternalPetInfoOptions?): DescribedCall {
+    // Checks the arguments of getExternalPetInfo and describes its call, for every method that sends or builds it.
+    private fun getExternalPetInfoDescribed(
+        petId: Long,
+        server: GetExternalPetInfoServer?,
+        options: GetExternalPetInfoOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getExternalPetInfo"
         }
         var path =
-                "/pet/{petId}/external"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/external"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         if (server != null) {
             val serverUrl = server.getUrl()
             if (serverUrl.startsWith("http://") || serverUrl.startsWith("https://")) {
@@ -2014,24 +2870,24 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.getExternalPetInfo",
-                metadata = GET_EXTERNAL_PET_INFO_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.getExternalPetInfo",
+            metadata = GET_EXTERNAL_PET_INFO_METADATA,
         )
     }
 
@@ -2048,11 +2904,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getExternalPetInfoWithStreamingResponse(petId: Long, server: GetExternalPetInfoServer?, options: GetExternalPetInfoOptions?): ByteStream =
-        openStream(getExternalPetInfoDescribed(petId, server, options))
+    override suspend fun getExternalPetInfoWithStreamingResponse(
+        petId: Long,
+        server: GetExternalPetInfoServer?,
+        options: GetExternalPetInfoOptions?,
+    ): ByteStream = openStream(getExternalPetInfoDescribed(petId, server, options))
 
     /**
      * Get multi-server pet info
@@ -2071,11 +2944,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getMultiServerPetInfo(petId: Long, server: GetMultiServerPetInfoServer?, options: GetMultiServerPetInfoOptions?): Pet {
-        return getMultiServerPetInfoWithHttpInfo(
+    override suspend fun getMultiServerPetInfo(
+        petId: Long,
+        server: GetMultiServerPetInfoServer?,
+        options: GetMultiServerPetInfoOptions?,
+    ): Pet =
+        getMultiServerPetInfoWithHttpInfo(
             petId,
             server,
             options,
@@ -2087,7 +2978,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get multi-server pet info, with its status code, headers and body.
@@ -2102,14 +2992,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getMultiServerPetInfoWithHttpInfo(petId: Long, server: GetMultiServerPetInfoServer?, options: GetMultiServerPetInfoOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                getMultiServerPetInfoDescribed(petId, server, options),
+    override suspend fun getMultiServerPetInfoWithHttpInfo(
+        petId: Long,
+        server: GetMultiServerPetInfoServer?,
+        options: GetMultiServerPetInfoOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            getMultiServerPetInfoDescribed(petId, server, options),
         )
-    }
 
     /**
      * Builds the request of [getMultiServerPetInfo] without sending it: the method, the URL, the headers with the credential and the body.
@@ -2124,22 +3031,44 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getMultiServerPetInfoAsRequest(petId: Long, server: GetMultiServerPetInfoServer?, options: GetMultiServerPetInfoOptions?): BuiltRequest =
-        buildRequest(getMultiServerPetInfoDescribed(petId, server, options))
+    override suspend fun getMultiServerPetInfoAsRequest(
+        petId: Long,
+        server: GetMultiServerPetInfoServer?,
+        options: GetMultiServerPetInfoOptions?,
+    ): BuiltRequest = buildRequest(getMultiServerPetInfoDescribed(petId, server, options))
 
-    /* Checks the arguments of getMultiServerPetInfo and describes its call, for every method that sends or builds it. */
-    private fun getMultiServerPetInfoDescribed(petId: Long, server: GetMultiServerPetInfoServer?, options: GetMultiServerPetInfoOptions?): DescribedCall {
+    // Checks the arguments of getMultiServerPetInfo and describes its call, for every method that sends or builds it.
+    private fun getMultiServerPetInfoDescribed(
+        petId: Long,
+        server: GetMultiServerPetInfoServer?,
+        options: GetMultiServerPetInfoOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getMultiServerPetInfo"
         }
         var path =
-                "/pet/{petId}/multi"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/multi"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         if (server != null) {
             val serverUrl = server.getUrl()
             if (serverUrl.startsWith("http://") || serverUrl.startsWith("https://")) {
@@ -2149,24 +3078,24 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.getMultiServerPetInfo",
-                metadata = GET_MULTI_SERVER_PET_INFO_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.getMultiServerPetInfo",
+            metadata = GET_MULTI_SERVER_PET_INFO_METADATA,
         )
     }
 
@@ -2183,11 +3112,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getMultiServerPetInfoWithStreamingResponse(petId: Long, server: GetMultiServerPetInfoServer?, options: GetMultiServerPetInfoOptions?): ByteStream =
-        openStream(getMultiServerPetInfoDescribed(petId, server, options))
+    override suspend fun getMultiServerPetInfoWithStreamingResponse(
+        petId: Long,
+        server: GetMultiServerPetInfoServer?,
+        options: GetMultiServerPetInfoOptions?,
+    ): ByteStream = openStream(getMultiServerPetInfoDescribed(petId, server, options))
 
     /**
      * Get the pet's profile photo
@@ -2207,11 +3153,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetAvatar(petId: Long, options: GetPetAvatarOptions?): ByteStream {
-        return getPetAvatarWithHttpInfo(
+    override suspend fun getPetAvatar(
+        petId: Long,
+        options: GetPetAvatarOptions?,
+    ): ByteStream =
+        getPetAvatarWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -2222,7 +3185,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get the pet's profile photo, with its status code, headers and body.
@@ -2237,14 +3199,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetAvatarWithHttpInfo(petId: Long, options: GetPetAvatarOptions?): ApiResult<ByteStream> {
-        return invokeForStream(
-                getPetAvatarDescribed(petId, options),
+    override suspend fun getPetAvatarWithHttpInfo(
+        petId: Long,
+        options: GetPetAvatarOptions?,
+    ): ApiResult<ByteStream> =
+        invokeForStream(
+            getPetAvatarDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [getPetAvatar] without sending it: the method, the URL, the headers with the credential and the body.
@@ -2259,45 +3237,68 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetAvatarAsRequest(petId: Long, options: GetPetAvatarOptions?): BuiltRequest =
-        buildRequest(getPetAvatarDescribed(petId, options))
+    override suspend fun getPetAvatarAsRequest(
+        petId: Long,
+        options: GetPetAvatarOptions?,
+    ): BuiltRequest = buildRequest(getPetAvatarDescribed(petId, options))
 
-    /* Checks the arguments of getPetAvatar and describes its call, for every method that sends or builds it. */
-    private fun getPetAvatarDescribed(petId: Long, options: GetPetAvatarOptions?): DescribedCall {
+    // Checks the arguments of getPetAvatar and describes its call, for every method that sends or builds it.
+    private fun getPetAvatarDescribed(
+        petId: Long,
+        options: GetPetAvatarOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetAvatar"
         }
         var path =
-                "/pet/{petId}/avatar"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/avatar"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("image/jpeg", "image/png"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("image/jpeg", "image/png"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                metadata = GET_PET_AVATAR_METADATA,
+            metadata = GET_PET_AVATAR_METADATA,
         )
     }
 
@@ -2319,11 +3320,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's avatar thumbnail as base64",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetAvatarThumbnail(petId: Long, options: GetPetAvatarThumbnailOptions?): ByteArray {
-        return getPetAvatarThumbnailWithHttpInfo(
+    override suspend fun getPetAvatarThumbnail(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions?,
+    ): ByteArray =
+        getPetAvatarThumbnailWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -2334,7 +3352,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get the pet's avatar thumbnail as base64, with its status code, headers and body.
@@ -2349,14 +3366,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's avatar thumbnail as base64",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetAvatarThumbnailWithHttpInfo(petId: Long, options: GetPetAvatarThumbnailOptions?): ApiResult<ByteArray> {
-        return invokeForResult<ByteArray>(
-                getPetAvatarThumbnailDescribed(petId, options),
+    override suspend fun getPetAvatarThumbnailWithHttpInfo(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions?,
+    ): ApiResult<ByteArray> =
+        invokeForResult<ByteArray>(
+            getPetAvatarThumbnailDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [getPetAvatarThumbnail] without sending it: the method, the URL, the headers with the credential and the body.
@@ -2371,46 +3404,69 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's avatar thumbnail as base64",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetAvatarThumbnailAsRequest(petId: Long, options: GetPetAvatarThumbnailOptions?): BuiltRequest =
-        buildRequest(getPetAvatarThumbnailDescribed(petId, options))
+    override suspend fun getPetAvatarThumbnailAsRequest(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions?,
+    ): BuiltRequest = buildRequest(getPetAvatarThumbnailDescribed(petId, options))
 
-    /* Checks the arguments of getPetAvatarThumbnail and describes its call, for every method that sends or builds it. */
-    private fun getPetAvatarThumbnailDescribed(petId: Long, options: GetPetAvatarThumbnailOptions?): DescribedCall {
+    // Checks the arguments of getPetAvatarThumbnail and describes its call, for every method that sends or builds it.
+    private fun getPetAvatarThumbnailDescribed(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetAvatarThumbnail"
         }
         var path =
-                "/pet/{petId}/avatar/thumbnail"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/avatar/thumbnail"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.getPetAvatarThumbnail",
-                metadata = GET_PET_AVATAR_THUMBNAIL_METADATA,
+            operation = "PetApi.getPetAvatarThumbnail",
+            metadata = GET_PET_AVATAR_THUMBNAIL_METADATA,
         )
     }
 
@@ -2427,11 +3483,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's avatar thumbnail as base64",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetAvatarThumbnailWithStreamingResponse(petId: Long, options: GetPetAvatarThumbnailOptions?): ByteStream =
-        openStream(getPetAvatarThumbnailDescribed(petId, options))
+    override suspend fun getPetAvatarThumbnailWithStreamingResponse(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions?,
+    ): ByteStream = openStream(getPetAvatarThumbnailDescribed(petId, options))
 
     /**
      * Find pet by ID
@@ -2459,11 +3531,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetById(petId: Long, server: GetPetByIdServer?, options: GetPetByIdOptions?): Pet {
-        return getPetByIdWithHttpInfo(
+    override suspend fun getPetById(
+        petId: Long,
+        server: GetPetByIdServer?,
+        options: GetPetByIdOptions?,
+    ): Pet =
+        getPetByIdWithHttpInfo(
             petId,
             server,
             options,
@@ -2475,7 +3565,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Find pet by ID, with its status code, headers and body.
@@ -2492,14 +3581,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByIdWithHttpInfo(petId: Long, server: GetPetByIdServer?, options: GetPetByIdOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                getPetByIdDescribed(petId, server, options),
+    override suspend fun getPetByIdWithHttpInfo(
+        petId: Long,
+        server: GetPetByIdServer?,
+        options: GetPetByIdOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            getPetByIdDescribed(petId, server, options),
         )
-    }
 
     /**
      * Builds the request of [getPetById] without sending it: the method, the URL, the headers with the credential and the body.
@@ -2516,22 +3622,44 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByIdAsRequest(petId: Long, server: GetPetByIdServer?, options: GetPetByIdOptions?): BuiltRequest =
-        buildRequest(getPetByIdDescribed(petId, server, options))
+    override suspend fun getPetByIdAsRequest(
+        petId: Long,
+        server: GetPetByIdServer?,
+        options: GetPetByIdOptions?,
+    ): BuiltRequest = buildRequest(getPetByIdDescribed(petId, server, options))
 
-    /* Checks the arguments of getPetById and describes its call, for every method that sends or builds it. */
-    private fun getPetByIdDescribed(petId: Long, server: GetPetByIdServer?, options: GetPetByIdOptions?): DescribedCall {
+    // Checks the arguments of getPetById and describes its call, for every method that sends or builds it.
+    private fun getPetByIdDescribed(
+        petId: Long,
+        server: GetPetByIdServer?,
+        options: GetPetByIdOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetById"
         }
         var path =
-                "/pet/{petId}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         if (server != null) {
             val serverUrl = server.getUrl()
             if (serverUrl.startsWith("http://") || serverUrl.startsWith("https://")) {
@@ -2541,28 +3669,33 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "400" to com.example.petstore.errors.ApiException.describedFactory("Invalid ID supplied"),
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "400" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Invalid ID supplied"),
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.getPetById",
-                metadata = GET_PET_BY_ID_METADATA,
+            operation = "PetApi.getPetById",
+            metadata = GET_PET_BY_ID_METADATA,
         )
     }
 
@@ -2581,11 +3714,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByIdWithStreamingResponse(petId: Long, server: GetPetByIdServer?, options: GetPetByIdOptions?): ByteStream =
-        openStream(getPetByIdDescribed(petId, server, options))
+    override suspend fun getPetByIdWithStreamingResponse(
+        petId: Long,
+        server: GetPetByIdServer?,
+        options: GetPetByIdOptions?,
+    ): ByteStream = openStream(getPetByIdDescribed(petId, server, options))
 
     /**
      * Look up a pet by name (simple string path param + required query)
@@ -2604,11 +3754,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by name (simple string path param + required query)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByName(name: String, options: GetPetByNameOptions): Pet {
-        return getPetByNameWithHttpInfo(
+    override suspend fun getPetByName(
+        name: String,
+        options: GetPetByNameOptions,
+    ): Pet =
+        getPetByNameWithHttpInfo(
             name,
             options,
         ).let { result ->
@@ -2619,7 +3786,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Look up a pet by name (simple string path param + required query), with its status code, headers and body.
@@ -2634,14 +3800,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by name (simple string path param + required query)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByNameWithHttpInfo(name: String, options: GetPetByNameOptions): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                getPetByNameDescribed(name, options),
+    override suspend fun getPetByNameWithHttpInfo(
+        name: String,
+        options: GetPetByNameOptions,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            getPetByNameDescribed(name, options),
         )
-    }
 
     /**
      * Builds the request of [getPetByName] without sending it: the method, the URL, the headers with the credential and the body.
@@ -2656,14 +3838,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by name (simple string path param + required query)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByNameAsRequest(name: String, options: GetPetByNameOptions): BuiltRequest =
-        buildRequest(getPetByNameDescribed(name, options))
+    override suspend fun getPetByNameAsRequest(
+        name: String,
+        options: GetPetByNameOptions,
+    ): BuiltRequest = buildRequest(getPetByNameDescribed(name, options))
 
-    /* Checks the arguments of getPetByName and describes its call, for every method that sends or builds it. */
-    private fun getPetByNameDescribed(name: String, options: GetPetByNameOptions): DescribedCall {
+    // Checks the arguments of getPetByName and describes its call, for every method that sends or builds it.
+    private fun getPetByNameDescribed(
+        name: String,
+        options: GetPetByNameOptions,
+    ): DescribedCall {
         requireNotNull(name) {
             "Missing the required parameter 'name' when calling PetApi.getPetByName"
         }
@@ -2683,33 +3884,34 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'X-Correlation-Id' when calling PetApi.getPetByName"
         }
         var path =
-                "/pet/byName/{name}"
-                        .replace(
-                                "{" + "name" + "}",
-                                ValueSerializer.serializeStyled("name", name, "path", "string", null, "simple", false) as String)
+            "/pet/byName/{name}"
+                .replace(
+                    "{" + "name" + "}",
+                    ValueSerializer.serializeStyled("name", name, "path", "string", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
-            ValueSerializer.putQuery(queryParams, "category", ValueSerializer.serializeStyled("category", options.category, "query", "string", null, "form", true), false)
+        ValueSerializer.putQuery(queryParams, "category", ValueSerializer.serializeStyled("category", options.category, "query", "string", null, "form", true), false)
         val headerParams = mutableMapOf<String, String>()
-            headerParams["X-Correlation-Id"] = ValueSerializer.serializeStyled("X-Correlation-Id", options.xCorrelationId, "header", "string", null, "simple", false) as String
+        headerParams["X-Correlation-Id"] = ValueSerializer.serializeStyled("X-Correlation-Id", options.xCorrelationId, "header", "string", null, "simple", false) as String
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                operation = "PetApi.getPetByName",
-                metadata = GET_PET_BY_NAME_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            operation = "PetApi.getPetByName",
+            metadata = GET_PET_BY_NAME_METADATA,
         )
     }
 
@@ -2726,11 +3928,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by name (simple string path param + required query)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByNameWithStreamingResponse(name: String, options: GetPetByNameOptions): ByteStream =
-        openStream(getPetByNameDescribed(name, options))
+    override suspend fun getPetByNameWithStreamingResponse(
+        name: String,
+        options: GetPetByNameOptions,
+    ): ByteStream = openStream(getPetByNameDescribed(name, options))
 
     /**
      * Look up a pet by note (required query parameters whose value may be null)
@@ -2748,11 +3966,25 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by note (required query parameters whose value may be null)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByNote(options: GetPetByNoteOptions): Pet {
-        return getPetByNoteWithHttpInfo(
+    override suspend fun getPetByNote(options: GetPetByNoteOptions): Pet =
+        getPetByNoteWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -2762,7 +3994,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Look up a pet by note (required query parameters whose value may be null), with its status code, headers and body.
@@ -2777,14 +4008,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by note (required query parameters whose value may be null)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByNoteWithHttpInfo(options: GetPetByNoteOptions): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                getPetByNoteDescribed(options),
+    override suspend fun getPetByNoteWithHttpInfo(options: GetPetByNoteOptions): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            getPetByNoteDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [getPetByNote] without sending it: the method, the URL, the headers with the credential and the body.
@@ -2799,13 +4043,26 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by note (required query parameters whose value may be null)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByNoteAsRequest(options: GetPetByNoteOptions): BuiltRequest =
-        buildRequest(getPetByNoteDescribed(options))
+    override suspend fun getPetByNoteAsRequest(options: GetPetByNoteOptions): BuiltRequest = buildRequest(getPetByNoteDescribed(options))
 
-    /* Checks the arguments of getPetByNote and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of getPetByNote and describes its call, for every method that sends or builds it.
     private fun getPetByNoteDescribed(options: GetPetByNoteOptions): DescribedCall {
         require(options.note?.isNotEmpty() != false) {
             "Missing the required parameter 'note' when calling PetApi.getPetByNote"
@@ -2826,24 +4083,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                operation = "PetApi.getPetByNote",
-                metadata = GET_PET_BY_NOTE_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            operation = "PetApi.getPetByNote",
+            metadata = GET_PET_BY_NOTE_METADATA,
         )
     }
 
@@ -2860,11 +4117,24 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Look up a pet by note (required query parameters whose value may be null)",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetByNoteWithStreamingResponse(options: GetPetByNoteOptions): ByteStream =
-        openStream(getPetByNoteDescribed(options))
+    override suspend fun getPetByNoteWithStreamingResponse(options: GetPetByNoteOptions): ByteStream = openStream(getPetByNoteDescribed(options))
 
     /**
      * Get the pet's passport
@@ -2885,11 +4155,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's passport",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-availability", "\"beta\"")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-availability", "\"beta\""),
+        ],
     )
-    override suspend fun getPetPassport(petId: Long, options: GetPetPassportOptions?): PetPassport {
-        return getPetPassportWithHttpInfo(
+    override suspend fun getPetPassport(
+        petId: Long,
+        options: GetPetPassportOptions?,
+    ): PetPassport =
+        getPetPassportWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -2900,7 +4190,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get the pet's passport, with its status code, headers and body.
@@ -2916,14 +4205,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's passport",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-availability", "\"beta\"")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-availability", "\"beta\""),
+        ],
     )
-    override suspend fun getPetPassportWithHttpInfo(petId: Long, options: GetPetPassportOptions?): ApiResult<PetPassport> {
-        return invokeForResult<PetPassport>(
-                getPetPassportDescribed(petId, options),
+    override suspend fun getPetPassportWithHttpInfo(
+        petId: Long,
+        options: GetPetPassportOptions?,
+    ): ApiResult<PetPassport> =
+        invokeForResult<PetPassport>(
+            getPetPassportDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [getPetPassport] without sending it: the method, the URL, the headers with the credential and the body.
@@ -2939,46 +4247,72 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's passport",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-availability", "\"beta\"")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-availability", "\"beta\""),
+        ],
     )
-    override suspend fun getPetPassportAsRequest(petId: Long, options: GetPetPassportOptions?): BuiltRequest =
-        buildRequest(getPetPassportDescribed(petId, options))
+    override suspend fun getPetPassportAsRequest(
+        petId: Long,
+        options: GetPetPassportOptions?,
+    ): BuiltRequest = buildRequest(getPetPassportDescribed(petId, options))
 
-    /* Checks the arguments of getPetPassport and describes its call, for every method that sends or builds it. */
-    private fun getPetPassportDescribed(petId: Long, options: GetPetPassportOptions?): DescribedCall {
+    // Checks the arguments of getPetPassport and describes its call, for every method that sends or builds it.
+    private fun getPetPassportDescribed(
+        petId: Long,
+        options: GetPetPassportOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetPassport"
         }
         var path =
-                "/pet/{petId}/passport"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/passport"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json", "application/vnd.petstore.passport+json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json", "application/vnd.petstore.passport+json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.getPetPassport",
-                metadata = GET_PET_PASSPORT_METADATA,
+            operation = "PetApi.getPetPassport",
+            metadata = GET_PET_PASSPORT_METADATA,
         )
     }
 
@@ -2996,11 +4330,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get the pet's passport",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-availability", "\"beta\"")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-availability", "\"beta\""),
+        ],
     )
-    override suspend fun getPetPassportWithStreamingResponse(petId: Long, options: GetPetPassportOptions?): ByteStream =
-        openStream(getPetPassportDescribed(petId, options))
+    override suspend fun getPetPassportWithStreamingResponse(
+        petId: Long,
+        options: GetPetPassportOptions?,
+    ): ByteStream = openStream(getPetPassportDescribed(petId, options))
 
     /**
      * Get a photo or its metadata
@@ -3021,11 +4374,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhoto(petId: Long, photoId: Long, options: GetPetPhotoOptions?): ByteStream {
-        return getPetPhotoWithHttpInfo(
+    override suspend fun getPetPhoto(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoOptions?,
+    ): ByteStream =
+        getPetPhotoWithHttpInfo(
             petId,
             photoId,
             options,
@@ -3037,7 +4408,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get a photo or its metadata, with its status code, headers and body.
@@ -3052,14 +4422,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoWithHttpInfo(petId: Long, photoId: Long, options: GetPetPhotoOptions?): ApiResult<ByteStream> {
-        return invokeForStream(
-                getPetPhotoDescribed(petId, photoId, options),
+    override suspend fun getPetPhotoWithHttpInfo(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoOptions?,
+    ): ApiResult<ByteStream> =
+        invokeForStream(
+            getPetPhotoDescribed(petId, photoId, options),
         )
-    }
 
     /**
      * Builds the request of [getPetPhoto] without sending it: the method, the URL, the headers with the credential and the body.
@@ -3074,14 +4461,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoAsRequest(petId: Long, photoId: Long, options: GetPetPhotoOptions?): BuiltRequest =
-        buildRequest(getPetPhotoDescribed(petId, photoId, options))
+    override suspend fun getPetPhotoAsRequest(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoOptions?,
+    ): BuiltRequest = buildRequest(getPetPhotoDescribed(petId, photoId, options))
 
-    /* Checks the arguments of getPetPhoto and describes its call, for every method that sends or builds it. */
-    private fun getPetPhotoDescribed(petId: Long, photoId: Long, options: GetPetPhotoOptions?): DescribedCall {
+    // Checks the arguments of getPetPhoto and describes its call, for every method that sends or builds it.
+    private fun getPetPhotoDescribed(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetPhoto"
         }
@@ -3089,36 +4497,40 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'photoId' when calling PetApi.getPetPhoto"
         }
         var path =
-                "/pet/{petId}/photos/{photoId}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
-                        .replace(
-                                "{" + "photoId" + "}",
-                                ValueSerializer.serializeStyled("photoId", photoId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/photos/{photoId}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                ).replace(
+                    "{" + "photoId" + "}",
+                    ValueSerializer.serializeStyled("photoId", photoId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("image/jpeg", "image/png", "application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Photo not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("image/jpeg", "image/png", "application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Photo not found"),
                 ),
-                metadata = GET_PET_PHOTO_METADATA,
+            metadata = GET_PET_PHOTO_METADATA,
         )
     }
 
@@ -3141,11 +4553,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoJpeg(petId: Long, photoId: Long, options: GetPetPhotoJpegOptions?): ByteStream {
-        return getPetPhotoJpegWithHttpInfo(
+    override suspend fun getPetPhotoJpeg(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoJpegOptions?,
+    ): ByteStream =
+        getPetPhotoJpegWithHttpInfo(
             petId,
             photoId,
             options,
@@ -3157,7 +4587,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get a photo or its metadata, with its status code, headers and body.
@@ -3172,14 +4601,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoJpegWithHttpInfo(petId: Long, photoId: Long, options: GetPetPhotoJpegOptions?): ApiResult<ByteStream> {
-        return invokeForStream(
-                getPetPhotoJpegDescribed(petId, photoId, options),
+    override suspend fun getPetPhotoJpegWithHttpInfo(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoJpegOptions?,
+    ): ApiResult<ByteStream> =
+        invokeForStream(
+            getPetPhotoJpegDescribed(petId, photoId, options),
         )
-    }
 
     /**
      * Builds the request of [getPetPhotoJpeg] without sending it: the method, the URL, the headers with the credential and the body.
@@ -3194,14 +4640,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoJpegAsRequest(petId: Long, photoId: Long, options: GetPetPhotoJpegOptions?): BuiltRequest =
-        buildRequest(getPetPhotoJpegDescribed(petId, photoId, options))
+    override suspend fun getPetPhotoJpegAsRequest(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoJpegOptions?,
+    ): BuiltRequest = buildRequest(getPetPhotoJpegDescribed(petId, photoId, options))
 
-    /* Checks the arguments of getPetPhotoJpeg and describes its call, for every method that sends or builds it. */
-    private fun getPetPhotoJpegDescribed(petId: Long, photoId: Long, options: GetPetPhotoJpegOptions?): DescribedCall {
+    // Checks the arguments of getPetPhotoJpeg and describes its call, for every method that sends or builds it.
+    private fun getPetPhotoJpegDescribed(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoJpegOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetPhotoJpeg"
         }
@@ -3209,36 +4676,40 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'photoId' when calling PetApi.getPetPhotoJpeg"
         }
         var path =
-                "/pet/{petId}/photos/{photoId}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
-                        .replace(
-                                "{" + "photoId" + "}",
-                                ValueSerializer.serializeStyled("photoId", photoId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/photos/{photoId}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                ).replace(
+                    "{" + "photoId" + "}",
+                    ValueSerializer.serializeStyled("photoId", photoId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("image/jpeg"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Photo not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("image/jpeg"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Photo not found"),
                 ),
-                metadata = GET_PET_PHOTO_JPEG_METADATA,
+            metadata = GET_PET_PHOTO_JPEG_METADATA,
         )
     }
 
@@ -3261,11 +4732,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoPng(petId: Long, photoId: Long, options: GetPetPhotoPngOptions?): ByteStream {
-        return getPetPhotoPngWithHttpInfo(
+    override suspend fun getPetPhotoPng(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoPngOptions?,
+    ): ByteStream =
+        getPetPhotoPngWithHttpInfo(
             petId,
             photoId,
             options,
@@ -3277,7 +4766,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get a photo or its metadata, with its status code, headers and body.
@@ -3292,14 +4780,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoPngWithHttpInfo(petId: Long, photoId: Long, options: GetPetPhotoPngOptions?): ApiResult<ByteStream> {
-        return invokeForStream(
-                getPetPhotoPngDescribed(petId, photoId, options),
+    override suspend fun getPetPhotoPngWithHttpInfo(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoPngOptions?,
+    ): ApiResult<ByteStream> =
+        invokeForStream(
+            getPetPhotoPngDescribed(petId, photoId, options),
         )
-    }
 
     /**
      * Builds the request of [getPetPhotoPng] without sending it: the method, the URL, the headers with the credential and the body.
@@ -3314,14 +4819,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a photo or its metadata",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetPhotoPngAsRequest(petId: Long, photoId: Long, options: GetPetPhotoPngOptions?): BuiltRequest =
-        buildRequest(getPetPhotoPngDescribed(petId, photoId, options))
+    override suspend fun getPetPhotoPngAsRequest(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoPngOptions?,
+    ): BuiltRequest = buildRequest(getPetPhotoPngDescribed(petId, photoId, options))
 
-    /* Checks the arguments of getPetPhotoPng and describes its call, for every method that sends or builds it. */
-    private fun getPetPhotoPngDescribed(petId: Long, photoId: Long, options: GetPetPhotoPngOptions?): DescribedCall {
+    // Checks the arguments of getPetPhotoPng and describes its call, for every method that sends or builds it.
+    private fun getPetPhotoPngDescribed(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoPngOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetPhotoPng"
         }
@@ -3329,36 +4855,40 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'photoId' when calling PetApi.getPetPhotoPng"
         }
         var path =
-                "/pet/{petId}/photos/{photoId}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
-                        .replace(
-                                "{" + "photoId" + "}",
-                                ValueSerializer.serializeStyled("photoId", photoId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/photos/{photoId}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                ).replace(
+                    "{" + "photoId" + "}",
+                    ValueSerializer.serializeStyled("photoId", photoId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("image/png"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Photo not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("image/png"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Photo not found"),
                 ),
-                metadata = GET_PET_PHOTO_PNG_METADATA,
+            metadata = GET_PET_PHOTO_PNG_METADATA,
         )
     }
 
@@ -3385,11 +4915,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a <plain> \"text\" summary & it's short",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetSummary(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): String {
-        return getPetSummaryWithHttpInfo(
+    override suspend fun getPetSummary(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): String =
+        getPetSummaryWithHttpInfo(
             petId,
             asOf,
             options,
@@ -3401,7 +4949,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get a <plain> "text" summary & it's short, with its status code, headers and body.
@@ -3416,14 +4963,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a <plain> \"text\" summary & it's short",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetSummaryWithHttpInfo(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): ApiResult<String> {
-        return invokeForResult<String>(
-                getPetSummaryDescribed(petId, asOf, options),
+    override suspend fun getPetSummaryWithHttpInfo(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): ApiResult<String> =
+        invokeForResult<String>(
+            getPetSummaryDescribed(petId, asOf, options),
         )
-    }
 
     /**
      * Builds the request of [getPetSummary] without sending it: the method, the URL, the headers with the credential and the body.
@@ -3438,14 +5002,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a <plain> \"text\" summary & it's short",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetSummaryAsRequest(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): BuiltRequest =
-        buildRequest(getPetSummaryDescribed(petId, asOf, options))
+    override suspend fun getPetSummaryAsRequest(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): BuiltRequest = buildRequest(getPetSummaryDescribed(petId, asOf, options))
 
-    /* Checks the arguments of getPetSummary and describes its call, for every method that sends or builds it. */
-    private fun getPetSummaryDescribed(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): DescribedCall {
+    // Checks the arguments of getPetSummary and describes its call, for every method that sends or builds it.
+    private fun getPetSummaryDescribed(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetSummary"
         }
@@ -3459,13 +5044,14 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'session' when calling PetApi.getPetSummary"
         }
         var path =
-                "/pet/{petId}/summary/{asOf}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
-                        .replace(
-                                "{" + "asOf" + "}",
-                                ValueSerializer.serializeStyled("asOf", asOf, "path", "date", null, "matrix", false) as String)
+            "/pet/{petId}/summary/{asOf}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                ).replace(
+                    "{" + "asOf" + "}",
+                    ValueSerializer.serializeStyled("asOf", asOf, "path", "date", null, "matrix", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         if (options.days != null) {
             ValueSerializer.putQuery(queryParams, "days", ValueSerializer.serializeStyled("days", options.days, "query", "date[]", "multi", "form", true), false)
@@ -3492,27 +5078,30 @@ class PetApi : BaseApi, PetApiInterface {
             headerParams["Cookie"] = cookieParts.joinToString("; ")
         }
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("text/plain"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("text/plain"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.getPetSummary",
-                metadata = GET_PET_SUMMARY_METADATA,
+            operation = "PetApi.getPetSummary",
+            metadata = GET_PET_SUMMARY_METADATA,
         )
     }
 
@@ -3529,11 +5118,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a <plain> \"text\" summary & it's short",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetSummaryWithStreamingResponse(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): ByteStream =
-        openStream(getPetSummaryDescribed(petId, asOf, options))
+    override suspend fun getPetSummaryWithStreamingResponse(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): ByteStream = openStream(getPetSummaryDescribed(petId, asOf, options))
 
     /**
      * Get a tag for a pet
@@ -3553,11 +5159,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a tag for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetTag(petId: Long, tagName: String, options: GetPetTagOptions?): Pet {
-        return getPetTagWithHttpInfo(
+    override suspend fun getPetTag(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions?,
+    ): Pet =
+        getPetTagWithHttpInfo(
             petId,
             tagName,
             options,
@@ -3569,7 +5193,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get a tag for a pet, with its status code, headers and body.
@@ -3584,14 +5207,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a tag for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetTagWithHttpInfo(petId: Long, tagName: String, options: GetPetTagOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                getPetTagDescribed(petId, tagName, options),
+    override suspend fun getPetTagWithHttpInfo(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            getPetTagDescribed(petId, tagName, options),
         )
-    }
 
     /**
      * Builds the request of [getPetTag] without sending it: the method, the URL, the headers with the credential and the body.
@@ -3606,14 +5246,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a tag for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetTagAsRequest(petId: Long, tagName: String, options: GetPetTagOptions?): BuiltRequest =
-        buildRequest(getPetTagDescribed(petId, tagName, options))
+    override suspend fun getPetTagAsRequest(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions?,
+    ): BuiltRequest = buildRequest(getPetTagDescribed(petId, tagName, options))
 
-    /* Checks the arguments of getPetTag and describes its call, for every method that sends or builds it. */
-    private fun getPetTagDescribed(petId: Long, tagName: String, options: GetPetTagOptions?): DescribedCall {
+    // Checks the arguments of getPetTag and describes its call, for every method that sends or builds it.
+    private fun getPetTagDescribed(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getPetTag"
         }
@@ -3624,13 +5285,14 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'tagName' when calling PetApi.getPetTag"
         }
         var path =
-                "/pet/{petId}/tag/{tagName}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "matrix", false) as String)
-                        .replace(
-                                "{" + "tagName" + "}",
-                                ValueSerializer.serializeStyled("tagName", tagName, "path", "string", null, "label", false) as String)
+            "/pet/{petId}/tag/{tagName}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "matrix", false) as String,
+                ).replace(
+                    "{" + "tagName" + "}",
+                    ValueSerializer.serializeStyled("tagName", tagName, "path", "string", null, "label", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         if (options?.colors != null) {
             ValueSerializer.putQuery(queryParams, "colors", ValueSerializer.serializeStyled("colors", options!!.colors, "query", "array", "pipes", "pipeDelimited", false), false)
@@ -3665,24 +5327,24 @@ class PetApi : BaseApi, PetApiInterface {
             headerParams["X-Fingerprint"] = ValueSerializer.serializeStyled("X-Fingerprint", options!!.xFingerprint, "header", "string", null, "simple", false) as String
         }
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.getPetTag",
-                metadata = GET_PET_TAG_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.getPetTag",
+            metadata = GET_PET_TAG_METADATA,
         )
     }
 
@@ -3699,11 +5361,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get a tag for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getPetTagWithStreamingResponse(petId: Long, tagName: String, options: GetPetTagOptions?): ByteStream =
-        openStream(getPetTagDescribed(petId, tagName, options))
+    override suspend fun getPetTagWithStreamingResponse(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions?,
+    ): ByteStream = openStream(getPetTagDescribed(petId, tagName, options))
 
     /**
      * Get staging pet info
@@ -3722,11 +5401,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getStagingPetInfo(petId: Long, server: GetStagingPetInfoServer?, options: GetStagingPetInfoOptions?): Pet {
-        return getStagingPetInfoWithHttpInfo(
+    override suspend fun getStagingPetInfo(
+        petId: Long,
+        server: GetStagingPetInfoServer?,
+        options: GetStagingPetInfoOptions?,
+    ): Pet =
+        getStagingPetInfoWithHttpInfo(
             petId,
             server,
             options,
@@ -3738,7 +5435,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Get staging pet info, with its status code, headers and body.
@@ -3753,14 +5449,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getStagingPetInfoWithHttpInfo(petId: Long, server: GetStagingPetInfoServer?, options: GetStagingPetInfoOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                getStagingPetInfoDescribed(petId, server, options),
+    override suspend fun getStagingPetInfoWithHttpInfo(
+        petId: Long,
+        server: GetStagingPetInfoServer?,
+        options: GetStagingPetInfoOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            getStagingPetInfoDescribed(petId, server, options),
         )
-    }
 
     /**
      * Builds the request of [getStagingPetInfo] without sending it: the method, the URL, the headers with the credential and the body.
@@ -3775,22 +5488,44 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getStagingPetInfoAsRequest(petId: Long, server: GetStagingPetInfoServer?, options: GetStagingPetInfoOptions?): BuiltRequest =
-        buildRequest(getStagingPetInfoDescribed(petId, server, options))
+    override suspend fun getStagingPetInfoAsRequest(
+        petId: Long,
+        server: GetStagingPetInfoServer?,
+        options: GetStagingPetInfoOptions?,
+    ): BuiltRequest = buildRequest(getStagingPetInfoDescribed(petId, server, options))
 
-    /* Checks the arguments of getStagingPetInfo and describes its call, for every method that sends or builds it. */
-    private fun getStagingPetInfoDescribed(petId: Long, server: GetStagingPetInfoServer?, options: GetStagingPetInfoOptions?): DescribedCall {
+    // Checks the arguments of getStagingPetInfo and describes its call, for every method that sends or builds it.
+    private fun getStagingPetInfoDescribed(
+        petId: Long,
+        server: GetStagingPetInfoServer?,
+        options: GetStagingPetInfoOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.getStagingPetInfo"
         }
         var path =
-                "/pet/{petId}/staging"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/staging"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         if (server != null) {
             val serverUrl = server.getUrl()
             if (serverUrl.startsWith("http://") || serverUrl.startsWith("https://")) {
@@ -3800,24 +5535,24 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.getStagingPetInfo",
-                metadata = GET_STAGING_PET_INFO_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.getStagingPetInfo",
+            metadata = GET_STAGING_PET_INFO_METADATA,
         )
     }
 
@@ -3834,11 +5569,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun getStagingPetInfoWithStreamingResponse(petId: Long, server: GetStagingPetInfoServer?, options: GetStagingPetInfoOptions?): ByteStream =
-        openStream(getStagingPetInfoDescribed(petId, server, options))
+    override suspend fun getStagingPetInfoWithStreamingResponse(
+        petId: Long,
+        server: GetStagingPetInfoServer?,
+        options: GetStagingPetInfoOptions?,
+    ): ByteStream = openStream(getStagingPetInfoDescribed(petId, server, options))
 
     /**
      * Lists archived pets; it looks paged, and the generator option says it is not
@@ -3856,11 +5608,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists archived pets; it looks paged, and the generator option says it is not",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetArchive(options: ListPetArchiveOptions?): PetArchivePage {
-        return listPetArchiveWithHttpInfo(
+    override suspend fun listPetArchive(options: ListPetArchiveOptions?): PetArchivePage =
+        listPetArchiveWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -3870,7 +5630,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists archived pets; it looks paged, and the generator option says it is not, with its status code, headers and body.
@@ -3885,14 +5644,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists archived pets; it looks paged, and the generator option says it is not",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetArchiveWithHttpInfo(options: ListPetArchiveOptions?): ApiResult<PetArchivePage> {
-        return invokeForResult<PetArchivePage>(
-                listPetArchiveDescribed(options),
+    override suspend fun listPetArchiveWithHttpInfo(options: ListPetArchiveOptions?): ApiResult<PetArchivePage> =
+        invokeForResult<PetArchivePage>(
+            listPetArchiveDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetArchive] without sending it: the method, the URL, the headers with the credential and the body.
@@ -3907,13 +5673,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists archived pets; it looks paged, and the generator option says it is not",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetArchiveAsRequest(options: ListPetArchiveOptions?): BuiltRequest =
-        buildRequest(listPetArchiveDescribed(options))
+    override suspend fun listPetArchiveAsRequest(options: ListPetArchiveOptions?): BuiltRequest = buildRequest(listPetArchiveDescribed(options))
 
-    /* Checks the arguments of listPetArchive and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetArchive and describes its call, for every method that sends or builds it.
     private fun listPetArchiveDescribed(options: ListPetArchiveOptions?): DescribedCall {
         var path = "/pet/archive"
         val queryParams = mutableMapOf<String, Any?>()
@@ -3922,24 +5695,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetArchive",
-                metadata = LIST_PET_ARCHIVE_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetArchive",
+            metadata = LIST_PET_ARCHIVE_METADATA,
         )
     }
 
@@ -3956,11 +5729,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists archived pets; it looks paged, and the generator option says it is not",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetArchiveWithStreamingResponse(options: ListPetArchiveOptions?): ByteStream =
-        openStream(listPetArchiveDescribed(options))
+    override suspend fun listPetArchiveWithStreamingResponse(options: ListPetArchiveOptions?): ByteStream = openStream(listPetArchiveDescribed(options))
 
     /**
      * Lists the pet catalog one page at a time with a next-cursor token
@@ -3978,11 +5758,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet catalog one page at a time with a next-cursor token",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetCatalog(options: ListPetCatalogOptions?): PetCatalogPage {
-        return listPetCatalogWithHttpInfo(
+    override suspend fun listPetCatalog(options: ListPetCatalogOptions?): PetCatalogPage =
+        listPetCatalogWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -3992,7 +5780,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists the pet catalog one page at a time with a next-cursor token, with its status code, headers and body.
@@ -4007,14 +5794,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet catalog one page at a time with a next-cursor token",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetCatalogWithHttpInfo(options: ListPetCatalogOptions?): ApiResult<PetCatalogPage> {
-        return invokeForResult<PetCatalogPage>(
-                listPetCatalogDescribed(options),
+    override suspend fun listPetCatalogWithHttpInfo(options: ListPetCatalogOptions?): ApiResult<PetCatalogPage> =
+        invokeForResult<PetCatalogPage>(
+            listPetCatalogDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetCatalog] without sending it: the method, the URL, the headers with the credential and the body.
@@ -4029,13 +5823,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet catalog one page at a time with a next-cursor token",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetCatalogAsRequest(options: ListPetCatalogOptions?): BuiltRequest =
-        buildRequest(listPetCatalogDescribed(options))
+    override suspend fun listPetCatalogAsRequest(options: ListPetCatalogOptions?): BuiltRequest = buildRequest(listPetCatalogDescribed(options))
 
-    /* Checks the arguments of listPetCatalog and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetCatalog and describes its call, for every method that sends or builds it.
     private fun listPetCatalogDescribed(options: ListPetCatalogOptions?): DescribedCall {
         var path = "/pet/catalog"
         val queryParams = mutableMapOf<String, Any?>()
@@ -4050,24 +5851,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetCatalog",
-                metadata = LIST_PET_CATALOG_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetCatalog",
+            metadata = LIST_PET_CATALOG_METADATA,
         )
     }
 
@@ -4084,11 +5885,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet catalog one page at a time with a next-cursor token",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetCatalogWithStreamingResponse(options: ListPetCatalogOptions?): ByteStream =
-        openStream(listPetCatalogDescribed(options))
+    override suspend fun listPetCatalogWithStreamingResponse(options: ListPetCatalogOptions?): ByteStream = openStream(listPetCatalogDescribed(options))
 
     /**
      * Lists the pet catalog one page at a time with a next-cursor token
@@ -4112,7 +5920,15 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet catalog one page at a time with a next-cursor token",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
     override fun listPetCatalogPages(options: ListPetCatalogOptions?): Paginator<Pet, String> {
@@ -4144,11 +5960,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet events; only the generator option says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetEvents(options: ListPetEventsOptions?): PetEventPage {
-        return listPetEventsWithHttpInfo(
+    override suspend fun listPetEvents(options: ListPetEventsOptions?): PetEventPage =
+        listPetEventsWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -4158,7 +5982,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists pet events; only the generator option says it is paged, with its status code, headers and body.
@@ -4173,14 +5996,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet events; only the generator option says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetEventsWithHttpInfo(options: ListPetEventsOptions?): ApiResult<PetEventPage> {
-        return invokeForResult<PetEventPage>(
-                listPetEventsDescribed(options),
+    override suspend fun listPetEventsWithHttpInfo(options: ListPetEventsOptions?): ApiResult<PetEventPage> =
+        invokeForResult<PetEventPage>(
+            listPetEventsDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetEvents] without sending it: the method, the URL, the headers with the credential and the body.
@@ -4195,13 +6025,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet events; only the generator option says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetEventsAsRequest(options: ListPetEventsOptions?): BuiltRequest =
-        buildRequest(listPetEventsDescribed(options))
+    override suspend fun listPetEventsAsRequest(options: ListPetEventsOptions?): BuiltRequest = buildRequest(listPetEventsDescribed(options))
 
-    /* Checks the arguments of listPetEvents and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetEvents and describes its call, for every method that sends or builds it.
     private fun listPetEventsDescribed(options: ListPetEventsOptions?): DescribedCall {
         var path = "/pet/events"
         val queryParams = mutableMapOf<String, Any?>()
@@ -4210,24 +6047,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetEvents",
-                metadata = LIST_PET_EVENTS_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetEvents",
+            metadata = LIST_PET_EVENTS_METADATA,
         )
     }
 
@@ -4244,11 +6081,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet events; only the generator option says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetEventsWithStreamingResponse(options: ListPetEventsOptions?): ByteStream =
-        openStream(listPetEventsDescribed(options))
+    override suspend fun listPetEventsWithStreamingResponse(options: ListPetEventsOptions?): ByteStream = openStream(listPetEventsDescribed(options))
 
     /**
      * Lists pet events; only the generator option says it is paged
@@ -4272,7 +6116,15 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet events; only the generator option says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
     override fun listPetEventsPages(options: ListPetEventsOptions?): Paginator<String, String> {
@@ -4304,11 +6156,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet feed one page at a time with a Link header",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetFeed(options: ListPetFeedOptions?): List<Pet> {
-        return listPetFeedWithHttpInfo(
+    override suspend fun listPetFeed(options: ListPetFeedOptions?): List<Pet> =
+        listPetFeedWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -4318,7 +6178,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists the pet feed one page at a time with a Link header, with its status code, headers and body.
@@ -4333,18 +6192,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet feed one page at a time with a Link header",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetFeedWithHttpInfo(options: ListPetFeedOptions?): ApiResult<List<Pet>> =
-        listPetFeedPage(options, null)
+    override suspend fun listPetFeedWithHttpInfo(options: ListPetFeedOptions?): ApiResult<List<Pet>> = listPetFeedPage(options, null)
 
-    /* One page of the list: the first when pageUrl is null, else the URL the Link header named. */
-    private suspend fun listPetFeedPage(options: ListPetFeedOptions?, pageUrl: String?): ApiResult<List<Pet>> {
-        return invokeForResult<List<Pet>>(
-                listPetFeedDescribed(options).atPage(pageUrl),
+    // One page of the list: the first when pageUrl is null, else the URL the Link header named.
+    private suspend fun listPetFeedPage(
+        options: ListPetFeedOptions?,
+        pageUrl: String?,
+    ): ApiResult<List<Pet>> =
+        invokeForResult<List<Pet>>(
+            listPetFeedDescribed(options).atPage(pageUrl),
         )
-    }
 
     /**
      * Builds the request of [listPetFeed] without sending it: the method, the URL, the headers with the credential and the body.
@@ -4359,13 +6227,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet feed one page at a time with a Link header",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetFeedAsRequest(options: ListPetFeedOptions?): BuiltRequest =
-        buildRequest(listPetFeedDescribed(options))
+    override suspend fun listPetFeedAsRequest(options: ListPetFeedOptions?): BuiltRequest = buildRequest(listPetFeedDescribed(options))
 
-    /* Checks the arguments of listPetFeed and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetFeed and describes its call, for every method that sends or builds it.
     private fun listPetFeedDescribed(options: ListPetFeedOptions?): DescribedCall {
         var path = "/pet/feed"
         val queryParams = mutableMapOf<String, Any?>()
@@ -4374,24 +6249,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetFeed",
-                metadata = LIST_PET_FEED_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetFeed",
+            metadata = LIST_PET_FEED_METADATA,
         )
     }
 
@@ -4408,11 +6283,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet feed one page at a time with a Link header",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetFeedWithStreamingResponse(options: ListPetFeedOptions?): ByteStream =
-        openStream(listPetFeedDescribed(options))
+    override suspend fun listPetFeedWithStreamingResponse(options: ListPetFeedOptions?): ByteStream = openStream(listPetFeedDescribed(options))
 
     /**
      * Lists the pet feed one page at a time with a Link header
@@ -4435,17 +6317,24 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists the pet feed one page at a time with a Link header",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override fun listPetFeedPages(options: ListPetFeedOptions?): Paginator<Pet, Unit> {
-        return Paginator.ofLink<Pet, List<Pet>>(
+    override fun listPetFeedPages(options: ListPetFeedOptions?): Paginator<Pet, Unit> =
+        Paginator.ofLink<Pet, List<Pet>>(
             baseUrl = config.baseUrl,
             fetch = { pageUrl -> listPetFeedPage(options, pageUrl) },
             items = { page -> page },
             requestPath = "/pet/feed",
         )
-    }
 
     /**
      * Finds pets and their owners; two lists make it ambiguous, so it is not paged
@@ -4463,11 +6352,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetMatches(options: ListPetMatchesOptions?): PetMatchPage {
-        return listPetMatchesWithHttpInfo(
+    override suspend fun listPetMatches(options: ListPetMatchesOptions?): PetMatchPage =
+        listPetMatchesWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -4477,7 +6374,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Finds pets and their owners; two lists make it ambiguous, so it is not paged, with its status code, headers and body.
@@ -4492,14 +6388,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetMatchesWithHttpInfo(options: ListPetMatchesOptions?): ApiResult<PetMatchPage> {
-        return invokeForResult<PetMatchPage>(
-                listPetMatchesDescribed(options),
+    override suspend fun listPetMatchesWithHttpInfo(options: ListPetMatchesOptions?): ApiResult<PetMatchPage> =
+        invokeForResult<PetMatchPage>(
+            listPetMatchesDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetMatches] without sending it: the method, the URL, the headers with the credential and the body.
@@ -4514,13 +6417,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetMatchesAsRequest(options: ListPetMatchesOptions?): BuiltRequest =
-        buildRequest(listPetMatchesDescribed(options))
+    override suspend fun listPetMatchesAsRequest(options: ListPetMatchesOptions?): BuiltRequest = buildRequest(listPetMatchesDescribed(options))
 
-    /* Checks the arguments of listPetMatches and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetMatches and describes its call, for every method that sends or builds it.
     private fun listPetMatchesDescribed(options: ListPetMatchesOptions?): DescribedCall {
         var path = "/pet/matches"
         val queryParams = mutableMapOf<String, Any?>()
@@ -4529,24 +6439,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetMatches",
-                metadata = LIST_PET_MATCHES_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetMatches",
+            metadata = LIST_PET_MATCHES_METADATA,
         )
     }
 
@@ -4563,11 +6473,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Finds pets and their owners; two lists make it ambiguous, so it is not paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetMatchesWithStreamingResponse(options: ListPetMatchesOptions?): ByteStream =
-        openStream(listPetMatchesDescribed(options))
+    override suspend fun listPetMatchesWithStreamingResponse(options: ListPetMatchesOptions?): ByteStream = openStream(listPetMatchesDescribed(options))
 
     /**
      * Lists pets with the URL of the next page in the body
@@ -4585,11 +6502,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets with the URL of the next page in the body",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetNextUrl(options: ListPetNextUrlOptions?): PetNextUrlPage {
-        return listPetNextUrlWithHttpInfo(
+    override suspend fun listPetNextUrl(options: ListPetNextUrlOptions?): PetNextUrlPage =
+        listPetNextUrlWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -4599,7 +6524,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists pets with the URL of the next page in the body, with its status code, headers and body.
@@ -4614,18 +6538,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets with the URL of the next page in the body",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetNextUrlWithHttpInfo(options: ListPetNextUrlOptions?): ApiResult<PetNextUrlPage> =
-        listPetNextUrlPage(options, null)
+    override suspend fun listPetNextUrlWithHttpInfo(options: ListPetNextUrlOptions?): ApiResult<PetNextUrlPage> = listPetNextUrlPage(options, null)
 
-    /* One page of the list: the first when pageUrl is null, else the URL the Link header named. */
-    private suspend fun listPetNextUrlPage(options: ListPetNextUrlOptions?, pageUrl: String?): ApiResult<PetNextUrlPage> {
-        return invokeForResult<PetNextUrlPage>(
-                listPetNextUrlDescribed(options).atPage(pageUrl),
+    // One page of the list: the first when pageUrl is null, else the URL the Link header named.
+    private suspend fun listPetNextUrlPage(
+        options: ListPetNextUrlOptions?,
+        pageUrl: String?,
+    ): ApiResult<PetNextUrlPage> =
+        invokeForResult<PetNextUrlPage>(
+            listPetNextUrlDescribed(options).atPage(pageUrl),
         )
-    }
 
     /**
      * Builds the request of [listPetNextUrl] without sending it: the method, the URL, the headers with the credential and the body.
@@ -4640,13 +6573,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets with the URL of the next page in the body",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetNextUrlAsRequest(options: ListPetNextUrlOptions?): BuiltRequest =
-        buildRequest(listPetNextUrlDescribed(options))
+    override suspend fun listPetNextUrlAsRequest(options: ListPetNextUrlOptions?): BuiltRequest = buildRequest(listPetNextUrlDescribed(options))
 
-    /* Checks the arguments of listPetNextUrl and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetNextUrl and describes its call, for every method that sends or builds it.
     private fun listPetNextUrlDescribed(options: ListPetNextUrlOptions?): DescribedCall {
         var path = "/pet/next"
         val queryParams = mutableMapOf<String, Any?>()
@@ -4655,24 +6595,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetNextUrl",
-                metadata = LIST_PET_NEXT_URL_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetNextUrl",
+            metadata = LIST_PET_NEXT_URL_METADATA,
         )
     }
 
@@ -4689,11 +6629,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets with the URL of the next page in the body",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetNextUrlWithStreamingResponse(options: ListPetNextUrlOptions?): ByteStream =
-        openStream(listPetNextUrlDescribed(options))
+    override suspend fun listPetNextUrlWithStreamingResponse(options: ListPetNextUrlOptions?): ByteStream = openStream(listPetNextUrlDescribed(options))
 
     /**
      * Lists pets with the URL of the next page in the body
@@ -4716,18 +6663,25 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets with the URL of the next page in the body",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override fun listPetNextUrlPages(options: ListPetNextUrlOptions?): Paginator<Pet, Unit> {
-        return Paginator.ofNextUrl<Pet, PetNextUrlPage>(
+    override fun listPetNextUrlPages(options: ListPetNextUrlOptions?): Paginator<Pet, Unit> =
+        Paginator.ofNextUrl<Pet, PetNextUrlPage>(
             baseUrl = config.baseUrl,
             fetch = { pageUrl -> listPetNextUrlPage(options, pageUrl) },
             items = { page -> page.items },
             next = { page -> page.nextUrl?.toString() },
             requestPath = "/pet/next",
         )
-    }
 
     /**
      * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
@@ -4746,11 +6700,22 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun listPetNotes(options: ListPetNotesOptions?): PetNotePage {
-        return listPetNotesWithHttpInfo(
+    override suspend fun listPetNotes(options: ListPetNotesOptions?): PetNotePage =
+        listPetNotesWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -4760,7 +6725,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged, with its status code, headers and body.
@@ -4776,14 +6740,24 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun listPetNotesWithHttpInfo(options: ListPetNotesOptions?): ApiResult<PetNotePage> {
-        return invokeForResult<PetNotePage>(
-                listPetNotesDescribed(options),
+    override suspend fun listPetNotesWithHttpInfo(options: ListPetNotesOptions?): ApiResult<PetNotePage> =
+        invokeForResult<PetNotePage>(
+            listPetNotesDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetNotes] without sending it: the method, the URL, the headers with the credential and the body.
@@ -4799,13 +6773,23 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun listPetNotesAsRequest(options: ListPetNotesOptions?): BuiltRequest =
-        buildRequest(listPetNotesDescribed(options))
+    override suspend fun listPetNotesAsRequest(options: ListPetNotesOptions?): BuiltRequest = buildRequest(listPetNotesDescribed(options))
 
-    /* Checks the arguments of listPetNotes and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetNotes and describes its call, for every method that sends or builds it.
     private fun listPetNotesDescribed(options: ListPetNotesOptions?): DescribedCall {
         var path = "/pet/notes"
         val queryParams = mutableMapOf<String, Any?>()
@@ -4814,24 +6798,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetNotes",
-                metadata = LIST_PET_NOTES_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetNotes",
+            metadata = LIST_PET_NOTES_METADATA,
         )
     }
 
@@ -4849,11 +6833,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun listPetNotesWithStreamingResponse(options: ListPetNotesOptions?): ByteStream =
-        openStream(listPetNotesDescribed(options))
+    override suspend fun listPetNotesWithStreamingResponse(options: ListPetNotesOptions?): ByteStream = openStream(listPetNotesDescribed(options))
 
     /**
      * Lists pet notes; the names are not a known cursor, a vendor hint says it is paged
@@ -4878,8 +6872,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pet notes; the names are not a known cursor, a vendor hint says it is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.pos\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
     override fun listPetNotesPages(options: ListPetNotesOptions?): Paginator<String, String> {
         val pageOptions = options ?: ListPetNotesOptions()
@@ -4910,11 +6915,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets by offset and limit; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetOffsets(options: ListPetOffsetsOptions?): PetOffsetPage {
-        return listPetOffsetsWithHttpInfo(
+    override suspend fun listPetOffsets(options: ListPetOffsetsOptions?): PetOffsetPage =
+        listPetOffsetsWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -4924,7 +6937,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists pets by offset and limit; the list ends on an empty page, with its status code, headers and body.
@@ -4939,14 +6951,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets by offset and limit; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetOffsetsWithHttpInfo(options: ListPetOffsetsOptions?): ApiResult<PetOffsetPage> {
-        return invokeForResult<PetOffsetPage>(
-                listPetOffsetsDescribed(options),
+    override suspend fun listPetOffsetsWithHttpInfo(options: ListPetOffsetsOptions?): ApiResult<PetOffsetPage> =
+        invokeForResult<PetOffsetPage>(
+            listPetOffsetsDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetOffsets] without sending it: the method, the URL, the headers with the credential and the body.
@@ -4961,13 +6980,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets by offset and limit; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetOffsetsAsRequest(options: ListPetOffsetsOptions?): BuiltRequest =
-        buildRequest(listPetOffsetsDescribed(options))
+    override suspend fun listPetOffsetsAsRequest(options: ListPetOffsetsOptions?): BuiltRequest = buildRequest(listPetOffsetsDescribed(options))
 
-    /* Checks the arguments of listPetOffsets and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetOffsets and describes its call, for every method that sends or builds it.
     private fun listPetOffsetsDescribed(options: ListPetOffsetsOptions?): DescribedCall {
         var path = "/pet/offsets"
         val queryParams = mutableMapOf<String, Any?>()
@@ -4979,24 +7005,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetOffsets",
-                metadata = LIST_PET_OFFSETS_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetOffsets",
+            metadata = LIST_PET_OFFSETS_METADATA,
         )
     }
 
@@ -5013,11 +7039,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets by offset and limit; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetOffsetsWithStreamingResponse(options: ListPetOffsetsOptions?): ByteStream =
-        openStream(listPetOffsetsDescribed(options))
+    override suspend fun listPetOffsetsWithStreamingResponse(options: ListPetOffsetsOptions?): ByteStream = openStream(listPetOffsetsDescribed(options))
 
     /**
      * Lists pets by offset and limit; the list ends on an empty page
@@ -5041,7 +7074,15 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets by offset and limit; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
     override fun listPetOffsetsPages(options: ListPetOffsetsOptions?): Paginator<Pet, Int> {
@@ -5073,11 +7114,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets one numbered page at a time; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetPageNumbers(options: ListPetPageNumbersOptions?): PetPageNumberPage {
-        return listPetPageNumbersWithHttpInfo(
+    override suspend fun listPetPageNumbers(options: ListPetPageNumbersOptions?): PetPageNumberPage =
+        listPetPageNumbersWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -5087,7 +7136,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists pets one numbered page at a time; the list ends on an empty page, with its status code, headers and body.
@@ -5102,14 +7150,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets one numbered page at a time; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetPageNumbersWithHttpInfo(options: ListPetPageNumbersOptions?): ApiResult<PetPageNumberPage> {
-        return invokeForResult<PetPageNumberPage>(
-                listPetPageNumbersDescribed(options),
+    override suspend fun listPetPageNumbersWithHttpInfo(options: ListPetPageNumbersOptions?): ApiResult<PetPageNumberPage> =
+        invokeForResult<PetPageNumberPage>(
+            listPetPageNumbersDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetPageNumbers] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5124,13 +7179,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets one numbered page at a time; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetPageNumbersAsRequest(options: ListPetPageNumbersOptions?): BuiltRequest =
-        buildRequest(listPetPageNumbersDescribed(options))
+    override suspend fun listPetPageNumbersAsRequest(options: ListPetPageNumbersOptions?): BuiltRequest = buildRequest(listPetPageNumbersDescribed(options))
 
-    /* Checks the arguments of listPetPageNumbers and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetPageNumbers and describes its call, for every method that sends or builds it.
     private fun listPetPageNumbersDescribed(options: ListPetPageNumbersOptions?): DescribedCall {
         var path = "/pet/pages"
         val queryParams = mutableMapOf<String, Any?>()
@@ -5142,24 +7204,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetPageNumbers",
-                metadata = LIST_PET_PAGE_NUMBERS_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetPageNumbers",
+            metadata = LIST_PET_PAGE_NUMBERS_METADATA,
         )
     }
 
@@ -5176,11 +7238,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets one numbered page at a time; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetPageNumbersWithStreamingResponse(options: ListPetPageNumbersOptions?): ByteStream =
-        openStream(listPetPageNumbersDescribed(options))
+    override suspend fun listPetPageNumbersWithStreamingResponse(options: ListPetPageNumbersOptions?): ByteStream = openStream(listPetPageNumbersDescribed(options))
 
     /**
      * Lists pets one numbered page at a time; the list ends on an empty page
@@ -5204,7 +7273,15 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets one numbered page at a time; the list ends on an empty page",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
     override fun listPetPageNumbersPages(options: ListPetPageNumbersOptions?): Paginator<Pet, Int> {
@@ -5236,11 +7313,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets after the id of the last one; the has_more flag says when the list ends",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetsAfter(options: ListPetsAfterOptions?): PetAfterPage {
-        return listPetsAfterWithHttpInfo(
+    override suspend fun listPetsAfter(options: ListPetsAfterOptions?): PetAfterPage =
+        listPetsAfterWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -5250,7 +7335,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Lists pets after the id of the last one; the has_more flag says when the list ends, with its status code, headers and body.
@@ -5265,14 +7349,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets after the id of the last one; the has_more flag says when the list ends",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetsAfterWithHttpInfo(options: ListPetsAfterOptions?): ApiResult<PetAfterPage> {
-        return invokeForResult<PetAfterPage>(
-                listPetsAfterDescribed(options),
+    override suspend fun listPetsAfterWithHttpInfo(options: ListPetsAfterOptions?): ApiResult<PetAfterPage> =
+        invokeForResult<PetAfterPage>(
+            listPetsAfterDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [listPetsAfter] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5287,13 +7378,20 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets after the id of the last one; the has_more flag says when the list ends",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetsAfterAsRequest(options: ListPetsAfterOptions?): BuiltRequest =
-        buildRequest(listPetsAfterDescribed(options))
+    override suspend fun listPetsAfterAsRequest(options: ListPetsAfterOptions?): BuiltRequest = buildRequest(listPetsAfterDescribed(options))
 
-    /* Checks the arguments of listPetsAfter and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of listPetsAfter and describes its call, for every method that sends or builds it.
     private fun listPetsAfterDescribed(options: ListPetsAfterOptions?): DescribedCall {
         var path = "/pet/after"
         val queryParams = mutableMapOf<String, Any?>()
@@ -5305,24 +7403,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.listPetsAfter",
-                metadata = LIST_PETS_AFTER_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.listPetsAfter",
+            metadata = LIST_PETS_AFTER_METADATA,
         )
     }
 
@@ -5339,11 +7437,18 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets after the id of the last one; the has_more flag says when the list ends",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun listPetsAfterWithStreamingResponse(options: ListPetsAfterOptions?): ByteStream =
-        openStream(listPetsAfterDescribed(options))
+    override suspend fun listPetsAfterWithStreamingResponse(options: ListPetsAfterOptions?): ByteStream = openStream(listPetsAfterDescribed(options))
 
     /**
      * Lists pets after the id of the last one; the has_more flag says when the list ends
@@ -5367,7 +7472,15 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Lists pets after the id of the last one; the has_more flag says when the list ends",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
     override fun listPetsAfterPages(options: ListPetsAfterOptions?): Paginator<Pet, String> {
@@ -5401,7 +7514,10 @@ class PetApi : BaseApi, PetApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun postNote(postNoteRequest: PostNoteRequest, options: PostNoteOptions?): Unit {
+    override suspend fun postNote(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteOptions?,
+    ) {
         postNoteWithHttpInfo(
             postNoteRequest,
             options,
@@ -5423,11 +7539,13 @@ class PetApi : BaseApi, PetApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun postNoteWithHttpInfo(postNoteRequest: PostNoteRequest, options: PostNoteOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                postNoteDescribed(postNoteRequest, options),
+    override suspend fun postNoteWithHttpInfo(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            postNoteDescribed(postNoteRequest, options),
         )
-    }
 
     /**
      * Builds the request of [postNote] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5444,11 +7562,16 @@ class PetApi : BaseApi, PetApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun postNoteAsRequest(postNoteRequest: PostNoteRequest, options: PostNoteOptions?): BuiltRequest =
-        buildRequest(postNoteDescribed(postNoteRequest, options))
+    override suspend fun postNoteAsRequest(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteOptions?,
+    ): BuiltRequest = buildRequest(postNoteDescribed(postNoteRequest, options))
 
-    /* Checks the arguments of postNote and describes its call, for every method that sends or builds it. */
-    private fun postNoteDescribed(postNoteRequest: PostNoteRequest, options: PostNoteOptions?): DescribedCall {
+    // Checks the arguments of postNote and describes its call, for every method that sends or builds it.
+    private fun postNoteDescribed(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteOptions?,
+    ): DescribedCall {
         requireNotNull(postNoteRequest) {
             "Missing the required parameter 'postNoteRequest' when calling PetApi.postNote"
         }
@@ -5456,24 +7579,24 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                postNoteRequest,
-                listOf(),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.postNote",
-                metadata = POST_NOTE_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            postNoteRequest,
+            listOf(),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.postNote",
+            metadata = POST_NOTE_METADATA,
         )
     }
 
@@ -5494,7 +7617,10 @@ class PetApi : BaseApi, PetApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun postNoteXml(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions?): Unit {
+    override suspend fun postNoteXml(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteXmlOptions?,
+    ) {
         postNoteXmlWithHttpInfo(
             postNoteRequest,
             options,
@@ -5516,11 +7642,13 @@ class PetApi : BaseApi, PetApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun postNoteXmlWithHttpInfo(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                postNoteXmlDescribed(postNoteRequest, options),
+    override suspend fun postNoteXmlWithHttpInfo(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteXmlOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            postNoteXmlDescribed(postNoteRequest, options),
         )
-    }
 
     /**
      * Builds the request of [postNoteXml] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5537,11 +7665,16 @@ class PetApi : BaseApi, PetApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun postNoteXmlAsRequest(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions?): BuiltRequest =
-        buildRequest(postNoteXmlDescribed(postNoteRequest, options))
+    override suspend fun postNoteXmlAsRequest(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteXmlOptions?,
+    ): BuiltRequest = buildRequest(postNoteXmlDescribed(postNoteRequest, options))
 
-    /* Checks the arguments of postNoteXml and describes its call, for every method that sends or builds it. */
-    private fun postNoteXmlDescribed(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions?): DescribedCall {
+    // Checks the arguments of postNoteXml and describes its call, for every method that sends or builds it.
+    private fun postNoteXmlDescribed(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteXmlOptions?,
+    ): DescribedCall {
         requireNotNull(postNoteRequest) {
             "Missing the required parameter 'postNoteRequest' when calling PetApi.postNoteXml"
         }
@@ -5549,24 +7682,24 @@ class PetApi : BaseApi, PetApiInterface {
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                postNoteRequest,
-                listOf(),
-                "application/xml",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.postNoteXml",
-                metadata = POST_NOTE_XML_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            postNoteRequest,
+            listOf(),
+            "application/xml",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.postNoteXml",
+            metadata = POST_NOTE_XML_METADATA,
         )
     }
 
@@ -5589,11 +7722,22 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Reads a pet as a machine client",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("machineAuth", ["pets:read"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("machineAuth", ["pets:read"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun readPetAsMachine(petId: Long, options: ReadPetAsMachineOptions?): Pet {
-        return readPetAsMachineWithHttpInfo(
+    override suspend fun readPetAsMachine(
+        petId: Long,
+        options: ReadPetAsMachineOptions?,
+    ): Pet =
+        readPetAsMachineWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -5604,7 +7748,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Reads a pet as a machine client, with its status code, headers and body.
@@ -5619,14 +7762,24 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Reads a pet as a machine client",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("machineAuth", ["pets:read"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("machineAuth", ["pets:read"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun readPetAsMachineWithHttpInfo(petId: Long, options: ReadPetAsMachineOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                readPetAsMachineDescribed(petId, options),
+    override suspend fun readPetAsMachineWithHttpInfo(
+        petId: Long,
+        options: ReadPetAsMachineOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            readPetAsMachineDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [readPetAsMachine] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5641,46 +7794,63 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Reads a pet as a machine client",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("machineAuth", ["pets:read"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("machineAuth", ["pets:read"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun readPetAsMachineAsRequest(petId: Long, options: ReadPetAsMachineOptions?): BuiltRequest =
-        buildRequest(readPetAsMachineDescribed(petId, options))
+    override suspend fun readPetAsMachineAsRequest(
+        petId: Long,
+        options: ReadPetAsMachineOptions?,
+    ): BuiltRequest = buildRequest(readPetAsMachineDescribed(petId, options))
 
-    /* Checks the arguments of readPetAsMachine and describes its call, for every method that sends or builds it. */
-    private fun readPetAsMachineDescribed(petId: Long, options: ReadPetAsMachineOptions?): DescribedCall {
+    // Checks the arguments of readPetAsMachine and describes its call, for every method that sends or builds it.
+    private fun readPetAsMachineDescribed(
+        petId: Long,
+        options: ReadPetAsMachineOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.readPetAsMachine"
         }
         var path =
-                "/pet/{petId}/machine-read"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/machine-read"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("machineAuth", scopes = mapOf("machineAuth" to listOf("pets:read"))),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("machineAuth", scopes = mapOf("machineAuth" to listOf("pets:read"))),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.readPetAsMachine",
-                metadata = READ_PET_AS_MACHINE_METADATA,
+            operation = "PetApi.readPetAsMachine",
+            metadata = READ_PET_AS_MACHINE_METADATA,
         )
     }
 
@@ -5697,11 +7867,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Reads a pet as a machine client",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("machineAuth", ["pets:read"])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("machineAuth", ["pets:read"]),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun readPetAsMachineWithStreamingResponse(petId: Long, options: ReadPetAsMachineOptions?): ByteStream =
-        openStream(readPetAsMachineDescribed(petId, options))
+    override suspend fun readPetAsMachineWithStreamingResponse(
+        petId: Long,
+        options: ReadPetAsMachineOptions?,
+    ): ByteStream = openStream(readPetAsMachineDescribed(petId, options))
 
     /**
      * Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified
@@ -5719,10 +7899,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun recordPetCatalogEntry(petId: Long, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options: RecordPetCatalogEntryOptions?): Unit {
+    override suspend fun recordPetCatalogEntry(
+        petId: Long,
+        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+        options: RecordPetCatalogEntryOptions?,
+    ) {
         recordPetCatalogEntryWithHttpInfo(
             petId,
             petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
@@ -5743,14 +7941,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun recordPetCatalogEntryWithHttpInfo(petId: Long, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options: RecordPetCatalogEntryOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                recordPetCatalogEntryDescribed(petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options),
+    override suspend fun recordPetCatalogEntryWithHttpInfo(
+        petId: Long,
+        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+        options: RecordPetCatalogEntryOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            recordPetCatalogEntryDescribed(petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options),
         )
-    }
 
     /**
      * Builds the request of [recordPetCatalogEntry] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5765,14 +7980,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun recordPetCatalogEntryAsRequest(petId: Long, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options: RecordPetCatalogEntryOptions?): BuiltRequest =
-        buildRequest(recordPetCatalogEntryDescribed(petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options))
+    override suspend fun recordPetCatalogEntryAsRequest(
+        petId: Long,
+        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+        options: RecordPetCatalogEntryOptions?,
+    ): BuiltRequest = buildRequest(recordPetCatalogEntryDescribed(petId, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options))
 
-    /* Checks the arguments of recordPetCatalogEntry and describes its call, for every method that sends or builds it. */
-    private fun recordPetCatalogEntryDescribed(petId: Long, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options: RecordPetCatalogEntryOptions?): DescribedCall {
+    // Checks the arguments of recordPetCatalogEntry and describes its call, for every method that sends or builds it.
+    private fun recordPetCatalogEntryDescribed(
+        petId: Long,
+        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+        options: RecordPetCatalogEntryOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.recordPetCatalogEntry"
         }
@@ -5780,31 +8016,32 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields' when calling PetApi.recordPetCatalogEntry"
         }
         var path =
-                "/pet/{petId}/catalog-entries"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/catalog-entries"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-                listOf(),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.recordPetCatalogEntry",
-                metadata = RECORD_PET_CATALOG_ENTRY_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+            listOf(),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.recordPetCatalogEntry",
+            metadata = RECORD_PET_CATALOG_ENTRY_METADATA,
         )
     }
 
@@ -5824,10 +8061,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Registers a callback for a pet, with a uri query parameter and a required uri form field",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun registerPetWebhook(petId: Long, options: RegisterPetWebhookOptions): Unit {
+    override suspend fun registerPetWebhook(
+        petId: Long,
+        options: RegisterPetWebhookOptions,
+    ) {
         registerPetWebhookWithHttpInfo(
             petId,
             options,
@@ -5847,14 +8101,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Registers a callback for a pet, with a uri query parameter and a required uri form field",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun registerPetWebhookWithHttpInfo(petId: Long, options: RegisterPetWebhookOptions): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                registerPetWebhookDescribed(petId, options),
+    override suspend fun registerPetWebhookWithHttpInfo(
+        petId: Long,
+        options: RegisterPetWebhookOptions,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            registerPetWebhookDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [registerPetWebhook] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5869,14 +8139,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Registers a callback for a pet, with a uri query parameter and a required uri form field",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun registerPetWebhookAsRequest(petId: Long, options: RegisterPetWebhookOptions): BuiltRequest =
-        buildRequest(registerPetWebhookDescribed(petId, options))
+    override suspend fun registerPetWebhookAsRequest(
+        petId: Long,
+        options: RegisterPetWebhookOptions,
+    ): BuiltRequest = buildRequest(registerPetWebhookDescribed(petId, options))
 
-    /* Checks the arguments of registerPetWebhook and describes its call, for every method that sends or builds it. */
-    private fun registerPetWebhookDescribed(petId: Long, options: RegisterPetWebhookOptions): DescribedCall {
+    // Checks the arguments of registerPetWebhook and describes its call, for every method that sends or builds it.
+    private fun registerPetWebhookDescribed(
+        petId: Long,
+        options: RegisterPetWebhookOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.registerPetWebhook"
         }
@@ -5887,12 +8176,13 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'Url' when calling PetApi.registerPetWebhook"
         }
         var path =
-                "/pet/{petId}/webhooks"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/webhooks"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
-            ValueSerializer.putQuery(queryParams, "callbackUri", ValueSerializer.serializeStyled("callbackUri", options.callbackUri, "query", "string", null, "form", true), false)
+        ValueSerializer.putQuery(queryParams, "callbackUri", ValueSerializer.serializeStyled("callbackUri", options.callbackUri, "query", "string", null, "form", true), false)
         if (options.filter != null) {
             ValueSerializer.putQuery(queryParams, "filter", ValueSerializer.serializeStyled("filter", options.filter, "query", "any", null, "form", true), false)
         }
@@ -5901,24 +8191,24 @@ class PetApi : BaseApi, PetApiInterface {
         formBody["Url"] = options.url
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf(),
-                "application/x-www-form-urlencoded",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                operation = "PetApi.registerPetWebhook",
-                metadata = REGISTER_PET_WEBHOOK_METADATA,
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf(),
+            "application/x-www-form-urlencoded",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            operation = "PetApi.registerPetWebhook",
+            metadata = REGISTER_PET_WEBHOOK_METADATA,
         )
     }
 
@@ -5940,10 +8230,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Schedule a reminder for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun schedulePetReminder(petId: Long, options: SchedulePetReminderOptions, petLabel: PetLabel?): Unit {
+    override suspend fun schedulePetReminder(
+        petId: Long,
+        options: SchedulePetReminderOptions,
+        petLabel: PetLabel?,
+    ) {
         schedulePetReminderWithHttpInfo(
             petId,
             options,
@@ -5964,14 +8272,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Schedule a reminder for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun schedulePetReminderWithHttpInfo(petId: Long, options: SchedulePetReminderOptions, petLabel: PetLabel?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                schedulePetReminderDescribed(petId, options, petLabel),
+    override suspend fun schedulePetReminderWithHttpInfo(
+        petId: Long,
+        options: SchedulePetReminderOptions,
+        petLabel: PetLabel?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            schedulePetReminderDescribed(petId, options, petLabel),
         )
-    }
 
     /**
      * Builds the request of [schedulePetReminder] without sending it: the method, the URL, the headers with the credential and the body.
@@ -5986,14 +8311,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Schedule a reminder for a pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun schedulePetReminderAsRequest(petId: Long, options: SchedulePetReminderOptions, petLabel: PetLabel?): BuiltRequest =
-        buildRequest(schedulePetReminderDescribed(petId, options, petLabel))
+    override suspend fun schedulePetReminderAsRequest(
+        petId: Long,
+        options: SchedulePetReminderOptions,
+        petLabel: PetLabel?,
+    ): BuiltRequest = buildRequest(schedulePetReminderDescribed(petId, options, petLabel))
 
-    /* Checks the arguments of schedulePetReminder and describes its call, for every method that sends or builds it. */
-    private fun schedulePetReminderDescribed(petId: Long, options: SchedulePetReminderOptions, petLabel: PetLabel?): DescribedCall {
+    // Checks the arguments of schedulePetReminder and describes its call, for every method that sends or builds it.
+    private fun schedulePetReminderDescribed(
+        petId: Long,
+        options: SchedulePetReminderOptions,
+        petLabel: PetLabel?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.schedulePetReminder"
         }
@@ -6004,38 +8350,42 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'channel' when calling PetApi.schedulePetReminder"
         }
         var path =
-                "/pet/{petId}/reminder"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/reminder"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         if (options.snoozeMinutes != null) {
             ValueSerializer.putQuery(queryParams, "snoozeMinutes", ValueSerializer.serializeStyled("snoozeMinutes", options.snoozeMinutes, "query", "integer", null, "form", true), false)
         }
-            ValueSerializer.putQuery(queryParams, "channel", ValueSerializer.serializeStyled("channel", options.channel, "query", "string", null, "form", true), false)
+        ValueSerializer.putQuery(queryParams, "channel", ValueSerializer.serializeStyled("channel", options.channel, "query", "string", null, "form", true), false)
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                petLabel,
-                listOf(),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            petLabel,
+            listOf(),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.schedulePetReminder",
-                metadata = SCHEDULE_PET_REMINDER_METADATA,
+            operation = "PetApi.schedulePetReminder",
+            metadata = SCHEDULE_PET_REMINDER_METADATA,
         )
     }
 
@@ -6056,11 +8406,22 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun searchPetsByOwner(options: SearchPetsByOwnerOptions): PetNotePage {
-        return searchPetsByOwnerWithHttpInfo(
+    override suspend fun searchPetsByOwner(options: SearchPetsByOwnerOptions): PetNotePage =
+        searchPetsByOwnerWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -6070,7 +8431,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Searches pets by owner; a required query sits beside optional array filters, and the list is paged, with its status code, headers and body.
@@ -6086,14 +8446,24 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun searchPetsByOwnerWithHttpInfo(options: SearchPetsByOwnerOptions): ApiResult<PetNotePage> {
-        return invokeForResult<PetNotePage>(
-                searchPetsByOwnerDescribed(options),
+    override suspend fun searchPetsByOwnerWithHttpInfo(options: SearchPetsByOwnerOptions): ApiResult<PetNotePage> =
+        invokeForResult<PetNotePage>(
+            searchPetsByOwnerDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [searchPetsByOwner] without sending it: the method, the URL, the headers with the credential and the body.
@@ -6109,13 +8479,23 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun searchPetsByOwnerAsRequest(options: SearchPetsByOwnerOptions): BuiltRequest =
-        buildRequest(searchPetsByOwnerDescribed(options))
+    override suspend fun searchPetsByOwnerAsRequest(options: SearchPetsByOwnerOptions): BuiltRequest = buildRequest(searchPetsByOwnerDescribed(options))
 
-    /* Checks the arguments of searchPetsByOwner and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of searchPetsByOwner and describes its call, for every method that sends or builds it.
     private fun searchPetsByOwnerDescribed(options: SearchPetsByOwnerOptions): DescribedCall {
         requireNotNull(options.owner) {
             "Missing the required parameter 'owner' when calling PetApi.searchPetsByOwner"
@@ -6125,7 +8505,7 @@ class PetApi : BaseApi, PetApiInterface {
         }
         var path = "/pet/search"
         val queryParams = mutableMapOf<String, Any?>()
-            ValueSerializer.putQuery(queryParams, "owner", ValueSerializer.serializeStyled("owner", options.owner, "query", "string", null, "form", true), false)
+        ValueSerializer.putQuery(queryParams, "owner", ValueSerializer.serializeStyled("owner", options.owner, "query", "string", null, "form", true), false)
         if (options.tags != null) {
             ValueSerializer.putQuery(queryParams, "tags", ValueSerializer.serializeStyled("tags", options.tags, "query", "array", "multi", "form", true), false)
         }
@@ -6140,24 +8520,24 @@ class PetApi : BaseApi, PetApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                operation = "PetApi.searchPetsByOwner",
-                metadata = SEARCH_PETS_BY_OWNER_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            operation = "PetApi.searchPetsByOwner",
+            metadata = SEARCH_PETS_BY_OWNER_METADATA,
         )
     }
 
@@ -6175,11 +8555,21 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
-    override suspend fun searchPetsByOwnerWithStreamingResponse(options: SearchPetsByOwnerOptions): ByteStream =
-        openStream(searchPetsByOwnerDescribed(options))
+    override suspend fun searchPetsByOwnerWithStreamingResponse(options: SearchPetsByOwnerOptions): ByteStream = openStream(searchPetsByOwnerDescribed(options))
 
     /**
      * Searches pets by owner; a required query sits beside optional array filters, and the list is paged
@@ -6204,8 +8594,19 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Searches pets by owner; a required query sits beside optional array filters, and the list is paged",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
-        extensions = [com.example.petstore.OperationDetails.Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}")],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
+        extensions = [
+            com.example.petstore.OperationDetails
+                .Extension("x-fern-pagination", "{\"cursor\":\"\$request.cursor\",\"next_cursor\":\"\$response.following\",\"results\":\"\$response.rows\"}"),
+        ],
     )
     override fun searchPetsByOwnerPages(options: SearchPetsByOwnerOptions): Paginator<String, String> {
         val pageOptions = options
@@ -6238,10 +8639,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatar(petId: Long, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions?): Unit {
+    override suspend fun setPetAvatar(
+        petId: Long,
+        setPetAvatarRequest: SetPetAvatarRequest,
+        options: SetPetAvatarOptions?,
+    ) {
         setPetAvatarWithHttpInfo(
             petId,
             setPetAvatarRequest,
@@ -6262,14 +8681,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarWithHttpInfo(petId: Long, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                setPetAvatarDescribed(petId, setPetAvatarRequest, options),
+    override suspend fun setPetAvatarWithHttpInfo(
+        petId: Long,
+        setPetAvatarRequest: SetPetAvatarRequest,
+        options: SetPetAvatarOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            setPetAvatarDescribed(petId, setPetAvatarRequest, options),
         )
-    }
 
     /**
      * Builds the request of [setPetAvatar] without sending it: the method, the URL, the headers with the credential and the body.
@@ -6284,14 +8720,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarAsRequest(petId: Long, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions?): BuiltRequest =
-        buildRequest(setPetAvatarDescribed(petId, setPetAvatarRequest, options))
+    override suspend fun setPetAvatarAsRequest(
+        petId: Long,
+        setPetAvatarRequest: SetPetAvatarRequest,
+        options: SetPetAvatarOptions?,
+    ): BuiltRequest = buildRequest(setPetAvatarDescribed(petId, setPetAvatarRequest, options))
 
-    /* Checks the arguments of setPetAvatar and describes its call, for every method that sends or builds it. */
-    private fun setPetAvatarDescribed(petId: Long, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions?): DescribedCall {
+    // Checks the arguments of setPetAvatar and describes its call, for every method that sends or builds it.
+    private fun setPetAvatarDescribed(
+        petId: Long,
+        setPetAvatarRequest: SetPetAvatarRequest,
+        options: SetPetAvatarOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.setPetAvatar"
         }
@@ -6299,34 +8756,38 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'setPetAvatarRequest' when calling PetApi.setPetAvatar"
         }
         var path =
-                "/pet/{petId}/avatar"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/avatar"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                setPetAvatarRequest,
-                listOf(),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "PUT",
+            path,
+            queryParams,
+            headerParams,
+            setPetAvatarRequest,
+            listOf(),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.setPetAvatar",
-                metadata = SET_PET_AVATAR_METADATA,
+            operation = "PetApi.setPetAvatar",
+            metadata = SET_PET_AVATAR_METADATA,
         )
     }
 
@@ -6348,10 +8809,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarJpeg(petId: Long, body: BodySource, options: SetPetAvatarJpegOptions?): Unit {
+    override suspend fun setPetAvatarJpeg(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarJpegOptions?,
+    ) {
         setPetAvatarJpegWithHttpInfo(
             petId,
             body,
@@ -6372,14 +8851,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarJpegWithHttpInfo(petId: Long, body: BodySource, options: SetPetAvatarJpegOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                setPetAvatarJpegDescribed(petId, body, options),
+    override suspend fun setPetAvatarJpegWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarJpegOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            setPetAvatarJpegDescribed(petId, body, options),
         )
-    }
 
     /**
      * Builds the request of [setPetAvatarJpeg] without sending it: the method, the URL, the headers with the credential and the body.
@@ -6394,14 +8890,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarJpegAsRequest(petId: Long, body: BodySource, options: SetPetAvatarJpegOptions?): BuiltRequest =
-        buildRequest(setPetAvatarJpegDescribed(petId, body, options))
+    override suspend fun setPetAvatarJpegAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarJpegOptions?,
+    ): BuiltRequest = buildRequest(setPetAvatarJpegDescribed(petId, body, options))
 
-    /* Checks the arguments of setPetAvatarJpeg and describes its call, for every method that sends or builds it. */
-    private fun setPetAvatarJpegDescribed(petId: Long, body: BodySource, options: SetPetAvatarJpegOptions?): DescribedCall {
+    // Checks the arguments of setPetAvatarJpeg and describes its call, for every method that sends or builds it.
+    private fun setPetAvatarJpegDescribed(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarJpegOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.setPetAvatarJpeg"
         }
@@ -6409,34 +8926,38 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'body' when calling PetApi.setPetAvatarJpeg"
         }
         var path =
-                "/pet/{petId}/avatar"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/avatar"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                body,
-                listOf(),
-                "image/jpeg",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "PUT",
+            path,
+            queryParams,
+            headerParams,
+            body,
+            listOf(),
+            "image/jpeg",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.setPetAvatarJpeg",
-                metadata = SET_PET_AVATAR_JPEG_METADATA,
+            operation = "PetApi.setPetAvatarJpeg",
+            metadata = SET_PET_AVATAR_JPEG_METADATA,
         )
     }
 
@@ -6458,10 +8979,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarPng(petId: Long, body: BodySource, options: SetPetAvatarPngOptions?): Unit {
+    override suspend fun setPetAvatarPng(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarPngOptions?,
+    ) {
         setPetAvatarPngWithHttpInfo(
             petId,
             body,
@@ -6482,14 +9021,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarPngWithHttpInfo(petId: Long, body: BodySource, options: SetPetAvatarPngOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                setPetAvatarPngDescribed(petId, body, options),
+    override suspend fun setPetAvatarPngWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarPngOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            setPetAvatarPngDescribed(petId, body, options),
         )
-    }
 
     /**
      * Builds the request of [setPetAvatarPng] without sending it: the method, the URL, the headers with the credential and the body.
@@ -6504,14 +9060,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's profile photo",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarPngAsRequest(petId: Long, body: BodySource, options: SetPetAvatarPngOptions?): BuiltRequest =
-        buildRequest(setPetAvatarPngDescribed(petId, body, options))
+    override suspend fun setPetAvatarPngAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarPngOptions?,
+    ): BuiltRequest = buildRequest(setPetAvatarPngDescribed(petId, body, options))
 
-    /* Checks the arguments of setPetAvatarPng and describes its call, for every method that sends or builds it. */
-    private fun setPetAvatarPngDescribed(petId: Long, body: BodySource, options: SetPetAvatarPngOptions?): DescribedCall {
+    // Checks the arguments of setPetAvatarPng and describes its call, for every method that sends or builds it.
+    private fun setPetAvatarPngDescribed(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarPngOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.setPetAvatarPng"
         }
@@ -6519,34 +9096,38 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'body' when calling PetApi.setPetAvatarPng"
         }
         var path =
-                "/pet/{petId}/avatar"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/avatar"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                body,
-                listOf(),
-                "image/png",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "PUT",
+            path,
+            queryParams,
+            headerParams,
+            body,
+            listOf(),
+            "image/png",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.setPetAvatarPng",
-                metadata = SET_PET_AVATAR_PNG_METADATA,
+            operation = "PetApi.setPetAvatarPng",
+            metadata = SET_PET_AVATAR_PNG_METADATA,
         )
     }
 
@@ -6568,10 +9149,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's avatar thumbnail as base64",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarThumbnail(petId: Long, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest, options: SetPetAvatarThumbnailOptions?): Unit {
+    override suspend fun setPetAvatarThumbnail(
+        petId: Long,
+        setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
+        options: SetPetAvatarThumbnailOptions?,
+    ) {
         setPetAvatarThumbnailWithHttpInfo(
             petId,
             setPetAvatarThumbnailRequest,
@@ -6592,14 +9191,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's avatar thumbnail as base64",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarThumbnailWithHttpInfo(petId: Long, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest, options: SetPetAvatarThumbnailOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                setPetAvatarThumbnailDescribed(petId, setPetAvatarThumbnailRequest, options),
+    override suspend fun setPetAvatarThumbnailWithHttpInfo(
+        petId: Long,
+        setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
+        options: SetPetAvatarThumbnailOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            setPetAvatarThumbnailDescribed(petId, setPetAvatarThumbnailRequest, options),
         )
-    }
 
     /**
      * Builds the request of [setPetAvatarThumbnail] without sending it: the method, the URL, the headers with the credential and the body.
@@ -6614,14 +9230,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Set the pet's avatar thumbnail as base64",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetAvatarThumbnailAsRequest(petId: Long, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest, options: SetPetAvatarThumbnailOptions?): BuiltRequest =
-        buildRequest(setPetAvatarThumbnailDescribed(petId, setPetAvatarThumbnailRequest, options))
+    override suspend fun setPetAvatarThumbnailAsRequest(
+        petId: Long,
+        setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
+        options: SetPetAvatarThumbnailOptions?,
+    ): BuiltRequest = buildRequest(setPetAvatarThumbnailDescribed(petId, setPetAvatarThumbnailRequest, options))
 
-    /* Checks the arguments of setPetAvatarThumbnail and describes its call, for every method that sends or builds it. */
-    private fun setPetAvatarThumbnailDescribed(petId: Long, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest, options: SetPetAvatarThumbnailOptions?): DescribedCall {
+    // Checks the arguments of setPetAvatarThumbnail and describes its call, for every method that sends or builds it.
+    private fun setPetAvatarThumbnailDescribed(
+        petId: Long,
+        setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
+        options: SetPetAvatarThumbnailOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.setPetAvatarThumbnail"
         }
@@ -6629,34 +9266,38 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'setPetAvatarThumbnailRequest' when calling PetApi.setPetAvatarThumbnail"
         }
         var path =
-                "/pet/{petId}/avatar/thumbnail"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/avatar/thumbnail"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                setPetAvatarThumbnailRequest,
-                listOf(),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "PUT",
+            path,
+            queryParams,
+            headerParams,
+            setPetAvatarThumbnailRequest,
+            listOf(),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.setPetAvatarThumbnail",
-                metadata = SET_PET_AVATAR_THUMBNAIL_METADATA,
+            operation = "PetApi.setPetAvatarThumbnail",
+            metadata = SET_PET_AVATAR_THUMBNAIL_METADATA,
         )
     }
 
@@ -6679,11 +9320,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update a pet's notification preferences",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetPreferences(petId: Long, options: SetPetPreferencesOptions): ApiResponse {
-        return setPetPreferencesWithHttpInfo(
+    override suspend fun setPetPreferences(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): ApiResponse =
+        setPetPreferencesWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -6694,7 +9352,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Update a pet's notification preferences, with its status code, headers and body.
@@ -6709,14 +9366,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update a pet's notification preferences",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetPreferencesWithHttpInfo(petId: Long, options: SetPetPreferencesOptions): ApiResult<ApiResponse> {
-        return invokeForResult<ApiResponse>(
-                setPetPreferencesDescribed(petId, options),
+    override suspend fun setPetPreferencesWithHttpInfo(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): ApiResult<ApiResponse> =
+        invokeForResult<ApiResponse>(
+            setPetPreferencesDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [setPetPreferences] without sending it: the method, the URL, the headers with the credential and the body.
@@ -6731,14 +9404,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update a pet's notification preferences",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetPreferencesAsRequest(petId: Long, options: SetPetPreferencesOptions): BuiltRequest =
-        buildRequest(setPetPreferencesDescribed(petId, options))
+    override suspend fun setPetPreferencesAsRequest(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): BuiltRequest = buildRequest(setPetPreferencesDescribed(petId, options))
 
-    /* Checks the arguments of setPetPreferences and describes its call, for every method that sends or builds it. */
-    private fun setPetPreferencesDescribed(petId: Long, options: SetPetPreferencesOptions): DescribedCall {
+    // Checks the arguments of setPetPreferences and describes its call, for every method that sends or builds it.
+    private fun setPetPreferencesDescribed(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.setPetPreferences"
         }
@@ -6749,78 +9441,82 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'nickname' when calling PetApi.setPetPreferences"
         }
         var path =
-                "/pet/{petId}/preferences"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/preferences"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
         formBody["nickname"] = options.nickname
         if (options.tags != null) {
-        formBody["tags"] = options.tags
+            formBody["tags"] = options.tags
         }
         if (options.note != null) {
-        formBody["note"] = options.note
+            formBody["note"] = options.note
         }
         if (options.renewalDate != null) {
-        formBody["renewalDate"] = options.renewalDate
+            formBody["renewalDate"] = options.renewalDate
         }
         if (options.reminder != null) {
-        formBody["reminder"] = options.reminder
+            formBody["reminder"] = options.reminder
         }
         if (options.intervalDays != null) {
-        formBody["intervalDays"] = options.intervalDays
+            formBody["intervalDays"] = options.intervalDays
         }
         if (options.ratio != null) {
-        formBody["ratio"] = options.ratio
+            formBody["ratio"] = options.ratio
         }
         if (options.urgent != null) {
-        formBody["urgent"] = options.urgent
+            formBody["urgent"] = options.urgent
         }
         if (options.snooze != null) {
-        formBody["snooze"] = options.snooze
+            formBody["snooze"] = options.snooze
         }
         if (options.route != null) {
-        formBody["route"] = ValueSerializer.maybeAllowReserved(options.route, true)
+            formBody["route"] = ValueSerializer.maybeAllowReserved(options.route, true)
         }
         if (options.aliases != null) {
-        ValueSerializer.putQuery(formBody, "aliases", ValueSerializer.serializeStyled("aliases", options.aliases, "query", "array", null, "pipeDelimited", false), false)
+            ValueSerializer.putQuery(formBody, "aliases", ValueSerializer.serializeStyled("aliases", options.aliases, "query", "array", null, "pipeDelimited", false), false)
         }
         if (options.limits != null) {
-        formBody["limits"] = options.limits
+            formBody["limits"] = options.limits
         }
         if (options.labels != null) {
-        formBody["labels"] =
-            ValueSerializer.encodedPart(
-                options.labels,
-                "application/json",
-                linkedMapOf(),
-            )
+            formBody["labels"] =
+                ValueSerializer.encodedPart(
+                    options.labels,
+                    "application/json",
+                    linkedMapOf(),
+                )
         }
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf("application/json"),
-                "application/x-www-form-urlencoded",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf("application/json"),
+            "application/x-www-form-urlencoded",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.setPetPreferences",
-                metadata = SET_PET_PREFERENCES_METADATA,
+            operation = "PetApi.setPetPreferences",
+            metadata = SET_PET_PREFERENCES_METADATA,
         )
     }
 
@@ -6837,11 +9533,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update a pet's notification preferences",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun setPetPreferencesWithStreamingResponse(petId: Long, options: SetPetPreferencesOptions): ByteStream =
-        openStream(setPetPreferencesDescribed(petId, options))
+    override suspend fun setPetPreferencesWithStreamingResponse(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): ByteStream = openStream(setPetPreferencesDescribed(petId, options))
 
     /**
      * Update an existing pet
@@ -6862,11 +9574,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update an existing pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun updatePet(petId: Long, pet: Pet, options: UpdatePetOptions?): Pet {
-        return updatePetWithHttpInfo(
+    override suspend fun updatePet(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions?,
+    ): Pet =
+        updatePetWithHttpInfo(
             petId,
             pet,
             options,
@@ -6878,7 +9608,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Update an existing pet, with its status code, headers and body.
@@ -6893,14 +9622,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update an existing pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun updatePetWithHttpInfo(petId: Long, pet: Pet, options: UpdatePetOptions?): ApiResult<Pet> {
-        return invokeForResult<Pet>(
-                updatePetDescribed(petId, pet, options),
+    override suspend fun updatePetWithHttpInfo(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions?,
+    ): ApiResult<Pet> =
+        invokeForResult<Pet>(
+            updatePetDescribed(petId, pet, options),
         )
-    }
 
     /**
      * Builds the request of [updatePet] without sending it: the method, the URL, the headers with the credential and the body.
@@ -6915,14 +9661,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update an existing pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun updatePetAsRequest(petId: Long, pet: Pet, options: UpdatePetOptions?): BuiltRequest =
-        buildRequest(updatePetDescribed(petId, pet, options))
+    override suspend fun updatePetAsRequest(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions?,
+    ): BuiltRequest = buildRequest(updatePetDescribed(petId, pet, options))
 
-    /* Checks the arguments of updatePet and describes its call, for every method that sends or builds it. */
-    private fun updatePetDescribed(petId: Long, pet: Pet, options: UpdatePetOptions?): DescribedCall {
+    // Checks the arguments of updatePet and describes its call, for every method that sends or builds it.
+    private fun updatePetDescribed(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.updatePet"
         }
@@ -6930,35 +9697,41 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'pet' when calling PetApi.updatePet"
         }
         var path =
-                "/pet/{petId}"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                pet,
-                listOf("application/json"),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "400" to com.example.petstore.errors.ApiException.describedFactory("Invalid ID supplied"),
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "PUT",
+            path,
+            queryParams,
+            headerParams,
+            pet,
+            listOf("application/json"),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "400" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Invalid ID supplied"),
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.updatePet",
-                metadata = UPDATE_PET_METADATA,
+            operation = "PetApi.updatePet",
+            metadata = UPDATE_PET_METADATA,
         )
     }
 
@@ -6975,11 +9748,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update an existing pet",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun updatePetWithStreamingResponse(petId: Long, pet: Pet, options: UpdatePetOptions?): ByteStream =
-        openStream(updatePetDescribed(petId, pet, options))
+    override suspend fun updatePetWithStreamingResponse(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions?,
+    ): ByteStream = openStream(updatePetDescribed(petId, pet, options))
 
     /**
      * Update a part of a pet's profile
@@ -6998,10 +9788,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update a part of a pet's profile",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun updatePetProfile(petId: Long, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions?): Unit {
+    override suspend fun updatePetProfile(
+        petId: Long,
+        petProfileUpdate: PetProfileUpdate,
+        options: UpdatePetProfileOptions?,
+    ) {
         updatePetProfileWithHttpInfo(
             petId,
             petProfileUpdate,
@@ -7022,14 +9830,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update a part of a pet's profile",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun updatePetProfileWithHttpInfo(petId: Long, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions?): ApiResult<Unit> {
-        return invokeForResult<Unit>(
-                updatePetProfileDescribed(petId, petProfileUpdate, options),
+    override suspend fun updatePetProfileWithHttpInfo(
+        petId: Long,
+        petProfileUpdate: PetProfileUpdate,
+        options: UpdatePetProfileOptions?,
+    ): ApiResult<Unit> =
+        invokeForResult<Unit>(
+            updatePetProfileDescribed(petId, petProfileUpdate, options),
         )
-    }
 
     /**
      * Builds the request of [updatePetProfile] without sending it: the method, the URL, the headers with the credential and the body.
@@ -7044,14 +9869,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Update a part of a pet's profile",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun updatePetProfileAsRequest(petId: Long, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions?): BuiltRequest =
-        buildRequest(updatePetProfileDescribed(petId, petProfileUpdate, options))
+    override suspend fun updatePetProfileAsRequest(
+        petId: Long,
+        petProfileUpdate: PetProfileUpdate,
+        options: UpdatePetProfileOptions?,
+    ): BuiltRequest = buildRequest(updatePetProfileDescribed(petId, petProfileUpdate, options))
 
-    /* Checks the arguments of updatePetProfile and describes its call, for every method that sends or builds it. */
-    private fun updatePetProfileDescribed(petId: Long, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions?): DescribedCall {
+    // Checks the arguments of updatePetProfile and describes its call, for every method that sends or builds it.
+    private fun updatePetProfileDescribed(
+        petId: Long,
+        petProfileUpdate: PetProfileUpdate,
+        options: UpdatePetProfileOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.updatePetProfile"
         }
@@ -7059,31 +9905,32 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'petProfileUpdate' when calling PetApi.updatePetProfile"
         }
         var path =
-                "/pet/{petId}/profile"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/profile"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "PATCH",
-                path,
-                queryParams,
-                headerParams,
-                petProfileUpdate,
-                listOf(),
-                "application/json",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "PetApi.updatePetProfile",
-                metadata = UPDATE_PET_PROFILE_METADATA,
+            "PATCH",
+            path,
+            queryParams,
+            headerParams,
+            petProfileUpdate,
+            listOf(),
+            "application/json",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "PetApi.updatePetProfile",
+            metadata = UPDATE_PET_PROFILE_METADATA,
         )
     }
 
@@ -7106,11 +9953,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload the pet's adoption certificate",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetCertificate(petId: Long, options: UploadPetCertificateOptions): ApiResponse {
-        return uploadPetCertificateWithHttpInfo(
+    override suspend fun uploadPetCertificate(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): ApiResponse =
+        uploadPetCertificateWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -7121,7 +9985,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Upload the pet's adoption certificate, with its status code, headers and body.
@@ -7136,14 +9999,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload the pet's adoption certificate",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetCertificateWithHttpInfo(petId: Long, options: UploadPetCertificateOptions): ApiResult<ApiResponse> {
-        return invokeForResult<ApiResponse>(
-                uploadPetCertificateDescribed(petId, options),
+    override suspend fun uploadPetCertificateWithHttpInfo(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): ApiResult<ApiResponse> =
+        invokeForResult<ApiResponse>(
+            uploadPetCertificateDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [uploadPetCertificate] without sending it: the method, the URL, the headers with the credential and the body.
@@ -7158,14 +10037,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload the pet's adoption certificate",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetCertificateAsRequest(petId: Long, options: UploadPetCertificateOptions): BuiltRequest =
-        buildRequest(uploadPetCertificateDescribed(petId, options))
+    override suspend fun uploadPetCertificateAsRequest(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): BuiltRequest = buildRequest(uploadPetCertificateDescribed(petId, options))
 
-    /* Checks the arguments of uploadPetCertificate and describes its call, for every method that sends or builds it. */
-    private fun uploadPetCertificateDescribed(petId: Long, options: UploadPetCertificateOptions): DescribedCall {
+    // Checks the arguments of uploadPetCertificate and describes its call, for every method that sends or builds it.
+    private fun uploadPetCertificateDescribed(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.uploadPetCertificate"
         }
@@ -7173,37 +10071,41 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'file' when calling PetApi.uploadPetCertificate"
         }
         var path =
-                "/pet/{petId}/certificate"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/certificate"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
         formBody["file"] = options._file
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf("application/json"),
-                "multipart/form-data",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf("application/json"),
+            "multipart/form-data",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.uploadPetCertificate",
-                metadata = UPLOAD_PET_CERTIFICATE_METADATA,
+            operation = "PetApi.uploadPetCertificate",
+            metadata = UPLOAD_PET_CERTIFICATE_METADATA,
         )
     }
 
@@ -7220,11 +10122,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload the pet's adoption certificate",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetCertificateWithStreamingResponse(petId: Long, options: UploadPetCertificateOptions): ByteStream =
-        openStream(uploadPetCertificateDescribed(petId, options))
+    override suspend fun uploadPetCertificateWithStreamingResponse(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): ByteStream = openStream(uploadPetCertificateDescribed(petId, options))
 
     /**
      * Attach a vet document or health record
@@ -7245,11 +10163,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocument(petId: Long, options: UploadPetDocumentOptions): ApiResponse {
-        return uploadPetDocumentWithHttpInfo(
+    override suspend fun uploadPetDocument(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): ApiResponse =
+        uploadPetDocumentWithHttpInfo(
             petId,
             options,
         ).let { result ->
@@ -7260,7 +10195,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Attach a vet document or health record, with its status code, headers and body.
@@ -7275,14 +10209,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocumentWithHttpInfo(petId: Long, options: UploadPetDocumentOptions): ApiResult<ApiResponse> {
-        return invokeForResult<ApiResponse>(
-                uploadPetDocumentDescribed(petId, options),
+    override suspend fun uploadPetDocumentWithHttpInfo(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): ApiResult<ApiResponse> =
+        invokeForResult<ApiResponse>(
+            uploadPetDocumentDescribed(petId, options),
         )
-    }
 
     /**
      * Builds the request of [uploadPetDocument] without sending it: the method, the URL, the headers with the credential and the body.
@@ -7297,14 +10247,33 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocumentAsRequest(petId: Long, options: UploadPetDocumentOptions): BuiltRequest =
-        buildRequest(uploadPetDocumentDescribed(petId, options))
+    override suspend fun uploadPetDocumentAsRequest(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): BuiltRequest = buildRequest(uploadPetDocumentDescribed(petId, options))
 
-    /* Checks the arguments of uploadPetDocument and describes its call, for every method that sends or builds it. */
-    private fun uploadPetDocumentDescribed(petId: Long, options: UploadPetDocumentOptions): DescribedCall {
+    // Checks the arguments of uploadPetDocument and describes its call, for every method that sends or builds it.
+    private fun uploadPetDocumentDescribed(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.uploadPetDocument"
         }
@@ -7312,55 +10281,59 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'file' when calling PetApi.uploadPetDocument"
         }
         var path =
-                "/pet/{petId}/documents"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/documents"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         val formBody = mutableMapOf<String, Any?>()
         formBody["file"] = options._file
         if (options.documentType != null) {
-        formBody["documentType"] = options.documentType
+            formBody["documentType"] = options.documentType
         }
         if (options.notes != null) {
-        formBody["notes"] = options.notes
+            formBody["notes"] = options.notes
         }
         if (options.isPrimary != null) {
-        formBody["isPrimary"] = options.isPrimary
+            formBody["isPrimary"] = options.isPrimary
         }
         if (options.pageCount != null) {
-        formBody["pageCount"] = options.pageCount
+            formBody["pageCount"] = options.pageCount
         }
         if (options.takenAt != null) {
-        formBody["takenAt"] = options.takenAt
+            formBody["takenAt"] = options.takenAt
         }
         if (options.swatch != null) {
-        formBody["swatch"] = options.swatch
+            formBody["swatch"] = options.swatch
         }
 
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                listOf("application/json"),
-                "multipart/form-data",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options.timeout,
-                maxRetries = options.maxRetries,
-                headers = options.headers,
-                rawQuery = options.rawQuery,
-                rawBody = options.rawBody,
-                omitHeaders = options.omitHeaders,
-                requestUrl = options.requestUrl,
-                shouldRetry = options.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            formBody,
+            listOf("application/json"),
+            "multipart/form-data",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options.timeout,
+            maxRetries = options.maxRetries,
+            headers = options.headers,
+            rawQuery = options.rawQuery,
+            rawBody = options.rawBody,
+            omitHeaders = options.omitHeaders,
+            requestUrl = options.requestUrl,
+            shouldRetry = options.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.uploadPetDocument",
-                metadata = UPLOAD_PET_DOCUMENT_METADATA,
+            operation = "PetApi.uploadPetDocument",
+            metadata = UPLOAD_PET_DOCUMENT_METADATA,
         )
     }
 
@@ -7377,11 +10350,27 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocumentWithStreamingResponse(petId: Long, options: UploadPetDocumentOptions): ByteStream =
-        openStream(uploadPetDocumentDescribed(petId, options))
+    override suspend fun uploadPetDocumentWithStreamingResponse(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): ByteStream = openStream(uploadPetDocumentDescribed(petId, options))
 
     /**
      * Attach a vet document or health record
@@ -7402,11 +10391,29 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocumentOctet(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions?): ApiResponse {
-        return uploadPetDocumentOctetWithHttpInfo(
+    override suspend fun uploadPetDocumentOctet(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions?,
+    ): ApiResponse =
+        uploadPetDocumentOctetWithHttpInfo(
             petId,
             body,
             options,
@@ -7418,7 +10425,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Attach a vet document or health record, with its status code, headers and body.
@@ -7433,14 +10439,31 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocumentOctetWithHttpInfo(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions?): ApiResult<ApiResponse> {
-        return invokeForResult<ApiResponse>(
-                uploadPetDocumentOctetDescribed(petId, body, options),
+    override suspend fun uploadPetDocumentOctetWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions?,
+    ): ApiResult<ApiResponse> =
+        invokeForResult<ApiResponse>(
+            uploadPetDocumentOctetDescribed(petId, body, options),
         )
-    }
 
     /**
      * Builds the request of [uploadPetDocumentOctet] without sending it: the method, the URL, the headers with the credential and the body.
@@ -7455,14 +10478,35 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocumentOctetAsRequest(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions?): BuiltRequest =
-        buildRequest(uploadPetDocumentOctetDescribed(petId, body, options))
+    override suspend fun uploadPetDocumentOctetAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions?,
+    ): BuiltRequest = buildRequest(uploadPetDocumentOctetDescribed(petId, body, options))
 
-    /* Checks the arguments of uploadPetDocumentOctet and describes its call, for every method that sends or builds it. */
-    private fun uploadPetDocumentOctetDescribed(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions?): DescribedCall {
+    // Checks the arguments of uploadPetDocumentOctet and describes its call, for every method that sends or builds it.
+    private fun uploadPetDocumentOctetDescribed(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.uploadPetDocumentOctet"
         }
@@ -7470,34 +10514,38 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'body' when calling PetApi.uploadPetDocumentOctet"
         }
         var path =
-                "/pet/{petId}/documents"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/documents"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                body,
-                listOf("application/json"),
-                "application/octet-stream",
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "POST",
+            path,
+            queryParams,
+            headerParams,
+            body,
+            listOf("application/json"),
+            "application/octet-stream",
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                operation = "PetApi.uploadPetDocumentOctet",
-                metadata = UPLOAD_PET_DOCUMENT_OCTET_METADATA,
+            operation = "PetApi.uploadPetDocumentOctet",
+            metadata = UPLOAD_PET_DOCUMENT_OCTET_METADATA,
         )
     }
 
@@ -7514,11 +10562,28 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Attach a vet document or health record",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetDocumentOctetWithStreamingResponse(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions?): ByteStream =
-        openStream(uploadPetDocumentOctetDescribed(petId, body, options))
+    override suspend fun uploadPetDocumentOctetWithStreamingResponse(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions?,
+    ): ByteStream = openStream(uploadPetDocumentOctetDescribed(petId, body, options))
 
     /**
      * Upload a scan of the pet's paperwork
@@ -7540,11 +10605,30 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload a scan of the pet's paperwork",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetScan(petId: Long, body: BodySource, options: UploadPetScanOptions?, requestContentType: String?): ByteStream {
-        return uploadPetScanWithHttpInfo(
+    override suspend fun uploadPetScan(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetScanOptions?,
+        requestContentType: String?,
+    ): ByteStream =
+        uploadPetScanWithHttpInfo(
             petId,
             body,
             options,
@@ -7557,7 +10641,6 @@ class PetApi : BaseApi, PetApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Upload a scan of the pet's paperwork, with its status code, headers and body.
@@ -7572,14 +10655,32 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload a scan of the pet's paperwork",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetScanWithHttpInfo(petId: Long, body: BodySource, options: UploadPetScanOptions?, requestContentType: String?): ApiResult<ByteStream> {
-        return invokeForStream(
-                uploadPetScanDescribed(petId, body, options, requestContentType),
+    override suspend fun uploadPetScanWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetScanOptions?,
+        requestContentType: String?,
+    ): ApiResult<ByteStream> =
+        invokeForStream(
+            uploadPetScanDescribed(petId, body, options, requestContentType),
         )
-    }
 
     /**
      * Builds the request of [uploadPetScan] without sending it: the method, the URL, the headers with the credential and the body.
@@ -7594,14 +10695,37 @@ class PetApi : BaseApi, PetApiInterface {
         tags = ["pet"],
         summary = "Upload a scan of the pet's paperwork",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    override suspend fun uploadPetScanAsRequest(petId: Long, body: BodySource, options: UploadPetScanOptions?, requestContentType: String?): BuiltRequest =
-        buildRequest(uploadPetScanDescribed(petId, body, options, requestContentType))
+    override suspend fun uploadPetScanAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetScanOptions?,
+        requestContentType: String?,
+    ): BuiltRequest = buildRequest(uploadPetScanDescribed(petId, body, options, requestContentType))
 
-    /* Checks the arguments of uploadPetScan and describes its call, for every method that sends or builds it. */
-    private fun uploadPetScanDescribed(petId: Long, body: BodySource, options: UploadPetScanOptions?, requestContentType: String?): DescribedCall {
+    // Checks the arguments of uploadPetScan and describes its call, for every method that sends or builds it.
+    private fun uploadPetScanDescribed(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetScanOptions?,
+        requestContentType: String?,
+    ): DescribedCall {
         requireNotNull(petId) {
             "Missing the required parameter 'petId' when calling PetApi.uploadPetScan"
         }
@@ -7609,49 +10733,61 @@ class PetApi : BaseApi, PetApiInterface {
             "Missing the required parameter 'body' when calling PetApi.uploadPetScan"
         }
         var path =
-                "/pet/{petId}/scan"
-                        .replace(
-                                "{" + "petId" + "}",
-                                ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String)
+            "/pet/{petId}/scan"
+                .replace(
+                    "{" + "petId" + "}",
+                    ValueSerializer.serializeStyled("petId", petId, "path", "integer", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         // Reject an unrecognised requestContentType client-side so a typo never
         // rides the wire as an undeclared Content-Type (matching java/elixir and
         // the other SDKs); null defaults to the first declared type.
         val declaredConsumes = listOf("image/*")
-        val effectiveRequestContentType = when {
-            requestContentType == null -> "application/octet-stream"
+        val effectiveRequestContentType =
+            when {
+                requestContentType == null -> "application/octet-stream"
             /* D216: a concrete type inside a declared media range is accepted;
              * a range itself is never sent as a Content-Type. */
-            '*' !in requestContentType && (requestContentType in declaredConsumes ||
-                requestContentType.substringBefore(';').trim().lowercase().let { essence ->
-                    essence.count { it == '/' } == 1 && !essence.startsWith('/') && !essence.endsWith('/') &&
-                        ' ' !in essence && listOf("image/").any { essence.startsWith(it) }
-                }) -> requestContentType
-            else -> throw IllegalArgumentException(
-                "Unsupported request content-type '$requestContentType' for uploadPetScan; declared types are $declaredConsumes")
-        }
+                '*' !in requestContentType &&
+                    (
+                        requestContentType in declaredConsumes ||
+                            requestContentType.substringBefore(';').trim().lowercase().let { essence ->
+                                essence.count { it == '/' } == 1 &&
+                                    !essence.startsWith('/') &&
+                                    !essence.endsWith('/') &&
+                                    ' ' !in essence &&
+                                    listOf("image/").any { essence.startsWith(it) }
+                            }
+                    ) -> requestContentType
+                else -> throw IllegalArgumentException(
+                    "Unsupported request content-type '$requestContentType' for uploadPetScan; declared types are $declaredConsumes",
+                )
+            }
         return DescribedCall(
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                body,
-                listOf("*/*"),
-                effectiveRequestContentType,
-                schemeAuthenticator("petStoreBasic", "petStoreBearer"),
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ApiException.describedFactory("Pet not found")
+            "PUT",
+            path,
+            queryParams,
+            headerParams,
+            body,
+            listOf("*/*"),
+            effectiveRequestContentType,
+            schemeAuthenticator("petStoreBasic", "petStoreBearer"),
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ApiException
+                            .describedFactory("Pet not found"),
                 ),
-                metadata = UPLOAD_PET_SCAN_METADATA,
+            metadata = UPLOAD_PET_SCAN_METADATA,
         )
     }
 

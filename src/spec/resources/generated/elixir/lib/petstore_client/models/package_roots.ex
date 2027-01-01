@@ -18,16 +18,16 @@ defmodule PetstoreClient.Models.PackageRoots do
     @moduledoc "Allowed values of PackageRoots.kind"
 
     @typedoc "One of the allowed enum atoms for PackageRoots.kind."
-    @type t :: :"alpha" | :"beta" | :"node"
+    @type t :: :alpha | :beta | :node
 
     @doc "Represents the value \"alpha\"."
-    def alpha, do: :"alpha"
+    def alpha, do: :alpha
 
     @doc "Represents the value \"beta\"."
-    def beta, do: :"beta"
+    def beta, do: :beta
 
     @doc "Represents the value \"node\"."
-    def node, do: :"node"
+    def node, do: :node
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -37,9 +37,9 @@ defmodule PetstoreClient.Models.PackageRoots do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"alpha"), do: "alpha"
-    def value(:"beta"), do: "beta"
-    def value(:"node"), do: "node"
+    def value(:alpha), do: "alpha"
+    def value(:beta), do: "beta"
+    def value(:node), do: "node"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -47,9 +47,9 @@ defmodule PetstoreClient.Models.PackageRoots do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("alpha"), do: :"alpha"
-    def from_value("beta"), do: :"beta"
-    def from_value("node"), do: :"node"
+    def from_value("alpha"), do: :alpha
+    def from_value("beta"), do: :beta
+    def from_value("node"), do: :node
     def from_value(value), do: {:error, value}
   end
 
@@ -57,10 +57,10 @@ defmodule PetstoreClient.Models.PackageRoots do
     @moduledoc "Allowed values of PackageRoots.ui:control"
 
     @typedoc "One of the allowed enum atoms for PackageRoots.ui:control."
-    @type t :: :"input"
+    @type t :: :input
 
     @doc "Represents the value \"input\"."
-    def input, do: :"input"
+    def input, do: :input
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -70,7 +70,7 @@ defmodule PetstoreClient.Models.PackageRoots do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"input"), do: "input"
+    def value(:input), do: "input"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -78,7 +78,7 @@ defmodule PetstoreClient.Models.PackageRoots do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("input"), do: :"input"
+    def from_value("input"), do: :input
     def from_value(value), do: {:error, value}
   end
 
@@ -181,5 +181,4 @@ defmodule PetstoreClient.Models.PackageRoots do
       ui_control: "Enum<input=input>"
     }
   end
-
 end

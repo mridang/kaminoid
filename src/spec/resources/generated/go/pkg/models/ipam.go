@@ -49,8 +49,7 @@ func (o IPAM) WithoutDriver() IPAM {
 
 // NewIPAM creates a new IPAM instance.
 func NewIPAM() *IPAM {
-	return &IPAM{
-	}
+	return &IPAM{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

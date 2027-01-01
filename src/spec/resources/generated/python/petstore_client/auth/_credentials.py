@@ -12,13 +12,16 @@ from typing import Optional, Union, overload
 
 from ..secret_string import SecretString
 
+
 @overload
 def resolve_credential(passed: Optional[str], env_name: str, what: str) -> str: ...
+
 
 @overload
 def resolve_credential(
     passed: Optional[Union[str, SecretString]], env_name: str, what: str
 ) -> Union[str, SecretString]: ...
+
 
 def resolve_credential(
     passed: Optional[Union[str, SecretString]], env_name: str, what: str

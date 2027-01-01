@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,932 +11,1260 @@
 package com.example.petstore.api;
 
 import com.example.petstore.ApiClient;
-import com.example.petstore.errors.ApiException;
 import com.example.petstore.ApiResult;
 import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.JsonLinesStream;
-import com.example.petstore.Paginator;
-import com.example.petstore.SseStream;
-import com.example.petstore.StreamOptions;
 import com.example.petstore.Configuration;
-import com.example.petstore.auth.Authenticator;
-import com.example.petstore.models.Adoption;
-import com.example.petstore.models.AdoptionResult;
-import java.math.BigDecimal;
-import java.util.List;
-import java.time.LocalDate;
-import com.example.petstore.models.Pet;
-import java.util.UUID;
-import com.example.petstore.BodySource;
-import java.util.Map;
 import com.example.petstore.api.options.CreateAdoptionOptions;
 import com.example.petstore.api.options.FindPetsByStatusOptions;
 import com.example.petstore.api.options.GetAdoptionOptions;
 import com.example.petstore.api.options.UploadAdoptionContractOptions;
+import com.example.petstore.auth.Authenticator;
+import com.example.petstore.errors.ApiException;
+import com.example.petstore.models.Adoption;
+import com.example.petstore.models.AdoptionResult;
+import com.example.petstore.models.Pet;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import javax.annotation.Nullable;
 
 /**
- * AdoptionsApi provides methods for the Adoptions API group.
- * Pet adoption requests and their signed contracts
+ * AdoptionsApi provides methods for the Adoptions API group. Pet adoption requests and their signed
+ * contracts
  */
 public class AdoptionsApi extends BaseApi implements AdoptionsApiInterface {
 
-    private static final java.lang.reflect.Type createAdoptionTypeRef =
-            new TypeReference<Adoption>() {}.getType();
+  private static final java.lang.reflect.Type createAdoptionTypeRef =
+      new TypeReference<Adoption>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata CREATE_ADOPTION_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "createAdoption",
-                    "POST",
-                    "/adoptions",
-                    List.of("adoptions", "pet"),
-                    "Create an adoption request",
-                    false,
-                    List.of(List.of(new com.example.petstore.SecurityRequirement("adoptionAuth", List.of("adoptions:write")))),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata CREATE_ADOPTION_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "createAdoption",
+          "POST",
+          "/adoptions",
+          List.of("adoptions", "pet"),
+          "Create an adoption request",
+          false,
+          List.of(
+              List.of(
+                  new com.example.petstore.SecurityRequirement(
+                      "adoptionAuth", List.of("adoptions:write")))),
+          orderedEntries());
 
-    private static final java.lang.reflect.Type findPetsByStatusTypeRef =
-            new TypeReference<List<Pet>>() {}.getType();
+  private static final java.lang.reflect.Type findPetsByStatusTypeRef =
+      new TypeReference<List<Pet>>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata FIND_PETS_BY_STATUS_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "findPetsByStatus",
-                    "GET",
-                    "/pet/findByStatus",
-                    List.of("pet", "adoptions"),
-                    "Finds Pets by status",
-                    true,
-                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())), List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
-                    orderedEntries(Map.entry("x-speakeasy-deprecation-message", "\"Listing by status moved to the paged catalog\""), Map.entry("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""), Map.entry("x-ms-deprecation", "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")));
+  private static final com.example.petstore.OperationMetadata FIND_PETS_BY_STATUS_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "findPetsByStatus",
+          "GET",
+          "/pet/findByStatus",
+          List.of("pet", "adoptions"),
+          "Finds Pets by status",
+          true,
+          List.of(
+              List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())),
+              List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
+          orderedEntries(
+              Map.entry(
+                  "x-speakeasy-deprecation-message",
+                  "\"Listing by status moved to the paged catalog\""),
+              Map.entry("x-speakeasy-deprecation-replacement", "\"listPetCatalog\""),
+              Map.entry(
+                  "x-ms-deprecation",
+                  "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")));
 
-    private static final java.lang.reflect.Type getAdoptionTypeRef =
-            new TypeReference<AdoptionResult>() {}.getType();
+  private static final java.lang.reflect.Type getAdoptionTypeRef =
+      new TypeReference<AdoptionResult>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata GET_ADOPTION_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "getAdoption",
-                    "GET",
-                    "/adoptions/{adoptionId}",
-                    List.of("adoptions"),
-                    "Fetch the decision on an adoption",
-                    false,
-                    List.of(List.of(new com.example.petstore.SecurityRequirement("adoptionClientAuth", List.of("adoptions:read")))),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata GET_ADOPTION_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "getAdoption",
+          "GET",
+          "/adoptions/{adoptionId}",
+          List.of("adoptions"),
+          "Fetch the decision on an adoption",
+          false,
+          List.of(
+              List.of(
+                  new com.example.petstore.SecurityRequirement(
+                      "adoptionClientAuth", List.of("adoptions:read")))),
+          orderedEntries());
 
-    private static final com.example.petstore.OperationMetadata UPLOAD_ADOPTION_CONTRACT_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "uploadAdoptionContract",
-                    "PUT",
-                    "/adoptions/{adoptionId}/contract",
-                    List.of("adoptions"),
-                    "Upload the signed adoption contract",
-                    false,
-                    List.of(List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())), List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata UPLOAD_ADOPTION_CONTRACT_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "uploadAdoptionContract",
+          "PUT",
+          "/adoptions/{adoptionId}/contract",
+          List.of("adoptions"),
+          "Upload the signed adoption contract",
+          false,
+          List.of(
+              List.of(new com.example.petstore.SecurityRequirement("petStoreBasic", List.of())),
+              List.of(new com.example.petstore.SecurityRequirement("petStoreBearer", List.of()))),
+          orderedEntries());
 
-    /** Creates an instance with the default client and configuration. */
-    public AdoptionsApi() {
-        super();
+  /** Creates an instance with the default client and configuration. */
+  public AdoptionsApi() {
+    super();
+  }
+
+  /**
+   * Creates an instance with the given client and configuration.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   */
+  public AdoptionsApi(ApiClient apiClient, Configuration config) {
+    super(apiClient, config);
+  }
+
+  /**
+   * Creates an instance with the given client, configuration, and authenticator.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   * @param authenticator the default authenticator, or {@code null} for none
+   */
+  public AdoptionsApi(
+      ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
+    super(apiClient, config, authenticator);
+  }
+
+  /**
+   * Creates an instance with the given client, configuration, default authenticator and one
+   * credential per security scheme. Each operation uses the credential of the first scheme its spec
+   * lists that is held here, and falls back to {@code authenticator} when it holds none.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   * @param authenticator the default authenticator, or {@code null} for none
+   * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
+   */
+  public AdoptionsApi(
+      ApiClient apiClient,
+      Configuration config,
+      @Nullable Authenticator authenticator,
+      Map<String, Authenticator> schemeAuthenticators) {
+    super(apiClient, config, authenticator, schemeAuthenticators);
+  }
+
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoption (required)
+   * @return {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "createAdoption",
+      method = "POST",
+      urlTemplate = "/adoptions",
+      tags = {"adoptions", "pet"},
+      summary = "Create an adoption request",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionAuth",
+              scopes = {"adoptions:write"})
+        })
+      },
+      extensions = {})
+  @Override
+  public Adoption createAdoption(Adoption adoption) {
+    return createAdoption(adoption, null);
+  }
+
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoption (required)
+   * @return the API result wrapping {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "createAdoption",
+      method = "POST",
+      urlTemplate = "/adoptions",
+      tags = {"adoptions", "pet"},
+      summary = "Create an adoption request",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionAuth",
+              scopes = {"adoptions:write"})
+        })
+      },
+      extensions = {})
+  @Override
+  public ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption) {
+    return createAdoptionWithHttpInfo(adoption, null);
+  }
+
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write) Requires the OAuth scopes `adoptions:write` of
+   * `adoptionAuth`.
+   *
+   * @param adoption (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "createAdoption",
+      method = "POST",
+      urlTemplate = "/adoptions",
+      tags = {"adoptions", "pet"},
+      summary = "Create an adoption request",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionAuth",
+              scopes = {"adoptions:write"})
+        })
+      },
+      extensions = {})
+  @Override
+  public Adoption createAdoption(Adoption adoption, @Nullable CreateAdoptionOptions options) {
+    return requireBody(createAdoptionWithHttpInfo(adoption, options), "createAdoption");
+  }
+
+  /**
+   * Create an adoption request, with its status code, headers and body.
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * @param adoption (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "createAdoption",
+      method = "POST",
+      urlTemplate = "/adoptions",
+      tags = {"adoptions", "pet"},
+      summary = "Create an adoption request",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionAuth",
+              scopes = {"adoptions:write"})
+        })
+      },
+      extensions = {})
+  @Override
+  public ApiResult<Adoption> createAdoptionWithHttpInfo(
+      Adoption adoption, @Nullable CreateAdoptionOptions options) {
+    DescribedCall call = createAdoptionDescribed(adoption, options);
+    return invokeForResult(call, createAdoptionTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "createAdoption",
+      method = "POST",
+      urlTemplate = "/adoptions",
+      tags = {"adoptions", "pet"},
+      summary = "Create an adoption request",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionAuth",
+              scopes = {"adoptions:write"})
+        })
+      },
+      extensions = {})
+  @Override
+  public BuiltRequest createAdoptionAsRequest(
+      Adoption adoption, @Nullable CreateAdoptionOptions options) {
+    return buildRequest(createAdoptionDescribed(adoption, options), null);
+  }
+
+  /* Checks the arguments of createAdoption and describes its call, for every method that sends or builds it. */
+  private DescribedCall createAdoptionDescribed(
+      Adoption adoption, @Nullable CreateAdoptionOptions options) {
+    if (adoption == null) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'adoption' when calling AdoptionsApi.createAdoption");
     }
-
-    /**
-     * Creates an instance with the given client and configuration.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     */
-    public AdoptionsApi(ApiClient apiClient, Configuration config) {
-        super(apiClient, config);
+    String path = "/adoptions";
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "createAdoption",
+        "POST",
+        path,
+        queryParams,
+        headerParams,
+        adoption,
+        List.of("application/json"),
+        "application/json",
+        resolveSchemeAuth(
+            java.util.Map.of("adoptionAuth", java.util.List.of("adoptions:write")), "adoptionAuth"),
+        callTimeout,
+        callMaxRetries,
+        null,
+        CREATE_ADOPTION_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    /**
-     * Creates an instance with the given client, configuration, and authenticator.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     * @param authenticator the default authenticator, or {@code null} for none
-     */
-    public AdoptionsApi(ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
-        super(apiClient, config, authenticator);
+  @com.example.petstore.OperationDetails(
+      operationId = "createAdoption",
+      method = "POST",
+      urlTemplate = "/adoptions",
+      tags = {"adoptions", "pet"},
+      summary = "Create an adoption request",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionAuth",
+              scopes = {"adoptions:write"})
+        })
+      },
+      extensions = {})
+  @Override
+  public ByteStream createAdoptionWithStreamingResponse(
+      Adoption adoption, @Nullable CreateAdoptionOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(createAdoptionDescribed(adoption, options)).data());
+  }
+
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   */
+  @Deprecated
+  @com.example.petstore.OperationDetails(
+      operationId = "findPetsByStatus",
+      method = "GET",
+      urlTemplate = "/pet/findByStatus",
+      tags = {"pet", "adoptions"},
+      summary = "Finds Pets by status",
+      deprecated = true,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-message",
+            value = "\"Listing by status moved to the paged catalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-replacement",
+            value = "\"listPetCatalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-ms-deprecation",
+            value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")
+      })
+  @Override
+  public List<Pet> findPetsByStatus() {
+    return findPetsByStatus(null);
+  }
+
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return the API result wrapping {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   */
+  @Deprecated
+  @com.example.petstore.OperationDetails(
+      operationId = "findPetsByStatus",
+      method = "GET",
+      urlTemplate = "/pet/findByStatus",
+      tags = {"pet", "adoptions"},
+      summary = "Finds Pets by status",
+      deprecated = true,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-message",
+            value = "\"Listing by status moved to the paged catalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-replacement",
+            value = "\"listPetCatalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-ms-deprecation",
+            value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")
+      })
+  @Override
+  public ApiResult<List<Pet>> findPetsByStatusWithHttpInfo() {
+    return findPetsByStatusWithHttpInfo(null);
+  }
+
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use
+   *     listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on
+   *     2027-01-31.
+   * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
+   */
+  @Deprecated
+  @com.example.petstore.OperationDetails(
+      operationId = "findPetsByStatus",
+      method = "GET",
+      urlTemplate = "/pet/findByStatus",
+      tags = {"pet", "adoptions"},
+      summary = "Finds Pets by status",
+      deprecated = true,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-message",
+            value = "\"Listing by status moved to the paged catalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-replacement",
+            value = "\"listPetCatalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-ms-deprecation",
+            value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")
+      })
+  @Override
+  public List<Pet> findPetsByStatus(@Nullable FindPetsByStatusOptions options) {
+    return requireBody(findPetsByStatusWithHttpInfo(options), "findPetsByStatus");
+  }
+
+  /**
+   * Finds Pets by status, with its status code, headers and body.
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the API result wrapping {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use
+   *     listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on
+   *     2027-01-31.
+   * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
+   */
+  @Deprecated
+  @com.example.petstore.OperationDetails(
+      operationId = "findPetsByStatus",
+      method = "GET",
+      urlTemplate = "/pet/findByStatus",
+      tags = {"pet", "adoptions"},
+      summary = "Finds Pets by status",
+      deprecated = true,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-message",
+            value = "\"Listing by status moved to the paged catalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-replacement",
+            value = "\"listPetCatalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-ms-deprecation",
+            value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")
+      })
+  @Override
+  public ApiResult<List<Pet>> findPetsByStatusWithHttpInfo(
+      @Nullable FindPetsByStatusOptions options) {
+    DescribedCall call = findPetsByStatusDescribed(options);
+    return invokeForResult(call, findPetsByStatusTypeRef, null);
+  }
+
+  @Deprecated
+  @com.example.petstore.OperationDetails(
+      operationId = "findPetsByStatus",
+      method = "GET",
+      urlTemplate = "/pet/findByStatus",
+      tags = {"pet", "adoptions"},
+      summary = "Finds Pets by status",
+      deprecated = true,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-message",
+            value = "\"Listing by status moved to the paged catalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-replacement",
+            value = "\"listPetCatalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-ms-deprecation",
+            value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")
+      })
+  @Override
+  public BuiltRequest findPetsByStatusAsRequest(@Nullable FindPetsByStatusOptions options) {
+    return buildRequest(findPetsByStatusDescribed(options), null);
+  }
+
+  /* Checks the arguments of findPetsByStatus and describes its call, for every method that sends or builds it. */
+  private DescribedCall findPetsByStatusDescribed(@Nullable FindPetsByStatusOptions options) {
+    String path = "/pet/findByStatus";
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    if (options != null && options.status() != null) {
+      ValueSerializer.putQuery(
+          queryParams,
+          "status",
+          ValueSerializer.serializeStyled(
+              "status", options.status(), "query", "string", null, "form", true),
+          false);
     }
-
-    /**
-     * Creates an instance with the given client, configuration, default authenticator and one
-     * credential per security scheme. Each operation uses the credential of the first scheme its
-     * spec lists that is held here, and falls back to {@code authenticator} when it holds none.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     * @param authenticator the default authenticator, or {@code null} for none
-     * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
-     */
-    public AdoptionsApi(
-            ApiClient apiClient,
-            Configuration config,
-            @Nullable Authenticator authenticator,
-            Map<String, Authenticator> schemeAuthenticators) {
-        super(apiClient, config, authenticator, schemeAuthenticators);
+    if (options != null && options.filter() != null) {
+      queryParams.putAll(ValueSerializer.serializeDeepObject("filter", options.filter()));
     }
-
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoption  (required)
-     * @return {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "createAdoption",
-            method = "POST",
-            urlTemplate = "/adoptions",
-            tags = { "adoptions", "pet" },
-            summary = "Create an adoption request",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionAuth", scopes = { "adoptions:write" }) }) },
-            extensions = {  })
-    @Override
-    public Adoption createAdoption(Adoption adoption) {
-        return createAdoption(adoption, null);
+    if (options != null && options.bornAfter() != null) {
+      ValueSerializer.putQuery(
+          queryParams,
+          "bornAfter",
+          ValueSerializer.serializeStyled(
+              "bornAfter", options.bornAfter(), "query", "date", null, "form", true),
+          false);
     }
-
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoption  (required)
-     * @return the API result wrapping {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "createAdoption",
-            method = "POST",
-            urlTemplate = "/adoptions",
-            tags = { "adoptions", "pet" },
-            summary = "Create an adoption request",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionAuth", scopes = { "adoptions:write" }) }) },
-            extensions = {  })
-    @Override
-    public ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption) {
-        return createAdoptionWithHttpInfo(adoption, null);
+    if (options != null && options.n2ndPage() != null) {
+      ValueSerializer.putQuery(
+          queryParams,
+          "2ndPage",
+          ValueSerializer.serializeStyled(
+              "2ndPage", options.n2ndPage(), "query", "integer", null, "form", true),
+          false);
     }
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
-     * @param adoption  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "createAdoption",
-            method = "POST",
-            urlTemplate = "/adoptions",
-            tags = { "adoptions", "pet" },
-            summary = "Create an adoption request",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionAuth", scopes = { "adoptions:write" }) }) },
-            extensions = {  })
-    @Override
-    public Adoption createAdoption(Adoption adoption, @Nullable CreateAdoptionOptions options) {
-        return requireBody(createAdoptionWithHttpInfo(adoption, options), "createAdoption");
+    Map<String, String> headerParams = new HashMap<>();
+    if (options != null && options.reportDate() != null) {
+      headerParams.put(
+          "Report-Date",
+          (String)
+              ValueSerializer.serializeStyled(
+                  "Report-Date", options.reportDate(), "header", "date", null, "simple", false));
     }
-
-    /**
-     * Create an adoption request, with its status code, headers and body.
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     * @param adoption  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "createAdoption",
-            method = "POST",
-            urlTemplate = "/adoptions",
-            tags = { "adoptions", "pet" },
-            summary = "Create an adoption request",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionAuth", scopes = { "adoptions:write" }) }) },
-            extensions = {  })
-    @Override
-    public ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption, @Nullable CreateAdoptionOptions options) {
-        DescribedCall call = createAdoptionDescribed(adoption, options);
-        return invokeForResult(
-                call,
-                createAdoptionTypeRef,
-                null);
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "findPetsByStatus",
+        "GET",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "400",
+                com.example.petstore.errors.ApiException.describedFactory("Invalid status value"))),
+        FIND_PETS_BY_STATUS_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    @com.example.petstore.OperationDetails(
-            operationId = "createAdoption",
-            method = "POST",
-            urlTemplate = "/adoptions",
-            tags = { "adoptions", "pet" },
-            summary = "Create an adoption request",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionAuth", scopes = { "adoptions:write" }) }) },
-            extensions = {  })
-    @Override
-    public BuiltRequest createAdoptionAsRequest(Adoption adoption, @Nullable CreateAdoptionOptions options) {
-        return buildRequest(createAdoptionDescribed(adoption, options), null);
+  @Deprecated
+  @com.example.petstore.OperationDetails(
+      operationId = "findPetsByStatus",
+      method = "GET",
+      urlTemplate = "/pet/findByStatus",
+      tags = {"pet", "adoptions"},
+      summary = "Finds Pets by status",
+      deprecated = true,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-message",
+            value = "\"Listing by status moved to the paged catalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-speakeasy-deprecation-replacement",
+            value = "\"listPetCatalog\""),
+        @com.example.petstore.OperationDetails.Extension(
+            name = "x-ms-deprecation",
+            value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")
+      })
+  @Override
+  public ByteStream findPetsByStatusWithStreamingResponse(
+      @Nullable FindPetsByStatusOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(findPetsByStatusDescribed(options)).data());
+  }
+
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @return {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getAdoption",
+      method = "GET",
+      urlTemplate = "/adoptions/{adoptionId}",
+      tags = {"adoptions"},
+      summary = "Fetch the decision on an adoption",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionClientAuth",
+              scopes = {"adoptions:read"})
+        })
+      },
+      extensions = {})
+  @Override
+  public AdoptionResult getAdoption(UUID adoptionId) {
+    return getAdoption(adoptionId, null);
+  }
+
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @return the API result wrapping {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getAdoption",
+      method = "GET",
+      urlTemplate = "/adoptions/{adoptionId}",
+      tags = {"adoptions"},
+      summary = "Fetch the decision on an adoption",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionClientAuth",
+              scopes = {"adoptions:read"})
+        })
+      },
+      extensions = {})
+  @Override
+  public ApiResult<AdoptionResult> getAdoptionWithHttpInfo(UUID adoptionId) {
+    return getAdoptionWithHttpInfo(adoptionId, null);
+  }
+
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read) Requires the OAuth scopes `adoptions:read` of
+   * `adoptionClientAuth`.
+   *
+   * @param adoptionId (required)
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getAdoption",
+      method = "GET",
+      urlTemplate = "/adoptions/{adoptionId}",
+      tags = {"adoptions"},
+      summary = "Fetch the decision on an adoption",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionClientAuth",
+              scopes = {"adoptions:read"})
+        })
+      },
+      extensions = {})
+  @Override
+  public AdoptionResult getAdoption(UUID adoptionId, @Nullable GetAdoptionOptions options) {
+    return requireBody(getAdoptionWithHttpInfo(adoptionId, options), "getAdoption");
+  }
+
+  /**
+   * Fetch the decision on an adoption, with its status code, headers and body.
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * @param adoptionId (required)
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the API result wrapping {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getAdoption",
+      method = "GET",
+      urlTemplate = "/adoptions/{adoptionId}",
+      tags = {"adoptions"},
+      summary = "Fetch the decision on an adoption",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionClientAuth",
+              scopes = {"adoptions:read"})
+        })
+      },
+      extensions = {})
+  @Override
+  public ApiResult<AdoptionResult> getAdoptionWithHttpInfo(
+      UUID adoptionId, @Nullable GetAdoptionOptions options) {
+    DescribedCall call = getAdoptionDescribed(adoptionId, options);
+    return invokeForResult(call, getAdoptionTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "getAdoption",
+      method = "GET",
+      urlTemplate = "/adoptions/{adoptionId}",
+      tags = {"adoptions"},
+      summary = "Fetch the decision on an adoption",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionClientAuth",
+              scopes = {"adoptions:read"})
+        })
+      },
+      extensions = {})
+  @Override
+  public BuiltRequest getAdoptionAsRequest(UUID adoptionId, @Nullable GetAdoptionOptions options) {
+    return buildRequest(getAdoptionDescribed(adoptionId, options), null);
+  }
+
+  /* Checks the arguments of getAdoption and describes its call, for every method that sends or builds it. */
+  private DescribedCall getAdoptionDescribed(
+      UUID adoptionId, @Nullable GetAdoptionOptions options) {
+    if (adoptionId == null) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'adoptionId' when calling AdoptionsApi.getAdoption");
     }
-
-    /* Checks the arguments of createAdoption and describes its call, for every method that sends or builds it. */
-    private DescribedCall createAdoptionDescribed(Adoption adoption, @Nullable CreateAdoptionOptions options) {
-        if (adoption == null) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'adoption' when calling AdoptionsApi.createAdoption");
-        }
-        String path = "/adoptions";
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "createAdoption",
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                adoption,
-                List.of("application/json"),
-                "application/json",
-                resolveSchemeAuth(java.util.Map.of("adoptionAuth", java.util.List.of("adoptions:write")), "adoptionAuth"),
-                callTimeout,
-                callMaxRetries,
-                null,
-                CREATE_ADOPTION_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
+    String path =
+        "/adoptions/{adoptionId}"
+            .replace(
+                "{" + "adoptionId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "adoptionId", adoptionId, "path", "uuid", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    if (options != null && options.maxFee() != null) {
+      ValueSerializer.putQuery(
+          queryParams,
+          "maxFee",
+          ValueSerializer.serializeStyled(
+              "maxFee", options.maxFee(), "query", "number", null, "form", true),
+          false);
     }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "createAdoption",
-            method = "POST",
-            urlTemplate = "/adoptions",
-            tags = { "adoptions", "pet" },
-            summary = "Create an adoption request",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionAuth", scopes = { "adoptions:write" }) }) },
-            extensions = {  })
-    @Override
-    public ByteStream createAdoptionWithStreamingResponse(Adoption adoption, @Nullable CreateAdoptionOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(createAdoptionDescribed(adoption, options)).data());
+    if (options != null && options.minFee() != null) {
+      ValueSerializer.putQuery(
+          queryParams,
+          "minFee",
+          ValueSerializer.serializeStyled(
+              "minFee", options.minFee(), "query", "number", null, "form", true),
+          false);
     }
-
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     */
-    @Deprecated
-    @com.example.petstore.OperationDetails(
-            operationId = "findPetsByStatus",
-            method = "GET",
-            urlTemplate = "/pet/findByStatus",
-            tags = { "pet", "adoptions" },
-            summary = "Finds Pets by status",
-            deprecated = true,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-message", value = "\"Listing by status moved to the paged catalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-replacement", value = "\"listPetCatalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-ms-deprecation", value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") })
-    @Override
-    public List<Pet> findPetsByStatus() {
-        return findPetsByStatus(null);
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "getAdoption",
+        "GET",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        resolveSchemeAuth(
+            java.util.Map.of("adoptionClientAuth", java.util.List.of("adoptions:read")),
+            "adoptionClientAuth"),
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "404",
+                com.example.petstore.errors.ApiException.describedFactory("Adoption not found"))),
+        GET_ADOPTION_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return the API result wrapping {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     */
-    @Deprecated
-    @com.example.petstore.OperationDetails(
-            operationId = "findPetsByStatus",
-            method = "GET",
-            urlTemplate = "/pet/findByStatus",
-            tags = { "pet", "adoptions" },
-            summary = "Finds Pets by status",
-            deprecated = true,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-message", value = "\"Listing by status moved to the paged catalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-replacement", value = "\"listPetCatalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-ms-deprecation", value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") })
-    @Override
-    public ApiResult<List<Pet>> findPetsByStatusWithHttpInfo() {
-        return findPetsByStatusWithHttpInfo(null);
+  @com.example.petstore.OperationDetails(
+      operationId = "getAdoption",
+      method = "GET",
+      urlTemplate = "/adoptions/{adoptionId}",
+      tags = {"adoptions"},
+      summary = "Fetch the decision on an adoption",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "adoptionClientAuth",
+              scopes = {"adoptions:read"})
+        })
+      },
+      extensions = {})
+  @Override
+  public ByteStream getAdoptionWithStreamingResponse(
+      UUID adoptionId, @Nullable GetAdoptionOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(getAdoptionDescribed(adoptionId, options)).data());
+  }
+
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "uploadAdoptionContract",
+      method = "PUT",
+      urlTemplate = "/adoptions/{adoptionId}/contract",
+      tags = {"adoptions"},
+      summary = "Upload the signed adoption contract",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {})
+  @Override
+  public void uploadAdoptionContract(UUID adoptionId, BodySource body) {
+    uploadAdoptionContract(adoptionId, body, null);
+  }
+
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @return the API result wrapping no body
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "uploadAdoptionContract",
+      method = "PUT",
+      urlTemplate = "/adoptions/{adoptionId}/contract",
+      tags = {"adoptions"},
+      summary = "Upload the signed adoption contract",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {})
+  @Override
+  public ApiResult<Void> uploadAdoptionContractWithHttpInfo(UUID adoptionId, BodySource body) {
+    return uploadAdoptionContractWithHttpInfo(adoptionId, body, null);
+  }
+
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "uploadAdoptionContract",
+      method = "PUT",
+      urlTemplate = "/adoptions/{adoptionId}/contract",
+      tags = {"adoptions"},
+      summary = "Upload the signed adoption contract",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {})
+  @Override
+  public void uploadAdoptionContract(
+      UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
+    uploadAdoptionContractWithHttpInfo(adoptionId, body, options);
+  }
+
+  /**
+   * Upload the signed adoption contract, with its status code, headers and body.
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping no body
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "uploadAdoptionContract",
+      method = "PUT",
+      urlTemplate = "/adoptions/{adoptionId}/contract",
+      tags = {"adoptions"},
+      summary = "Upload the signed adoption contract",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {})
+  @Override
+  public ApiResult<Void> uploadAdoptionContractWithHttpInfo(
+      UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
+    DescribedCall call = uploadAdoptionContractDescribed(adoptionId, body, options);
+    return invokeForResult(call, null, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "uploadAdoptionContract",
+      method = "PUT",
+      urlTemplate = "/adoptions/{adoptionId}/contract",
+      tags = {"adoptions"},
+      summary = "Upload the signed adoption contract",
+      deprecated = false,
+      security = {
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBasic",
+              scopes = {})
+        }),
+        @com.example.petstore.OperationDetails.Alternative({
+          @com.example.petstore.OperationDetails.Requirement(
+              scheme = "petStoreBearer",
+              scopes = {})
+        })
+      },
+      extensions = {})
+  @Override
+  public BuiltRequest uploadAdoptionContractAsRequest(
+      UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
+    return buildRequest(uploadAdoptionContractDescribed(adoptionId, body, options), null);
+  }
+
+  /* Checks the arguments of uploadAdoptionContract and describes its call, for every method that sends or builds it. */
+  private DescribedCall uploadAdoptionContractDescribed(
+      UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
+    if (adoptionId == null) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'adoptionId' when calling"
+              + " AdoptionsApi.uploadAdoptionContract");
     }
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
-     * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
-     */
-    @Deprecated
-    @com.example.petstore.OperationDetails(
-            operationId = "findPetsByStatus",
-            method = "GET",
-            urlTemplate = "/pet/findByStatus",
-            tags = { "pet", "adoptions" },
-            summary = "Finds Pets by status",
-            deprecated = true,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-message", value = "\"Listing by status moved to the paged catalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-replacement", value = "\"listPetCatalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-ms-deprecation", value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") })
-    @Override
-    public List<Pet> findPetsByStatus(@Nullable FindPetsByStatusOptions options) {
-        return requireBody(findPetsByStatusWithHttpInfo(options), "findPetsByStatus");
+    if (body == null) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'body' when calling AdoptionsApi.uploadAdoptionContract");
     }
-
-    /**
-     * Finds Pets by status, with its status code, headers and body.
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
-     * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
-     */
-    @Deprecated
-    @com.example.petstore.OperationDetails(
-            operationId = "findPetsByStatus",
-            method = "GET",
-            urlTemplate = "/pet/findByStatus",
-            tags = { "pet", "adoptions" },
-            summary = "Finds Pets by status",
-            deprecated = true,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-message", value = "\"Listing by status moved to the paged catalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-replacement", value = "\"listPetCatalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-ms-deprecation", value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") })
-    @Override
-    public ApiResult<List<Pet>> findPetsByStatusWithHttpInfo(@Nullable FindPetsByStatusOptions options) {
-        DescribedCall call = findPetsByStatusDescribed(options);
-        return invokeForResult(
-                call,
-                findPetsByStatusTypeRef,
-                null);
+    String path =
+        "/adoptions/{adoptionId}/contract"
+            .replace(
+                "{" + "adoptionId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "adoptionId", adoptionId, "path", "uuid", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "uploadAdoptionContract",
+        "PUT",
+        path,
+        queryParams,
+        headerParams,
+        body,
+        List.of(),
+        "application/octet-stream",
+        resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "404",
+                com.example.petstore.errors.ApiException.describedFactory("Adoption not found"))),
+        UPLOAD_ADOPTION_CONTRACT_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    @Deprecated
-    @com.example.petstore.OperationDetails(
-            operationId = "findPetsByStatus",
-            method = "GET",
-            urlTemplate = "/pet/findByStatus",
-            tags = { "pet", "adoptions" },
-            summary = "Finds Pets by status",
-            deprecated = true,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-message", value = "\"Listing by status moved to the paged catalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-replacement", value = "\"listPetCatalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-ms-deprecation", value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") })
-    @Override
-    public BuiltRequest findPetsByStatusAsRequest(@Nullable FindPetsByStatusOptions options) {
-        return buildRequest(findPetsByStatusDescribed(options), null);
+  /* The extensions in document order, which Map.of does not keep. */
+  @SafeVarargs
+  private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
+    Map<String, String> ordered = new LinkedHashMap<>();
+    for (Map.Entry<String, String> entry : entries) {
+      ordered.put(entry.getKey(), entry.getValue());
     }
+    return ordered;
+  }
 
-    /* Checks the arguments of findPetsByStatus and describes its call, for every method that sends or builds it. */
-    private DescribedCall findPetsByStatusDescribed(@Nullable FindPetsByStatusOptions options) {
-        String path = "/pet/findByStatus";
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        if (options != null && options.status() != null) {
-            ValueSerializer.putQuery(queryParams, "status", ValueSerializer.serializeStyled("status", options.status(), "query", "string", null, "form", true), false);
-        }
-        if (options != null && options.filter() != null) {
-            queryParams.putAll(ValueSerializer.serializeDeepObject("filter", options.filter()));
-        }
-        if (options != null && options.bornAfter() != null) {
-            ValueSerializer.putQuery(queryParams, "bornAfter", ValueSerializer.serializeStyled("bornAfter", options.bornAfter(), "query", "date", null, "form", true), false);
-        }
-        if (options != null && options.n2ndPage() != null) {
-            ValueSerializer.putQuery(queryParams, "2ndPage", ValueSerializer.serializeStyled("2ndPage", options.n2ndPage(), "query", "integer", null, "form", true), false);
-        }
-        Map<String, String> headerParams = new HashMap<>();
-        if (options != null && options.reportDate() != null) {
-            headerParams.put(
-                    "Report-Date", (String) ValueSerializer.serializeStyled("Report-Date", options.reportDate(), "header", "date", null, "simple", false));
-        }
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "findPetsByStatus",
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("400", com.example.petstore.errors.ApiException.describedFactory("Invalid status value"))
-                ),
-                FIND_PETS_BY_STATUS_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
+  /**
+   * Unwrap the body of a body-returning operation, throwing a typed {@link ApiException} when the
+   * server returned no decodable body (for example an empty or 204 response). The plain convenience
+   * accessor must never hand back a silent {@code null} for a declared non-void return type —
+   * callers get a catchable, typed error instead.
+   *
+   * @param result the API result whose data should be present
+   * @param operation the operation id, for the error message
+   * @param <T> the response body type
+   * @return the non-null response body
+   * @throws ApiException if the result carries no body
+   */
+  private static <T> T requireBody(ApiResult<T> result, String operation) {
+    T data = result.data();
+    if (data == null) {
+      throw new ApiException(
+          result.statusCode(),
+          "Expected a response body for " + operation + " but received none",
+          result.headers(),
+          result.rawBody());
     }
-
-    @Deprecated
-    @com.example.petstore.OperationDetails(
-            operationId = "findPetsByStatus",
-            method = "GET",
-            urlTemplate = "/pet/findByStatus",
-            tags = { "pet", "adoptions" },
-            summary = "Finds Pets by status",
-            deprecated = true,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = { @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-message", value = "\"Listing by status moved to the paged catalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-speakeasy-deprecation-replacement", value = "\"listPetCatalog\""), @com.example.petstore.OperationDetails.Extension(name = "x-ms-deprecation", value = "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") })
-    @Override
-    public ByteStream findPetsByStatusWithStreamingResponse(@Nullable FindPetsByStatusOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(findPetsByStatusDescribed(options)).data());
-    }
-
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @return {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getAdoption",
-            method = "GET",
-            urlTemplate = "/adoptions/{adoptionId}",
-            tags = { "adoptions" },
-            summary = "Fetch the decision on an adoption",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionClientAuth", scopes = { "adoptions:read" }) }) },
-            extensions = {  })
-    @Override
-    public AdoptionResult getAdoption(UUID adoptionId) {
-        return getAdoption(adoptionId, null);
-    }
-
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @return the API result wrapping {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getAdoption",
-            method = "GET",
-            urlTemplate = "/adoptions/{adoptionId}",
-            tags = { "adoptions" },
-            summary = "Fetch the decision on an adoption",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionClientAuth", scopes = { "adoptions:read" }) }) },
-            extensions = {  })
-    @Override
-    public ApiResult<AdoptionResult> getAdoptionWithHttpInfo(UUID adoptionId) {
-        return getAdoptionWithHttpInfo(adoptionId, null);
-    }
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     * Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.
-     * @param adoptionId  (required)
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getAdoption",
-            method = "GET",
-            urlTemplate = "/adoptions/{adoptionId}",
-            tags = { "adoptions" },
-            summary = "Fetch the decision on an adoption",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionClientAuth", scopes = { "adoptions:read" }) }) },
-            extensions = {  })
-    @Override
-    public AdoptionResult getAdoption(UUID adoptionId, @Nullable GetAdoptionOptions options) {
-        return requireBody(getAdoptionWithHttpInfo(adoptionId, options), "getAdoption");
-    }
-
-    /**
-     * Fetch the decision on an adoption, with its status code, headers and body.
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     * @param adoptionId  (required)
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getAdoption",
-            method = "GET",
-            urlTemplate = "/adoptions/{adoptionId}",
-            tags = { "adoptions" },
-            summary = "Fetch the decision on an adoption",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionClientAuth", scopes = { "adoptions:read" }) }) },
-            extensions = {  })
-    @Override
-    public ApiResult<AdoptionResult> getAdoptionWithHttpInfo(UUID adoptionId, @Nullable GetAdoptionOptions options) {
-        DescribedCall call = getAdoptionDescribed(adoptionId, options);
-        return invokeForResult(
-                call,
-                getAdoptionTypeRef,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getAdoption",
-            method = "GET",
-            urlTemplate = "/adoptions/{adoptionId}",
-            tags = { "adoptions" },
-            summary = "Fetch the decision on an adoption",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionClientAuth", scopes = { "adoptions:read" }) }) },
-            extensions = {  })
-    @Override
-    public BuiltRequest getAdoptionAsRequest(UUID adoptionId, @Nullable GetAdoptionOptions options) {
-        return buildRequest(getAdoptionDescribed(adoptionId, options), null);
-    }
-
-    /* Checks the arguments of getAdoption and describes its call, for every method that sends or builds it. */
-    private DescribedCall getAdoptionDescribed(UUID adoptionId, @Nullable GetAdoptionOptions options) {
-        if (adoptionId == null) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'adoptionId' when calling AdoptionsApi.getAdoption");
-        }
-        String path =
-                "/adoptions/{adoptionId}"
-                        .replace(
-                                "{" + "adoptionId" + "}",
-                                (String) ValueSerializer.serializeStyled("adoptionId", adoptionId, "path", "uuid", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        if (options != null && options.maxFee() != null) {
-            ValueSerializer.putQuery(queryParams, "maxFee", ValueSerializer.serializeStyled("maxFee", options.maxFee(), "query", "number", null, "form", true), false);
-        }
-        if (options != null && options.minFee() != null) {
-            ValueSerializer.putQuery(queryParams, "minFee", ValueSerializer.serializeStyled("minFee", options.minFee(), "query", "number", null, "form", true), false);
-        }
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "getAdoption",
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                resolveSchemeAuth(java.util.Map.of("adoptionClientAuth", java.util.List.of("adoptions:read")), "adoptionClientAuth"),
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("404", com.example.petstore.errors.ApiException.describedFactory("Adoption not found"))
-                ),
-                GET_ADOPTION_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getAdoption",
-            method = "GET",
-            urlTemplate = "/adoptions/{adoptionId}",
-            tags = { "adoptions" },
-            summary = "Fetch the decision on an adoption",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "adoptionClientAuth", scopes = { "adoptions:read" }) }) },
-            extensions = {  })
-    @Override
-    public ByteStream getAdoptionWithStreamingResponse(UUID adoptionId, @Nullable GetAdoptionOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(getAdoptionDescribed(adoptionId, options)).data());
-    }
-
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @param body  (required)
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "uploadAdoptionContract",
-            method = "PUT",
-            urlTemplate = "/adoptions/{adoptionId}/contract",
-            tags = { "adoptions" },
-            summary = "Upload the signed adoption contract",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = {  })
-    @Override
-    public void uploadAdoptionContract(UUID adoptionId, BodySource body) {
-        uploadAdoptionContract(adoptionId, body, null);
-    }
-
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @param body  (required)
-     * @return the API result wrapping no body
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "uploadAdoptionContract",
-            method = "PUT",
-            urlTemplate = "/adoptions/{adoptionId}/contract",
-            tags = { "adoptions" },
-            summary = "Upload the signed adoption contract",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = {  })
-    @Override
-    public ApiResult<Void> uploadAdoptionContractWithHttpInfo(UUID adoptionId, BodySource body) {
-        return uploadAdoptionContractWithHttpInfo(adoptionId, body, null);
-    }
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     * @param adoptionId  (required)
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "uploadAdoptionContract",
-            method = "PUT",
-            urlTemplate = "/adoptions/{adoptionId}/contract",
-            tags = { "adoptions" },
-            summary = "Upload the signed adoption contract",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = {  })
-    @Override
-    public void uploadAdoptionContract(UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
-        uploadAdoptionContractWithHttpInfo(adoptionId, body, options);
-    }
-
-    /**
-     * Upload the signed adoption contract, with its status code, headers and body.
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     * @param adoptionId  (required)
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping no body
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "uploadAdoptionContract",
-            method = "PUT",
-            urlTemplate = "/adoptions/{adoptionId}/contract",
-            tags = { "adoptions" },
-            summary = "Upload the signed adoption contract",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = {  })
-    @Override
-    public ApiResult<Void> uploadAdoptionContractWithHttpInfo(UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
-        DescribedCall call = uploadAdoptionContractDescribed(adoptionId, body, options);
-        return invokeForResult(
-                call,
-                null,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "uploadAdoptionContract",
-            method = "PUT",
-            urlTemplate = "/adoptions/{adoptionId}/contract",
-            tags = { "adoptions" },
-            summary = "Upload the signed adoption contract",
-            deprecated = false,
-            security = { @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBasic", scopes = {  }) }), @com.example.petstore.OperationDetails.Alternative({ @com.example.petstore.OperationDetails.Requirement(scheme = "petStoreBearer", scopes = {  }) }) },
-            extensions = {  })
-    @Override
-    public BuiltRequest uploadAdoptionContractAsRequest(UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
-        return buildRequest(uploadAdoptionContractDescribed(adoptionId, body, options), null);
-    }
-
-    /* Checks the arguments of uploadAdoptionContract and describes its call, for every method that sends or builds it. */
-    private DescribedCall uploadAdoptionContractDescribed(UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options) {
-        if (adoptionId == null) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'adoptionId' when calling AdoptionsApi.uploadAdoptionContract");
-        }
-        if (body == null) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'body' when calling AdoptionsApi.uploadAdoptionContract");
-        }
-        String path =
-                "/adoptions/{adoptionId}/contract"
-                        .replace(
-                                "{" + "adoptionId" + "}",
-                                (String) ValueSerializer.serializeStyled("adoptionId", adoptionId, "path", "uuid", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "uploadAdoptionContract",
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                body,
-                List.of(),
-                "application/octet-stream",
-                resolveSchemeAuth("petStoreBasic", "petStoreBearer"),
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("404", com.example.petstore.errors.ApiException.describedFactory("Adoption not found"))
-                ),
-                UPLOAD_ADOPTION_CONTRACT_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    /* The extensions in document order, which Map.of does not keep. */
-    @SafeVarargs
-    private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
-        Map<String, String> ordered = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : entries) {
-            ordered.put(entry.getKey(), entry.getValue());
-        }
-        return ordered;
-    }
-
-    /**
-     * Unwrap the body of a body-returning operation, throwing a typed
-     * {@link ApiException} when the server returned no decodable body
-     * (for example an empty or 204 response). The plain convenience
-     * accessor must never hand back a silent {@code null} for a declared
-     * non-void return type — callers get a catchable, typed error instead.
-     *
-     * @param result    the API result whose data should be present
-     * @param operation the operation id, for the error message
-     * @param <T>       the response body type
-     * @return the non-null response body
-     * @throws ApiException if the result carries no body
-     */
-    private static <T> T requireBody(ApiResult<T> result, String operation) {
-        T data = result.data();
-        if (data == null) {
-            throw new ApiException(
-                    result.statusCode(),
-                    "Expected a response body for " + operation + " but received none",
-                    result.headers(),
-                    result.rawBody());
-        }
-        return data;
-    }
+    return data;
+  }
 }

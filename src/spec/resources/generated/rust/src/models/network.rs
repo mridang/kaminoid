@@ -19,9 +19,7 @@ pub struct Network {
 impl Network {
     /// Creates a new Network instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            name: None,
-        }
+        Self { name: None }
     }
 
     /// Returns this value with `name` replaced, every other field kept.

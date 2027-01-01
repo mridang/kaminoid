@@ -142,5 +142,4 @@ defmodule PetstoreClient.Models.NativeValues do
       contact: "String.t()"
     }
   end
-
 end

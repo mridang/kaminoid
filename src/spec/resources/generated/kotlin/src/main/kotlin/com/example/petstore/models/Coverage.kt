@@ -13,32 +13,34 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 /** Insurance cover, including values that are keywords in some languages */
 @Serializable
-enum class Coverage(val value: String) {
-  @SerialName("basic")
-  BASIC("basic"),
-  @SerialName("try")
-  TRY("try"),
-  @SerialName("class")
-  CLASS("class"),
-  @SerialName("gold\uFEFF")
-  GOLD("gold\uFEFF");
+enum class Coverage(
+    val value: String,
+) {
+    @SerialName("basic")
+    BASIC("basic"),
 
-  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-  override fun toString(): String = value.toString()
+    @SerialName("try")
+    TRY("try"),
 
-  companion object {
-    fun fromValue(value: String): Coverage =
-      entries.firstOrNull { it.value == value }
-        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Coverage")
-  }
+    @SerialName("class")
+    CLASS("class"),
+
+    @SerialName("gold\uFEFF")
+    GOLD("gold\uFEFF"),
+    ;
+
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
+
+    companion object {
+        fun fromValue(value: String): Coverage =
+            entries.firstOrNull { it.value == value }
+                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Coverage")
+    }
 }

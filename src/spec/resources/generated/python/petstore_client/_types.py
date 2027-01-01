@@ -34,62 +34,74 @@ from pydantic_core import PydanticSerializationError
 # An absolute RFC 3986 URI: a scheme, then ':', then no whitespace or control
 # characters. Any scheme is valid (http, ftp, mailto, urn); a relative
 # reference, an empty string or text with spaces is not.
-_ABSOLUTE_URI_PATTERN = re.compile(r'[A-Za-z][A-Za-z0-9+.-]*:[^\s\x00-\x1f\x7f]*')
+_ABSOLUTE_URI_PATTERN = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:[^\s\x00-\x1f\x7f]*")
 
 # The one RFC 3339 date-time grammar of all twelve SDKs, matched against the whole
 # text: a full date, 'T', hh:mm:ss, an optional fraction of any length and 'Z' or a
 # numeric offset. ``[0-9]`` rather than ``\d`` keeps other scripts' digits out. Free
 # text and offset-less strings are not valid wire values.
-_CLOCK = r'((?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?:\.([0-9]+))?'
+_CLOCK = r"((?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])(?:\.([0-9]+))?"
 _DATE_TIME_PATTERN = re.compile(
-    r'([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt]' + _CLOCK + r'([Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])'
+    r"([0-9]{4}-[0-9]{2}-[0-9]{2})[Tt]"
+    + _CLOCK
+    + r"([Zz]|[+-](?:[01][0-9]|2[0-3]):[0-5][0-9])"
 )
-_DATE_PATTERN = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}')
+_DATE_PATTERN = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _TIME_PATTERN = re.compile(_CLOCK)
+
 
 def _microseconds(fraction: Optional[str]) -> str:
     """The fraction as the six digits ``datetime`` holds; finer digits are cut off."""
-    return (fraction or '')[:6].ljust(6, '0')
+    return (fraction or "")[:6].ljust(6, "0")
+
 
 def parse_date_time(text: str) -> datetime.datetime:
     """Read a ``format: date-time`` value, exactly an RFC 3339 date-time with an offset."""
     match = _DATE_TIME_PATTERN.fullmatch(text)
     if match is None:
-        raise ValueError(f'{text!r} is not an RFC 3339 date-time')
+        raise ValueError(f"{text!r} is not an RFC 3339 date-time")
     day, clock, fraction, offset = match.groups()
-    zone = '+00:00' if offset in 'Zz' else offset
-    return datetime.datetime.fromisoformat(f'{day}T{clock}.{_microseconds(fraction)}{zone}')
+    zone = "+00:00" if offset in "Zz" else offset
+    return datetime.datetime.fromisoformat(
+        f"{day}T{clock}.{_microseconds(fraction)}{zone}"
+    )
+
 
 def parse_date(text: str) -> datetime.date:
     """Read a ``format: date`` value, exactly ``YYYY-MM-DD`` naming a real calendar day."""
     if _DATE_PATTERN.fullmatch(text) is None:
-        raise ValueError(f'{text!r} is not a YYYY-MM-DD date')
+        raise ValueError(f"{text!r} is not a YYYY-MM-DD date")
     return datetime.date.fromisoformat(text)
+
 
 def parse_time(text: str) -> datetime.time:
     """Read a ``format: time`` value, exactly ``HH:MM:SS`` with an optional fraction."""
     match = _TIME_PATTERN.fullmatch(text)
     if match is None:
-        raise ValueError(f'{text!r} is not an HH:MM:SS time')
-    return datetime.time.fromisoformat(f'{match.group(1)}.{_microseconds(match.group(2))}')
+        raise ValueError(f"{text!r} is not an HH:MM:SS time")
+    return datetime.time.fromisoformat(
+        f"{match.group(1)}.{_microseconds(match.group(2))}"
+    )
+
 
 # An IPv4 address is four dotted decimal octets, 0 to 255, with no leading zero,
 # no prefix length, no zone id, no brackets and no surrounding whitespace.
-_OCTET = r'(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])'
-_IPV4_PATTERN = re.compile((_OCTET + r'\.') * 3 + _OCTET)
+_OCTET = r"(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"
+_IPV4_PATTERN = re.compile((_OCTET + r"\.") * 3 + _OCTET)
 
 # An IPv6 address text holds only hexadecimal digits, colons and the dotted tail
 # of an embedded IPv4 address: a zone id (`%eth0`), a prefix length (`/64`),
 # brackets and whitespace are all outside this set.
-_IPV6_PATTERN = re.compile(r'[0-9A-Fa-f:.]+')
+_IPV6_PATTERN = re.compile(r"[0-9A-Fa-f:.]+")
 
 # The one text form of a `format: uuid`: 8-4-4-4-12 hexadecimal digits.
-_UUID_PATTERN = re.compile(r'[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}')
+_UUID_PATTERN = re.compile(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}")
 
 # The text of a `type: string` decimal. `[0-9]`, not `\d`, which matches any Unicode digit.
-_PLAIN_DECIMAL_PATTERN = re.compile(r'-?[0-9]+(?:\.[0-9]+)?')
+_PLAIN_DECIMAL_PATTERN = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 
-_InitT = TypeVar('_InitT', bound=Callable[..., None])
+_InitT = TypeVar("_InitT", bound=Callable[..., None])
+
 
 def lenient_init(init: _InitT) -> _InitT:
     """Mark an ``__init__`` as construction only, not as the decoder.
@@ -99,8 +111,9 @@ def lenient_init(init: _InitT) -> _InitT:
     marker its own ``BaseModel.__init__`` carries. A constructor that keeps
     what it is given must not be that entry point: decoding keeps validating.
     """
-    setattr(init, '__pydantic_base_init__', True)
+    setattr(init, "__pydantic_base_init__", True)
     return init
+
 
 def _given_names(model_class: type[BaseModel]) -> set[str]:
     """Every key a caller may use for a declared field: its name and its wire alias."""
@@ -111,27 +124,33 @@ def _given_names(model_class: type[BaseModel]) -> set[str]:
             names.add(field.alias)
     return names
 
+
 def _require_arguments(model_class: type[BaseModel], data: dict[str, Any]) -> None:
     """Raise ``TypeError`` for a required field the caller left out, like a missing argument."""
     for name, field in model_class.model_fields.items():
         if field.is_required() and name not in data and field.alias not in data:
-            raise TypeError(f"{model_class.__name__}() missing required argument: '{name}'")
+            raise TypeError(
+                f"{model_class.__name__}() missing required argument: '{name}'"
+            )
+
 
 def _keep_as_given(model: BaseModel, data: dict[str, Any]) -> None:
     """Fill ``model`` from ``data`` exactly as given, with no validation or coercion."""
     model_class = type(model)
     values = dict(data)
-    if 'additional_properties' in model_class.model_fields:
+    if "additional_properties" in model_class.model_fields:
         known = _given_names(model_class)
-        bucket = values.pop('additional_properties', None)
+        bucket = values.pop("additional_properties", None)
         extras: dict[str, Any] = dict(bucket) if isinstance(bucket, dict) else {}
         for key in [key for key in values if key not in known]:
             extras[key] = values.pop(key)
-        values['additional_properties'] = extras
+        values["additional_properties"] = extras
     built = model_class.model_construct(**values)
     model.__setstate__(built.__getstate__())
 
-_ModelT = TypeVar('_ModelT', bound='ApiModel')
+
+_ModelT = TypeVar("_ModelT", bound="ApiModel")
+
 
 class ApiModel(BaseModel):
     """Base of every generated model.
@@ -162,14 +181,19 @@ class ApiModel(BaseModel):
         never reaches the copy. Like the constructor, the copy validates nothing.
         """
         fields = type(self).model_fields
-        wire_names = {field.alias: name for name, field in fields.items() if field.alias}
+        wire_names = {
+            field.alias: name for name, field in fields.items() if field.alias
+        }
         update: dict[str, Any] = {}
         for key, value in changes.items():
             name = key if key in fields else wire_names.get(key)
             if name is None:
-                raise TypeError(f"{type(self).__name__} does not declare the attribute '{key}'")
+                raise TypeError(
+                    f"{type(self).__name__} does not declare the attribute '{key}'"
+                )
             update[name] = value
         return self.model_copy(update=update)
+
 
 def _freeze(value: Any) -> Any:
     """A hashable stand-in for a field value, equal for equal values."""
@@ -181,6 +205,7 @@ def _freeze(value: Any) -> Any:
         return frozenset(_freeze(item) for item in value)
     return value
 
+
 def hash_model(model: BaseModel) -> int:
     """The hash of a frozen model, equal for models that compare equal.
 
@@ -189,10 +214,15 @@ def hash_model(model: BaseModel) -> int:
     """
     return hash((type(model), _freeze(model.__dict__)))
 
+
 def _wire_key(value: Any) -> Any:
     """A hashable stand-in for the wire form of a value; numbers of equal value are equal."""
     if isinstance(value, BaseModel):
-        return _wire_key(value.model_dump(mode='json', by_alias=True, exclude_none=True, warnings=False))
+        return _wire_key(
+            value.model_dump(
+                mode="json", by_alias=True, exclude_none=True, warnings=False
+            )
+        )
     if isinstance(value, dict):
         return frozenset((key, _wire_key(item)) for key, item in value.items())
     if isinstance(value, (list, tuple)):
@@ -202,12 +232,13 @@ def _wire_key(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
     if isinstance(value, datetime.datetime):
-        return value.isoformat(timespec='milliseconds')
+        return value.isoformat(timespec="milliseconds")
     if isinstance(value, datetime.date):
         return value.isoformat()
     if isinstance(value, datetime.time):
         return format_time_of_day(value)
     return str(value) if isinstance(value, uuid.UUID) else value
+
 
 def _union_key(union: Any) -> Any:
     """The merged wire value of an anyOf union in hashable form, or its fields when it has no wire form."""
@@ -215,6 +246,7 @@ def _union_key(union: Any) -> Any:
         return _wire_key(union.anyof_merged_dump())
     except PydanticSerializationError:
         return _freeze(union.__dict__)
+
 
 def same_union(union: Any, other: Any) -> bool:
     """Whether two anyOf unions are equal.
@@ -229,9 +261,11 @@ def same_union(union: Any, other: Any) -> bool:
         return bool(union.__dict__ == other.__dict__)
     return bool(_union_key(union) == _union_key(other))
 
+
 def hash_union(union: Any) -> int:
     """The hash of an anyOf union, equal for unions that compare equal."""
     return hash((type(union), _union_key(union)))
+
 
 def _coerce_int_to_float(value: Any) -> Any:
     """Coerce an integral wire value to ``float`` for a strict-float field.
@@ -255,6 +289,7 @@ def _coerce_int_to_float(value: Any) -> Any:
         return float(value)
     return value
 
+
 class PreciseFloat(float):
     """A ``float`` that remembers the JSON text it was parsed from.
 
@@ -265,32 +300,36 @@ class PreciseFloat(float):
 
     text: str
 
-    def __new__(cls, text: str) -> 'PreciseFloat':
+    def __new__(cls, text: str) -> "PreciseFloat":
         instance = super().__new__(cls, text)
         instance.text = text
         return instance
+
 
 # Serialization context key that asks a `type: number` field to write its exact
 # decimal text. `ObjectSerializer.serialize` sets it, then swaps the marker
 # strings below for bare JSON numbers. A plain `model_dump_json()` does not set
 # it and keeps writing a float.
-EXACT_NUMBER_CONTEXT: dict[str, Any] = {'exact_numbers': True}
+EXACT_NUMBER_CONTEXT: dict[str, Any] = {"exact_numbers": True}
 
 # A per-process random marker, so no payload can collide with it.
-_EXACT_NUMBER_PREFIX = f'~exact-number-{secrets.token_hex(8)}:'
+_EXACT_NUMBER_PREFIX = f"~exact-number-{secrets.token_hex(8)}:"
 _EXACT_NUMBER_PATTERN = re.compile(
     '"' + re.escape(_EXACT_NUMBER_PREFIX) + r'(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)"'
 )
 
+
 def exact_number_marker(value: Decimal) -> str:
     """Mark a finite ``Decimal`` so :func:`resolve_exact_numbers` writes it as a bare number."""
     if not value.is_finite():
-        raise ValueError(f'{value} is not representable as a finite JSON number')
-    return _EXACT_NUMBER_PREFIX + format(value, 'f')
+        raise ValueError(f"{value} is not representable as a finite JSON number")
+    return _EXACT_NUMBER_PREFIX + format(value, "f")
+
 
 def resolve_exact_numbers(text: str) -> str:
     """Replace every exact-number marker in serialized JSON by its bare number."""
-    return _EXACT_NUMBER_PATTERN.sub(r'\1', text)
+    return _EXACT_NUMBER_PATTERN.sub(r"\1", text)
+
 
 def _validate_json_number(value: Any) -> Any:
     """Build the ``Decimal`` of a ``type: number`` field without any float rounding.
@@ -300,7 +339,7 @@ def _validate_json_number(value: Any) -> Any:
     rejected: a quoted number is not a JSON number.
     """
     if isinstance(value, bool) or isinstance(value, str):
-        raise ValueError(f'a number must be a JSON number, not {type(value).__name__}')
+        raise ValueError(f"a number must be a JSON number, not {type(value).__name__}")
     if isinstance(value, Decimal):
         number = value
     elif isinstance(value, PreciseFloat):
@@ -310,10 +349,11 @@ def _validate_json_number(value: Any) -> Any:
     elif isinstance(value, float):
         number = Decimal(repr(value))
     else:
-        raise ValueError(f'a number must be a JSON number, not {type(value).__name__}')
+        raise ValueError(f"a number must be a JSON number, not {type(value).__name__}")
     if not number.is_finite():
-        raise ValueError(f'{value} is not a finite JSON number')
+        raise ValueError(f"{value} is not a finite JSON number")
     return number
+
 
 def _decimal_to_json_number(value: Decimal, info: SerializationInfo) -> Any:
     """Write a ``Decimal`` as a JSON number.
@@ -324,14 +364,15 @@ def _decimal_to_json_number(value: Decimal, info: SerializationInfo) -> Any:
     non-finite number never reaches the wire.
     """
     if not value.is_finite():
-        raise ValueError(f'{value} is not representable as a finite JSON number')
+        raise ValueError(f"{value} is not representable as a finite JSON number")
     context = info.context
-    if isinstance(context, dict) and context.get('exact_numbers') is True:
+    if isinstance(context, dict) and context.get("exact_numbers") is True:
         return exact_number_marker(value)
     number = float(value)
     if not math.isfinite(number):
-        raise ValueError(f'{value} is not representable as a finite JSON number')
+        raise ValueError(f"{value} is not representable as a finite JSON number")
     return number
+
 
 def format_time_of_day(value: datetime.time) -> str:
     """Write a ``format: time`` value as an RFC 3339 partial-time.
@@ -340,8 +381,9 @@ def format_time_of_day(value: datetime.time) -> str:
     ``.SSS`` (truncated, never rounded). It is never a full date-time.
     """
     if value.microsecond // 1000:
-        return value.isoformat(timespec='milliseconds')
-    return value.isoformat(timespec='seconds')
+        return value.isoformat(timespec="milliseconds")
+    return value.isoformat(timespec="seconds")
+
 
 def _validate_url_preserving(value: Any) -> Any:
     """Validate an absolute URI without mutating it.
@@ -354,8 +396,9 @@ def _validate_url_preserving(value: Any) -> Any:
     if value is None:
         return value
     if not isinstance(value, str) or not _ABSOLUTE_URI_PATTERN.fullmatch(value):
-        raise ValueError(f'{value!r} is not an absolute URI')
+        raise ValueError(f"{value!r} is not an absolute URI")
     return value
+
 
 def _validate_ipv4(value: Any) -> Any:
     """Accept only the plain dotted-decimal text of an IPv4 address.
@@ -367,16 +410,18 @@ def _validate_ipv4(value: Any) -> Any:
     if isinstance(value, ipaddress.IPv4Address):
         return value
     if not isinstance(value, str) or _IPV4_PATTERN.fullmatch(value) is None:
-        raise ValueError(f'{value!r} is not an IPv4 address')
+        raise ValueError(f"{value!r} is not an IPv4 address")
     return value
+
 
 def _validate_ipv6(value: Any) -> Any:
     """Accept only the plain text of an IPv6 address: no zone id, prefix or brackets."""
     if isinstance(value, ipaddress.IPv6Address):
         return value
     if not isinstance(value, str) or _IPV6_PATTERN.fullmatch(value) is None:
-        raise ValueError(f'{value!r} is not an IPv6 address')
+        raise ValueError(f"{value!r} is not an IPv6 address")
     return value
+
 
 def _validate_uuid(value: Any) -> Any:
     """Accept only the 8-4-4-4-12 hexadecimal text of a UUID, in either case.
@@ -387,8 +432,9 @@ def _validate_uuid(value: Any) -> Any:
     if isinstance(value, uuid.UUID):
         return value
     if not isinstance(value, str) or _UUID_PATTERN.fullmatch(value) is None:
-        raise ValueError(f'{value!r} is not a UUID')
+        raise ValueError(f"{value!r} is not a UUID")
     return value
+
 
 def _validate_decimal_string(value: Any) -> Any:
     """Read a ``type: string`` decimal only from a JSON string, never a JSON number.
@@ -399,14 +445,18 @@ def _validate_decimal_string(value: Any) -> Any:
     if isinstance(value, Decimal):
         return value
     if not isinstance(value, str):
-        raise ValueError(f'a decimal string must be a JSON string, not {type(value).__name__}')
+        raise ValueError(
+            f"a decimal string must be a JSON string, not {type(value).__name__}"
+        )
     if _PLAIN_DECIMAL_PATTERN.fullmatch(value) is None:
-        raise ValueError(f'{value!r} is not a plain decimal number')
+        raise ValueError(f"{value!r} is not a plain decimal number")
     return value
+
 
 def _decimal_to_plain_string(value: Decimal) -> str:
     """Write a ``Decimal`` in plain notation with no exponent, keeping its trailing zeros."""
-    return format(value, 'f')
+    return format(value, "f")
+
 
 def _reject_non_string_date_time(value: Any) -> Any:
     """Reject a JSON number or boolean offered for a ``date-time`` field.
@@ -419,11 +469,12 @@ def _reject_non_string_date_time(value: Any) -> Any:
     """
     if isinstance(value, (bool, int, float)):
         raise ValueError(
-            f'a date-time must be an RFC 3339 string, not {type(value).__name__}'
+            f"a date-time must be an RFC 3339 string, not {type(value).__name__}"
         )
     if isinstance(value, str):
         return parse_date_time(value)
     return value
+
 
 def _read_date(value: Any) -> Any:
     """Accept only the ``YYYY-MM-DD`` text of a ``date`` field, or a ``date`` object.
@@ -433,8 +484,11 @@ def _read_date(value: Any) -> Any:
     if isinstance(value, str):
         return parse_date(value)
     if not isinstance(value, datetime.date):
-        raise ValueError(f'a date must be a YYYY-MM-DD string, not {type(value).__name__}')
+        raise ValueError(
+            f"a date must be a YYYY-MM-DD string, not {type(value).__name__}"
+        )
     return value
+
 
 def _read_time(value: Any) -> Any:
     """Accept only the ``HH:MM:SS`` text of a ``time`` field, or a ``time`` object.
@@ -444,8 +498,11 @@ def _read_time(value: Any) -> Any:
     if isinstance(value, str):
         return parse_time(value)
     if not isinstance(value, datetime.time):
-        raise ValueError(f'a time must be an HH:MM:SS string, not {type(value).__name__}')
+        raise ValueError(
+            f"a time must be an HH:MM:SS string, not {type(value).__name__}"
+        )
     return value
+
 
 def _decode_base64(value: Any) -> bytes:
     """Validate a ``format: byte`` field.
@@ -460,12 +517,12 @@ def _decode_base64(value: Any) -> bytes:
         return base64.b64decode(value, validate=True)
     if isinstance(value, (bytes, bytearray)):
         return bytes(value)
-    raise ValueError(
-        f'expected bytes or a base64 string, got {type(value).__name__}'
-    )
+    raise ValueError(f"expected bytes or a base64 string, got {type(value).__name__}")
+
 
 def _encode_base64(value: bytes) -> str:
-    return base64.b64encode(value).decode('ascii')
+    return base64.b64encode(value).decode("ascii")
+
 
 def _finite_float_to_json(value: float) -> float:
     """Write a ``float`` as a JSON number, refusing NaN and the infinities.
@@ -474,8 +531,9 @@ def _finite_float_to_json(value: float) -> float:
     float can reach the encoder, where pydantic would write it as ``null``.
     """
     if not math.isfinite(value):
-        raise ValueError(f'{value} is not representable as a finite JSON number')
+        raise ValueError(f"{value} is not representable as a finite JSON number")
     return value
+
 
 # `format: float` / `format: double` fields. StrictFloat semantics (reject
 # str/bool, no lax string coercion) are preserved via `Strict()`; the
@@ -489,7 +547,7 @@ LaxFloat = Annotated[
     BeforeValidator(_coerce_int_to_float),
     Strict(),
     Field(allow_inf_nan=False),
-    PlainSerializer(_finite_float_to_json, return_type=float, when_used='json'),
+    PlainSerializer(_finite_float_to_json, return_type=float, when_used="json"),
 ]
 
 # Integers. `Strict()` rejects a string, a boolean and a fraction, and the bounds
@@ -512,19 +570,19 @@ UrlStr = Annotated[str, AfterValidator(_validate_url_preserving)]
 Ipv4Address = Annotated[
     ipaddress.IPv4Address,
     BeforeValidator(_validate_ipv4),
-    PlainSerializer(str, return_type=str, when_used='json'),
+    PlainSerializer(str, return_type=str, when_used="json"),
 ]
 Ipv6Address = Annotated[
     ipaddress.IPv6Address,
     BeforeValidator(_validate_ipv6),
-    PlainSerializer(str, return_type=str, when_used='json'),
+    PlainSerializer(str, return_type=str, when_used="json"),
 ]
 
 # `type: string` with `format: decimal`: a `Decimal` that travels as a JSON string.
 DecimalStr = Annotated[
     Decimal,
     BeforeValidator(_validate_decimal_string),
-    PlainSerializer(_decimal_to_plain_string, return_type=str, when_used='json'),
+    PlainSerializer(_decimal_to_plain_string, return_type=str, when_used="json"),
 ]
 
 # Bare `type: number` (no `format`) fields. The OpenAPI spec types these as a
@@ -540,7 +598,7 @@ DecimalStr = Annotated[
 JsonNumber = Annotated[
     Decimal,
     BeforeValidator(_validate_json_number),
-    PlainSerializer(_decimal_to_json_number, return_type=Any, when_used='json'),
+    PlainSerializer(_decimal_to_json_number, return_type=Any, when_used="json"),
 ]
 
 # `format: date` model fields: a `datetime.date` read only from `YYYY-MM-DD`.
@@ -552,7 +610,7 @@ CalendarDate = Annotated[datetime.date, BeforeValidator(_read_date)]
 TimeOfDay = Annotated[
     datetime.time,
     BeforeValidator(_read_time),
-    PlainSerializer(format_time_of_day, return_type=str, when_used='json'),
+    PlainSerializer(format_time_of_day, return_type=str, when_used="json"),
 ]
 
 # `format: date-time` model fields. Bare pydantic `AwareDatetime` serializes via
@@ -571,9 +629,9 @@ OffsetDateTime = Annotated[
     AwareDatetime,
     BeforeValidator(_reject_non_string_date_time),
     PlainSerializer(
-        lambda value: value.isoformat(timespec='milliseconds'),
+        lambda value: value.isoformat(timespec="milliseconds"),
         return_type=str,
-        when_used='json',
+        when_used="json",
     ),
 ]
 
@@ -586,5 +644,5 @@ OffsetDateTime = Annotated[
 Base64Bytes = Annotated[
     bytes,
     PlainValidator(_decode_base64),
-    PlainSerializer(_encode_base64, return_type=str, when_used='json'),
+    PlainSerializer(_encode_base64, return_type=str, when_used="json"),
 ]

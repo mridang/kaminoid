@@ -216,6 +216,8 @@ mod tests {
     mod with_active_span {
         use super::inject_trace_context;
         use crate::trace_context_util::PROPAGATOR_LOCK;
+        use opentelemetry::propagation::text_map_propagator::FieldIter;
+        use opentelemetry::propagation::{Extractor, Injector, TextMapPropagator};
         use opentelemetry::trace::{
             SpanContext, SpanId, TraceContextExt, TraceFlags, TraceId, TraceState, Tracer,
             TracerProvider as _,
@@ -224,8 +226,6 @@ mod tests {
         use opentelemetry_sdk::propagation::TraceContextPropagator;
         use opentelemetry_sdk::trace::{InMemorySpanExporter, Sampler, SdkTracerProvider};
         use std::collections::HashMap;
-        use opentelemetry::propagation::text_map_propagator::FieldIter;
-        use opentelemetry::propagation::{Extractor, Injector, TextMapPropagator};
 
         /// Installs the W3C propagator and a tracer provider that exports to
         /// memory, starts a span under `parent`, and injects the headers while
@@ -309,8 +309,7 @@ mod tests {
         #[test]
         /* bhv: tracing004 */
         fn formats_trace_flags_correctly_on_the_active_span() {
-            let (sampled, sampled_context, _) =
-                inject_with_span(Sampler::AlwaysOn, Context::new());
+            let (sampled, sampled_context, _) = inject_with_span(Sampler::AlwaysOn, Context::new());
             let (unsampled, unsampled_context, _) =
                 inject_with_span(Sampler::AlwaysOff, Context::new());
 
@@ -351,7 +350,8 @@ mod tests {
 
         #[test]
         /* bhv: misc002 */
-        fn a_trace_propagator_the_caller_registers_injects_trace_context_and_keeps_existing_headers() {
+        fn a_trace_propagator_the_caller_registers_injects_trace_context_and_keeps_existing_headers(
+        ) {
             let _serial = PROPAGATOR_LOCK.lock().unwrap_or_else(|e| e.into_inner());
             opentelemetry::global::set_text_map_propagator(MarkerPropagator {
                 fields: vec!["x-marker".to_string()],

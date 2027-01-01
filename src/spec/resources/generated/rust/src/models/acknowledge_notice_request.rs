@@ -19,9 +19,7 @@ pub struct AcknowledgeNoticeRequest {
 impl AcknowledgeNoticeRequest {
     /// Creates a new AcknowledgeNoticeRequest instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            reference: None,
-        }
+        Self { reference: None }
     }
 
     /// Returns this value with `reference` replaced, every other field kept.

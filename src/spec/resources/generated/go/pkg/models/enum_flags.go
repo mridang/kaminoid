@@ -136,9 +136,9 @@ func (v EnumFlagsRatioEnum) MarshalJSON() ([]byte, error) {
 }
 
 type EnumFlags struct {
-	Flag EnumFlagsFlagEnum `json:"flag"`
+	Flag  EnumFlagsFlagEnum   `json:"flag"`
 	Ratio *EnumFlagsRatioEnum `json:"ratio,omitempty"`
-	Name *string `json:"name,omitempty"`
+	Name  *string             `json:"name,omitempty"`
 }
 
 // Equal reports whether this EnumFlags is value-equal to other.

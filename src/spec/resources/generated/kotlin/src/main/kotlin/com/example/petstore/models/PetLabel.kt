@@ -13,23 +13,18 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 /** One label to add to a pet. */
 @Serializable
 data class PetLabel(
-  /**
-   * The label text.
-   *
-   * Example: `vaccinated`
-   */
-  @SerialName("label")
-  val label: String,
-) {
-}
+    /**
+     * The label text.
+     *
+     * Example: `vaccinated`
+     */
+    @SerialName("label")
+    val label: String,
+)

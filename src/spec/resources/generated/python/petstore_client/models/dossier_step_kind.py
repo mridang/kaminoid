@@ -9,13 +9,14 @@
 
 from enum import Enum
 
+
 class DossierStepKind(str, Enum):
     """
     DossierStepKind
     """
 
-    REVIEW = 'review'
-    APPROVE = 'approve'
+    REVIEW = "review"
+    APPROVE = "approve"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

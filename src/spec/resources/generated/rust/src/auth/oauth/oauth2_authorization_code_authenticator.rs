@@ -16,12 +16,12 @@ use std::pin::Pin;
 
 use std::sync::Arc;
 
-use crate::errors::configuration_exception::ConfigurationException;
 use crate::api_client::ApiClient;
 use crate::auth::http_aware_authenticator::HttpAwareAuthenticator;
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::{IdTokenCheck, OAuth2TokenManager};
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
+use crate::errors::configuration_exception::ConfigurationException;
 use crate::errors::oauth2_authorization_code_exception::OAuth2AuthorizationCodeException;
 
 /// Authenticator for the OAuth2 Authorization Code flow.
@@ -175,7 +175,9 @@ impl OAuth2AuthorizationCodeAuthenticator {
         let mut params = HashMap::new();
         params.insert("client_id".to_string(), self.client_id.clone());
         params.insert("client_secret".to_string(), self.client_secret.clone());
-        self.token_manager.revoke_token(revocation_url, &params, &HashMap::new()).await
+        self.token_manager
+            .revoke_token(revocation_url, &params, &HashMap::new())
+            .await
     }
 
     /// Builds the authorization URL to redirect the user to.
@@ -192,20 +194,35 @@ impl OAuth2AuthorizationCodeAuthenticator {
             format!("redirect_uri={}", url_query_encode(&self.redirect_uri)),
         ];
         if !self.scopes.is_empty() {
-            params.push(format!("scope={}", url_query_encode(&self.scopes.join(" "))));
+            params.push(format!(
+                "scope={}",
+                url_query_encode(&self.scopes.join(" "))
+            ));
         }
         if !state.is_empty() {
             params.push(format!("state={}", url_query_encode(state)));
         }
         /* RFC 9700 section 2.1.1 / RFC 7636: bind the code to this client with
          * a PKCE S256 challenge; the verifier is kept for exchange_code. */
-        params.push(format!("code_challenge={}", self.token_manager.begin_pkce()));
+        params.push(format!(
+            "code_challenge={}",
+            self.token_manager.begin_pkce()
+        ));
         params.push("code_challenge_method=S256".to_string());
         /* RFC 6749 §3.1: the authorization endpoint URI MAY already include
          * a query component. Use '&' as the separator when one is already
          * present so existing params are preserved, '?' otherwise. */
-        let separator = if self.authorization_url.contains('?') { '&' } else { '?' };
-        format!("{}{}{}", self.authorization_url, separator, params.join("&"))
+        let separator = if self.authorization_url.contains('?') {
+            '&'
+        } else {
+            '?'
+        };
+        format!(
+            "{}{}{}",
+            self.authorization_url,
+            separator,
+            params.join("&")
+        )
     }
 
     /// Exchanges an authorization code for an access token.
@@ -286,7 +303,9 @@ impl Authenticator for OAuth2AuthorizationCodeAuthenticator {
         &'a self,
     ) -> Pin<Box<dyn Future<Output = HashMap<String, String>> + Send + 'a>> {
         Box::pin(async move {
-            self.try_auth_headers().await.unwrap_or_else(|_| HashMap::new())
+            self.try_auth_headers()
+                .await
+                .unwrap_or_else(|_| HashMap::new())
         })
     }
 
@@ -299,9 +318,8 @@ impl Authenticator for OAuth2AuthorizationCodeAuthenticator {
         &'a self,
     ) -> Pin<
         Box<
-            dyn Future<
-                    Output = Result<HashMap<String, String>, Box<dyn Error + Send + Sync>>,
-                > + Send
+            dyn Future<Output = Result<HashMap<String, String>, Box<dyn Error + Send + Sync>>>
+                + Send
                 + 'a,
         >,
     > {
@@ -328,10 +346,7 @@ impl Authenticator for OAuth2AuthorizationCodeAuthenticator {
                 .await?;
 
             let mut headers = HashMap::new();
-            headers.insert(
-                "Authorization".to_string(),
-                format!("Bearer {}", token),
-            );
+            headers.insert("Authorization".to_string(), format!("Bearer {}", token));
             Ok(headers)
         })
     }
@@ -347,9 +362,14 @@ impl Authenticator for OAuth2AuthorizationCodeAuthenticator {
         })
     }
 
-    fn invalidate_refused_token<'a>(&'a self, refused_token: &'a str) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn invalidate_refused_token<'a>(
+        &'a self,
+        refused_token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            self.token_manager.invalidate_refused_token(refused_token).await;
+            self.token_manager
+                .invalidate_refused_token(refused_token)
+                .await;
             true
         })
     }

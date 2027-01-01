@@ -29,5 +29,5 @@ open class NotFoundException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null
+    requestPath: String? = null,
 ) : ClientException(404, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

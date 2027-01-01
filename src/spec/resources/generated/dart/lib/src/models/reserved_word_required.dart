@@ -15,10 +15,7 @@ class ReservedWordRequired {
 
   final String event;
 
-  const ReservedWordRequired({
-    required this.type,
-    required this.event,
-  });
+  const ReservedWordRequired({required this.type, required this.event});
 
   /// Creates a [ReservedWordRequired] from a JSON map.
   factory ReservedWordRequired.fromJson(Map<String, dynamic> json) {
@@ -39,10 +36,10 @@ class ReservedWordRequired {
       throw missingField(json, 'event', 'ReservedWordRequired');
     }
     try {
-    return ReservedWordRequired(
-      type: decodeAt('type', () => json['type'] as String),
-      event: decodeAt('event', () => json['event'] as String),
-    );
+      return ReservedWordRequired(
+        type: decodeAt('type', () => json['type'] as String),
+        event: decodeAt('event', () => json['event'] as String),
+      );
     } on TypeError catch (e) {
       throw invalidValue('ReservedWordRequired', e);
     }
@@ -61,10 +58,7 @@ class ReservedWordRequired {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ReservedWordRequired copyWith({
-    String? type,
-    String? event,
-  }) {
+  ReservedWordRequired copyWith({String? type, String? event}) {
     return ReservedWordRequired(
       type: type ?? this.type,
       event: event ?? this.event,

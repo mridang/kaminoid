@@ -13,13 +13,9 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 /**
  * Tags are deprecated, use categories instead
@@ -29,16 +25,15 @@ import kotlinx.serialization.serializer
 @Deprecated("This schema is deprecated.")
 @Serializable
 data class Tag(
-  /**
-   * The `id` property.
-   */
-  @SerialName("id")
-  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-  val id: Long? = null,
-  /**
-   * The `name` property.
-   */
-  @SerialName("name")
-  val name: String? = null,
-) {
-}
+    /**
+     * The `id` property.
+     */
+    @SerialName("id")
+    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+    val id: Long? = null,
+    /**
+     * The `name` property.
+     */
+    @SerialName("name")
+    val name: String? = null,
+)

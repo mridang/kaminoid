@@ -28,7 +28,8 @@ bool _isAsciiBlank(String value) =>
 class BearerAuthenticator extends BaseAuthenticator {
   /// The environment variable read when neither [token] nor [tokenProvider] is
   /// given and no [environmentVariable] names another one.
-  static const String defaultEnvironmentVariable = 'SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN';
+  static const String defaultEnvironmentVariable =
+      'SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN';
 
   final String _host;
   final SecretString? _token;
@@ -50,21 +51,24 @@ class BearerAuthenticator extends BaseAuthenticator {
     FutureOr<String> Function()? tokenProvider,
     String? environmentVariable,
     Map<String, String>? environment,
-  })  : _host = host,
-        _tokenProvider = tokenProvider,
-        _token = _hold(_resolve(
-          token ?? tokenSecret?.expose(),
-          tokenProvider,
-          environmentVariable ?? defaultEnvironmentVariable,
-          environment,
-        )) {
+  }) : _host = host,
+       _tokenProvider = tokenProvider,
+       _token = _hold(
+         _resolve(
+           token ?? tokenSecret?.expose(),
+           tokenProvider,
+           environmentVariable ?? defaultEnvironmentVariable,
+           environment,
+         ),
+       ) {
     final fixed = _token?.expose();
     if (fixed != null) {
       _validate(fixed);
     }
   }
 
-  static SecretString? _hold(String? value) => value == null ? null : SecretString(value);
+  static SecretString? _hold(String? value) =>
+      value == null ? null : SecretString(value);
 
   static String? _resolve(
     String? token,
@@ -81,7 +85,10 @@ class BearerAuthenticator extends BaseAuthenticator {
     if (tokenProvider != null) {
       return null;
     }
-    final fromEnvironment = readEnvironmentVariable(environmentVariable, environment);
+    final fromEnvironment = readEnvironmentVariable(
+      environmentVariable,
+      environment,
+    );
     if (fromEnvironment != null) {
       return fromEnvironment;
     }
@@ -133,15 +140,17 @@ class BearerAuthenticator extends BaseAuthenticator {
     final provided = provider();
     if (provided is Future<String>) {
       throw StateError(
-          'The token provider is asynchronous; use authHeadersAsync() instead.');
+        'The token provider is asynchronous; use authHeadersAsync() instead.',
+      );
     }
     _validate(provided);
     return _header(provided);
   }
 
   @override
-  Future<Map<String, String>> authHeadersAsync(
-      {CancellationToken? cancellationToken}) async {
+  Future<Map<String, String>> authHeadersAsync({
+    CancellationToken? cancellationToken,
+  }) async {
     final fixed = _token?.expose();
     if (fixed != null) {
       return _header(fixed);

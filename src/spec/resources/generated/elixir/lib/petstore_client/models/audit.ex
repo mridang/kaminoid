@@ -103,5 +103,4 @@ defmodule PetstoreClient.Models.Audit do
       payload: "String.t()"
     }
   end
-
 end

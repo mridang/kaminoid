@@ -12,7 +12,6 @@
 # :nodoc:
 module Petstore::Client
   module Api
-
     # ProblemsApi provides methods for the Problems API group.
     # Operations that declare typed error responses
     class ProblemsApi < BaseApi
@@ -30,7 +29,7 @@ module Petstore::Client
         summary: 'Read a fallback, declaring a default response',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_FALLBACK_METADATA
 
@@ -154,7 +153,7 @@ module Petstore::Client
         summary: 'Read a member, declaring a 404 with a different schema',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_MEMBER_METADATA
 
@@ -278,7 +277,7 @@ module Petstore::Client
         summary: 'Read a project, declaring a 404 with its own schema',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PROJECT_METADATA
 
@@ -402,7 +401,7 @@ module Petstore::Client
         summary: 'Read a range, declaring one schema for every 4XX status',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_RANGE_METADATA
 
@@ -526,7 +525,7 @@ module Petstore::Client
         summary: 'Read an upstream, declaring one schema for every 5XX status',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_UPSTREAM_METADATA
 
@@ -650,7 +649,7 @@ module Petstore::Client
         summary: 'Take a lock, declaring one schema under two statuses',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :TAKE_LOCK_METADATA
 

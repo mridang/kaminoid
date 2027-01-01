@@ -39,7 +39,9 @@ impl<'de> serde::Deserialize<'de> for Phase2 {
         match value.as_str() {
             "warmup" => Ok(Phase2::Warmup),
             "steady" => Ok(Phase2::Steady),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Phase2"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum Phase2"
+            ))),
         }
     }
 }
@@ -47,9 +49,6 @@ impl<'de> serde::Deserialize<'de> for Phase2 {
 impl Phase2 {
     /// Returns all allowed values of Phase2.
     pub fn all_values() -> Vec<Phase2> {
-        vec![
-            Phase2::Warmup,
-            Phase2::Steady,
-        ]
+        vec![Phase2::Warmup, Phase2::Steady]
     }
 }

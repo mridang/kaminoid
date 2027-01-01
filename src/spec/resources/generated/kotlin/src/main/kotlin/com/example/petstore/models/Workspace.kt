@@ -13,102 +13,101 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Workspace(
-  /**
-   * The `accept` property.
-   */
-  @SerialName("accept")
-  val accept: String? = null,
-  /**
-   * The `attachment` property.
-   */
-  @SerialName("attachment")
-  val attachment: ModelFile? = null,
-  /**
-   * The `worker` property.
-   */
-  @SerialName("worker")
-  val worker: Thread? = null,
-  /**
-   * The `stage` property.
-   */
-  @SerialName("stage")
-  val stage: Environment? = null,
-  /**
-   * The `fallback` property.
-   */
-  @SerialName("fallback")
-  val fallback: Default? = null,
-  /**
-   * The `channels` property.
-   */
-  @SerialName("channels")
-  val channels: WorkspaceChannels? = null,
-  /**
-   * The `span` property.
-   */
-  @SerialName("span")
-  val span: Range? = null,
-  /**
-   * The `route` property.
-   */
-  @SerialName("route")
-  val route: Network? = null,
-  /**
-   * The `parcels` property.
-   */
-  @SerialName("parcels")
-  val parcels: ParcelList? = null,
-  /**
-   * The `seal` property.
-   */
-  @SerialName("seal")
-  val seal: ParcelSeal? = null,
-  /**
-   * The `engine` property.
-   */
-  @SerialName("engine")
-  val engine: Runtime? = null,
-  /**
-   * The `host` property.
-   */
-  @SerialName("host")
-  val host: Platform? = null,
-  /**
-   * The `IPAM` property.
-   */
-  @SerialName("IPAM")
-  val IPAM: IPAM? = null,
-  /**
-   * The `outcome` property.
-   */
-  @SerialName("outcome")
-  val outcome: OutcomeEnum? = null,
+    /**
+     * The `accept` property.
+     */
+    @SerialName("accept")
+    val accept: String? = null,
+    /**
+     * The `attachment` property.
+     */
+    @SerialName("attachment")
+    val attachment: ModelFile? = null,
+    /**
+     * The `worker` property.
+     */
+    @SerialName("worker")
+    val worker: Thread? = null,
+    /**
+     * The `stage` property.
+     */
+    @SerialName("stage")
+    val stage: Environment? = null,
+    /**
+     * The `fallback` property.
+     */
+    @SerialName("fallback")
+    val fallback: Default? = null,
+    /**
+     * The `channels` property.
+     */
+    @SerialName("channels")
+    val channels: WorkspaceChannels? = null,
+    /**
+     * The `span` property.
+     */
+    @SerialName("span")
+    val span: Range? = null,
+    /**
+     * The `route` property.
+     */
+    @SerialName("route")
+    val route: Network? = null,
+    /**
+     * The `parcels` property.
+     */
+    @SerialName("parcels")
+    val parcels: ParcelList? = null,
+    /**
+     * The `seal` property.
+     */
+    @SerialName("seal")
+    val seal: ParcelSeal? = null,
+    /**
+     * The `engine` property.
+     */
+    @SerialName("engine")
+    val engine: Runtime? = null,
+    /**
+     * The `host` property.
+     */
+    @SerialName("host")
+    val host: Platform? = null,
+    /**
+     * The `IPAM` property.
+     */
+    @SerialName("IPAM")
+    val IPAM: IPAM? = null,
+    /**
+     * The `outcome` property.
+     */
+    @SerialName("outcome")
+    val outcome: OutcomeEnum? = null,
 ) {
+    @Serializable
+    enum class OutcomeEnum(
+        val value: String,
+    ) {
+        @SerialName("reserved_name")
+        RESERVED_NAME("reserved_name"),
 
-  @Serializable
-  enum class OutcomeEnum(val value: String) {
-    @SerialName("reserved_name")
-    RESERVED_NAME("reserved_name"),
-    @SerialName("invalid_profile")
-    INVALID_PROFILE("invalid_profile");
+        @SerialName("invalid_profile")
+        INVALID_PROFILE("invalid_profile"),
+        ;
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    companion object {
-      fun fromValue(value: String): OutcomeEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum OutcomeEnum")
+        companion object {
+            fun fromValue(value: String): OutcomeEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum OutcomeEnum")
+        }
     }
-  }
 }

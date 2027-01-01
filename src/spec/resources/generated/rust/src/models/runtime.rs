@@ -19,9 +19,7 @@ pub struct Runtime {
 impl Runtime {
     /// Creates a new Runtime instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            path: None,
-        }
+        Self { path: None }
     }
 
     /// Returns this value with `path` replaced, every other field kept.

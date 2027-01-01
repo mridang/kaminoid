@@ -19,7 +19,8 @@ defmodule PetstoreClient.Models.MetadataTest do
 
     @tag bhv: "models030"
     test "a schema named with dots, a hyphen and an accent is one model with a plain name" do
-      model = PetstoreClient.ObjectSerializer.deserialize(~s({"label":"x"}), "WarehouseStockEntryCafe")
+      model =
+        PetstoreClient.ObjectSerializer.deserialize(~s({"label":"x"}), "WarehouseStockEntryCafe")
 
       assert %PetstoreClient.Models.WarehouseStockEntryCafe{label: "x"} = model
     end
@@ -45,7 +46,8 @@ defmodule PetstoreClient.Models.MetadataTest do
 
     @tag bhv: "models704"
     test "a pattern Properties value schema types the extra properties and a wrong type fails decoding" do
-      sensors = PetstoreClient.ObjectSerializer.deserialize(~s({"site":"north","s1":3,"s2":4}), "Sensors")
+      sensors =
+        PetstoreClient.ObjectSerializer.deserialize(~s({"site":"north","s1":3,"s2":4}), "Sensors")
 
       assert sensors.additional_properties == %{"s1" => 3, "s2" => 4}
       assert PetstoreClient.Models.Sensors.additional_properties_type() == "integer()"
@@ -110,7 +112,9 @@ defmodule PetstoreClient.Models.MetadataTest do
 
       blobs = %PetstoreClient.Models.Blobs{additional_properties: %{"b" => "hi"}}
 
-      assert PetstoreClient.ObjectSerializer.serialize(blobs) |> Jason.decode!() == %{"b" => "aGk="}
+      assert PetstoreClient.ObjectSerializer.serialize(blobs) |> Jason.decode!() == %{
+               "b" => "aGk="
+             }
 
       assert PetstoreClient.ObjectSerializer.deserialize(~s({"b":"aGk="}), "Blobs").additional_properties[
                "b"
@@ -120,7 +124,10 @@ defmodule PetstoreClient.Models.MetadataTest do
     @tag bhv: "models029"
     test "a free form additional Properties keeps accepting and returning any JSON value" do
       freeform =
-        PetstoreClient.ObjectSerializer.deserialize(~s({"a":1,"b":"x","c":[true],"d":null}), "Freeform")
+        PetstoreClient.ObjectSerializer.deserialize(
+          ~s({"a":1,"b":"x","c":[true],"d":null}),
+          "Freeform"
+        )
 
       assert freeform.additional_properties == %{"a" => 1, "b" => "x", "c" => [true], "d" => nil}
     end
@@ -140,7 +147,8 @@ defmodule PetstoreClient.Models.MetadataTest do
 
     @tag bhv: "models001"
     test "undeclared keys are captured into additional properties" do
-      metadata = PetstoreClient.ObjectSerializer.deserialize(~s({"customField":"hello"}), "Metadata")
+      metadata =
+        PetstoreClient.ObjectSerializer.deserialize(~s({"customField":"hello"}), "Metadata")
 
       assert metadata.additional_properties == %{"customField" => "hello"}
     end
@@ -161,7 +169,9 @@ defmodule PetstoreClient.Models.MetadataTest do
 
     @tag bhv: "langelixir128"
     test "an additional property named like an unset declared property is not written" do
-      metadata = %PetstoreClient.Models.Metadata{additional_properties: %{"createdAt" => "x", "other" => "y"}}
+      metadata = %PetstoreClient.Models.Metadata{
+        additional_properties: %{"createdAt" => "x", "other" => "y"}
+      }
 
       data = metadata |> PetstoreClient.ObjectSerializer.serialize() |> Jason.decode!()
 
@@ -171,9 +181,18 @@ defmodule PetstoreClient.Models.MetadataTest do
     @tag bhv: "models005"
     test "equality includes additional properties" do
       plain = %PetstoreClient.Models.Metadata{}
-      with_extra = %PetstoreClient.Models.Metadata{additional_properties: %{"customField" => "hello"}}
-      same_extra = %PetstoreClient.Models.Metadata{additional_properties: %{"customField" => "hello"}}
-      other_extra = %PetstoreClient.Models.Metadata{additional_properties: %{"customField" => "other"}}
+
+      with_extra = %PetstoreClient.Models.Metadata{
+        additional_properties: %{"customField" => "hello"}
+      }
+
+      same_extra = %PetstoreClient.Models.Metadata{
+        additional_properties: %{"customField" => "hello"}
+      }
+
+      other_extra = %PetstoreClient.Models.Metadata{
+        additional_properties: %{"customField" => "other"}
+      }
 
       assert with_extra == same_extra
       refute plain == with_extra
@@ -321,7 +340,9 @@ defmodule PetstoreClient.Models.MetadataTest do
 
     @tag bhv: "models015"
     test "a changed copy of a model keeps the additional properties of the original" do
-      metadata = %PetstoreClient.Models.Metadata{additional_properties: %{"customField" => "hello"}}
+      metadata = %PetstoreClient.Models.Metadata{
+        additional_properties: %{"customField" => "hello"}
+      }
 
       copy = %{metadata | created_at: "2024-01-01T00:00:00+00:00"}
 
@@ -330,7 +351,10 @@ defmodule PetstoreClient.Models.MetadataTest do
 
     @tag bhv: "serialization079"
     test "copying a model with named changes returns a new instance with only those fields changed" do
-      metadata = %PetstoreClient.Models.Metadata{created_at: "2024-01-01T00:00:00+00:00", additional_properties: %{"customField" => "hello"}}
+      metadata = %PetstoreClient.Models.Metadata{
+        created_at: "2024-01-01T00:00:00+00:00",
+        additional_properties: %{"customField" => "hello"}
+      }
 
       copy = %{metadata | created_at: "2025-01-01T00:00:00+00:00"}
 
@@ -382,7 +406,8 @@ defmodule PetstoreClient.Models.MetadataTest do
 
     @tag bhv: "models023"
     test "undeclared keys named like the SDKs own methods are kept as additional properties" do
-      metadata = PetstoreClient.ObjectSerializer.deserialize(~s({"serialize":"hello"}), "Metadata")
+      metadata =
+        PetstoreClient.ObjectSerializer.deserialize(~s({"serialize":"hello"}), "Metadata")
 
       assert metadata.additional_properties == %{"serialize" => "hello"}
     end
@@ -394,5 +419,4 @@ defmodule PetstoreClient.Models.MetadataTest do
       assert metadata.created_at == nil
     end
   end
-
 end

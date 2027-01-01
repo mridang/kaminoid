@@ -1,4 +1,4 @@
-import type { BodySource } from '../../body-source.js';
+import type { BodySource } from "../../body-source.js";
 /**
  * Options for the uploadPetCertificate operation.
  */

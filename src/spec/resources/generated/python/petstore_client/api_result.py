@@ -12,7 +12,8 @@ from typing import Generic, Optional, TypeVar
 
 from petstore_client.api_http_response import ResponseHeaders
 
-T = TypeVar('T')
+T = TypeVar("T")
+
 
 @dataclass(frozen=True)
 class ApiResult(Generic[T]):

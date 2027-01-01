@@ -9,25 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import List, Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
 
 class PetEventPage(ApiModel):
     """
     PetEventPage
     """
 
-    events: Optional[List[StrictStr]] = Field(default=None, alias='events')
-    upto: Optional[StrictStr] = Field(default=None, alias='upto')
+    events: Optional[List[StrictStr]] = Field(default=None, alias="events")
+    upto: Optional[StrictStr] = Field(default=None, alias="upto")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,13 +37,14 @@ class PetEventPage(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 PetEventPageDict = typing.TypedDict(
-    'PetEventPageDict',
+    "PetEventPageDict",
     {
-        'events': 'Optional[List[StrictStr]]',
-        'upto': 'Optional[StrictStr]',
+        "events": "Optional[List[StrictStr]]",
+        "upto": "Optional[StrictStr]",
     },
     total=False,
 )

@@ -21,7 +21,6 @@ import io.opentelemetry.context.propagation.TextMapGetter
 import io.opentelemetry.context.propagation.TextMapPropagator
 import io.opentelemetry.context.propagation.TextMapSetter
 import io.opentelemetry.sdk.OpenTelemetrySdk
-import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
@@ -37,7 +36,6 @@ import org.junit.jupiter.api.parallel.Isolated
  */
 @Isolated
 class TraceContextUtilTest {
-
     @Test
     @Tag("tracing007")
     @DisplayName("adding trace context does nothing when no tracer is active")
@@ -104,11 +102,12 @@ class TraceContextUtilTest {
     @Tag("tracing009")
     @DisplayName("adding trace context preserves all existing headers")
     fun preservesAllExistingHeaders() {
-        val headers = mutableMapOf(
-            "Authorization" to "Bearer token",
-            "Content-Type" to "application/json",
-            "X-Request-ID" to "abc-123"
-        )
+        val headers =
+            mutableMapOf(
+                "Authorization" to "Bearer token",
+                "Content-Type" to "application/json",
+                "X-Request-ID" to "abc-123",
+            )
         TraceContextUtil.injectTraceContext(headers)
         assertEquals(3, headers.size)
         assertEquals("Bearer token", headers["Authorization"])
@@ -140,7 +139,8 @@ class TraceContextUtilTest {
                 override fun fields(): MutableCollection<String> = mutableListOf("x-registered-propagator")
             }
         try {
-            OpenTelemetrySdk.builder()
+            OpenTelemetrySdk
+                .builder()
                 .setPropagators(ContextPropagators.create(custom))
                 .buildAndRegisterGlobal()
             val headers = mutableMapOf("Authorization" to "Bearer token123")
@@ -160,10 +160,12 @@ class TraceContextUtilTest {
         GlobalOpenTelemetry.resetForTest()
         val exporter = InMemorySpanExporter.create()
         val tracerProvider =
-            SdkTracerProvider.builder()
+            SdkTracerProvider
+                .builder()
                 .addSpanProcessor(SimpleSpanProcessor.create(exporter))
                 .build()
-        OpenTelemetrySdk.builder()
+        OpenTelemetrySdk
+            .builder()
             .setTracerProvider(tracerProvider)
             .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
             .buildAndRegisterGlobal()
@@ -181,7 +183,8 @@ class TraceContextUtilTest {
      */
     private fun injectUnder(parent: Context): Map<String, String> {
         val span =
-            GlobalOpenTelemetry.getTracer("trace-context-test")
+            GlobalOpenTelemetry
+                .getTracer("trace-context-test")
                 .spanBuilder("request")
                 .setParent(parent)
                 .startSpan()
@@ -197,7 +200,10 @@ class TraceContextUtilTest {
         return headers
     }
 
-    private fun remoteParent(flags: TraceFlags, state: TraceState): Context =
+    private fun remoteParent(
+        flags: TraceFlags,
+        state: TraceState,
+    ): Context =
         Context.root().with(
             Span.wrap(
                 SpanContext.createFromRemoteParent(

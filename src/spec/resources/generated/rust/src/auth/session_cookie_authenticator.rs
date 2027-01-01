@@ -35,9 +35,17 @@ impl SessionCookieAuthenticator {
         host: &str,
         api_key: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let api_key = crate::auth::resolve_credential(api_key, "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY")?;
+        let api_key = crate::auth::resolve_credential(
+            api_key,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY",
+        )?;
         let api_key = api_key.as_str();
-        Ok(Self(ApiKeyAuthenticator::new(host, "SESSION_ID", api_key, ApiKeyLocation::Cookie)?))
+        Ok(Self(ApiKeyAuthenticator::new(
+            host,
+            "SESSION_ID",
+            api_key,
+            ApiKeyLocation::Cookie,
+        )?))
     }
 }
 
@@ -45,7 +53,9 @@ impl SessionCookieAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for SessionCookieAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("SessionCookieAuthenticator").field(&self.0).finish()
+        f.debug_tuple("SessionCookieAuthenticator")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -66,9 +76,7 @@ impl crate::auth::Authenticator for SessionCookieAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
-                + Send
-                + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
         >,
     > {
         self.0.auth_headers()

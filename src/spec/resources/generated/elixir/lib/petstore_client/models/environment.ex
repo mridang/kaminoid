@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Environment do
       region: "String.t()"
     }
   end
-
 end

@@ -49,8 +49,7 @@ func (o Thread) WithoutTopic() Thread {
 
 // NewThread creates a new Thread instance.
 func NewThread() *Thread {
-	return &Thread{
-	}
+	return &Thread{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

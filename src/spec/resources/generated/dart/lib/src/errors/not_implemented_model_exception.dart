@@ -18,7 +18,7 @@ import 'not_implemented_exception.dart';
 class NotImplementedModelException extends NotImplementedException {
   /// The member of the body the document marks as the message, or null when it
   /// marks none.
-  static const String? _messageField = 'reason';
+  static const String _messageField = 'reason';
 
   const NotImplementedModelException({
     super.message = '',
@@ -44,9 +44,14 @@ class NotImplementedModelException extends NotImplementedException {
     String? responseBody,
     String? requestMethod,
     String? requestPath,
-  }) =>
-      _build(statusCode, responseHeaders, responseBody, requestMethod,
-          requestPath, null);
+  }) => _build(
+    statusCode,
+    responseHeaders,
+    responseBody,
+    requestMethod,
+    requestPath,
+    null,
+  );
 
   static ApiException _build(
     int statusCode,
@@ -97,13 +102,19 @@ class NotImplementedModelException extends NotImplementedException {
 
   /// The factory of a response declared with this schema, with the
   /// [description] the document gives it.
-  static ErrorFactory describedFactory(String? description) => ({
+  static ErrorFactory describedFactory(String? description) =>
+      ({
         required int statusCode,
         ResponseHeaders? responseHeaders,
         String? responseBody,
         String? requestMethod,
         String? requestPath,
-      }) =>
-          _build(statusCode, responseHeaders, responseBody, requestMethod,
-              requestPath, description);
+      }) => _build(
+        statusCode,
+        responseHeaders,
+        responseBody,
+        requestMethod,
+        requestPath,
+        description,
+      );
 }

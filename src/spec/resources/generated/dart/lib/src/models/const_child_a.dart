@@ -13,8 +13,7 @@ import '../object_serializer.dart';
 /// Typed enum for ConstChildA.object.
 enum ConstChildAObjectEnum {
   /// Represents the value 'thread_item'.
-  threadItem('thread_item'),
-  ;
+  threadItem('thread_item');
 
   final String value;
   const ConstChildAObjectEnum(this.value);
@@ -23,7 +22,9 @@ enum ConstChildAObjectEnum {
   static ConstChildAObjectEnum fromJson(String value) {
     return ConstChildAObjectEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum ConstChildAObjectEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum ConstChildAObjectEnum",
+      ),
     );
   }
 
@@ -36,9 +37,7 @@ enum ConstChildAObjectEnum {
 class ConstChildA {
   final ConstChildAObjectEnum object;
 
-  const ConstChildA({
-    this.object = ConstChildAObjectEnum.threadItem,
-  });
+  const ConstChildA({this.object = ConstChildAObjectEnum.threadItem});
 
   /// Creates a [ConstChildA] from a JSON map.
   factory ConstChildA.fromJson(Map<String, dynamic> json) {
@@ -51,9 +50,12 @@ class ConstChildA {
       throw missingField(json, 'object', 'ConstChildA');
     }
     try {
-    return ConstChildA(
-      object: decodeAt('object', () => ConstChildAObjectEnum.fromJson(json['object'] as String)),
-    );
+      return ConstChildA(
+        object: decodeAt(
+          'object',
+          () => ConstChildAObjectEnum.fromJson(json['object'] as String),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('ConstChildA', e);
     }
@@ -71,12 +73,8 @@ class ConstChildA {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ConstChildA copyWith({
-    ConstChildAObjectEnum? object,
-  }) {
-    return ConstChildA(
-      object: object ?? this.object,
-    );
+  ConstChildA copyWith({ConstChildAObjectEnum? object}) {
+    return ConstChildA(object: object ?? this.object);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -86,8 +84,7 @@ class ConstChildA {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ConstChildA &&
-        object == other.object;
+    return other is ConstChildA && object == other.object;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

@@ -23,7 +23,8 @@ class ProbeHealthProbeParameter {
 
   /// Wraps an already-decoded value. The value must match one of the
   /// declared oneOf variants; it is re-encoded verbatim by [toJson].
-  const ProbeHealthProbeParameter(Object? actualInstance) : _value = actualInstance;
+  const ProbeHealthProbeParameter(Object? actualInstance)
+    : _value = actualInstance;
 
   /// Returns the resolved variant of the union.
   Object? get actualInstance => _value;
@@ -68,7 +69,9 @@ class ProbeHealthProbeParameter {
     if (asInt case final value?) {
       return onInt(value);
     }
-    throw StateError('The ProbeHealthProbeParameter union holds no declared variant');
+    throw StateError(
+      'The ProbeHealthProbeParameter union holds no declared variant',
+    );
   }
 
   /// Converts this union type back to its JSON wire value. A union that holds
@@ -77,7 +80,9 @@ class ProbeHealthProbeParameter {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException('Cannot serialize ProbeHealthProbeParameter: it holds no variant');
+      throw SerializationException(
+        'Cannot serialize ProbeHealthProbeParameter: it holds no variant',
+      );
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is int || false)) {
@@ -94,19 +99,17 @@ class ProbeHealthProbeParameter {
   /// variant, or a `Map<String, dynamic>` for an object variant.
   factory ProbeHealthProbeParameter.fromJson(Object? json) {
     try {
-      return ProbeHealthProbeParameter(
-        ((Object? e) => e as String)(json),
-      );
+      return ProbeHealthProbeParameter(((Object? e) => e as String)(json));
     } catch (_) {}
     try {
-      return ProbeHealthProbeParameter(
-        readInt64(json),
-      );
+      return ProbeHealthProbeParameter(readInt64(json));
     } catch (_) {}
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException('Data does not match any oneOf schemas for ProbeHealthProbeParameter');
+    throw SerializationException(
+      'Data does not match any oneOf schemas for ProbeHealthProbeParameter',
+    );
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

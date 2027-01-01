@@ -12,14 +12,10 @@
 
 package com.example.petstore.models
 
-import com.example.petstore.PatchValue
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
+import com.example.petstore.PatchValue
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /**
@@ -30,52 +26,64 @@ import kotlinx.serialization.serializer
  */
 @Serializable(with = PetHousingUpdate.Serializer::class)
 sealed interface PetHousingUpdate {
+    /** The `kind` property. */
+    val kind: String
 
-  /** The `kind` property. */
-  val kind: String
+    /** The `address` property. */
+    val address: PatchValue<String>
 
-  /** The `address` property. */
-  val address: PatchValue<String>
+    object Serializer : kotlinx.serialization.KSerializer<PetHousingUpdate> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("PetHousingUpdate") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
 
-  object Serializer : kotlinx.serialization.KSerializer<PetHousingUpdate> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("PetHousingUpdate") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: PetHousingUpdate,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "PetHousingUpdate can only be serialized to JSON",
+                    )
+            when (value) {
+                is PetKennelUpdate ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, PetKennelUpdate.serializer(), value),
+                    )
+            }
+        }
 
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: PetHousingUpdate,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "PetHousingUpdate can only be serialized to JSON")
-      when (value) {
-        is PetKennelUpdate ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, PetKennelUpdate.serializer(), value))
-      }
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): PetHousingUpdate {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "PetHousingUpdate can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            val obj =
+                element as? kotlinx.serialization.json.JsonObject
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Expected a JSON object for PetHousingUpdate but found ${element::class.simpleName}",
+                    )
+            val discriminator =
+                (
+                    obj["kind"]
+                        as? kotlinx.serialization.json.JsonPrimitive
+                )?.content
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Missing discriminator property 'kind' in PetHousingUpdate",
+                    )
+            return when (discriminator) {
+                "kennel" ->
+                    com.example.petstore.ObjectSerializer
+                        .decodeVariant(jsonDecoder, PetKennelUpdate.serializer(), obj)
+                else -> throw kotlinx.serialization.SerializationException(
+                    "Unknown discriminator value '$discriminator' for PetHousingUpdate",
+                )
+            }
+        }
     }
-
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): PetHousingUpdate {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "PetHousingUpdate can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      val obj = element as? kotlinx.serialization.json.JsonObject
-        ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for PetHousingUpdate but found ${element::class.simpleName}")
-      val discriminator =
-        (obj["kind"]
-          as? kotlinx.serialization.json.JsonPrimitive)?.content
-          ?: throw kotlinx.serialization.SerializationException(
-            "Missing discriminator property 'kind' in PetHousingUpdate")
-      return when (discriminator) {
-        "kennel" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, PetKennelUpdate.serializer(), obj)
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unknown discriminator value '$discriminator' for PetHousingUpdate")
-      }
-    }
-  }
 }

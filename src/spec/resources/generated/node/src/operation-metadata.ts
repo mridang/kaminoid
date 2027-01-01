@@ -50,23 +50,26 @@ const described = new WeakMap<object, OperationMetadata>();
  * @internal
  */
 export function operationMetadata(
-  fields: Pick<OperationMetadata, 'operationId' | 'method' | 'urlTemplate'> & Partial<OperationMetadata>
+  fields: Pick<OperationMetadata, "operationId" | "method" | "urlTemplate"> &
+    Partial<OperationMetadata>,
 ): OperationMetadata {
   return Object.freeze({
     operationId: fields.operationId,
     method: fields.method,
     urlTemplate: fields.urlTemplate,
     tags: Object.freeze([...(fields.tags ?? [])]),
-    summary: fields.summary ?? '',
+    summary: fields.summary ?? "",
     deprecated: fields.deprecated ?? false,
     security: Object.freeze(
       (fields.security ?? []).map((alternative) =>
         Object.freeze(
-          alternative.map(({ scheme, scopes }) => Object.freeze({ scheme, scopes: Object.freeze([...scopes]) }))
-        )
-      )
+          alternative.map(({ scheme, scopes }) =>
+            Object.freeze({ scheme, scopes: Object.freeze([...scopes]) }),
+          ),
+        ),
+      ),
     ),
-    extensions: Object.freeze({ ...fields.extensions })
+    extensions: Object.freeze({ ...fields.extensions }),
   });
 }
 
@@ -76,7 +79,11 @@ export function operationMetadata(
  * @internal
  */
 export function operationDetails(metadata: OperationMetadata) {
-  return (_target: object, _key: string | symbol, descriptor: PropertyDescriptor): void => {
+  return (
+    _target: object,
+    _key: string | symbol,
+    descriptor: PropertyDescriptor,
+  ): void => {
     described.set(descriptor.value as object, metadata);
   };
 }
@@ -87,6 +94,8 @@ export function operationDetails(metadata: OperationMetadata) {
  * @param method an operation method of an API class, taken from its prototype or from an instance
  * @returns the metadata, or undefined when the method is not an operation
  */
-export function operationMetadataOf(method: unknown): OperationMetadata | undefined {
-  return typeof method === 'function' ? described.get(method) : undefined;
+export function operationMetadataOf(
+  method: unknown,
+): OperationMetadata | undefined {
+  return typeof method === "function" ? described.get(method) : undefined;
 }

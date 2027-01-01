@@ -12,90 +12,86 @@
 
 package com.example.petstore.models
 
-import java.time.Duration
-import java.time.LocalDate
-import java.time.OffsetDateTime
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import java.time.Duration
+import java.time.LocalDate
+import java.time.OffsetDateTime
 
 @Serializable
 data class SetPetPreferencesRequest(
-  /**
-   * The `nickname` property.
-   */
-  @SerialName("nickname")
-  val nickname: String,
-  /**
-   * The `tags` property.
-   */
-  @SerialName("tags")
-  val tags: List<String>? = null,
-  /**
-   * The `note` property.
-   */
-  @SerialName("note")
-  val note: String? = null,
-  /**
-   * The `renewalDate` property.
-   */
-  @SerialName("renewalDate")
-  @Contextual
-  val renewalDate: LocalDate? = null,
-  /**
-   * The `reminder` property.
-   */
-  @SerialName("reminder")
-  @Contextual
-  val reminder: OffsetDateTime? = null,
-  /**
-   * The `intervalDays` property.
-   */
-  @SerialName("intervalDays")
-  @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-  val intervalDays: Int? = null,
-  /**
-   * The `ratio` property.
-   */
-  @SerialName("ratio")
-  @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
-  val ratio: Double? = null,
-  /**
-   * The `urgent` property.
-   */
-  @SerialName("urgent")
-  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-  val urgent: Boolean? = null,
-  /**
-   * The `snooze` property.
-   */
-  @SerialName("snooze")
-  @Contextual
-  val snooze: Duration? = null,
-  /**
-   * The `route` property.
-   */
-  @SerialName("route")
-  val route: String? = null,
-  /**
-   * The `aliases` property.
-   */
-  @SerialName("aliases")
-  val aliases: List<String>? = null,
-  /**
-   * The `limits` property.
-   */
-  @SerialName("limits")
-  val limits: Map<String, Int>? = null,
-  /**
-   * The `labels` property.
-   */
-  @SerialName("labels")
-  val labels: List<String>? = null,
-) {
-}
+    /**
+     * The `nickname` property.
+     */
+    @SerialName("nickname")
+    val nickname: String,
+    /**
+     * The `tags` property.
+     */
+    @SerialName("tags")
+    val tags: List<String>? = null,
+    /**
+     * The `note` property.
+     */
+    @SerialName("note")
+    val note: String? = null,
+    /**
+     * The `renewalDate` property.
+     */
+    @SerialName("renewalDate")
+    @Contextual
+    val renewalDate: LocalDate? = null,
+    /**
+     * The `reminder` property.
+     */
+    @SerialName("reminder")
+    @Contextual
+    val reminder: OffsetDateTime? = null,
+    /**
+     * The `intervalDays` property.
+     */
+    @SerialName("intervalDays")
+    @Serializable(with = com.example.petstore.StrictIntSerializer::class)
+    val intervalDays: Int? = null,
+    /**
+     * The `ratio` property.
+     */
+    @SerialName("ratio")
+    @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
+    val ratio: Double? = null,
+    /**
+     * The `urgent` property.
+     */
+    @SerialName("urgent")
+    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+    val urgent: Boolean? = null,
+    /**
+     * The `snooze` property.
+     */
+    @SerialName("snooze")
+    @Contextual
+    val snooze: Duration? = null,
+    /**
+     * The `route` property.
+     */
+    @SerialName("route")
+    val route: String? = null,
+    /**
+     * The `aliases` property.
+     */
+    @SerialName("aliases")
+    val aliases: List<String>? = null,
+    /**
+     * The `limits` property.
+     */
+    @SerialName("limits")
+    val limits: Map<String, Int>? = null,
+    /**
+     * The `labels` property.
+     */
+    @SerialName("labels")
+    val labels: List<String>? = null,
+)

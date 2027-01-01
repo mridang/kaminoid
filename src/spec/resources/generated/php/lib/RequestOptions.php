@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -41,6 +43,7 @@ final class RequestOptions
      *                                                  would retry it by its own rule, and its answer decides:
      *                                                  false stops, true retries. It is not asked when no retry is
      *                                                  left, when the body can be sent only once, when the timeout
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      *                                                  leaves no time for the wait, or after a timeout or a 401. What it
      *                                                  throws ends the call.
      */

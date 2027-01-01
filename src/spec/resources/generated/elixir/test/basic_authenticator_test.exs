@@ -7,14 +7,25 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
   alias PetstoreClient.Auth.BearerAuthenticator
 
   setup do
-    saved = Map.new(["SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD"], fn name -> {name, System.get_env(name)} end)
+    saved =
+      Map.new(
+        ["SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD"],
+        fn name -> {name, System.get_env(name)} end
+      )
+
     on_exit(fn -> System.put_env(saved) end)
   end
 
   describe "BasicAuthenticator" do
     @tag bhv: "authsecret001"
     test "a secret password is sent as its value and never printed" do
-      auth = BasicAuthenticator.new("https://api.example.com", "alice", PetstoreClient.SecretString.new("s3cret"))
+      auth =
+        BasicAuthenticator.new(
+          "https://api.example.com",
+          "alice",
+          PetstoreClient.SecretString.new("s3cret")
+        )
+
       assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic YWxpY2U6czNjcmV0"
       refute inspect(auth) =~ "s3cret"
     end
@@ -51,13 +62,19 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
       System.put_env(pass, "from-env")
 
       auth = BasicAuthenticator.new("https://api.example.com", nil, nil)
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic " <> Base.encode64("alice:from-env")
+
+      assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
+               "Basic " <> Base.encode64("alice:from-env")
 
       System.put_env(pass, "changed")
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic " <> Base.encode64("alice:from-env")
+
+      assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
+               "Basic " <> Base.encode64("alice:from-env")
 
       mixed = BasicAuthenticator.new("https://api.example.com", "bob", nil)
-      assert BasicAuthenticator.auth_headers(mixed)["Authorization"] == "Basic " <> Base.encode64("bob:changed")
+
+      assert BasicAuthenticator.auth_headers(mixed)["Authorization"] ==
+               "Basic " <> Base.encode64("bob:changed")
     end
 
     @tag bhv: "misc068"
@@ -68,7 +85,9 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
       System.put_env(pass, "from-env")
 
       auth = BasicAuthenticator.new("https://api.example.com", "", "")
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic " <> Base.encode64("alice:from-env")
+
+      assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
+               "Basic " <> Base.encode64("alice:from-env")
     end
 
     @tag bhv: "authbasic013"
@@ -79,7 +98,9 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
       System.put_env(pass, "env-pass")
 
       auth = BasicAuthenticator.new("https://api.example.com", "alice", "explicit-pass")
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic " <> Base.encode64("alice:explicit-pass")
+
+      assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
+               "Basic " <> Base.encode64("alice:explicit-pass")
     end
 
     @tag bhv: "authbasic003"
@@ -109,14 +130,18 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
     @tag bhv: "authbasic018"
     test "a basic password may contain a colon" do
       auth = BasicAuthenticator.new("https://api.example.com", "alice", "s3:cret")
-      assert BasicAuthenticator.auth_headers(auth)["Authorization"] == "Basic " <> Base.encode64("alice:s3:cret")
+
+      assert BasicAuthenticator.auth_headers(auth)["Authorization"] ==
+               "Basic " <> Base.encode64("alice:s3:cret")
     end
 
     @tag bhv: "langelixir046"
     test "each invalid credential is rejected with its own error message" do
       assert_raise ArgumentError,
                    "Basic auth username must not contain CR, LF, or NUL characters",
-                   fn -> BasicAuthenticator.new("https://api.example.com", "ali\nce", "s3cret") end
+                   fn ->
+                     BasicAuthenticator.new("https://api.example.com", "ali\nce", "s3cret")
+                   end
 
       assert_raise ArgumentError,
                    "Basic auth username must not contain ':' (RFC 7617 §2)",
@@ -124,7 +149,9 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
 
       assert_raise ArgumentError,
                    "Basic auth password must not contain CR, LF, or NUL characters",
-                   fn -> BasicAuthenticator.new("https://api.example.com", "alice", "s3c\rret") end
+                   fn ->
+                     BasicAuthenticator.new("https://api.example.com", "alice", "s3c\rret")
+                   end
     end
 
     @tag bhv: "errors081"
@@ -221,7 +248,11 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
     test "an API key authenticator does not leak its key in its default debug output" do
       auth =
         ApiKeyAuthenticator.new(
-          "https://api.example.com", "X-Api-Key", "super-secret-key", :header)
+          "https://api.example.com",
+          "X-Api-Key",
+          "super-secret-key",
+          :header
+        )
 
       refute inspect(auth) =~ "super-secret-key"
       assert inspect(auth) =~ ~s(key_param_name: "X-Api-Key")
@@ -251,7 +282,11 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
   test "a construction error for rejected credentials never includes the rejected value" do
     error =
       assert_raise ArgumentError, fn ->
-        PetstoreClient.Auth.BasicAuthenticator.new("https://api.example.com", "alice", "sec\rret-9")
+        PetstoreClient.Auth.BasicAuthenticator.new(
+          "https://api.example.com",
+          "alice",
+          "sec\rret-9"
+        )
       end
 
     refute Exception.message(error) =~ "sec"
@@ -303,34 +338,63 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
       assert DigestAuthenticator.accept_challenge(auth, rfc_challenge("SHA-256"))
 
       assert DigestAuthenticator.authorization(auth, "GET", "/dir/index.html") ==
-               rfc_header("SHA-256", "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1")
+               rfc_header(
+                 "SHA-256",
+                 "753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1"
+               )
 
       for {algorithm, hash} <- [{"MD5-sess", :md5}, {"SHA-256-sess", :sha256}] do
         sess = rfc_digest()
         assert DigestAuthenticator.accept_challenge(sess, rfc_challenge(algorithm))
-        first = hex(hash, "#{hex(hash, "Mufasa:http-auth@example.org:Circle of Life")}:#{@rfc_nonce}:#{@rfc_cnonce}")
-        expected = hex(hash, "#{first}:#{@rfc_nonce}:00000001:#{@rfc_cnonce}:auth:#{hex(hash, "GET:/dir/index.html")}")
-        assert DigestAuthenticator.authorization(sess, "GET", "/dir/index.html") == rfc_header(algorithm, expected)
+
+        first =
+          hex(
+            hash,
+            "#{hex(hash, "Mufasa:http-auth@example.org:Circle of Life")}:#{@rfc_nonce}:#{@rfc_cnonce}"
+          )
+
+        expected =
+          hex(
+            hash,
+            "#{first}:#{@rfc_nonce}:00000001:#{@rfc_cnonce}:auth:#{hex(hash, "GET:/dir/index.html")}"
+          )
+
+        assert DigestAuthenticator.authorization(sess, "GET", "/dir/index.html") ==
+                 rfc_header(algorithm, expected)
       end
     end
 
     @tag bhv: "authdigest704"
     test "a challenge without qop is answered in the RFC 2069 form" do
       auth = rfc_digest()
-      assert DigestAuthenticator.accept_challenge(auth, [~s(Basic realm="other"), ~S(digest realm="r\"1", nonce="n1")])
+
+      assert DigestAuthenticator.accept_challenge(auth, [
+               ~s(Basic realm="other"),
+               ~S(digest realm="r\"1", nonce="n1")
+             ])
+
       first = hex(:md5, ~s(Mufasa:r"1:Circle of Life))
       expected = hex(:md5, "#{first}:n1:#{hex(:md5, "GET:/a?b=c")}")
 
       assert DigestAuthenticator.authorization(auth, "GET", "/a?b=c") ==
-               ~S(Digest username="Mufasa", realm="r\"1", nonce="n1", uri="/a?b=c", response=") <> expected <> ~s(")
+               ~S(Digest username="Mufasa", realm="r\"1", nonce="n1", uri="/a?b=c", response=") <>
+                 expected <> ~s(")
     end
 
     @tag bhv: "authdigest705"
     test "a challenge offering only qop auth int or an unknown algorithm is not answered" do
       auth = rfc_digest()
 
-      refute DigestAuthenticator.accept_challenge(auth, ~s(Digest realm="r", nonce="n", qop="auth-int"))
-      refute DigestAuthenticator.accept_challenge(auth, ~s(Digest realm="r", nonce="n", qop="auth", algorithm=SHA-512-256))
+      refute DigestAuthenticator.accept_challenge(
+               auth,
+               ~s(Digest realm="r", nonce="n", qop="auth-int")
+             )
+
+      refute DigestAuthenticator.accept_challenge(
+               auth,
+               ~s(Digest realm="r", nonce="n", qop="auth", algorithm=SHA-512-256)
+             )
+
       assert DigestAuthenticator.authorization(auth, "GET", "/") == nil
     end
 
@@ -343,7 +407,11 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
             {"alice", "p\0w", "Digest credentials must not contain a line break or NUL"},
             {~s(al"ice), "pw", "Digest username must not contain a double quote"}
           ] do
-        error = assert_raise ArgumentError, fn -> DigestAuthenticator.new("https://api.example.com", username, secret) end
+        error =
+          assert_raise ArgumentError, fn ->
+            DigestAuthenticator.new("https://api.example.com", username, secret)
+          end
+
         assert Exception.message(error) == message
       end
 
@@ -352,5 +420,4 @@ defmodule PetstoreClient.Auth.BasicAuthenticatorTest do
       refute shown =~ "Circle of Life"
     end
   end
-
 end

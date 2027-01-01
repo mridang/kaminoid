@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,526 +14,571 @@ import com.example.petstore.ApiResult;
 import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.JsonLinesStream;
-import com.example.petstore.Paginator;
-import com.example.petstore.SseStream;
-import com.example.petstore.StreamOptions;
-import com.example.petstore.errors.ApiException;
-import com.example.petstore.models.Adoption;
-import com.example.petstore.models.AdoptionResult;
-import java.math.BigDecimal;
-import java.util.List;
-import java.time.LocalDate;
-import com.example.petstore.models.Pet;
-import java.util.UUID;
-import com.example.petstore.BodySource;
-import java.util.Map;
 import com.example.petstore.api.options.CreateAdoptionOptions;
 import com.example.petstore.api.options.FindPetsByStatusOptions;
 import com.example.petstore.api.options.GetAdoptionOptions;
 import com.example.petstore.api.options.UploadAdoptionContractOptions;
+import com.example.petstore.errors.ApiException;
+import com.example.petstore.models.Adoption;
+import com.example.petstore.models.AdoptionResult;
+import com.example.petstore.models.Pet;
+import java.util.List;
+import java.util.UUID;
 import javax.annotation.Nullable;
 
 /**
- * AdoptionsApiInterface is the contract of {@link AdoptionsApi}: every operation of the
- * Adoptions API group and its {@code WithHttpInfo} variant. Depend on it instead of the
- * class to substitute a hand-written fake in your own tests. A fake implements the full form of
- * each operation; the convenience overloads are default methods that delegate to it.
+ * AdoptionsApiInterface is the contract of {@link AdoptionsApi}: every operation of the Adoptions
+ * API group and its {@code WithHttpInfo} variant. Depend on it instead of the class to substitute a
+ * hand-written fake in your own tests. A fake implements the full form of each operation; the
+ * convenience overloads are default methods that delegate to it.
  */
 public interface AdoptionsApiInterface {
 
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoption  (required)
-     * @return {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    default Adoption createAdoption(Adoption adoption) {
-        return createAdoption(adoption, null);
-    }
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoption (required)
+   * @return {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  default Adoption createAdoption(Adoption adoption) {
+    return createAdoption(adoption, null);
+  }
 
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoption  (required)
-     * @return the API result wrapping {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    default ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption) {
-        return createAdoptionWithHttpInfo(adoption, null);
-    }
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     * Requires the OAuth scopes `adoptions:write` of `adoptionAuth`.
-     * @param adoption  (required)
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoption (required)
+   * @return the API result wrapping {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  default ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption) {
+    return createAdoptionWithHttpInfo(adoption, null);
+  }
 
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write) Requires the OAuth scopes `adoptions:write` of
+   * `adoptionAuth`.
+   *
+   * @param adoption (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  Adoption createAdoption(Adoption adoption, @Nullable CreateAdoptionOptions options);
 
-     * @return {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    Adoption createAdoption(Adoption adoption, @Nullable CreateAdoptionOptions options);
+  /**
+   * Create an adoption request, with its status code, headers and body.
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * @param adoption (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Adoption}
+   * @throws ApiException if fails to make API call
+   */
+  ApiResult<Adoption> createAdoptionWithHttpInfo(
+      Adoption adoption, @Nullable CreateAdoptionOptions options);
 
-    /**
-     * Create an adoption request, with its status code, headers and body.
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     * @param adoption  (required)
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param adoption (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest createAdoptionAsRequest(Adoption adoption, @Nullable CreateAdoptionOptions options);
 
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param adoption (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest createAdoptionAsRequest(Adoption adoption) {
+    return createAdoptionAsRequest(adoption, null);
+  }
 
-     * @return the API result wrapping {@code Adoption}
-     * @throws ApiException if fails to make API call
-     */
-    ApiResult<Adoption> createAdoptionWithHttpInfo(Adoption adoption, @Nullable CreateAdoptionOptions options);
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param adoption (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream createAdoptionWithStreamingResponse(
+      Adoption adoption, @Nullable CreateAdoptionOptions options);
 
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param adoption  (required)
+  /**
+   * Create an adoption request
+   *
+   * <p>Tags: adoptions, pet <br>
+   * Security: adoptionAuth (adoptions:write)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param adoption (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream createAdoptionWithStreamingResponse(Adoption adoption) {
+    return createAdoptionWithStreamingResponse(adoption, null);
+  }
 
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   */
+  @Deprecated
+  default List<Pet> findPetsByStatus() {
+    return findPetsByStatus(null);
+  }
 
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest createAdoptionAsRequest(Adoption adoption, @Nullable CreateAdoptionOptions options);
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param adoption  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest createAdoptionAsRequest(Adoption adoption) {
-        return createAdoptionAsRequest(adoption, null);
-    }
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return the API result wrapping {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   */
+  @Deprecated
+  default ApiResult<List<Pet>> findPetsByStatusWithHttpInfo() {
+    return findPetsByStatusWithHttpInfo(null);
+  }
 
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param adoption  (required)
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use
+   *     listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on
+   *     2027-01-31.
+   * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
+   */
+  @Deprecated
+  List<Pet> findPetsByStatus(@Nullable FindPetsByStatusOptions options);
 
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Finds Pets by status, with its status code, headers and body.
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the API result wrapping {@code List<Pet>}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.BadRequestException on HTTP 400
+   * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use
+   *     listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on
+   *     2027-01-31.
+   * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
+   */
+  @Deprecated
+  ApiResult<List<Pet>> findPetsByStatusWithHttpInfo(@Nullable FindPetsByStatusOptions options);
 
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream createAdoptionWithStreamingResponse(Adoption adoption, @Nullable CreateAdoptionOptions options);
-    /**
-     * Create an adoption request
-     * <p>Tags: adoptions, pet
-     * <br>Security: adoptionAuth (adoptions:write)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param adoption  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream createAdoptionWithStreamingResponse(Adoption adoption) {
-        return createAdoptionWithStreamingResponse(adoption, null);
-    }
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  @Deprecated
+  BuiltRequest findPetsByStatusAsRequest(@Nullable FindPetsByStatusOptions options);
 
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     */
-    @Deprecated
-    default List<Pet> findPetsByStatus() {
-        return findPetsByStatus(null);
-    }
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  @Deprecated
+  default BuiltRequest findPetsByStatusAsRequest() {
+    return findPetsByStatusAsRequest(null);
+  }
 
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return the API result wrapping {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     */
-    @Deprecated
-    default ApiResult<List<Pet>> findPetsByStatusWithHttpInfo() {
-        return findPetsByStatusWithHttpInfo(null);
-    }
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  @Deprecated
+  ByteStream findPetsByStatusWithStreamingResponse(@Nullable FindPetsByStatusOptions options);
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Finds Pets by status
+   *
+   * <p>Tags: pet, adoptions <br>
+   * Deprecated: yes <br>
+   * Security: petStoreBasic or petStoreBearer <br>
+   * Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog",
+   * x-speakeasy-deprecation-replacement="listPetCatalog",
+   * x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  @Deprecated
+  default ByteStream findPetsByStatusWithStreamingResponse() {
+    return findPetsByStatusWithStreamingResponse(null);
+  }
 
-     * @return {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
-     * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
-     */
-    @Deprecated
-    List<Pet> findPetsByStatus(@Nullable FindPetsByStatusOptions options);
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @return {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  default AdoptionResult getAdoption(UUID adoptionId) {
+    return getAdoption(adoptionId, null);
+  }
 
-    /**
-     * Finds Pets by status, with its status code, headers and body.
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @return the API result wrapping {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  default ApiResult<AdoptionResult> getAdoptionWithHttpInfo(UUID adoptionId) {
+    return getAdoptionWithHttpInfo(adoptionId, null);
+  }
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read) Requires the OAuth scopes `adoptions:read` of
+   * `adoptionClientAuth`.
+   *
+   * @param adoptionId (required)
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  AdoptionResult getAdoption(UUID adoptionId, @Nullable GetAdoptionOptions options);
 
-     * @return the API result wrapping {@code List<Pet>}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.BadRequestException on HTTP 400
-     * @deprecated This operation is deprecated. Listing by status moved to the paged catalog. Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
-     * @see <a href="https://example.com/docs/filtering">Find out more about filtering</a>
-     */
-    @Deprecated
-    ApiResult<List<Pet>> findPetsByStatusWithHttpInfo(@Nullable FindPetsByStatusOptions options);
+  /**
+   * Fetch the decision on an adoption, with its status code, headers and body.
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * @param adoptionId (required)
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the API result wrapping {@code AdoptionResult}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  ApiResult<AdoptionResult> getAdoptionWithHttpInfo(
+      UUID adoptionId, @Nullable GetAdoptionOptions options);
 
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param adoptionId (required)
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest getAdoptionAsRequest(UUID adoptionId, @Nullable GetAdoptionOptions options);
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param adoptionId (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest getAdoptionAsRequest(UUID adoptionId) {
+    return getAdoptionAsRequest(adoptionId, null);
+  }
 
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    @Deprecated
-    BuiltRequest findPetsByStatusAsRequest(@Nullable FindPetsByStatusOptions options);
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    @Deprecated
-    default BuiltRequest findPetsByStatusAsRequest() {
-        return findPetsByStatusAsRequest(null);
-    }
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param adoptionId (required)
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream getAdoptionWithStreamingResponse(
+      UUID adoptionId, @Nullable GetAdoptionOptions options);
 
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
+  /**
+   * Fetch the decision on an adoption
+   *
+   * <p>Tags: adoptions <br>
+   * Security: adoptionClientAuth (adoptions:read)
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param adoptionId (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream getAdoptionWithStreamingResponse(UUID adoptionId) {
+    return getAdoptionWithStreamingResponse(adoptionId, null);
+  }
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  default void uploadAdoptionContract(UUID adoptionId, BodySource body) {
+    uploadAdoptionContract(adoptionId, body, null);
+  }
 
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    @Deprecated
-    ByteStream findPetsByStatusWithStreamingResponse(@Nullable FindPetsByStatusOptions options);
-    /**
-     * Finds Pets by status
-     * <p>Tags: pet, adoptions
-     * <br>Deprecated: yes
-     * <br>Security: petStoreBasic or petStoreBearer
-     * <br>Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    @Deprecated
-    default ByteStream findPetsByStatusWithStreamingResponse() {
-        return findPetsByStatusWithStreamingResponse(null);
-    }
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @return the API result wrapping no body
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  default ApiResult<Void> uploadAdoptionContractWithHttpInfo(UUID adoptionId, BodySource body) {
+    return uploadAdoptionContractWithHttpInfo(adoptionId, body, null);
+  }
 
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @return {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    default AdoptionResult getAdoption(UUID adoptionId) {
-        return getAdoption(adoptionId, null);
-    }
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  void uploadAdoptionContract(
+      UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options);
 
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @return the API result wrapping {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    default ApiResult<AdoptionResult> getAdoptionWithHttpInfo(UUID adoptionId) {
-        return getAdoptionWithHttpInfo(adoptionId, null);
-    }
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     * Requires the OAuth scopes `adoptions:read` of `adoptionClientAuth`.
-     * @param adoptionId  (required)
+  /**
+   * Upload the signed adoption contract, with its status code, headers and body.
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping no body
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.NotFoundException on HTTP 404
+   */
+  ApiResult<Void> uploadAdoptionContractWithHttpInfo(
+      UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options);
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest uploadAdoptionContractAsRequest(
+      UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options);
 
-     * @return {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    AdoptionResult getAdoption(UUID adoptionId, @Nullable GetAdoptionOptions options);
-
-    /**
-     * Fetch the decision on an adoption, with its status code, headers and body.
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     * @param adoptionId  (required)
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code AdoptionResult}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    ApiResult<AdoptionResult> getAdoptionWithHttpInfo(UUID adoptionId, @Nullable GetAdoptionOptions options);
-
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param adoptionId  (required)
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest getAdoptionAsRequest(UUID adoptionId, @Nullable GetAdoptionOptions options);
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param adoptionId  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest getAdoptionAsRequest(UUID adoptionId) {
-        return getAdoptionAsRequest(adoptionId, null);
-    }
-
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param adoptionId  (required)
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream getAdoptionWithStreamingResponse(UUID adoptionId, @Nullable GetAdoptionOptions options);
-    /**
-     * Fetch the decision on an adoption
-     * <p>Tags: adoptions
-     * <br>Security: adoptionClientAuth (adoptions:read)
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param adoptionId  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream getAdoptionWithStreamingResponse(UUID adoptionId) {
-        return getAdoptionWithStreamingResponse(adoptionId, null);
-    }
-
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @param body  (required)
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    default void uploadAdoptionContract(UUID adoptionId, BodySource body) {
-        uploadAdoptionContract(adoptionId, body, null);
-    }
-
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param adoptionId  (required)
-     * @param body  (required)
-     * @return the API result wrapping no body
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    default ApiResult<Void> uploadAdoptionContractWithHttpInfo(UUID adoptionId, BodySource body) {
-        return uploadAdoptionContractWithHttpInfo(adoptionId, body, null);
-    }
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     * @param adoptionId  (required)
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    void uploadAdoptionContract(UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options);
-
-    /**
-     * Upload the signed adoption contract, with its status code, headers and body.
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     * @param adoptionId  (required)
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping no body
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.NotFoundException on HTTP 404
-     */
-    ApiResult<Void> uploadAdoptionContractWithHttpInfo(UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options);
-
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param adoptionId  (required)
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest uploadAdoptionContractAsRequest(UUID adoptionId, BodySource body, @Nullable UploadAdoptionContractOptions options);
-    /**
-     * Upload the signed adoption contract
-     * <p>Tags: adoptions
-     * <br>Security: petStoreBasic or petStoreBearer
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param adoptionId  (required)
-     * @param body  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest uploadAdoptionContractAsRequest(UUID adoptionId, BodySource body) {
-        return uploadAdoptionContractAsRequest(adoptionId, body, null);
-    }
+  /**
+   * Upload the signed adoption contract
+   *
+   * <p>Tags: adoptions <br>
+   * Security: petStoreBasic or petStoreBearer
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param adoptionId (required)
+   * @param body (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest uploadAdoptionContractAsRequest(UUID adoptionId, BodySource body) {
+    return uploadAdoptionContractAsRequest(adoptionId, body, null);
+  }
 }

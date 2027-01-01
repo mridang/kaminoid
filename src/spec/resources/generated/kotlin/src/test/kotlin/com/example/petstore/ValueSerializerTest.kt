@@ -9,9 +9,7 @@
 
 package com.example.petstore
 
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
+import com.example.petstore.errors.SerializationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.Contextual
 import kotlinx.serialization.SerialName
@@ -21,16 +19,24 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import com.example.petstore.errors.SerializationException
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
 
-private enum class TierFixture(val value: String) {
-    GOLD("gold-tier");
+private enum class TierFixture(
+    val value: String,
+) {
+    GOLD("gold-tier"),
+    ;
 
     override fun toString(): String = value
 }
 
-private enum class LevelFixture(val value: Int) {
-    HIGH(3);
+private enum class LevelFixture(
+    val value: Int,
+) {
+    HIGH(3),
+    ;
 
     override fun toString(): String = value.toString()
 }
@@ -52,19 +58,18 @@ internal data class CutoffFixture(
 )
 
 class ValueSerializerTest {
-
     @Nested
     @DisplayName("path dot segments")
     inner class PathDotSegmentTests {
-
         @Test
         @Tag("serializationparam089")
         @DisplayName("simple style encodes value")
         fun dotSegmentPathValueIsRejected() {
             for (segment in listOf(".", "..")) {
-                val ex = assertThrowsExactly(IllegalArgumentException::class.java) {
-                    ValueSerializer.serializeStyled("name", segment, "path", "string", null, "simple", false)
-                }
+                val ex =
+                    assertThrowsExactly(IllegalArgumentException::class.java) {
+                        ValueSerializer.serializeStyled("name", segment, "path", "string", null, "simple", false)
+                    }
                 assertEquals("Path parameter 'name' must not be '.' or '..'", ex.message)
             }
         }
@@ -101,7 +106,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("format:date path parameter emits YYYY-MM-DD")
     inner class FormatDatePathParamTests {
-
         @Test
         @Tag("operations162")
         @DisplayName("a date only parameter is sent as a bare date in form query header and path positions")
@@ -123,8 +127,14 @@ class ValueSerializerTest {
             assertEquals(
                 "2024-01-15",
                 ValueSerializer.serializeStyled(
-                    "since", date, "path", "string", null, "simple", false
-                )
+                    "since",
+                    date,
+                    "path",
+                    "string",
+                    null,
+                    "simple",
+                    false,
+                ),
             )
         }
 
@@ -147,7 +157,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("path encoding parity")
     inner class PathEncodingParityTests {
-
         @Test
         @Tag("serializationparam016")
         @DisplayName("ASCII safe pass through")
@@ -251,17 +260,28 @@ class ValueSerializerTest {
         @Tag("serializationparam059")
         @DisplayName("a matrix-style path value is written with its prefix and percent-encoded")
         fun matrixStyleEncodesValue() {
-            assertEquals(";id=a%20b",
-                ValueSerializer.serializeStyled("id", "a b", "path", "string", null, "matrix", false))
+            assertEquals(
+                ";id=a%20b",
+                ValueSerializer.serializeStyled("id", "a b", "path", "string", null, "matrix", false),
+            )
         }
 
         @Test
         @Tag("serializationparam088")
         @DisplayName("simple style array encodes each item")
         fun simpleStyleArrayEncodesEachItem() {
-            assertEquals("a%20b,c%3Fd",
-                ValueSerializer.serializeStyled("ids", listOf("a b", "c?d"),
-                    "path", "array", null, "simple", false))
+            assertEquals(
+                "a%20b,c%3Fd",
+                ValueSerializer.serializeStyled(
+                    "ids",
+                    listOf("a b", "c?d"),
+                    "path",
+                    "array",
+                    null,
+                    "simple",
+                    false,
+                ),
+            )
         }
 
         @Test
@@ -272,12 +292,18 @@ class ValueSerializerTest {
             // must be percent-encoded BEFORE being joined with the structural
             // separator. Otherwise '/', '?', '#', space leak into the URL.
             val items = listOf("a/b", "c")
-            assertEquals("a%2Fb,c",
-                ValueSerializer.serializeStyled("name", items, "path", "array", null, "simple", false))
-            assertEquals(".a%2Fb.c",
-                ValueSerializer.serializeStyled("name", items, "path", "array", null, "label", true))
-            assertEquals(";name=a%2Fb,c",
-                ValueSerializer.serializeStyled("name", items, "path", "array", null, "matrix", false))
+            assertEquals(
+                "a%2Fb,c",
+                ValueSerializer.serializeStyled("name", items, "path", "array", null, "simple", false),
+            )
+            assertEquals(
+                ".a%2Fb.c",
+                ValueSerializer.serializeStyled("name", items, "path", "array", null, "label", true),
+            )
+            assertEquals(
+                ";name=a%2Fb,c",
+                ValueSerializer.serializeStyled("name", items, "path", "array", null, "matrix", false),
+            )
         }
 
         @Test
@@ -313,7 +339,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serialize - query location")
     inner class QuerySerializeTests {
-
         @Test
         @Tag("serializationparam096")
         @DisplayName("string returns as is for a query value")
@@ -470,7 +495,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serialize - path location")
     inner class PathSerializeTests {
-
         @Test
         @Tag("serializationparam100")
         @DisplayName("string returns URL encoded value")
@@ -524,7 +548,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serialize - header location")
     inner class HeaderSerializeTests {
-
         @Test
         @Tag("serializationparam096")
         @DisplayName("string returns as is for a header value")
@@ -578,7 +601,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serialize - cookie location")
     inner class CookieSerializeTests {
-
         @Test
         @Tag("serializationparam096")
         @DisplayName("string returns as is for a cookie value")
@@ -597,7 +619,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serialize - form location")
     inner class FormSerializeTests {
-
         @Test
         @Tag("serializationobject110")
         @DisplayName("null returns empty string for a form value")
@@ -637,7 +658,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeStyled - matrix style")
     inner class MatrixStyleTests {
-
         @Test
         @Tag("serializationparam058")
         @DisplayName("matrix scalar returns semicolon prefixed name value")
@@ -670,7 +690,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeStyled - label style")
     inner class LabelStyleTests {
-
         @Test
         @Tag("serializationparam052")
         @DisplayName("label scalar returns dot prefixed value")
@@ -703,7 +722,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeStyled - simple style")
     inner class SimpleStyleTests {
-
         @Test
         @Tag("serializationparam086")
         @DisplayName("simple scalar returns stringified value")
@@ -737,7 +755,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeStyled - form style")
     inner class FormStyleTests {
-
         @Test
         @Tag("serializationparam038")
         @DisplayName("form array with explode true returns list")
@@ -777,7 +794,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeStyled - spaceDelimited style")
     inner class SpaceDelimitedStyleTests {
-
         @Test
         @Tag("serializationparam093")
         @DisplayName("space Delimited array joins with space")
@@ -797,7 +813,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeStyled - pipeDelimited style")
     inner class PipeDelimitedStyleTests {
-
         @Test
         @Tag("serializationparam074")
         @DisplayName("pipe Delimited array joins with pipe")
@@ -817,7 +832,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("object-valued parameters")
     inner class ObjectValuedTests {
-
         private val fields = linkedMapOf("breed" to "lab", "min_age" to "3")
 
         @Test
@@ -861,7 +875,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeDeepObject")
     inner class DeepObjectTests {
-
         @Test
         @Tag("serializationparam017")
         @DisplayName("basic map returns bracketed keys")
@@ -887,7 +900,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("unknown/empty style fallback")
     inner class FallbackTests {
-
         @Test
         @Tag("serializationparam035")
         @DisplayName("empty style falls back to location default")
@@ -912,7 +924,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("allowReserved query encoding")
     inner class AllowReservedTests {
-
         @Test
         @Tag("serializationparam080")
         @DisplayName("reserved characters left literal other characters still encoded")
@@ -950,7 +961,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("serializeContent - content: application/json parameters")
     inner class ContentParameterTests {
-
         private val model = CutoffFixture(cutoff = java.time.LocalTime.of(10, 30, 0, 123_456_789))
 
         @Test
@@ -999,7 +1009,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("style, allowReserved and date-time edge cases")
     inner class StyleAndReservedEdgeTests {
-
         @Test
         @Tag("serializationparam002")
         @DisplayName("allow reserved leaves reserved chars literal but still encodes others")
@@ -1021,9 +1030,10 @@ class ValueSerializerTest {
         fun dotSegmentPathValueIsRejectedWithoutAStyle() {
             for (style in listOf<String?>(null, "")) {
                 for (segment in listOf(".", "..")) {
-                    val ex = assertThrowsExactly(IllegalArgumentException::class.java) {
-                        ValueSerializer.serializeStyled("name", segment, "path", "string", null, style, false)
-                    }
+                    val ex =
+                        assertThrowsExactly(IllegalArgumentException::class.java) {
+                            ValueSerializer.serializeStyled("name", segment, "path", "string", null, style, false)
+                        }
                     assertEquals("Path parameter 'name' must not be '.' or '..'", ex.message)
                 }
             }
@@ -1102,7 +1112,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("parameter wire forms")
     inner class ParameterWireFormTests {
-
         @Test
         @Tag("serializationparam108")
         @DisplayName("a nested object leaf in a styled parameter is rejected with a serialization error")
@@ -1209,7 +1218,13 @@ class ValueSerializerTest {
             assertEquals(
                 listOf("2024-01-15", "2024-02-01"),
                 ValueSerializer.serializeStyled(
-                    "dates", listOf(LocalDate.of(2024, 1, 15), LocalDate.of(2024, 2, 1)), "query", "array", null, "form", true
+                    "dates",
+                    listOf(LocalDate.of(2024, 1, 15), LocalDate.of(2024, 2, 1)),
+                    "query",
+                    "array",
+                    null,
+                    "form",
+                    true,
                 ),
             )
         }
@@ -1218,7 +1233,6 @@ class ValueSerializerTest {
     @Nested
     @DisplayName("wire contract parameter behaviours")
     inner class WireContractParameterBehaviours {
-
         @Test
         @Tag("serialization005")
         @DisplayName("a path value keeps unreserved and sub delimiter characters literal and encodes the rest")
@@ -1321,10 +1335,10 @@ class ValueSerializerTest {
             assertEquals("true", objects.toFormValue(true))
         }
     }
+
     @Nested
     @DisplayName("enum and scalar parameter locations")
     inner class ParameterLocationTests {
-
         @Test
         @Tag("misc082")
         @DisplayName("an enum value given in a path query or header parameter is sent as its wire value")
@@ -1351,10 +1365,10 @@ class ValueSerializerTest {
             }
         }
     }
+
     @Nested
     @DisplayName("query and enum parameters")
     inner class QueryAndEnumParameterTests {
-
         @Test
         @Tag("misc107")
         @DisplayName("a scalar form query parameter is emitted under its own name with its string value")
@@ -1379,10 +1393,10 @@ class ValueSerializerTest {
             )
         }
     }
+
     @Nested
     @DisplayName("deep objects, cookies and enum text")
     inner class DeepObjectCookieAndEnumTextTests {
-
         @Test
         @Tag("misc120")
         @DisplayName("an object parameter becomes name and value pairs keyed by wire name sorted")
@@ -1416,57 +1430,64 @@ class ValueSerializerTest {
     @Test
     @Tag("serialization106")
     @DisplayName("a non exploded array or set query parameter joins its values with commas")
-    fun aNonExplodedArrayOrSetQueryParameterJoinsItsValuesWithCommas() = runBlocking<Unit> {
-        assertEquals("a,b,c", ValueSerializer.serializeStyled("ids", listOf("a", "b", "c"), "query", "array", null, "form", false))
-    }
+    fun aNonExplodedArrayOrSetQueryParameterJoinsItsValuesWithCommas() =
+        runBlocking<Unit> {
+            assertEquals("a,b,c", ValueSerializer.serializeStyled("ids", listOf("a", "b", "c"), "query", "array", null, "form", false))
+        }
 
     @Test
     @Tag("serialization107")
     @DisplayName("an exploded array or set query parameter repeats its key once for each element")
-    fun anExplodedArrayOrSetQueryParameterRepeatsItsKeyOnceForEachElement() = runBlocking<Unit> {
-        val styled = ValueSerializer.serializeStyled("ids", listOf("a", "b"), "query", "array", null, "form", true)
-        assertEquals(listOf("a", "b"), styled)
-    }
+    fun anExplodedArrayOrSetQueryParameterRepeatsItsKeyOnceForEachElement() =
+        runBlocking<Unit> {
+            val styled = ValueSerializer.serializeStyled("ids", listOf("a", "b"), "query", "array", null, "form", true)
+            assertEquals(listOf("a", "b"), styled)
+        }
 
     @Test
     @Tag("serialization108")
     @DisplayName("a parameter with no declared style uses the default style for its location")
-    fun aParameterWithNoDeclaredStyleUsesTheDefaultStyleForItsLocation() = runBlocking<Unit> {
-        assertEquals(
-            ValueSerializer.serializeStyled("name", "x", "path", "string", null, "simple", false),
-            ValueSerializer.serializeStyled("name", "x", "path", "string", null, null, false),
-        )
-    }
+    fun aParameterWithNoDeclaredStyleUsesTheDefaultStyleForItsLocation() =
+        runBlocking<Unit> {
+            assertEquals(
+                ValueSerializer.serializeStyled("name", "x", "path", "string", null, "simple", false),
+                ValueSerializer.serializeStyled("name", "x", "path", "string", null, null, false),
+            )
+        }
 
     @Test
     @Tag("serialization109")
     @DisplayName("a string path parameter is percent encoded exactly once in the final request URL")
-    fun aStringPathParameterIsPercentEncodedExactlyOnceInTheFinalRequestURL() = runBlocking<Unit> {
-        assertEquals("100%25", ValueSerializer.encodePathSegment("100%"))
-    }
+    fun aStringPathParameterIsPercentEncodedExactlyOnceInTheFinalRequestURL() =
+        runBlocking<Unit> {
+            assertEquals("100%25", ValueSerializer.encodePathSegment("100%"))
+        }
 
     @Test
     @Tag("serialization111")
     @DisplayName("only RFC 3986 unreserved characters stay literal and every other character is encoded")
-    fun onlyRFC3986UnreservedCharactersStayLiteralAndEveryOtherCharacterIsEncoded() = runBlocking<Unit> {
-        assertEquals("a~b", ValueSerializer.encodePathSegment("a~b"))
-        assertEquals("%C3%A9%2F", ValueSerializer.encodePathSegment("é/"))
-    }
+    fun onlyRFC3986UnreservedCharactersStayLiteralAndEveryOtherCharacterIsEncoded() =
+        runBlocking<Unit> {
+            assertEquals("a~b", ValueSerializer.encodePathSegment("a~b"))
+            assertEquals("%C3%A9%2F", ValueSerializer.encodePathSegment("é/"))
+        }
 
     @Test
     @Tag("serialization113")
     @DisplayName("a string value passes through unchanged without normalising its form")
-    fun aStringValuePassesThroughUnchangedWithoutNormalisingItsForm() = runBlocking<Unit> {
-        assertEquals("é", ValueSerializer.serialize("é", "query", "string", null))
-    }
+    fun aStringValuePassesThroughUnchangedWithoutNormalisingItsForm() =
+        runBlocking<Unit> {
+            assertEquals("é", ValueSerializer.serialize("é", "query", "string", null))
+        }
 
     @Test
     @Tag("serialization118")
     @DisplayName("a date time query or path parameter keeps its full time and offset not just the date")
-    fun aDateTimeQueryOrPathParameterKeepsItsFullTimeAndOffsetNotJustTheDate() = runBlocking<Unit> {
-        val value = ValueSerializer.serialize(java.time.OffsetDateTime.parse("2024-01-02T03:04:05+02:00"), "query", "string", null)
-        assertTrue(value.toString().contains("T03:04:05.000+02:00"), value.toString())
-    }
+    fun aDateTimeQueryOrPathParameterKeepsItsFullTimeAndOffsetNotJustTheDate() =
+        runBlocking<Unit> {
+            val value = ValueSerializer.serialize(java.time.OffsetDateTime.parse("2024-01-02T03:04:05+02:00"), "query", "string", null)
+            assertTrue(value.toString().contains("T03:04:05.000+02:00"), value.toString())
+        }
 
     @Test
     @Tag("misc232")
@@ -1545,17 +1566,20 @@ class ValueSerializerTest {
     @Tag("serializationparam502")
     @DisplayName("a cookie value holding a character outside the cookie octet set is refused naming it")
     fun aCookieValueHoldingACharacterOutsideTheCookieOctetSetIsRefusedNamingIt() {
-        val space = assertThrows(IllegalArgumentException::class.java) {
-            ValueSerializer.cookiePairs("region", listOf("a b"), false)
-        }
+        val space =
+            assertThrows(IllegalArgumentException::class.java) {
+                ValueSerializer.cookiePairs("region", listOf("a b"), false)
+            }
         assertEquals("Cookie value for 'region' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it", space.message)
-        val semicolon = assertThrows(IllegalArgumentException::class.java) {
-            ValueSerializer.cookiePairs("region", "a;b", true)
-        }
+        val semicolon =
+            assertThrows(IllegalArgumentException::class.java) {
+                ValueSerializer.cookiePairs("region", "a;b", true)
+            }
         assertEquals("Cookie value for 'region' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it", semicolon.message)
-        val comma = assertThrows(IllegalArgumentException::class.java) {
-            ValueSerializer.cookiePairs("region", listOf("a,b"), true)
-        }
+        val comma =
+            assertThrows(IllegalArgumentException::class.java) {
+                ValueSerializer.cookiePairs("region", listOf("a,b"), true)
+            }
         assertEquals("Cookie value for 'region' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it", comma.message)
     }
 
@@ -1573,5 +1597,4 @@ class ValueSerializerTest {
         )
         assertEquals("/", ValueSerializer.allowReservedInPath("%2f"))
     }
-
 }

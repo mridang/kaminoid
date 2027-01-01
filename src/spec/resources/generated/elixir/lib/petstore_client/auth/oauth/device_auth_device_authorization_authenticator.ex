@@ -25,8 +25,19 @@ defmodule PetstoreClient.Auth.OAuth.DeviceAuthDeviceAuthorizationAuthenticator d
   Creates an authenticator for the `deviceAuth` security scheme.
   """
   def new(host, client_id \\ nil) do
-    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID")
+    client_id =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_id,
+        "CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID"
+      )
 
-    PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator.new(host, client_id, "https://auth.example.com/oauth/device", "https://auth.example.com/oauth/token", ["pets:read", "pets:write"])
+    PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator.new(
+      host,
+      client_id,
+      "https://auth.example.com/oauth/device",
+      "https://auth.example.com/oauth/token",
+      ["pets:read", "pets:write"]
+    )
   end
 end

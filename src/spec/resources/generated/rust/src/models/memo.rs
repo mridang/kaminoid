@@ -27,7 +27,7 @@ pub struct Memo {
 
 impl Memo {
     /// Creates a new Memo instance with required parameters.
-    pub fn new(memo_id: String, ) -> Self {
+    pub fn new(memo_id: String) -> Self {
         Self {
             memo_id,
             text: None,

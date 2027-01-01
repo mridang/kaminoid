@@ -28,61 +28,79 @@ import java.util.concurrent.Executors
  * When CHASM_HTTP_URL is set, an already-running instance is used and no container is started.
  */
 object ChasmContainer {
-
     private val EXTERNAL: Boolean = System.getenv("CHASM_HTTP_URL") != null
 
     /** Shared Docker network so Squid can reach Chasm via container alias. */
     val PROXY_NETWORK: Network by lazy { Network.newNetwork() }
 
     private val INSTANCE: GenericContainer<*> by lazy {
-        val container = GenericContainer("mridang/chasm:1.3.0")
-            .withExposedPorts(4010, 8443)
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("/app/src/test/resources/openapi.yaml")),
-                "/tmp/openapi.yaml"
-            )
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
-                "/certs/cert.pem"
-            )
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server-key.pem")),
-                "/certs/key.pem"
-            )
-            .withCommand(
-                "mock", "/tmp/openapi.yaml",
-                "--host", "0.0.0.0",
-                "--tls-cert", "/certs/cert.pem",
-                "--tls-key", "/certs/key.pem",
-                "--tls-port", "8443"
-            )
-            .withNetwork(PROXY_NETWORK)
-            .withNetworkAliases("chasm")
-            // Same as the Java/Python/PHP setup — Wait.forListeningPort can return
-            // before Chasm is actually serving requests, leading to the first burst
-            // of tests racing the server boot.
-            .waitingFor(Wait.forLogMessage(".*Listening on.*", 1))
-            .withStartupTimeout(java.time.Duration.ofMinutes(2))
-            .withLabel("com.mridang.openapi.testcontainer", "true")
+        val container =
+            GenericContainer("mridang/chasm:1.3.0")
+                .withExposedPorts(4010, 8443)
+                .withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/openapi.yaml")),
+                    "/tmp/openapi.yaml",
+                ).withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server.pem")),
+                    "/certs/cert.pem",
+                ).withCopyFileToContainer(
+                    MountableFile.forHostPath(Path.of("/app/src/test/resources/certs/server-key.pem")),
+                    "/certs/key.pem",
+                ).withCommand(
+                    "mock",
+                    "/tmp/openapi.yaml",
+                    "--host",
+                    "0.0.0.0",
+                    "--tls-cert",
+                    "/certs/cert.pem",
+                    "--tls-key",
+                    "/certs/key.pem",
+                    "--tls-port",
+                    "8443",
+                ).withNetwork(PROXY_NETWORK)
+                .withNetworkAliases("chasm")
+                // Same as the Java/Python/PHP setup — Wait.forListeningPort can return
+                // before Chasm is actually serving requests, leading to the first burst
+                // of tests racing the server boot.
+                .waitingFor(Wait.forLogMessage(".*Listening on.*", 1))
+                .withStartupTimeout(java.time.Duration.ofMinutes(2))
+                .withLabel("com.mridang.openapi.testcontainer", "true")
         container.start()
-        Runtime.getRuntime().addShutdownHook(Thread {
-            if (container.isRunning) container.stop()
-            try { PROXY_NETWORK.close() } catch (e: Exception) { e.printStackTrace(System.err) }
-        })
+        Runtime.getRuntime().addShutdownHook(
+            Thread {
+                if (container.isRunning) container.stop()
+                try {
+                    PROXY_NETWORK.close()
+                } catch (e: Exception) {
+                    e.printStackTrace(System.err)
+                }
+            },
+        )
         container
     }
 
     fun getBaseUrl(): String =
-        if (EXTERNAL) System.getenv("CHASM_HTTP_URL")
-        else "http://${INSTANCE.host}:${INSTANCE.getMappedPort(4010)}"
+        if (EXTERNAL) {
+            System.getenv("CHASM_HTTP_URL")
+        } else {
+            "http://${INSTANCE.host}:${INSTANCE.getMappedPort(4010)}"
+        }
 
     fun getHttpsBaseUrl(): String =
-        if (EXTERNAL) System.getenv("CHASM_HTTPS_URL")
-        else "https://${INSTANCE.host}:${INSTANCE.getMappedPort(8443)}"
+        if (EXTERNAL) {
+            System.getenv("CHASM_HTTPS_URL")
+        } else {
+            "https://${INSTANCE.host}:${INSTANCE.getMappedPort(8443)}"
+        }
 
     fun getHttpsPort(): Int =
-        if (EXTERNAL) java.net.URI.create(System.getenv("CHASM_HTTPS_URL")).port
-        else INSTANCE.getMappedPort(8443)
+        if (EXTERNAL) {
+            java.net.URI
+                .create(System.getenv("CHASM_HTTPS_URL"))
+                .port
+        } else {
+            INSTANCE.getMappedPort(8443)
+        }
 
     fun getInternalHttpUrl(): String = "http://chasm:4010"
 
@@ -90,8 +108,11 @@ object ChasmContainer {
 
     /** HTTPS by the mock server's IP address on [PROXY_NETWORK], reachable through Squid. */
     fun getInternalHttpsAddressUrl(): String =
-        if (EXTERNAL) System.getenv("CHASM_INTERNAL_HTTPS_ADDRESS_URL")
-        else "https://${INSTANCE.containerInfo.networkSettings.networks.values.first().ipAddress}:8443"
+        if (EXTERNAL) {
+            System.getenv("CHASM_INTERNAL_HTTPS_ADDRESS_URL")
+        } else {
+            "https://${INSTANCE.containerInfo.networkSettings.networks.values.first().ipAddress}:8443"
+        }
 
     /**
      * The HTTP/2 front of the mock server (fixtures/http2/nginx.conf), which names the protocol it
@@ -157,7 +178,9 @@ object ChasmContainer {
     }
 
     /** The handler of one test below a path of its own on the in-process server. */
-    class Mount internal constructor(private val context: HttpContext) : AutoCloseable {
+    class Mount internal constructor(
+        private val context: HttpContext,
+    ) : AutoCloseable {
         /** The URL the handler answers for, along with everything below it. */
         val url: String
             get() = "http://127.0.0.1:${context.server.address.port}${context.path}"

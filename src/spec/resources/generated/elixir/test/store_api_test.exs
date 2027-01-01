@@ -4,10 +4,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
   setup do
     base_url = System.get_env("API_BASE_URL", "http://localhost:4010")
 
-    config = PetstoreClient.Configuration.new(
-      base_url: base_url,
-      default_headers: %{"Authorization" => "Bearer test-token"}
-    )
+    config =
+      PetstoreClient.Configuration.new(
+        base_url: base_url,
+        default_headers: %{"Authorization" => "Bearer test-token"}
+      )
 
     api = PetstoreClient.Api.StoreApi.new(nil, config)
 
@@ -61,21 +62,29 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
   @tag bhv: "operations104"
   test "getting an order by id returns that order", %{api: api} do
-    assert {:ok, result} = PetstoreClient.Api.StoreApi.get_order_by_id(api, :rand.uniform(1_000_000_000))
+    assert {:ok, result} =
+             PetstoreClient.Api.StoreApi.get_order_by_id(api, :rand.uniform(1_000_000_000))
+
     assert result != nil
     assert result.id != nil
   end
 
   @tag bhv: "operations105"
   test "get order by id with http info returns the full result with its status code", %{api: api} do
-    assert {:ok, result} = PetstoreClient.Api.StoreApi.get_order_by_id_with_http_info(api, :rand.uniform(1_000_000_000))
+    assert {:ok, result} =
+             PetstoreClient.Api.StoreApi.get_order_by_id_with_http_info(
+               api,
+               :rand.uniform(1_000_000_000)
+             )
+
     assert result.status_code >= 200 and result.status_code < 300
     assert result.data != nil
   end
 
   @tag bhv: "operations099"
   test "deleting an order sends the delete request", %{api: api} do
-    assert {:ok, _result} = PetstoreClient.Api.StoreApi.delete_order(api, :rand.uniform(1_000_000_000))
+    assert {:ok, _result} =
+             PetstoreClient.Api.StoreApi.delete_order(api, :rand.uniform(1_000_000_000))
   end
 
   defp new_store_api_for_mock(status, content_type, body) do
@@ -85,19 +94,24 @@ defmodule PetstoreClient.Api.StoreApiTest do
     spawn(fn ->
       {:ok, client} = :gen_tcp.accept(socket)
       {:ok, _data} = :gen_tcp.recv(client, 0)
-      response = "HTTP/1.1 #{status} OK\r\nContent-Type: #{content_type}\r\nContent-Length: #{byte_size(body)}\r\n\r\n#{body}"
+
+      response =
+        "HTTP/1.1 #{status} OK\r\nContent-Type: #{content_type}\r\nContent-Length: #{byte_size(body)}\r\n\r\n#{body}"
+
       :gen_tcp.send(client, response)
       :gen_tcp.close(client)
       :gen_tcp.close(socket)
     end)
 
-    config = PetstoreClient.Configuration.new(
-      base_url: "http://127.0.0.1:#{port}",
-      default_headers: %{}
-    )
+    config =
+      PetstoreClient.Configuration.new(
+        base_url: "http://127.0.0.1:#{port}",
+        default_headers: %{}
+      )
 
     # A mock answers one connection, so a retry would find nobody listening.
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
+    client =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
 
     PetstoreClient.Api.StoreApi.new(client, config)
   end
@@ -105,6 +119,7 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "operations106"
   test "getting an order that is not found raises the not found error" do
     api = new_store_api_for_mock(404, "application/json", ~s({"message":"Order not found"}))
+
     assert {:error, %PetstoreClient.Errors.NotFoundException{status_code: 404}} =
              PetstoreClient.Api.StoreApi.get_order_by_id(api, 99_999)
   end
@@ -112,6 +127,7 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "operations118"
   test "placing an order that fails with a server error raises the server error" do
     api = new_store_api_for_mock(500, "application/json", ~s({"message":"Internal server error"}))
+
     order = %PetstoreClient.Models.Order{
       id: :rand.uniform(1_000_000_000),
       pet_id: :rand.uniform(1_000_000_000),
@@ -119,13 +135,15 @@ defmodule PetstoreClient.Api.StoreApiTest do
       status: :placed,
       complete: false
     }
+
     assert {:error, %PetstoreClient.Errors.InternalServerErrorException{status_code: 500}} =
              PetstoreClient.Api.StoreApi.place_order(api, order)
   end
 
   @tag bhv: "operations120"
   test "reserve Stock decodes a 201 body as the new receipt" do
-    existing = new_store_api_for_mock(200, "application/json", ~s({"reservationId":7,"quantity":2}))
+    existing =
+      new_store_api_for_mock(200, "application/json", ~s({"reservationId":7,"quantity":2}))
 
     assert {:ok, %PetstoreClient.Models.Reservation{reservation_id: 7, quantity: 2}} =
              PetstoreClient.Api.StoreApi.reserve_stock(existing)
@@ -143,7 +161,8 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
   @tag bhv: "misc048"
   test "a success status no declared response names decodes as the operations union return type" do
-    accepted = new_store_api_for_mock(202, "application/json", ~s({"reservationId":7,"quantity":2}))
+    accepted =
+      new_store_api_for_mock(202, "application/json", ~s({"reservationId":7,"quantity":2}))
 
     assert {:ok, result} = PetstoreClient.Api.StoreApi.reserve_stock(accepted)
     refute is_nil(result)
@@ -152,7 +171,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "misc079"
   test "operations declaring different body types per success status decode each by its own status" do
     created =
-      new_store_api_for_mock(201, "application/json", ~s({"receiptCode":"r-2","expiresAt":"2030-01-01T00:00:00.000+00:00"}))
+      new_store_api_for_mock(
+        201,
+        "application/json",
+        ~s({"receiptCode":"r-2","expiresAt":"2030-01-01T00:00:00.000+00:00"})
+      )
 
     assert {:ok, %PetstoreClient.Models.ReservationReceipt{receipt_code: "r-2"}} =
              PetstoreClient.Api.StoreApi.reserve_stock(created)
@@ -166,7 +189,12 @@ defmodule PetstoreClient.Api.StoreApiTest do
     end
 
     for status <- [202, 203] do
-      accepted = new_store_api_for_mock(status, "application/json", ~s({"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"}))
+      accepted =
+        new_store_api_for_mock(
+          status,
+          "application/json",
+          ~s({"receiptCode":"R-1","expiresAt":"2030-01-01T00:00:00Z"})
+        )
 
       assert {:ok, %PetstoreClient.Models.ReservationReceipt{receipt_code: "R-1"}} =
                PetstoreClient.Api.StoreApi.export_shelves(accepted)
@@ -176,7 +204,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "misc080"
   test "a response body is decoded with the schema of its own status code so other bodies are refused" do
     existing =
-      new_store_api_for_mock(200, "application/json", ~s({"receiptCode":"r-1","expiresAt":"2030-01-01T00:00:00.000+00:00"}))
+      new_store_api_for_mock(
+        200,
+        "application/json",
+        ~s({"receiptCode":"r-1","expiresAt":"2030-01-01T00:00:00.000+00:00"})
+      )
 
     assert_raise PetstoreClient.Errors.SerializationException, fn ->
       PetstoreClient.Api.StoreApi.reserve_stock(existing)
@@ -185,7 +217,8 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
   @tag bhv: "operations129"
   test "a 200 response from reserve Stock decodes as the existing reservation" do
-    existing = new_store_api_for_mock(200, "application/json", ~s({"reservationId":9,"quantity":3}))
+    existing =
+      new_store_api_for_mock(200, "application/json", ~s({"reservationId":9,"quantity":3}))
 
     assert {:ok, %PetstoreClient.Models.Reservation{reservation_id: 9, quantity: 3}} =
              PetstoreClient.Api.StoreApi.reserve_stock(existing)
@@ -193,26 +226,38 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
   @tag bhv: "operations154"
   test "a response body is checked only against the schema of its own status code" do
-    created = new_store_api_for_mock(201, "application/json", ~s({"reservationId":1,"quantity":2}))
+    created =
+      new_store_api_for_mock(201, "application/json", ~s({"reservationId":1,"quantity":2}))
 
-    assert_raise PetstoreClient.Errors.SerializationException, ~r/Missing required field 'receiptCode'/, fn ->
-      PetstoreClient.Api.StoreApi.reserve_stock(created)
-    end
+    assert_raise PetstoreClient.Errors.SerializationException,
+                 ~r/Missing required field 'receiptCode'/,
+                 fn ->
+                   PetstoreClient.Api.StoreApi.reserve_stock(created)
+                 end
 
-    existing = new_store_api_for_mock(200, "application/json", ~s({"receiptCode":"r-1","expiresAt":"2030-01-01T00:00:00.000+00:00"}))
+    existing =
+      new_store_api_for_mock(
+        200,
+        "application/json",
+        ~s({"receiptCode":"r-1","expiresAt":"2030-01-01T00:00:00.000+00:00"})
+      )
 
-    assert_raise PetstoreClient.Errors.SerializationException, ~r/Missing required field 'reservationId'/, fn ->
-      PetstoreClient.Api.StoreApi.reserve_stock(existing)
-    end
+    assert_raise PetstoreClient.Errors.SerializationException,
+                 ~r/Missing required field 'reservationId'/,
+                 fn ->
+                   PetstoreClient.Api.StoreApi.reserve_stock(existing)
+                 end
   end
 
   @tag bhv: "operations130"
   test "a malformed 2xx JSON body propagates the deserialization error" do
     api = new_store_api_for_mock(200, "application/json", ~s({"id":))
 
-    assert_raise PetstoreClient.Errors.SerializationException, ~r/Failed to deserialize JSON/, fn ->
-      PetstoreClient.Api.StoreApi.get_order_by_id(api, 1)
-    end
+    assert_raise PetstoreClient.Errors.SerializationException,
+                 ~r/Failed to deserialize JSON/,
+                 fn ->
+                   PetstoreClient.Api.StoreApi.get_order_by_id(api, 1)
+                 end
   end
 
   @tag bhv: "operations136"
@@ -229,7 +274,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
   test "an error response names the request that produced it" do
     api = new_store_api_for_mock(404, "application/json", ~s({"message":"Order not found"}))
 
-    assert {:error, %PetstoreClient.Errors.NotFoundException{request_method: "GET", request_path: "/store/order/99999"}} =
+    assert {:error,
+            %PetstoreClient.Errors.NotFoundException{
+              request_method: "GET",
+              request_path: "/store/order/99999"
+            }} =
              PetstoreClient.Api.StoreApi.get_order_by_id(api, 99_999)
   end
 
@@ -240,7 +289,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "operations110"
   test "get Order By Id picks the status specific error class for each typed status route" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
+
+    client =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
 
     cases = [
       {400, PetstoreClient.Errors.BadRequestException},
@@ -270,7 +321,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "operations138"
   test "an error response is thrown as the exception class for its status through the typed routes" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
+
+    client =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(max_retries: 0))
 
     cases = [
       {404, PetstoreClient.Errors.NotFoundException},
@@ -295,6 +348,7 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "operations100"
   test "deleting an order that is not found raises the not found error" do
     api = new_store_api_for_mock(404, "application/json", ~s({"message":"Order not found"}))
+
     assert {:error, %PetstoreClient.Errors.NotFoundException{status_code: 404}} =
              PetstoreClient.Api.StoreApi.delete_order(api, 99_999)
   end
@@ -373,7 +427,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
   end
 
   @tag bhv: "operations018"
-  test "the with http info variant returns a result with status data headers and raw body", %{api: api} do
+  test "the with http info variant returns a result with status data headers and raw body", %{
+    api: api
+  } do
     assert {:ok, result} = PetstoreClient.Api.StoreApi.get_inventory_with_http_info(api)
     assert result.status_code >= 200 and result.status_code < 300
     assert result.data != nil
@@ -387,7 +443,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
-    photo = %PetstoreClient.Models.PhotoMetadata{caption: "a<b", taken_at: ~U[2024-01-15 10:30:00Z]}
+    photo = %PetstoreClient.Models.PhotoMetadata{
+      caption: "a<b",
+      taken_at: ~U[2024-01-15 10:30:00Z]
+    }
+
     options = %PetstoreClient.Api.Options.SearchStoreOptions{q: photo}
 
     _result = PetstoreClient.Api.StoreApi.search_store(api, options)
@@ -424,7 +484,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
     }
 
     assert {:ok, %PetstoreClient.Models.Category{id: 1}} =
-             PetstoreClient.Api.StoreApi.get_by_swatch(api, PetstoreClient.Models.Swatch.red(), options)
+             PetstoreClient.Api.StoreApi.get_by_swatch(
+               api,
+               PetstoreClient.Models.Swatch.red(),
+               options
+             )
 
     captured = StubApiClient.captured(name)
     assert captured.url == "http://localhost/store/by-swatch/red?querySwatch=green"
@@ -465,12 +529,14 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
     assert StubApiClient.captured(name).headers["X-Trace"] == "2"
 
-    assert_raise ArgumentError, "Invalid maxRetries: must be a non-negative integer (got -1)", fn ->
-      PetstoreClient.Api.StoreApi.get_inventory(
-        api,
-        %PetstoreClient.Api.Options.GetInventoryOptions{max_retries: -1}
-      )
-    end
+    assert_raise ArgumentError,
+                 "Invalid maxRetries: must be a non-negative integer (got -1)",
+                 fn ->
+                   PetstoreClient.Api.StoreApi.get_inventory(
+                     api,
+                     %PetstoreClient.Api.Options.GetInventoryOptions{max_retries: -1}
+                   )
+                 end
 
     Agent.stop(name)
   end
@@ -498,9 +564,13 @@ defmodule PetstoreClient.Api.StoreApiTest do
     {:ok, name} = StubApiClient.start(~s({"id":1}))
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     bearer = %{auth_headers: %{"Authorization" => "bearer"}}
-    api = PetstoreClient.Api.StoreApi.new(StubApiClient, config, nil, %{"petStoreBearer" => bearer})
 
-    assert {:ok, _order} = PetstoreClient.Api.StoreApi.place_order(api, %PetstoreClient.Models.Order{id: 1})
+    api =
+      PetstoreClient.Api.StoreApi.new(StubApiClient, config, nil, %{"petStoreBearer" => bearer})
+
+    assert {:ok, _order} =
+             PetstoreClient.Api.StoreApi.place_order(api, %PetstoreClient.Models.Order{id: 1})
+
     assert StubApiClient.captured(name).headers["Authorization"] == "bearer"
 
     assert {:ok, _inventory} = PetstoreClient.Api.StoreApi.get_inventory(api)
@@ -517,11 +587,18 @@ defmodule PetstoreClient.Api.StoreApiTest do
     basic = %{auth_headers: %{"Authorization" => "basic"}}
     order = %PetstoreClient.Models.Order{id: 1}
 
-    api = PetstoreClient.Api.StoreApi.new(StubApiClient, config, nil, %{"petStoreBearer" => bearer})
+    api =
+      PetstoreClient.Api.StoreApi.new(StubApiClient, config, nil, %{"petStoreBearer" => bearer})
+
     assert {:ok, _order} = PetstoreClient.Api.StoreApi.place_order(api, order)
     assert StubApiClient.captured(name).headers["Authorization"] == "bearer"
 
-    both = PetstoreClient.Api.StoreApi.new(StubApiClient, config, nil, %{"petStoreBearer" => bearer, "petStoreBasic" => basic})
+    both =
+      PetstoreClient.Api.StoreApi.new(StubApiClient, config, nil, %{
+        "petStoreBearer" => bearer,
+        "petStoreBasic" => basic
+      })
+
     assert {:ok, _order} = PetstoreClient.Api.StoreApi.place_order(both, order)
     assert StubApiClient.captured(name).headers["Authorization"] == "basic"
 
@@ -595,7 +672,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
-    photo = %PetstoreClient.Models.PhotoMetadata{caption: "a<b", taken_at: ~U[2024-01-15 10:30:00Z]}
+    photo = %PetstoreClient.Models.PhotoMetadata{
+      caption: "a<b",
+      taken_at: ~U[2024-01-15 10:30:00Z]
+    }
+
     options = %PetstoreClient.Api.Options.SearchStoreOptions{q: photo}
 
     _result = PetstoreClient.Api.StoreApi.search_store(api, options)
@@ -693,7 +774,8 @@ defmodule PetstoreClient.Api.StoreApiTest do
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
-    assert {:ok, [%{"a" => :red}, %{"b" => :blue}]} = PetstoreClient.Api.StoreApi.get_swatch_groups(api)
+    assert {:ok, [%{"a" => :red}, %{"b" => :blue}]} =
+             PetstoreClient.Api.StoreApi.get_swatch_groups(api)
 
     Agent.stop(name)
   end
@@ -704,7 +786,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
-    assert {:ok, [%{"a" => %DateTime{} = at}]} = PetstoreClient.Api.StoreApi.get_timestamp_groups(api)
+    assert {:ok, [%{"a" => %DateTime{} = at}]} =
+             PetstoreClient.Api.StoreApi.get_timestamp_groups(api)
+
     assert DateTime.compare(at, ~U[2024-01-15 10:30:00Z]) == :eq
 
     Agent.stop(name)
@@ -780,7 +864,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
     }
 
     assert {:ok, %PetstoreClient.Models.Order{id: 1}} =
-             PetstoreClient.Api.StoreApi.get_order_by_tracking_id(api, "E621E1F8-C36C-495A-93FC-0C247A3E6E5F", options)
+             PetstoreClient.Api.StoreApi.get_order_by_tracking_id(
+               api,
+               "E621E1F8-C36C-495A-93FC-0C247A3E6E5F",
+               options
+             )
 
     assert String.starts_with?(
              StubApiClient.captured(name).url,
@@ -797,10 +885,14 @@ defmodule PetstoreClient.Api.StoreApiTest do
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
     assert_raise PetstoreClient.Errors.SerializationException, fn ->
-      PetstoreClient.Api.StoreApi.get_order_by_tracking_id(api, "not-a-uuid", %PetstoreClient.Api.Options.GetOrderByTrackingIdOptions{
-        session_id: "1B9D6BCD-BBFD-4B2D-9B5D-AB8DFBBD4BED",
-        since: ~U[2026-01-01 00:00:00Z]
-      })
+      PetstoreClient.Api.StoreApi.get_order_by_tracking_id(
+        api,
+        "not-a-uuid",
+        %PetstoreClient.Api.Options.GetOrderByTrackingIdOptions{
+          session_id: "1B9D6BCD-BBFD-4B2D-9B5D-AB8DFBBD4BED",
+          since: ~U[2026-01-01 00:00:00Z]
+        }
+      )
     end
 
     assert StubApiClient.captured(name) == nil
@@ -816,8 +908,16 @@ defmodule PetstoreClient.Api.StoreApiTest do
     config = PetstoreClient.Configuration.new(base_url: "http://localhost")
     api = PetstoreClient.Api.StoreApi.new(StubApiClient, config)
 
-    assert {:ok, %PetstoreClient.Models.Account{id: 7, username: "u", password: %PetstoreClient.SecretString{value: "p"}}} =
-             PetstoreClient.Api.StoreApi.create_account(api, %PetstoreClient.Models.Account{username: "u", password: "p"})
+    assert {:ok,
+            %PetstoreClient.Models.Account{
+              id: 7,
+              username: "u",
+              password: %PetstoreClient.SecretString{value: "p"}
+            }} =
+             PetstoreClient.Api.StoreApi.create_account(api, %PetstoreClient.Models.Account{
+               username: "u",
+               password: "p"
+             })
 
     assert Jason.decode!(StubApiClient.captured(name).body)["password"] == "p"
 
@@ -851,13 +951,22 @@ defmodule PetstoreClient.Api.StoreApiTest do
     api = unavailable_api()
     account = %PetstoreClient.Models.Account{username: "u", password: "p"}
     always = fn _retry, _by_default -> true end
-    options = %PetstoreClient.Api.Options.CreateAccountOptions{max_retries: 3, should_retry: always}
 
-    assert {:error, %{status_code: 503}} = PetstoreClient.Api.StoreApi.create_account(api, account, options)
+    options = %PetstoreClient.Api.Options.CreateAccountOptions{
+      max_retries: 3,
+      should_retry: always
+    }
+
+    assert {:error, %{status_code: 503}} =
+             PetstoreClient.Api.StoreApi.create_account(api, account, options)
+
     assert sent() == 1
 
     assert {:error, %{status_code: 503}} =
-             PetstoreClient.Api.StoreApi.create_account(api, account, nil, max_retries: 3, should_retry: always)
+             PetstoreClient.Api.StoreApi.create_account(api, account, nil,
+               max_retries: 3,
+               should_retry: always
+             )
 
     assert sent() == 1
   end
@@ -866,9 +975,14 @@ defmodule PetstoreClient.Api.StoreApiTest do
   test "the should_retry of the per call options decides for that call only" do
     api = unavailable_api()
     swatch = PetstoreClient.Models.Swatch.blue()
-    options = %PetstoreClient.Api.Options.GetBySwatchOptions{should_retry: fn _retry, _by_default -> false end}
 
-    assert {:error, %{status_code: 503}} = PetstoreClient.Api.StoreApi.get_by_swatch(api, swatch, options)
+    options = %PetstoreClient.Api.Options.GetBySwatchOptions{
+      should_retry: fn _retry, _by_default -> false end
+    }
+
+    assert {:error, %{status_code: 503}} =
+             PetstoreClient.Api.StoreApi.get_by_swatch(api, swatch, options)
+
     assert sent() == 1
 
     assert {:error, %{status_code: 503}} = PetstoreClient.Api.StoreApi.get_by_swatch(api, swatch)
@@ -876,7 +990,8 @@ defmodule PetstoreClient.Api.StoreApiTest do
   end
 
   @tag bhv: "misc011"
-  test "an options object for an operation with no parameters accepts timeout headers and retries", %{api: api} do
+  test "an options object for an operation with no parameters accepts timeout headers and retries",
+       %{api: api} do
     options = %PetstoreClient.Api.Options.GetInventoryOptions{}
 
     assert options.timeout == nil
@@ -885,7 +1000,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
   end
 
   @tag bhv: "misc013"
-  test "an operation with no parameters can be called with no argument and returns its result", %{api: api} do
+  test "an operation with no parameters can be called with no argument and returns its result", %{
+    api: api
+  } do
     assert {:ok, result} = PetstoreClient.Api.StoreApi.get_inventory(api)
     assert is_map(result)
   end
@@ -893,7 +1010,11 @@ defmodule PetstoreClient.Api.StoreApiTest do
   @tag bhv: "misc114"
   test "a success response is decoded by the decoder for the status code actually received" do
     created =
-      new_store_api_for_mock(201, "application/json", ~s({"receiptCode":"r-3","expiresAt":"2030-01-01T00:00:00.000+00:00"}))
+      new_store_api_for_mock(
+        201,
+        "application/json",
+        ~s({"receiptCode":"r-3","expiresAt":"2030-01-01T00:00:00.000+00:00"})
+      )
 
     assert {:ok, %PetstoreClient.Models.ReservationReceipt{receipt_code: "r-3"}} =
              PetstoreClient.Api.StoreApi.reserve_stock(created)
@@ -911,7 +1032,8 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
         :gen_tcp.send(
           socket,
-          "HTTP/1.1 200 OK\r\nContent-Type: #{type}\r\nContent-Length: #{byte_size(body)}\r\nConnection: close\r\n\r\n" <> body
+          "HTTP/1.1 200 OK\r\nContent-Type: #{type}\r\nContent-Length: #{byte_size(body)}\r\nConnection: close\r\n\r\n" <>
+            body
         )
 
         :gen_tcp.close(socket)
@@ -925,27 +1047,57 @@ defmodule PetstoreClient.Api.StoreApiTest do
   test "a streaming media type gets a stream method and a JSON Lines only operation gets no buffered one" do
     callbacks = PetstoreClient.Api.StoreApiBehaviour.behaviour_info(:callbacks)
 
-    for name <- [:export_orders_stream, :export_orders_stream!, :watch_orders_stream, :watch_orders_stream!, :watch_notices_stream] do
-      assert Enum.any?(callbacks, fn {callback, _arity} -> callback == name end), "#{name} is a callback"
+    for name <- [
+          :export_orders_stream,
+          :export_orders_stream!,
+          :watch_orders_stream,
+          :watch_orders_stream!,
+          :watch_notices_stream
+        ] do
+      assert Enum.any?(callbacks, fn {callback, _arity} -> callback == name end),
+             "#{name} is a callback"
     end
 
-    for name <- [:export_orders, :export_orders!, :export_orders_with_http_info, :watch_orders, :watch_orders_with_http_info, :watch_notices] do
-      refute Enum.any?(callbacks, fn {callback, _arity} -> callback == name end), "#{name} is not a callback"
-      refute Enum.any?(0..6, fn arity -> function_exported?(PetstoreClient.Api.StoreApi, name, arity) end), "#{name} is not defined"
+    for name <- [
+          :export_orders,
+          :export_orders!,
+          :export_orders_with_http_info,
+          :watch_orders,
+          :watch_orders_with_http_info,
+          :watch_notices
+        ] do
+      refute Enum.any?(callbacks, fn {callback, _arity} -> callback == name end),
+             "#{name} is not a callback"
+
+      refute Enum.any?(0..6, fn arity ->
+               function_exported?(PetstoreClient.Api.StoreApi, name, arity)
+             end),
+             "#{name} is not defined"
     end
 
     order = ~s({"id":7,"petId":1,"quantity":2})
-    url = serve_each([{"application/x-ndjson", order <> "\n\n" <> order <> "\n"}, {"text/event-stream", "data: " <> order <> "\n\n"}, {"text/event-stream", "data: plain\n\n"}])
+
+    url =
+      serve_each([
+        {"application/x-ndjson", order <> "\n\n" <> order <> "\n"},
+        {"text/event-stream", "data: " <> order <> "\n\n"},
+        {"text/event-stream", "data: plain\n\n"}
+      ])
+
     config = PetstoreClient.Configuration.new(base_url: url)
     api = PetstoreClient.Api.StoreApi.new(nil, config)
 
-    assert {:ok, %PetstoreClient.JsonLinesStream{} = lines} = PetstoreClient.Api.StoreApi.export_orders_stream(api)
-    assert [%PetstoreClient.Models.Order{id: 7}, %PetstoreClient.Models.Order{id: 7}] = Enum.to_list(lines)
+    assert {:ok, %PetstoreClient.JsonLinesStream{} = lines} =
+             PetstoreClient.Api.StoreApi.export_orders_stream(api)
+
+    assert [%PetstoreClient.Models.Order{id: 7}, %PetstoreClient.Models.Order{id: 7}] =
+             Enum.to_list(lines)
 
     assert {:ok, %PetstoreClient.SseStream{} = events} =
              PetstoreClient.Api.StoreApi.watch_orders_stream(api, nil, max_reconnects: 0)
 
-    assert [%PetstoreClient.ServerSentEvent{data: %PetstoreClient.Models.Order{id: 7}}] = Enum.to_list(events)
+    assert [%PetstoreClient.ServerSentEvent{data: %PetstoreClient.Models.Order{id: 7}}] =
+             Enum.to_list(events)
 
     notices = PetstoreClient.Api.StoreApi.watch_notices_stream!(api, nil, max_reconnects: 0)
     assert [%PetstoreClient.ServerSentEvent{data: "plain", raw: "plain"}] = Enum.to_list(notices)
@@ -965,21 +1117,31 @@ defmodule PetstoreClient.Api.StoreApiTest do
     {"minItems", [codes: []], "codes must have at least 1 items"},
     {"maxItems", [codes: ["a", "b", "c", "d"]], "codes must have at most 3 items"},
     {"minProperties", [limits: %{}], "limits must have at least 1 properties"},
-    {"maxProperties", [limits: %{"a" => 1, "b" => 2, "c" => 3}], "limits must have at most 2 properties"}
+    {"maxProperties", [limits: %{"a" => 1, "b" => 2, "c" => 3}],
+     "limits must have at most 2 properties"}
   ]
 
   @nested_constraint_rows [
-    {[tier: %PetstoreClient.Models.AllowanceTier{level: -1}], "tier.level must be greater than or equal to 0"},
-    {[tier: %PetstoreClient.Models.AllowanceTier{name: "abcd"}], "tier.name must be at most 3 characters long"},
+    {[tier: %PetstoreClient.Models.AllowanceTier{level: -1}],
+     "tier.level must be greater than or equal to 0"},
+    {[tier: %PetstoreClient.Models.AllowanceTier{name: "abcd"}],
+     "tier.name must be at most 3 characters long"},
     {[tier: %PetstoreClient.Models.AllowanceTier{serial: 18_014_398_509_481_984}],
      "tier.serial must be less than or equal to 18014398509481983"},
-    {[parts: [%PetstoreClient.Models.AllowanceTier{level: 0}, %PetstoreClient.Models.AllowanceTier{level: -1}]],
-     "parts[1].level must be greater than or equal to 0"},
-    {[badges: MapSet.new([%PetstoreClient.Models.AllowanceBadge{code: "bad"}])], "badges[0].code must match the pattern ^[A-Z]+$"}
+    {[
+       parts: [
+         %PetstoreClient.Models.AllowanceTier{level: 0},
+         %PetstoreClient.Models.AllowanceTier{level: -1}
+       ]
+     ], "parts[1].level must be greater than or equal to 0"},
+    {[badges: MapSet.new([%PetstoreClient.Models.AllowanceBadge{code: "bad"}])],
+     "badges[0].code must match the pattern ^[A-Z]+$"}
   ]
 
   defp validating_store_api do
-    config = PetstoreClient.Configuration.new(base_url: "http://localhost", validate_constraints: true)
+    config =
+      PetstoreClient.Configuration.new(base_url: "http://localhost", validate_constraints: true)
+
     PetstoreClient.Api.StoreApi.new(StubApiClient, config)
   end
 
@@ -994,8 +1156,14 @@ defmodule PetstoreClient.Api.StoreApiTest do
 
     assert config.validate_constraints == false
     assert StubApiClient.captured(name).method == :post
+
     # The body also carries the schema defaults of weight (1) and confirmed (true), which an absent property takes.
-    assert Jason.decode!(StubApiClient.captured(name).body) == %{"label" => "a", "count" => 0, "weight" => 1.0, "confirmed" => true}
+    assert Jason.decode!(StubApiClient.captured(name).body) == %{
+             "label" => "a",
+             "count" => 0,
+             "weight" => 1.0,
+             "confirmed" => true
+           }
 
     Agent.stop(name)
   end
@@ -1051,7 +1219,10 @@ defmodule PetstoreClient.Api.StoreApiTest do
       codes: ["a", "b", "c"],
       limits: %{"a" => 1, "b" => 2},
       tier: %PetstoreClient.Models.AllowanceTier{level: 0, name: "abc"},
-      parts: [%PetstoreClient.Models.AllowanceTier{level: 1}, %PetstoreClient.Models.AllowanceTier{}]
+      parts: [
+        %PetstoreClient.Models.AllowanceTier{level: 1},
+        %PetstoreClient.Models.AllowanceTier{}
+      ]
     }
 
     assert {:ok, nil} = PetstoreClient.Api.StoreApi.submit_allowance(api, valid)
@@ -1083,14 +1254,18 @@ defmodule PetstoreClient.Api.StoreApiTest do
   test "a response header that does not parse as its declared type raises a serialization error" do
     error =
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{"x-revision" => "seven"})
+        PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{
+          "x-revision" => "seven"
+        })
       end
 
     assert error.message == "Response header 'X-Revision' is not a valid integer: 'seven'"
 
     too_wide =
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{"x-revision" => "3000000000"})
+        PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{
+          "x-revision" => "3000000000"
+        })
       end
 
     assert too_wide.message == "Response header 'X-Revision' is not a valid integer: '3000000000'"
@@ -1110,7 +1285,9 @@ defmodule PetstoreClient.Api.StoreApiTest do
   test "a date-time response header that is not rfc3339 raises a serialization error" do
     error =
       assert_raise PetstoreClient.Errors.SerializationException, fn ->
-        PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{"x-expires-at" => "soon"})
+        PetstoreClient.Api.ResponseHeaders.GetMemoResponseHeaders.from_headers(%{
+          "x-expires-at" => "soon"
+        })
       end
 
     assert error.message == "Response header 'X-Expires-At' is not a valid date-time: 'soon'"
@@ -1127,19 +1304,24 @@ defmodule PetstoreClient.Api.StoreApiTest do
     assert headers.x_request_id == "r1"
     assert headers.retry_after == 7
 
-    absent = PetstoreClient.Api.ResponseHeaders.GetMemo404ResponseHeaders.from_headers(%{"x-request-id" => "r1"})
+    absent =
+      PetstoreClient.Api.ResponseHeaders.GetMemo404ResponseHeaders.from_headers(%{
+        "x-request-id" => "r1"
+      })
+
     assert absent.retry_after == nil
   end
 
   @tag bhv: "headers803"
   test "a header declared on a 5XX response is read in its declared type, and an absent one stays empty" do
     headers =
-      PetstoreClient.Api.ResponseHeaders.GetMemoServerResponseHeaders.from_headers(%{"x-trace-id" => "t1"})
+      PetstoreClient.Api.ResponseHeaders.GetMemoServerResponseHeaders.from_headers(%{
+        "x-trace-id" => "t1"
+      })
 
     assert headers.x_trace_id == "t1"
 
     absent = PetstoreClient.Api.ResponseHeaders.GetMemoServerResponseHeaders.from_headers(%{})
     assert absent.x_trace_id == nil
   end
-
 end

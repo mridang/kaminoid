@@ -100,10 +100,12 @@ final class JsonLinesStream<T> extends Stream<T> {
     this._method,
     this._path, [
     bool recordSeparated = false,
-  ])  : _lines = LineReader(_source, _maxLineBytes),
-        _recordSeparated = _framesRecords(
-            _source.headers.value('content-type'), recordSeparated),
-        _boundary = _multipartBoundary(_source.headers.value('content-type'));
+  ]) : _lines = LineReader(_source, _maxLineBytes),
+       _recordSeparated = _framesRecords(
+         _source.headers.value('content-type'),
+         recordSeparated,
+       ),
+       _boundary = _multipartBoundary(_source.headers.value('content-type'));
 
   final ByteStream _source;
   final int _maxLineBytes;
@@ -262,10 +264,10 @@ final class JsonLinesStream<T> extends Stream<T> {
   }
 
   SerializationException _missingSeparator() => _failure(
-        'Record 1 of the JSON sequence response does not start with the record '
-        'separator (RS, 0x1E)',
-        null,
-      );
+    'Record 1 of the JSON sequence response does not start with the record '
+    'separator (RS, 0x1E)',
+    null,
+  );
 
   /// Reads the parts of a multipart body. A delimiter line opens a part and
   /// ends the one before it, which is decoded (a part with no content is

@@ -13,42 +13,40 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class StampedRecord(
-  /**
-   * The `id` property.
-   *
-   * Example: `stamp-1`
-   */
-  @SerialName("id")
-  val id: String? = null,
-  /**
-   * The `_object` property.
-   */
-  @SerialName("object")
-  val _object: ObjectEnum = ObjectEnum.STAMP,
+    /**
+     * The `id` property.
+     *
+     * Example: `stamp-1`
+     */
+    @SerialName("id")
+    val id: String? = null,
+    /**
+     * The `_object` property.
+     */
+    @SerialName("object")
+    val _object: ObjectEnum = ObjectEnum.STAMP,
 ) {
+    @Serializable
+    enum class ObjectEnum(
+        val value: String,
+    ) {
+        @SerialName("stamp")
+        STAMP("stamp"),
+        ;
 
-  @Serializable
-  enum class ObjectEnum(val value: String) {
-    @SerialName("stamp")
-    STAMP("stamp");
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-      fun fromValue(value: String): ObjectEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum ObjectEnum")
+        companion object {
+            fun fromValue(value: String): ObjectEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum ObjectEnum")
+        }
     }
-  }
 }

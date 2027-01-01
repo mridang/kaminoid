@@ -36,16 +36,16 @@ impl<'de> serde::Deserialize<'de> for EnumFlagsFlagEnum {
         if value == true {
             return Ok(EnumFlagsFlagEnum::True);
         }
-        Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum EnumFlagsFlagEnum")))
+        Err(serde::de::Error::custom(format!(
+            "Unexpected value '{value}' for enum EnumFlagsFlagEnum"
+        )))
     }
 }
 
 impl EnumFlagsFlagEnum {
     /// Returns all allowed values of EnumFlagsFlagEnum.
     pub fn all_values() -> Vec<EnumFlagsFlagEnum> {
-        vec![
-            EnumFlagsFlagEnum::True,
-        ]
+        vec![EnumFlagsFlagEnum::True]
     }
 }
 
@@ -82,7 +82,9 @@ impl<'de> serde::Deserialize<'de> for EnumFlagsRatioEnum {
         if value == 2.5 {
             return Ok(EnumFlagsRatioEnum::Number2Dot5);
         }
-        Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum EnumFlagsRatioEnum")))
+        Err(serde::de::Error::custom(format!(
+            "Unexpected value '{value}' for enum EnumFlagsRatioEnum"
+        )))
     }
 }
 
@@ -109,7 +111,7 @@ pub struct EnumFlags {
 
 impl EnumFlags {
     /// Creates a new EnumFlags instance with required parameters.
-    pub fn new(flag: EnumFlagsFlagEnum, ) -> Self {
+    pub fn new(flag: EnumFlagsFlagEnum) -> Self {
         Self {
             flag,
             ratio: None,

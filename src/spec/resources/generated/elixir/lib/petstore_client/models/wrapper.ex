@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Wrapper do
       inner: "WrapperInner"
     }
   end
-
 end

@@ -19,7 +19,9 @@ use petstore::ConfigurationException;
 static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 fn with_variables<R>(variables: &[(&str, Option<&str>)], body: impl FnOnce() -> R) -> R {
-    let _guard = ENV_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let _guard = ENV_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
     let saved: Vec<(String, Option<String>)> = variables
         .iter()
         .map(|(name, _)| (name.to_string(), std::env::var(name).ok()))
@@ -50,9 +52,12 @@ fn invalid_argument_text<T>(result: Result<T, ConfigurationException>) -> String
 #[test]
 /* bhv: auth007 */
 fn an_authenticator_reads_only_the_environment_variables_it_is_told_to_read() {
-    with_variables(&[("AUTH_UNREAD_TOKEN", Some("value-that-must-not-be-read"))], || {
-        assert!(BearerAuthenticator::new("https://api.example.com", "").is_err());
-    });
+    with_variables(
+        &[("AUTH_UNREAD_TOKEN", Some("value-that-must-not-be-read"))],
+        || {
+            assert!(BearerAuthenticator::new("https://api.example.com", "").is_err());
+        },
+    );
 }
 
 mod pet_store_basic_authenticator {
@@ -60,15 +65,42 @@ mod pet_store_basic_authenticator {
     use petstore::auth::PetStoreBasicAuthenticator;
 
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME", Some("value-username")), ("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD", Some("value-password")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+                Some("value-username"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+                Some("value-password"),
+            ),
+        ]
     }
 
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD", None), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+                None,
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+                None,
+            ),
+        ]
     }
 
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD", Some("")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+                Some(""),
+            ),
+        ]
     }
 
     #[test]
@@ -83,16 +115,35 @@ mod pet_store_basic_authenticator {
     /* bhv: authscheme002 */
     fn explicit_arguments_need_no_environment() {
         with_variables(&unset_all(), || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", Some("explicit-username"), Some("explicit-password")).is_ok());
+            assert!(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password")
+            )
+            .is_ok());
         });
     }
 
     #[test]
     /* bhv: authscheme009 */
     fn a_credential_passed_explicitly_wins_over_its_environment_variable() {
-        let unusable: Vec<(&str, Option<&str>)> = vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME", Some("bad\r\nvalue")), ("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD", Some("bad\r\nvalue")), ];
+        let unusable: Vec<(&str, Option<&str>)> = vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+                Some("bad\r\nvalue"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+                Some("bad\r\nvalue"),
+            ),
+        ];
         with_variables(&unusable, || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", Some("explicit-username"), Some("explicit-password")).is_ok());
+            assert!(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password")
+            )
+            .is_ok());
         });
     }
 
@@ -100,7 +151,12 @@ mod pet_store_basic_authenticator {
     /* bhv: auth003 */
     fn an_empty_or_unset_environment_variable_counts_as_no_value() {
         with_variables(&empty_all(), || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", Some("explicit-username"), Some("explicit-password")).is_ok());
+            assert!(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password")
+            )
+            .is_ok());
         });
     }
 
@@ -108,21 +164,42 @@ mod pet_store_basic_authenticator {
     /* bhv: auth004 */
     fn an_authenticator_with_no_credential_source_is_refused_at_construction() {
         with_variables(&unset_all(), || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", None, None).is_err());
+            assert!(
+                PetStoreBasicAuthenticator::new("https://api.example.com", None, None).is_err()
+            );
         });
     }
 
     #[test]
     /* bhv: auth024 */
     fn each_credential_field_takes_its_passed_value_or_else_its_own_environment_variable() {
-        let rest: Vec<(&str, Option<&str>)> = vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD", Some("value-password")), ];
+        let rest: Vec<(&str, Option<&str>)> = vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+            Some("value-password"),
+        )];
         with_variables(&rest, || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", Some("explicit-username"), None).is_ok());
+            assert!(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                None
+            )
+            .is_ok());
         });
-        let rest_unset: Vec<(&str, Option<&str>)> = vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD", None), ];
+        let rest_unset: Vec<(&str, Option<&str>)> = vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+            None,
+        )];
         with_variables(&rest_unset, || {
-            let text = invalid_argument_text(PetStoreBasicAuthenticator::new("https://api.example.com", Some("explicit-username"), None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"), "{}", text);
+            let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -130,8 +207,16 @@ mod pet_store_basic_authenticator {
     /* bhv: authscheme001 */
     fn a_scheme_reads_its_own_credential_variables_from_the_environment() {
         with_variables(&unset_all(), || {
-            let text = invalid_argument_text(PetStoreBasicAuthenticator::new("https://api.example.com", None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"), "{}", text);
+            let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -139,17 +224,39 @@ mod pet_store_basic_authenticator {
     /* bhv: authbasic003 */
     fn missing_or_empty_credentials_fail_at_construction() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBasicAuthenticator::new("https://api.example.com", None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"), "{}", text);
+            let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"),
+                "{}",
+                text
+            );
         });
     }
 
     #[test]
     /* bhv: authbasic013 */
     fn explicit_credentials_win_over_the_environment() {
-        let unusable: Vec<(&str, Option<&str>)> = vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME", Some("bad\r\nvalue")), ("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD", Some("bad\r\nvalue")), ];
+        let unusable: Vec<(&str, Option<&str>)> = vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+                Some("bad\r\nvalue"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+                Some("bad\r\nvalue"),
+            ),
+        ];
         with_variables(&unusable, || {
-            assert!(PetStoreBasicAuthenticator::new("https://api.example.com", Some("explicit-username"), Some("explicit-password")).is_ok());
+            assert!(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password")
+            )
+            .is_ok());
         });
     }
 
@@ -157,8 +264,16 @@ mod pet_store_basic_authenticator {
     /* bhv: authbasic012 */
     fn an_empty_variable_counts_as_unset() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBasicAuthenticator::new("https://api.example.com", None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"), "{}", text);
+            let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -166,8 +281,16 @@ mod pet_store_basic_authenticator {
     /* bhv: authscheme003 */
     fn a_scheme_authenticator_fails_at_construction_naming_its_variable_when_it_is_empty() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBasicAuthenticator::new("https://api.example.com", None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"), "{}", text);
+            let text = invalid_argument_text(PetStoreBasicAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME"),
+                "{}",
+                text
+            );
         });
     }
 }
@@ -178,25 +301,54 @@ mod admin_basic_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", Some("value-username")), ("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", Some("value-password")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+                Some("value-username"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+                Some("value-password"),
+            ),
+        ]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", None), ]
+        vec![
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", None),
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", None),
+        ]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", Some("")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+                Some(""),
+            ),
+        ]
     }
 
     #[test]
     /* bhv: authscheme004 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(AdminBasicAuthenticator::new("https://api.example.com", None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME"), "{}", text);
+            let text = invalid_argument_text(AdminBasicAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -205,9 +357,23 @@ mod admin_basic_authenticator {
     fn a_value_passed_to_a_constructor_takes_precedence_over_the_same_environment_variable() {
         /* The variables hold values no authenticator accepts, so the call can
          * only succeed when they were never consulted. */
-        let unusable: Vec<(&str, Option<&str>)> = vec![("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", Some("bad\r\nvalue")), ("SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD", Some("bad\r\nvalue")), ];
+        let unusable: Vec<(&str, Option<&str>)> = vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME",
+                Some("bad\r\nvalue"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD",
+                Some("bad\r\nvalue"),
+            ),
+        ];
         with_variables(&unusable, || {
-            assert!(AdminBasicAuthenticator::new("https://api.example.com", Some("explicit-username"), Some("explicit-password")).is_ok());
+            assert!(AdminBasicAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-username"),
+                Some("explicit-password")
+            )
+            .is_ok());
         });
     }
 }
@@ -218,25 +384,38 @@ mod pet_store_bearer_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", Some("value-token")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+            Some("value-token"),
+        )]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", None), ]
+        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", None)]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", Some("")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+            Some(""),
+        )]
     }
 
     #[test]
     /* bhv: authscheme010 */
     fn an_empty_bearer_scheme_environment_variable_counts_as_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), "{}", text);
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -251,7 +430,10 @@ mod pet_store_bearer_authenticator {
             )
         });
         let headers = auth.auth_headers().await;
-        assert_eq!(headers.get("Authorization").map(|s| s.as_str()), Some("Bearer from-provider"));
+        assert_eq!(
+            headers.get("Authorization").map(|s| s.as_str()),
+            Some("Bearer from-provider")
+        );
     }
 
     /// An environment variable that is set but empty counts as unset, and the refusal names it.
@@ -259,8 +441,15 @@ mod pet_store_bearer_authenticator {
     /* bhv: auth040 */
     fn an_environment_variable_that_is_set_but_empty_is_treated_as_unset() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), "{}", text);
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -269,8 +458,15 @@ mod pet_store_bearer_authenticator {
     /* bhv: auth042 */
     fn an_explicitly_passed_empty_value_is_rejected_by_its_own_validation_not_the_environment() {
         with_variables(&set_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new("https://api.example.com", Some("")));
-            assert!(!text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), "{}", text);
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                Some(""),
+            ));
+            assert!(
+                !text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -279,7 +475,10 @@ mod pet_store_bearer_authenticator {
     async fn reads_the_environment_once_when_the_authenticator_is_built() {
         let auth = with_variables(&set_all(), || {
             let auth = PetStoreBearerAuthenticator::new("https://api.example.com", None).unwrap();
-            std::env::set_var("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", "changed-after-build");
+            std::env::set_var(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+                "changed-after-build",
+            );
             auth
         });
         let headers = auth.auth_headers().await;
@@ -293,7 +492,8 @@ mod pet_store_bearer_authenticator {
     /* bhv: authbearer018 */
     async fn an_explicit_token_wins_over_the_environment() {
         let auth = with_variables(&set_all(), || {
-            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token")).unwrap()
+            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
+                .unwrap()
         });
         let headers = auth.auth_headers().await;
         assert_eq!(
@@ -306,22 +506,35 @@ mod pet_store_bearer_authenticator {
     /* bhv: authbearer019 */
     fn an_empty_environment_token_counts_as_unset_and_construction_fails_naming_the_variable() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), "{}", text);
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
         });
     }
 
     #[tokio::test(flavor = "multi_thread")]
     /* bhv: authbearer023 */
     async fn generated_bearer_scheme_wrappers_emit_a_bearer_header_and_keep_their_own_name() {
-        let auth = PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token")).unwrap();
+        let auth =
+            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
+                .unwrap();
         let headers = auth.auth_headers().await;
         assert_eq!(
             headers.get("Authorization").map(|s| s.as_str()),
             Some("Bearer explicit-token")
         );
         let debug = format!("{:?}", auth);
-        assert!(debug.starts_with("PetStoreBearerAuthenticator("), "{}", debug);
+        assert!(
+            debug.starts_with("PetStoreBearerAuthenticator("),
+            "{}",
+            debug
+        );
     }
 
     #[tokio::test(flavor = "multi_thread")]
@@ -329,7 +542,10 @@ mod pet_store_bearer_authenticator {
     async fn the_environment_variable_is_read_once_at_construction() {
         let auth = with_variables(&set_all(), || {
             let auth = PetStoreBearerAuthenticator::new("https://api.example.com", None).unwrap();
-            std::env::set_var("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN", "changed-after-build");
+            std::env::set_var(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+                "changed-after-build",
+            );
             auth
         });
         for _ in 0..2 {
@@ -345,7 +561,8 @@ mod pet_store_bearer_authenticator {
     /* bhv: langrust082 */
     async fn the_explicit_token_is_the_one_sent_never_one_read_from_the_environment() {
         let auth = with_variables(&set_all(), || {
-            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token")).unwrap()
+            PetStoreBearerAuthenticator::new("https://api.example.com", Some("explicit-token"))
+                .unwrap()
         });
         let headers = auth.auth_headers().await;
         assert_eq!(
@@ -356,10 +573,18 @@ mod pet_store_bearer_authenticator {
 
     #[test]
     /* bhv: auth023 */
-    fn an_explicitly_passed_empty_credential_is_refused_and_not_replaced_by_the_environment_value() {
+    fn an_explicitly_passed_empty_credential_is_refused_and_not_replaced_by_the_environment_value()
+    {
         with_variables(&set_all(), || {
-            let text = invalid_argument_text(PetStoreBearerAuthenticator::new("https://api.example.com", Some("")));
-            assert!(!text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"), "{}", text);
+            let text = invalid_argument_text(PetStoreBearerAuthenticator::new(
+                "https://api.example.com",
+                Some(""),
+            ));
+            assert!(
+                !text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"),
+                "{}",
+                text
+            );
         });
     }
 
@@ -384,28 +609,40 @@ mod service_token_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN", Some("value-token")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN",
+            Some("value-token"),
+        )]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN", None), ]
+        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN", None)]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN", Some("")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN",
+            Some(""),
+        )]
     }
 
     #[test]
     /* bhv: authscheme011 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(ServiceTokenAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"), "{}", text);
+            let text = invalid_argument_text(ServiceTokenAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod api_key_header_authenticator {
@@ -414,34 +651,54 @@ mod api_key_header_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", Some("value-api_key")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+            Some("value-api_key"),
+        )]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", None), ]
+        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", None)]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", Some("")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+            Some(""),
+        )]
     }
 
     #[test]
     /* bhv: authscheme005 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(ApiKeyHeaderAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY"), "{}", text);
+            let text = invalid_argument_text(ApiKeyHeaderAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY"),
+                "{}",
+                text
+            );
         });
     }
 
     #[test]
     /* bhv: serializationobject187 */
     fn an_explicit_key_wins_over_the_environment() {
-        let unusable: Vec<(&str, Option<&str>)> = vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY", Some("bad\r\nvalue")), ];
+        let unusable: Vec<(&str, Option<&str>)> = vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY",
+            Some("bad\r\nvalue"),
+        )];
         with_variables(&unusable, || {
-            assert!(ApiKeyHeaderAuthenticator::new("https://api.example.com", Some("explicit-api_key")).is_ok());
+            assert!(ApiKeyHeaderAuthenticator::new(
+                "https://api.example.com",
+                Some("explicit-api_key")
+            )
+            .is_ok());
         });
     }
 
@@ -456,18 +713,27 @@ mod api_key_header_authenticator {
         let query = from_environment.query_params();
         let cookies = from_environment.cookie_params();
         assert!(
-            headers.values().chain(query.values()).chain(cookies.values()).any(|v| v.as_str() == expected),
+            headers
+                .values()
+                .chain(query.values())
+                .chain(cookies.values())
+                .any(|v| v.as_str() == expected),
             "the environment value was not emitted"
         );
 
         let explicit = with_variables(&set_all(), || {
-            ApiKeyHeaderAuthenticator::new("https://api.example.com", Some("explicit-api_key")).unwrap()
+            ApiKeyHeaderAuthenticator::new("https://api.example.com", Some("explicit-api_key"))
+                .unwrap()
         });
         let headers = explicit.auth_headers().await;
         let query = explicit.query_params();
         let cookies = explicit.cookie_params();
         assert!(
-            headers.values().chain(query.values()).chain(cookies.values()).any(|v| v.as_str() == "explicit-api_key"),
+            headers
+                .values()
+                .chain(query.values())
+                .chain(cookies.values())
+                .any(|v| v.as_str() == "explicit-api_key"),
             "the passed key was not emitted"
         );
     }
@@ -479,28 +745,43 @@ mod internal_api_key_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY", Some("value-api_key")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY",
+            Some("value-api_key"),
+        )]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY", None), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY",
+            None,
+        )]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY", Some("")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY",
+            Some(""),
+        )]
     }
 
     #[test]
     /* bhv: authscheme012 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(InternalApiKeyAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"), "{}", text);
+            let text = invalid_argument_text(InternalApiKeyAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod api_key_query_authenticator {
@@ -509,28 +790,40 @@ mod api_key_query_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY", Some("value-api_key")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY",
+            Some("value-api_key"),
+        )]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY", None), ]
+        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY", None)]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY", Some("")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY",
+            Some(""),
+        )]
     }
 
     #[test]
     /* bhv: authscheme006 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(ApiKeyQueryAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY"), "{}", text);
+            let text = invalid_argument_text(ApiKeyQueryAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod session_cookie_authenticator {
@@ -539,28 +832,40 @@ mod session_cookie_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY", Some("value-api_key")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY",
+            Some("value-api_key"),
+        )]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY", None), ]
+        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY", None)]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY", Some("")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY",
+            Some(""),
+        )]
     }
 
     #[test]
     /* bhv: authscheme007 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(SessionCookieAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY"), "{}", text);
+            let text = invalid_argument_text(SessionCookieAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod machine_auth_client_credentials_authenticator {
@@ -569,34 +874,68 @@ mod machine_auth_client_credentials_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", Some("value-client_id")), ("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET", Some("value-client_secret")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID",
+                Some("value-client_id"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+                Some("value-client_secret"),
+            ),
+        ]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET", None), ]
+        vec![
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", None),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+                None,
+            ),
+        ]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET", Some("")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+                Some(""),
+            ),
+        ]
     }
 
     #[test]
     /* bhv: authscheme700 */
     fn a_scheme_that_declares_a_metadata_url_exposes_it_as_a_constant_on_its_wrapper() {
-        assert_eq!(MachineAuthClientCredentialsAuthenticator::METADATA_URL, "https://auth.example.com/.well-known/oauth-authorization-server");
+        assert_eq!(
+            MachineAuthClientCredentialsAuthenticator::METADATA_URL,
+            "https://auth.example.com/.well-known/oauth-authorization-server"
+        );
     }
 
     #[test]
     /* bhv: authscheme013 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(MachineAuthClientCredentialsAuthenticator::new("https://api.example.com", None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID"), "{}", text);
+            let text = invalid_argument_text(MachineAuthClientCredentialsAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod legacy_auth_password_authenticator {
@@ -605,28 +944,79 @@ mod legacy_auth_password_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID", Some("value-client_id")), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET", Some("value-client_secret")), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", Some("value-username")), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD", Some("value-password")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID",
+                Some("value-client_id"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET",
+                Some("value-client_secret"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME",
+                Some("value-username"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD",
+                Some("value-password"),
+            ),
+        ]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD", None), ]
+        vec![
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID", None),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET",
+                None,
+            ),
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", None),
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD", None),
+        ]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD", Some("")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD",
+                Some(""),
+            ),
+        ]
     }
 
     #[test]
     /* bhv: authscheme014 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(LegacyAuthPasswordAuthenticator::new("https://api.example.com", None, None, None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID"), "{}", text);
+            let text = invalid_argument_text(LegacyAuthPasswordAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod user_auth_authorization_code_authenticator {
@@ -635,28 +1025,69 @@ mod user_auth_authorization_code_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID", Some("value-client_id")), ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET", Some("value-client_secret")), ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI", Some("value-redirect_uri")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID",
+                Some("value-client_id"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
+                Some("value-client_secret"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI",
+                Some("value-redirect_uri"),
+            ),
+        ]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI", None), ]
+        vec![
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID", None),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
+                None,
+            ),
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI", None),
+        ]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI", Some("")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI",
+                Some(""),
+            ),
+        ]
     }
 
     #[test]
     /* bhv: authscheme015 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(UserAuthAuthorizationCodeAuthenticator::new("https://api.example.com", None, None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID"), "{}", text);
+            let text = invalid_argument_text(UserAuthAuthorizationCodeAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod browser_auth_implicit_authenticator {
@@ -665,28 +1096,40 @@ mod browser_auth_implicit_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID", Some("value-client_id")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID",
+            Some("value-client_id"),
+        )]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID", None), ]
+        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID", None)]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID", Some("")), ]
+        vec![(
+            "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID",
+            Some(""),
+        )]
     }
 
     #[test]
     /* bhv: authscheme016 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(BrowserAuthImplicitAuthenticator::new("https://api.example.com", None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID"), "{}", text);
+            let text = invalid_argument_text(BrowserAuthImplicitAuthenticator::new(
+                "https://api.example.com",
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID"),
+                "{}",
+                text
+            );
         });
     }
-
 }
 
 mod sso_auth_authenticator {
@@ -695,26 +1138,61 @@ mod sso_auth_authenticator {
 
     #[allow(dead_code)]
     fn set_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", Some("value-client_id")), ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET", Some("value-client_secret")), ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI", Some("value-redirect_uri")), ]
+        vec![
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID",
+                Some("value-client_id"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET",
+                Some("value-client_secret"),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI",
+                Some("value-redirect_uri"),
+            ),
+        ]
     }
 
     #[allow(dead_code)]
     fn unset_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET", None), ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI", None), ]
+        vec![
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", None),
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET", None),
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI", None),
+        ]
     }
 
     #[allow(dead_code)]
     fn empty_all() -> Vec<(&'static str, Option<&'static str>)> {
-        vec![("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET", Some("")), ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI", Some("")), ]
+        vec![
+            ("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", Some("")),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET",
+                Some(""),
+            ),
+            (
+                "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI",
+                Some(""),
+            ),
+        ]
     }
 
     #[test]
     /* bhv: authscheme008 */
     fn an_empty_variable_is_unset_and_fails_naming_it() {
         with_variables(&empty_all(), || {
-            let text = invalid_argument_text(SsoAuthAuthenticator::new("https://api.example.com", None, None, None));
-            assert!(text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID"), "{}", text);
+            let text = invalid_argument_text(SsoAuthAuthenticator::new(
+                "https://api.example.com",
+                None,
+                None,
+                None,
+            ));
+            assert!(
+                text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID"),
+                "{}",
+                text
+            );
         });
     }
-
 }

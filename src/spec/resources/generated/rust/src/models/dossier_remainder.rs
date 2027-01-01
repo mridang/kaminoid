@@ -18,7 +18,12 @@ pub struct DossierRemainder {
     pub other: Option<String>,
     #[serde(rename = "form", skip_serializing_if = "Option::is_none")]
     pub form: Option<DossierFormType>,
-    #[serde(rename = "seal", skip_serializing_if = "Option::is_none", default, with = "super::base64_serde::option")]
+    #[serde(
+        rename = "seal",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "super::base64_serde::option"
+    )]
     pub seal: Option<Vec<u8>>,
 }
 

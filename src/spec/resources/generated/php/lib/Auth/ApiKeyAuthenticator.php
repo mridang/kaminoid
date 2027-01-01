@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -51,22 +53,22 @@ class ApiKeyAuthenticator extends BaseAuthenticator
         if ($apiKey instanceof SecretString) {
             $apiKey = $apiKey->expose();
         }
-        if ($apiKey !== null && $apiKeyProvider !== null) {
+        if ($apiKey !== null && $apiKeyProvider instanceof \Closure) {
             throw new \InvalidArgumentException('Pass either apiKey or apiKeyProvider, not both');
         }
-        if ($apiKey === null && $apiKeyProvider === null) {
+        if ($apiKey === null && !$apiKeyProvider instanceof \Closure) {
             /* Order: explicit key or provider, then the environment variable. A provider that
              * is passed wins over a set variable; an empty or unset variable is the fallback. */
             $apiKey = static::environmentCredential('apiKey');
         }
-        if ($apiKey === null && $apiKeyProvider === null) {
+        if ($apiKey === null && !$apiKeyProvider instanceof \Closure) {
             throw new \InvalidArgumentException(
                 "API key for '$keyParamName' is required: pass a key or a key provider"
                 . static::environmentHint('apiKey')
             );
         }
         if ($apiKey !== null) {
-            self::assertValidKey($keyParamName, $location, $apiKey);
+            $this->assertValidKey($keyParamName, $location, $apiKey);
         }
         $this->host = $host;
         $this->keyParamName = $keyParamName;
@@ -82,7 +84,7 @@ class ApiKeyAuthenticator extends BaseAuthenticator
      * is a valid key. RFC 7230 §3.2.6 printable-ASCII rule still applies
      * to HEADER values.
      */
-    private static function assertValidKey(
+    private function assertValidKey(
         string $keyParamName,
         ApiKeyLocation $location,
         #[\SensitiveParameter] string $apiKey
@@ -110,13 +112,13 @@ class ApiKeyAuthenticator extends BaseAuthenticator
     /** The key to send: the one passed or read from the environment, or the provider's current one. */
     private function currentKey(): string
     {
-        if ($this->apiKey !== null) {
+        if ($this->apiKey instanceof \PetstoreClient\SecretString) {
             return $this->apiKey->expose();
         }
         $provider = $this->apiKeyProvider;
-        assert($provider !== null);
+        assert($provider instanceof \Closure);
         $key = (string) $provider();
-        self::assertValidKey($this->keyParamName, $this->location, $key);
+        $this->assertValidKey($this->keyParamName, $this->location, $key);
 
         return $key;
     }

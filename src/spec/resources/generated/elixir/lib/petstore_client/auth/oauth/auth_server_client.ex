@@ -42,12 +42,18 @@ defmodule PetstoreClient.Auth.OAuth.AuthServerClient do
   whose `code` is the `error` of the answer, such as `authorization_pending`. A 2xx answer that is
   not a JSON object raises `PetstoreClient.Errors.OAuth2TokenException`.
   """
-  @spec post_form(t(), String.t(), %{optional(String.t()) => String.t()}) :: %{optional(String.t()) => term()}
+  @spec post_form(t(), String.t(), %{optional(String.t()) => String.t()}) :: %{
+          optional(String.t()) => term()
+        }
   def post_form(%__MODULE__{} = client, url, fields) do
     # The parser quotes the text, which can hold a token, so its error is not passed on.
     case client.api_client |> post(url, fields, {%{}, client.options}) |> Jason.decode() do
-      {:ok, %{} = answer} -> answer
-      _other -> raise PetstoreClient.Errors.OAuth2TokenException, message: "The authorization server did not answer with a JSON object"
+      {:ok, %{} = answer} ->
+        answer
+
+      _other ->
+        raise PetstoreClient.Errors.OAuth2TokenException,
+          message: "The authorization server did not answer with a JSON object"
     end
   end
 
@@ -55,7 +61,8 @@ defmodule PetstoreClient.Auth.OAuth.AuthServerClient do
   # Posts a form-encoded OAuth 2 request and returns the body of a 2xx answer; any other answer
   # raises the OAuth2ServerException it describes. The last argument is the extra headers of the
   # request and its transport options (the caller's `:cancellation_token`, when it gave one).
-  @spec post(term(), String.t(), %{optional(String.t()) => String.t()}, {map(), keyword()}) :: String.t()
+  @spec post(term(), String.t(), %{optional(String.t()) => String.t()}, {map(), keyword()}) ::
+          String.t()
   def post(client, token_url, params, {extra_headers, request_opts}) do
     if is_nil(client) do
       raise "ApiClient has not been injected. " <>
@@ -83,7 +90,14 @@ defmodule PetstoreClient.Auth.OAuth.AuthServerClient do
       case client do
         %{__struct__: mod} = c ->
           if function_exported?(mod, :send_request, 6) do
-            mod.send_request(c, :post, token_url, headers, body, [no_redirect: true, no_default_headers: true] ++ request_opts)
+            mod.send_request(
+              c,
+              :post,
+              token_url,
+              headers,
+              body,
+              [no_redirect: true, no_default_headers: true] ++ request_opts
+            )
           else
             mod.send_request(c, :post, token_url, headers, body)
           end
@@ -124,7 +138,9 @@ defmodule PetstoreClient.Auth.OAuth.AuthServerClient do
 
     case parsed do
       %{"error" => code} when is_binary(code) and code != "" ->
-        description = if is_binary(parsed["error_description"]), do: parsed["error_description"], else: nil
+        description =
+          if is_binary(parsed["error_description"]), do: parsed["error_description"], else: nil
+
         uri = if is_binary(parsed["error_uri"]), do: parsed["error_uri"], else: nil
 
         PetstoreClient.Errors.OAuth2ServerException.exception(

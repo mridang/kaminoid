@@ -22,7 +22,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	"petstore/pkg"
+	petstore "petstore/pkg"
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
 	apierrors "petstore/pkg/errors"
@@ -31,11 +31,11 @@ import (
 
 // fakeTokenClient implements auth.ApiClient for token manager tests.
 type fakeTokenClient struct {
-	responses    []fakeResponse
-	index        int32
-	clock        petstore.Clock
-	LastBody     string
-	LastURL      string
+	responses      []fakeResponse
+	index          int32
+	clock          petstore.Clock
+	LastBody       string
+	LastURL        string
 	LastNoRedirect bool
 	LastHeaders    map[string]string
 }
@@ -2051,7 +2051,7 @@ func TestOAuth2TokenManager_ATokenResponseWithAnEmptyOrNonStringAccessTokenOrANo
 		{`[1,2]`, "JSON object"},
 	}
 	for _, tc := range cases {
-		client := &recordingTokenClient{responses: []fakeResponse{ {body: tc.body, statusCode: 200} }}
+		client := &recordingTokenClient{responses: []fakeResponse{{body: tc.body, statusCode: 200}}}
 		m := oauth.NewOAuth2TokenManager()
 		m.SetApiClient(client)
 		_, err := m.GetAccessToken("https://auth.example.com/token", map[string]string{"grant_type": "client_credentials"})
@@ -2245,6 +2245,7 @@ func TestOAuth2TokenManager_AWaitingCallLeavesWhenItsContextEndsAndStopDoesNotWa
 		t.Errorf("expected one token request, got %d", got)
 	}
 }
+
 // The token parameters a caller sets are sent with every token request, refreshes included, after the fields of the grant, and never replace one of them.
 // bhv: authoauthtwotokenmgr950
 func TestOAuth2TokenManager_TheTokenParametersAreSentWithEveryTokenRequestAndNeverReplaceAFieldOfTheGrant(t *testing.T) {

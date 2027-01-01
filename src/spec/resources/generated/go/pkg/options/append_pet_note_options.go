@@ -2,11 +2,8 @@
 
 package options
 
-import (
-)
-
 // AppendPetNoteOptions carries the parameters for the AppendPetNote operation.
 type AppendPetNoteOptions struct {
-	Note *string
+	Note   *string
 	Pinned *bool
 }

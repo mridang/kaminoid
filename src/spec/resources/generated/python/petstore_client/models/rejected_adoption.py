@@ -9,25 +9,19 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import CanonicalUuid
-from pydantic import StrictStr
-from decimal import Decimal
-from enum import Enum
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, CanonicalUuid, hash_model
+
 
 class RejectedAdoption(ApiModel):
     """
     RejectedAdoption
     """
 
-    outcome: StrictStr = Field(default="rejected", alias='outcome')
-    adoption_id: CanonicalUuid = Field(alias='adoptionId')
-    reason: StrictStr = Field(alias='reason')
+    outcome: StrictStr = Field(default="rejected", alias="outcome")
+    adoption_id: CanonicalUuid = Field(alias="adoptionId")
+    reason: StrictStr = Field(alias="reason")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,14 +36,15 @@ class RejectedAdoption(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 RejectedAdoptionDict = typing.TypedDict(
-    'RejectedAdoptionDict',
+    "RejectedAdoptionDict",
     {
-        'outcome': 'StrictStr',
-        'adoptionId': 'CanonicalUuid',
-        'reason': 'StrictStr',
+        "outcome": "StrictStr",
+        "adoptionId": "CanonicalUuid",
+        "reason": "StrictStr",
     },
 )
 

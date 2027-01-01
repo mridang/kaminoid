@@ -64,5 +64,6 @@ defmodule PetstoreClient.Errors.ResponseTooLargeException do
   end
 
   @impl true
-  def message(%__MODULE__{} = error), do: ApiException.message(struct(ApiException, Map.from_struct(error)))
+  def message(%__MODULE__{} = error),
+    do: ApiException.message(struct(ApiException, Map.from_struct(error)))
 end

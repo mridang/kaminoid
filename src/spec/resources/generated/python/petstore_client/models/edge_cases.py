@@ -9,57 +9,62 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._duration import ProtobufDuration
-from petstore_client._types import OffsetDateTime
-from petstore_client._types import TimeOfDay
-from pydantic import StrictBool
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
 from enum import Enum
+from typing import Optional, Union
+
+from pydantic import ConfigDict, Field, StrictBool, StrictStr
+
+from petstore_client._duration import ProtobufDuration
+from petstore_client._types import ApiModel, OffsetDateTime, TimeOfDay, hash_model
+
 
 class EdgeCasesPhaseEnum(str, Enum):
     """EdgeCases - phase"""
 
-    IN_STOCK = 'In-Stock'
-    ON_HOLD = 'on-hold'
-    OUT_OF_STOCK = 'OUT_OF_STOCK'
+    IN_STOCK = "In-Stock"
+    ON_HOLD = "on-hold"
+    OUT_OF_STOCK = "OUT_OF_STOCK"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
+
 
 class EdgeCases(ApiModel):
     """
     Edge-case property shapes mirrored from real protobuf-derived specs.
     """
 
-    free_form_any: Optional[object] = Field(default=None, alias='freeFormAny')
-    favorite_color: Optional[Color] = Field(default=None, alias='favoriteColor')
-    permissions_note: Optional[StrictStr] = Field(default=None, alias='permissionsNote', description="Required permission is \"user.grant.write\" for <admin> & owner roles (don't skip it)")
-    and_: Optional[StrictBool] = Field(default=None, alias='and')
-    or_: Optional[StrictBool] = Field(default=None, alias='or')
-    not_: Optional[StrictBool] = Field(default=None, alias='not')
-    class_: Optional[StrictStr] = Field(default=None, alias='class')
-    return_: Optional[StrictStr] = Field(default=None, alias='return')
-    retry_after: Optional[ProtobufDuration] = Field(default=None, alias='retryAfter', description="Back-off interval before retrying (protobuf-JSON duration, e.g. \"3600s\")")
-    expires_at: Optional[OffsetDateTime] = Field(default=None, alias='expiresAt', description="Absolute expiry instant")
-    n2fa: Optional[StrictBool] = Field(default=None, alias='2fa')
-    separator: Optional[Separator] = Field(default=None, alias='separator')
-    null: Optional[StrictStr] = Field(default=None, alias='null')
-    true_: Optional[StrictBool] = Field(default=None, alias='true')
-    false_: Optional[StrictBool] = Field(default=None, alias='false')
-    last_error: Optional[Error] = Field(default=None, alias='lastError')
-    outcome: Optional[Result] = Field(default=None, alias='outcome')
-    cutoff: Optional[TimeOfDay] = Field(default=None, alias='cutoff')
-    phase: Optional[EdgeCasesPhaseEnum] = Field(default=None, alias='phase')
-    slug: Optional[StrictStr] = Field(default=None, alias='slug')
+    free_form_any: Optional[object] = Field(default=None, alias="freeFormAny")
+    favorite_color: Optional[Color] = Field(default=None, alias="favoriteColor")
+    permissions_note: Optional[StrictStr] = Field(
+        default=None,
+        alias="permissionsNote",
+        description='Required permission is "user.grant.write" for <admin> & owner roles (don\'t skip it)',
+    )
+    and_: Optional[StrictBool] = Field(default=None, alias="and")
+    or_: Optional[StrictBool] = Field(default=None, alias="or")
+    not_: Optional[StrictBool] = Field(default=None, alias="not")
+    class_: Optional[StrictStr] = Field(default=None, alias="class")
+    return_: Optional[StrictStr] = Field(default=None, alias="return")
+    retry_after: Optional[ProtobufDuration] = Field(
+        default=None,
+        alias="retryAfter",
+        description='Back-off interval before retrying (protobuf-JSON duration, e.g. "3600s")',
+    )
+    expires_at: Optional[OffsetDateTime] = Field(
+        default=None, alias="expiresAt", description="Absolute expiry instant"
+    )
+    n2fa: Optional[StrictBool] = Field(default=None, alias="2fa")
+    separator: Optional[Separator] = Field(default=None, alias="separator")
+    null: Optional[StrictStr] = Field(default=None, alias="null")
+    true_: Optional[StrictBool] = Field(default=None, alias="true")
+    false_: Optional[StrictBool] = Field(default=None, alias="false")
+    last_error: Optional[Error] = Field(default=None, alias="lastError")
+    outcome: Optional[Result] = Field(default=None, alias="outcome")
+    cutoff: Optional[TimeOfDay] = Field(default=None, alias="cutoff")
+    phase: Optional[EdgeCasesPhaseEnum] = Field(default=None, alias="phase")
+    slug: Optional[StrictStr] = Field(default=None, alias="slug")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -74,6 +79,7 @@ class EdgeCases(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
@@ -81,28 +87,28 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.result import ResultDict
 
 EdgeCasesDict = typing.TypedDict(
-    'EdgeCasesDict',
+    "EdgeCasesDict",
     {
-        'freeFormAny': 'Optional[object]',
-        'favoriteColor': 'Optional[Color]',
-        'permissionsNote': 'Optional[StrictStr]',
-        'and': 'Optional[StrictBool]',
-        'or': 'Optional[StrictBool]',
-        'not': 'Optional[StrictBool]',
-        'class': 'Optional[StrictStr]',
-        'return': 'Optional[StrictStr]',
-        'retryAfter': 'Optional[ProtobufDuration]',
-        'expiresAt': 'Optional[OffsetDateTime]',
-        '2fa': 'Optional[StrictBool]',
-        'separator': 'Optional[Separator]',
-        'null': 'Optional[StrictStr]',
-        'true': 'Optional[StrictBool]',
-        'false': 'Optional[StrictBool]',
-        'lastError': 'Optional[Union[Error, ErrorDict]]',
-        'outcome': 'Optional[Union[Result, ResultDict]]',
-        'cutoff': 'Optional[TimeOfDay]',
-        'phase': 'Optional[EdgeCasesPhaseEnum]',
-        'slug': 'Optional[StrictStr]',
+        "freeFormAny": "Optional[object]",
+        "favoriteColor": "Optional[Color]",
+        "permissionsNote": "Optional[StrictStr]",
+        "and": "Optional[StrictBool]",
+        "or": "Optional[StrictBool]",
+        "not": "Optional[StrictBool]",
+        "class": "Optional[StrictStr]",
+        "return": "Optional[StrictStr]",
+        "retryAfter": "Optional[ProtobufDuration]",
+        "expiresAt": "Optional[OffsetDateTime]",
+        "2fa": "Optional[StrictBool]",
+        "separator": "Optional[Separator]",
+        "null": "Optional[StrictStr]",
+        "true": "Optional[StrictBool]",
+        "false": "Optional[StrictBool]",
+        "lastError": "Optional[Union[Error, ErrorDict]]",
+        "outcome": "Optional[Union[Result, ResultDict]]",
+        "cutoff": "Optional[TimeOfDay]",
+        "phase": "Optional[EdgeCasesPhaseEnum]",
+        "slug": "Optional[StrictStr]",
     },
     total=False,
 )

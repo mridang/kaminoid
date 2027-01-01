@@ -81,9 +81,8 @@ pub(crate) fn resolve_credential(
         .ok()
         .filter(|value| !value.is_empty())
         .ok_or_else(|| {
-            crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!(
-                "The credential is required: pass it or set {}",
-                variable
-            ))
+            crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                format!("The credential is required: pass it or set {}", variable),
+            )
         })
 }

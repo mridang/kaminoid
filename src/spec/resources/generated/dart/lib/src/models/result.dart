@@ -13,16 +13,12 @@ import '../object_serializer.dart';
 class Result {
   final bool? ok;
 
-  const Result({
-    this.ok,
-  });
+  const Result({this.ok});
 
   /// Creates a [Result] from a JSON map.
   factory Result.fromJson(Map<String, dynamic> json) {
     try {
-    return Result(
-      ok: decodeAt('ok', () => json['ok'] as bool?),
-    );
+      return Result(ok: decodeAt('ok', () => json['ok'] as bool?));
     } on TypeError catch (e) {
       throw invalidValue('Result', e);
     }
@@ -42,12 +38,8 @@ class Result {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Result copyWith({
-    Object? ok = copyUnset,
-  }) {
-    return Result(
-      ok: copyField<bool>(ok, this.ok),
-    );
+  Result copyWith({Object? ok = copyUnset}) {
+    return Result(ok: copyField<bool>(ok, this.ok));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +49,7 @@ class Result {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Result &&
-        ok == other.ok;
+    return other is Result && ok == other.ok;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

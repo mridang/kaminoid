@@ -80,7 +80,10 @@ impl RequestOptions {
 
     /// Sets the origins, besides that of the base URL, that may receive the
     /// credential of the client.
-    pub fn credential_origins(mut self, origins: impl IntoIterator<Item = impl Into<String>>) -> Self {
+    pub fn credential_origins(
+        mut self,
+        origins: impl IntoIterator<Item = impl Into<String>>,
+    ) -> Self {
         self.credential_origins = origins.into_iter().map(Into::into).collect();
         self
     }
@@ -89,7 +92,8 @@ impl RequestOptions {
     /// header the call sets itself, and the credential of the client, are still sent.
     /// The names of several calls add up.
     pub fn omit_headers(mut self, names: &[&str]) -> Self {
-        self.omit_headers.extend(names.iter().map(|name| name.to_string()));
+        self.omit_headers
+            .extend(names.iter().map(|name| name.to_string()));
         self
     }
 }

@@ -22,19 +22,19 @@ import (
 
 // SetPetPreferencesRequest is a model class generated from the OpenAPI schema.
 type SetPetPreferencesRequest struct {
-	Nickname string `json:"nickname"`
-	Tags *[]string `json:"tags,omitempty"`
-	Note *string `json:"note,omitempty"`
-	RenewalDate *civil.Date `json:"renewalDate,omitempty"`
-	Reminder *DateTime `json:"reminder,omitempty"`
-	IntervalDays *int32 `json:"intervalDays,omitempty"`
-	Ratio *float64 `json:"ratio,omitempty"`
-	Urgent *bool `json:"urgent,omitempty"`
-	Snooze *time.Duration `json:"snooze,omitempty"`
-	Route *string `json:"route,omitempty"`
-	Aliases *[]string `json:"aliases,omitempty"`
-	Limits *map[string]int32 `json:"limits,omitempty"`
-	Labels *[]string `json:"labels,omitempty"`
+	Nickname     string            `json:"nickname"`
+	Tags         *[]string         `json:"tags,omitempty"`
+	Note         *string           `json:"note,omitempty"`
+	RenewalDate  *civil.Date       `json:"renewalDate,omitempty"`
+	Reminder     *DateTime         `json:"reminder,omitempty"`
+	IntervalDays *int32            `json:"intervalDays,omitempty"`
+	Ratio        *float64          `json:"ratio,omitempty"`
+	Urgent       *bool             `json:"urgent,omitempty"`
+	Snooze       *time.Duration    `json:"snooze,omitempty"`
+	Route        *string           `json:"route,omitempty"`
+	Aliases      *[]string         `json:"aliases,omitempty"`
+	Limits       *map[string]int32 `json:"limits,omitempty"`
+	Labels       *[]string         `json:"labels,omitempty"`
 }
 
 // Equal reports whether this SetPetPreferencesRequest is value-equal to other.

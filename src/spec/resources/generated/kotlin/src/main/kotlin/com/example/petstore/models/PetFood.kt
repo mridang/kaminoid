@@ -14,11 +14,8 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /*
@@ -43,139 +40,162 @@ import kotlinx.serialization.serializer
 /** Food for pets, discriminated by foodType */
 @Serializable(with = PetFood.Serializer::class)
 class PetFood(
-  @Contextual
-  val actualInstance: Any? = null
+    @Contextual
+    val actualInstance: Any? = null,
 ) {
-  // Value equality: two wrappers are equal when they hold equal variants.
-  override fun equals(other: Any?): Boolean =
-    this === other ||
-      (other is PetFood && deepEquals(actualInstance, other.actualInstance))
+    // Value equality: two wrappers are equal when they hold equal variants.
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (other is PetFood && deepEquals(actualInstance, other.actualInstance))
 
-  override fun hashCode(): Int = deepHash(actualInstance)
+    override fun hashCode(): Int = deepHash(actualInstance)
 
-  override fun toString(): String = "PetFood(actualInstance=${renderForToString(actualInstance)})"
+    override fun toString(): String = "PetFood(actualInstance=${renderForToString(actualInstance)})"
 
-  private fun deepEquals(a: Any?, b: Any?): Boolean =
-    when {
-      a is ByteArray && b is ByteArray -> a.contentEquals(b)
-      a is List<*> && b is List<*> ->
-        a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
-      else -> a == b
+    private fun deepEquals(
+        a: Any?,
+        b: Any?,
+    ): Boolean =
+        when {
+            a is ByteArray && b is ByteArray -> a.contentEquals(b)
+            a is List<*> && b is List<*> ->
+                a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
+            else -> a == b
+        }
+
+    private fun deepHash(a: Any?): Int =
+        when (a) {
+            null -> 0
+            is ByteArray -> a.contentHashCode()
+            is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
+            else -> a.hashCode()
+        }
+
+    private fun renderForToString(a: Any?): String =
+        when (a) {
+            is ByteArray -> a.contentToString()
+            is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> a.toString()
+        }
+
+    /** Tells whether this union holds a [DryFood]. */
+    val isDryFood: Boolean
+        get() = actualInstance is DryFood
+
+    /** The held variant as a [DryFood], or null when this union holds another variant. */
+    fun asDryFood(): DryFood? = actualInstance as? DryFood
+
+    /** Tells whether this union holds a [WetFood]. */
+    val isWetFood: Boolean
+        get() = actualInstance is WetFood
+
+    /** The held variant as a [WetFood], or null when this union holds another variant. */
+    fun asWetFood(): WetFood? = actualInstance as? WetFood
+
+    /**
+     * Calls the function of the variant this union holds and returns its result. There is one function
+     * per variant, so a variant that the document gains later is a compile error here and never a case
+     * that is silently missed. The first declared variant that holds is the one called.
+     *
+     * @param onDryFood called with the held [DryFood]
+     * @param onWetFood called with the held [WetFood]
+     * @return what the called function returned
+     * @throws IllegalStateException if this union holds no declared variant
+     */
+    inline fun <R> match(
+        onDryFood: (DryFood) -> R,
+        onWetFood: (WetFood) -> R,
+    ): R {
+        asDryFood()?.let { return onDryFood(it) }
+        asWetFood()?.let { return onWetFood(it) }
+        throw IllegalStateException("The PetFood union holds no declared variant")
     }
 
-  private fun deepHash(a: Any?): Int =
-    when (a) {
-      null -> 0
-      is ByteArray -> a.contentHashCode()
-      is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
-      else -> a.hashCode()
+    companion object {
+        /** Wraps a [DryFood] as this union. */
+        fun fromDryFood(value: DryFood): PetFood = PetFood(value)
+
+        /** Wraps a [WetFood] as this union. */
+        fun fromWetFood(value: WetFood): PetFood = PetFood(value)
     }
 
-  private fun renderForToString(a: Any?): String =
-    when (a) {
-      is ByteArray -> a.contentToString()
-      is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> a.toString()
+    internal object Serializer : kotlinx.serialization.KSerializer<PetFood> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("PetFood") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
+
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: PetFood,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "PetFood can only be serialized to JSON",
+                    )
+            val instance =
+                value.actualInstance
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "PetFood has no actualInstance to serialize",
+                    )
+            // Dispatch on the concrete variant type and encode it as its own bare
+            // object; the discriminator property lives on the variant itself.
+            // encodeSerializableValue is an Encoder member, so no extra import is
+            // needed and the variant's own (possibly contextual) serializer is used.
+            when (instance) {
+                is DryFood ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, DryFood.serializer(), instance),
+                    )
+                is WetFood ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, WetFood.serializer(), instance),
+                    )
+                else -> throw kotlinx.serialization.SerializationException(
+                    "Unsupported PetFood variant: ${instance::class.simpleName}",
+                )
+            }
+        }
+
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): PetFood {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "PetFood can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            val obj =
+                element as? kotlinx.serialization.json.JsonObject
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Expected a JSON object for PetFood but found ${element::class.simpleName}",
+                    )
+            val discriminator =
+                (
+                    obj["foodType"]
+                        as? kotlinx.serialization.json.JsonPrimitive
+                )?.content
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Missing discriminator property 'foodType' in PetFood",
+                    )
+            // Resolve the variant from the discriminator value, then decode the
+            // matching concrete type. An unknown value fails loud rather than
+            // silently yielding an empty wrapper.
+            val instance: Any =
+                when (discriminator) {
+                    "dry" ->
+                        com.example.petstore.ObjectSerializer
+                            .decodeVariant(jsonDecoder, DryFood.serializer(), obj)
+                    "wet" ->
+                        com.example.petstore.ObjectSerializer
+                            .decodeVariant(jsonDecoder, WetFood.serializer(), obj)
+                    else -> throw kotlinx.serialization.SerializationException(
+                        "Unknown discriminator value '$discriminator' for PetFood",
+                    )
+                }
+            return PetFood(instance)
+        }
     }
-
-  /** Tells whether this union holds a [DryFood]. */
-  val isDryFood: Boolean
-    get() = actualInstance is DryFood
-
-  /** The held variant as a [DryFood], or null when this union holds another variant. */
-  fun asDryFood(): DryFood? = actualInstance as? DryFood
-
-  /** Tells whether this union holds a [WetFood]. */
-  val isWetFood: Boolean
-    get() = actualInstance is WetFood
-
-  /** The held variant as a [WetFood], or null when this union holds another variant. */
-  fun asWetFood(): WetFood? = actualInstance as? WetFood
-
-  /**
-   * Calls the function of the variant this union holds and returns its result. There is one function
-   * per variant, so a variant that the document gains later is a compile error here and never a case
-   * that is silently missed. The first declared variant that holds is the one called.
-   *
-   * @param onDryFood called with the held [DryFood]
-   * @param onWetFood called with the held [WetFood]
-   * @return what the called function returned
-   * @throws IllegalStateException if this union holds no declared variant
-   */
-  inline fun <R> match(
-    onDryFood: (DryFood) -> R,
-    onWetFood: (WetFood) -> R,
-  ): R {
-    asDryFood()?.let { return onDryFood(it) }
-    asWetFood()?.let { return onWetFood(it) }
-    throw IllegalStateException("The PetFood union holds no declared variant")
-  }
-
-  companion object {
-    /** Wraps a [DryFood] as this union. */
-    fun fromDryFood(value: DryFood): PetFood = PetFood(value)
-
-    /** Wraps a [WetFood] as this union. */
-    fun fromWetFood(value: WetFood): PetFood = PetFood(value)
-  }
-
-  internal object Serializer : kotlinx.serialization.KSerializer<PetFood> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("PetFood") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
-
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: PetFood,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "PetFood can only be serialized to JSON")
-      val instance = value.actualInstance
-        ?: throw kotlinx.serialization.SerializationException(
-          "PetFood has no actualInstance to serialize")
-      // Dispatch on the concrete variant type and encode it as its own bare
-      // object; the discriminator property lives on the variant itself.
-      // encodeSerializableValue is an Encoder member, so no extra import is
-      // needed and the variant's own (possibly contextual) serializer is used.
-      when (instance) {
-        is DryFood ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, DryFood.serializer(), instance))
-        is WetFood ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, WetFood.serializer(), instance))
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unsupported PetFood variant: ${instance::class.simpleName}")
-      }
-    }
-
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): PetFood {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "PetFood can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      val obj = element as? kotlinx.serialization.json.JsonObject
-        ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for PetFood but found ${element::class.simpleName}")
-      val discriminator =
-        (obj["foodType"]
-          as? kotlinx.serialization.json.JsonPrimitive)?.content
-          ?: throw kotlinx.serialization.SerializationException(
-            "Missing discriminator property 'foodType' in PetFood")
-      // Resolve the variant from the discriminator value, then decode the
-      // matching concrete type. An unknown value fails loud rather than
-      // silently yielding an empty wrapper.
-      val instance: Any = when (discriminator) {
-        "dry" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, DryFood.serializer(), obj)
-        "wet" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, WetFood.serializer(), obj)
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unknown discriminator value '$discriminator' for PetFood")
-      }
-      return PetFood(instance)
-    }
-  }
 }

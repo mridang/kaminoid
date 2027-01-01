@@ -16,9 +16,9 @@ import com.example.petstore.errors.StreamException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlin.time.Duration.Companion.milliseconds
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * The events of a server-sent events response, parsed as they arrive (WHATWG HTML, "Server-sent
@@ -54,8 +54,7 @@ class SseStream<T> private constructor(
     private val clock: Clock,
     private val jitter: Boolean,
 ) : AutoCloseable {
-
-    /* A single use body has been read to its end, so a reconnect has nothing to send. */
+    // A single use body has been read to its end, so a reconnect has nothing to send.
     private val maxReconnects: Int =
         if (singleUseBody) 0 else given.maxReconnects ?: if (hasBody) 0 else DEFAULT_MAX_RECONNECTS
     private val reconnectDelay: Long = given.reconnectDelay ?: DEFAULT_RECONNECT_DELAY_MILLIS
@@ -213,7 +212,13 @@ class SseStream<T> private constructor(
                     reconnectDelay,
                     serverRetry,
                     retryAfterOf(cause, clock),
-                    if (jitter) java.util.concurrent.ThreadLocalRandom.current().nextDouble() else 0.0,
+                    if (jitter) {
+                        java.util.concurrent.ThreadLocalRandom
+                            .current()
+                            .nextDouble()
+                    } else {
+                        0.0
+                    },
                 )
             if (wait > 0) {
                 clock.sleep(wait.milliseconds)
@@ -324,8 +329,18 @@ class SseStream<T> private constructor(
             val lastEventId = given.lastEventId ?: ""
             val first = connectTo(opener, lastEventId, method, path)
             return SseStream(
-                opener, decoder, terminator, given, hasBody, singleUseBody, method, path, first, lastEventId,
-                clock, jitter,
+                opener,
+                decoder,
+                terminator,
+                given,
+                hasBody,
+                singleUseBody,
+                method,
+                path,
+                first,
+                lastEventId,
+                clock,
+                jitter,
             )
         }
 
@@ -359,7 +374,10 @@ class SseStream<T> private constructor(
 
         private fun isRetriable(status: Int): Boolean = status == 408 || status == 429 || status in 500..599
 
-        private fun retryAfterOf(failure: ApiException?, clock: Clock): Long? {
+        private fun retryAfterOf(
+            failure: ApiException?,
+            clock: Clock,
+        ): Long? {
             if (failure == null || failure is NetworkException) {
                 return null
             }

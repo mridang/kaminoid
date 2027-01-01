@@ -28,9 +28,9 @@ import (
 type DefaultsModeEnum string
 
 const (
-	DefaultsModeEnumLow DefaultsModeEnum = "low"
+	DefaultsModeEnumLow    DefaultsModeEnum = "low"
 	DefaultsModeEnumMedium DefaultsModeEnum = "medium"
-	DefaultsModeEnumHigh DefaultsModeEnum = "high"
+	DefaultsModeEnumHigh   DefaultsModeEnum = "high"
 )
 
 // AllDefaultsModeEnumValues returns all allowed values.
@@ -90,9 +90,9 @@ func (v DefaultsModeEnum) MarshalJSON() ([]byte, error) {
 type DefaultsModesEnum string
 
 const (
-	DefaultsModesEnumLow DefaultsModesEnum = "low"
+	DefaultsModesEnumLow    DefaultsModesEnum = "low"
 	DefaultsModesEnumMedium DefaultsModesEnum = "medium"
-	DefaultsModesEnumHigh DefaultsModesEnum = "high"
+	DefaultsModesEnumHigh   DefaultsModesEnum = "high"
 )
 
 // AllDefaultsModesEnumValues returns all allowed values.
@@ -149,27 +149,27 @@ func (v DefaultsModesEnum) MarshalJSON() ([]byte, error) {
 }
 
 type Defaults struct {
-	Retries *int32 `json:"retries,omitempty"`
-	Mode *DefaultsModeEnum `json:"mode,omitempty"`
-	Label Nullable[string] `json:"label"`
-	Greeting *string `json:"greeting,omitempty"`
-	Swatch *Swatch `json:"swatch,omitempty"`
-	Ratio *float64 `json:"ratio,omitempty"`
-	Scale *float32 `json:"scale,omitempty"`
-	Weight *float64 `json:"weight,omitempty"`
-	Ceiling *int64 `json:"ceiling,omitempty"`
-	Enabled *bool `json:"enabled,omitempty"`
-	Tags *[]string `json:"tags,omitempty"`
-	Limits *map[string]int32 `json:"limits,omitempty"`
-	Since *civil.Date `json:"since,omitempty"`
-	Swatches *[]Swatch `json:"swatches,omitempty"`
-	Dates *[]civil.Date `json:"dates,omitempty"`
-	Stamps *[]DateTime `json:"stamps,omitempty"`
-	Categories *[]Category `json:"categories,omitempty"`
-	Modes *[]DefaultsModesEnum `json:"modes,omitempty"`
-	Amounts *[]decimal.Decimal `json:"amounts,omitempty"`
-	Measure *DefaultsMeasure `json:"measure,omitempty"`
-	Readings *[]ReadingLevel `json:"readings,omitempty"`
+	Retries    *int32               `json:"retries,omitempty"`
+	Mode       *DefaultsModeEnum    `json:"mode,omitempty"`
+	Label      Nullable[string]     `json:"label"`
+	Greeting   *string              `json:"greeting,omitempty"`
+	Swatch     *Swatch              `json:"swatch,omitempty"`
+	Ratio      *float64             `json:"ratio,omitempty"`
+	Scale      *float32             `json:"scale,omitempty"`
+	Weight     *float64             `json:"weight,omitempty"`
+	Ceiling    *int64               `json:"ceiling,omitempty"`
+	Enabled    *bool                `json:"enabled,omitempty"`
+	Tags       *[]string            `json:"tags,omitempty"`
+	Limits     *map[string]int32    `json:"limits,omitempty"`
+	Since      *civil.Date          `json:"since,omitempty"`
+	Swatches   *[]Swatch            `json:"swatches,omitempty"`
+	Dates      *[]civil.Date        `json:"dates,omitempty"`
+	Stamps     *[]DateTime          `json:"stamps,omitempty"`
+	Categories *[]Category          `json:"categories,omitempty"`
+	Modes      *[]DefaultsModesEnum `json:"modes,omitempty"`
+	Amounts    *[]decimal.Decimal   `json:"amounts,omitempty"`
+	Measure    *DefaultsMeasure     `json:"measure,omitempty"`
+	Readings   *[]ReadingLevel      `json:"readings,omitempty"`
 }
 
 // Equal reports whether this Defaults is value-equal to other.
@@ -459,7 +459,7 @@ func NewDefaults() *Defaults {
 	var defaultLimits map[string]int32 = map[string]int32{"low": 1, "high": 9}
 	var defaultSince civil.Date = civil.Date{Year: 2024, Month: 1, Day: 2}
 	var defaultSwatches []Swatch = []Swatch{SwatchRed, SwatchBlue}
-	var defaultDates []civil.Date = []civil.Date{civil.Date{Year: 2024, Month: 1, Day: 2}, civil.Date{Year: 2024, Month: 3, Day: 4}}
+	var defaultDates []civil.Date = []civil.Date{{Year: 2024, Month: 1, Day: 2}, {Year: 2024, Month: 3, Day: 4}}
 	var defaultStamps []DateTime = []DateTime{DateTime(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC))}
 	var defaultCategories []Category = []Category{NewCategory().WithId(1).WithName("first")}
 	var defaultModes []DefaultsModesEnum = []DefaultsModesEnum{DefaultsModesEnumLow, DefaultsModesEnumHigh}
@@ -467,27 +467,27 @@ func NewDefaults() *Defaults {
 	var defaultMeasure DefaultsMeasure = NewDefaultsMeasureFromInt64(7)
 	var defaultReadings []ReadingLevel = []ReadingLevel{NewReadingLevelFromString("high")}
 	return &Defaults{
-		Retries: &defaultRetries,
-		Mode: &defaultMode,
-		Label: NewNullable(defaultLabel),
-		Greeting: &defaultGreeting,
-		Swatch: &defaultSwatch,
-		Ratio: &defaultRatio,
-		Scale: &defaultScale,
-		Weight: &defaultWeight,
-		Ceiling: &defaultCeiling,
-		Enabled: &defaultEnabled,
-		Tags: &defaultTags,
-		Limits: &defaultLimits,
-		Since: &defaultSince,
-		Swatches: &defaultSwatches,
-		Dates: &defaultDates,
-		Stamps: &defaultStamps,
+		Retries:    &defaultRetries,
+		Mode:       &defaultMode,
+		Label:      NewNullable(defaultLabel),
+		Greeting:   &defaultGreeting,
+		Swatch:     &defaultSwatch,
+		Ratio:      &defaultRatio,
+		Scale:      &defaultScale,
+		Weight:     &defaultWeight,
+		Ceiling:    &defaultCeiling,
+		Enabled:    &defaultEnabled,
+		Tags:       &defaultTags,
+		Limits:     &defaultLimits,
+		Since:      &defaultSince,
+		Swatches:   &defaultSwatches,
+		Dates:      &defaultDates,
+		Stamps:     &defaultStamps,
 		Categories: &defaultCategories,
-		Modes: &defaultModes,
-		Amounts: &defaultAmounts,
-		Measure: &defaultMeasure,
-		Readings: &defaultReadings,
+		Modes:      &defaultModes,
+		Amounts:    &defaultAmounts,
+		Measure:    &defaultMeasure,
+		Readings:   &defaultReadings,
 	}
 }
 
@@ -565,7 +565,7 @@ func (o Defaults) MarshalJSON() ([]byte, error) {
 	}
 	/* A struct literal does not go through NewDefaults, so an unset field takes its schema default here (D225). */
 	if o.Dates == nil {
-		var defaultDates []civil.Date = []civil.Date{civil.Date{Year: 2024, Month: 1, Day: 2}, civil.Date{Year: 2024, Month: 3, Day: 4}}
+		var defaultDates []civil.Date = []civil.Date{{Year: 2024, Month: 1, Day: 2}, {Year: 2024, Month: 3, Day: 4}}
 		o.Dates = &defaultDates
 	}
 	/* A struct literal does not go through NewDefaults, so an unset field takes its schema default here (D225). */
@@ -789,7 +789,7 @@ func (o *Defaults) UnmarshalJSON(data []byte) error {
 		out.Swatches = &defaultSwatches
 	}
 	if _, ok := members["dates"]; !ok {
-		var defaultDates []civil.Date = []civil.Date{civil.Date{Year: 2024, Month: 1, Day: 2}, civil.Date{Year: 2024, Month: 3, Day: 4}}
+		var defaultDates []civil.Date = []civil.Date{{Year: 2024, Month: 1, Day: 2}, {Year: 2024, Month: 3, Day: 4}}
 		out.Dates = &defaultDates
 	}
 	if _, ok := members["stamps"]; !ok {

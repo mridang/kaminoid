@@ -57,7 +57,7 @@ module Petstore::Client
       # key instead of the real map/array attribute.
       # @type var openapi_formats: Hash[Symbol, String]
       openapi_formats = {
-        doors: 'int32',
+        doors: 'int32'
       }
       OPENAPI_FORMATS = openapi_formats.freeze
 
@@ -66,8 +66,7 @@ module Petstore::Client
       # whose key must be present, and the optional ones with a schema default
       # (D222), whose nil was set by the caller.
       # @type var required_nullable: Hash[Symbol, bool]
-      required_nullable = {
-      }
+      required_nullable = {}
       REQUIRED_NULLABLE = required_nullable.freeze
 
       # Optional nullable properties of a PATCH body (D460). One that was not
@@ -77,7 +76,7 @@ module Petstore::Client
       # @type var three_state: Hash[Symbol, bool]
       three_state = {
         address: true,
-        doors: true,
+        doors: true
       }
       THREE_STATE = three_state.freeze
 
@@ -85,8 +84,7 @@ module Petstore::Client
       # so a logged model never carries the secret; the value itself is
       # unchanged and still sent and decoded like any other string.
       # @type var password_attributes: Hash[Symbol, bool]
-      password_attributes = {
-      }
+      password_attributes = {}
       PASSWORD_ATTRIBUTES = password_attributes.freeze
       private_constant :PASSWORD_ATTRIBUTES
 
@@ -125,7 +123,7 @@ module Petstore::Client
         JSON_KEY_MAP[key.to_s] || key.to_sym
       end
 
-      attribute :kind, Types::Required.default("kennel")
+      attribute :kind, Types::Required.default('kennel')
       attribute :address, Types::Any.optional.meta(omittable: true)
       attribute :doors, Types::Any.optional.meta(omittable: true)
     end

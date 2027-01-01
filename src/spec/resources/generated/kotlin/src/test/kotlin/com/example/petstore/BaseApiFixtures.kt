@@ -22,7 +22,7 @@ open class CapturingApiClient : ApiClient {
         url: String,
         headers: Map<String, String>,
         body: Any?,
-        noRedirect: Boolean
+        noRedirect: Boolean,
     ): ApiHttpResponse {
         capturedUrl = url
         capturedHeaders = headers
@@ -34,7 +34,7 @@ open class CapturingApiClient : ApiClient {
 /** An API over a [CapturingApiClient], whose request can be described by hand. */
 class TestableApiWithClient(
     private val client: CapturingApiClient,
-    baseUrl: String
+    baseUrl: String,
 ) : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl(baseUrl).build()) {
     suspend fun call(
         method: String,
@@ -44,10 +44,8 @@ class TestableApiWithClient(
         body: Any? = null,
         accepts: Array<String> = arrayOf("application/json"),
         contentType: String = "application/json",
-        auth: Authenticator? = null
-    ): ApiHttpResponse {
-        return invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
-    }
+        auth: Authenticator? = null,
+    ): ApiHttpResponse = invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
 
     internal suspend inline fun <reified T> callForResult(
         method: String,
@@ -58,20 +56,21 @@ class TestableApiWithClient(
         accepts: Array<String> = arrayOf("application/json"),
         contentType: String = "application/json",
         auth: Authenticator? = null,
-        operation: String = "TestableApi.callForResult"
-    ): ApiResult<T> {
-        return invokeApiForResult<T>(method, path, queryParams, headerParams, body, accepts, contentType, auth, operation)
-    }
+        operation: String = "TestableApi.callForResult",
+    ): ApiResult<T> = invokeApiForResult<T>(method, path, queryParams, headerParams, body, accepts, contentType, auth, operation)
 }
 
 /** An authenticator that adds the given headers, query parameters and cookies. */
 class TestAuthenticator(
     private val headers: Map<String, String>,
     private val queryParams: Map<String, String>,
-    private val cookies: Map<String, String>
+    private val cookies: Map<String, String>,
 ) : Authenticator {
     override fun getHost(): String = ""
+
     override suspend fun getAuthHeaders(): Map<String, String> = headers
+
     override fun getQueryParams(): Map<String, String> = queryParams
+
     override fun getCookieParams(): Map<String, String> = cookies
 }

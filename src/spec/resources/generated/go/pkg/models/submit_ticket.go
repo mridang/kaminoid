@@ -21,7 +21,7 @@ import (
 type SubmitTicketReplyChannelsEnum string
 
 const (
-	SubmitTicketReplyChannelsEnumText SubmitTicketReplyChannelsEnum = "text"
+	SubmitTicketReplyChannelsEnumText  SubmitTicketReplyChannelsEnum = "text"
 	SubmitTicketReplyChannelsEnumAudio SubmitTicketReplyChannelsEnum = "audio"
 )
 
@@ -79,7 +79,7 @@ func (v SubmitTicketReplyChannelsEnum) MarshalJSON() ([]byte, error) {
 
 type SubmitTicket struct {
 	// Example: Broken latch
-	Subject string `json:"subject"`
+	Subject       string                           `json:"subject"`
 	ReplyChannels *[]SubmitTicketReplyChannelsEnum `json:"reply_channels,omitempty"`
 }
 
@@ -124,7 +124,7 @@ func (o SubmitTicket) WithoutReplyChannels() SubmitTicket {
 func NewSubmitTicket(subject string) *SubmitTicket {
 	var defaultReplyChannels []SubmitTicketReplyChannelsEnum = []SubmitTicketReplyChannelsEnum{SubmitTicketReplyChannelsEnumAudio}
 	return &SubmitTicket{
-		Subject: subject,
+		Subject:       subject,
 		ReplyChannels: &defaultReplyChannels,
 	}
 }

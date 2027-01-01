@@ -25,39 +25,37 @@ defmodule PetstoreClient.Api.Options.ListPetArchiveOptions do
           request_url: String.t() | nil
         }
 
-  defstruct [
-    cursor: nil,
-    # Per-call settings: milliseconds for this call (replacing the transport's
-    # timeout), headers added to this call, and how many times it is retried
-    # (0 for none, replacing the transport's `max_retries`). nil keeps the
-    # client's own setting. The `opts` keyword list of the operation takes the
-    # same keys and wins over these.
-    timeout: nil,
-    headers: nil,
-    # Names of default headers, in any case, that this call leaves out: it is sent
-    # as if neither the configuration nor the transport options held them. A header
-    # the call sets itself, and the credential, are still sent.
-    omit_headers: nil,
-    max_retries: nil,
-    # Decides for this call whether a failed attempt is sent again. It is asked before
-    # each retry that is still possible, with the attempt that failed and whether the SDK
-    # would retry it by its own rule, and its answer decides: false stops, true retries.
-    # It is not asked when no retry is left, when the body can be sent only once, when the
-    # timeout leaves no time for the wait, or after a timeout or a 401. What it raises ends the call.
-    should_retry: nil,
-    # Query text appended after the encoded query parameters exactly as written,
-    # for a parameter the specification does not declare. It may hold only URL
-    # query characters and complete percent-encodings.
-    raw_query: nil,
-    # Fields the specification does not declare, as a map from a field name to any
-    # JSON value: merged into the top level of a JSON object body after the
-    # documented properties (a key named like one of them replaces its value), or
-    # sent as the whole JSON body of an operation that has none.
-    raw_body: nil,
-    # An absolute http or https URL that the server returned, such as a saved link or
-    # a delta link. It takes the place of the base URL, the path and the documented
-    # query. The credential is sent only when the URL has the origin (scheme, host and
-    # port) of the base URL. On a `_pages` function it is the first page.
-    request_url: nil
-  ]
+  defstruct cursor: nil,
+            # Per-call settings: milliseconds for this call (replacing the transport's
+            # timeout), headers added to this call, and how many times it is retried
+            # (0 for none, replacing the transport's `max_retries`). nil keeps the
+            # client's own setting. The `opts` keyword list of the operation takes the
+            # same keys and wins over these.
+            timeout: nil,
+            headers: nil,
+            # Names of default headers, in any case, that this call leaves out: it is sent
+            # as if neither the configuration nor the transport options held them. A header
+            # the call sets itself, and the credential, are still sent.
+            omit_headers: nil,
+            max_retries: nil,
+            # Decides for this call whether a failed attempt is sent again. It is asked before
+            # each retry that is still possible, with the attempt that failed and whether the SDK
+            # would retry it by its own rule, and its answer decides: false stops, true retries.
+            # It is not asked when no retry is left, when the body can be sent only once, when the
+            # timeout leaves no time for the wait, or after a timeout or a 401. What it raises ends the call.
+            should_retry: nil,
+            # Query text appended after the encoded query parameters exactly as written,
+            # for a parameter the specification does not declare. It may hold only URL
+            # query characters and complete percent-encodings.
+            raw_query: nil,
+            # Fields the specification does not declare, as a map from a field name to any
+            # JSON value: merged into the top level of a JSON object body after the
+            # documented properties (a key named like one of them replaces its value), or
+            # sent as the whole JSON body of an operation that has none.
+            raw_body: nil,
+            # An absolute http or https URL that the server returned, such as a saved link or
+            # a delta link. It takes the place of the base URL, the path and the documented
+            # query. The credential is sent only when the URL has the origin (scheme, host and
+            # port) of the base URL. On a `_pages` function it is the first page.
+            request_url: nil
 end

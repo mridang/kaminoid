@@ -49,8 +49,7 @@ func (o SubmitTicketOptionsModel) WithoutUrgent() SubmitTicketOptionsModel {
 
 // NewSubmitTicketOptionsModel creates a new SubmitTicketOptionsModel instance.
 func NewSubmitTicketOptionsModel() *SubmitTicketOptionsModel {
-	return &SubmitTicketOptionsModel{
-	}
+	return &SubmitTicketOptionsModel{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

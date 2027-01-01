@@ -18,8 +18,11 @@ from pydantic import BaseModel
 from .errors.serialization_exception import SerializationException
 from .object_serializer import ObjectSerializer
 
-_PATH_RESERVED_ESCAPE = re.compile(r'%(2F|3A|40|21|24|26|27|28|29|2A|2B|2C|3B|3D)', re.IGNORECASE)
+_PATH_RESERVED_ESCAPE = re.compile(
+    r"%(2F|3A|40|21|24|26|27|28|29|2A|2B|2C|3B|3D)", re.IGNORECASE
+)
 """The percent-encoded reserved characters an ``allowReserved`` path value keeps literal."""
+
 
 class AllowReservedValue:
     """Wraps a query value so the query-string builder preserves RFC 3986
@@ -32,10 +35,11 @@ class AllowReservedValue:
     exploded parameters) untouched.
     """
 
-    __slots__ = ('value',)
+    __slots__ = ("value",)
 
     def __init__(self, value: Union[str, List[str]]) -> None:
         self.value = value
+
 
 class ExplodedFields(Dict[str, Any]):
     """The fields of an object-valued parameter that explodes into one pair per field.
@@ -45,25 +49,36 @@ class ExplodedFields(Dict[str, Any]):
     :meth:`ValueSerializer.wire_entries` spreads it where the parameter stands (D403).
     """
 
+
 class PartEncoding:
     """The encoding of one position of an ordered multipart body: its ``Content-Type`` (or ``None``)
     and its fixed part headers, in declaration order, and the nested encoding of its own body (#69)."""
 
-    def __init__(self, content_type: Optional[str], headers: Dict[str, str],
-                 nested: Optional['NestedEncoding'] = None) -> None:
+    def __init__(
+        self,
+        content_type: Optional[str],
+        headers: Dict[str, str],
+        nested: Optional["NestedEncoding"] = None,
+    ) -> None:
         self.content_type = content_type
         self.headers = headers
         self.nested = nested
+
 
 class NestedEncoding:
     """The encoding of a nested multipart body (OpenAPI 3.2, one level, #69): by property name in
     ``named``, or by position in ``prefix`` and ``item`` for a positional body."""
 
-    def __init__(self, named: Dict[str, 'PartEncoding'], prefix: List['PartEncoding'],
-                 item: Optional['PartEncoding']) -> None:
+    def __init__(
+        self,
+        named: Dict[str, "PartEncoding"],
+        prefix: List["PartEncoding"],
+        item: Optional["PartEncoding"],
+    ) -> None:
         self.named = named
         self.prefix = prefix
         self.item = item
+
 
 class OrderedParts:
     """The parts of an ordered multipart body, sent in order. Each part is its plain value or an
@@ -71,6 +86,7 @@ class OrderedParts:
 
     def __init__(self, parts: List[Any]) -> None:
         self.parts = parts
+
 
 class EncodedPart:
     """Wraps a multipart part value with the ``Content-Type`` and part headers
@@ -84,14 +100,20 @@ class EncodedPart:
     the encoding to each item).
     """
 
-    __slots__ = ('value', 'content_type', 'headers', 'nested')
+    __slots__ = ("value", "content_type", "headers", "nested")
 
-    def __init__(self, value: Any, content_type: Optional[str], headers: Dict[str, str],
-                 nested: Optional[NestedEncoding] = None) -> None:
+    def __init__(
+        self,
+        value: Any,
+        content_type: Optional[str],
+        headers: Dict[str, str],
+        nested: Optional[NestedEncoding] = None,
+    ) -> None:
         self.value = value
         self.content_type = content_type
         self.headers = headers
         self.nested = nested
+
 
 class ValueSerializer:
     """Serializes parameter values for HTTP requests based on their location and format.
@@ -108,12 +130,15 @@ class ValueSerializer:
         A ``datetime`` is a ``date`` subclass, so a caller who passes one for a
         ``format: date`` parameter would otherwise send a full date-time.
         """
-        if schema_type not in ('date', 'date[]'):
+        if schema_type not in ("date", "date[]"):
             return value
         if isinstance(value, datetime.datetime):
             return value.date()
         if isinstance(value, list):
-            return [item.date() if isinstance(item, datetime.datetime) else item for item in value]
+            return [
+                item.date() if isinstance(item, datetime.datetime) else item
+                for item in value
+            ]
         return value
 
     @classmethod
@@ -143,32 +168,34 @@ class ValueSerializer:
         value = cls._narrow_to_date(value, schema_type)
 
         if value is None:
-            if location == 'query':
+            if location == "query":
                 return None
-            return ''
+            return ""
 
         if isinstance(value, list):
-            if location == 'path':
+            if location == "path":
                 # Each item is encoded on its own, so a comma inside an item
                 # stays literal data while the list separator stays a comma.
-                return ','.join(quote(ObjectSerializer.stringify(v), safe='') for v in value)
-            if location == 'query':
-                if collection_format == 'multi':
+                return ",".join(
+                    quote(ObjectSerializer.stringify(v), safe="") for v in value
+                )
+            if location == "query":
+                if collection_format == "multi":
                     return [ObjectSerializer.stringify(v) for v in value]
-                elif collection_format == 'ssv':
-                    return ' '.join(ObjectSerializer.stringify(v) for v in value)
-                elif collection_format == 'tsv':
-                    return '\t'.join(ObjectSerializer.stringify(v) for v in value)
-                elif collection_format == 'pipes':
-                    return '|'.join(ObjectSerializer.stringify(v) for v in value)
+                elif collection_format == "ssv":
+                    return " ".join(ObjectSerializer.stringify(v) for v in value)
+                elif collection_format == "tsv":
+                    return "\t".join(ObjectSerializer.stringify(v) for v in value)
+                elif collection_format == "pipes":
+                    return "|".join(ObjectSerializer.stringify(v) for v in value)
                 else:
-                    return ','.join(ObjectSerializer.stringify(v) for v in value)
-            if location == 'header':
-                return ','.join(ObjectSerializer.stringify(v) for v in value)
+                    return ",".join(ObjectSerializer.stringify(v) for v in value)
+            if location == "header":
+                return ",".join(ObjectSerializer.stringify(v) for v in value)
 
         str_val = ObjectSerializer.stringify(value)
 
-        if location == 'path':
+        if location == "path":
             return cls.encode_path_segment(str_val)
 
         return str_val
@@ -209,11 +236,11 @@ class ValueSerializer:
         Returns:
             The value to place in its location.
         """
-        if location == 'path':
+        if location == "path":
             return ValueSerializer.encode_path_segment(json_text)
-        if location == 'cookie':
+        if location == "cookie":
             # Only A-Za-z0-9 - _ ~ stay literal: quote() keeps the dot, so encode it too.
-            return quote(json_text, safe='').replace('.', '%2E')
+            return quote(json_text, safe="").replace(".", "%2E")
         return json_text
 
     @staticmethod
@@ -244,8 +271,12 @@ class ValueSerializer:
         return AllowReservedValue(value)
 
     @staticmethod
-    def encoded_part(value: Any, content_type: Optional[str], headers: Dict[str, str],
-                     nested: Optional[NestedEncoding] = None) -> Any:
+    def encoded_part(
+        value: Any,
+        content_type: Optional[str],
+        headers: Dict[str, str],
+        nested: Optional[NestedEncoding] = None,
+    ) -> Any:
         """Wrap a multipart field in :class:`EncodedPart` with the
         ``Content-Type`` and part headers its Encoding Object declares.
 
@@ -262,7 +293,9 @@ class ValueSerializer:
         return EncodedPart(value, content_type, headers, nested)
 
     @staticmethod
-    def part_content_type(field: str, chosen: Optional[str], allowed: List[str]) -> Optional[str]:
+    def part_content_type(
+        field: str, chosen: Optional[str], allowed: List[str]
+    ) -> Optional[str]:
         """Check the content type a caller chose for a multipart part against the types its Encoding
         Object lists (D297). A listed entry may be a media range such as ``image/*``; the comparison
         ignores case and parameters.
@@ -280,17 +313,22 @@ class ValueSerializer:
         """
         if not chosen:
             return None
-        bare = chosen.split(';', 1)[0].strip().lower()
+        bare = chosen.split(";", 1)[0].strip().lower()
         for entry in allowed:
-            if entry == bare or entry == '*/*' or (entry.endswith('/*') and bare.startswith(entry[:-1])):
+            if (
+                entry == bare
+                or entry == "*/*"
+                or (entry.endswith("/*") and bare.startswith(entry[:-1]))
+            ):
                 return chosen
         raise SerializationException(
             f"Part '{field}' content type '{chosen}' is not one of: {', '.join(allowed)}"
         )
 
     @staticmethod
-    def part_headers(field: str, fixed: Dict[str, str],
-                     supplied: List[Tuple[str, Optional[str]]]) -> Dict[str, str]:
+    def part_headers(
+        field: str, fixed: Dict[str, str], supplied: List[Tuple[str, Optional[str]]]
+    ) -> Dict[str, str]:
         """Add the part headers the caller supplies (D298) after the fixed ones, in declaration order.
         A header whose value is ``None`` is left out.
 
@@ -309,7 +347,10 @@ class ValueSerializer:
         for name, value in supplied:
             if value is None:
                 continue
-            if any((ord(char) < 0x20 and char != '\t') or ord(char) == 0x7F for char in value):
+            if any(
+                (ord(char) < 0x20 and char != "\t") or ord(char) == 0x7F
+                for char in value
+            ):
                 raise SerializationException(
                     f"Part header '{name}' of part '{field}' contains a line break or control character"
                 )
@@ -317,14 +358,20 @@ class ValueSerializer:
         return headers
 
     @staticmethod
-    def nested_encoding(named: Dict[str, 'PartEncoding'], prefix: List['PartEncoding'],
-                        item: Optional['PartEncoding']) -> NestedEncoding:
+    def nested_encoding(
+        named: Dict[str, "PartEncoding"],
+        prefix: List["PartEncoding"],
+        item: Optional["PartEncoding"],
+    ) -> NestedEncoding:
         """The nested encoding of a multipart part (OpenAPI 3.2, #69)."""
         return NestedEncoding(named, prefix, item)
 
     @staticmethod
-    def part_encoding(content_type: Optional[str], headers: List[Tuple[str, str]],
-                      nested: Optional[NestedEncoding] = None) -> 'PartEncoding':
+    def part_encoding(
+        content_type: Optional[str],
+        headers: List[Tuple[str, str]],
+        nested: Optional[NestedEncoding] = None,
+    ) -> "PartEncoding":
         """The encoding of one position of an ordered multipart body (OpenAPI 3.2, D287).
 
         Args:
@@ -339,9 +386,9 @@ class ValueSerializer:
     @staticmethod
     def ordered_parts(
         items: List[Any],
-        prefix: List['PartEncoding'],
-        item: Optional['PartEncoding'],
-    ) -> 'OrderedParts':
+        prefix: List["PartEncoding"],
+        item: Optional["PartEncoding"],
+    ) -> "OrderedParts":
         """Pair each item with the encoding of its position: the leading positions take ``prefix``
         in order, and every later position takes ``item`` (no encoding when it is ``None``).
 
@@ -359,7 +406,11 @@ class ValueSerializer:
             if value is None or encoding is None:
                 parts.append(value)
             else:
-                parts.append(EncodedPart(value, encoding.content_type, encoding.headers, encoding.nested))
+                parts.append(
+                    EncodedPart(
+                        value, encoding.content_type, encoding.headers, encoding.nested
+                    )
+                )
         return OrderedParts(parts)
 
     @staticmethod
@@ -443,7 +494,9 @@ class ValueSerializer:
         Returns:
             The value with those reserved characters literal.
         """
-        return _PATH_RESERVED_ESCAPE.sub(lambda match: chr(int(match.group(1), 16)), encoded)
+        return _PATH_RESERVED_ESCAPE.sub(
+            lambda match: chr(int(match.group(1), 16)), encoded
+        )
 
     @staticmethod
     def _is_cookie_octets(value: str) -> bool:
@@ -484,7 +537,7 @@ class ValueSerializer:
                 the RFC 6265 cookie-octet set.
         """
         if value is None:
-            return ''
+            return ""
 
         def checked(text: str) -> str:
             if not cls._is_cookie_octets(text):
@@ -498,27 +551,40 @@ class ValueSerializer:
             value = list(value)
         if isinstance(value, (BaseModel, dict)):
             fields = (
-                {k: v for k, v in value.model_dump(by_alias=True, exclude_none=True).items() if v is not None}
+                {
+                    k: v
+                    for k, v in value.model_dump(
+                        by_alias=True, exclude_none=True
+                    ).items()
+                    if v is not None
+                }
                 if isinstance(value, BaseModel)
-                else dict(sorted(((str(k), v) for k, v in value.items() if v is not None), key=lambda kv: kv[0]))
+                else dict(
+                    sorted(
+                        ((str(k), v) for k, v in value.items() if v is not None),
+                        key=lambda kv: kv[0],
+                    )
+                )
             )
             pairs: List[Tuple[str, str]] = []
             for key, item in fields.items():
                 cls._refuse_nested_value(name, key, item)
-                pairs.append((checked(str(key)), checked(ObjectSerializer.stringify(item))))
+                pairs.append(
+                    (checked(str(key)), checked(ObjectSerializer.stringify(item)))
+                )
             if not pairs:
-                return ''
+                return ""
             if explode:
-                return '; '.join(f'{key}={text}' for key, text in pairs)
-            return f'{name}=' + ','.join(part for pair in pairs for part in pair)
+                return "; ".join(f"{key}={text}" for key, text in pairs)
+            return f"{name}=" + ",".join(part for pair in pairs for part in pair)
         if isinstance(value, list):
             items = [checked(ObjectSerializer.stringify(item)) for item in value]
             if not items:
-                return ''
+                return ""
             if explode:
-                return '; '.join(f'{name}={item}' for item in items)
-            return f'{name}=' + ','.join(items)
-        return f'{name}={checked(ObjectSerializer.stringify(value))}'
+                return "; ".join(f"{name}={item}" for item in items)
+            return f"{name}=" + ",".join(items)
+        return f"{name}={checked(ObjectSerializer.stringify(value))}"
 
     @classmethod
     def serialize_styled(
@@ -553,15 +619,17 @@ class ValueSerializer:
         # surfacing the bug at the call site. The required-non-null check
         # lives in the operation method; here we catch the empty-string
         # case that slips through it.
-        if location == 'path' and isinstance(value, str) and value == '':
+        if location == "path" and isinstance(value, str) and value == "":
             raise ValueError(f"Path parameter '{param_name}' must not be empty")
-        written = cls._write_styled(param_name, value, location, schema_type, collection_format, style, explode)
+        written = cls._write_styled(
+            param_name, value, location, schema_type, collection_format, style, explode
+        )
         # A '.' or '..' segment is path navigation (RFC 3986 section 5.2.4):
         # urllib3 collapses it, silently re-routing the request to a different
         # endpoint, so it is rejected before dispatch like the empty value. The
         # written segment decides: the simple style can yield both and the label
         # style turns '.' into '..', while the matrix style never yields one.
-        if location == 'path' and written in ('.', '..'):
+        if location == "path" and written in (".", ".."):
             raise ValueError(f"Path parameter '{param_name}' must not be '.' or '..'")
         return written
 
@@ -579,22 +647,27 @@ class ValueSerializer:
         """Write a value in its style and location, before the check of the written path segment."""
         # A ``format: uuid`` parameter refuses a plain string that is not in canonical
         # form (8-4-4-4-12 hexadecimal digits) instead of sending it unchecked.
-        if schema_type == 'uuid' and isinstance(value, str):
-            if not re.fullmatch(r'[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}', value):
-                raise ValueError(f"Parameter '{param_name}' is not a canonical UUID: {value!r}")
+        if schema_type == "uuid" and isinstance(value, str):
+            if not re.fullmatch(
+                r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+                value,
+            ):
+                raise ValueError(
+                    f"Parameter '{param_name}' is not a canonical UUID: {value!r}"
+                )
             value = uuid.UUID(value)
 
         if isinstance(value, (set, frozenset, tuple)):
             value = list(value)
         value = cls._narrow_to_date(value, schema_type)
 
-        if style is None or style == '':
+        if style is None or style == "":
             return cls.serialize(value, location, schema_type, collection_format)
 
         if value is None:
-            if location == 'query':
+            if location == "query":
                 return None
-            return ''
+            return ""
 
         if isinstance(value, (BaseModel, dict)):
             return cls._serialize_object(param_name, value, location, style, explode)
@@ -604,61 +677,66 @@ class ValueSerializer:
         # This ensures reserved characters inside the value are escaped while
         # the style's structural punctuation remains literal.
         items: List[str] = []
-        encoded_scalar = ''
-        if location == 'path':
+        encoded_scalar = ""
+        if location == "path":
             if isinstance(value, list):
-                items = [cls.encode_path_segment(ObjectSerializer.stringify(v)) for v in value]
+                items = [
+                    cls.encode_path_segment(ObjectSerializer.stringify(v))
+                    for v in value
+                ]
             else:
-                encoded_scalar = cls.encode_path_segment(ObjectSerializer.stringify(value))
+                encoded_scalar = cls.encode_path_segment(
+                    ObjectSerializer.stringify(value)
+                )
         else:
             if isinstance(value, list):
                 items = [ObjectSerializer.stringify(v) for v in value]
 
-        if style == 'matrix':
+        if style == "matrix":
             if isinstance(value, list):
                 if explode:
-                    return ''.join(f';{param_name}={item}' for item in items)
+                    return "".join(f";{param_name}={item}" for item in items)
                 else:
-                    return f';{param_name}={",".join(items)}'
-            if location == 'path':
-                return f';{param_name}={encoded_scalar}'
-            return f';{param_name}={ObjectSerializer.stringify(value)}'
+                    return f";{param_name}={','.join(items)}"
+            if location == "path":
+                return f";{param_name}={encoded_scalar}"
+            return f";{param_name}={ObjectSerializer.stringify(value)}"
 
-        if style == 'label':
+        if style == "label":
             if isinstance(value, list):
                 if explode:
-                    return '.' + '.'.join(items)
+                    return "." + ".".join(items)
                 else:
-                    return '.' + ','.join(items)
-            if location == 'path':
-                return f'.{encoded_scalar}'
-            return f'.{ObjectSerializer.stringify(value)}'
+                    return "." + ",".join(items)
+            if location == "path":
+                return f".{encoded_scalar}"
+            return f".{ObjectSerializer.stringify(value)}"
 
-        if style == 'spaceDelimited':
+        if style == "spaceDelimited":
             if isinstance(value, list):
                 if explode:
                     return items
-                return ' '.join(items)
+                return " ".join(items)
             return ObjectSerializer.stringify(value)
 
-        if style == 'pipeDelimited':
+        if style == "pipeDelimited":
             if isinstance(value, list):
                 if explode:
                     return items
-                return '|'.join(items)
+                return "|".join(items)
             return ObjectSerializer.stringify(value)
 
-        if style == 'form':
+        if style == "form":
             if isinstance(value, list):
                 if explode:
                     return items
-                return ','.join(items)
+                return ",".join(items)
             return ObjectSerializer.stringify(value)
 
-        if style == 'simple':
+        if style == "simple":
             if isinstance(value, list):
-                return ','.join(items)
-            if location == 'path':
+                return ",".join(items)
+            if location == "path":
                 return encoded_scalar
             return ObjectSerializer.stringify(value)
 
@@ -681,41 +759,52 @@ class ValueSerializer:
         single string.
         """
         fields = (
-            {k: v for k, v in value.model_dump(by_alias=True, exclude_none=True).items() if v is not None}
+            {
+                k: v
+                for k, v in value.model_dump(by_alias=True, exclude_none=True).items()
+                if v is not None
+            }
             if isinstance(value, BaseModel)
-            else dict(sorted(((str(k), v) for k, v in value.items() if v is not None), key=lambda kv: kv[0]))
+            else dict(
+                sorted(
+                    ((str(k), v) for k, v in value.items() if v is not None),
+                    key=lambda kv: kv[0],
+                )
+            )
         )
         pairs: List[Tuple[str, str]] = []
         for key, item in fields.items():
             cls._refuse_nested_value(param_name, key, item)
             text = ObjectSerializer.stringify(item)
-            if location == 'path':
-                pairs.append((cls.encode_path_segment(str(key)), cls.encode_path_segment(text)))
+            if location == "path":
+                pairs.append(
+                    (cls.encode_path_segment(str(key)), cls.encode_path_segment(text))
+                )
             else:
                 pairs.append((str(key), text))
         if not pairs:
             # An empty object in a non-exploded form query is sent as `name=`, like an empty array.
-            if location == 'query' and not (style == 'form' and not explode):
+            if location == "query" and not (style == "form" and not explode):
                 return None
-            return ''
+            return ""
         flat = [part for pair in pairs for part in pair]
-        assigned = [f'{key}={text}' for key, text in pairs]
-        csv = ','.join(flat)
-        if style == 'form':
-            if explode and location == 'query':
+        assigned = [f"{key}={text}" for key, text in pairs]
+        csv = ",".join(flat)
+        if style == "form":
+            if explode and location == "query":
                 return dict(pairs)
             if explode:
-                return '&'.join(assigned)
+                return "&".join(assigned)
             return csv
-        if style == 'matrix':
-            return ';' + ';'.join(assigned) if explode else f';{param_name}={csv}'
-        if style == 'label':
-            return '.' + ('.'.join(assigned) if explode else csv)
-        if style == 'spaceDelimited':
-            return ' '.join(flat)
-        if style == 'pipeDelimited':
-            return '|'.join(flat)
-        return ','.join(assigned) if explode else csv
+        if style == "matrix":
+            return ";" + ";".join(assigned) if explode else f";{param_name}={csv}"
+        if style == "label":
+            return "." + (".".join(assigned) if explode else csv)
+        if style == "spaceDelimited":
+            return " ".join(flat)
+        if style == "pipeDelimited":
+            return "|".join(flat)
+        return ",".join(assigned) if explode else csv
 
     @classmethod
     def serialize_deep_object(
@@ -757,7 +846,7 @@ class ValueSerializer:
             if val is None:
                 continue
             ValueSerializer._refuse_nested_value(param_name, key, val)
-            result[f'{param_name}[{key}]'] = ObjectSerializer.stringify(val)
+            result[f"{param_name}[{key}]"] = ObjectSerializer.stringify(val)
         return result
 
     @classmethod
@@ -783,7 +872,11 @@ class ValueSerializer:
             SerializationException: If a property holds an object, or a list holds an object or a list.
         """
         fields = (
-            {k: v for k, v in value.model_dump(by_alias=True, exclude_none=True).items() if v is not None}
+            {
+                k: v
+                for k, v in value.model_dump(by_alias=True, exclude_none=True).items()
+                if v is not None
+            }
             if isinstance(value, BaseModel)
             else {k: v for k, v in value.items() if v is not None}
         )
@@ -792,7 +885,7 @@ class ValueSerializer:
             name = str(key)
             form = forms.get(name)
             written: Any
-            if form == 'json':
+            if form == "json":
                 written = ObjectSerializer().serialize(item)
             elif isinstance(item, (list, tuple, set, frozenset)):
                 texts = []
@@ -817,5 +910,5 @@ class ValueSerializer:
         if isinstance(item, (BaseModel, dict, list, tuple, set, frozenset)):
             raise SerializationException(
                 f"Parameter '{param_name}' has a nested value under '{key}', "
-                'which cannot be written in this style'
+                "which cannot be written in this style"
             )

@@ -9,26 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
-from typing import Dict
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import Dict, List, Optional
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, Int64, hash_model
+
 
 class ShelfCounts(ApiModel):
     """
     ShelfCounts
     """
 
-    counts: Optional[List[Int64]] = Field(default=None, alias='counts')
-    by_bin: Optional[Dict[str, Int64]] = Field(default=None, alias='byBin')
+    counts: Optional[List[Int64]] = Field(default=None, alias="counts")
+    by_bin: Optional[Dict[str, Int64]] = Field(default=None, alias="byBin")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -43,13 +37,14 @@ class ShelfCounts(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 ShelfCountsDict = typing.TypedDict(
-    'ShelfCountsDict',
+    "ShelfCountsDict",
     {
-        'counts': 'Optional[List[Int64]]',
-        'byBin': 'Optional[Dict[str, Int64]]',
+        "counts": "Optional[List[Int64]]",
+        "byBin": "Optional[Dict[str, Int64]]",
     },
     total=False,
 )

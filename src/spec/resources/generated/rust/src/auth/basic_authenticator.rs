@@ -14,12 +14,12 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use base64::Engine;
 
 use super::{Authenticator, ChallengeCallback, ChallengeResponder};
-use crate::secret_string::SecretString;
 use crate::errors::configuration_exception::ConfigurationException;
+use crate::secret_string::SecretString;
 
 /// Authenticator for HTTP Basic authentication.
 pub struct BasicAuthenticator {
@@ -81,7 +81,10 @@ fn credential_problem(username: &str, password: &str) -> Option<&'static str> {
             return Some("Basic auth username must not contain ':' (RFC 7617 §2)");
         }
     }
-    if password.chars().any(|c| c == '\r' || c == '\n' || c == '\0') {
+    if password
+        .chars()
+        .any(|c| c == '\r' || c == '\n' || c == '\0')
+    {
         return Some("Basic auth password must not contain CR, LF, or NUL characters");
     }
     None

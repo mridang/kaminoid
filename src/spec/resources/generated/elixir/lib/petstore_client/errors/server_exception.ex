@@ -54,7 +54,8 @@ defmodule PetstoreClient.Errors.ServerException do
   def exception(msg) when is_binary(msg), do: %__MODULE__{message: msg}
 
   @impl true
-  def message(%__MODULE__{} = error), do: ApiException.message(struct(ApiException, Map.from_struct(error)))
+  def message(%__MODULE__{} = error),
+    do: ApiException.message(struct(ApiException, Map.from_struct(error)))
 
   @family [
     PetstoreClient.Errors.ServerException,
@@ -70,6 +71,8 @@ defmodule PetstoreClient.Errors.ServerException do
   specialise it, `false` otherwise.
   """
   @spec server_error?(term()) :: boolean()
-  def server_error?(%module{} = error), do: module in @family or ApiException.specialises?(error, __MODULE__)
+  def server_error?(%module{} = error),
+    do: module in @family or ApiException.specialises?(error, __MODULE__)
+
   def server_error?(_term), do: false
 end

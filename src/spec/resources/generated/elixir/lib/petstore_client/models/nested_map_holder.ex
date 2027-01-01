@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.NestedMapHolder do
       scopes: "%{String.t() => %{String.t() => Tag}}"
     }
   end
-
 end

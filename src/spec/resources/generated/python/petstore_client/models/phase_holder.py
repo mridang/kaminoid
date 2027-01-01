@@ -9,22 +9,19 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class PhaseHolder(ApiModel):
     """
     PhaseHolder
     """
 
-    phase: Optional[Phase2] = Field(default=None, alias='phase')
+    phase: Optional[Phase2] = Field(default=None, alias="phase")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,12 +36,13 @@ class PhaseHolder(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 PhaseHolderDict = typing.TypedDict(
-    'PhaseHolderDict',
+    "PhaseHolderDict",
     {
-        'phase': 'Optional[Phase2]',
+        "phase": "Optional[Phase2]",
     },
     total=False,
 )

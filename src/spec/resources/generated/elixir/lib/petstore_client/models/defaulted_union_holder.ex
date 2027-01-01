@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.DefaultedUnionHolder do
       mode: "IdOrCode"
     }
   end
-
 end

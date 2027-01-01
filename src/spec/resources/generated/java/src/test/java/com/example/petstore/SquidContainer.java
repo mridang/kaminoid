@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -9,83 +10,88 @@
 
 package com.example.petstore;
 
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Map;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.containers.wait.strategy.WaitAllStrategy;
 import org.testcontainers.utility.MountableFile;
 
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.Map;
-
 /**
  * Singleton Squid proxy container shared across all test classes.
  *
- * When PROXY_URL is set, an already-running proxy is used and no container is started.
+ * <p>When PROXY_URL is set, an already-running proxy is used and no container is started.
  */
 public final class SquidContainer {
 
-    private static final boolean EXTERNAL = System.getenv("PROXY_URL") != null;
+  private static final boolean EXTERNAL = System.getenv("PROXY_URL") != null;
 
-    private SquidContainer() {}
+  private SquidContainer() {}
 
-    /** The container, started on first use and only when no running proxy was supplied. */
-    private static final class Started {
+  /** The container, started on first use and only when no running proxy was supplied. */
+  private static final class Started {
 
-        static final GenericContainer<?> INSTANCE = start();
+    static final GenericContainer<?> INSTANCE = start();
 
-        private static GenericContainer<?> start() {
-        GenericContainer<?> instance = new GenericContainer<>("ubuntu/squid:6.10-24.10_beta")
-            .withExposedPorts(3128, 3129)
-            .withCopyFileToContainer(
-                MountableFile.forHostPath(Path.of("/app/src/test/resources/proxy/squid.conf")),
-                "/etc/squid/squid.conf")
-            .withNetwork(ChasmContainer.proxyNetwork())
-            // The image declares VOLUME for both paths, so every container would
-            // otherwise leave two anonymous volumes behind. tmpfs keeps them in memory;
-            // mode=1777 because squid runs as the unprivileged `proxy` user.
-            .withTmpFs(Map.of(
-                "/var/log/squid", "rw,mode=1777",
-                "/var/spool/squid", "rw,mode=1777"))
-            // Squid opens its ports before it serves; once it does, a request that names no
-            // origin is answered with 400.
-            .waitingFor(new WaitAllStrategy()
-                .withStrategy(Wait.forHttp("/").forPort(3128).forStatusCode(400))
-                .withStrategy(Wait.forHttp("/").forPort(3129).forStatusCode(400)))
-            .withStartupTimeout(Duration.ofMinutes(2))
-            .withLabel("com.mridang.openapi.testcontainer", "true");
-        instance.start();
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            if (instance.isRunning()) {
-                instance.stop();
-            }
-        }));
-        return instance;
-        }
+    private static GenericContainer<?> start() {
+      GenericContainer<?> instance =
+          new GenericContainer<>("ubuntu/squid:6.10-24.10_beta")
+              .withExposedPorts(3128, 3129)
+              .withCopyFileToContainer(
+                  MountableFile.forHostPath(Path.of("/app/src/test/resources/proxy/squid.conf")),
+                  "/etc/squid/squid.conf")
+              .withNetwork(ChasmContainer.proxyNetwork())
+              // The image declares VOLUME for both paths, so every container would
+              // otherwise leave two anonymous volumes behind. tmpfs keeps them in memory;
+              // mode=1777 because squid runs as the unprivileged `proxy` user.
+              .withTmpFs(
+                  Map.of(
+                      "/var/log/squid", "rw,mode=1777",
+                      "/var/spool/squid", "rw,mode=1777"))
+              // Squid opens its ports before it serves; once it does, a request that names no
+              // origin is answered with 400.
+              .waitingFor(
+                  new WaitAllStrategy()
+                      .withStrategy(Wait.forHttp("/").forPort(3128).forStatusCode(400))
+                      .withStrategy(Wait.forHttp("/").forPort(3129).forStatusCode(400)))
+              .withStartupTimeout(Duration.ofMinutes(2))
+              .withLabel("com.mridang.openapi.testcontainer", "true");
+      instance.start();
+      Runtime.getRuntime()
+          .addShutdownHook(
+              new Thread(
+                  () -> {
+                    if (instance.isRunning()) {
+                      instance.stop();
+                    }
+                  }));
+      return instance;
     }
+  }
 
-    /**
-     * Returns the URL of the open proxy port, which needs no credentials.
-     *
-     * @return the proxy URL
-     */
-    public static String getProxyUrl() {
-        if (EXTERNAL) {
-            return System.getenv("PROXY_URL");
-        }
-        return "http://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(3128);
+  /**
+   * Returns the URL of the open proxy port, which needs no credentials.
+   *
+   * @return the proxy URL
+   */
+  public static String getProxyUrl() {
+    if (EXTERNAL) {
+      return System.getenv("PROXY_URL");
     }
+    return "http://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(3128);
+  }
 
-    /**
-     * Returns the URL of the proxy port that answers 407 unless the request
-     * carries Basic proxy credentials. Any user name and password are accepted.
-     *
-     * @return the proxy URL, without credentials
-     */
-    public static String getAuthProxyUrl() {
-        if (EXTERNAL) {
-            return System.getenv("PROXY_AUTH_URL");
-        }
-        return "http://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(3129);
+  /**
+   * Returns the URL of the proxy port that answers 407 unless the request carries Basic proxy
+   * credentials. Any user name and password are accepted.
+   *
+   * @return the proxy URL, without credentials
+   */
+  public static String getAuthProxyUrl() {
+    if (EXTERNAL) {
+      return System.getenv("PROXY_AUTH_URL");
     }
+    return "http://" + Started.INSTANCE.getHost() + ":" + Started.INSTANCE.getMappedPort(3129);
+  }
 }

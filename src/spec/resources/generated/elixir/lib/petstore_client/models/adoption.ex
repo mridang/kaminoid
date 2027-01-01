@@ -18,16 +18,16 @@ defmodule PetstoreClient.Models.Adoption do
     @moduledoc "Allowed values of Adoption.status"
 
     @typedoc "One of the allowed enum atoms for Adoption.status."
-    @type t :: :"pending" | :"approved" | :"rejected"
+    @type t :: :pending | :approved | :rejected
 
     @doc "Represents the value \"pending\"."
-    def pending, do: :"pending"
+    def pending, do: :pending
 
     @doc "Represents the value \"approved\"."
-    def approved, do: :"approved"
+    def approved, do: :approved
 
     @doc "Represents the value \"rejected\"."
-    def rejected, do: :"rejected"
+    def rejected, do: :rejected
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -37,9 +37,9 @@ defmodule PetstoreClient.Models.Adoption do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"pending"), do: "pending"
-    def value(:"approved"), do: "approved"
-    def value(:"rejected"), do: "rejected"
+    def value(:pending), do: "pending"
+    def value(:approved), do: "approved"
+    def value(:rejected), do: "rejected"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -47,9 +47,9 @@ defmodule PetstoreClient.Models.Adoption do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("pending"), do: :"pending"
-    def from_value("approved"), do: :"approved"
-    def from_value("rejected"), do: :"rejected"
+    def from_value("pending"), do: :pending
+    def from_value("approved"), do: :approved
+    def from_value("rejected"), do: :rejected
     def from_value(value), do: {:error, value}
   end
 
@@ -57,13 +57,13 @@ defmodule PetstoreClient.Models.Adoption do
     @moduledoc "Allowed values of Adoption.class"
 
     @typedoc "One of the allowed enum atoms for Adoption.class."
-    @type t :: :"economy" | :"business"
+    @type t :: :economy | :business
 
     @doc "Represents the value \"economy\"."
-    def economy, do: :"economy"
+    def economy, do: :economy
 
     @doc "Represents the value \"business\"."
-    def business, do: :"business"
+    def business, do: :business
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -73,8 +73,8 @@ defmodule PetstoreClient.Models.Adoption do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"economy"), do: "economy"
-    def value(:"business"), do: "business"
+    def value(:economy), do: "economy"
+    def value(:business), do: "business"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -82,8 +82,8 @@ defmodule PetstoreClient.Models.Adoption do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("economy"), do: :"economy"
-    def from_value("business"), do: :"business"
+    def from_value("economy"), do: :economy
+    def from_value("business"), do: :business
     def from_value(value), do: {:error, value}
   end
 
@@ -222,5 +222,4 @@ defmodule PetstoreClient.Models.Adoption do
       fee_usd: "float()"
     }
   end
-
 end

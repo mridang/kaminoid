@@ -17,12 +17,12 @@ defmodule PetstoreClient.Models.PetFoodType do
   """
 
   @typedoc "One of the allowed enum atoms for PetFoodType."
-  @type t :: :"dry" | :"wet"
+  @type t :: :dry | :wet
   @doc "Represents the value \"dry\"."
-  def dry, do: :"dry"
+  def dry, do: :dry
 
   @doc "Represents the value \"wet\"."
-  def wet, do: :"wet"
+  def wet, do: :wet
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -32,8 +32,8 @@ defmodule PetstoreClient.Models.PetFoodType do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:"dry"), do: "dry"
-  def value(:"wet"), do: "wet"
+  def value(:dry), do: "dry"
+  def value(:wet), do: "wet"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.PetFoodType do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("dry"), do: :"dry"
-  def from_value("wet"), do: :"wet"
+  def from_value("dry"), do: :dry
+  def from_value("wet"), do: :wet
   def from_value(value), do: {:error, value}
 end

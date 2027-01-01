@@ -12,21 +12,32 @@ import 'package:petstore_client/petstore_client.dart';
 
 void main() {
   group('SecretString', () {
-    test('every default text form prints the placeholder and never the value', tags: ['secretstring001'], () {
-      const secret = SecretString('hunter2');
-      expect(secret.toString(), equals('***'));
-      expect('$secret', equals('***'));
-      expect([secret].toString(), equals('[***]'));
-    });
+    test(
+      'every default text form prints the placeholder and never the value',
+      tags: ['secretstring001'],
+      () {
+        const secret = SecretString('hunter2');
+        expect(secret.toString(), equals('***'));
+        expect('$secret', equals('***'));
+        expect([secret].toString(), equals('[***]'));
+      },
+    );
 
     test('only the accessor reveals the value', tags: ['secretstring002'], () {
       expect(const SecretString('hunter2').expose(), equals('hunter2'));
     });
 
-    test('two secrets with the same value are equal', tags: ['secretstring003'], () {
-      expect(const SecretString('a'), equals(const SecretString('a')));
-      expect(const SecretString('a').hashCode, equals(const SecretString('a').hashCode));
-      expect(const SecretString('a'), isNot(equals(const SecretString('b'))));
-    });
+    test(
+      'two secrets with the same value are equal',
+      tags: ['secretstring003'],
+      () {
+        expect(const SecretString('a'), equals(const SecretString('a')));
+        expect(
+          const SecretString('a').hashCode,
+          equals(const SecretString('a').hashCode),
+        );
+        expect(const SecretString('a'), isNot(equals(const SecretString('b'))));
+      },
+    );
   });
 }

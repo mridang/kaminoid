@@ -70,7 +70,8 @@ defmodule PetstoreClient.Auth.AuthenticationChallenge do
   creates it, so create it where the client is created and return it from the callback.
   """
   @type callback ::
-          (t(), PetstoreClient.CallInfo.t(), PetstoreClient.Auth.OAuth.AuthServerClient.t() -> struct() | nil)
+          (t(), PetstoreClient.CallInfo.t(), PetstoreClient.Auth.OAuth.AuthServerClient.t() ->
+             struct() | nil)
 
   @token ~r/\A[A-Za-z0-9!#$%&'*+\-.^_`|~]+/
   @bare_value ~r/\A[^, \t]*/
@@ -131,7 +132,9 @@ defmodule PetstoreClient.Auth.AuthenticationChallenge do
     scan(rest, false, with_parameter(read, String.downcase(name, :ascii), value))
   end
 
-  defp after_token(scheme, rest, true, read), do: rest |> skip_token68() |> scan(false, [{scheme, %{}} | read])
+  defp after_token(scheme, rest, true, read),
+    do: rest |> skip_token68() |> scan(false, [{scheme, %{}} | read])
+
   defp after_token(_word, rest, false, read), do: scan(rest, false, read)
 
   # A parameter before the first scheme belongs to nothing, and the first one of a name wins.
@@ -166,5 +169,6 @@ defmodule PetstoreClient.Auth.AuthenticationChallenge do
   defp skip_spaces(<<space, rest::binary>>) when space in [?\s, ?\t], do: skip_spaces(rest)
   defp skip_spaces(text), do: text
 
-  defp after_prefix(text, prefix), do: binary_part(text, byte_size(prefix), byte_size(text) - byte_size(prefix))
+  defp after_prefix(text, prefix),
+    do: binary_part(text, byte_size(prefix), byte_size(text) - byte_size(prefix))
 end

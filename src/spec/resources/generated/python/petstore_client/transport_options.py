@@ -17,11 +17,13 @@ from petstore_client import __version__
 from petstore_client.cancellation_token import CancellationToken
 from urllib.parse import urlparse, urlsplit
 
-_PROXY_USERINFO = re.compile(r'^([A-Za-z][A-Za-z0-9+.\-]*://)[^/?#]*@')
+_PROXY_USERINFO = re.compile(r"^([A-Za-z][A-Za-z0-9+.\-]*://)[^/?#]*@")
+
 
 def _proxy_in_message(proxy: str) -> str:
     """The proxy URL for an error message, with any ``user:pass@`` userinfo shown as ``***@`` (D79)."""
-    return _PROXY_USERINFO.sub(r'\1***@', proxy)
+    return _PROXY_USERINFO.sub(r"\1***@", proxy)
+
 
 def _assert_valid_proxy(proxy: Optional[str]) -> None:
     """Reject a proxy URL that is not an ``http``/``https`` URL with a host.
@@ -38,13 +40,16 @@ def _assert_valid_proxy(proxy: Optional[str]) -> None:
     try:
         parsed = urlparse(proxy)
     except ValueError:
+        raise ValueError(f"Invalid proxy URL: {_proxy_in_message(proxy)}") from None
+    if parsed.scheme not in ("http", "https"):
         raise ValueError(
-            f"Invalid proxy URL: {_proxy_in_message(proxy)}"
-        ) from None
-    if parsed.scheme not in ('http', 'https'):
-        raise ValueError(f"Invalid proxy URL (must use http or https scheme): {_proxy_in_message(proxy)}")
+            f"Invalid proxy URL (must use http or https scheme): {_proxy_in_message(proxy)}"
+        )
     if not parsed.hostname:
-        raise ValueError(f"Invalid proxy URL (missing host): {_proxy_in_message(proxy)}")
+        raise ValueError(
+            f"Invalid proxy URL (missing host): {_proxy_in_message(proxy)}"
+        )
+
 
 def _assert_valid_timeout(timeout: Optional[int]) -> None:
     """Reject a timeout that is not ``None`` or a positive number of milliseconds (D77).
@@ -64,8 +69,9 @@ def _assert_valid_timeout(timeout: Optional[int]) -> None:
         or timeout < 1
     ):
         raise ValueError(
-            f'Invalid timeout: must be a positive number of milliseconds (got {timeout})'
+            f"Invalid timeout: must be a positive number of milliseconds (got {timeout})"
         )
+
 
 def _assert_valid_max_retries(max_retries: int) -> None:
     """Reject a retry count that is not a whole number of at least zero.
@@ -76,10 +82,15 @@ def _assert_valid_max_retries(max_retries: int) -> None:
     Raises:
         ValueError: If the count is negative or not an integer.
     """
-    if isinstance(max_retries, bool) or not isinstance(max_retries, int) or max_retries < 0:
+    if (
+        isinstance(max_retries, bool)
+        or not isinstance(max_retries, int)
+        or max_retries < 0
+    ):
         raise ValueError(
-            f'Invalid maxRetries: must be a non-negative integer (got {max_retries})'
+            f"Invalid maxRetries: must be a non-negative integer (got {max_retries})"
         )
+
 
 def _assert_valid_idle_timeout(idle_timeout: Optional[int]) -> None:
     """Reject an idle timeout that is not ``None`` or a whole number of milliseconds of at least 0.
@@ -91,10 +102,15 @@ def _assert_valid_idle_timeout(idle_timeout: Optional[int]) -> None:
     """
     if idle_timeout is None:
         return
-    if isinstance(idle_timeout, bool) or not isinstance(idle_timeout, (int, float)) or not idle_timeout >= 0:
+    if (
+        isinstance(idle_timeout, bool)
+        or not isinstance(idle_timeout, (int, float))
+        or not idle_timeout >= 0
+    ):
         raise ValueError(
-            f'Invalid idleTimeout: must be a non-negative number of milliseconds (got {idle_timeout})'
+            f"Invalid idleTimeout: must be a non-negative number of milliseconds (got {idle_timeout})"
         )
+
 
 def _assert_valid_max_response_bytes(max_response_bytes: Optional[int]) -> None:
     """Reject a body limit that is not ``None`` or a positive whole number of bytes (D138).
@@ -113,10 +129,12 @@ def _assert_valid_max_response_bytes(max_response_bytes: Optional[int]) -> None:
         or max_response_bytes < 1
     ):
         raise ValueError(
-            f'Invalid maxResponseBytes: must be a positive number of bytes (got {max_response_bytes})'
+            f"Invalid maxResponseBytes: must be a positive number of bytes (got {max_response_bytes})"
         )
 
+
 _TOKEN = re.compile(r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
+
 
 def _content_decoder_name(encoding: str) -> str:
     """Check a content decoder name and return it in lower case (D205).
@@ -130,12 +148,13 @@ def _content_decoder_name(encoding: str) -> str:
     if (
         not isinstance(encoding, str)
         or _TOKEN.fullmatch(encoding) is None
-        or encoding.lower() == 'identity'
+        or encoding.lower() == "identity"
     ):
         raise ValueError(
             f"Invalid content decoder name: must be an HTTP token other than identity (got '{encoding}')"
         )
     return encoding.lower()
+
 
 def _assert_valid_idempotency_header(idempotency_header: Optional[str]) -> None:
     """Reject an idempotency header name that is not ``None`` or an HTTP token (D450).
@@ -148,10 +167,14 @@ def _assert_valid_idempotency_header(idempotency_header: Optional[str]) -> None:
     """
     if idempotency_header is None:
         return
-    if not isinstance(idempotency_header, str) or _TOKEN.fullmatch(idempotency_header) is None:
+    if (
+        not isinstance(idempotency_header, str)
+        or _TOKEN.fullmatch(idempotency_header) is None
+    ):
         raise ValueError(
             f"Invalid idempotencyHeader: must be a valid HTTP header name (got '{idempotency_header}')"
         )
+
 
 def _assert_valid_attempt_header(attempt_header: Optional[str]) -> None:
     """Reject an attempt number header name that is not ``None`` or an HTTP token (D962).
@@ -169,6 +192,7 @@ def _assert_valid_attempt_header(attempt_header: Optional[str]) -> None:
             f"Invalid attemptHeader: must be a valid HTTP header name (got '{attempt_header}')"
         )
 
+
 def _assert_valid_max_redirects(max_redirects: Optional[int]) -> None:
     """Reject a redirect budget that is not ``None`` or a whole number of at least zero.
 
@@ -180,10 +204,15 @@ def _assert_valid_max_redirects(max_redirects: Optional[int]) -> None:
     """
     if max_redirects is None:
         return
-    if isinstance(max_redirects, bool) or not isinstance(max_redirects, int) or max_redirects < 0:
+    if (
+        isinstance(max_redirects, bool)
+        or not isinstance(max_redirects, int)
+        or max_redirects < 0
+    ):
         raise ValueError(
-            f'Invalid maxRedirects: must be a non-negative integer (got {max_redirects})'
+            f"Invalid maxRedirects: must be a non-negative integer (got {max_redirects})"
         )
+
 
 def _assert_pool_manager_compatible(
     pool_manager: Optional[Any],
@@ -204,11 +233,14 @@ def _assert_pool_manager_compatible(
         return
     if proxy is not None or ca_cert_path is not None or not verify_ssl:
         raise ValueError(
-            'A supplied PoolManager owns its proxy and TLS settings; '
-            'do not combine it with proxy, ca_cert_path or verify_ssl(False)'
+            "A supplied PoolManager owns its proxy and TLS settings; "
+            "do not combine it with proxy, ca_cert_path or verify_ssl(False)"
         )
 
-def _assert_pool_manager_protocol(pool_manager: Optional[Any], http1_only: bool) -> None:
+
+def _assert_pool_manager_protocol(
+    pool_manager: Optional[Any], http1_only: bool
+) -> None:
     """Reject ``http1_only`` beside a supplied pool manager, which owns its protocol (D1151).
 
     Raises:
@@ -216,12 +248,14 @@ def _assert_pool_manager_protocol(pool_manager: Optional[Any], http1_only: bool)
     """
     if pool_manager is not None and http1_only:
         raise ValueError(
-            'A supplied PoolManager owns its protocol settings; do not combine it with http1_only'
+            "A supplied PoolManager owns its protocol settings; do not combine it with http1_only"
         )
 
-_CONTROL_CHARACTER = re.compile(r'[\x00-\x1f\x7f]')
+
+_CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
 
 _RAW_QUERY = re.compile(r"(?:[A-Za-z0-9\-._~!$&'()*+,;=:@/?]|%[0-9A-Fa-f]{2})*")
+
 
 def _assert_valid_raw_query(raw_query: Optional[str]) -> None:
     """Reject a per-call raw query holding a character that is not a URL query character.
@@ -237,8 +271,9 @@ def _assert_valid_raw_query(raw_query: Optional[str]) -> None:
         return
     if not isinstance(raw_query, str) or _RAW_QUERY.fullmatch(raw_query) is None:
         raise ValueError(
-            'Invalid raw query: must hold only URL query characters and complete percent-encodings'
+            "Invalid raw query: must hold only URL query characters and complete percent-encodings"
         )
+
 
 def _assert_valid_raw_body(raw_body: Optional[Mapping[str, Any]]) -> None:
     """Reject a per-call raw body that is not a mapping with string keys.
@@ -251,8 +286,11 @@ def _assert_valid_raw_body(raw_body: Optional[Mapping[str, Any]]) -> None:
     """
     if raw_body is None:
         return
-    if not isinstance(raw_body, Mapping) or not all(isinstance(key, str) for key in raw_body):
-        raise ValueError('Invalid raw body: must be a mapping with string keys')
+    if not isinstance(raw_body, Mapping) or not all(
+        isinstance(key, str) for key in raw_body
+    ):
+        raise ValueError("Invalid raw body: must be a mapping with string keys")
+
 
 def _assert_valid_request_url(request_url: Optional[str]) -> None:
     """Reject a per-call request URL that is not an absolute ``http`` or ``https`` URL (D966).
@@ -264,7 +302,9 @@ def _assert_valid_request_url(request_url: Optional[str]) -> None:
     """
     if request_url is None:
         return
-    valid = isinstance(request_url, str) and request_url.startswith(('http://', 'https://'))
+    valid = isinstance(request_url, str) and request_url.startswith(
+        ("http://", "https://")
+    )
     if valid:
         try:
             parsed = urlsplit(request_url)
@@ -273,9 +313,12 @@ def _assert_valid_request_url(request_url: Optional[str]) -> None:
         except ValueError:
             valid = False
     if not valid or _CONTROL_CHARACTER.search(request_url) is not None:
-        raise ValueError('requestUrl must be an absolute http or https URL')
+        raise ValueError("requestUrl must be an absolute http or https URL")
 
-def _validated_omit_headers(omit_headers: Optional[Sequence[str]]) -> Optional[Tuple[str, ...]]:
+
+def _validated_omit_headers(
+    omit_headers: Optional[Sequence[str]],
+) -> Optional[Tuple[str, ...]]:
     """A read-only copy of the names of the default headers that a call leaves out (D961).
 
     Raises:
@@ -284,9 +327,12 @@ def _validated_omit_headers(omit_headers: Optional[Sequence[str]]) -> Optional[T
     """
     if omit_headers is None:
         return None
-    if isinstance(omit_headers, str) or not all(isinstance(name, str) for name in omit_headers):
-        raise ValueError('Invalid omit headers: must be a list of header names')
+    if isinstance(omit_headers, str) or not all(
+        isinstance(name, str) for name in omit_headers
+    ):
+        raise ValueError("Invalid omit headers: must be a list of header names")
     return tuple(omit_headers)
+
 
 def _assert_valid_should_retry(should_retry: Any) -> None:
     """Reject a retry decision that cannot be called.
@@ -295,7 +341,8 @@ def _assert_valid_should_retry(should_retry: Any) -> None:
         ValueError: If the decision is neither ``None`` nor callable.
     """
     if should_retry is not None and not callable(should_retry):
-        raise ValueError('Invalid shouldRetry: must be a function')
+        raise ValueError("Invalid shouldRetry: must be a function")
+
 
 def _validated_call_headers(
     timeout: Optional[int],
@@ -329,9 +376,18 @@ def _validated_call_headers(
     _assert_valid_should_retry(should_retry)
     return None if headers is None else MappingProxyType(dict(headers))
 
-_REDACTED = '***'
-_SENSITIVE_HEADER_NAMES = ('authorization', 'cookie', 'proxy-authenticate', 'proxy-authorization', 'set-cookie', 'www-authenticate')
-_SENSITIVE_HEADER_FRAGMENTS = ('key', 'secret', 'token')
+
+_REDACTED = "***"
+_SENSITIVE_HEADER_NAMES = (
+    "authorization",
+    "cookie",
+    "proxy-authenticate",
+    "proxy-authorization",
+    "set-cookie",
+    "www-authenticate",
+)
+_SENSITIVE_HEADER_FRAGMENTS = ("key", "secret", "token")
+
 
 def _is_sensitive_header(name: str) -> bool:
     """Whether the value of the default header ``name`` is a credential."""
@@ -340,6 +396,7 @@ def _is_sensitive_header(name: str) -> bool:
         fragment in lowered for fragment in _SENSITIVE_HEADER_FRAGMENTS
     )
 
+
 def _redact_headers(headers: Mapping[str, Any]) -> Dict[str, Any]:
     """Copy of ``headers`` with every credential-bearing value replaced by ``***``."""
     return {
@@ -347,17 +404,19 @@ def _redact_headers(headers: Mapping[str, Any]) -> Dict[str, Any]:
         for name, value in headers.items()
     }
 
+
 def _redact_proxy(proxy: Optional[str]) -> Optional[str]:
     """The proxy URL with the password of any ``user:pass@`` userinfo replaced by ``***``."""
     if proxy is None:
         return None
     parts = urlsplit(proxy)
-    userinfo, at, host = parts.netloc.rpartition('@')
+    userinfo, at, host = parts.netloc.rpartition("@")
     if not at:
         return proxy
-    user, colon, _password = userinfo.partition(':')
-    masked = f'{user}:{_REDACTED}' if colon else _REDACTED
-    return parts._replace(netloc=f'{masked}@{host}').geturl()
+    user, colon, _password = userinfo.partition(":")
+    masked = f"{user}:{_REDACTED}" if colon else _REDACTED
+    return parts._replace(netloc=f"{masked}@{host}").geturl()
+
 
 @dataclass(frozen=True, repr=False)
 class TransportOptions:
@@ -425,7 +484,7 @@ class TransportOptions:
     uses the HTTP client's built-in default.
     """
 
-    user_agent: Optional[str] = f'petstore-client/{__version__} (python)'
+    user_agent: Optional[str] = f"petstore-client/{__version__} (python)"
     """Custom ``User-Agent`` header value.
 
     When set, this value is sent as the ``User-Agent`` header on every
@@ -433,7 +492,9 @@ class TransportOptions:
     no custom user agent is injected.
     """
 
-    default_headers: Mapping[str, str] = field(default_factory=lambda: MappingProxyType({}))
+    default_headers: Mapping[str, str] = field(
+        default_factory=lambda: MappingProxyType({})
+    )
     """Transport-level default headers included in every request.
 
     These headers have the *lowest* priority: API-level headers from
@@ -580,47 +641,52 @@ class TransportOptions:
         _assert_valid_max_retries(self.max_retries)
         _assert_valid_idle_timeout(self.idle_timeout)
         if self.idle_timeout == 0:
-            object.__setattr__(self, 'idle_timeout', None)
+            object.__setattr__(self, "idle_timeout", None)
         _assert_valid_max_redirects(self.max_redirects)
         _assert_valid_max_response_bytes(self.max_response_bytes)
         _assert_valid_idempotency_header(self.idempotency_header)
         _assert_valid_attempt_header(self.attempt_header)
         if not isinstance(self.default_headers, MappingProxyType):
-            object.__setattr__(self, 'default_headers', MappingProxyType(dict(self.default_headers)))
+            object.__setattr__(
+                self, "default_headers", MappingProxyType(dict(self.default_headers))
+            )
         object.__setattr__(
             self,
-            'content_decoders',
-            MappingProxyType({
-                _content_decoder_name(encoding): decoder
-                for encoding, decoder in self.content_decoders.items()
-            }),
+            "content_decoders",
+            MappingProxyType(
+                {
+                    _content_decoder_name(encoding): decoder
+                    for encoding, decoder in self.content_decoders.items()
+                }
+            ),
         )
 
     def __repr__(self) -> str:
         """Redacts the proxy password and credential-bearing default header values."""
         return (
-            f'{type(self).__name__}(verify_ssl={self.verify_ssl!r}, '
-            f'ca_cert_path={self.ca_cert_path!r}, proxy={_redact_proxy(self.proxy)!r}, '
-            f'timeout={self.timeout!r}, follow_redirects={self.follow_redirects!r}, '
-            f'max_redirects={self.max_redirects!r}, user_agent={self.user_agent!r}, '
-            f'default_headers={_redact_headers(self.default_headers)!r}, '
-            f'inject_request_id={self.inject_request_id!r}, '
-            f'max_retries={self.max_retries!r}, jitter={self.jitter!r}, idle_timeout={self.idle_timeout!r}, '
-            f'max_response_bytes={self.max_response_bytes!r}, '
-            f'content_decoders={list(self.content_decoders)!r}, '
-            f'idempotency_header={self.idempotency_header!r}, async_transport={self.async_transport!r}, '
-            f'attempt_header={self.attempt_header!r}, compress_requests={self.compress_requests!r}, '
-            f'http1_only={self.http1_only!r})'
+            f"{type(self).__name__}(verify_ssl={self.verify_ssl!r}, "
+            f"ca_cert_path={self.ca_cert_path!r}, proxy={_redact_proxy(self.proxy)!r}, "
+            f"timeout={self.timeout!r}, follow_redirects={self.follow_redirects!r}, "
+            f"max_redirects={self.max_redirects!r}, user_agent={self.user_agent!r}, "
+            f"default_headers={_redact_headers(self.default_headers)!r}, "
+            f"inject_request_id={self.inject_request_id!r}, "
+            f"max_retries={self.max_retries!r}, jitter={self.jitter!r}, idle_timeout={self.idle_timeout!r}, "
+            f"max_response_bytes={self.max_response_bytes!r}, "
+            f"content_decoders={list(self.content_decoders)!r}, "
+            f"idempotency_header={self.idempotency_header!r}, async_transport={self.async_transport!r}, "
+            f"attempt_header={self.attempt_header!r}, compress_requests={self.compress_requests!r}, "
+            f"http1_only={self.http1_only!r})"
         )
 
     @classmethod
-    def builder(cls) -> 'TransportOptionsBuilder':
+    def builder(cls) -> "TransportOptionsBuilder":
         """Create a new builder for constructing TransportOptions instances.
 
         Returns:
             A new builder with sensible defaults.
         """
         return TransportOptionsBuilder()
+
 
 class TransportOptionsBuilder:
     """Builder for creating immutable :class:`TransportOptions` instances.
@@ -658,7 +724,7 @@ class TransportOptionsBuilder:
         self._timeout: Optional[int] = 60000
         self._follow_redirects: bool = True
         self._max_redirects: Optional[int] = None
-        self._user_agent: Optional[str] = f'petstore-client/{__version__} (python)'
+        self._user_agent: Optional[str] = f"petstore-client/{__version__} (python)"
         self._default_headers: Dict[str, str] = {}
         self._inject_request_id: bool = False
         self._max_retries: int = 2
@@ -674,7 +740,7 @@ class TransportOptionsBuilder:
         self._compress_requests: bool = False
         self._http1_only: bool = False
 
-    def verify_ssl(self, verify_ssl: bool) -> 'TransportOptionsBuilder':
+    def verify_ssl(self, verify_ssl: bool) -> "TransportOptionsBuilder":
         """Enable or disable TLS certificate verification.
 
         Args:
@@ -686,7 +752,7 @@ class TransportOptionsBuilder:
         self._verify_ssl = verify_ssl
         return self
 
-    def ca_cert_path(self, ca_cert_path: Optional[str]) -> 'TransportOptionsBuilder':
+    def ca_cert_path(self, ca_cert_path: Optional[str]) -> "TransportOptionsBuilder":
         """Set the path to a custom CA certificate bundle.
 
         Args:
@@ -698,7 +764,7 @@ class TransportOptionsBuilder:
         self._ca_cert_path = ca_cert_path
         return self
 
-    def proxy(self, proxy: Optional[str]) -> 'TransportOptionsBuilder':
+    def proxy(self, proxy: Optional[str]) -> "TransportOptionsBuilder":
         """Set the HTTP/HTTPS proxy URL.
 
         Args:
@@ -710,7 +776,7 @@ class TransportOptionsBuilder:
         self._proxy = proxy
         return self
 
-    def timeout(self, timeout: Optional[int]) -> 'TransportOptionsBuilder':
+    def timeout(self, timeout: Optional[int]) -> "TransportOptionsBuilder":
         """Set the end-to-end request timeout in milliseconds.
 
         Args:
@@ -726,7 +792,7 @@ class TransportOptionsBuilder:
         self._timeout = timeout
         return self
 
-    def follow_redirects(self, follow_redirects: bool) -> 'TransportOptionsBuilder':
+    def follow_redirects(self, follow_redirects: bool) -> "TransportOptionsBuilder":
         """Enable or disable automatic redirect following.
 
         Args:
@@ -738,7 +804,7 @@ class TransportOptionsBuilder:
         self._follow_redirects = follow_redirects
         return self
 
-    def max_redirects(self, max_redirects: Optional[int]) -> 'TransportOptionsBuilder':
+    def max_redirects(self, max_redirects: Optional[int]) -> "TransportOptionsBuilder":
         """Set the maximum number of redirects to follow.
 
         Args:
@@ -754,7 +820,7 @@ class TransportOptionsBuilder:
         self._max_redirects = max_redirects
         return self
 
-    def user_agent(self, user_agent: Optional[str]) -> 'TransportOptionsBuilder':
+    def user_agent(self, user_agent: Optional[str]) -> "TransportOptionsBuilder":
         """Set a custom User-Agent header value.
 
         Args:
@@ -766,7 +832,7 @@ class TransportOptionsBuilder:
         self._user_agent = user_agent
         return self
 
-    def default_header(self, name: str, value: str) -> 'TransportOptionsBuilder':
+    def default_header(self, name: str, value: str) -> "TransportOptionsBuilder":
         """Add a single transport-level default header.
 
         Args:
@@ -779,7 +845,7 @@ class TransportOptionsBuilder:
         self._default_headers[name] = value
         return self
 
-    def default_headers(self, headers: Dict[str, str]) -> 'TransportOptionsBuilder':
+    def default_headers(self, headers: Dict[str, str]) -> "TransportOptionsBuilder":
         """Add multiple transport-level default headers.
 
         Args:
@@ -791,7 +857,7 @@ class TransportOptionsBuilder:
         self._default_headers.update(headers)
         return self
 
-    def inject_request_id(self, inject_request_id: bool) -> 'TransportOptionsBuilder':
+    def inject_request_id(self, inject_request_id: bool) -> "TransportOptionsBuilder":
         """Enable or disable automatic ``X-Request-ID`` header injection.
 
         Args:
@@ -803,7 +869,7 @@ class TransportOptionsBuilder:
         self._inject_request_id = inject_request_id
         return self
 
-    def max_retries(self, max_retries: int) -> 'TransportOptionsBuilder':
+    def max_retries(self, max_retries: int) -> "TransportOptionsBuilder":
         """Set how many times a failed request is sent again.
 
         Args:
@@ -819,7 +885,7 @@ class TransportOptionsBuilder:
         self._max_retries = max_retries
         return self
 
-    def jitter(self, jitter: bool) -> 'TransportOptionsBuilder':
+    def jitter(self, jitter: bool) -> "TransportOptionsBuilder":
         """Set whether a retry wait has up to 25% of jitter taken off.
 
         Args:
@@ -831,7 +897,7 @@ class TransportOptionsBuilder:
         self._jitter = jitter
         return self
 
-    def idle_timeout(self, idle_timeout: Optional[int]) -> 'TransportOptionsBuilder':
+    def idle_timeout(self, idle_timeout: Optional[int]) -> "TransportOptionsBuilder":
         """Set the longest a streamed response body may stay silent, in milliseconds.
 
         Args:
@@ -848,7 +914,9 @@ class TransportOptionsBuilder:
         self._idle_timeout = idle_timeout
         return self
 
-    def max_response_bytes(self, max_response_bytes: Optional[int]) -> 'TransportOptionsBuilder':
+    def max_response_bytes(
+        self, max_response_bytes: Optional[int]
+    ) -> "TransportOptionsBuilder":
         """Set the most bytes the default client reads for a buffered response body.
 
         Args:
@@ -867,7 +935,7 @@ class TransportOptionsBuilder:
 
     def content_decoder(
         self, encoding: str, decoder: Callable[[bytes], bytes]
-    ) -> 'TransportOptionsBuilder':
+    ) -> "TransportOptionsBuilder":
         """Register a decoder for responses sent with ``Content-Encoding: encoding``.
 
         See :attr:`TransportOptions.content_decoders` for how it is used. The name is
@@ -886,7 +954,9 @@ class TransportOptionsBuilder:
         self._content_decoders[_content_decoder_name(encoding)] = decoder
         return self
 
-    def cancellation_token(self, cancellation_token: Optional[CancellationToken]) -> 'TransportOptionsBuilder':
+    def cancellation_token(
+        self, cancellation_token: Optional[CancellationToken]
+    ) -> "TransportOptionsBuilder":
         """Set the client-level cancellation (see :attr:`TransportOptions.cancellation_token`).
 
         Args:
@@ -898,7 +968,9 @@ class TransportOptionsBuilder:
         self._cancellation_token = cancellation_token
         return self
 
-    def idempotency_header(self, idempotency_header: Optional[str]) -> 'TransportOptionsBuilder':
+    def idempotency_header(
+        self, idempotency_header: Optional[str]
+    ) -> "TransportOptionsBuilder":
         """Name the header that carries a generated idempotency key.
 
         See :attr:`TransportOptions.idempotency_header` for the calls that get a key.
@@ -917,7 +989,7 @@ class TransportOptionsBuilder:
         self._idempotency_header = idempotency_header
         return self
 
-    def pool_manager(self, pool_manager: Optional[Any]) -> 'TransportOptionsBuilder':
+    def pool_manager(self, pool_manager: Optional[Any]) -> "TransportOptionsBuilder":
         """Send every request through a ``urllib3.PoolManager`` you own.
 
         The SDK applies its timeout, redirect policy, user agent and default
@@ -935,7 +1007,7 @@ class TransportOptionsBuilder:
         self._pool_manager = pool_manager
         return self
 
-    def async_transport(self, async_transport: bool) -> 'TransportOptionsBuilder':
+    def async_transport(self, async_transport: bool) -> "TransportOptionsBuilder":
         """Set whether calls are sent on the event loop with httpx2.
 
         Args:
@@ -949,7 +1021,9 @@ class TransportOptionsBuilder:
         self._async_transport = async_transport
         return self
 
-    def attempt_header(self, attempt_header: Optional[str]) -> 'TransportOptionsBuilder':
+    def attempt_header(
+        self, attempt_header: Optional[str]
+    ) -> "TransportOptionsBuilder":
         """Name the header that carries the number of the attempt.
 
         See :attr:`TransportOptions.attempt_header` for the numbers it carries.
@@ -968,7 +1042,7 @@ class TransportOptionsBuilder:
         self._attempt_header = attempt_header
         return self
 
-    def compress_requests(self, compress_requests: bool) -> 'TransportOptionsBuilder':
+    def compress_requests(self, compress_requests: bool) -> "TransportOptionsBuilder":
         """Send the bodies the SDK serialises gzipped (see :attr:`TransportOptions.compress_requests`).
 
         Args:
@@ -980,7 +1054,7 @@ class TransportOptionsBuilder:
         self._compress_requests = compress_requests
         return self
 
-    def http1_only(self, http1_only: bool) -> 'TransportOptionsBuilder':
+    def http1_only(self, http1_only: bool) -> "TransportOptionsBuilder":
         """Keep every call on HTTP/1.1 (see :attr:`TransportOptions.http1_only`).
 
         Args:

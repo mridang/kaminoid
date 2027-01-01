@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -11,10 +12,10 @@ package com.example.petstore.auth;
 
 /** Location where an API key credential is sent on a request. */
 public enum ApiKeyLocation {
-    /** The API key is sent as an HTTP request header. */
-    HEADER,
-    /** The API key is sent as a query parameter. */
-    QUERY,
-    /** The API key is sent as a cookie. */
-    COOKIE
+  /** The API key is sent as an HTTP request header. */
+  HEADER,
+  /** The API key is sent as a query parameter. */
+  QUERY,
+  /** The API key is sent as a cookie. */
+  COOKIE
 }

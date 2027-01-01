@@ -20,6 +20,7 @@ public partial class ApiException : OpenAPIException
 {
     public int StatusCode { get; }
     public string? ResponseBody { get; private set; }
+
     /// <summary>
     /// The response headers, with every repeated line kept, or null when the failure did not come
     /// from a response. Read every value of a header with <see cref="ResponseHeaders.GetValues"/>.
@@ -111,7 +112,10 @@ public partial class ApiException : OpenAPIException
     /// The request id the server sent in the <c>x-request-id</c> response header, or
     /// null when the header is absent.
     /// </summary>
-    public string? RequestId => ResponseHeaders is { } headers ? ResponseHeaders.FirstOf(headers.GetValues("x-request-id")) : null;
+    public string? RequestId =>
+        ResponseHeaders is { } headers
+            ? ResponseHeaders.FirstOf(headers.GetValues("x-request-id"))
+            : null;
 
     /// <summary>
     /// Maps an HTTP response that was not a success to the exception for its
@@ -137,7 +141,16 @@ public partial class ApiException : OpenAPIException
         string? requestPath = null
     )
     {
-        return Build(statusCode, responseHeaders, responseBody, requestMethod, requestPath, null, null, null);
+        return Build(
+            statusCode,
+            responseHeaders,
+            responseBody,
+            requestMethod,
+            requestPath,
+            null,
+            null,
+            null
+        );
     }
 
     /// <summary>
@@ -171,7 +184,12 @@ public partial class ApiException : OpenAPIException
         if (errorSchemas is not null)
         {
             ErrorFactory? factory = null;
-            if (!errorSchemas.TryGetValue(statusCode.ToString(CultureInfo.InvariantCulture), out factory))
+            if (
+                !errorSchemas.TryGetValue(
+                    statusCode.ToString(CultureInfo.InvariantCulture),
+                    out factory
+                )
+            )
             {
                 if (statusCode is >= 400 and < 500)
                 {
@@ -197,7 +215,16 @@ public partial class ApiException : OpenAPIException
                 );
             }
         }
-        return Build(statusCode, responseHeaders, responseBody, requestMethod, requestPath, null, null, null);
+        return Build(
+            statusCode,
+            responseHeaders,
+            responseBody,
+            requestMethod,
+            requestPath,
+            null,
+            null,
+            null
+        );
     }
 
     /// <summary>
@@ -231,7 +258,15 @@ public partial class ApiException : OpenAPIException
     )
     {
         return Build(
-            statusCode, responseHeaders, responseBody, requestMethod, requestPath, markedField, description, cause);
+            statusCode,
+            responseHeaders,
+            responseBody,
+            requestMethod,
+            requestPath,
+            markedField,
+            description,
+            cause
+        );
     }
 
     /// <summary>
@@ -249,7 +284,12 @@ public partial class ApiException : OpenAPIException
     /// of the declared response, then the default text. The document marks
     /// <paramref name="markedField"/> as the message, if it marks one.
     /// </summary>
-    internal static string MessageOf(int statusCode, string? responseBody, string? markedField, string? description)
+    internal static string MessageOf(
+        int statusCode,
+        string? responseBody,
+        string? markedField,
+        string? description
+    )
     {
         return ServerMessage(DecodeJson(responseBody), responseBody, markedField)
             ?? description
@@ -257,7 +297,14 @@ public partial class ApiException : OpenAPIException
     }
 
     /* The members of a JSON error body that hold a message, in the order they are read. */
-    private static readonly string[] MessageFields = ["message", "error_description", "error", "detail", "title"];
+    private static readonly string[] MessageFields =
+    [
+        "message",
+        "error_description",
+        "error",
+        "detail",
+        "title",
+    ];
 
     /* The most UTF-8 bytes of a message taken from a response. */
     private const int MaxMessageBytes = 512;
@@ -267,7 +314,8 @@ public partial class ApiException : OpenAPIException
 
     /* One printable line that is not markup and not broken JSON, with the white space around it left out. */
     [System.Text.RegularExpressions.GeneratedRegex(
-        @"\A[ \t\r\n]*([^\x00-\x20\x7f\uFFFD<{\[][^\x00-\x1f\x7f\uFFFD]*?)[ \t\r\n]*\z")]
+        @"\A[ \t\r\n]*([^\x00-\x20\x7f\uFFFD<{\[][^\x00-\x1f\x7f\uFFFD]*?)[ \t\r\n]*\z"
+    )]
     private static partial System.Text.RegularExpressions.Regex PlainLine();
 
     /* The words the server sent: a member of a JSON object, a JSON string or a short plain text body. */
@@ -285,15 +333,20 @@ public partial class ApiException : OpenAPIException
         {
             return Words(root);
         }
-        if (markedField is not null
+        if (
+            markedField is not null
             && root.TryGetProperty(markedField, out System.Text.Json.JsonElement marked)
-            && Words(marked) is { } markedWords)
+            && Words(marked) is { } markedWords
+        )
         {
             return markedWords;
         }
         foreach (string name in MessageFields)
         {
-            if (root.TryGetProperty(name, out System.Text.Json.JsonElement member) && Words(member) is { } words)
+            if (
+                root.TryGetProperty(name, out System.Text.Json.JsonElement member)
+                && Words(member) is { } words
+            )
             {
                 return words;
             }
@@ -306,7 +359,10 @@ public partial class ApiException : OpenAPIException
     private static string? Words(System.Text.Json.JsonElement value)
     {
         System.Text.Json.JsonElement text = value;
-        if (value.ValueKind == System.Text.Json.JsonValueKind.Object && !value.TryGetProperty("message", out text))
+        if (
+            value.ValueKind == System.Text.Json.JsonValueKind.Object
+            && !value.TryGetProperty("message", out text)
+        )
         {
             return null;
         }
@@ -335,7 +391,8 @@ public partial class ApiException : OpenAPIException
         {
             return null;
         }
-        System.Text.RegularExpressions.Match line = PlainLine().Match(body.StartsWith('\uFEFF') ? body[1..] : body);
+        System.Text.RegularExpressions.Match line = PlainLine()
+            .Match(body.StartsWith('\uFEFF') ? body[1..] : body);
         return line.Success && line.Groups[1].Value != "null" ? line.Groups[1].Value : null;
     }
 
@@ -409,13 +466,25 @@ public partial class ApiException : OpenAPIException
                 413 => new PayloadTooLargeException(message, headers, responseBody, errorBody),
                 415 => new UnsupportedMediaTypeException(message, headers, responseBody, errorBody),
                 423 => new LockedException(message, headers, responseBody, errorBody),
-                >= 400 and < 500 => new ClientException(statusCode, message, headers, responseBody, errorBody),
+                >= 400 and < 500 => new ClientException(
+                    statusCode,
+                    message,
+                    headers,
+                    responseBody,
+                    errorBody
+                ),
                 500 => new InternalServerErrorException(message, headers, responseBody, errorBody),
                 501 => new NotImplementedStatusException(message, headers, responseBody, errorBody),
                 502 => new BadGatewayException(message, headers, responseBody, errorBody),
                 503 => new ServiceUnavailableException(message, headers, responseBody, errorBody),
                 504 => new GatewayTimeoutException(message, headers, responseBody, errorBody),
-                >= 500 and < 600 => new ServerException(statusCode, message, headers, responseBody, errorBody),
+                >= 500 and < 600 => new ServerException(
+                    statusCode,
+                    message,
+                    headers,
+                    responseBody,
+                    errorBody
+                ),
                 _ => new ApiException(statusCode, message, headers, responseBody, errorBody),
             };
         }
@@ -515,12 +584,9 @@ public partial class ApiException : OpenAPIException
     /// </summary>
     public override string ToString()
     {
-        StringBuilder rendered =
-            new(
-                string.IsNullOrEmpty(Message)
-                    ? "Error message: the server returns an error"
-                    : Message
-            );
+        StringBuilder rendered = new(
+            string.IsNullOrEmpty(Message) ? "Error message: the server returns an error" : Message
+        );
         if (StatusCode != 0)
         {
             rendered
@@ -571,7 +637,9 @@ public partial class ApiException : OpenAPIException
             || name.Equals("proxy-authorization", StringComparison.OrdinalIgnoreCase)
             || name.Equals("set-cookie", StringComparison.OrdinalIgnoreCase)
             || name.Equals("www-authenticate", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("key", StringComparison.OrdinalIgnoreCase) || name.Contains("secret", StringComparison.OrdinalIgnoreCase) || name.Contains("token", StringComparison.OrdinalIgnoreCase);
+            || name.Contains("key", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("secret", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("token", StringComparison.OrdinalIgnoreCase);
     }
 
     /* A body is capped and its control characters are escaped, so a gateway
@@ -611,8 +679,9 @@ public partial class ApiException : OpenAPIException
             escaped
                 .Append("... (")
                 .Append(
-                    (Encoding.UTF8.GetByteCount(body) - Encoding.UTF8.GetByteCount(head))
-                        .ToString(CultureInfo.InvariantCulture)
+                    (Encoding.UTF8.GetByteCount(body) - Encoding.UTF8.GetByteCount(head)).ToString(
+                        CultureInfo.InvariantCulture
+                    )
                 )
                 .Append(" more bytes)");
         }

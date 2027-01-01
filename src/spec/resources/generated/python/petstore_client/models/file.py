@@ -9,23 +9,19 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, Int64, hash_model
+
 
 class File(ApiModel):
     """
     File
     """
 
-    size: Optional[Int64] = Field(default=None, alias='size')
+    size: Optional[Int64] = Field(default=None, alias="size")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -40,12 +36,13 @@ class File(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 FileDict = typing.TypedDict(
-    'FileDict',
+    "FileDict",
     {
-        'size': 'Optional[Int64]',
+        "size": "Optional[Int64]",
     },
     total=False,
 )

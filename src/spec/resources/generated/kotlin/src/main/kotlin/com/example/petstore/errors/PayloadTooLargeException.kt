@@ -29,5 +29,5 @@ open class PayloadTooLargeException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null
+    requestPath: String? = null,
 ) : ClientException(413, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

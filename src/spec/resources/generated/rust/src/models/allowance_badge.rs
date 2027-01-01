@@ -19,9 +19,7 @@ pub struct AllowanceBadge {
 impl AllowanceBadge {
     /// Creates a new AllowanceBadge instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            code: None,
-        }
+        Self { code: None }
     }
 
     /// Returns this value with `code` replaced, every other field kept.

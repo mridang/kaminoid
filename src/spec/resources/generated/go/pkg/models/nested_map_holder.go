@@ -49,8 +49,7 @@ func (o NestedMapHolder) WithoutScopes() NestedMapHolder {
 
 // NewNestedMapHolder creates a new NestedMapHolder instance.
 func NewNestedMapHolder() *NestedMapHolder {
-	return &NestedMapHolder{
-	}
+	return &NestedMapHolder{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

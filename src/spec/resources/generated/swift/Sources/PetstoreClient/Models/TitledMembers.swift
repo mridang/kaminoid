@@ -11,146 +11,146 @@ import Foundation
 
 /// TitledMembers is a union type (oneOf).
 public struct TitledMembers: Codable, @unchecked Sendable {
-    private let _value: Any
+  private let _value: Any
 
-    /// Wraps a `Note` as this union's value, so a request body can be
-    /// built in code and not only decoded from JSON.
-    public init(_ value: Note) {
-        self._value = value
+  /// Wraps a `Note` as this union's value, so a request body can be
+  /// built in code and not only decoded from JSON.
+  public init(_ value: Note) {
+    self._value = value
+  }
+
+  /// Wraps a `Tagged` as this union's value, so a request body can be
+  /// built in code and not only decoded from JSON.
+  public init(_ value: Tagged) {
+    self._value = value
+  }
+
+  /// Wraps a `Note` as this union's value; the named form of `init(_:)`.
+  public static func fromNote(_ value: Note) -> TitledMembers {
+    return TitledMembers(value)
+  }
+
+  /// Whether this union holds a `Note`.
+  public var isNote: Bool {
+    return _value is Note
+  }
+
+  /// The held value as a `Note`, or nil when this union holds another variant.
+  public var asNote: Note? {
+    return _value as? Note
+  }
+
+  /// Wraps a `Tagged` as this union's value; the named form of `init(_:)`.
+  public static func fromTagged(_ value: Tagged) -> TitledMembers {
+    return TitledMembers(value)
+  }
+
+  /// Whether this union holds a `Tagged`.
+  public var isTagged: Bool {
+    return _value is Tagged
+  }
+
+  /// The held value as a `Tagged`, or nil when this union holds another variant.
+  public var asTagged: Tagged? {
+    return _value as? Tagged
+  }
+
+  /// Calls the function of the variant this union holds and returns its result.
+  /// There is one function per variant, so a variant that the document gains
+  /// later is a compile error here and never a case that is silently missed.
+  /// The first declared variant that holds is the one called.
+  ///
+  /// - Parameters:
+  ///   - onNote: Called with a `Note`.
+  ///   - onTagged: Called with a `Tagged`.
+  /// - Returns: What the called function returned.
+  /// - Throws: What the called function threw.
+  public func match<R>(
+    onNote: (Note) throws -> R,
+    onTagged: (Tagged) throws -> R
+  ) rethrows -> R {
+    if let value = asNote {
+      return try onNote(value)
     }
-
-    /// Wraps a `Tagged` as this union's value, so a request body can be
-    /// built in code and not only decoded from JSON.
-    public init(_ value: Tagged) {
-        self._value = value
+    if let value = asTagged {
+      return try onTagged(value)
     }
+    preconditionFailure("The TitledMembers union holds no declared variant")
+  }
 
-    /// Wraps a `Note` as this union's value; the named form of `init(_:)`.
-    public static func fromNote(_ value: Note) -> TitledMembers {
-        return TitledMembers(value)
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.singleValueContainer()
+    let data = try container.decode(AnyCodable.self)
+    let rawData = try ObjectSerializer.encodeToData(data)
+
+    /* Try each oneOf type in declaration order */
+    if let v = try? ObjectSerializer.decodeFromData(rawData, as: Note.self) {
+      self._value = v
+      return
     }
-
-    /// Whether this union holds a `Note`.
-    public var isNote: Bool {
-        return _value is Note
+    if let v = try? ObjectSerializer.decodeFromData(rawData, as: Tagged.self) {
+      self._value = v
+      return
     }
+    throw DecodingError.dataCorrupted(
+      DecodingError.Context(
+        codingPath: decoder.codingPath,
+        debugDescription: "Data does not match any oneOf schemas for TitledMembers"
+      )
+    )
+  }
 
-    /// The held value as a `Note`, or nil when this union holds another variant.
-    public var asNote: Note? {
-        return _value as? Note
-    }
-
-    /// Wraps a `Tagged` as this union's value; the named form of `init(_:)`.
-    public static func fromTagged(_ value: Tagged) -> TitledMembers {
-        return TitledMembers(value)
-    }
-
-    /// Whether this union holds a `Tagged`.
-    public var isTagged: Bool {
-        return _value is Tagged
-    }
-
-    /// The held value as a `Tagged`, or nil when this union holds another variant.
-    public var asTagged: Tagged? {
-        return _value as? Tagged
-    }
-
-    /// Calls the function of the variant this union holds and returns its result.
-    /// There is one function per variant, so a variant that the document gains
-    /// later is a compile error here and never a case that is silently missed.
-    /// The first declared variant that holds is the one called.
-    ///
-    /// - Parameters:
-    ///   - onNote: Called with a `Note`.
-    ///   - onTagged: Called with a `Tagged`.
-    /// - Returns: What the called function returned.
-    /// - Throws: What the called function threw.
-    public func match<R>(
-        onNote: (Note) throws -> R,
-        onTagged: (Tagged) throws -> R
-    ) rethrows -> R {
-        if let value = asNote {
-            return try onNote(value)
-        }
-        if let value = asTagged {
-            return try onTagged(value)
-        }
-        preconditionFailure("The TitledMembers union holds no declared variant")
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let data = try container.decode(AnyCodable.self)
-        let rawData = try ObjectSerializer.encodeToData(data)
-
-        /* Try each oneOf type in declaration order */
-        if let v = try? ObjectSerializer.decodeFromData(rawData, as: Note.self) {
-            self._value = v
-            return
-        }
-        if let v = try? ObjectSerializer.decodeFromData(rawData, as: Tagged.self) {
-            self._value = v
-            return
-        }
-        throw DecodingError.dataCorrupted(
-            DecodingError.Context(
-                codingPath: decoder.codingPath,
-                debugDescription: "Data does not match any oneOf schemas for TitledMembers"
-            )
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    /* A `format: byte` variant is represented as Data (scalar) or [Data]
+       (array). Encoding Data through its own Encodable conformance
+       (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
+       encoder's base64 data strategy. Routing it through the single-value
+       container instead applies the configured .base64 strategy, so a byte
+       variant rides the wire as a base64 string (and an array of byte values
+       as an array of base64 strings), matching the bare format:byte field. */
+    switch _value {
+    case let bytes as Data:
+      try container.encode(bytes)
+    case let byteArrays as [Data]:
+      try container.encode(byteArrays)
+    case let encodable as Encodable:
+      try encodable.encode(to: encoder)
+    default:
+      throw EncodingError.invalidValue(
+        self,
+        EncodingError.Context(
+          codingPath: encoder.codingPath,
+          debugDescription: "TitledMembers holds no value and cannot be encoded"
         )
+      )
     }
+  }
 
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        /* A `format: byte` variant is represented as Data (scalar) or [Data]
-           (array). Encoding Data through its own Encodable conformance
-           (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
-           encoder's base64 data strategy. Routing it through the single-value
-           container instead applies the configured .base64 strategy, so a byte
-           variant rides the wire as a base64 string (and an array of byte values
-           as an array of base64 strings), matching the bare format:byte field. */
-        switch _value {
-        case let bytes as Data:
-            try container.encode(bytes)
-        case let byteArrays as [Data]:
-            try container.encode(byteArrays)
-        case let encodable as Encodable:
-            try encodable.encode(to: encoder)
-        default:
-            throw EncodingError.invalidValue(
-                self,
-                EncodingError.Context(
-                    codingPath: encoder.codingPath,
-                    debugDescription: "TitledMembers holds no value and cannot be encoded"
-                )
-            )
-        }
-    }
+  /// Returns the matched value of the union type.
+  public func actualInstance() -> Any {
+    return _value
+  }
 
-    /// Returns the matched value of the union type.
-    public func actualInstance() -> Any {
-        return _value
-    }
-
-    /// Returns the matched value cast to the specified type.
-    public func actualInstance<T>(as type: T.Type) -> T? {
-        return _value as? T
-    }
+  /// Returns the matched value cast to the specified type.
+  public func actualInstance<T>(as type: T.Type) -> T? {
+    return _value as? T
+  }
 }
 
 /* Union wrappers compare by value: two wrappers are equal when they encode to
    the same canonical JSON, and hash the same bytes. */
 extension TitledMembers: Hashable {
-    private var canonicalJson: Data? {
-        return try? ObjectSerializer.encodeToData(self)
-    }
+  private var canonicalJson: Data? {
+    return try? ObjectSerializer.encodeToData(self)
+  }
 
-    public static func == (lhs: TitledMembers, rhs: TitledMembers) -> Bool {
-        guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
-        return left == right
-    }
+  public static func == (lhs: TitledMembers, rhs: TitledMembers) -> Bool {
+    guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
+    return left == right
+  }
 
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(canonicalJson)
-    }
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(canonicalJson)
+  }
 }

@@ -49,8 +49,7 @@ func (o ShelfLabel) WithoutText() ShelfLabel {
 
 // NewShelfLabel creates a new ShelfLabel instance.
 func NewShelfLabel() *ShelfLabel {
-	return &ShelfLabel{
-	}
+	return &ShelfLabel{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

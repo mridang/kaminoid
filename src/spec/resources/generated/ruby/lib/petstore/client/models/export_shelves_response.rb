@@ -60,12 +60,11 @@ module Petstore::Client
           return value if value.nil?
 
           # +format: byte+ scalar variant — base64-encode a bare byte String.
-          if value.is_a?(String)
-            return ::Petstore::Client::ObjectSerializer.apply_format_on_serialize(value, 'byte')
-          end
+          return ::Petstore::Client::ObjectSerializer.apply_format_on_serialize(value, 'byte') if value.is_a?(String)
 
           value
         end
+
         # The +ReservationReceipt+ variant of a built ExportShelvesResponse value.
         #
         # @param value [Object] the result of build

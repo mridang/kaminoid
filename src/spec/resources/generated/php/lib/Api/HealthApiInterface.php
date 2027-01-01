@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -34,8 +36,8 @@ interface HealthApiInterface
      *
      * Response 200 example: Example
      * pong
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PingHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return string
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
@@ -45,6 +47,7 @@ interface HealthApiInterface
      * Reports that the service is up, with a body that names no model, with its status code, headers and body.
      * Tags: health
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PingHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return ApiResult<string>
      * @throws \PetstoreClient\Errors\ApiException
@@ -57,8 +60,8 @@ interface HealthApiInterface
      * headers with the credential, and the body.
      * Tags: health
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PingHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return BuiltRequest
      * @throws \PetstoreClient\Errors\ApiException when the authenticator cannot get its token
      */
     public function pingHealthAsRequest(?PingHealthOptions $options = null): BuiltRequest;
@@ -68,8 +71,8 @@ interface HealthApiInterface
      * undecoded. Read the {@see ByteStream} and close it.
      * Tags: health
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param PingHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return ByteStream
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
@@ -81,22 +84,25 @@ interface HealthApiInterface
      *
      * Response 200 example: Example
      * ok
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ProbeHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return string
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
     public function probeHealth(ProbeHealthProbeParameter $probe, ?ProbeHealthOptions $options = null): string;
 
     /**
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
      * Tags: health
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ProbeHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return ApiResult<string>
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public function probeHealthWithHttpInfo(ProbeHealthProbeParameter $probe, ?ProbeHealthOptions $options = null): ApiResult;
 
     /**
@@ -104,10 +110,11 @@ interface HealthApiInterface
      * headers with the credential, and the body.
      * Tags: health
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ProbeHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return BuiltRequest
      * @throws \PetstoreClient\Errors\ApiException when the authenticator cannot get its token
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public function probeHealthAsRequest(ProbeHealthProbeParameter $probe, ?ProbeHealthOptions $options = null): BuiltRequest;
 
     /**
@@ -115,10 +122,11 @@ interface HealthApiInterface
      * undecoded. Read the {@see ByteStream} and close it.
      * Tags: health
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param ProbeHealthOptions|null $options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return ByteStream
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public function probeHealthWithStreamingResponse(ProbeHealthProbeParameter $probe, ?ProbeHealthOptions $options = null): ByteStream;
 }

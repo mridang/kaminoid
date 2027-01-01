@@ -87,7 +87,9 @@ defmodule PetstoreClient.LoggingCallHook do
       "url.template": info.url_template
     ]
 
-    Enum.reject(described ++ fields ++ [trace_id: trace_id], fn {_name, value} -> is_nil(value) end)
+    Enum.reject(described ++ fields ++ [trace_id: trace_id], fn {_name, value} ->
+      is_nil(value)
+    end)
   end
 
   # The trace id of the `traceparent` header, or nil when the call sends none.
@@ -109,7 +111,9 @@ defmodule PetstoreClient.LoggingCallHook do
   defp status(%{status_code: status_code}), do: status_code
 
   defp seconds(%Duration{second: second, microsecond: {microsecond, _precision}} = duration),
-    do: duration.day * 86_400 + duration.hour * 3600 + duration.minute * 60 + second + microsecond / 1_000_000
+    do:
+      duration.day * 86_400 + duration.hour * 3600 + duration.minute * 60 + second +
+        microsecond / 1_000_000
 
   defp size(nil), do: nil
 
@@ -136,7 +140,10 @@ defmodule PetstoreClient.LoggingCallHook do
   defp error_type(%{error: %PetstoreClient.Errors.NetworkTimeoutException{}}), do: "timeout"
   defp error_type(%{error: %PetstoreClient.Errors.NetworkException{}}), do: "network_error"
   defp error_type(%{error: %PetstoreClient.Errors.StreamException{}}), do: "network_error"
-  defp error_type(%{error: %PetstoreClient.Errors.SerializationException{}}), do: "serialization_error"
+
+  defp error_type(%{error: %PetstoreClient.Errors.SerializationException{}}),
+    do: "serialization_error"
+
   defp error_type(%{error: %PetstoreClient.Errors.CancelledException{}}), do: "cancelled"
   defp error_type(%{error: {:exit, _reason}}), do: "cancelled"
   defp error_type(_outcome), do: "_OTHER"

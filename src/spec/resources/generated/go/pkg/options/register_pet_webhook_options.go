@@ -2,12 +2,9 @@
 
 package options
 
-import (
-)
-
 // RegisterPetWebhookOptions carries the parameters for the RegisterPetWebhook operation.
 type RegisterPetWebhookOptions struct {
 	CallbackUri string
-	Url string
-	Filter *any
+	Url         string
+	Filter      *any
 }

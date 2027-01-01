@@ -27,10 +27,35 @@ defmodule PetstoreClient.Auth.OAuth.PkceAuthAuthorizationCodeAuthenticator do
   Creates an authenticator for the `pkceAuth` security scheme.
   """
   def new(host, client_id \\ nil, client_secret \\ nil, redirect_uri \\ nil) do
-    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID")
-    client_secret = PetstoreClient.Auth.BaseAuthenticator.credential(client_secret, "CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET")
-    redirect_uri = PetstoreClient.Auth.BaseAuthenticator.credential(redirect_uri, "REDIRECT_URI", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI")
+    client_id =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_id,
+        "CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID"
+      )
 
-    PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.new(host, client_id, client_secret, "https://auth.example.com/authorize", "https://auth.example.com/oauth/token", redirect_uri, ["pets:read"])
+    client_secret =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_secret,
+        "CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET"
+      )
+
+    redirect_uri =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        redirect_uri,
+        "REDIRECT_URI",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI"
+      )
+
+    PetstoreClient.Auth.OAuth.OAuth2AuthorizationCodeAuthenticator.new(
+      host,
+      client_id,
+      client_secret,
+      "https://auth.example.com/authorize",
+      "https://auth.example.com/oauth/token",
+      redirect_uri,
+      ["pets:read"]
+    )
   end
 end

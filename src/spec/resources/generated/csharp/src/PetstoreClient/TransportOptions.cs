@@ -248,7 +248,8 @@ public sealed class TransportOptions
         foreach (KeyValuePair<string, Func<byte[], byte[]>> decoder in contentDecoders)
         {
             ArgumentNullException.ThrowIfNull(decoder.Value);
-            decoders[TransportOptionsBuilder.ValidateContentDecoderName(decoder.Key)] = decoder.Value;
+            decoders[TransportOptionsBuilder.ValidateContentDecoderName(decoder.Key)] =
+                decoder.Value;
         }
         ContentDecoders = new ReadOnlyDictionary<string, Func<byte[], byte[]>>(decoders);
         MaxRetries = maxRetries;
@@ -309,9 +310,7 @@ public sealed class TransportOptions
             return proxy;
         }
         int colon = uri.UserInfo.IndexOf(':', StringComparison.Ordinal);
-        string masked = colon < 0
-            ? "***"
-            : string.Concat(uri.UserInfo.AsSpan(0, colon), ":***");
+        string masked = colon < 0 ? "***" : string.Concat(uri.UserInfo.AsSpan(0, colon), ":***");
         return proxy.Replace(uri.UserInfo, masked, StringComparison.Ordinal);
     }
 
@@ -321,7 +320,12 @@ public sealed class TransportOptions
     /// </summary>
     internal static string RedactHeaders(IEnumerable<KeyValuePair<string, string>> headers)
     {
-        return "{" + string.Join(", ", headers.Select(h => h.Key + "=" + (IsSensitiveHeader(h.Key) ? "***" : h.Value))) + "}";
+        return "{"
+            + string.Join(
+                ", ",
+                headers.Select(h => h.Key + "=" + (IsSensitiveHeader(h.Key) ? "***" : h.Value))
+            )
+            + "}";
     }
 
     private static bool IsSensitiveHeader(string name)
@@ -332,7 +336,9 @@ public sealed class TransportOptions
             || name.Equals("proxy-authorization", StringComparison.OrdinalIgnoreCase)
             || name.Equals("set-cookie", StringComparison.OrdinalIgnoreCase)
             || name.Equals("www-authenticate", StringComparison.OrdinalIgnoreCase)
-            || name.Contains("key", StringComparison.OrdinalIgnoreCase) || name.Contains("secret", StringComparison.OrdinalIgnoreCase) || name.Contains("token", StringComparison.OrdinalIgnoreCase);
+            || name.Contains("key", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("secret", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("token", StringComparison.OrdinalIgnoreCase);
     }
 }
 
@@ -646,7 +652,10 @@ public sealed class TransportOptionsBuilder
     internal static string ValidateContentDecoderName(string encoding)
     {
         ArgumentNullException.ThrowIfNull(encoding);
-        if (!IsHttpToken(encoding) || encoding.Equals("identity", StringComparison.OrdinalIgnoreCase))
+        if (
+            !IsHttpToken(encoding)
+            || encoding.Equals("identity", StringComparison.OrdinalIgnoreCase)
+        )
         {
             throw new ArgumentException(
                 $"Invalid content decoder name: must be an HTTP token other than identity (got '{encoding}')",
@@ -660,7 +669,10 @@ public sealed class TransportOptionsBuilder
     private static bool IsHttpToken(string text)
     {
         return text.Length > 0
-            && text.All(c => char.IsAsciiLetterOrDigit(c) || "!#$%&'*+-.^_`|~".Contains(c, StringComparison.Ordinal));
+            && text.All(c =>
+                char.IsAsciiLetterOrDigit(c)
+                || "!#$%&'*+-.^_`|~".Contains(c, StringComparison.Ordinal)
+            );
     }
 
     /// <summary>
@@ -743,7 +755,8 @@ public sealed class TransportOptionsBuilder
         if (_httpClient != null && _httpMessageHandler != null)
         {
             throw new ArgumentException(
-                "Supply either an HttpClient or an HttpMessageHandler, not both.");
+                "Supply either an HttpClient or an HttpMessageHandler, not both."
+            );
         }
         if (_httpClient != null || _httpMessageHandler != null)
         {
@@ -751,41 +764,53 @@ public sealed class TransportOptionsBuilder
             if (_proxy != null || _caCertPath != null || !_verifySsl)
             {
                 throw new ArgumentException(
-                    $"A supplied {supplied} owns its proxy and TLS settings; do not combine it with Proxy, CaCertPath or VerifySsl(false)");
+                    $"A supplied {supplied} owns its proxy and TLS settings; do not combine it with Proxy, CaCertPath or VerifySsl(false)"
+                );
             }
             if (_http1Only)
             {
                 throw new ArgumentException(
-                    $"A supplied {supplied} owns its protocol settings; do not combine it with Http1Only");
+                    $"A supplied {supplied} owns its protocol settings; do not combine it with Http1Only"
+                );
             }
             /* The browser follows redirects itself, so a supplied handler's setting is not read there. */
-            bool autoRedirects = !OperatingSystem.IsBrowser() && _httpMessageHandler switch
-            {
-                HttpClientHandler h => h.AllowAutoRedirect,
-                SocketsHttpHandler h => h.AllowAutoRedirect,
-                _ => false,
-            };
+            bool autoRedirects =
+                !OperatingSystem.IsBrowser()
+                && _httpMessageHandler switch
+                {
+                    HttpClientHandler h => h.AllowAutoRedirect,
+                    SocketsHttpHandler h => h.AllowAutoRedirect,
+                    _ => false,
+                };
             if (autoRedirects)
             {
                 throw new ArgumentException(
-                    "The supplied HttpMessageHandler follows redirects itself, which conflicts with the SDK's redirect policy; set AllowAutoRedirect to false.");
+                    "The supplied HttpMessageHandler follows redirects itself, which conflicts with the SDK's redirect policy; set AllowAutoRedirect to false."
+                );
             }
         }
         if (_proxy != null)
         {
             if (!Uri.TryCreate(_proxy, UriKind.Absolute, out Uri? uri))
             {
-                throw new ArgumentException($"Invalid proxy URL: {RedactProxyUserInfo(_proxy)}", nameof(_proxy));
+                throw new ArgumentException(
+                    $"Invalid proxy URL: {RedactProxyUserInfo(_proxy)}",
+                    nameof(_proxy)
+                );
             }
             if (uri.Scheme is not "http" and not "https")
             {
                 throw new ArgumentException(
-                    $"Invalid proxy URL (must use http or https scheme): {RedactProxyUserInfo(_proxy)}", nameof(_proxy));
+                    $"Invalid proxy URL (must use http or https scheme): {RedactProxyUserInfo(_proxy)}",
+                    nameof(_proxy)
+                );
             }
             if (string.IsNullOrEmpty(uri.Host))
             {
                 throw new ArgumentException(
-                    $"Invalid proxy URL (missing host): {RedactProxyUserInfo(_proxy)}", nameof(_proxy));
+                    $"Invalid proxy URL (missing host): {RedactProxyUserInfo(_proxy)}",
+                    nameof(_proxy)
+                );
             }
         }
         return new TransportOptions(

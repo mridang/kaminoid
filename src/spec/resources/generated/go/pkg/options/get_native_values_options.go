@@ -11,10 +11,10 @@ import (
 
 // GetNativeValuesOptions carries the parameters for the GetNativeValues operation.
 type GetNativeValuesOptions struct {
-	Address4 *netip.Addr
-	Delay *time.Duration
-	Amount *decimal.Decimal
-	Wait *bool
-	ToString *bool
+	Address4  *netip.Addr
+	Delay     *time.Duration
+	Amount    *decimal.Decimal
+	Wait      *bool
+	ToString  *bool
 	XAddress6 *netip.Addr
 }

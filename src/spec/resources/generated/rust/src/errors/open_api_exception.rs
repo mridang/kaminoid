@@ -11,7 +11,8 @@
 
 use std::fmt;
 
-use crate::errors::api_exception::{ApiException, ApiErrorInfo, ApiErrorKind};
+use crate::errors::access_refusal_exception::AccessRefusalException;
+use crate::errors::api_exception::{ApiErrorInfo, ApiErrorKind, ApiException};
 use crate::errors::bad_gateway_exception::BadGatewayException;
 use crate::errors::bad_request_exception::BadRequestException;
 use crate::errors::client_exception::ClientException;
@@ -22,36 +23,35 @@ use crate::errors::gateway_timeout_exception::GatewayTimeoutException;
 use crate::errors::gone_exception::GoneException;
 use crate::errors::internal_server_error_exception::InternalServerErrorException;
 use crate::errors::locked_exception::LockedException;
+use crate::errors::member_not_found_exception::MemberNotFoundException;
 use crate::errors::method_not_allowed_exception::MethodNotAllowedException;
 use crate::errors::network_exception::NetworkException;
 use crate::errors::network_timeout_exception::NetworkTimeoutException;
 use crate::errors::not_found_exception::NotFoundException;
 use crate::errors::not_implemented_exception::NotImplementedException;
+use crate::errors::not_implemented_model_exception::NotImplementedModelException;
 use crate::errors::oauth2_authorization_code_exception::OAuth2AuthorizationCodeException;
 use crate::errors::oauth2_server_exception::OAuth2ServerException;
 use crate::errors::oauth2_token_exception::OAuth2TokenException;
 use crate::errors::pagination_exception::PaginationException;
 use crate::errors::payload_too_large_exception::PayloadTooLargeException;
 use crate::errors::payment_required_exception::PaymentRequiredException;
-use crate::errors::request_timeout_exception::RequestTimeoutException;
-use crate::errors::response_too_large_exception::ResponseTooLargeException;
-use crate::errors::serialization_exception::SerializationException;
-use crate::errors::server_exception::ServerException;
-use crate::errors::stream_exception::StreamException;
-use crate::errors::service_unavailable_exception::ServiceUnavailableException;
-use crate::errors::too_many_requests_exception::TooManyRequestsException;
-use crate::errors::unauthorized_exception::UnauthorizedException;
-use crate::errors::unprocessable_entity_exception::UnprocessableEntityException;
-use crate::errors::unsupported_media_type_exception::UnsupportedMediaTypeException;
-use crate::errors::unexpected_failure_exception::UnexpectedFailureException;
-use crate::errors::member_not_found_exception::MemberNotFoundException;
 use crate::errors::project_not_found_exception::ProjectNotFoundException;
 use crate::errors::rejected_request_exception::RejectedRequestException;
-use crate::errors::upstream_failure_exception::UpstreamFailureException;
-use crate::errors::state_conflict_exception::StateConflictException;
-use crate::errors::access_refusal_exception::AccessRefusalException;
-use crate::errors::not_implemented_model_exception::NotImplementedModelException;
+use crate::errors::request_timeout_exception::RequestTimeoutException;
+use crate::errors::response_too_large_exception::ResponseTooLargeException;
 use crate::errors::response_too_large_model_exception::ResponseTooLargeModelException;
+use crate::errors::serialization_exception::SerializationException;
+use crate::errors::server_exception::ServerException;
+use crate::errors::service_unavailable_exception::ServiceUnavailableException;
+use crate::errors::state_conflict_exception::StateConflictException;
+use crate::errors::stream_exception::StreamException;
+use crate::errors::too_many_requests_exception::TooManyRequestsException;
+use crate::errors::unauthorized_exception::UnauthorizedException;
+use crate::errors::unexpected_failure_exception::UnexpectedFailureException;
+use crate::errors::unprocessable_entity_exception::UnprocessableEntityException;
+use crate::errors::unsupported_media_type_exception::UnsupportedMediaTypeException;
+use crate::errors::upstream_failure_exception::UpstreamFailureException;
 
 /// Branded root of the SDK error hierarchy.
 ///
@@ -373,7 +373,9 @@ pub(crate) struct SharedError(std::sync::Arc<Error>);
 impl SharedError {
     /// The error for one of the calls: a copy of an error of the SDK, else the one error
     /// behind a shared handle.
-    pub(crate) fn hand_out(error: &std::sync::Arc<Error>) -> Box<dyn std::error::Error + Send + Sync> {
+    pub(crate) fn hand_out(
+        error: &std::sync::Arc<Error>,
+    ) -> Box<dyn std::error::Error + Send + Sync> {
         macro_rules! copies {
             ($($variant:ident),+ $(,)?) => {
                 match error.as_ref() {
@@ -593,7 +595,9 @@ impl From<Box<dyn std::error::Error + Send + Sync>> for Error {
 /// The [`ApiException`] a boxed SDK error is or wraps, or `None`. The crate's own
 /// transport layer still passes errors boxed; this reads them without taking
 /// ownership.
-pub(crate) fn api_error_of<'a>(error: &'a (dyn std::error::Error + Send + Sync + 'static)) -> Option<&'a ApiException> {
+pub(crate) fn api_error_of<'a>(
+    error: &'a (dyn std::error::Error + Send + Sync + 'static),
+) -> Option<&'a ApiException> {
     if let Some(e) = error.downcast_ref::<Error>() {
         return e.api_error();
     }

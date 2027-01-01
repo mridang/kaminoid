@@ -21,15 +21,16 @@ pub struct PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
 impl PetStoreCatalogEntryBatchOfRevisionHistoryEntries {
     /// Creates a new PetStoreCatalogEntryBatchOfRevisionHistoryEntries instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            entries: None,
-        }
+        Self { entries: None }
     }
 
     /// Returns this value with `entries` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_entries(mut self, entries: Vec<PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>) -> Self {
+    pub fn with_entries(
+        mut self,
+        entries: Vec<PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields>,
+    ) -> Self {
         self.entries = Some(entries);
         self
     }

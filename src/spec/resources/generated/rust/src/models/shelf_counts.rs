@@ -14,7 +14,11 @@
 pub struct ShelfCounts {
     #[serde(rename = "counts", skip_serializing_if = "Option::is_none")]
     pub counts: Option<Vec<i64>>,
-    #[serde(rename = "byBin", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    #[serde(
+        rename = "byBin",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_map::option"
+    )]
     pub by_bin: Option<std::collections::HashMap<String, i64>>,
 }
 

@@ -12,23 +12,19 @@
 
 package com.example.petstore.models
 
-import java.net.URI
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import java.net.URI
 
 @Serializable
 data class RegisterPetWebhookRequest(
-  /**
-   * The `url` property.
-   */
-  @SerialName("Url")
-  @Contextual
-  val url: URI,
-) {
-}
+    /**
+     * The `url` property.
+     */
+    @SerialName("Url")
+    @Contextual
+    val url: URI,
+)

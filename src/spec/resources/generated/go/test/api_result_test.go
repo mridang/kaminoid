@@ -14,7 +14,7 @@ package petstore_test
 import (
 	"testing"
 
-	"petstore/pkg"
+	petstore "petstore/pkg"
 )
 
 // bhv: results003

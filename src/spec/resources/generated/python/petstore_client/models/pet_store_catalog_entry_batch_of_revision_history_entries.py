@@ -9,23 +9,23 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import List, Optional, Union
+
+from pydantic import ConfigDict, Field
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
 
 class PetStoreCatalogEntryBatchOfRevisionHistoryEntries(ApiModel):
     """
     PetStoreCatalogEntryBatchOfRevisionHistoryEntries
     """
 
-    entries: Optional[List[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields]] = Field(default=None, alias='entries')
+    entries: Optional[
+        List[
+            PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+        ]
+    ] = Field(default=None, alias="entries")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -40,19 +40,24 @@ class PetStoreCatalogEntryBatchOfRevisionHistoryEntries(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
-    from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict
+    from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import (
+        PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict,
+    )
 
 PetStoreCatalogEntryBatchOfRevisionHistoryEntriesDict = typing.TypedDict(
-    'PetStoreCatalogEntryBatchOfRevisionHistoryEntriesDict',
+    "PetStoreCatalogEntryBatchOfRevisionHistoryEntriesDict",
     {
-        'entries': 'Optional[typing.Sequence[Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict]]]',
+        "entries": "Optional[typing.Sequence[Union[PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFieldsDict]]]",
     },
     total=False,
 )
 
-from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+from petstore_client.models.pet_store_catalog_entry_revision_history_snapshot_audit_trail_record_item_descriptor_with_extended_metadata_fields import (
+    PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+)
 
 PetStoreCatalogEntryBatchOfRevisionHistoryEntries.model_rebuild(raise_errors=False)

@@ -9,33 +9,25 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int32
-from petstore_client._types import Int64
-from pydantic import StrictStr
-from typing import Dict
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import Dict, List, Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, Int32, Int64, hash_model
+
 
 class AllowanceTier(ApiModel):
     """
     AllowanceTier
     """
 
-    level: Optional[Int32] = Field(default=None, alias='level')
-    name: Optional[StrictStr] = Field(default=None, alias='name')
-    meta: Optional[object] = Field(default=None, alias='meta')
-    serial: Optional[Int64] = Field(default=None, alias='serial')
-    note: Optional[StrictStr] = Field(default=None, alias='note')
-    tags: Optional[List[StrictStr]] = Field(default=None, alias='tags')
-    extras: Optional[Dict[str, StrictStr]] = Field(default=None, alias='extras')
+    level: Optional[Int32] = Field(default=None, alias="level")
+    name: Optional[StrictStr] = Field(default=None, alias="name")
+    meta: Optional[object] = Field(default=None, alias="meta")
+    serial: Optional[Int64] = Field(default=None, alias="serial")
+    note: Optional[StrictStr] = Field(default=None, alias="note")
+    tags: Optional[List[StrictStr]] = Field(default=None, alias="tags")
+    extras: Optional[Dict[str, StrictStr]] = Field(default=None, alias="extras")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -50,18 +42,19 @@ class AllowanceTier(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 AllowanceTierDict = typing.TypedDict(
-    'AllowanceTierDict',
+    "AllowanceTierDict",
     {
-        'level': 'Optional[Int32]',
-        'name': 'Optional[StrictStr]',
-        'meta': 'Optional[object]',
-        'serial': 'Optional[Int64]',
-        'note': 'Optional[StrictStr]',
-        'tags': 'Optional[List[StrictStr]]',
-        'extras': 'Optional[Dict[str, StrictStr]]',
+        "level": "Optional[Int32]",
+        "name": "Optional[StrictStr]",
+        "meta": "Optional[object]",
+        "serial": "Optional[Int64]",
+        "note": "Optional[StrictStr]",
+        "tags": "Optional[List[StrictStr]]",
+        "extras": "Optional[Dict[str, StrictStr]]",
     },
     total=False,
 )

@@ -9,25 +9,24 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictBool
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictBool, StrictStr
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class NoticeAcknowledgement(ApiModel):
     """
     NoticeAcknowledgement
     """
 
-    ok: StrictBool = Field(alias='ok')
-    hosts: Optional[StrictStr] = Field(default=None, alias='hosts', description="A line of the container's hosts file, as IP_address canonical_hostname [aliases...]")
+    ok: StrictBool = Field(alias="ok")
+    hosts: Optional[StrictStr] = Field(
+        default=None,
+        alias="hosts",
+        description="A line of the container's hosts file, as IP_address canonical_hostname [aliases...]",
+    )
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,24 +41,29 @@ class NoticeAcknowledgement(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _NoticeAcknowledgementDictRequired = typing.TypedDict(
-    '_NoticeAcknowledgementDictRequired',
+    "_NoticeAcknowledgementDictRequired",
     {
-        'ok': 'StrictBool',
+        "ok": "StrictBool",
     },
 )
 
 _NoticeAcknowledgementDictOptional = typing.TypedDict(
-    '_NoticeAcknowledgementDictOptional',
+    "_NoticeAcknowledgementDictOptional",
     {
-        'hosts': 'Optional[StrictStr]',
+        "hosts": "Optional[StrictStr]",
     },
     total=False,
 )
 
-class NoticeAcknowledgementDict(_NoticeAcknowledgementDictRequired, _NoticeAcknowledgementDictOptional):
+
+class NoticeAcknowledgementDict(
+    _NoticeAcknowledgementDictRequired, _NoticeAcknowledgementDictOptional
+):
     """The dict form of :class:`NoticeAcknowledgement`."""
+
 
 NoticeAcknowledgement.model_rebuild(raise_errors=False)

@@ -49,8 +49,7 @@ func (o AllowanceBadge) WithoutCode() AllowanceBadge {
 
 // NewAllowanceBadge creates a new AllowanceBadge instance.
 func NewAllowanceBadge() *AllowanceBadge {
-	return &AllowanceBadge{
-	}
+	return &AllowanceBadge{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

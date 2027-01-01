@@ -13,65 +13,66 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class TrackEntry(
-  /**
-   * The `legacyCode` property.
-   *
-   * Example: `lc-1`
-   *
-   * @deprecated This property is deprecated.
-   */
-  @Deprecated("This property is deprecated.")
-  @SerialName("legacyCode")
-  val legacyCode: String,
-  /**
-   * The `type` property.
-   */
-  @SerialName("type")
-  val type: TypeEnum = TypeEnum.TRACK,
-  /**
-   * The `medium` property.
-   */
-  @SerialName("medium")
-  val medium: MediumEnum? = MediumEnum.AUDIO,
+    /**
+     * The `legacyCode` property.
+     *
+     * Example: `lc-1`
+     *
+     * @deprecated This property is deprecated.
+     */
+    @Deprecated("This property is deprecated.")
+    @SerialName("legacyCode")
+    val legacyCode: String,
+    /**
+     * The `type` property.
+     */
+    @SerialName("type")
+    val type: TypeEnum = TypeEnum.TRACK,
+    /**
+     * The `medium` property.
+     */
+    @SerialName("medium")
+    val medium: MediumEnum? = MediumEnum.AUDIO,
 ) {
+    @Serializable
+    enum class TypeEnum(
+        val value: String,
+    ) {
+        @SerialName("track")
+        TRACK("track"),
+        ;
 
-  @Serializable
-  enum class TypeEnum(val value: String) {
-    @SerialName("track")
-    TRACK("track");
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-      fun fromValue(value: String): TypeEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum TypeEnum")
+        companion object {
+            fun fromValue(value: String): TypeEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum TypeEnum")
+        }
     }
-  }
 
-  @Serializable
-  enum class MediumEnum(val value: String) {
-    @SerialName("audio")
-    AUDIO("audio");
+    @Serializable
+    enum class MediumEnum(
+        val value: String,
+    ) {
+        @SerialName("audio")
+        AUDIO("audio"),
+        ;
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    companion object {
-      fun fromValue(value: String): MediumEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum MediumEnum")
+        companion object {
+            fun fromValue(value: String): MediumEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum MediumEnum")
+        }
     }
-  }
 }

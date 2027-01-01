@@ -15,18 +15,15 @@ class StateConflict {
 
   final String? message;
 
-  const StateConflict({
-    this.code,
-    this.message,
-  });
+  const StateConflict({this.code, this.message});
 
   /// Creates a [StateConflict] from a JSON map.
   factory StateConflict.fromJson(Map<String, dynamic> json) {
     try {
-    return StateConflict(
-      code: decodeAt('code', () => readInt32OrNull(json['code'])),
-      message: decodeAt('message', () => json['message'] as String?),
-    );
+      return StateConflict(
+        code: decodeAt('code', () => readInt32OrNull(json['code'])),
+        message: decodeAt('message', () => json['message'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('StateConflict', e);
     }

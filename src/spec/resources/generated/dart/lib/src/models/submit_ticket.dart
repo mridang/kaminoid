@@ -16,9 +16,9 @@ import '../object_serializer.dart';
 enum SubmitTicketReplyChannelsEnum {
   /// Represents the value 'text'.
   text('text'),
+
   /// Represents the value 'audio'.
-  audio('audio'),
-  ;
+  audio('audio');
 
   final String value;
   const SubmitTicketReplyChannelsEnum(this.value);
@@ -27,7 +27,9 @@ enum SubmitTicketReplyChannelsEnum {
   static SubmitTicketReplyChannelsEnum fromJson(String value) {
     return SubmitTicketReplyChannelsEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum SubmitTicketReplyChannelsEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum SubmitTicketReplyChannelsEnum",
+      ),
     );
   }
 
@@ -45,7 +47,9 @@ class SubmitTicket {
 
   const SubmitTicket({
     required this.subject,
-    this.replyChannels = const <SubmitTicketReplyChannelsEnum>[SubmitTicketReplyChannelsEnum.audio],
+    this.replyChannels = const <SubmitTicketReplyChannelsEnum>[
+      SubmitTicketReplyChannelsEnum.audio,
+    ],
   });
 
   /// Creates a [SubmitTicket] from a JSON map.
@@ -59,12 +63,25 @@ class SubmitTicket {
       throw missingField(json, 'subject', 'SubmitTicket');
     }
     try {
-    return SubmitTicket(
-      subject: decodeAt('subject', () => json['subject'] as String),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+      return SubmitTicket(
+        subject: decodeAt('subject', () => json['subject'] as String),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      replyChannels: json.containsKey('reply_channels') ? decodeAt('reply_channels', () => json['reply_channels'] != null ? deserializeArray(json['reply_channels'] as List, (Object? e) => SubmitTicketReplyChannelsEnum.fromJson(e as String)) : null) : const <SubmitTicketReplyChannelsEnum>[SubmitTicketReplyChannelsEnum.audio],
-    );
+        replyChannels: json.containsKey('reply_channels')
+            ? decodeAt(
+                'reply_channels',
+                () => json['reply_channels'] != null
+                    ? deserializeArray(
+                        json['reply_channels'] as List,
+                        (Object? e) =>
+                            SubmitTicketReplyChannelsEnum.fromJson(e as String),
+                      )
+                    : null,
+              )
+            : const <SubmitTicketReplyChannelsEnum>[
+                SubmitTicketReplyChannelsEnum.audio,
+              ],
+      );
     } on TypeError catch (e) {
       throw invalidValue('SubmitTicket', e);
     }
@@ -75,7 +92,10 @@ class SubmitTicket {
     final json = <String, dynamic>{};
     json['subject'] = subject;
     if (replyChannels != null) {
-      json['reply_channels'] = wireListOrNull(replyChannels, replyChannels?.map((e) => e.toJson()));
+      json['reply_channels'] = wireListOrNull(
+        replyChannels,
+        replyChannels?.map((e) => e.toJson()),
+      );
     }
     return json;
   }
@@ -85,13 +105,13 @@ class SubmitTicket {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  SubmitTicket copyWith({
-    String? subject,
-    Object? replyChannels = copyUnset,
-  }) {
+  SubmitTicket copyWith({String? subject, Object? replyChannels = copyUnset}) {
     return SubmitTicket(
       subject: subject ?? this.subject,
-      replyChannels: copyField<List<SubmitTicketReplyChannelsEnum>>(replyChannels, this.replyChannels),
+      replyChannels: copyField<List<SubmitTicketReplyChannelsEnum>>(
+        replyChannels,
+        this.replyChannels,
+      ),
     );
   }
 
@@ -104,7 +124,10 @@ class SubmitTicket {
     if (identical(this, other)) return true;
     return other is SubmitTicket &&
         subject == other.subject &&
-        const DeepCollectionEquality().equals(replyChannels, other.replyChannels);
+        const DeepCollectionEquality().equals(
+          replyChannels,
+          other.replyChannels,
+        );
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length
@@ -113,12 +136,16 @@ class SubmitTicket {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([subject, const DeepCollectionEquality().hash(replyChannels)]);
+  int get hashCode => Object.hashAll([
+    subject,
+    const DeepCollectionEquality().hash(replyChannels),
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'SubmitTicket(subject: $subject, replyChannels: $replyChannels)';
+  String toString() =>
+      'SubmitTicket(subject: $subject, replyChannels: $replyChannels)';
 }

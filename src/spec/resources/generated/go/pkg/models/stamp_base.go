@@ -50,8 +50,7 @@ func (o StampBase) WithoutId() StampBase {
 
 // NewStampBase creates a new StampBase instance.
 func NewStampBase() *StampBase {
-	return &StampBase{
-	}
+	return &StampBase{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

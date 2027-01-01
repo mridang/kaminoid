@@ -16,7 +16,8 @@ use std::sync::{Arc, Mutex};
 
 mod raw_server;
 
-use raw_server::RawServer;
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use petstore::api_client::{ApiClient, RequestBody};
 use petstore::api_http_response::ApiHttpResponse;
 use petstore::auth::oauth::client_auth_method::ClientAuthMethod;
@@ -26,8 +27,7 @@ use petstore::auth::oauth::{
 use petstore::auth::Authenticator;
 use petstore::auth::HttpAwareAuthenticator;
 use petstore::ConfigurationException;
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use base64::Engine as _;
+use raw_server::RawServer;
 
 struct FakeApiClient {
     responses: Mutex<Vec<ApiHttpResponse>>,
@@ -48,7 +48,11 @@ impl FakeApiClient {
 
     fn enqueue(&self, body: &str, status_code: u16) {
         let mut responses = self.responses.lock().unwrap();
-        responses.push(ApiHttpResponse::new(status_code, body.to_string(), petstore::ResponseHeaders::default()));
+        responses.push(ApiHttpResponse::new(
+            status_code,
+            body.to_string(),
+            petstore::ResponseHeaders::default(),
+        ));
     }
 
     fn last_url(&self) -> Option<String> {
@@ -71,7 +75,13 @@ impl ApiClient for FakeApiClient {
         url: &str,
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         {
             let mut last_url = self.last_url.lock().unwrap();
             *last_url = Some(url.to_string());
@@ -99,7 +109,8 @@ fn create_authenticator() -> OAuth2ClientCredentialsAuthenticator {
         "my-client-secret",
         "https://auth.example.com/token",
         vec!["read".to_string(), "write".to_string()],
-    ).expect("valid client credentials")
+    )
+    .expect("valid client credentials")
 }
 
 #[test]
@@ -123,7 +134,8 @@ fn an_empty_client_id_or_client_secret_is_refused_when_the_authenticator_is_buil
 
 #[test]
 /* bhv: authoauthtwoclientcred018 */
-fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built() {
+fn a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+) {
     for (id, secret, credential) in [
         ("a\r\nb", "secret", "client id"),
         ("id", "a\nb", "client secret"),
@@ -271,7 +283,8 @@ async fn token_fetch_error_is_surfaced_not_swallowed() {
 /// collapse path exist.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: auth015 */
-async fn when_the_token_request_fails_the_header_call_returns_headers_with_no_authorization_entry() {
+async fn when_the_token_request_fails_the_header_call_returns_headers_with_no_authorization_entry()
+{
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"error":"invalid_client"}"#, 401);
 
@@ -293,7 +306,10 @@ async fn a_fetched_token_is_reused_across_calls() {
     // token request. Only one response is enqueued; a second token fetch would
     // remove(0) from an empty vec and panic, proving single-flight.
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"cached-cc-token","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"cached-cc-token","expires_in":3600}"#,
+        200,
+    );
 
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
@@ -301,8 +317,14 @@ async fn a_fetched_token_is_reused_across_calls() {
     let headers1 = auth.auth_headers().await;
     let headers2 = auth.auth_headers().await;
 
-    assert_eq!("Bearer cached-cc-token", headers1.get("Authorization").unwrap());
-    assert_eq!("Bearer cached-cc-token", headers2.get("Authorization").unwrap());
+    assert_eq!(
+        "Bearer cached-cc-token",
+        headers1.get("Authorization").unwrap()
+    );
+    assert_eq!(
+        "Bearer cached-cc-token",
+        headers2.get("Authorization").unwrap()
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -311,7 +333,10 @@ async fn one_token_is_requested_and_cached_per_scope_set() {
     /* Three replies are queued: a fourth token request would panic. */
     let client = Arc::new(FakeApiClient::new());
     for token in ["read", "write-read", "base"] {
-        client.enqueue(&format!(r#"{{"access_token":"{token}","expires_in":3600}}"#), 200);
+        client.enqueue(
+            &format!(r#"{{"access_token":"{token}","expires_in":3600}}"#),
+            200,
+        );
     }
     let mut configured = OAuth2ClientCredentialsAuthenticator::new(
         "https://api.example.com",
@@ -319,10 +344,18 @@ async fn one_token_is_requested_and_cached_per_scope_set() {
         "cs",
         "https://auth.example.com/token",
         vec!["base".to_string()],
-    ).expect("valid client credentials");
+    )
+    .expect("valid client credentials");
     configured.set_api_client(client.clone());
 
-    let sets: [&[&str]; 6] = [&["read"], &["write", "read"], &["read"], &["read", "write"], &["base"], &[]];
+    let sets: [&[&str]; 6] = [
+        &["read"],
+        &["write", "read"],
+        &["read"],
+        &["read", "write"],
+        &["base"],
+        &[],
+    ];
     let mut tokens = Vec::new();
     for scopes in sets {
         let headers = match configured.with_scopes(scopes) {
@@ -333,7 +366,14 @@ async fn one_token_is_requested_and_cached_per_scope_set() {
     }
 
     assert_eq!(
-        vec!["Bearer read", "Bearer write-read", "Bearer read", "Bearer write-read", "Bearer base", "Bearer base"],
+        vec![
+            "Bearer read",
+            "Bearer write-read",
+            "Bearer read",
+            "Bearer write-read",
+            "Bearer base",
+            "Bearer base"
+        ],
         tokens
     );
 }
@@ -369,14 +409,16 @@ async fn the_token_request_body_keeps_tilde_literal_and_percent_encodes_reserved
         "secret",
         "https://auth.example.com/token",
         vec!["read".to_string()],
-    ).expect("valid client credentials");
+    )
+    .expect("valid client credentials");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
 
     let body = client.last_body().expect("should have body");
     assert!(
-        body.split('&').any(|pair| pair == "client_id=id~1-2_3.4%2A5%216%277%288%29"),
+        body.split('&')
+            .any(|pair| pair == "client_id=id~1-2_3.4%2A5%216%277%288%29"),
         "token request body: {}",
         body
     );
@@ -399,14 +441,17 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
         "secret&with=stuff",
         "https://auth.example.com/token",
         vec!["read".to_string()],
-    ).expect("valid client credentials")
+    )
+    .expect("valid client credentials")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
 
     let headers = client.last_headers().expect("should have headers");
-    let auth_header = headers.get("Authorization").expect("should have Authorization header");
+    let auth_header = headers
+        .get("Authorization")
+        .expect("should have Authorization header");
     assert!(auth_header.starts_with("Basic "));
     let encoded = &auth_header["Basic ".len()..];
     let decoded_bytes = BASE64_STANDARD.decode(encoded).expect("base64 decode");
@@ -430,15 +475,22 @@ async fn scheme_wrapper_sends_the_spec_scopes_to_the_spec_token_url() {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
 
-    let mut auth =
-        MachineAuthClientCredentialsAuthenticator::new("https://api.example.com", Some("id"), Some("secret")).unwrap();
-    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
+    let mut auth = MachineAuthClientCredentialsAuthenticator::new(
+        "https://api.example.com",
+        Some("id"),
+        Some("secret"),
+    )
+    .unwrap();
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
 
     auth.auth_headers().await;
 
     let body = client.last_body().expect("should have body");
     assert!(
-        body.split('&').any(|pair| pair == "scope=pets%3Aread+pets%3Awrite"),
+        body.split('&')
+            .any(|pair| pair == "scope=pets%3Aread+pets%3Awrite"),
         "token request body: {}",
         body
     );
@@ -451,9 +503,14 @@ fn every_debug_or_repr_form_of_an_authenticator_masks_its_secrets_and_names_its_
         "https://api.example.com",
         Some("id"),
         Some("wrapper-secret"),
-    ).unwrap();
+    )
+    .unwrap();
     let debug = format!("{:?}", auth);
-    assert!(debug.starts_with("MachineAuthClientCredentialsAuthenticator("), "{}", debug);
+    assert!(
+        debug.starts_with("MachineAuthClientCredentialsAuthenticator("),
+        "{}",
+        debug
+    );
     assert!(!debug.contains("wrapper-secret"), "{}", debug);
     assert!(debug.contains("***"), "{}", debug);
 }
@@ -471,7 +528,8 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
         "s ecret",
         "https://auth.example.com/token",
         vec!["read".to_string()],
-    ).expect("valid client credentials")
+    )
+    .expect("valid client credentials")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
@@ -479,7 +537,8 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
 
     let headers = client.last_headers().expect("should have headers");
     let encoded = &headers.get("Authorization").expect("Authorization header")["Basic ".len()..];
-    let decoded = String::from_utf8(BASE64_STANDARD.decode(encoded).expect("base64")).expect("utf8");
+    let decoded =
+        String::from_utf8(BASE64_STANDARD.decode(encoded).expect("base64")).expect("utf8");
     assert_eq!("id~1-2_3.4%2A5%216%277%288%29:s+ecret", decoded);
 }
 
@@ -507,7 +566,11 @@ async fn a_synchronous_header_call_on_a_credential_that_needs_an_async_step_rais
 
     let result = auth.try_auth_headers().await;
 
-    assert!(result.is_err(), "a failed token exchange must not yield headers: {:?}", result);
+    assert!(
+        result.is_err(),
+        "a failed token exchange must not yield headers: {:?}",
+        result
+    );
 }
 
 /// Invalidating the token before any exchange has happened raises nothing and sends no request.
@@ -542,7 +605,13 @@ impl ApiClient for StalledApiClient {
         _url: &str,
         _headers: &HashMap<String, String>,
         _body: Option<&RequestBody>,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         let flag = StalledRequestFlag(self.dropped.clone());
         Box::pin(async move {
             let _flag = flag;
@@ -559,13 +628,24 @@ impl ApiClient for StalledApiClient {
 async fn cancelling_a_call_stops_the_token_request_it_started() {
     let dropped = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let mut auth = create_authenticator();
-    auth.set_api_client(Arc::new(StalledApiClient { dropped: dropped.clone() }));
+    auth.set_api_client(Arc::new(StalledApiClient {
+        dropped: dropped.clone(),
+    }));
 
-    let outcome =
-        tokio::time::timeout(std::time::Duration::from_millis(100), auth.try_auth_headers()).await;
+    let outcome = tokio::time::timeout(
+        std::time::Duration::from_millis(100),
+        auth.try_auth_headers(),
+    )
+    .await;
 
-    assert!(outcome.is_err(), "the stalled call must be cancelled by the caller");
-    assert!(dropped.load(std::sync::atomic::Ordering::SeqCst), "the token request must be dropped");
+    assert!(
+        outcome.is_err(),
+        "the stalled call must be cancelled by the caller"
+    );
+    assert!(
+        dropped.load(std::sync::atomic::Ordering::SeqCst),
+        "the token request must be dropped"
+    );
 }
 
 /// A credential that needs HTTP is given the transport it is injected with and sends its token request through it.
@@ -582,14 +662,21 @@ async fn a_credential_that_sends_http_requests_uses_the_clients_transport() {
         .await
         .expect("the token request goes through the injected transport");
 
-    assert_eq!(Some(&"Bearer tok1".to_string()), headers.get("Authorization"));
-    assert_eq!(Some("https://auth.example.com/token".to_string()), client.last_url());
+    assert_eq!(
+        Some(&"Bearer tok1".to_string()),
+        headers.get("Authorization")
+    );
+    assert_eq!(
+        Some("https://auth.example.com/token".to_string()),
+        client.last_url()
+    );
 }
 
 /// The client-credentials grant posts to the declared token URL with the grant type and the scopes joined by a plus.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: auth050 */
-async fn the_client_credentials_grant_posts_the_declared_scopes_joined_by_a_plus_to_the_token_url() {
+async fn the_client_credentials_grant_posts_the_declared_scopes_joined_by_a_plus_to_the_token_url()
+{
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
 
@@ -597,7 +684,10 @@ async fn the_client_credentials_grant_posts_the_declared_scopes_joined_by_a_plus
     auth.set_api_client(client.clone());
     auth.auth_headers().await;
 
-    assert_eq!(client.last_url().as_deref(), Some("https://auth.example.com/token"));
+    assert_eq!(
+        client.last_url().as_deref(),
+        Some("https://auth.example.com/token")
+    );
     let body = client.last_body().expect("should have body");
     assert!(body.contains("grant_type=client_credentials"), "{}", body);
     assert!(body.contains("scope=read+write"), "{}", body);
@@ -628,12 +718,19 @@ async fn a_non_success_token_response_surfaces_as_an_oauth2_server_error_with_st
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
 
-    let err = auth.try_auth_headers().await.expect_err("a 401 token response must fail");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("a 401 token response must fail");
     let server = err
         .downcast_ref::<petstore::errors::oauth2_server_exception::OAuth2ServerException>()
         .expect("the failure must be an OAuth2ServerException");
     assert_eq!(server.status_code(), 401);
-    assert!(server.raw_body().contains("invalid_client"), "{}", server.raw_body());
+    assert!(
+        server.raw_body().contains("invalid_client"),
+        "{}",
+        server.raw_body()
+    );
 }
 
 /// A transport failure during the token request reaches the caller with its own message, not a rewrapped one.
@@ -649,12 +746,20 @@ async fn a_network_failure_during_a_token_request_reaches_the_caller_unchanged()
             _url: &str,
             _headers: &HashMap<String, String>,
             _body: Option<&RequestBody>,
-        ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+        ) -> Pin<
+            Box<
+                dyn Future<
+                        Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>,
+                    > + Send
+                    + '_,
+            >,
+        > {
             Box::pin(async {
                 Err(Box::new(std::io::Error::new(
                     std::io::ErrorKind::ConnectionRefused,
                     "connection refused by the test transport",
-                )) as Box<dyn std::error::Error + Send + Sync>)
+                ))
+                    as Box<dyn std::error::Error + Send + Sync>)
             })
         }
     }
@@ -662,28 +767,47 @@ async fn a_network_failure_during_a_token_request_reaches_the_caller_unchanged()
     let mut auth = create_authenticator();
     auth.set_api_client(Arc::new(NetworkDownApiClient));
 
-    let err = auth.try_auth_headers().await.expect_err("a refused connection must fail");
-    assert!(err.to_string().contains("connection refused by the test transport"), "{}", err);
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("a refused connection must fail");
+    assert!(
+        err.to_string()
+            .contains("connection refused by the test transport"),
+        "{}",
+        err
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc063 */
-async fn a_per_scheme_wrapper_sends_its_token_request_to_the_token_url_its_security_scheme_declares() {
+async fn a_per_scheme_wrapper_sends_its_token_request_to_the_token_url_its_security_scheme_declares(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok1","expires_in":3600}"#, 200);
 
-    let mut auth =
-        MachineAuthClientCredentialsAuthenticator::new("https://api.example.com", Some("id"), Some("secret")).unwrap();
-    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
+    let mut auth = MachineAuthClientCredentialsAuthenticator::new(
+        "https://api.example.com",
+        Some("id"),
+        Some("secret"),
+    )
+    .unwrap();
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
 
     auth.auth_headers().await;
 
-    assert_eq!(client.last_url().as_deref(), Some("https://auth.example.com/oauth/token"));
+    assert_eq!(
+        client.last_url().as_deref(),
+        Some("https://auth.example.com/oauth/token")
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc198 */
-async fn a_new_client_credentials_grant_without_expires_in_clears_the_expiry_of_the_previous_token() {
+async fn a_new_client_credentials_grant_without_expires_in_clears_the_expiry_of_the_previous_token()
+{
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"short","expires_in":0}"#, 200);
     client.enqueue(r#"{"access_token":"open-ended"}"#, 200);
@@ -711,23 +835,41 @@ async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_ma
     let saved = Arc::new(Mutex::new(Vec::new()));
     let sink = saved.clone();
     auth.set_token_listener(Some(Arc::new(move |token| {
-        sink.lock().unwrap().push(token.access_token.expose().to_string());
+        sink.lock()
+            .unwrap()
+            .push(token.access_token.expose().to_string());
         Box::pin(std::future::ready(Ok(())))
     })));
 
-    held_by_the_client.try_auth_headers().await.expect("the grant succeeds");
+    held_by_the_client
+        .try_auth_headers()
+        .await
+        .expect("the grant succeeds");
     let grant = client.last_body().expect("the grant must send a body");
     assert!(grant.ends_with("&audience=a"), "{}", grant);
     assert_eq!(vec!["tok1".to_string()], *saved.lock().unwrap());
 
-    auth.revoke_token(Some("https://auth.example.com/revoke")).await.expect("the revocation succeeds");
-    assert_eq!(Some("https://auth.example.com/revoke"), client.last_url().as_deref());
+    auth.revoke_token(Some("https://auth.example.com/revoke"))
+        .await
+        .expect("the revocation succeeds");
+    assert_eq!(
+        Some("https://auth.example.com/revoke"),
+        client.last_url().as_deref()
+    );
     assert_eq!(
         Some("token=tok1&token_type_hint=access_token"),
         client.last_body().as_deref()
     );
-    let headers = client.last_headers().expect("the revocation must send headers");
-    assert_eq!(Some(format!("Basic {}", BASE64_STANDARD.encode("my-client-id:my-client-secret"))), headers.get("Authorization").cloned());
+    let headers = client
+        .last_headers()
+        .expect("the revocation must send headers");
+    assert_eq!(
+        Some(format!(
+            "Basic {}",
+            BASE64_STANDARD.encode("my-client-id:my-client-secret")
+        )),
+        headers.get("Authorization").cloned()
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -746,7 +888,14 @@ async fn an_error_of_the_token_listener_on_the_renewal_after_a_401_reaches_the_c
         let _ = conn.head(status, &["Content-Type: application/json", length.as_str()]);
         let _ = conn.write(answer.as_bytes());
     });
-    let auth = OAuth2ClientCredentialsAuthenticator::new(&server.url(""), "id", "sec", &server.url("/token"), vec![]).expect("valid client credentials");
+    let auth = OAuth2ClientCredentialsAuthenticator::new(
+        &server.url(""),
+        "id",
+        "sec",
+        &server.url("/token"),
+        vec![],
+    )
+    .expect("valid client credentials");
     auth.set_token_listener(Some(Arc::new(|token| {
         Box::pin(async move {
             tokio::task::yield_now().await;

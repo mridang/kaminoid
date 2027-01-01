@@ -49,8 +49,7 @@ func (o ConflictErrorModel) WithoutReason() ConflictErrorModel {
 
 // NewConflictErrorModel creates a new ConflictErrorModel instance.
 func NewConflictErrorModel() *ConflictErrorModel {
-	return &ConflictErrorModel{
-	}
+	return &ConflictErrorModel{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

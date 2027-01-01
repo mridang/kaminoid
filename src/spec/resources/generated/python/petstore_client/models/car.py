@@ -9,26 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int32
-from pydantic import StrictStr
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import Int32, hash_model
 from petstore_client.models.vehicle import Vehicle
-from decimal import Decimal
-from enum import Enum
+
 
 class Car(Vehicle):
     """
     Car
     """
 
-    vehicle_type: StrictStr = Field(default="car", alias='vehicleType')
-    plate: StrictStr = Field(alias='plate')
-    door_count: Int32 = Field(alias='doorCount')
+    vehicle_type: StrictStr = Field(default="car", alias="vehicleType")
+    plate: StrictStr = Field(alias="plate")
+    door_count: Int32 = Field(alias="doorCount")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -43,14 +37,15 @@ class Car(Vehicle):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 CarDict = typing.TypedDict(
-    'CarDict',
+    "CarDict",
     {
-        'vehicleType': 'StrictStr',
-        'plate': 'StrictStr',
-        'doorCount': 'Int32',
+        "vehicleType": "StrictStr",
+        "plate": "StrictStr",
+        "doorCount": "Int32",
     },
 )
 

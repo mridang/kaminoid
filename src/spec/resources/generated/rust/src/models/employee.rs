@@ -22,7 +22,7 @@ pub struct Employee {
 
 impl Employee {
     /// Creates a new Employee instance with required parameters.
-    pub fn new(name: String, ) -> Self {
+    pub fn new(name: String) -> Self {
         Self {
             name,
             department: None,

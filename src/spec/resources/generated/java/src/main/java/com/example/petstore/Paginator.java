@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -21,11 +22,12 @@ import java.util.stream.StreamSupport;
  * authentication, redaction, headers and per-call options of the method apply to each one.
  *
  * <p>Iterate it for the items, call {@link #stream()} for a {@link Stream}, or {@link #pages()} for
- * the pages with their cursor and result. Each iteration starts again from the starting position, so
- * two loops read the list twice. An iteration is not thread safe. Stopping early leaves nothing to
- * close. A failed page request raises its SDK error from the read that needed it, after the items of
- * the earlier pages were delivered, and ends that iteration; a cursor equal to the one just sent
- * raises a {@link PaginationException} from the next read, after the items of the page that repeated it.
+ * the pages with their cursor and result. Each iteration starts again from the starting position,
+ * so two loops read the list twice. An iteration is not thread safe. Stopping early leaves nothing
+ * to close. A failed page request raises its SDK error from the read that needed it, after the
+ * items of the earlier pages were delivered, and ends that iteration; a cursor equal to the one
+ * just sent raises a {@link PaginationException} from the next read, after the items of the page
+ * that repeated it.
  *
  * @param <T> the item type
  * @param <C> the cursor type, which is the type of the cursor request parameter; {@link Void} for a
@@ -33,29 +35,29 @@ import java.util.stream.StreamSupport;
  */
 public interface Paginator<T, C> extends Iterable<T> {
 
-    /**
-     * Returns an iterator over the items, starting at the starting position.
-     *
-     * @return a new iterator
-     */
-    @Override
-    Iterator<T> iterator();
+  /**
+   * Returns an iterator over the items, starting at the starting position.
+   *
+   * @return a new iterator
+   */
+  @Override
+  Iterator<T> iterator();
 
-    /**
-     * Returns the items as a {@link Stream}. Reading it is lazy too: {@code limit} stops the
-     * requests as soon as it has enough.
-     *
-     * @return a new sequential stream of the items
-     */
-    default Stream<T> stream() {
-        return StreamSupport.stream(spliterator(), false);
-    }
+  /**
+   * Returns the items as a {@link Stream}. Reading it is lazy too: {@code limit} stops the requests
+   * as soon as it has enough.
+   *
+   * @return a new sequential stream of the items
+   */
+  default Stream<T> stream() {
+    return StreamSupport.stream(spliterator(), false);
+  }
 
-    /**
-     * Returns the pages, each with its items, next cursor and result. Every call starts again at
-     * the starting position.
-     *
-     * @return an iterable of pages
-     */
-    Iterable<Page<T, C>> pages();
+  /**
+   * Returns the pages, each with its items, next cursor and result. Every call starts again at the
+   * starting position.
+   *
+   * @return an iterable of pages
+   */
+  Iterable<Page<T, C>> pages();
 }

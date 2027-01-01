@@ -15,6 +15,7 @@ from petstore_client.errors import ApiException, ErrorFactory
 from petstore_client.errors.serialization_exception import SerializationException
 from petstore_client.models.project_not_found import ProjectNotFound
 
+
 class ProjectNotFoundException(NotFoundException):
     """Exception for a response whose body is a ``ProjectNotFound``, declared under HTTP
     404."""
@@ -57,7 +58,9 @@ class ProjectNotFoundException(NotFoundException):
         A body that does not match the schema yields the status exception with
         the raw body and the decoding failure as its cause.
         """
-        return ProjectNotFoundException._build(status_code, headers, body, request_method, request_path, None)
+        return ProjectNotFoundException._build(
+            status_code, headers, body, request_method, request_path, None
+        )
 
     @staticmethod
     def _described_factory(description: Optional[str]) -> ErrorFactory:
@@ -89,7 +92,13 @@ class ProjectNotFoundException(NotFoundException):
         # The member of the body the document marks as the message, if it marks one.
         marked_field: Optional[str] = None
         status = ApiException._status_error(
-            status_code, headers, body, request_method, request_path, marked_field, description
+            status_code,
+            headers,
+            body,
+            request_method,
+            request_path,
+            marked_field,
+            description,
         )
         if not body:
             return status

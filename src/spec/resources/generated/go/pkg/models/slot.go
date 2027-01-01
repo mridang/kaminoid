@@ -49,8 +49,7 @@ func (o Slot) WithoutChoice() Slot {
 
 // NewSlot creates a new Slot instance.
 func NewSlot() *Slot {
-	return &Slot{
-	}
+	return &Slot{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

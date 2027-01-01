@@ -14,11 +14,8 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /*
@@ -42,139 +39,162 @@ import kotlinx.serialization.serializer
 
 @Serializable(with = CatalogEntry.Serializer::class)
 class CatalogEntry(
-  @Contextual
-  val actualInstance: Any? = null
+    @Contextual
+    val actualInstance: Any? = null,
 ) {
-  // Value equality: two wrappers are equal when they hold equal variants.
-  override fun equals(other: Any?): Boolean =
-    this === other ||
-      (other is CatalogEntry && deepEquals(actualInstance, other.actualInstance))
+    // Value equality: two wrappers are equal when they hold equal variants.
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (other is CatalogEntry && deepEquals(actualInstance, other.actualInstance))
 
-  override fun hashCode(): Int = deepHash(actualInstance)
+    override fun hashCode(): Int = deepHash(actualInstance)
 
-  override fun toString(): String = "CatalogEntry(actualInstance=${renderForToString(actualInstance)})"
+    override fun toString(): String = "CatalogEntry(actualInstance=${renderForToString(actualInstance)})"
 
-  private fun deepEquals(a: Any?, b: Any?): Boolean =
-    when {
-      a is ByteArray && b is ByteArray -> a.contentEquals(b)
-      a is List<*> && b is List<*> ->
-        a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
-      else -> a == b
+    private fun deepEquals(
+        a: Any?,
+        b: Any?,
+    ): Boolean =
+        when {
+            a is ByteArray && b is ByteArray -> a.contentEquals(b)
+            a is List<*> && b is List<*> ->
+                a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
+            else -> a == b
+        }
+
+    private fun deepHash(a: Any?): Int =
+        when (a) {
+            null -> 0
+            is ByteArray -> a.contentHashCode()
+            is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
+            else -> a.hashCode()
+        }
+
+    private fun renderForToString(a: Any?): String =
+        when (a) {
+            is ByteArray -> a.contentToString()
+            is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> a.toString()
+        }
+
+    /** Tells whether this union holds a [TrackEntry]. */
+    val isTrackEntry: Boolean
+        get() = actualInstance is TrackEntry
+
+    /** The held variant as a [TrackEntry], or null when this union holds another variant. */
+    fun asTrackEntry(): TrackEntry? = actualInstance as? TrackEntry
+
+    /** Tells whether this union holds a [EpisodeEntry]. */
+    val isEpisodeEntry: Boolean
+        get() = actualInstance is EpisodeEntry
+
+    /** The held variant as a [EpisodeEntry], or null when this union holds another variant. */
+    fun asEpisodeEntry(): EpisodeEntry? = actualInstance as? EpisodeEntry
+
+    /**
+     * Calls the function of the variant this union holds and returns its result. There is one function
+     * per variant, so a variant that the document gains later is a compile error here and never a case
+     * that is silently missed. The first declared variant that holds is the one called.
+     *
+     * @param onTrackEntry called with the held [TrackEntry]
+     * @param onEpisodeEntry called with the held [EpisodeEntry]
+     * @return what the called function returned
+     * @throws IllegalStateException if this union holds no declared variant
+     */
+    inline fun <R> match(
+        onTrackEntry: (TrackEntry) -> R,
+        onEpisodeEntry: (EpisodeEntry) -> R,
+    ): R {
+        asTrackEntry()?.let { return onTrackEntry(it) }
+        asEpisodeEntry()?.let { return onEpisodeEntry(it) }
+        throw IllegalStateException("The CatalogEntry union holds no declared variant")
     }
 
-  private fun deepHash(a: Any?): Int =
-    when (a) {
-      null -> 0
-      is ByteArray -> a.contentHashCode()
-      is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
-      else -> a.hashCode()
+    companion object {
+        /** Wraps a [TrackEntry] as this union. */
+        fun fromTrackEntry(value: TrackEntry): CatalogEntry = CatalogEntry(value)
+
+        /** Wraps a [EpisodeEntry] as this union. */
+        fun fromEpisodeEntry(value: EpisodeEntry): CatalogEntry = CatalogEntry(value)
     }
 
-  private fun renderForToString(a: Any?): String =
-    when (a) {
-      is ByteArray -> a.contentToString()
-      is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> a.toString()
+    internal object Serializer : kotlinx.serialization.KSerializer<CatalogEntry> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("CatalogEntry") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
+
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: CatalogEntry,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "CatalogEntry can only be serialized to JSON",
+                    )
+            val instance =
+                value.actualInstance
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "CatalogEntry has no actualInstance to serialize",
+                    )
+            // Dispatch on the concrete variant type and encode it as its own bare
+            // object; the discriminator property lives on the variant itself.
+            // encodeSerializableValue is an Encoder member, so no extra import is
+            // needed and the variant's own (possibly contextual) serializer is used.
+            when (instance) {
+                is EpisodeEntry ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, EpisodeEntry.serializer(), instance),
+                    )
+                is TrackEntry ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, TrackEntry.serializer(), instance),
+                    )
+                else -> throw kotlinx.serialization.SerializationException(
+                    "Unsupported CatalogEntry variant: ${instance::class.simpleName}",
+                )
+            }
+        }
+
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): CatalogEntry {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "CatalogEntry can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            val obj =
+                element as? kotlinx.serialization.json.JsonObject
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Expected a JSON object for CatalogEntry but found ${element::class.simpleName}",
+                    )
+            val discriminator =
+                (
+                    obj["type"]
+                        as? kotlinx.serialization.json.JsonPrimitive
+                )?.content
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Missing discriminator property 'type' in CatalogEntry",
+                    )
+            // Resolve the variant from the discriminator value, then decode the
+            // matching concrete type. An unknown value fails loud rather than
+            // silently yielding an empty wrapper.
+            val instance: Any =
+                when (discriminator) {
+                    "episode" ->
+                        com.example.petstore.ObjectSerializer
+                            .decodeVariant(jsonDecoder, EpisodeEntry.serializer(), obj)
+                    "track" ->
+                        com.example.petstore.ObjectSerializer
+                            .decodeVariant(jsonDecoder, TrackEntry.serializer(), obj)
+                    else -> throw kotlinx.serialization.SerializationException(
+                        "Unknown discriminator value '$discriminator' for CatalogEntry",
+                    )
+                }
+            return CatalogEntry(instance)
+        }
     }
-
-  /** Tells whether this union holds a [TrackEntry]. */
-  val isTrackEntry: Boolean
-    get() = actualInstance is TrackEntry
-
-  /** The held variant as a [TrackEntry], or null when this union holds another variant. */
-  fun asTrackEntry(): TrackEntry? = actualInstance as? TrackEntry
-
-  /** Tells whether this union holds a [EpisodeEntry]. */
-  val isEpisodeEntry: Boolean
-    get() = actualInstance is EpisodeEntry
-
-  /** The held variant as a [EpisodeEntry], or null when this union holds another variant. */
-  fun asEpisodeEntry(): EpisodeEntry? = actualInstance as? EpisodeEntry
-
-  /**
-   * Calls the function of the variant this union holds and returns its result. There is one function
-   * per variant, so a variant that the document gains later is a compile error here and never a case
-   * that is silently missed. The first declared variant that holds is the one called.
-   *
-   * @param onTrackEntry called with the held [TrackEntry]
-   * @param onEpisodeEntry called with the held [EpisodeEntry]
-   * @return what the called function returned
-   * @throws IllegalStateException if this union holds no declared variant
-   */
-  inline fun <R> match(
-    onTrackEntry: (TrackEntry) -> R,
-    onEpisodeEntry: (EpisodeEntry) -> R,
-  ): R {
-    asTrackEntry()?.let { return onTrackEntry(it) }
-    asEpisodeEntry()?.let { return onEpisodeEntry(it) }
-    throw IllegalStateException("The CatalogEntry union holds no declared variant")
-  }
-
-  companion object {
-    /** Wraps a [TrackEntry] as this union. */
-    fun fromTrackEntry(value: TrackEntry): CatalogEntry = CatalogEntry(value)
-
-    /** Wraps a [EpisodeEntry] as this union. */
-    fun fromEpisodeEntry(value: EpisodeEntry): CatalogEntry = CatalogEntry(value)
-  }
-
-  internal object Serializer : kotlinx.serialization.KSerializer<CatalogEntry> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("CatalogEntry") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
-
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: CatalogEntry,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "CatalogEntry can only be serialized to JSON")
-      val instance = value.actualInstance
-        ?: throw kotlinx.serialization.SerializationException(
-          "CatalogEntry has no actualInstance to serialize")
-      // Dispatch on the concrete variant type and encode it as its own bare
-      // object; the discriminator property lives on the variant itself.
-      // encodeSerializableValue is an Encoder member, so no extra import is
-      // needed and the variant's own (possibly contextual) serializer is used.
-      when (instance) {
-        is EpisodeEntry ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, EpisodeEntry.serializer(), instance))
-        is TrackEntry ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, TrackEntry.serializer(), instance))
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unsupported CatalogEntry variant: ${instance::class.simpleName}")
-      }
-    }
-
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): CatalogEntry {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "CatalogEntry can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      val obj = element as? kotlinx.serialization.json.JsonObject
-        ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for CatalogEntry but found ${element::class.simpleName}")
-      val discriminator =
-        (obj["type"]
-          as? kotlinx.serialization.json.JsonPrimitive)?.content
-          ?: throw kotlinx.serialization.SerializationException(
-            "Missing discriminator property 'type' in CatalogEntry")
-      // Resolve the variant from the discriminator value, then decode the
-      // matching concrete type. An unknown value fails loud rather than
-      // silently yielding an empty wrapper.
-      val instance: Any = when (discriminator) {
-        "episode" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, EpisodeEntry.serializer(), obj)
-        "track" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, TrackEntry.serializer(), obj)
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unknown discriminator value '$discriminator' for CatalogEntry")
-      }
-      return CatalogEntry(instance)
-    }
-  }
 }

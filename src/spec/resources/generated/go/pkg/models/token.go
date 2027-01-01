@@ -49,8 +49,7 @@ func (o Token) WithoutToken() Token {
 
 // NewToken creates a new Token instance.
 func NewToken() *Token {
-	return &Token{
-	}
+	return &Token{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -98,5 +98,4 @@ defmodule PetstoreClient.Models.PetCriteria do
       min_age: "integer()"
     }
   end
-
 end

@@ -12,7 +12,6 @@
 # :nodoc:
 module Petstore::Client
   module Api
-
     # AdoptionsApi provides methods for the Adoptions API group.
     # Pet adoption requests and their signed contracts
     class AdoptionsApi < BaseApi
@@ -30,7 +29,7 @@ module Petstore::Client
         summary: 'Create an adoption request',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'adoptionAuth', scopes: ['adoptions:write'])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :CREATE_ADOPTION_METADATA
 
@@ -307,7 +306,7 @@ module Petstore::Client
         summary: 'Fetch the decision on an adoption',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'adoptionClientAuth', scopes: ['adoptions:read'])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_ADOPTION_METADATA
 
@@ -452,7 +451,7 @@ module Petstore::Client
         summary: 'Upload the signed adoption contract',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :UPLOAD_ADOPTION_CONTRACT_METADATA
 

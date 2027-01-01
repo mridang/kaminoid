@@ -21,7 +21,8 @@ const Duration maxRetryAfter = Duration(seconds: 60);
 
 final RegExp _seconds = RegExp(r'^[0-9]+(\.[0-9]+)?$');
 const String _months = 'JanFebMarAprMayJunJulAugSepOctNovDec';
-const String _month = '(?<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
+const String _month =
+    '(?<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
 const String _time =
     '(?<hour>[01][0-9]|2[0-3]):(?<minute>[0-5][0-9]):(?<second>[0-5][0-9])';
 
@@ -29,11 +30,14 @@ const String _time =
 /// RFC 850 date and an asctime date.
 final List<RegExp> _httpDates = [
   RegExp(
-      '^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<day>[0-9]{2}) $_month (?<year>[0-9]{4}) $_time GMT\$'),
+    '^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<day>[0-9]{2}) $_month (?<year>[0-9]{4}) $_time GMT\$',
+  ),
   RegExp(
-      '^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (?<day>[0-9]{2})-$_month-(?<year>[0-9]{2}) $_time GMT\$'),
+    '^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (?<day>[0-9]{2})-$_month-(?<year>[0-9]{2}) $_time GMT\$',
+  ),
   RegExp(
-      '^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) $_month (?<day>[ 0-9][0-9]) $_time (?<year>[0-9]{4})\$'),
+    '^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) $_month (?<day>[ 0-9][0-9]) $_time (?<year>[0-9]{4})\$',
+  ),
 ];
 
 /// The `Retry-After-Ms` header of [headers] (milliseconds, digits with an
@@ -89,12 +93,13 @@ DateTime? _tryParseHttpDate(String value, DateTime now) {
     }
     final day = number('day');
     final parsed = DateTime.utc(
-        year,
-        _months.indexOf(date.namedGroup('month')!) ~/ 3 + 1,
-        day,
-        number('hour'),
-        number('minute'),
-        number('second'));
+      year,
+      _months.indexOf(date.namedGroup('month')!) ~/ 3 + 1,
+      day,
+      number('hour'),
+      number('minute'),
+      number('second'),
+    );
     /* A day the month does not have rolls over into the next one. */
     return parsed.day == day ? parsed : null;
   }
@@ -143,7 +148,12 @@ bool isTlsFailure(ApiException failure) {
 /// The wait before retry number [retries] (0 for the first): the server's
 /// `Retry-After-Ms` (milliseconds), else its `Retry-After` (seconds or an HTTP
 /// date), capped at 60 s, else 0.5 s doubling to 8 s less up to 25% jitter.
-Duration retryDelay(int retries, ResponseHeaders headers, DateTime now, bool jitter) {
+Duration retryDelay(
+  int retries,
+  ResponseHeaders headers,
+  DateTime now,
+  bool jitter,
+) {
   final retryAfter = retryAfterMsOf(headers) ?? retryAfterOf(headers, now);
   if (retryAfter != null) {
     return retryAfter;
@@ -165,13 +175,15 @@ Future<ApiHttpResponse> sendIdempotent(
 ) async {
   final maxRetries = client is RetryingApiClient ? client.maxRetries : 0;
   final budget = client is RetryingApiClient ? client.timeoutMillis : null;
-  final clocked = client is ClockedApiClient ? client as ClockedApiClient : null;
+  final clocked = client is ClockedApiClient
+      ? client as ClockedApiClient
+      : null;
   final clock = clocked?.clock ?? const SystemClock();
   final started = clock.elapsed();
   int? left() => budget == null
       ? null
       : budget - (clock.elapsed() - started).inMilliseconds;
-  for (var retries = 0;; retries++) {
+  for (var retries = 0; ; retries++) {
     ApiHttpResponse? response;
     NetworkException? failure;
     try {
@@ -188,7 +200,9 @@ Future<ApiHttpResponse> sendIdempotent(
       failure = retries == 0 || budget == null
           ? e
           : NetworkTimeoutException(
-              message: 'Request timed out after $budget ms', cause: e);
+              message: 'Request timed out after $budget ms',
+              cause: e,
+            );
     } on NetworkException catch (e) {
       failure = e;
     }
@@ -196,8 +210,12 @@ Future<ApiHttpResponse> sendIdempotent(
         ? shouldRetry(response)
         : failure is! NetworkTimeoutException && !isTlsFailure(failure!);
     if (again && retries < maxRetries) {
-      final delay = retryDelay(retries, response?.headers ?? ResponseHeaders.empty,
-          clock.now(), clocked?.jitter ?? true);
+      final delay = retryDelay(
+        retries,
+        response?.headers ?? ResponseHeaders.empty,
+        clock.now(),
+        clocked?.jitter ?? true,
+      );
       final room = left();
       if (room == null || delay.inMilliseconds < room) {
         await clock.sleep(delay);

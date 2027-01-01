@@ -49,8 +49,7 @@ func (o UniqueRosters) WithoutRosters() UniqueRosters {
 
 // NewUniqueRosters creates a new UniqueRosters instance.
 func NewUniqueRosters() *UniqueRosters {
-	return &UniqueRosters{
-	}
+	return &UniqueRosters{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

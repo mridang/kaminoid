@@ -49,7 +49,9 @@ impl<'de> serde::Deserialize<'de> for EdgeCasesPhaseEnum {
             "In-Stock" => Ok(EdgeCasesPhaseEnum::InStock),
             "on-hold" => Ok(EdgeCasesPhaseEnum::OnHold),
             "OUT_OF_STOCK" => Ok(EdgeCasesPhaseEnum::OUTOFSTOCK),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum EdgeCasesPhaseEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum EdgeCasesPhaseEnum"
+            ))),
         }
     }
 }
@@ -75,7 +77,12 @@ pub struct EdgeCases {
     #[serde(rename = "return", skip_serializing_if = "Option::is_none")]
     pub r#return: Option<String>,
     /// Back-off interval before retrying (protobuf-JSON duration, e.g. "3600s")
-    #[serde(rename = "retryAfter", skip_serializing_if = "Option::is_none", default, with = "crate::proto_duration::option")]
+    #[serde(
+        rename = "retryAfter",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "crate::proto_duration::option"
+    )]
     pub retry_after: Option<chrono::TimeDelta>,
     /// Absolute expiry instant
     #[serde(rename = "expiresAt", skip_serializing_if = "Option::is_none")]
@@ -94,7 +101,12 @@ pub struct EdgeCases {
     pub last_error: Option<Error>,
     #[serde(rename = "outcome", skip_serializing_if = "Option::is_none")]
     pub outcome: Option<ModelResult>,
-    #[serde(rename = "cutoff", skip_serializing_if = "Option::is_none", default, with = "crate::object_serializer::naive_time::option")]
+    #[serde(
+        rename = "cutoff",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "crate::object_serializer::naive_time::option"
+    )]
     pub cutoff: Option<chrono::NaiveTime>,
     #[serde(rename = "phase", skip_serializing_if = "Option::is_none")]
     pub phase: Option<EdgeCasesPhaseEnum>,

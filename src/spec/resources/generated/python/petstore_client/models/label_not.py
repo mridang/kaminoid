@@ -9,21 +9,19 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import Union
+
+from pydantic import ConfigDict, Field
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from decimal import Decimal
-from enum import Enum
+
 
 class LabelNot(ApiModel):
     """
     LabelNot
     """
 
-    not_: LabelFilter = Field(alias='not')
+    not_: LabelFilter = Field(alias="not")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -38,15 +36,16 @@ class LabelNot(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.label_filter import LabelFilterDict
 
 LabelNotDict = typing.TypedDict(
-    'LabelNotDict',
+    "LabelNotDict",
     {
-        'not': 'Union[LabelFilter, LabelFilterDict]',
+        "not": "Union[LabelFilter, LabelFilterDict]",
     },
 )
 

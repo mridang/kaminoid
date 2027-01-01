@@ -22,7 +22,7 @@ type DossierClassificationTemplateEnum string
 
 const (
 	DossierClassificationTemplateEnumConfidential DossierClassificationTemplateEnum = "confidential"
-	DossierClassificationTemplateEnumOpen DossierClassificationTemplateEnum = "open"
+	DossierClassificationTemplateEnumOpen         DossierClassificationTemplateEnum = "open"
 )
 
 // AllDossierClassificationTemplateEnumValues returns all allowed values.
@@ -114,8 +114,7 @@ func (o DossierClassification) WithoutTemplate() DossierClassification {
 
 // NewDossierClassification creates a new DossierClassification instance.
 func NewDossierClassification() *DossierClassification {
-	return &DossierClassification{
-	}
+	return &DossierClassification{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

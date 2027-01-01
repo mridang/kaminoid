@@ -13,26 +13,21 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Packet(
-  /**
-   * The `kind` property.
-   */
-  @SerialName("kind")
-  val kind: String = "packet",
-  /**
-   * The `weightKg` property.
-   */
-  @SerialName("weightKg")
-  @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
-  val weightKg: Double? = null,
-) {
-}
+    /**
+     * The `kind` property.
+     */
+    @SerialName("kind")
+    val kind: String = "packet",
+    /**
+     * The `weightKg` property.
+     */
+    @SerialName("weightKg")
+    @Serializable(with = com.example.petstore.StrictDoubleSerializer::class)
+    val weightKg: Double? = null,
+)

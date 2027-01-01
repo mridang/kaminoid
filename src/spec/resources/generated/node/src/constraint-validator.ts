@@ -34,19 +34,21 @@ export class ConstraintValidator {
    * @throws TypeError naming the path and the rule of the first violation
    */
   static validate(body: unknown, bodyType: string): void {
-    const check = Object.hasOwn(MODEL_CHECKS, bodyType) ? MODEL_CHECKS[bodyType] : undefined;
-    if (check === undefined || body === null || typeof body !== 'object') {
+    const check = Object.hasOwn(MODEL_CHECKS, bodyType)
+      ? MODEL_CHECKS[bodyType]
+      : undefined;
+    if (check === undefined || body === null || typeof body !== "object") {
       return;
     }
     if (Array.isArray(body)) {
       body.forEach((item: unknown, index: number) => {
-        if (item !== null && typeof item === 'object') {
+        if (item !== null && typeof item === "object") {
           check(item as Record<string, unknown>, `[${index}]`);
         }
       });
       return;
     }
-    check(body as Record<string, unknown>, '');
+    check(body as Record<string, unknown>, "");
   }
 
   /**
@@ -68,7 +70,7 @@ export class ConstraintValidator {
    * @returns the joined path
    */
   static join(prefix: string, name: string): string {
-    return prefix === '' ? name : `${prefix}.${name}`;
+    return prefix === "" ? name : `${prefix}.${name}`;
   }
 
   /**
@@ -133,7 +135,7 @@ export class ConstraintValidator {
     if (!ConstraintValidator.patterns.has(pattern)) {
       let compiled: RegExp | null;
       try {
-        compiled = new RegExp(pattern, 'u');
+        compiled = new RegExp(pattern, "u");
       } catch {
         compiled = null;
       }
@@ -152,118 +154,128 @@ export class ConstraintValidator {
  */
 function checkAllowance(value: Record<string, unknown>, prefix: string): void {
   {
-    const property = value['label'];
+    const property = value["label"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'label');
+      const path = ConstraintValidator.join(prefix, "label");
       if (ConstraintValidator.codePoints(property) < 2) {
-        ConstraintValidator.refuse(path, 'must be at least 2 characters long');
+        ConstraintValidator.refuse(path, "must be at least 2 characters long");
       }
       if (ConstraintValidator.codePoints(property) > 5) {
-        ConstraintValidator.refuse(path, 'must be at most 5 characters long');
+        ConstraintValidator.refuse(path, "must be at most 5 characters long");
       }
-      if (!ConstraintValidator.matches(property, '^[a-z]+$')) {
-        ConstraintValidator.refuse(path, 'must match the pattern ^[a-z]+$');
+      if (!ConstraintValidator.matches(property, "^[a-z]+$")) {
+        ConstraintValidator.refuse(path, "must match the pattern ^[a-z]+$");
       }
     }
   }
   {
-    const property = value['count'];
+    const property = value["count"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'count');
+      const path = ConstraintValidator.join(prefix, "count");
       if (!(Number(property) >= 1.0)) {
-        ConstraintValidator.refuse(path, 'must be greater than or equal to 1');
+        ConstraintValidator.refuse(path, "must be greater than or equal to 1");
       }
       if (!(Number(property) <= 10.0)) {
-        ConstraintValidator.refuse(path, 'must be less than or equal to 10');
+        ConstraintValidator.refuse(path, "must be less than or equal to 10");
       }
     }
   }
   {
-    const property = value['ratio'];
+    const property = value["ratio"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'ratio');
+      const path = ConstraintValidator.join(prefix, "ratio");
       if (!(Number(property) > 0.0)) {
-        ConstraintValidator.refuse(path, 'must be greater than 0');
+        ConstraintValidator.refuse(path, "must be greater than 0");
       }
       if (!(Number(property) < 1.0)) {
-        ConstraintValidator.refuse(path, 'must be less than 1');
+        ConstraintValidator.refuse(path, "must be less than 1");
       }
     }
   }
   {
-    const property = value['step'];
+    const property = value["step"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'step');
+      const path = ConstraintValidator.join(prefix, "step");
       if (!ConstraintValidator.isMultipleOf(property, 5)) {
-        ConstraintValidator.refuse(path, 'must be a multiple of 5');
+        ConstraintValidator.refuse(path, "must be a multiple of 5");
       }
     }
   }
   {
-    const property = value['fee'];
+    const property = value["fee"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'fee');
+      const path = ConstraintValidator.join(prefix, "fee");
       if (!(Number(property) <= 100.0)) {
-        ConstraintValidator.refuse(path, 'must be less than or equal to 100');
+        ConstraintValidator.refuse(path, "must be less than or equal to 100");
       }
       if (!ConstraintValidator.isMultipleOf(property, 0.01)) {
-        ConstraintValidator.refuse(path, 'must be a multiple of 0.01');
+        ConstraintValidator.refuse(path, "must be a multiple of 0.01");
       }
     }
   }
   {
-    const property = value['codes'];
+    const property = value["codes"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'codes');
+      const path = ConstraintValidator.join(prefix, "codes");
       if (ConstraintValidator.sizeOf(property) < 1) {
-        ConstraintValidator.refuse(path, 'must have at least 1 items');
+        ConstraintValidator.refuse(path, "must have at least 1 items");
       }
       if (ConstraintValidator.sizeOf(property) > 3) {
-        ConstraintValidator.refuse(path, 'must have at most 3 items');
+        ConstraintValidator.refuse(path, "must have at most 3 items");
       }
     }
   }
   {
-    const property = value['limits'];
+    const property = value["limits"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'limits');
+      const path = ConstraintValidator.join(prefix, "limits");
       if (ConstraintValidator.sizeOf(property) < 1) {
-        ConstraintValidator.refuse(path, 'must have at least 1 properties');
+        ConstraintValidator.refuse(path, "must have at least 1 properties");
       }
       if (ConstraintValidator.sizeOf(property) > 2) {
-        ConstraintValidator.refuse(path, 'must have at most 2 properties');
+        ConstraintValidator.refuse(path, "must have at most 2 properties");
       }
     }
   }
   {
-    const property = value['tier'];
+    const property = value["tier"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'tier');
-      if (typeof property === 'object') {
+      const path = ConstraintValidator.join(prefix, "tier");
+      if (typeof property === "object") {
         checkAllowanceTier(property as Record<string, unknown>, path);
       }
     }
   }
   {
-    const property = value['parts'];
+    const property = value["parts"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'parts');
-      ConstraintValidator.itemsOf(property).forEach((item: unknown, index: number) => {
-        if (item !== null && typeof item === 'object') {
-          checkAllowanceTier(item as Record<string, unknown>, `${path}[${index}]`);
-        }
-      });
+      const path = ConstraintValidator.join(prefix, "parts");
+      ConstraintValidator.itemsOf(property).forEach(
+        (item: unknown, index: number) => {
+          if (item !== null && typeof item === "object") {
+            checkAllowanceTier(
+              item as Record<string, unknown>,
+              `${path}[${index}]`,
+            );
+          }
+        },
+      );
     }
   }
   {
-    const property = value['badges'];
+    const property = value["badges"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'badges');
-      ConstraintValidator.itemsOf(property).forEach((item: unknown, index: number) => {
-        if (item !== null && typeof item === 'object') {
-          checkAllowanceBadge(item as Record<string, unknown>, `${path}[${index}]`);
-        }
-      });
+      const path = ConstraintValidator.join(prefix, "badges");
+      ConstraintValidator.itemsOf(property).forEach(
+        (item: unknown, index: number) => {
+          if (item !== null && typeof item === "object") {
+            checkAllowanceBadge(
+              item as Record<string, unknown>,
+              `${path}[${index}]`,
+            );
+          }
+        },
+      );
     }
   }
 }
@@ -274,13 +286,16 @@ function checkAllowance(value: Record<string, unknown>, prefix: string): void {
  * @param value the value
  * @param prefix the path of the value in the body, empty at the root
  */
-function checkAllowanceBadge(value: Record<string, unknown>, prefix: string): void {
+function checkAllowanceBadge(
+  value: Record<string, unknown>,
+  prefix: string,
+): void {
   {
-    const property = value['code'];
+    const property = value["code"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'code');
-      if (!ConstraintValidator.matches(property, '^[A-Z]+$')) {
-        ConstraintValidator.refuse(path, 'must match the pattern ^[A-Z]+$');
+      const path = ConstraintValidator.join(prefix, "code");
+      if (!ConstraintValidator.matches(property, "^[A-Z]+$")) {
+        ConstraintValidator.refuse(path, "must match the pattern ^[A-Z]+$");
       }
     }
   }
@@ -292,31 +307,37 @@ function checkAllowanceBadge(value: Record<string, unknown>, prefix: string): vo
  * @param value the value
  * @param prefix the path of the value in the body, empty at the root
  */
-function checkAllowanceTier(value: Record<string, unknown>, prefix: string): void {
+function checkAllowanceTier(
+  value: Record<string, unknown>,
+  prefix: string,
+): void {
   {
-    const property = value['level'];
+    const property = value["level"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'level');
+      const path = ConstraintValidator.join(prefix, "level");
       if (!(Number(property) >= 0.0)) {
-        ConstraintValidator.refuse(path, 'must be greater than or equal to 0');
+        ConstraintValidator.refuse(path, "must be greater than or equal to 0");
       }
     }
   }
   {
-    const property = value['name'];
+    const property = value["name"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'name');
+      const path = ConstraintValidator.join(prefix, "name");
       if (ConstraintValidator.codePoints(property) > 3) {
-        ConstraintValidator.refuse(path, 'must be at most 3 characters long');
+        ConstraintValidator.refuse(path, "must be at most 3 characters long");
       }
     }
   }
   {
-    const property = value['serial'];
+    const property = value["serial"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'serial');
+      const path = ConstraintValidator.join(prefix, "serial");
       if (!((property as number | bigint) <= 18014398509481983n)) {
-        ConstraintValidator.refuse(path, 'must be less than or equal to 18014398509481983');
+        ConstraintValidator.refuse(
+          path,
+          "must be less than or equal to 18014398509481983",
+        );
       }
     }
   }
@@ -330,10 +351,10 @@ function checkAllowanceTier(value: Record<string, unknown>, prefix: string): voi
  */
 function checkMemo(value: Record<string, unknown>, prefix: string): void {
   {
-    const property = value['quota'];
+    const property = value["quota"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'quota');
-      if (typeof property === 'object') {
+      const path = ConstraintValidator.join(prefix, "quota");
+      if (typeof property === "object") {
         checkQuota(property as Record<string, unknown>, path);
       }
     }
@@ -348,14 +369,14 @@ function checkMemo(value: Record<string, unknown>, prefix: string): void {
  */
 function checkOrder(value: Record<string, unknown>, prefix: string): void {
   {
-    const property = value['quantity'];
+    const property = value["quantity"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'quantity');
+      const path = ConstraintValidator.join(prefix, "quantity");
       if (!(Number(property) >= 1.0)) {
-        ConstraintValidator.refuse(path, 'must be greater than or equal to 1');
+        ConstraintValidator.refuse(path, "must be greater than or equal to 1");
       }
       if (!(Number(property) <= 100.0)) {
-        ConstraintValidator.refuse(path, 'must be less than or equal to 100');
+        ConstraintValidator.refuse(path, "must be less than or equal to 100");
       }
     }
   }
@@ -369,17 +390,20 @@ function checkOrder(value: Record<string, unknown>, prefix: string): void {
  */
 function checkPet(value: Record<string, unknown>, prefix: string): void {
   {
-    const property = value['nickname'];
+    const property = value["nickname"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'nickname');
+      const path = ConstraintValidator.join(prefix, "nickname");
       if (ConstraintValidator.codePoints(property) < 2) {
-        ConstraintValidator.refuse(path, 'must be at least 2 characters long');
+        ConstraintValidator.refuse(path, "must be at least 2 characters long");
       }
       if (ConstraintValidator.codePoints(property) > 8) {
-        ConstraintValidator.refuse(path, 'must be at most 8 characters long');
+        ConstraintValidator.refuse(path, "must be at most 8 characters long");
       }
-      if (!ConstraintValidator.matches(property, '^(?!admin)[a-z\']+$')) {
-        ConstraintValidator.refuse(path, 'must match the pattern ^(?!admin)[a-z\']+$');
+      if (!ConstraintValidator.matches(property, "^(?!admin)[a-z']+$")) {
+        ConstraintValidator.refuse(
+          path,
+          "must match the pattern ^(?!admin)[a-z']+$",
+        );
       }
     }
   }
@@ -391,13 +415,16 @@ function checkPet(value: Record<string, unknown>, prefix: string): void {
  * @param value the value
  * @param prefix the path of the value in the body, empty at the root
  */
-function checkPetProfileUpdate(value: Record<string, unknown>, prefix: string): void {
+function checkPetProfileUpdate(
+  value: Record<string, unknown>,
+  prefix: string,
+): void {
   {
-    const property = value['nickname'];
+    const property = value["nickname"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'nickname');
+      const path = ConstraintValidator.join(prefix, "nickname");
       if (ConstraintValidator.codePoints(property) > 40) {
-        ConstraintValidator.refuse(path, 'must be at most 40 characters long');
+        ConstraintValidator.refuse(path, "must be at most 40 characters long");
       }
     }
   }
@@ -409,22 +436,25 @@ function checkPetProfileUpdate(value: Record<string, unknown>, prefix: string): 
  * @param value the value
  * @param prefix the path of the value in the body, empty at the root
  */
-function checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(value: Record<string, unknown>, prefix: string): void {
+function checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
+  value: Record<string, unknown>,
+  prefix: string,
+): void {
   {
-    const property = value['label'];
+    const property = value["label"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'label');
+      const path = ConstraintValidator.join(prefix, "label");
       if (ConstraintValidator.codePoints(property) > 40) {
-        ConstraintValidator.refuse(path, 'must be at most 40 characters long');
+        ConstraintValidator.refuse(path, "must be at most 40 characters long");
       }
     }
   }
   {
-    const property = value['note'];
+    const property = value["note"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'note');
+      const path = ConstraintValidator.join(prefix, "note");
       if (ConstraintValidator.codePoints(property) > 120) {
-        ConstraintValidator.refuse(path, 'must be at most 120 characters long');
+        ConstraintValidator.refuse(path, "must be at most 120 characters long");
       }
     }
   }
@@ -436,19 +466,25 @@ function checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDes
  * @param value the value
  * @param prefix the path of the value in the body, empty at the root
  */
-function checkPetWithOwner(value: Record<string, unknown>, prefix: string): void {
+function checkPetWithOwner(
+  value: Record<string, unknown>,
+  prefix: string,
+): void {
   {
-    const property = value['nickname'];
+    const property = value["nickname"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'nickname');
+      const path = ConstraintValidator.join(prefix, "nickname");
       if (ConstraintValidator.codePoints(property) < 2) {
-        ConstraintValidator.refuse(path, 'must be at least 2 characters long');
+        ConstraintValidator.refuse(path, "must be at least 2 characters long");
       }
       if (ConstraintValidator.codePoints(property) > 8) {
-        ConstraintValidator.refuse(path, 'must be at most 8 characters long');
+        ConstraintValidator.refuse(path, "must be at most 8 characters long");
       }
-      if (!ConstraintValidator.matches(property, '^(?!admin)[a-z\']+$')) {
-        ConstraintValidator.refuse(path, 'must match the pattern ^(?!admin)[a-z\']+$');
+      if (!ConstraintValidator.matches(property, "^(?!admin)[a-z']+$")) {
+        ConstraintValidator.refuse(
+          path,
+          "must match the pattern ^(?!admin)[a-z']+$",
+        );
       }
     }
   }
@@ -462,37 +498,40 @@ function checkPetWithOwner(value: Record<string, unknown>, prefix: string): void
  */
 function checkQuota(value: Record<string, unknown>, prefix: string): void {
   {
-    const property = value['rate'];
+    const property = value["rate"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'rate');
+      const path = ConstraintValidator.join(prefix, "rate");
       if (!ConstraintValidator.isMultipleOf(property, 0.01)) {
-        ConstraintValidator.refuse(path, 'must be a multiple of 0.01');
+        ConstraintValidator.refuse(path, "must be a multiple of 0.01");
       }
     }
   }
   {
-    const property = value['history'];
+    const property = value["history"];
     if (property != null) {
-      const path = ConstraintValidator.join(prefix, 'history');
-      ConstraintValidator.itemsOf(property).forEach((item: unknown, index: number) => {
-        if (item !== null && typeof item === 'object') {
-          checkQuota(item as Record<string, unknown>, `${path}[${index}]`);
-        }
-      });
+      const path = ConstraintValidator.join(prefix, "history");
+      ConstraintValidator.itemsOf(property).forEach(
+        (item: unknown, index: number) => {
+          if (item !== null && typeof item === "object") {
+            checkQuota(item as Record<string, unknown>, `${path}[${index}]`);
+          }
+        },
+      );
     }
   }
 }
 
 /** The check of every model that has one, by model name. */
 const MODEL_CHECKS: Readonly<Record<string, ModelCheck>> = {
-  'Allowance': checkAllowance,
-  'AllowanceBadge': checkAllowanceBadge,
-  'AllowanceTier': checkAllowanceTier,
-  'Memo': checkMemo,
-  'Order': checkOrder,
-  'Pet': checkPet,
-  'PetProfileUpdate': checkPetProfileUpdate,
-  'PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields': checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
-  'PetWithOwner': checkPetWithOwner,
-  'Quota': checkQuota,
+  Allowance: checkAllowance,
+  AllowanceBadge: checkAllowanceBadge,
+  AllowanceTier: checkAllowanceTier,
+  Memo: checkMemo,
+  Order: checkOrder,
+  Pet: checkPet,
+  PetProfileUpdate: checkPetProfileUpdate,
+  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields:
+    checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+  PetWithOwner: checkPetWithOwner,
+  Quota: checkQuota,
 };

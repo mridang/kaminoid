@@ -18,10 +18,10 @@ defmodule PetstoreClient.Models.StampedRecord do
     @moduledoc "Allowed values of StampedRecord.object"
 
     @typedoc "One of the allowed enum atoms for StampedRecord.object."
-    @type t :: :"stamp"
+    @type t :: :stamp
 
     @doc "Represents the value \"stamp\"."
-    def stamp, do: :"stamp"
+    def stamp, do: :stamp
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -31,7 +31,7 @@ defmodule PetstoreClient.Models.StampedRecord do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"stamp"), do: "stamp"
+    def value(:stamp), do: "stamp"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -39,7 +39,7 @@ defmodule PetstoreClient.Models.StampedRecord do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("stamp"), do: :"stamp"
+    def from_value("stamp"), do: :stamp
     def from_value(value), do: {:error, value}
   end
 
@@ -129,5 +129,4 @@ defmodule PetstoreClient.Models.StampedRecord do
       object: "Enum<stamp=stamp>"
     }
   end
-
 end

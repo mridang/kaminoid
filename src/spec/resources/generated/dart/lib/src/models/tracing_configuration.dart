@@ -37,7 +37,8 @@ class TracingConfiguration {
   }
 
   /// Wraps a [TracingConfiguration2] as this union.
-  const TracingConfiguration.tracingConfiguration2(TracingConfiguration2 value) : _value = value;
+  const TracingConfiguration.tracingConfiguration2(TracingConfiguration2 value)
+    : _value = value;
 
   /// Whether this union holds a [TracingConfiguration2].
   bool get isTracingConfiguration2 => _value is TracingConfiguration2;
@@ -64,7 +65,9 @@ class TracingConfiguration {
     if (asTracingConfiguration2 case final value?) {
       return onTracingConfiguration2(value);
     }
-    throw StateError('The TracingConfiguration union holds no declared variant');
+    throw StateError(
+      'The TracingConfiguration union holds no declared variant',
+    );
   }
 
   /// Converts this union type to a JSON value. A held value that is not one
@@ -72,7 +75,9 @@ class TracingConfiguration {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException('Cannot serialize TracingConfiguration: it holds no variant');
+      throw SerializationException(
+        'Cannot serialize TracingConfiguration: it holds no variant',
+      );
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is TracingConfiguration2 || false)) {
@@ -93,7 +98,9 @@ class TracingConfiguration {
       return TracingConfiguration(((Object? e) => e as String)(json));
     } catch (_) {}
     if (json is! Map<String, dynamic>) {
-      throw SerializationException('Data does not match any oneOf schemas for TracingConfiguration');
+      throw SerializationException(
+        'Data does not match any oneOf schemas for TracingConfiguration',
+      );
     }
     try {
       return TracingConfiguration(TracingConfiguration2.fromJson(json));
@@ -102,7 +109,9 @@ class TracingConfiguration {
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException('Data does not match any oneOf schemas for TracingConfiguration');
+    throw SerializationException(
+      'Data does not match any oneOf schemas for TracingConfiguration',
+    );
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

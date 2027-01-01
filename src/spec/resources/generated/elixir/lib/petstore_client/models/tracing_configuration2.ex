@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.TracingConfiguration2 do
       team_key: "String.t()"
     }
   end
-
 end

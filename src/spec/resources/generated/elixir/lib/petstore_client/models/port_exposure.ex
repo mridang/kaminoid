@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.PortExposure do
       marker: "map()"
     }
   end
-
 end

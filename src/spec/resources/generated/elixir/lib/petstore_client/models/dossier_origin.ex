@@ -18,13 +18,13 @@ defmodule PetstoreClient.Models.DossierOrigin do
     @moduledoc "Allowed values of DossierOrigin.system"
 
     @typedoc "One of the allowed enum atoms for DossierOrigin.system."
-    @type t :: :"portal" | :"courier"
+    @type t :: :portal | :courier
 
     @doc "Represents the value \"portal\"."
-    def portal, do: :"portal"
+    def portal, do: :portal
 
     @doc "Represents the value \"courier\"."
-    def courier, do: :"courier"
+    def courier, do: :courier
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -34,8 +34,8 @@ defmodule PetstoreClient.Models.DossierOrigin do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"portal"), do: "portal"
-    def value(:"courier"), do: "courier"
+    def value(:portal), do: "portal"
+    def value(:courier), do: "courier"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -43,8 +43,8 @@ defmodule PetstoreClient.Models.DossierOrigin do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("portal"), do: :"portal"
-    def from_value("courier"), do: :"courier"
+    def from_value("portal"), do: :portal
+    def from_value("courier"), do: :courier
     def from_value(value), do: {:error, value}
   end
 
@@ -130,5 +130,4 @@ defmodule PetstoreClient.Models.DossierOrigin do
       system: "Enum<portal=portal,courier=courier>"
     }
   end
-
 end

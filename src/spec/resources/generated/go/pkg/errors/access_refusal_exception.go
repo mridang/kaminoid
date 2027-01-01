@@ -64,7 +64,7 @@ func buildAccessRefusalException(method, path string, statusCode int, headers Re
 		return statusFallback(method, path, statusCode, headers, body, messageField, description, nil)
 	}
 	parent.errorBody = &decoded
-	typed := &AccessRefusalException{ ForbiddenException: *parent, body: &decoded}
+	typed := &AccessRefusalException{ForbiddenException: *parent, body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

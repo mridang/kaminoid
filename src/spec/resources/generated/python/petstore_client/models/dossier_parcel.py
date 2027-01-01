@@ -9,24 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import Optional, Union
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, Int64, hash_model
+
 
 class DossierParcel(ApiModel):
     """
     DossierParcel
     """
 
-    grams: Int64 = Field(alias='grams')
-    signer: Optional[DossierSigner] = Field(default=None, alias='signer')
+    grams: Int64 = Field(alias="grams")
+    signer: Optional[DossierSigner] = Field(default=None, alias="signer")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -41,28 +37,31 @@ class DossierParcel(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.dossier_signer import DossierSignerDict
 
 _DossierParcelDictRequired = typing.TypedDict(
-    '_DossierParcelDictRequired',
+    "_DossierParcelDictRequired",
     {
-        'grams': 'Int64',
+        "grams": "Int64",
     },
 )
 
 _DossierParcelDictOptional = typing.TypedDict(
-    '_DossierParcelDictOptional',
+    "_DossierParcelDictOptional",
     {
-        'signer': 'Optional[Union[DossierSigner, DossierSignerDict]]',
+        "signer": "Optional[Union[DossierSigner, DossierSignerDict]]",
     },
     total=False,
 )
 
+
 class DossierParcelDict(_DossierParcelDictRequired, _DossierParcelDictOptional):
     """The dict form of :class:`DossierParcel`."""
+
 
 from petstore_client.models.dossier_signer import DossierSigner
 

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,20 +15,15 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 /** UniqueRanking. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = UniqueRanking.Builder.class)
 public class UniqueRanking {
 
-  /**
-   * The {@code measurements} property.
-   */
+  /** The {@code measurements} property. */
   @JsonProperty("measurements")
   @Nullable
   public final Set<Measurement> measurements;
 
-  /**
-   * The {@code labels} property.
-   */
+  /** The {@code labels} property. */
   @JsonProperty("labels")
   @Nullable
   public final Set<Label> labels;
@@ -43,9 +39,14 @@ public class UniqueRanking {
   private UniqueRanking(Builder builder) {
     builder.requireNullableProperties();
     this.measurements =
-        builder.measurements == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.measurements));
+        builder.measurements == null
+            ? null
+            : java.util.Collections.unmodifiableSet(
+                new java.util.LinkedHashSet<>(builder.measurements));
     this.labels =
-        builder.labels == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.labels));
+        builder.labels == null
+            ? null
+            : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.labels));
   }
 
   /**
@@ -58,8 +59,8 @@ public class UniqueRanking {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -92,7 +93,10 @@ public class UniqueRanking {
      */
     @JsonProperty("measurements")
     public Builder measurements(@Nullable Set<Measurement> measurements) {
-      this.measurements = measurements == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(measurements));
+      this.measurements =
+          measurements == null
+              ? null
+              : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(measurements));
       return this;
     }
 
@@ -104,13 +108,15 @@ public class UniqueRanking {
      */
     @JsonProperty("labels")
     public Builder labels(@Nullable Set<Label> labels) {
-      this.labels = labels == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(labels));
+      this.labels =
+          labels == null
+              ? null
+              : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(labels));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -137,19 +143,24 @@ public class UniqueRanking {
     if (!(o instanceof UniqueRanking other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.measurements, other.measurements) && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels);
+    return com.example.petstore.ObjectSerializer.structuralEquals(
+            this.measurements, other.measurements)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(measurements), com.example.petstore.ObjectSerializer.structuralHashCode(labels));
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(measurements),
+        com.example.petstore.ObjectSerializer.structuralHashCode(labels));
   }
 
   @Override
   public String toString() {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
-    sb.append("measurements=").append(com.example.petstore.ObjectSerializer.structuralToString(measurements));
+    sb.append("measurements=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(measurements));
     sb.append(", labels=").append(com.example.petstore.ObjectSerializer.structuralToString(labels));
     sb.append("}");
     return sb.toString();

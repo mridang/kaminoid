@@ -49,8 +49,7 @@ func (o DayRestriction) WithoutStartDayOfWeek() DayRestriction {
 
 // NewDayRestriction creates a new DayRestriction instance.
 func NewDayRestriction() *DayRestriction {
-	return &DayRestriction{
-	}
+	return &DayRestriction{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

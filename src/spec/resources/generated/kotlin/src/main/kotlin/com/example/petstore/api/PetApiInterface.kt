@@ -12,44 +12,13 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiResult
-import com.example.petstore.BuiltRequest
 import com.example.petstore.BodySource
+import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
 import com.example.petstore.Paginator
-import com.example.petstore.models.Adoption
-import com.example.petstore.models.ApiResponse
-import com.example.petstore.models.Bucket
-import java.time.Duration
-import kotlin.collections.List
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import com.example.petstore.models.Pet
-import com.example.petstore.models.PetAfterPage
-import com.example.petstore.models.PetArchivePage
-import com.example.petstore.models.PetCatalogPage
-import com.example.petstore.models.PetCriteria
-import com.example.petstore.models.PetEventPage
-import com.example.petstore.models.PetLabel
-import com.example.petstore.models.PetMatchPage
-import com.example.petstore.models.PetNextUrlPage
-import com.example.petstore.models.PetNotePage
-import com.example.petstore.models.PetOffsetPage
-import com.example.petstore.models.PetPageNumberPage
-import com.example.petstore.models.PetPassport
-import com.example.petstore.models.PetProfileUpdate
-import com.example.petstore.models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
-import com.example.petstore.models.PetTreatment
-import com.example.petstore.models.Photo
-import com.example.petstore.models.PhotoMetadata
-import com.example.petstore.models.PostNoteRequest
-import com.example.petstore.models.SetPetAvatarRequest
-import com.example.petstore.models.SetPetAvatarThumbnailRequest
-import com.example.petstore.models.Swatch
-import com.example.petstore.models.Tag
-import java.net.URI
-import com.example.petstore.api.options.AddPetOptions
-import com.example.petstore.api.options.AddPetLabelOptions
 import com.example.petstore.api.options.AddPetLabelFormOptions
+import com.example.petstore.api.options.AddPetLabelOptions
+import com.example.petstore.api.options.AddPetOptions
 import com.example.petstore.api.options.AddPetPhotosOptions
 import com.example.petstore.api.options.AddPetTreatmentOptions
 import com.example.petstore.api.options.AppendPetNoteOptions
@@ -68,8 +37,8 @@ import com.example.petstore.api.options.GetPetByIdOptions
 import com.example.petstore.api.options.GetPetByNameOptions
 import com.example.petstore.api.options.GetPetByNoteOptions
 import com.example.petstore.api.options.GetPetPassportOptions
-import com.example.petstore.api.options.GetPetPhotoOptions
 import com.example.petstore.api.options.GetPetPhotoJpegOptions
+import com.example.petstore.api.options.GetPetPhotoOptions
 import com.example.petstore.api.options.GetPetPhotoPngOptions
 import com.example.petstore.api.options.GetPetSummaryOptions
 import com.example.petstore.api.options.GetPetTagOptions
@@ -91,17 +60,40 @@ import com.example.petstore.api.options.RecordPetCatalogEntryOptions
 import com.example.petstore.api.options.RegisterPetWebhookOptions
 import com.example.petstore.api.options.SchedulePetReminderOptions
 import com.example.petstore.api.options.SearchPetsByOwnerOptions
-import com.example.petstore.api.options.SetPetAvatarOptions
 import com.example.petstore.api.options.SetPetAvatarJpegOptions
+import com.example.petstore.api.options.SetPetAvatarOptions
 import com.example.petstore.api.options.SetPetAvatarPngOptions
 import com.example.petstore.api.options.SetPetAvatarThumbnailOptions
 import com.example.petstore.api.options.SetPetPreferencesOptions
 import com.example.petstore.api.options.UpdatePetOptions
 import com.example.petstore.api.options.UpdatePetProfileOptions
 import com.example.petstore.api.options.UploadPetCertificateOptions
-import com.example.petstore.api.options.UploadPetDocumentOptions
 import com.example.petstore.api.options.UploadPetDocumentOctetOptions
+import com.example.petstore.api.options.UploadPetDocumentOptions
 import com.example.petstore.api.options.UploadPetScanOptions
+import com.example.petstore.models.Adoption
+import com.example.petstore.models.ApiResponse
+import com.example.petstore.models.Pet
+import com.example.petstore.models.PetAfterPage
+import com.example.petstore.models.PetArchivePage
+import com.example.petstore.models.PetCatalogPage
+import com.example.petstore.models.PetEventPage
+import com.example.petstore.models.PetLabel
+import com.example.petstore.models.PetMatchPage
+import com.example.petstore.models.PetNextUrlPage
+import com.example.petstore.models.PetNotePage
+import com.example.petstore.models.PetOffsetPage
+import com.example.petstore.models.PetPageNumberPage
+import com.example.petstore.models.PetPassport
+import com.example.petstore.models.PetProfileUpdate
+import com.example.petstore.models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+import com.example.petstore.models.PetTreatment
+import com.example.petstore.models.Photo
+import com.example.petstore.models.PostNoteRequest
+import com.example.petstore.models.SetPetAvatarRequest
+import com.example.petstore.models.SetPetAvatarThumbnailRequest
+import java.time.LocalDate
+import kotlin.collections.List
 
 /**
  * PetApiInterface is the contract of [PetApi]: every operation of the Pet
@@ -110,14 +102,16 @@ import com.example.petstore.api.options.UploadPetScanOptions
  * default values of the parameters live here, so an override does not restate them.
  */
 interface PetApiInterface {
-
     /**
      * The `addPet` operation.
      *
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
      */
-    suspend fun addPet(pet: Pet, options: AddPetOptions? = null): Pet
+    suspend fun addPet(
+        pet: Pet,
+        options: AddPetOptions? = null,
+    ): Pet
 
     /**
      * The `addPet` operation with its status code, headers and body.
@@ -125,7 +119,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
      */
-    suspend fun addPetWithHttpInfo(pet: Pet, options: AddPetOptions? = null): ApiResult<Pet>
+    suspend fun addPetWithHttpInfo(
+        pet: Pet,
+        options: AddPetOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * The request that `addPet` would send first, built and not sent.
@@ -133,7 +130,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
      */
-    suspend fun addPetAsRequest(pet: Pet, options: AddPetOptions? = null): BuiltRequest
+    suspend fun addPetAsRequest(
+        pet: Pet,
+        options: AddPetOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `addPet` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -141,7 +141,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: apiKeyHeader or petStoreBearer
      */
-    suspend fun addPetWithStreamingResponse(pet: Pet, options: AddPetOptions? = null): ByteStream
+    suspend fun addPetWithStreamingResponse(
+        pet: Pet,
+        options: AddPetOptions? = null,
+    ): ByteStream
 
     /**
      * The `addPetLabel` operation.
@@ -149,7 +152,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetLabel(petId: Long, petLabel: PetLabel, options: AddPetLabelOptions? = null): Unit
+    suspend fun addPetLabel(
+        petId: Long,
+        petLabel: PetLabel,
+        options: AddPetLabelOptions? = null,
+    ): Unit
 
     /**
      * The `addPetLabel` operation with its status code, headers and body.
@@ -157,7 +164,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetLabelWithHttpInfo(petId: Long, petLabel: PetLabel, options: AddPetLabelOptions? = null): ApiResult<Unit>
+    suspend fun addPetLabelWithHttpInfo(
+        petId: Long,
+        petLabel: PetLabel,
+        options: AddPetLabelOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `addPetLabel` would send first, built and not sent.
@@ -165,7 +176,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetLabelAsRequest(petId: Long, petLabel: PetLabel, options: AddPetLabelOptions? = null): BuiltRequest
+    suspend fun addPetLabelAsRequest(
+        petId: Long,
+        petLabel: PetLabel,
+        options: AddPetLabelOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `addPetLabelForm` operation.
@@ -173,7 +188,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetLabelForm(petId: Long, options: AddPetLabelFormOptions): Unit
+    suspend fun addPetLabelForm(
+        petId: Long,
+        options: AddPetLabelFormOptions,
+    ): Unit
 
     /**
      * The `addPetLabelForm` operation with its status code, headers and body.
@@ -181,7 +199,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetLabelFormWithHttpInfo(petId: Long, options: AddPetLabelFormOptions): ApiResult<Unit>
+    suspend fun addPetLabelFormWithHttpInfo(
+        petId: Long,
+        options: AddPetLabelFormOptions,
+    ): ApiResult<Unit>
 
     /**
      * The request that `addPetLabelForm` would send first, built and not sent.
@@ -189,7 +210,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetLabelFormAsRequest(petId: Long, options: AddPetLabelFormOptions): BuiltRequest
+    suspend fun addPetLabelFormAsRequest(
+        petId: Long,
+        options: AddPetLabelFormOptions,
+    ): BuiltRequest
 
     /**
      * The `addPetPhotos` operation.
@@ -197,7 +221,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetPhotos(petId: Long, options: AddPetPhotosOptions): List<Photo>
+    suspend fun addPetPhotos(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): List<Photo>
 
     /**
      * The `addPetPhotos` operation with its status code, headers and body.
@@ -205,7 +232,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetPhotosWithHttpInfo(petId: Long, options: AddPetPhotosOptions): ApiResult<List<Photo>>
+    suspend fun addPetPhotosWithHttpInfo(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): ApiResult<List<Photo>>
 
     /**
      * The request that `addPetPhotos` would send first, built and not sent.
@@ -213,7 +243,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetPhotosAsRequest(petId: Long, options: AddPetPhotosOptions): BuiltRequest
+    suspend fun addPetPhotosAsRequest(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): BuiltRequest
 
     /**
      * The `addPetPhotos` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -221,7 +254,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun addPetPhotosWithStreamingResponse(petId: Long, options: AddPetPhotosOptions): ByteStream
+    suspend fun addPetPhotosWithStreamingResponse(
+        petId: Long,
+        options: AddPetPhotosOptions,
+    ): ByteStream
 
     /**
      * The `addPetTreatment` operation.
@@ -229,7 +265,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
      */
-    suspend fun addPetTreatment(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions? = null): PetTreatment
+    suspend fun addPetTreatment(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions? = null,
+    ): PetTreatment
 
     /**
      * The `addPetTreatment` operation with its status code, headers and body.
@@ -237,7 +277,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
      */
-    suspend fun addPetTreatmentWithHttpInfo(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions? = null): ApiResult<PetTreatment>
+    suspend fun addPetTreatmentWithHttpInfo(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions? = null,
+    ): ApiResult<PetTreatment>
 
     /**
      * The request that `addPetTreatment` would send first, built and not sent.
@@ -245,7 +289,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
      */
-    suspend fun addPetTreatmentAsRequest(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions? = null): BuiltRequest
+    suspend fun addPetTreatmentAsRequest(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `addPetTreatment` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -253,7 +301,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petstore_auth (write:pets)
      */
-    suspend fun addPetTreatmentWithStreamingResponse(petId: Long, petTreatment: PetTreatment, options: AddPetTreatmentOptions? = null): ByteStream
+    suspend fun addPetTreatmentWithStreamingResponse(
+        petId: Long,
+        petTreatment: PetTreatment,
+        options: AddPetTreatmentOptions? = null,
+    ): ByteStream
 
     /**
      * The `appendPetNote` operation.
@@ -261,7 +313,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun appendPetNote(petId: Long, options: AppendPetNoteOptions? = null): Unit
+    suspend fun appendPetNote(
+        petId: Long,
+        options: AppendPetNoteOptions? = null,
+    ): Unit
 
     /**
      * The `appendPetNote` operation with its status code, headers and body.
@@ -269,7 +324,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun appendPetNoteWithHttpInfo(petId: Long, options: AppendPetNoteOptions? = null): ApiResult<Unit>
+    suspend fun appendPetNoteWithHttpInfo(
+        petId: Long,
+        options: AppendPetNoteOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `appendPetNote` would send first, built and not sent.
@@ -277,7 +335,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun appendPetNoteAsRequest(petId: Long, options: AppendPetNoteOptions? = null): BuiltRequest
+    suspend fun appendPetNoteAsRequest(
+        petId: Long,
+        options: AppendPetNoteOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `attachPetFiles` operation.
@@ -285,7 +346,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetFiles(petId: Long, options: AttachPetFilesOptions): ApiResponse
+    suspend fun attachPetFiles(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): ApiResponse
 
     /**
      * The `attachPetFiles` operation with its status code, headers and body.
@@ -293,7 +357,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetFilesWithHttpInfo(petId: Long, options: AttachPetFilesOptions): ApiResult<ApiResponse>
+    suspend fun attachPetFilesWithHttpInfo(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): ApiResult<ApiResponse>
 
     /**
      * The request that `attachPetFiles` would send first, built and not sent.
@@ -301,7 +368,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetFilesAsRequest(petId: Long, options: AttachPetFilesOptions): BuiltRequest
+    suspend fun attachPetFilesAsRequest(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): BuiltRequest
 
     /**
      * The `attachPetFiles` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -309,7 +379,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetFilesWithStreamingResponse(petId: Long, options: AttachPetFilesOptions): ByteStream
+    suspend fun attachPetFilesWithStreamingResponse(
+        petId: Long,
+        options: AttachPetFilesOptions,
+    ): ByteStream
 
     /**
      * The `attachPetImage` operation.
@@ -317,7 +390,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetImage(petId: Long, options: AttachPetImageOptions): ApiResponse
+    suspend fun attachPetImage(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): ApiResponse
 
     /**
      * The `attachPetImage` operation with its status code, headers and body.
@@ -325,7 +401,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetImageWithHttpInfo(petId: Long, options: AttachPetImageOptions): ApiResult<ApiResponse>
+    suspend fun attachPetImageWithHttpInfo(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): ApiResult<ApiResponse>
 
     /**
      * The request that `attachPetImage` would send first, built and not sent.
@@ -333,7 +412,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetImageAsRequest(petId: Long, options: AttachPetImageOptions): BuiltRequest
+    suspend fun attachPetImageAsRequest(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): BuiltRequest
 
     /**
      * The `attachPetImage` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -341,7 +423,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun attachPetImageWithStreamingResponse(petId: Long, options: AttachPetImageOptions): ByteStream
+    suspend fun attachPetImageWithStreamingResponse(
+        petId: Long,
+        options: AttachPetImageOptions,
+    ): ByteStream
 
     /**
      * The `createAdoption` operation.
@@ -349,7 +434,10 @@ interface PetApiInterface {
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoption(adoption: Adoption, options: CreateAdoptionOptions? = null): Adoption
+    suspend fun createAdoption(
+        adoption: Adoption,
+        options: CreateAdoptionOptions? = null,
+    ): Adoption
 
     /**
      * The `createAdoption` operation with its status code, headers and body.
@@ -357,7 +445,10 @@ interface PetApiInterface {
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoptionWithHttpInfo(adoption: Adoption, options: CreateAdoptionOptions? = null): ApiResult<Adoption>
+    suspend fun createAdoptionWithHttpInfo(
+        adoption: Adoption,
+        options: CreateAdoptionOptions? = null,
+    ): ApiResult<Adoption>
 
     /**
      * The request that `createAdoption` would send first, built and not sent.
@@ -365,7 +456,10 @@ interface PetApiInterface {
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoptionAsRequest(adoption: Adoption, options: CreateAdoptionOptions? = null): BuiltRequest
+    suspend fun createAdoptionAsRequest(
+        adoption: Adoption,
+        options: CreateAdoptionOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `createAdoption` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -373,7 +467,10 @@ interface PetApiInterface {
      * - Tags: adoptions, pet
      * - Security: adoptionAuth (adoptions:write)
      */
-    suspend fun createAdoptionWithStreamingResponse(adoption: Adoption, options: CreateAdoptionOptions? = null): ByteStream
+    suspend fun createAdoptionWithStreamingResponse(
+        adoption: Adoption,
+        options: CreateAdoptionOptions? = null,
+    ): ByteStream
 
     /**
      * The `deletePet` operation.
@@ -381,7 +478,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
      */
-    suspend fun deletePet(petId: Long, options: DeletePetOptions? = null): Unit
+    suspend fun deletePet(
+        petId: Long,
+        options: DeletePetOptions? = null,
+    ): Unit
 
     /**
      * The `deletePet` operation with its status code, headers and body.
@@ -389,7 +489,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
      */
-    suspend fun deletePetWithHttpInfo(petId: Long, options: DeletePetOptions? = null): ApiResult<Unit>
+    suspend fun deletePetWithHttpInfo(
+        petId: Long,
+        options: DeletePetOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `deletePet` would send first, built and not sent.
@@ -397,7 +500,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: adminBasic or machineAuth (pets:write)
      */
-    suspend fun deletePetAsRequest(petId: Long, options: DeletePetOptions? = null): BuiltRequest
+    suspend fun deletePetAsRequest(
+        petId: Long,
+        options: DeletePetOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `downloadPetDocument` operation.
@@ -405,7 +511,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun downloadPetDocument(petId: Long, documentId: Long, options: DownloadPetDocumentOptions? = null): ByteStream
+    suspend fun downloadPetDocument(
+        petId: Long,
+        documentId: Long,
+        options: DownloadPetDocumentOptions? = null,
+    ): ByteStream
 
     /**
      * The `downloadPetDocument` operation with its status code, headers and body.
@@ -413,7 +523,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun downloadPetDocumentWithHttpInfo(petId: Long, documentId: Long, options: DownloadPetDocumentOptions? = null): ApiResult<ByteStream>
+    suspend fun downloadPetDocumentWithHttpInfo(
+        petId: Long,
+        documentId: Long,
+        options: DownloadPetDocumentOptions? = null,
+    ): ApiResult<ByteStream>
 
     /**
      * The request that `downloadPetDocument` would send first, built and not sent.
@@ -421,7 +535,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun downloadPetDocumentAsRequest(petId: Long, documentId: Long, options: DownloadPetDocumentOptions? = null): BuiltRequest
+    suspend fun downloadPetDocumentAsRequest(
+        petId: Long,
+        documentId: Long,
+        options: DownloadPetDocumentOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `findPetsBornOn` operation.
@@ -429,7 +547,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun findPetsBornOn(bornOn: LocalDate, options: FindPetsBornOnOptions? = null): List<Pet>
+    suspend fun findPetsBornOn(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions? = null,
+    ): List<Pet>
 
     /**
      * The `findPetsBornOn` operation with its status code, headers and body.
@@ -437,7 +558,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun findPetsBornOnWithHttpInfo(bornOn: LocalDate, options: FindPetsBornOnOptions? = null): ApiResult<List<Pet>>
+    suspend fun findPetsBornOnWithHttpInfo(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions? = null,
+    ): ApiResult<List<Pet>>
 
     /**
      * The request that `findPetsBornOn` would send first, built and not sent.
@@ -445,7 +569,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun findPetsBornOnAsRequest(bornOn: LocalDate, options: FindPetsBornOnOptions? = null): BuiltRequest
+    suspend fun findPetsBornOnAsRequest(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `findPetsBornOn` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -453,7 +580,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun findPetsBornOnWithStreamingResponse(bornOn: LocalDate, options: FindPetsBornOnOptions? = null): ByteStream
+    suspend fun findPetsBornOnWithStreamingResponse(
+        bornOn: LocalDate,
+        options: FindPetsBornOnOptions? = null,
+    ): ByteStream
 
     /**
      * The `findPetsByStatus` operation.
@@ -512,12 +642,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getExternalPetInfo(petId: Long, options: GetExternalPetInfoOptions? = null): Pet {
-        return getExternalPetInfo(petId = petId, options = options, server = null)
-    }
+    suspend fun getExternalPetInfo(
+        petId: Long,
+        options: GetExternalPetInfoOptions? = null,
+    ): Pet = getExternalPetInfo(petId = petId, options = options, server = null)
 
     /**
      * Same as [getExternalPetInfoWithHttpInfo] but sends the request to the default server.
@@ -532,12 +677,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getExternalPetInfoWithHttpInfo(petId: Long, options: GetExternalPetInfoOptions? = null): ApiResult<Pet> {
-        return getExternalPetInfoWithHttpInfo(petId = petId, options = options, server = null)
-    }
+    suspend fun getExternalPetInfoWithHttpInfo(
+        petId: Long,
+        options: GetExternalPetInfoOptions? = null,
+    ): ApiResult<Pet> = getExternalPetInfoWithHttpInfo(petId = petId, options = options, server = null)
 
     /**
      * The `getExternalPetInfo` operation.
@@ -545,7 +705,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getExternalPetInfo(petId: Long, server: PetApi.GetExternalPetInfoServer? = null, options: GetExternalPetInfoOptions? = null): Pet
+    suspend fun getExternalPetInfo(
+        petId: Long,
+        server: PetApi.GetExternalPetInfoServer? = null,
+        options: GetExternalPetInfoOptions? = null,
+    ): Pet
 
     /**
      * The `getExternalPetInfo` operation with its status code, headers and body.
@@ -553,7 +717,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getExternalPetInfoWithHttpInfo(petId: Long, server: PetApi.GetExternalPetInfoServer? = null, options: GetExternalPetInfoOptions? = null): ApiResult<Pet>
+    suspend fun getExternalPetInfoWithHttpInfo(
+        petId: Long,
+        server: PetApi.GetExternalPetInfoServer? = null,
+        options: GetExternalPetInfoOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * Same as [getExternalPetInfoAsRequest] but builds the request for the default server.
@@ -568,11 +736,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getExternalPetInfoAsRequest(petId: Long, options: GetExternalPetInfoOptions? = null): BuiltRequest =
-        getExternalPetInfoAsRequest(petId = petId, options = options, server = null)
+    suspend fun getExternalPetInfoAsRequest(
+        petId: Long,
+        options: GetExternalPetInfoOptions? = null,
+    ): BuiltRequest = getExternalPetInfoAsRequest(petId = petId, options = options, server = null)
 
     /**
      * The request that `getExternalPetInfo` would send first, built and not sent.
@@ -580,7 +764,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getExternalPetInfoAsRequest(petId: Long, server: PetApi.GetExternalPetInfoServer? = null, options: GetExternalPetInfoOptions? = null): BuiltRequest
+    suspend fun getExternalPetInfoAsRequest(
+        petId: Long,
+        server: PetApi.GetExternalPetInfoServer? = null,
+        options: GetExternalPetInfoOptions? = null,
+    ): BuiltRequest
 
     /**
      * Same as [getExternalPetInfoWithStreamingResponse] but sends the request to the default server.
@@ -595,11 +783,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get external pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getExternalPetInfoWithStreamingResponse(petId: Long, options: GetExternalPetInfoOptions? = null): ByteStream =
-        getExternalPetInfoWithStreamingResponse(petId = petId, options = options, server = null)
+    suspend fun getExternalPetInfoWithStreamingResponse(
+        petId: Long,
+        options: GetExternalPetInfoOptions? = null,
+    ): ByteStream = getExternalPetInfoWithStreamingResponse(petId = petId, options = options, server = null)
 
     /**
      * The `getExternalPetInfo` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -607,7 +811,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getExternalPetInfoWithStreamingResponse(petId: Long, server: PetApi.GetExternalPetInfoServer? = null, options: GetExternalPetInfoOptions? = null): ByteStream
+    suspend fun getExternalPetInfoWithStreamingResponse(
+        petId: Long,
+        server: PetApi.GetExternalPetInfoServer? = null,
+        options: GetExternalPetInfoOptions? = null,
+    ): ByteStream
 
     /**
      * Same as [getMultiServerPetInfo] but sends the request to the default server.
@@ -622,12 +830,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getMultiServerPetInfo(petId: Long, options: GetMultiServerPetInfoOptions? = null): Pet {
-        return getMultiServerPetInfo(petId = petId, options = options, server = null)
-    }
+    suspend fun getMultiServerPetInfo(
+        petId: Long,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): Pet = getMultiServerPetInfo(petId = petId, options = options, server = null)
 
     /**
      * Same as [getMultiServerPetInfoWithHttpInfo] but sends the request to the default server.
@@ -642,12 +865,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getMultiServerPetInfoWithHttpInfo(petId: Long, options: GetMultiServerPetInfoOptions? = null): ApiResult<Pet> {
-        return getMultiServerPetInfoWithHttpInfo(petId = petId, options = options, server = null)
-    }
+    suspend fun getMultiServerPetInfoWithHttpInfo(
+        petId: Long,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): ApiResult<Pet> = getMultiServerPetInfoWithHttpInfo(petId = petId, options = options, server = null)
 
     /**
      * The `getMultiServerPetInfo` operation.
@@ -655,7 +893,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getMultiServerPetInfo(petId: Long, server: PetApi.GetMultiServerPetInfoServer? = null, options: GetMultiServerPetInfoOptions? = null): Pet
+    suspend fun getMultiServerPetInfo(
+        petId: Long,
+        server: PetApi.GetMultiServerPetInfoServer? = null,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): Pet
 
     /**
      * The `getMultiServerPetInfo` operation with its status code, headers and body.
@@ -663,7 +905,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getMultiServerPetInfoWithHttpInfo(petId: Long, server: PetApi.GetMultiServerPetInfoServer? = null, options: GetMultiServerPetInfoOptions? = null): ApiResult<Pet>
+    suspend fun getMultiServerPetInfoWithHttpInfo(
+        petId: Long,
+        server: PetApi.GetMultiServerPetInfoServer? = null,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * Same as [getMultiServerPetInfoAsRequest] but builds the request for the default server.
@@ -678,11 +924,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getMultiServerPetInfoAsRequest(petId: Long, options: GetMultiServerPetInfoOptions? = null): BuiltRequest =
-        getMultiServerPetInfoAsRequest(petId = petId, options = options, server = null)
+    suspend fun getMultiServerPetInfoAsRequest(
+        petId: Long,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): BuiltRequest = getMultiServerPetInfoAsRequest(petId = petId, options = options, server = null)
 
     /**
      * The request that `getMultiServerPetInfo` would send first, built and not sent.
@@ -690,7 +952,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getMultiServerPetInfoAsRequest(petId: Long, server: PetApi.GetMultiServerPetInfoServer? = null, options: GetMultiServerPetInfoOptions? = null): BuiltRequest
+    suspend fun getMultiServerPetInfoAsRequest(
+        petId: Long,
+        server: PetApi.GetMultiServerPetInfoServer? = null,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): BuiltRequest
 
     /**
      * Same as [getMultiServerPetInfoWithStreamingResponse] but sends the request to the default server.
@@ -705,11 +971,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get multi-server pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getMultiServerPetInfoWithStreamingResponse(petId: Long, options: GetMultiServerPetInfoOptions? = null): ByteStream =
-        getMultiServerPetInfoWithStreamingResponse(petId = petId, options = options, server = null)
+    suspend fun getMultiServerPetInfoWithStreamingResponse(
+        petId: Long,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): ByteStream = getMultiServerPetInfoWithStreamingResponse(petId = petId, options = options, server = null)
 
     /**
      * The `getMultiServerPetInfo` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -717,7 +999,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getMultiServerPetInfoWithStreamingResponse(petId: Long, server: PetApi.GetMultiServerPetInfoServer? = null, options: GetMultiServerPetInfoOptions? = null): ByteStream
+    suspend fun getMultiServerPetInfoWithStreamingResponse(
+        petId: Long,
+        server: PetApi.GetMultiServerPetInfoServer? = null,
+        options: GetMultiServerPetInfoOptions? = null,
+    ): ByteStream
 
     /**
      * The `getPetAvatar` operation.
@@ -725,7 +1011,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetAvatar(petId: Long, options: GetPetAvatarOptions? = null): ByteStream
+    suspend fun getPetAvatar(
+        petId: Long,
+        options: GetPetAvatarOptions? = null,
+    ): ByteStream
 
     /**
      * The `getPetAvatar` operation with its status code, headers and body.
@@ -733,7 +1022,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetAvatarWithHttpInfo(petId: Long, options: GetPetAvatarOptions? = null): ApiResult<ByteStream>
+    suspend fun getPetAvatarWithHttpInfo(
+        petId: Long,
+        options: GetPetAvatarOptions? = null,
+    ): ApiResult<ByteStream>
 
     /**
      * The request that `getPetAvatar` would send first, built and not sent.
@@ -741,7 +1033,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetAvatarAsRequest(petId: Long, options: GetPetAvatarOptions? = null): BuiltRequest
+    suspend fun getPetAvatarAsRequest(
+        petId: Long,
+        options: GetPetAvatarOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `getPetAvatarThumbnail` operation.
@@ -749,7 +1044,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetAvatarThumbnail(petId: Long, options: GetPetAvatarThumbnailOptions? = null): ByteArray
+    suspend fun getPetAvatarThumbnail(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions? = null,
+    ): ByteArray
 
     /**
      * The `getPetAvatarThumbnail` operation with its status code, headers and body.
@@ -757,7 +1055,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetAvatarThumbnailWithHttpInfo(petId: Long, options: GetPetAvatarThumbnailOptions? = null): ApiResult<ByteArray>
+    suspend fun getPetAvatarThumbnailWithHttpInfo(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions? = null,
+    ): ApiResult<ByteArray>
 
     /**
      * The request that `getPetAvatarThumbnail` would send first, built and not sent.
@@ -765,7 +1066,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetAvatarThumbnailAsRequest(petId: Long, options: GetPetAvatarThumbnailOptions? = null): BuiltRequest
+    suspend fun getPetAvatarThumbnailAsRequest(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `getPetAvatarThumbnail` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -773,7 +1077,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetAvatarThumbnailWithStreamingResponse(petId: Long, options: GetPetAvatarThumbnailOptions? = null): ByteStream
+    suspend fun getPetAvatarThumbnailWithStreamingResponse(
+        petId: Long,
+        options: GetPetAvatarThumbnailOptions? = null,
+    ): ByteStream
 
     /**
      * Same as [getPetById] but sends the request to the default server.
@@ -790,12 +1097,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getPetById(petId: Long, options: GetPetByIdOptions? = null): Pet {
-        return getPetById(petId = petId, options = options, server = null)
-    }
+    suspend fun getPetById(
+        petId: Long,
+        options: GetPetByIdOptions? = null,
+    ): Pet = getPetById(petId = petId, options = options, server = null)
 
     /**
      * Same as [getPetByIdWithHttpInfo] but sends the request to the default server.
@@ -812,12 +1134,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getPetByIdWithHttpInfo(petId: Long, options: GetPetByIdOptions? = null): ApiResult<Pet> {
-        return getPetByIdWithHttpInfo(petId = petId, options = options, server = null)
-    }
+    suspend fun getPetByIdWithHttpInfo(
+        petId: Long,
+        options: GetPetByIdOptions? = null,
+    ): ApiResult<Pet> = getPetByIdWithHttpInfo(petId = petId, options = options, server = null)
 
     /**
      * The `getPetById` operation.
@@ -827,7 +1164,11 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      */
     @Deprecated("This operation is deprecated.")
-    suspend fun getPetById(petId: Long, server: PetApi.GetPetByIdServer? = null, options: GetPetByIdOptions? = null): Pet
+    suspend fun getPetById(
+        petId: Long,
+        server: PetApi.GetPetByIdServer? = null,
+        options: GetPetByIdOptions? = null,
+    ): Pet
 
     /**
      * The `getPetById` operation with its status code, headers and body.
@@ -837,7 +1178,11 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      */
     @Deprecated("This operation is deprecated.")
-    suspend fun getPetByIdWithHttpInfo(petId: Long, server: PetApi.GetPetByIdServer? = null, options: GetPetByIdOptions? = null): ApiResult<Pet>
+    suspend fun getPetByIdWithHttpInfo(
+        petId: Long,
+        server: PetApi.GetPetByIdServer? = null,
+        options: GetPetByIdOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * Same as [getPetByIdAsRequest] but builds the request for the default server.
@@ -854,11 +1199,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getPetByIdAsRequest(petId: Long, options: GetPetByIdOptions? = null): BuiltRequest =
-        getPetByIdAsRequest(petId = petId, options = options, server = null)
+    suspend fun getPetByIdAsRequest(
+        petId: Long,
+        options: GetPetByIdOptions? = null,
+    ): BuiltRequest = getPetByIdAsRequest(petId = petId, options = options, server = null)
 
     /**
      * The request that `getPetById` would send first, built and not sent.
@@ -868,7 +1229,11 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      */
     @Deprecated("This operation is deprecated.")
-    suspend fun getPetByIdAsRequest(petId: Long, server: PetApi.GetPetByIdServer? = null, options: GetPetByIdOptions? = null): BuiltRequest
+    suspend fun getPetByIdAsRequest(
+        petId: Long,
+        server: PetApi.GetPetByIdServer? = null,
+        options: GetPetByIdOptions? = null,
+    ): BuiltRequest
 
     /**
      * Same as [getPetByIdWithStreamingResponse] but sends the request to the default server.
@@ -885,11 +1250,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Find pet by ID",
         deprecated = true,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getPetByIdWithStreamingResponse(petId: Long, options: GetPetByIdOptions? = null): ByteStream =
-        getPetByIdWithStreamingResponse(petId = petId, options = options, server = null)
+    suspend fun getPetByIdWithStreamingResponse(
+        petId: Long,
+        options: GetPetByIdOptions? = null,
+    ): ByteStream = getPetByIdWithStreamingResponse(petId = petId, options = options, server = null)
 
     /**
      * The `getPetById` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -899,7 +1280,11 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      */
     @Deprecated("This operation is deprecated.")
-    suspend fun getPetByIdWithStreamingResponse(petId: Long, server: PetApi.GetPetByIdServer? = null, options: GetPetByIdOptions? = null): ByteStream
+    suspend fun getPetByIdWithStreamingResponse(
+        petId: Long,
+        server: PetApi.GetPetByIdServer? = null,
+        options: GetPetByIdOptions? = null,
+    ): ByteStream
 
     /**
      * The `getPetByName` operation.
@@ -907,7 +1292,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetByName(name: String, options: GetPetByNameOptions): Pet
+    suspend fun getPetByName(
+        name: String,
+        options: GetPetByNameOptions,
+    ): Pet
 
     /**
      * The `getPetByName` operation with its status code, headers and body.
@@ -915,7 +1303,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetByNameWithHttpInfo(name: String, options: GetPetByNameOptions): ApiResult<Pet>
+    suspend fun getPetByNameWithHttpInfo(
+        name: String,
+        options: GetPetByNameOptions,
+    ): ApiResult<Pet>
 
     /**
      * The request that `getPetByName` would send first, built and not sent.
@@ -923,7 +1314,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetByNameAsRequest(name: String, options: GetPetByNameOptions): BuiltRequest
+    suspend fun getPetByNameAsRequest(
+        name: String,
+        options: GetPetByNameOptions,
+    ): BuiltRequest
 
     /**
      * The `getPetByName` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -931,7 +1325,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetByNameWithStreamingResponse(name: String, options: GetPetByNameOptions): ByteStream
+    suspend fun getPetByNameWithStreamingResponse(
+        name: String,
+        options: GetPetByNameOptions,
+    ): ByteStream
 
     /**
      * The `getPetByNote` operation.
@@ -972,7 +1369,10 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
      */
-    suspend fun getPetPassport(petId: Long, options: GetPetPassportOptions? = null): PetPassport
+    suspend fun getPetPassport(
+        petId: Long,
+        options: GetPetPassportOptions? = null,
+    ): PetPassport
 
     /**
      * The `getPetPassport` operation with its status code, headers and body.
@@ -981,7 +1381,10 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
      */
-    suspend fun getPetPassportWithHttpInfo(petId: Long, options: GetPetPassportOptions? = null): ApiResult<PetPassport>
+    suspend fun getPetPassportWithHttpInfo(
+        petId: Long,
+        options: GetPetPassportOptions? = null,
+    ): ApiResult<PetPassport>
 
     /**
      * The request that `getPetPassport` would send first, built and not sent.
@@ -990,7 +1393,10 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
      */
-    suspend fun getPetPassportAsRequest(petId: Long, options: GetPetPassportOptions? = null): BuiltRequest
+    suspend fun getPetPassportAsRequest(
+        petId: Long,
+        options: GetPetPassportOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `getPetPassport` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -999,7 +1405,10 @@ interface PetApiInterface {
      * - Security: petStoreBasic or petStoreBearer
      * - Extensions: x-fern-availability="beta"
      */
-    suspend fun getPetPassportWithStreamingResponse(petId: Long, options: GetPetPassportOptions? = null): ByteStream
+    suspend fun getPetPassportWithStreamingResponse(
+        petId: Long,
+        options: GetPetPassportOptions? = null,
+    ): ByteStream
 
     /**
      * The `getPetPhoto` operation.
@@ -1007,7 +1416,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhoto(petId: Long, photoId: Long, options: GetPetPhotoOptions? = null): ByteStream
+    suspend fun getPetPhoto(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoOptions? = null,
+    ): ByteStream
 
     /**
      * The `getPetPhoto` operation with its status code, headers and body.
@@ -1015,7 +1428,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoWithHttpInfo(petId: Long, photoId: Long, options: GetPetPhotoOptions? = null): ApiResult<ByteStream>
+    suspend fun getPetPhotoWithHttpInfo(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoOptions? = null,
+    ): ApiResult<ByteStream>
 
     /**
      * The request that `getPetPhoto` would send first, built and not sent.
@@ -1023,7 +1440,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoAsRequest(petId: Long, photoId: Long, options: GetPetPhotoOptions? = null): BuiltRequest
+    suspend fun getPetPhotoAsRequest(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `getPetPhotoJpeg` operation.
@@ -1031,7 +1452,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoJpeg(petId: Long, photoId: Long, options: GetPetPhotoJpegOptions? = null): ByteStream
+    suspend fun getPetPhotoJpeg(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoJpegOptions? = null,
+    ): ByteStream
 
     /**
      * The `getPetPhotoJpeg` operation with its status code, headers and body.
@@ -1039,7 +1464,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoJpegWithHttpInfo(petId: Long, photoId: Long, options: GetPetPhotoJpegOptions? = null): ApiResult<ByteStream>
+    suspend fun getPetPhotoJpegWithHttpInfo(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoJpegOptions? = null,
+    ): ApiResult<ByteStream>
 
     /**
      * The request that `getPetPhotoJpeg` would send first, built and not sent.
@@ -1047,7 +1476,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoJpegAsRequest(petId: Long, photoId: Long, options: GetPetPhotoJpegOptions? = null): BuiltRequest
+    suspend fun getPetPhotoJpegAsRequest(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoJpegOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `getPetPhotoPng` operation.
@@ -1055,7 +1488,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoPng(petId: Long, photoId: Long, options: GetPetPhotoPngOptions? = null): ByteStream
+    suspend fun getPetPhotoPng(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoPngOptions? = null,
+    ): ByteStream
 
     /**
      * The `getPetPhotoPng` operation with its status code, headers and body.
@@ -1063,7 +1500,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoPngWithHttpInfo(petId: Long, photoId: Long, options: GetPetPhotoPngOptions? = null): ApiResult<ByteStream>
+    suspend fun getPetPhotoPngWithHttpInfo(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoPngOptions? = null,
+    ): ApiResult<ByteStream>
 
     /**
      * The request that `getPetPhotoPng` would send first, built and not sent.
@@ -1071,7 +1512,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetPhotoPngAsRequest(petId: Long, photoId: Long, options: GetPetPhotoPngOptions? = null): BuiltRequest
+    suspend fun getPetPhotoPngAsRequest(
+        petId: Long,
+        photoId: Long,
+        options: GetPetPhotoPngOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `getPetSummary` operation.
@@ -1079,7 +1524,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetSummary(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): String
+    suspend fun getPetSummary(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): String
 
     /**
      * The `getPetSummary` operation with its status code, headers and body.
@@ -1087,7 +1536,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetSummaryWithHttpInfo(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): ApiResult<String>
+    suspend fun getPetSummaryWithHttpInfo(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): ApiResult<String>
 
     /**
      * The request that `getPetSummary` would send first, built and not sent.
@@ -1095,7 +1548,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetSummaryAsRequest(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): BuiltRequest
+    suspend fun getPetSummaryAsRequest(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): BuiltRequest
 
     /**
      * The `getPetSummary` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -1103,7 +1560,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetSummaryWithStreamingResponse(petId: Long, asOf: LocalDate, options: GetPetSummaryOptions): ByteStream
+    suspend fun getPetSummaryWithStreamingResponse(
+        petId: Long,
+        asOf: LocalDate,
+        options: GetPetSummaryOptions,
+    ): ByteStream
 
     /**
      * The `getPetTag` operation.
@@ -1111,7 +1572,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetTag(petId: Long, tagName: String, options: GetPetTagOptions? = null): Pet
+    suspend fun getPetTag(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions? = null,
+    ): Pet
 
     /**
      * The `getPetTag` operation with its status code, headers and body.
@@ -1119,7 +1584,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetTagWithHttpInfo(petId: Long, tagName: String, options: GetPetTagOptions? = null): ApiResult<Pet>
+    suspend fun getPetTagWithHttpInfo(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * The request that `getPetTag` would send first, built and not sent.
@@ -1127,7 +1596,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetTagAsRequest(petId: Long, tagName: String, options: GetPetTagOptions? = null): BuiltRequest
+    suspend fun getPetTagAsRequest(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `getPetTag` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -1135,7 +1608,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getPetTagWithStreamingResponse(petId: Long, tagName: String, options: GetPetTagOptions? = null): ByteStream
+    suspend fun getPetTagWithStreamingResponse(
+        petId: Long,
+        tagName: String,
+        options: GetPetTagOptions? = null,
+    ): ByteStream
 
     /**
      * Same as [getStagingPetInfo] but sends the request to the default server.
@@ -1150,12 +1627,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getStagingPetInfo(petId: Long, options: GetStagingPetInfoOptions? = null): Pet {
-        return getStagingPetInfo(petId = petId, options = options, server = null)
-    }
+    suspend fun getStagingPetInfo(
+        petId: Long,
+        options: GetStagingPetInfoOptions? = null,
+    ): Pet = getStagingPetInfo(petId = petId, options = options, server = null)
 
     /**
      * Same as [getStagingPetInfoWithHttpInfo] but sends the request to the default server.
@@ -1170,12 +1662,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getStagingPetInfoWithHttpInfo(petId: Long, options: GetStagingPetInfoOptions? = null): ApiResult<Pet> {
-        return getStagingPetInfoWithHttpInfo(petId = petId, options = options, server = null)
-    }
+    suspend fun getStagingPetInfoWithHttpInfo(
+        petId: Long,
+        options: GetStagingPetInfoOptions? = null,
+    ): ApiResult<Pet> = getStagingPetInfoWithHttpInfo(petId = petId, options = options, server = null)
 
     /**
      * The `getStagingPetInfo` operation.
@@ -1183,7 +1690,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getStagingPetInfo(petId: Long, server: PetApi.GetStagingPetInfoServer? = null, options: GetStagingPetInfoOptions? = null): Pet
+    suspend fun getStagingPetInfo(
+        petId: Long,
+        server: PetApi.GetStagingPetInfoServer? = null,
+        options: GetStagingPetInfoOptions? = null,
+    ): Pet
 
     /**
      * The `getStagingPetInfo` operation with its status code, headers and body.
@@ -1191,7 +1702,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getStagingPetInfoWithHttpInfo(petId: Long, server: PetApi.GetStagingPetInfoServer? = null, options: GetStagingPetInfoOptions? = null): ApiResult<Pet>
+    suspend fun getStagingPetInfoWithHttpInfo(
+        petId: Long,
+        server: PetApi.GetStagingPetInfoServer? = null,
+        options: GetStagingPetInfoOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * Same as [getStagingPetInfoAsRequest] but builds the request for the default server.
@@ -1206,11 +1721,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getStagingPetInfoAsRequest(petId: Long, options: GetStagingPetInfoOptions? = null): BuiltRequest =
-        getStagingPetInfoAsRequest(petId = petId, options = options, server = null)
+    suspend fun getStagingPetInfoAsRequest(
+        petId: Long,
+        options: GetStagingPetInfoOptions? = null,
+    ): BuiltRequest = getStagingPetInfoAsRequest(petId = petId, options = options, server = null)
 
     /**
      * The request that `getStagingPetInfo` would send first, built and not sent.
@@ -1218,7 +1749,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getStagingPetInfoAsRequest(petId: Long, server: PetApi.GetStagingPetInfoServer? = null, options: GetStagingPetInfoOptions? = null): BuiltRequest
+    suspend fun getStagingPetInfoAsRequest(
+        petId: Long,
+        server: PetApi.GetStagingPetInfoServer? = null,
+        options: GetStagingPetInfoOptions? = null,
+    ): BuiltRequest
 
     /**
      * Same as [getStagingPetInfoWithStreamingResponse] but sends the request to the default server.
@@ -1233,11 +1768,27 @@ interface PetApiInterface {
         tags = ["pet"],
         summary = "Get staging pet info",
         deprecated = false,
-        security = [com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBasic", [])]), com.example.petstore.OperationDetails.Alternative([com.example.petstore.OperationDetails.Requirement("petStoreBearer", [])])],
+        security = [
+            com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBasic", []),
+                    ],
+                ), com.example.petstore.OperationDetails
+                .Alternative(
+                    [
+                        com.example.petstore.OperationDetails
+                            .Requirement("petStoreBearer", []),
+                    ],
+                ),
+        ],
         extensions = [],
     )
-    suspend fun getStagingPetInfoWithStreamingResponse(petId: Long, options: GetStagingPetInfoOptions? = null): ByteStream =
-        getStagingPetInfoWithStreamingResponse(petId = petId, options = options, server = null)
+    suspend fun getStagingPetInfoWithStreamingResponse(
+        petId: Long,
+        options: GetStagingPetInfoOptions? = null,
+    ): ByteStream = getStagingPetInfoWithStreamingResponse(petId = petId, options = options, server = null)
 
     /**
      * The `getStagingPetInfo` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -1245,7 +1796,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun getStagingPetInfoWithStreamingResponse(petId: Long, server: PetApi.GetStagingPetInfoServer? = null, options: GetStagingPetInfoOptions? = null): ByteStream
+    suspend fun getStagingPetInfoWithStreamingResponse(
+        petId: Long,
+        server: PetApi.GetStagingPetInfoServer? = null,
+        options: GetStagingPetInfoOptions? = null,
+    ): ByteStream
 
     /**
      * The `listPetArchive` operation.
@@ -1649,42 +2204,60 @@ interface PetApiInterface {
      *
      * - Tags: pet
      */
-    suspend fun postNote(postNoteRequest: PostNoteRequest, options: PostNoteOptions? = null): Unit
+    suspend fun postNote(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteOptions? = null,
+    ): Unit
 
     /**
      * The `postNote` operation with its status code, headers and body.
      *
      * - Tags: pet
      */
-    suspend fun postNoteWithHttpInfo(postNoteRequest: PostNoteRequest, options: PostNoteOptions? = null): ApiResult<Unit>
+    suspend fun postNoteWithHttpInfo(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `postNote` would send first, built and not sent.
      *
      * - Tags: pet
      */
-    suspend fun postNoteAsRequest(postNoteRequest: PostNoteRequest, options: PostNoteOptions? = null): BuiltRequest
+    suspend fun postNoteAsRequest(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `postNoteXml` operation.
      *
      * - Tags: pet
      */
-    suspend fun postNoteXml(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions? = null): Unit
+    suspend fun postNoteXml(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteXmlOptions? = null,
+    ): Unit
 
     /**
      * The `postNoteXml` operation with its status code, headers and body.
      *
      * - Tags: pet
      */
-    suspend fun postNoteXmlWithHttpInfo(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions? = null): ApiResult<Unit>
+    suspend fun postNoteXmlWithHttpInfo(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteXmlOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `postNoteXml` would send first, built and not sent.
      *
      * - Tags: pet
      */
-    suspend fun postNoteXmlAsRequest(postNoteRequest: PostNoteRequest, options: PostNoteXmlOptions? = null): BuiltRequest
+    suspend fun postNoteXmlAsRequest(
+        postNoteRequest: PostNoteRequest,
+        options: PostNoteXmlOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `readPetAsMachine` operation.
@@ -1692,7 +2265,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: machineAuth (pets:read)
      */
-    suspend fun readPetAsMachine(petId: Long, options: ReadPetAsMachineOptions? = null): Pet
+    suspend fun readPetAsMachine(
+        petId: Long,
+        options: ReadPetAsMachineOptions? = null,
+    ): Pet
 
     /**
      * The `readPetAsMachine` operation with its status code, headers and body.
@@ -1700,7 +2276,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: machineAuth (pets:read)
      */
-    suspend fun readPetAsMachineWithHttpInfo(petId: Long, options: ReadPetAsMachineOptions? = null): ApiResult<Pet>
+    suspend fun readPetAsMachineWithHttpInfo(
+        petId: Long,
+        options: ReadPetAsMachineOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * The request that `readPetAsMachine` would send first, built and not sent.
@@ -1708,7 +2287,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: machineAuth (pets:read)
      */
-    suspend fun readPetAsMachineAsRequest(petId: Long, options: ReadPetAsMachineOptions? = null): BuiltRequest
+    suspend fun readPetAsMachineAsRequest(
+        petId: Long,
+        options: ReadPetAsMachineOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `readPetAsMachine` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -1716,7 +2298,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: machineAuth (pets:read)
      */
-    suspend fun readPetAsMachineWithStreamingResponse(petId: Long, options: ReadPetAsMachineOptions? = null): ByteStream
+    suspend fun readPetAsMachineWithStreamingResponse(
+        petId: Long,
+        options: ReadPetAsMachineOptions? = null,
+    ): ByteStream
 
     /**
      * The `recordPetCatalogEntry` operation.
@@ -1724,7 +2309,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun recordPetCatalogEntry(petId: Long, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options: RecordPetCatalogEntryOptions? = null): Unit
+    suspend fun recordPetCatalogEntry(
+        petId: Long,
+        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+        options: RecordPetCatalogEntryOptions? = null,
+    ): Unit
 
     /**
      * The `recordPetCatalogEntry` operation with its status code, headers and body.
@@ -1732,7 +2321,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun recordPetCatalogEntryWithHttpInfo(petId: Long, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options: RecordPetCatalogEntryOptions? = null): ApiResult<Unit>
+    suspend fun recordPetCatalogEntryWithHttpInfo(
+        petId: Long,
+        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+        options: RecordPetCatalogEntryOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `recordPetCatalogEntry` would send first, built and not sent.
@@ -1740,7 +2333,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun recordPetCatalogEntryAsRequest(petId: Long, petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, options: RecordPetCatalogEntryOptions? = null): BuiltRequest
+    suspend fun recordPetCatalogEntryAsRequest(
+        petId: Long,
+        petStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields: PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+        options: RecordPetCatalogEntryOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `registerPetWebhook` operation.
@@ -1748,7 +2345,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun registerPetWebhook(petId: Long, options: RegisterPetWebhookOptions): Unit
+    suspend fun registerPetWebhook(
+        petId: Long,
+        options: RegisterPetWebhookOptions,
+    ): Unit
 
     /**
      * The `registerPetWebhook` operation with its status code, headers and body.
@@ -1756,7 +2356,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun registerPetWebhookWithHttpInfo(petId: Long, options: RegisterPetWebhookOptions): ApiResult<Unit>
+    suspend fun registerPetWebhookWithHttpInfo(
+        petId: Long,
+        options: RegisterPetWebhookOptions,
+    ): ApiResult<Unit>
 
     /**
      * The request that `registerPetWebhook` would send first, built and not sent.
@@ -1764,7 +2367,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun registerPetWebhookAsRequest(petId: Long, options: RegisterPetWebhookOptions): BuiltRequest
+    suspend fun registerPetWebhookAsRequest(
+        petId: Long,
+        options: RegisterPetWebhookOptions,
+    ): BuiltRequest
 
     /**
      * The `schedulePetReminder` operation.
@@ -1772,7 +2378,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun schedulePetReminder(petId: Long, options: SchedulePetReminderOptions, petLabel: PetLabel? = null): Unit
+    suspend fun schedulePetReminder(
+        petId: Long,
+        options: SchedulePetReminderOptions,
+        petLabel: PetLabel? = null,
+    ): Unit
 
     /**
      * The `schedulePetReminder` operation with its status code, headers and body.
@@ -1780,7 +2390,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun schedulePetReminderWithHttpInfo(petId: Long, options: SchedulePetReminderOptions, petLabel: PetLabel? = null): ApiResult<Unit>
+    suspend fun schedulePetReminderWithHttpInfo(
+        petId: Long,
+        options: SchedulePetReminderOptions,
+        petLabel: PetLabel? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `schedulePetReminder` would send first, built and not sent.
@@ -1788,7 +2402,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun schedulePetReminderAsRequest(petId: Long, options: SchedulePetReminderOptions, petLabel: PetLabel? = null): BuiltRequest
+    suspend fun schedulePetReminderAsRequest(
+        petId: Long,
+        options: SchedulePetReminderOptions,
+        petLabel: PetLabel? = null,
+    ): BuiltRequest
 
     /**
      * The `searchPetsByOwner` operation.
@@ -1842,7 +2460,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatar(petId: Long, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions? = null): Unit
+    suspend fun setPetAvatar(
+        petId: Long,
+        setPetAvatarRequest: SetPetAvatarRequest,
+        options: SetPetAvatarOptions? = null,
+    ): Unit
 
     /**
      * The `setPetAvatar` operation with its status code, headers and body.
@@ -1850,7 +2472,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarWithHttpInfo(petId: Long, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions? = null): ApiResult<Unit>
+    suspend fun setPetAvatarWithHttpInfo(
+        petId: Long,
+        setPetAvatarRequest: SetPetAvatarRequest,
+        options: SetPetAvatarOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `setPetAvatar` would send first, built and not sent.
@@ -1858,7 +2484,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarAsRequest(petId: Long, setPetAvatarRequest: SetPetAvatarRequest, options: SetPetAvatarOptions? = null): BuiltRequest
+    suspend fun setPetAvatarAsRequest(
+        petId: Long,
+        setPetAvatarRequest: SetPetAvatarRequest,
+        options: SetPetAvatarOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `setPetAvatarJpeg` operation.
@@ -1866,7 +2496,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarJpeg(petId: Long, body: BodySource, options: SetPetAvatarJpegOptions? = null): Unit
+    suspend fun setPetAvatarJpeg(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarJpegOptions? = null,
+    ): Unit
 
     /**
      * The `setPetAvatarJpeg` operation with its status code, headers and body.
@@ -1874,7 +2508,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarJpegWithHttpInfo(petId: Long, body: BodySource, options: SetPetAvatarJpegOptions? = null): ApiResult<Unit>
+    suspend fun setPetAvatarJpegWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarJpegOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `setPetAvatarJpeg` would send first, built and not sent.
@@ -1882,7 +2520,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarJpegAsRequest(petId: Long, body: BodySource, options: SetPetAvatarJpegOptions? = null): BuiltRequest
+    suspend fun setPetAvatarJpegAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarJpegOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `setPetAvatarPng` operation.
@@ -1890,7 +2532,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarPng(petId: Long, body: BodySource, options: SetPetAvatarPngOptions? = null): Unit
+    suspend fun setPetAvatarPng(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarPngOptions? = null,
+    ): Unit
 
     /**
      * The `setPetAvatarPng` operation with its status code, headers and body.
@@ -1898,7 +2544,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarPngWithHttpInfo(petId: Long, body: BodySource, options: SetPetAvatarPngOptions? = null): ApiResult<Unit>
+    suspend fun setPetAvatarPngWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarPngOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `setPetAvatarPng` would send first, built and not sent.
@@ -1906,7 +2556,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarPngAsRequest(petId: Long, body: BodySource, options: SetPetAvatarPngOptions? = null): BuiltRequest
+    suspend fun setPetAvatarPngAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: SetPetAvatarPngOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `setPetAvatarThumbnail` operation.
@@ -1914,7 +2568,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarThumbnail(petId: Long, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest, options: SetPetAvatarThumbnailOptions? = null): Unit
+    suspend fun setPetAvatarThumbnail(
+        petId: Long,
+        setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
+        options: SetPetAvatarThumbnailOptions? = null,
+    ): Unit
 
     /**
      * The `setPetAvatarThumbnail` operation with its status code, headers and body.
@@ -1922,7 +2580,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarThumbnailWithHttpInfo(petId: Long, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest, options: SetPetAvatarThumbnailOptions? = null): ApiResult<Unit>
+    suspend fun setPetAvatarThumbnailWithHttpInfo(
+        petId: Long,
+        setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
+        options: SetPetAvatarThumbnailOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `setPetAvatarThumbnail` would send first, built and not sent.
@@ -1930,7 +2592,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetAvatarThumbnailAsRequest(petId: Long, setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest, options: SetPetAvatarThumbnailOptions? = null): BuiltRequest
+    suspend fun setPetAvatarThumbnailAsRequest(
+        petId: Long,
+        setPetAvatarThumbnailRequest: SetPetAvatarThumbnailRequest,
+        options: SetPetAvatarThumbnailOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `setPetPreferences` operation.
@@ -1938,7 +2604,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetPreferences(petId: Long, options: SetPetPreferencesOptions): ApiResponse
+    suspend fun setPetPreferences(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): ApiResponse
 
     /**
      * The `setPetPreferences` operation with its status code, headers and body.
@@ -1946,7 +2615,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetPreferencesWithHttpInfo(petId: Long, options: SetPetPreferencesOptions): ApiResult<ApiResponse>
+    suspend fun setPetPreferencesWithHttpInfo(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): ApiResult<ApiResponse>
 
     /**
      * The request that `setPetPreferences` would send first, built and not sent.
@@ -1954,7 +2626,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetPreferencesAsRequest(petId: Long, options: SetPetPreferencesOptions): BuiltRequest
+    suspend fun setPetPreferencesAsRequest(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): BuiltRequest
 
     /**
      * The `setPetPreferences` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -1962,7 +2637,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun setPetPreferencesWithStreamingResponse(petId: Long, options: SetPetPreferencesOptions): ByteStream
+    suspend fun setPetPreferencesWithStreamingResponse(
+        petId: Long,
+        options: SetPetPreferencesOptions,
+    ): ByteStream
 
     /**
      * The `updatePet` operation.
@@ -1970,7 +2648,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun updatePet(petId: Long, pet: Pet, options: UpdatePetOptions? = null): Pet
+    suspend fun updatePet(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions? = null,
+    ): Pet
 
     /**
      * The `updatePet` operation with its status code, headers and body.
@@ -1978,7 +2660,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun updatePetWithHttpInfo(petId: Long, pet: Pet, options: UpdatePetOptions? = null): ApiResult<Pet>
+    suspend fun updatePetWithHttpInfo(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions? = null,
+    ): ApiResult<Pet>
 
     /**
      * The request that `updatePet` would send first, built and not sent.
@@ -1986,7 +2672,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun updatePetAsRequest(petId: Long, pet: Pet, options: UpdatePetOptions? = null): BuiltRequest
+    suspend fun updatePetAsRequest(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `updatePet` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -1994,7 +2684,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun updatePetWithStreamingResponse(petId: Long, pet: Pet, options: UpdatePetOptions? = null): ByteStream
+    suspend fun updatePetWithStreamingResponse(
+        petId: Long,
+        pet: Pet,
+        options: UpdatePetOptions? = null,
+    ): ByteStream
 
     /**
      * The `updatePetProfile` operation.
@@ -2002,7 +2696,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun updatePetProfile(petId: Long, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions? = null): Unit
+    suspend fun updatePetProfile(
+        petId: Long,
+        petProfileUpdate: PetProfileUpdate,
+        options: UpdatePetProfileOptions? = null,
+    ): Unit
 
     /**
      * The `updatePetProfile` operation with its status code, headers and body.
@@ -2010,7 +2708,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun updatePetProfileWithHttpInfo(petId: Long, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions? = null): ApiResult<Unit>
+    suspend fun updatePetProfileWithHttpInfo(
+        petId: Long,
+        petProfileUpdate: PetProfileUpdate,
+        options: UpdatePetProfileOptions? = null,
+    ): ApiResult<Unit>
 
     /**
      * The request that `updatePetProfile` would send first, built and not sent.
@@ -2018,7 +2720,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun updatePetProfileAsRequest(petId: Long, petProfileUpdate: PetProfileUpdate, options: UpdatePetProfileOptions? = null): BuiltRequest
+    suspend fun updatePetProfileAsRequest(
+        petId: Long,
+        petProfileUpdate: PetProfileUpdate,
+        options: UpdatePetProfileOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `uploadPetCertificate` operation.
@@ -2026,7 +2732,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetCertificate(petId: Long, options: UploadPetCertificateOptions): ApiResponse
+    suspend fun uploadPetCertificate(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): ApiResponse
 
     /**
      * The `uploadPetCertificate` operation with its status code, headers and body.
@@ -2034,7 +2743,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetCertificateWithHttpInfo(petId: Long, options: UploadPetCertificateOptions): ApiResult<ApiResponse>
+    suspend fun uploadPetCertificateWithHttpInfo(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): ApiResult<ApiResponse>
 
     /**
      * The request that `uploadPetCertificate` would send first, built and not sent.
@@ -2042,7 +2754,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetCertificateAsRequest(petId: Long, options: UploadPetCertificateOptions): BuiltRequest
+    suspend fun uploadPetCertificateAsRequest(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): BuiltRequest
 
     /**
      * The `uploadPetCertificate` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -2050,7 +2765,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetCertificateWithStreamingResponse(petId: Long, options: UploadPetCertificateOptions): ByteStream
+    suspend fun uploadPetCertificateWithStreamingResponse(
+        petId: Long,
+        options: UploadPetCertificateOptions,
+    ): ByteStream
 
     /**
      * The `uploadPetDocument` operation.
@@ -2058,7 +2776,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocument(petId: Long, options: UploadPetDocumentOptions): ApiResponse
+    suspend fun uploadPetDocument(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): ApiResponse
 
     /**
      * The `uploadPetDocument` operation with its status code, headers and body.
@@ -2066,7 +2787,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocumentWithHttpInfo(petId: Long, options: UploadPetDocumentOptions): ApiResult<ApiResponse>
+    suspend fun uploadPetDocumentWithHttpInfo(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): ApiResult<ApiResponse>
 
     /**
      * The request that `uploadPetDocument` would send first, built and not sent.
@@ -2074,7 +2798,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocumentAsRequest(petId: Long, options: UploadPetDocumentOptions): BuiltRequest
+    suspend fun uploadPetDocumentAsRequest(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): BuiltRequest
 
     /**
      * The `uploadPetDocument` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -2082,7 +2809,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocumentWithStreamingResponse(petId: Long, options: UploadPetDocumentOptions): ByteStream
+    suspend fun uploadPetDocumentWithStreamingResponse(
+        petId: Long,
+        options: UploadPetDocumentOptions,
+    ): ByteStream
 
     /**
      * The `uploadPetDocumentOctet` operation.
@@ -2090,7 +2820,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocumentOctet(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions? = null): ApiResponse
+    suspend fun uploadPetDocumentOctet(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions? = null,
+    ): ApiResponse
 
     /**
      * The `uploadPetDocumentOctet` operation with its status code, headers and body.
@@ -2098,7 +2832,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocumentOctetWithHttpInfo(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions? = null): ApiResult<ApiResponse>
+    suspend fun uploadPetDocumentOctetWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions? = null,
+    ): ApiResult<ApiResponse>
 
     /**
      * The request that `uploadPetDocumentOctet` would send first, built and not sent.
@@ -2106,7 +2844,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocumentOctetAsRequest(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions? = null): BuiltRequest
+    suspend fun uploadPetDocumentOctetAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions? = null,
+    ): BuiltRequest
 
     /**
      * The `uploadPetDocumentOctet` operation with its body unread, returned as soon as the headers arrive; close it when you are done.
@@ -2114,7 +2856,11 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetDocumentOctetWithStreamingResponse(petId: Long, body: BodySource, options: UploadPetDocumentOctetOptions? = null): ByteStream
+    suspend fun uploadPetDocumentOctetWithStreamingResponse(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetDocumentOctetOptions? = null,
+    ): ByteStream
 
     /**
      * The `uploadPetScan` operation.
@@ -2122,7 +2868,12 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetScan(petId: Long, body: BodySource, options: UploadPetScanOptions? = null, requestContentType: String? = null): ByteStream
+    suspend fun uploadPetScan(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetScanOptions? = null,
+        requestContentType: String? = null,
+    ): ByteStream
 
     /**
      * The `uploadPetScan` operation with its status code, headers and body.
@@ -2130,7 +2881,12 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetScanWithHttpInfo(petId: Long, body: BodySource, options: UploadPetScanOptions? = null, requestContentType: String? = null): ApiResult<ByteStream>
+    suspend fun uploadPetScanWithHttpInfo(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetScanOptions? = null,
+        requestContentType: String? = null,
+    ): ApiResult<ByteStream>
 
     /**
      * The request that `uploadPetScan` would send first, built and not sent.
@@ -2138,5 +2894,10 @@ interface PetApiInterface {
      * - Tags: pet
      * - Security: petStoreBasic or petStoreBearer
      */
-    suspend fun uploadPetScanAsRequest(petId: Long, body: BodySource, options: UploadPetScanOptions? = null, requestContentType: String? = null): BuiltRequest
+    suspend fun uploadPetScanAsRequest(
+        petId: Long,
+        body: BodySource,
+        options: UploadPetScanOptions? = null,
+        requestContentType: String? = null,
+    ): BuiltRequest
 }

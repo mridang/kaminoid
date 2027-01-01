@@ -9,6 +9,9 @@
 
 package com.example.petstore
 
+import com.example.petstore.api.PetApi
+import com.example.petstore.api.StoreApi
+import com.example.petstore.api.options.FindPetsByStatusOptions
 import com.example.petstore.auth.ApiKeyAuthenticator
 import com.example.petstore.auth.ApiKeyLocation
 import com.example.petstore.auth.AuthenticationChallenge
@@ -19,9 +22,6 @@ import com.example.petstore.auth.oauth.AuthServerClient
 import com.example.petstore.auth.oauth.OAuth2ClientCredentialsAuthenticator
 import com.example.petstore.auth.oauth.OAuth2Token
 import com.example.petstore.errors.*
-import com.example.petstore.api.PetApi
-import com.example.petstore.api.StoreApi
-import com.example.petstore.api.options.FindPetsByStatusOptions
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpTimeoutCapability
 import io.ktor.http.HttpStatusCode
@@ -43,30 +43,30 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import kotlin.coroutines.CoroutineContext
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.Duration.Companion.seconds
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 class BaseApiTest {
-
-    class TestableApi(baseUrl: String) : com.example.petstore.api.BaseApi(
-        DefaultApiClient(TransportOptions.builder().maxRetries(0).build()),
-        Configuration.builder().baseUrl(baseUrl).build()
-    ) {
+    class TestableApi(
+        baseUrl: String,
+    ) : com.example.petstore.api.BaseApi(
+            DefaultApiClient(TransportOptions.builder().maxRetries(0).build()),
+            Configuration.builder().baseUrl(baseUrl).build(),
+        ) {
         suspend fun call(
             method: String,
             path: String,
@@ -75,15 +75,13 @@ class BaseApiTest {
             body: Any? = null,
             accepts: Array<String> = arrayOf("application/json"),
             contentType: String = "application/json",
-            auth: Authenticator? = null
-        ): ApiHttpResponse {
-            return invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
-        }
+            auth: Authenticator? = null,
+        ): ApiHttpResponse = invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
     }
 
     class TestableApiWithConfig(
         client: CapturingApiClient,
-        config: Configuration
+        config: Configuration,
     ) : com.example.petstore.api.BaseApi(client, config) {
         suspend fun call(
             method: String,
@@ -93,16 +91,14 @@ class BaseApiTest {
             body: Any? = null,
             accepts: Array<String> = arrayOf("application/json"),
             contentType: String = "application/json",
-            auth: Authenticator? = null
-        ): ApiHttpResponse {
-            return invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
-        }
+            auth: Authenticator? = null,
+        ): ApiHttpResponse = invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
     }
 
     class TestableApiWithAuth(
         client: CapturingApiClient,
         baseUrl: String,
-        authenticator: Authenticator?
+        authenticator: Authenticator?,
     ) : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl(baseUrl).build(), authenticator) {
         suspend fun call(
             method: String,
@@ -112,22 +108,22 @@ class BaseApiTest {
             body: Any? = null,
             accepts: Array<String> = arrayOf("application/json"),
             contentType: String = "application/json",
-            auth: Authenticator? = null
-        ): ApiHttpResponse {
-            return invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
-        }
+            auth: Authenticator? = null,
+        ): ApiHttpResponse = invokeApi(method, path, queryParams, headerParams, body, accepts, contentType, auth)
     }
 
     class TestableApiWithSchemes(
         client: CapturingApiClient,
         baseUrl: String,
         authenticator: Authenticator?,
-        schemes: Map<String, Authenticator>
+        schemes: Map<String, Authenticator>,
     ) : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl(baseUrl).build(), authenticator, schemes) {
         fun pick(vararg schemeIds: String): Authenticator? = schemeAuthenticator(*schemeIds)
 
-        suspend fun call(path: String, auth: Authenticator?): ApiHttpResponse =
-            invokeApi("GET", path, mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+        suspend fun call(
+            path: String,
+            auth: Authenticator?,
+        ): ApiHttpResponse = invokeApi("GET", path, mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
     }
 
     class UnauthorizedApiClient : CapturingApiClient() {
@@ -136,19 +132,23 @@ class BaseApiTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse = ApiHttpResponse(401, "{}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
     }
 
     class CountingOAuthAuthenticator : com.example.petstore.auth.HttpAwareAuthenticator {
         var invalidations = 0
+
         override fun setApiClient(apiClient: ApiClient) {
             // The counting authenticator never calls back into the client.
         }
+
         override fun invalidateAccessToken() {
             invalidations++
         }
+
         override fun getHost(): String = ""
+
         override suspend fun getAuthHeaders(): Map<String, String> = mapOf("Authorization" to "Bearer t")
     }
 
@@ -168,8 +168,10 @@ class BaseApiTest {
         assertEquals(0, ok.invalidations)
     }
 
-    /* Answers with the given statuses in turn (the last one repeats) and keeps what it was sent. */
-    class ScriptedApiClient(private val statuses: List<Int>) : ApiClient {
+    // Answers with the given statuses in turn (the last one repeats) and keeps what it was sent.
+    class ScriptedApiClient(
+        private val statuses: List<Int>,
+    ) : ApiClient {
         val sentHeaders = mutableListOf<Map<String, String>>()
         val sentBodies = mutableListOf<Any?>()
 
@@ -178,7 +180,7 @@ class BaseApiTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse {
             sentHeaders.add(headers.toMap())
             sentBodies.add(body)
@@ -187,18 +189,23 @@ class BaseApiTest {
         }
     }
 
-    /* Hands out a new token on every call; once invalidated it can fail to get another. */
-    class RotatingOAuthAuthenticator(private val failAfterInvalidate: Boolean = false) :
-        com.example.petstore.auth.HttpAwareAuthenticator {
+    // Hands out a new token on every call; once invalidated it can fail to get another.
+    class RotatingOAuthAuthenticator(
+        private val failAfterInvalidate: Boolean = false,
+    ) : com.example.petstore.auth.HttpAwareAuthenticator {
         var issued = 0
         var invalidations = 0
+
         override fun setApiClient(apiClient: ApiClient) {
             // The rotating authenticator never calls back into the client.
         }
+
         override fun invalidateAccessToken() {
             invalidations++
         }
+
         override fun getHost(): String = ""
+
         override suspend fun getAuthHeaders(): Map<String, String> {
             if (failAfterInvalidate && invalidations > 0) {
                 throw OAuth2TokenException("refresh failed")
@@ -214,10 +221,10 @@ class BaseApiTest {
     fun unauthorizedAnswerReplaysTheRequestOnceWithAFreshToken() {
         val client = ScriptedApiClient(listOf(401, 200))
         val auth = RotatingOAuthAuthenticator()
-        val replaying = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call(body: Any?) =
-                invokeApi("POST", "/items", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"), "text/plain", auth)
-        }
+        val replaying =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call(body: Any?) = invokeApi("POST", "/items", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"), "text/plain", auth)
+            }
 
         val response = runBlocking { replaying.call("payload") }
 
@@ -249,10 +256,10 @@ class BaseApiTest {
     fun a401IsReplayedOnceEvenWithRetriesOffWhenAnAuthenticatorCanRefresh() {
         val (client, seen) = statusClient(401, 200)
         val auth = RotatingOAuthAuthenticator()
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+            }
         val response = runBlocking { api.call() }
         assertEquals(200, response.statusCode)
         assertEquals(2, seen.size)
@@ -270,21 +277,23 @@ class BaseApiTest {
         assertEquals(4, sends.size)
 
         val time = FakeClock()
-        val slow = object : com.example.petstore.auth.HttpAwareAuthenticator {
-            override fun setApiClient(apiClient: ApiClient) {
-                // It never calls back into the client.
+        val slow =
+            object : com.example.petstore.auth.HttpAwareAuthenticator {
+                override fun setApiClient(apiClient: ApiClient) {
+                    // It never calls back into the client.
+                }
+
+                override fun invalidateAccessToken() = time.advance(10_000.milliseconds)
+
+                override fun getHost(): String = ""
+
+                override suspend fun getAuthHeaders(): Map<String, String> = mapOf("Authorization" to "Bearer t")
             }
-
-            override fun invalidateAccessToken() = time.advance(10_000.milliseconds)
-
-            override fun getHost(): String = ""
-
-            override suspend fun getAuthHeaders(): Map<String, String> = mapOf("Authorization" to "Bearer t")
-        }
         val (timed, seen) = anyMethodAnswers(listOf(401, 200)) { clock(time).timeout(10_000) }
-        val spent = assertThrows(NetworkTimeoutException::class.java) {
-            runBlocking { PerCallApi(timed).call(method = "GET", auth = slow) }
-        }
+        val spent =
+            assertThrows(NetworkTimeoutException::class.java) {
+                runBlocking { PerCallApi(timed).call(method = "GET", auth = slow) }
+            }
         assertTrue(spent.message.orEmpty().contains("10000 ms"), spent.message)
         assertEquals(1, seen.size)
     }
@@ -295,10 +304,10 @@ class BaseApiTest {
     fun aRetryAsksTheAuthenticatorForFreshHeaders() {
         val client = ScriptedApiClient(listOf(401, 200))
         val auth = RotatingOAuthAuthenticator()
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+            }
 
         runBlocking { api.call() }
 
@@ -350,20 +359,21 @@ class BaseApiTest {
     @DisplayName("a retry after a wait sends the authentication headers the authenticator gives then")
     fun aRetryAfterAWaitSendsTheAuthenticationHeadersTheAuthenticatorGivesThen() {
         val seen = mutableListOf<String?>()
-        val engine = FakeEngine { request ->
-            seen.add(request.headers["Authorization"])
-            if (seen.size == 1) {
-                respond("", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "0"))
-            } else {
-                respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+        val engine =
+            FakeEngine { request ->
+                seen.add(request.headers["Authorization"])
+                if (seen.size == 1) {
+                    respond("", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "0"))
+                } else {
+                    respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                }
             }
-        }
         val client = DefaultApiClient(HttpClient(engine), TransportOptions.builder().maxRetries(1).build())
         val auth = RotatingOAuthAuthenticator()
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+            }
 
         runBlocking { api.call() }
 
@@ -387,13 +397,14 @@ class BaseApiTest {
                         when {
                             issued++ == 0 -> mapOf("Authorization" to "Bearer t1")
                             own -> throw IllegalStateException("the disk is full")
-                            else -> throw com.example.petstore.errors.OAuth2TokenException("no token")
+                            else ->
+                                throw com.example.petstore.errors
+                                    .OAuth2TokenException("no token")
                         }
                 }
             val api =
                 object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-                    suspend fun call() =
-                        invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+                    suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
                 }
 
             val raised = assertThrows(RuntimeException::class.java) { runBlocking { api.call() } }
@@ -408,10 +419,10 @@ class BaseApiTest {
     fun aSecondUnauthorizedAnswerIsReported() {
         val client = ScriptedApiClient(listOf(401))
         val auth = RotatingOAuthAuthenticator()
-        val replaying = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-        }
+        val replaying =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+            }
 
         assertThrowsExactly(UnauthorizedException::class.java) { runBlocking { replaying.call() } }
 
@@ -425,13 +436,21 @@ class BaseApiTest {
     fun aPerCallAuthorizationHeaderReplacesTheAuthenticatorsAndA401ToItRenewsNothing() {
         val client = ScriptedApiClient(listOf(401))
         val auth = RotatingOAuthAuthenticator()
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi(
-                    "GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json",
-                    auth, callHeaders = mapOf("authorization" to "Bearer mine"),
-                )
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() =
+                    invokeApi(
+                        "GET",
+                        "/items",
+                        mutableMapOf(),
+                        mutableMapOf(),
+                        null,
+                        arrayOf("application/json"),
+                        "application/json",
+                        auth,
+                        callHeaders = mapOf("authorization" to "Bearer mine"),
+                    )
+            }
 
         assertThrowsExactly(UnauthorizedException::class.java) { runBlocking { api.call() } }
 
@@ -440,8 +459,10 @@ class BaseApiTest {
         assertEquals(0, auth.invalidations)
     }
 
-    /* Answers with the given statuses in turn (the last one repeats); a 401 carries a Digest challenge. */
-    class DigestChallengeApiClient(private val statuses: List<Int>) : ApiClient {
+    // Answers with the given statuses in turn (the last one repeats); a 401 carries a Digest challenge.
+    class DigestChallengeApiClient(
+        private val statuses: List<Int>,
+    ) : ApiClient {
         val sentHeaders = mutableListOf<Map<String, String>>()
 
         override suspend fun sendRequest(
@@ -449,7 +470,7 @@ class BaseApiTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse {
             sentHeaders.add(headers.toMap())
             val status = statuses[minOf(sentHeaders.size - 1, statuses.size - 1)]
@@ -461,11 +482,14 @@ class BaseApiTest {
         }
     }
 
-    private fun digestCall(client: ApiClient, auth: com.example.petstore.auth.DigestAuthenticator) {
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi("POST", "/test/echo", mutableMapOf(), mutableMapOf(), "{}", arrayOf("application/json"), "application/json", auth)
-        }
+    private fun digestCall(
+        client: ApiClient,
+        auth: com.example.petstore.auth.DigestAuthenticator,
+    ) {
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() = invokeApi("POST", "/test/echo", mutableMapOf(), mutableMapOf(), "{}", arrayOf("application/json"), "application/json", auth)
+            }
         runBlocking { api.call() }
     }
 
@@ -474,7 +498,9 @@ class BaseApiTest {
     @DisplayName("a Digest 401 is answered once and a second 401 is returned as is")
     fun aDigest401IsAnsweredOnceAndASecond401IsReturnedAsIs() {
         val client = DigestChallengeApiClient(listOf(401, 200))
-        val auth = com.example.petstore.auth.DigestAuthenticator("http://localhost", "alice", listOf("s3", "cret").joinToString(""))
+        val auth =
+            com.example.petstore.auth
+                .DigestAuthenticator("http://localhost", "alice", listOf("s3", "cret").joinToString(""))
         digestCall(client, auth)
         assertEquals(2, client.sentHeaders.size)
         assertNull(client.sentHeaders[0]["Authorization"])
@@ -496,7 +522,9 @@ class BaseApiTest {
     @DisplayName("a later request answers the remembered challenge up front with the nonce count incremented")
     fun aLaterRequestAnswersTheRememberedChallengeUpFrontWithTheNonceCountIncremented() {
         val client = DigestChallengeApiClient(listOf(401, 200, 200))
-        val auth = com.example.petstore.auth.DigestAuthenticator("http://localhost", "alice", listOf("s3", "cret").joinToString(""))
+        val auth =
+            com.example.petstore.auth
+                .DigestAuthenticator("http://localhost", "alice", listOf("s3", "cret").joinToString(""))
         digestCall(client, auth)
         digestCall(client, auth)
         assertEquals(3, client.sentHeaders.size)
@@ -510,19 +538,20 @@ class BaseApiTest {
     fun aMultipartBodyIsNotReplayed() {
         val client = ScriptedApiClient(listOf(401, 200))
         val auth = RotatingOAuthAuthenticator()
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi(
-                    "POST",
-                    "/upload",
-                    mutableMapOf(),
-                    mutableMapOf(),
-                    mapOf("file" to BodySource.once(java.io.ByteArrayInputStream("bytes".toByteArray()))),
-                    arrayOf("application/json"),
-                    "multipart/form-data",
-                    auth,
-                )
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() =
+                    invokeApi(
+                        "POST",
+                        "/upload",
+                        mutableMapOf(),
+                        mutableMapOf(),
+                        mapOf("file" to BodySource.once(java.io.ByteArrayInputStream("bytes".toByteArray()))),
+                        arrayOf("application/json"),
+                        "multipart/form-data",
+                        auth,
+                    )
+            }
 
         assertThrowsExactly(UnauthorizedException::class.java) { runBlocking { api.call() } }
 
@@ -536,19 +565,20 @@ class BaseApiTest {
     fun aMultipartBodyOfReplayablePartsIsReplayed() {
         val client = ScriptedApiClient(listOf(401, 200))
         val auth = RotatingOAuthAuthenticator()
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi(
-                    "POST",
-                    "/upload",
-                    mutableMapOf(),
-                    mutableMapOf(),
-                    mapOf("file" to BodySource.of("bytes".toByteArray())),
-                    arrayOf("application/json"),
-                    "multipart/form-data",
-                    auth,
-                )
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() =
+                    invokeApi(
+                        "POST",
+                        "/upload",
+                        mutableMapOf(),
+                        mutableMapOf(),
+                        mapOf("file" to BodySource.of("bytes".toByteArray())),
+                        arrayOf("application/json"),
+                        "multipart/form-data",
+                        auth,
+                    )
+            }
 
         runBlocking { api.call() }
 
@@ -562,10 +592,10 @@ class BaseApiTest {
     fun aStreamedRequestBodyIsSentOnceSoAfterA401ThatInvalidatesTheTokenItIsNotReplayed() {
         val client = ScriptedApiClient(listOf(401))
         val auth = RotatingOAuthAuthenticator()
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call(body: Any?) =
-                invokeApi("POST", "/upload", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"), "application/octet-stream", auth)
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call(body: Any?) = invokeApi("POST", "/upload", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"), "application/octet-stream", auth)
+            }
 
         val refused =
             assertThrowsExactly(UnauthorizedException::class.java) {
@@ -583,10 +613,10 @@ class BaseApiTest {
     fun aFailedReauthenticationLeavesTheUnauthorizedAnswer() {
         val client = ScriptedApiClient(listOf(401, 200))
         val auth = RotatingOAuthAuthenticator(failAfterInvalidate = true)
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+            }
 
         assertThrowsExactly(UnauthorizedException::class.java) { runBlocking { api.call() } }
 
@@ -599,10 +629,10 @@ class BaseApiTest {
     fun staticAuthenticatorsDoNotReplay() {
         val client = ScriptedApiClient(listOf(401, 200))
         val auth = TestAuthenticator(mapOf("Authorization" to "Bearer static"), emptyMap(), emptyMap())
-        val api = object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call() =
-                invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(client, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call() = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+            }
 
         assertThrowsExactly(UnauthorizedException::class.java) { runBlocking { api.call() } }
 
@@ -614,7 +644,12 @@ class BaseApiTest {
     @DisplayName("an explicit Accept header parameter beats the config default and the negotiated Accept")
     fun headerParamAcceptWinsOverDefaultAndNegotiated() {
         val client = CapturingApiClient()
-        val config = Configuration.builder().baseUrl("http://localhost").defaultHeader("Accept", "text/plain").build()
+        val config =
+            Configuration
+                .builder()
+                .baseUrl("http://localhost")
+                .defaultHeader("Accept", "text/plain")
+                .build()
         val api = TestableApiWithConfig(client, config)
 
         runBlocking {
@@ -652,67 +687,85 @@ class BaseApiTest {
     @Test
     @Tag("misc176")
     @DisplayName("a required cookie parameter is sent in the Cookie header with its value")
-    fun aRequiredCookieParameterIsSentInTheCookieHeaderWithItsValue() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf("session" to "abc123"))
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth)
-        assertEquals("session=abc123", client.capturedHeaders["Cookie"])
-    }
+    fun aRequiredCookieParameterIsSentInTheCookieHeaderWithItsValue() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf("session" to "abc123"))
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth)
+            assertEquals("session=abc123", client.capturedHeaders["Cookie"])
+        }
 
     @Test
     @Tag("misc177")
     @DisplayName("a default Content-Type header in any letter case is not sent when the request has no body")
-    fun aDefaultContentTypeHeaderInAnyLetterCaseIsNotSentWhenTheRequestHasNoBody() = runBlocking<Unit> {
-        var sent: io.ktor.http.Headers? = null
-        val engine = FakeEngine { request ->
-            sent = request.headers
-            respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+    fun aDefaultContentTypeHeaderInAnyLetterCaseIsNotSentWhenTheRequestHasNoBody() =
+        runBlocking<Unit> {
+            var sent: io.ktor.http.Headers? = null
+            val engine =
+                FakeEngine { request ->
+                    sent = request.headers
+                    respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                }
+            val wire = DefaultApiClient(HttpClient(engine) { followRedirects = false }, TransportOptions.builder().build())
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = wire.sendRequest(method, url, headers, body, noRedirect)
+                }
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultHeader("content-type", "application/json")
+                    .build()
+            TestableApiWithConfig(client, config).call("GET", "/test/echo")
+            assertFalse(sent!!.contains("Content-Type"))
         }
-        val wire = DefaultApiClient(HttpClient(engine) { followRedirects = false }, TransportOptions.builder().build())
-        val client = object : CapturingApiClient() {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean,
-            ): ApiHttpResponse = wire.sendRequest(method, url, headers, body, noRedirect)
-        }
-        val config = Configuration.builder().baseUrl("http://localhost").defaultHeader("content-type", "application/json").build()
-        TestableApiWithConfig(client, config).call("GET", "/test/echo")
-        assertFalse(sent!!.contains("Content-Type"))
-    }
 
     @Test
     @Tag("misc178")
     @DisplayName("a declared multipart content type other than form data reaches the transport unchanged")
-    fun aDeclaredMultipartContentTypeOtherThanFormDataReachesTheTransportUnchanged() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost")
-            .call("POST", "/test/echo", body = "part", contentType = "multipart/mixed")
-        val type = client.capturedHeaders.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
-        assertEquals("multipart/mixed", type)
-    }
+    fun aDeclaredMultipartContentTypeOtherThanFormDataReachesTheTransportUnchanged() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost")
+                .call("POST", "/test/echo", body = "part", contentType = "multipart/mixed")
+            val type =
+                client.capturedHeaders.entries
+                    .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+                    ?.value
+            assertEquals("multipart/mixed", type)
+        }
 
     @Test
     @Tag("misc179")
     @DisplayName("an operation with a form urlencoded body sends the form urlencoded Content-Type")
-    fun anOperationWithAFormUrlencodedBodySendsTheFormUrlencodedContentType() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost")
-            .call("POST", "/test/echo", body = "a=b", contentType = "application/x-www-form-urlencoded")
-        val type = client.capturedHeaders.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
-        assertEquals("application/x-www-form-urlencoded", type)
-    }
+    fun anOperationWithAFormUrlencodedBodySendsTheFormUrlencodedContentType() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost")
+                .call("POST", "/test/echo", body = "a=b", contentType = "application/x-www-form-urlencoded")
+            val type =
+                client.capturedHeaders.entries
+                    .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+                    ?.value
+            assertEquals("application/x-www-form-urlencoded", type)
+        }
 
     @Test
     @Tag("misc181")
     @DisplayName("content placed in a header is sent exactly as serialised with no percent encoding applied")
-    fun contentPlacedInAHeaderIsSentExactlyAsSerialisedWithNoPercentEncodingApplied() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", headerParams = mutableMapOf("X-Raw" to "a b/c%20d"))
-        assertEquals("a b/c%20d", client.capturedHeaders["X-Raw"])
-    }
+    fun contentPlacedInAHeaderIsSentExactlyAsSerialisedWithNoPercentEncodingApplied() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", headerParams = mutableMapOf("X-Raw" to "a b/c%20d"))
+            assertEquals("a b/c%20d", client.capturedHeaders["X-Raw"])
+        }
 
     @Test
     @Tag("misc191")
@@ -727,9 +780,10 @@ class BaseApiTest {
             )
         for ((cookie, message) in refusals) {
             val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf(cookie))
-            val ex = assertThrows(IllegalArgumentException::class.java) {
-                runBlocking { TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth) }
-            }
+            val ex =
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth) }
+                }
             assertFalse(ex is ApiException, ex.message)
             assertEquals(message, ex.message)
         }
@@ -738,56 +792,66 @@ class BaseApiTest {
     @Test
     @Tag("misc192")
     @DisplayName("an auth cookie made only of legal cookie octets is sent exactly as given")
-    fun anAuthCookieMadeOnlyOfLegalCookieOctetsIsSentExactlyAsGiven() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf("session" to "abc-123_XYZ.~"))
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth)
-        assertEquals("session=abc-123_XYZ.~", client.capturedHeaders["Cookie"])
-    }
+    fun anAuthCookieMadeOnlyOfLegalCookieOctetsIsSentExactlyAsGiven() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf("session" to "abc-123_XYZ.~"))
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth)
+            assertEquals("session=abc-123_XYZ.~", client.capturedHeaders["Cookie"])
+        }
 
     @Test
     @Tag("misc197")
     @DisplayName("an operation whose schemes the client does not hold is served by the default authenticator")
-    fun anOperationWhoseSchemesTheClientDoesNotHoldIsServedByTheDefaultAuthenticator() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val defaultAuth = TestAuthenticator(mapOf("Authorization" to "Bearer default-token"), emptyMap(), emptyMap())
-        val api = TestableApiWithSchemes(client, "http://localhost", defaultAuth, emptyMap())
-        api.call("/test/echo", api.pick("unheld"))
-        assertEquals("Bearer default-token", client.capturedHeaders["Authorization"])
-    }
+    fun anOperationWhoseSchemesTheClientDoesNotHoldIsServedByTheDefaultAuthenticator() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val defaultAuth = TestAuthenticator(mapOf("Authorization" to "Bearer default-token"), emptyMap(), emptyMap())
+            val api = TestableApiWithSchemes(client, "http://localhost", defaultAuth, emptyMap())
+            api.call("/test/echo", api.pick("unheld"))
+            assertEquals("Bearer default-token", client.capturedHeaders["Authorization"])
+        }
 
     @Test
     @Tag("misc202")
     @DisplayName("a text body sent with no declared content type goes out as JSON with no parameters")
-    fun aTextBodySentWithNoDeclaredContentTypeGoesOutAsJSONWithNoParameters() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost").call("POST", "/test/echo", body = "hello")
-        val type = client.capturedHeaders.entries.firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
-        assertEquals("application/json", type)
-    }
+    fun aTextBodySentWithNoDeclaredContentTypeGoesOutAsJSONWithNoParameters() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost").call("POST", "/test/echo", body = "hello")
+            val type =
+                client.capturedHeaders.entries
+                    .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+                    ?.value
+            assertEquals("application/json", type)
+        }
 
     @Test
     @Tag("misc210")
     @DisplayName("a date time form field is encoded in canonical form with colons and plus sign escaped")
-    fun aDateTimeFormFieldIsEncodedInCanonicalFormWithColonsAndPlusSignEscaped() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val reminder = java.time.OffsetDateTime.of(2024, 1, 15, 10, 30, 0, 0, java.time.ZoneOffset.UTC)
-        TestableApiWithClient(client, "http://localhost").call(
-            "POST", "/test/echo", body = linkedMapOf<String, Any?>("reminder" to reminder),
-            contentType = "application/x-www-form-urlencoded",
-        )
-        assertTrue(client.capturedBody.toString().contains("reminder=2024-01-15T10%3A30%3A00"), client.capturedBody.toString())
-    }
+    fun aDateTimeFormFieldIsEncodedInCanonicalFormWithColonsAndPlusSignEscaped() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val reminder = java.time.OffsetDateTime.of(2024, 1, 15, 10, 30, 0, 0, java.time.ZoneOffset.UTC)
+            TestableApiWithClient(client, "http://localhost").call(
+                "POST",
+                "/test/echo",
+                body = linkedMapOf<String, Any?>("reminder" to reminder),
+                contentType = "application/x-www-form-urlencoded",
+            )
+            assertTrue(client.capturedBody.toString().contains("reminder=2024-01-15T10%3A30%3A00"), client.capturedBody.toString())
+        }
 
     @Test
     @Tag("misc211")
     @DisplayName("a date-time inside a JSON query parameter keeps its wire date-time form")
-    fun aDateTimeInsideAJSONQueryParameterKeepsItsWireDateTimeForm() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val since = java.time.OffsetDateTime.of(2024, 1, 15, 10, 30, 0, 0, java.time.ZoneOffset.UTC)
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", queryParams = mutableMapOf("since" to since))
-        assertTrue(client.capturedUrl.contains("2024-01-15T10"), client.capturedUrl)
-    }
+    fun aDateTimeInsideAJSONQueryParameterKeepsItsWireDateTimeForm() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val since = java.time.OffsetDateTime.of(2024, 1, 15, 10, 30, 0, 0, java.time.ZoneOffset.UTC)
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", queryParams = mutableMapOf("since" to since))
+            assertTrue(client.capturedUrl.contains("2024-01-15T10"), client.capturedUrl)
+        }
 
     @Test
     @Tag("misc212")
@@ -802,15 +866,16 @@ class BaseApiTest {
     @Test
     @Tag("misc213")
     @DisplayName("an optional array query parameter is serialized in its declared style never bracketed")
-    fun anOptionalArrayQueryParameterIsSerializedInItsDeclaredStyleNeverBracketed() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost")
-            .call("GET", "/test/echo", queryParams = mutableMapOf("colors" to listOf("blue", "black")))
-        listOf("%5B", "%5b", "[", "blue%2Cblack", "blue,black", "blue+black").forEach { blob ->
-            assertFalse(client.capturedUrl.contains(blob), client.capturedUrl)
+    fun anOptionalArrayQueryParameterIsSerializedInItsDeclaredStyleNeverBracketed() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost")
+                .call("GET", "/test/echo", queryParams = mutableMapOf("colors" to listOf("blue", "black")))
+            listOf("%5B", "%5b", "[", "blue%2Cblack", "blue,black", "blue+black").forEach { blob ->
+                assertFalse(client.capturedUrl.contains(blob), client.capturedUrl)
+            }
+            assertTrue(client.capturedUrl.contains("colors=blue&colors=black"), client.capturedUrl)
         }
-        assertTrue(client.capturedUrl.contains("colors=blue&colors=black"), client.capturedUrl)
-    }
 
     @Test
     @Tag("misc214")
@@ -820,7 +885,9 @@ class BaseApiTest {
         assertThrows(com.example.petstore.errors.SerializationException::class.java) {
             runBlocking {
                 TestableApiWithClient(client, "http://localhost").call(
-                    "POST", "/test/echo", body = linkedMapOf<String, Any?>("nested" to mapOf("a" to Double.NaN)),
+                    "POST",
+                    "/test/echo",
+                    body = linkedMapOf<String, Any?>("nested" to mapOf("a" to Double.NaN)),
                     contentType = "application/x-www-form-urlencoded",
                 )
             }
@@ -833,15 +900,16 @@ class BaseApiTest {
     @DisplayName("a stream body is never retried")
     fun aStreamBodyIsNeverRetried() {
         var requests = 0
-        val engine = FakeEngine { _ ->
-            requests++
-            respond("{}", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "0"))
-        }
+        val engine =
+            FakeEngine { _ ->
+                requests++
+                respond("{}", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "0"))
+            }
         val transport = DefaultApiClient(HttpClient(engine) { followRedirects = false }, TransportOptions.builder().maxRetries(2).build())
-        val api = object : com.example.petstore.api.BaseApi(transport, Configuration.builder().baseUrl("http://localhost").build()) {
-            suspend fun call(body: Any?) =
-                invokeApi("PUT", "/items", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"), "application/octet-stream", null)
-        }
+        val api =
+            object : com.example.petstore.api.BaseApi(transport, Configuration.builder().baseUrl("http://localhost").build()) {
+                suspend fun call(body: Any?) = invokeApi("PUT", "/items", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"), "application/octet-stream", null)
+            }
 
         val refused =
             assertThrows(ApiException::class.java) {
@@ -855,104 +923,125 @@ class BaseApiTest {
     @Test
     @Tag("misc217")
     @DisplayName("a binary upload accepts in memory bytes and a stream without writing a temporary file")
-    fun aBinaryUploadAcceptsInMemoryBytesAndAStreamWithoutWritingATemporaryFile() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val api = PetApi(client, Configuration.builder().baseUrl("http://localhost").build())
-        api.setPetAvatarJpeg(1L, BodySource.of(byteArrayOf(1, 2, 3)))
-        assertArrayEquals(byteArrayOf(1, 2, 3), (client.capturedBody as BodySource).chunks().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
-        api.setPetAvatarJpeg(1L, BodySource.once(java.io.ByteArrayInputStream(byteArrayOf(4, 5, 6))))
-        assertArrayEquals(byteArrayOf(4, 5, 6), (client.capturedBody as BodySource).chunks().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
-    }
+    fun aBinaryUploadAcceptsInMemoryBytesAndAStreamWithoutWritingATemporaryFile() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val api = PetApi(client, Configuration.builder().baseUrl("http://localhost").build())
+            api.setPetAvatarJpeg(1L, BodySource.of(byteArrayOf(1, 2, 3)))
+            assertArrayEquals(byteArrayOf(1, 2, 3), (client.capturedBody as BodySource).chunks().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
+            api.setPetAvatarJpeg(1L, BodySource.once(java.io.ByteArrayInputStream(byteArrayOf(4, 5, 6))))
+            assertArrayEquals(byteArrayOf(4, 5, 6), (client.capturedBody as BodySource).chunks().toList().fold(ByteArray(0)) { all, chunk -> all + chunk })
+        }
 
     @Test
     @Tag("misc218")
     @DisplayName("a per call header is sent and takes precedence over a configured header of the same name")
-    fun aPerCallHeaderIsSentAndTakesPrecedenceOverAConfiguredHeaderOfTheSameName() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val config = Configuration.builder().baseUrl("http://localhost").defaultHeader("X-Trace", "configured").build()
-        TestableApiWithConfig(client, config).call("GET", "/test/echo", headerParams = mutableMapOf("X-Trace" to "per-call"))
-        assertEquals("per-call", client.capturedHeaders["X-Trace"])
-        assertEquals(1, client.capturedHeaders.keys.count { it.equals("X-Trace", ignoreCase = true) })
-    }
+    fun aPerCallHeaderIsSentAndTakesPrecedenceOverAConfiguredHeaderOfTheSameName() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultHeader("X-Trace", "configured")
+                    .build()
+            TestableApiWithConfig(client, config).call("GET", "/test/echo", headerParams = mutableMapOf("X-Trace" to "per-call"))
+            assertEquals("per-call", client.capturedHeaders["X-Trace"])
+            assertEquals(1, client.capturedHeaders.keys.count { it.equals("X-Trace", ignoreCase = true) })
+        }
 
     @Test
     @Tag("misc220")
     @DisplayName("a call returning the full response keeps the status code and decodes the bodys union type")
-    fun aCallReturningTheFullResponseKeepsTheStatusCodeAndDecodesTheBodysUnionType() = runBlocking<Unit> {
-        val client = BodyApiClient(201, "{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}")
-        val response = TestableApiWithClient(client, "http://localhost").call("POST", "/test/echo", body = mapOf("a" to "b"))
-        assertEquals(201, response.statusCode)
-        assertTrue(response.body.contains("Amoxicillin"), response.body)
-    }
+    fun aCallReturningTheFullResponseKeepsTheStatusCodeAndDecodesTheBodysUnionType() =
+        runBlocking<Unit> {
+            val client = BodyApiClient(201, "{\"drugName\":\"Amoxicillin\",\"dosage\":\"250mg\"}")
+            val response = TestableApiWithClient(client, "http://localhost").call("POST", "/test/echo", body = mapOf("a" to "b"))
+            assertEquals(201, response.statusCode)
+            assertTrue(response.body.contains("Amoxicillin"), response.body)
+        }
 
     @Test
     @Tag("misc221")
     @DisplayName("a credential is sent with the security scheme the operation declares such as an API key header")
-    fun aCredentialIsSentWithTheSecuritySchemeTheOperationDeclaresSuchAsAnAPIKeyHeader() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        val auth = TestAuthenticator(mapOf("X-Api-Key" to "key-1"), emptyMap(), emptyMap())
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth)
-        assertEquals("key-1", client.capturedHeaders["X-Api-Key"])
-        assertNull(client.capturedHeaders["Authorization"])
-    }
+    fun aCredentialIsSentWithTheSecuritySchemeTheOperationDeclaresSuchAsAnAPIKeyHeader() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            val auth = TestAuthenticator(mapOf("X-Api-Key" to "key-1"), emptyMap(), emptyMap())
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth)
+            assertEquals("key-1", client.capturedHeaders["X-Api-Key"])
+            assertNull(client.capturedHeaders["Authorization"])
+        }
 
     @Test
     @Tag("misc222")
     @DisplayName("a success response with a 201 status and an empty body returns no data without an error")
-    fun aSuccessResponseWithA201StatusAndAnEmptyBodyReturnsNoDataWithoutAnError() = runBlocking<Unit> {
-        val client = BodyApiClient(201, "")
-        val response = TestableApiWithClient(client, "http://localhost").call("POST", "/test/echo", body = mapOf("a" to "b"))
-        assertEquals(201, response.statusCode)
-        assertEquals("", response.body)
-    }
+    fun aSuccessResponseWithA201StatusAndAnEmptyBodyReturnsNoDataWithoutAnError() =
+        runBlocking<Unit> {
+            val client = BodyApiClient(201, "")
+            val response = TestableApiWithClient(client, "http://localhost").call("POST", "/test/echo", body = mapOf("a" to "b"))
+            assertEquals(201, response.statusCode)
+            assertEquals("", response.body)
+        }
 
     @Test
     @Tag("misc227")
     @DisplayName("a network error before any response is retried so a dropped connection sends again")
-    fun aNetworkErrorBeforeAnyResponseIsRetriedSoADroppedConnectionSendsAgain() = runBlocking<Unit> {
-        var hits = 0
-        val engine = FakeEngine { _ ->
-            hits++
-            if (hits == 1) throw java.io.IOException("connection dropped")
-            respond("ok", HttpStatusCode.OK)
+    fun aNetworkErrorBeforeAnyResponseIsRetriedSoADroppedConnectionSendsAgain() =
+        runBlocking<Unit> {
+            var hits = 0
+            val engine =
+                FakeEngine { _ ->
+                    hits++
+                    if (hits == 1) throw java.io.IOException("connection dropped")
+                    respond("ok", HttpStatusCode.OK)
+                }
+            PerCallApi(DefaultApiClient(HttpClient(engine) { followRedirects = false })).call(callMaxRetries = 1)
+            assertEquals(2, hits)
         }
-        PerCallApi(DefaultApiClient(HttpClient(engine) { followRedirects = false })).call(callMaxRetries = 1)
-        assertEquals(2, hits)
-    }
 
     @Test
     @Tag("misc228")
     @DisplayName("an unparseable Retry-After header is ignored and the retry uses the normal backoff delay")
-    fun anUnparseableRetryAfterHeaderIsIgnoredAndTheRetryUsesTheNormalBackoffDelay() = runBlocking<Unit> {
-        var hits = 0
-        val engine = FakeEngine { _ ->
-            hits++
-            if (hits == 1) {
-                respond("", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "soon"))
-            } else {
-                respond("", HttpStatusCode.OK)
-            }
+    fun anUnparseableRetryAfterHeaderIsIgnoredAndTheRetryUsesTheNormalBackoffDelay() =
+        runBlocking<Unit> {
+            var hits = 0
+            val engine =
+                FakeEngine { _ ->
+                    hits++
+                    if (hits == 1) {
+                        respond("", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "soon"))
+                    } else {
+                        respond("", HttpStatusCode.OK)
+                    }
+                }
+            PerCallApi(DefaultApiClient(HttpClient(engine) { followRedirects = false })).call(callMaxRetries = 1)
+            assertEquals(2, hits)
         }
-        PerCallApi(DefaultApiClient(HttpClient(engine) { followRedirects = false })).call(callMaxRetries = 1)
-        assertEquals(2, hits)
-    }
 
     @Test
     @Tag("misc229")
     @DisplayName("a per call max retries value overrides the client setting for that call")
-    fun aPerCallMaxRetriesValueOverridesTheClientSettingForThatCall() = runBlocking<Unit> {
-        val (client, seen) = statusClient(500, 500, 200)
-        PerCallApi(client).call(callMaxRetries = 2)
-        assertEquals(3, seen.size)
-    }
+    fun aPerCallMaxRetriesValueOverridesTheClientSettingForThatCall() =
+        runBlocking<Unit> {
+            val (client, seen) = statusClient(500, 500, 200)
+            PerCallApi(client).call(callMaxRetries = 2)
+            assertEquals(3, seen.size)
+        }
 
     private fun api() = TestableApi(ChasmContainer.getBaseUrl())
 
-    /* A BaseApi that forwards the per-call settings an operation's options carry. */
-    class PerCallApi(client: ApiClient) : com.example.petstore.api.BaseApi(
-        client,
-        Configuration.builder().baseUrl("http://localhost").defaultHeader("X-Layer", "config").build(),
-    ) {
+    // A BaseApi that forwards the per-call settings an operation's options carry.
+    class PerCallApi(
+        client: ApiClient,
+    ) : com.example.petstore.api.BaseApi(
+            client,
+            Configuration
+                .builder()
+                .baseUrl("http://localhost")
+                .defaultHeader("X-Layer", "config")
+                .build(),
+        ) {
         suspend fun call(
             method: String = "GET",
             path: String = "/items/3",
@@ -963,18 +1052,31 @@ class BaseApiTest {
             auth: Authenticator? = null,
         ): ApiHttpResponse =
             invokeApi(
-                method, path, mutableMapOf("page" to "2"), headerParams, null, arrayOf("application/json"),
-                "application/json", auth, callTimeout, callHeaders, callMaxRetries,
+                method,
+                path,
+                mutableMapOf("page" to "2"),
+                headerParams,
+                null,
+                arrayOf("application/json"),
+                "application/json",
+                auth,
+                callTimeout,
+                callHeaders,
+                callMaxRetries,
             )
     }
 
-    private fun statusClient(vararg statuses: Int, clock: FakeClock = FakeClock()): Pair<DefaultApiClient, MutableList<io.ktor.client.request.HttpRequestData>> {
+    private fun statusClient(
+        vararg statuses: Int,
+        clock: FakeClock = FakeClock(),
+    ): Pair<DefaultApiClient, MutableList<io.ktor.client.request.HttpRequestData>> {
         val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-        val engine = FakeEngine { request ->
-            seen.add(request)
-            val status = statuses[minOf(seen.size - 1, statuses.size - 1)]
-            respond("{}", HttpStatusCode.fromValue(status), headersOf("Content-Type", "application/json"))
-        }
+        val engine =
+            FakeEngine { request ->
+                seen.add(request)
+                val status = statuses[minOf(seen.size - 1, statuses.size - 1)]
+                respond("{}", HttpStatusCode.fromValue(status), headersOf("Content-Type", "application/json"))
+            }
         val client = DefaultApiClient(HttpClient(engine), TransportOptions.builder().clock(clock).build())
         return Pair(client, seen)
     }
@@ -984,24 +1086,32 @@ class BaseApiTest {
         settings: TransportOptions.Builder.() -> Unit = {},
     ): Pair<DefaultApiClient, MutableList<io.ktor.client.request.HttpRequestData>> {
         val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-        val engine = FakeEngine { request ->
-            seen.add(request)
-            val status = statuses[minOf(seen.size - 1, statuses.size - 1)]
-            val headers =
-                if (status == 307) {
-                    headersOf("Location" to listOf("https://other.example.com/items"))
-                } else {
-                    headersOf("Content-Type", "application/json")
-                }
-            respond("{}", HttpStatusCode.fromValue(status), headers)
-        }
+        val engine =
+            FakeEngine { request ->
+                seen.add(request)
+                val status = statuses[minOf(seen.size - 1, statuses.size - 1)]
+                val headers =
+                    if (status == 307) {
+                        headersOf("Location" to listOf("https://other.example.com/items"))
+                    } else {
+                        headersOf("Content-Type", "application/json")
+                    }
+                respond("{}", HttpStatusCode.fromValue(status), headers)
+            }
         val http = HttpClient(engine) { followRedirects = false }
-        val transport = TransportOptions.builder().httpClient(http).timeout(null).clock(FakeClock()).jitter(false).apply(settings).build()
+        val transport =
+            TransportOptions
+                .builder()
+                .httpClient(http)
+                .timeout(null)
+                .clock(FakeClock())
+                .jitter(false)
+                .apply(settings)
+                .build()
         return Pair(DefaultApiClient(transport), seen)
     }
 
-    private fun keysOf(seen: List<io.ktor.client.request.HttpRequestData>): List<String?> =
-        seen.map { it.headers["Idempotency-Key"] }
+    private fun keysOf(seen: List<io.ktor.client.request.HttpRequestData>): List<String?> = seen.map { it.headers["Idempotency-Key"] }
 
     @Nested
     @DisplayName("idempotency key")
@@ -1057,9 +1167,10 @@ class BaseApiTest {
             assertEquals(listOf("mine", "mine"), keysOf(seen))
             assertEquals(listOf("mine"), seen[0].headers.getAll("Idempotency-Key"))
 
-            val (byDefault, seenDefault) = anyMethodAnswers(listOf(503, 200)) {
-                idempotencyHeader("Idempotency-Key").defaultHeader(name, "default")
-            }
+            val (byDefault, seenDefault) =
+                anyMethodAnswers(listOf(503, 200)) {
+                    idempotencyHeader("Idempotency-Key").defaultHeader(name, "default")
+                }
             runBlocking { PerCallApi(byDefault).call(method = "POST") }
             assertEquals(listOf("default", "default"), keysOf(seenDefault))
             assertEquals(listOf("default"), seenDefault[0].headers.getAll("Idempotency-Key"))
@@ -1097,7 +1208,7 @@ class BaseApiTest {
         }
     }
 
-    /* A local server that answers with the given statuses in turn (the last one repeats) and keeps every request. */
+    // A local server that answers with the given statuses in turn (the last one repeats) and keeps every request.
     private class ScriptedServer(
         private val statuses: List<Int>,
         private val location: String = "/other",
@@ -1106,7 +1217,8 @@ class BaseApiTest {
         val bodies: MutableList<ByteArray> = java.util.concurrent.CopyOnWriteArrayList()
         private val server =
             com.sun.net.httpserver.HttpServer.create(
-                java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0,
+                java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0),
+                0,
             )
         val url = "http://127.0.0.1:${server.address.port}"
 
@@ -1146,9 +1258,14 @@ class BaseApiTest {
             server: ScriptedServer,
             headers: Map<String, String> = emptyMap(),
             hook: CallHook? = null,
-        ) = Configuration.builder().baseUrl(server.url).defaultHeaders(headers).callHook(hook).build()
+        ) = Configuration
+            .builder()
+            .baseUrl(server.url)
+            .defaultHeaders(headers)
+            .callHook(hook)
+            .build()
 
-        /* One call of a client of its own, whose headers and body are given. */
+        // One call of a client of its own, whose headers and body are given.
         private fun send(
             options: TransportOptions,
             config: Configuration,
@@ -1172,17 +1289,28 @@ class BaseApiTest {
                 object : com.example.petstore.api.BaseApi(client, config) {
                     suspend fun call() =
                         invokeApi(
-                            method, "/items/7", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"),
-                            contentType, auth, callHeaders = callHeaders,
+                            method,
+                            "/items/7",
+                            mutableMapOf(),
+                            mutableMapOf(),
+                            body,
+                            arrayOf("application/json"),
+                            contentType,
+                            auth,
+                            callHeaders = callHeaders,
                         )
                 }
             runBlocking { api.call() }
         }
 
         private fun gunzip(body: ByteArray): String =
-            java.util.zip.GZIPInputStream(body.inputStream()).use { String(it.readAllBytes(), Charsets.UTF_8) }
+            java.util.zip
+                .GZIPInputStream(body.inputStream())
+                .use { String(it.readAllBytes(), Charsets.UTF_8) }
 
-        private fun pet() = com.example.petstore.models.Pet(name = "rex", photoUrls = emptySet())
+        private fun pet() =
+            com.example.petstore.models
+                .Pet(name = "rex", photoUrls = emptySet())
 
         @Test
         @Tag("retries960")
@@ -1191,10 +1319,11 @@ class BaseApiTest {
             for (stream in listOf(false, true)) {
                 val hook = RetryRecordingHook()
                 val seen = mutableListOf<String?>()
-                val recorder = CallHook { info, headers ->
-                    seen.add(headers[attempt])
-                    hook.start(info, headers)
-                }
+                val recorder =
+                    CallHook { info, headers ->
+                        seen.add(headers[attempt])
+                        hook.start(info, headers)
+                    }
                 ScriptedServer(listOf(503, 503, 200)).use { server ->
                     DefaultApiClient(numbered().build()).use { client ->
                         val api = PetApi(client, configured(server, hook = recorder))
@@ -1315,7 +1444,10 @@ class BaseApiTest {
             // The rest of the call sends the plain body: its retry, the replay after a 401 and the retry of that.
             ScriptedServer(listOf(415, 503, 401, 503, 200)).use { server ->
                 send(
-                    compressing().attemptHeader(attempt).build(), configured(server), "PUT", body,
+                    compressing().attemptHeader(attempt).build(),
+                    configured(server),
+                    "PUT",
+                    body,
                     auth = RotatingOAuthAuthenticator(),
                 )
                 assertEquals(listOf("gzip"), server.received("Content-Encoding"))
@@ -1362,8 +1494,11 @@ class BaseApiTest {
                 send(compressing().build(), configured(server), "PUT", BodySource.of(bytes), "application/octet-stream")
                 assertArrayEquals(bytes, server.bodies[0])
                 send(
-                    compressing().build(), configured(server), "POST",
-                    mapOf("note" to text, "file" to BodySource.of(bytes)), "multipart/form-data",
+                    compressing().build(),
+                    configured(server),
+                    "POST",
+                    mapOf("note" to text, "file" to BodySource.of(bytes)),
+                    "multipart/form-data",
                 )
                 assertTrue(server.text(1).contains(text))
                 assertEquals(emptyList<String>(), server.received("Content-Encoding"))
@@ -1383,15 +1518,15 @@ class BaseApiTest {
     @Nested
     @DisplayName("request context on errors and per-call settings")
     inner class RequestContextAndPerCallSettings {
-
         @Test
         @Tag("errors036")
         @DisplayName("the error carries the method and the path without the query string")
         fun errorResponseCarriesTheRequest() {
             val (client, _) = statusClient(404)
-            val ex = assertThrows(NotFoundException::class.java) {
-                runBlocking { PerCallApi(client).call(method = "GET", path = "/items/3") }
-            }
+            val ex =
+                assertThrows(NotFoundException::class.java) {
+                    runBlocking { PerCallApi(client).call(method = "GET", path = "/items/3") }
+                }
             assertEquals("GET", ex.requestMethod)
             assertEquals("/items/3", ex.requestPath)
             assertTrue(ex.toString().contains("\nRequest: GET /items/3"), ex.toString())
@@ -1403,9 +1538,10 @@ class BaseApiTest {
         @DisplayName("the request method and path appear on their own line and never carry the query string")
         fun requestLineIsOwnLineWithoutQuery() {
             val (client, _) = statusClient(404)
-            val ex = assertThrows(NotFoundException::class.java) {
-                runBlocking { PerCallApi(client).call(method = "GET", path = "/items/3?page=2") }
-            }
+            val ex =
+                assertThrows(NotFoundException::class.java) {
+                    runBlocking { PerCallApi(client).call(method = "GET", path = "/items/3?page=2") }
+                }
             assertEquals(
                 "API returned status code 404\nHTTP status code: 404\nRequest: GET /items/3\n" +
                     "Response headers: {\"content-type\":\"application/json\"}\nResponse body: {}",
@@ -1418,22 +1554,26 @@ class BaseApiTest {
         @DisplayName("attaching request details keeps the first complete request and ignores later ones")
         fun attachingRequestDetailsKeepsTheFirstCompleteRequestAndIgnoresLaterOnes() {
             val complete = ApiException("boom", RuntimeException("reset"), "PATCH", "/first")
-            val kept = assertThrows(ApiException::class.java) {
-                runBlocking { PerCallApi(ThrowingApiClient(complete)).call(method = "GET", path = "/items/3") }
-            }
+            val kept =
+                assertThrows(ApiException::class.java) {
+                    runBlocking { PerCallApi(ThrowingApiClient(complete)).call(method = "GET", path = "/items/3") }
+                }
             assertEquals("PATCH", kept.requestMethod)
             assertEquals("/first", kept.requestPath)
 
             val incomplete = ApiException("boom")
-            val filled = assertThrows(ApiException::class.java) {
-                runBlocking { PerCallApi(ThrowingApiClient(incomplete)).call(method = "GET", path = "/items/3") }
-            }
+            val filled =
+                assertThrows(ApiException::class.java) {
+                    runBlocking { PerCallApi(ThrowingApiClient(incomplete)).call(method = "GET", path = "/items/3") }
+                }
             assertEquals("GET", filled.requestMethod)
             assertEquals("/items/3", filled.requestPath)
         }
 
-        /* A transport that fails every request with the error it was built with. */
-        inner class ThrowingApiClient(private val error: ApiException) : ApiClient {
+        // A transport that fails every request with the error it was built with.
+        inner class ThrowingApiClient(
+            private val error: ApiException,
+        ) : ApiClient {
             override suspend fun sendRequest(
                 method: String,
                 url: String,
@@ -1466,9 +1606,10 @@ class BaseApiTest {
                 )
             for ((status, type) in expected) {
                 val (client, _) = statusClient(status)
-                val ex = assertThrows(ApiException::class.java) {
-                    runBlocking { PerCallApi(client).call() }
-                }
+                val ex =
+                    assertThrows(ApiException::class.java) {
+                        runBlocking { PerCallApi(client).call() }
+                    }
                 assertInstanceOf(type, ex, "status $status")
                 assertEquals(status, ex.statusCode)
             }
@@ -1478,18 +1619,20 @@ class BaseApiTest {
         @Tag("langkotlin005")
         @DisplayName("a transport failure raised end to end carries the request method and path that were sent")
         fun aTransportFailureRaisedEndToEndCarriesTheRequestMethodAndPathThatWereSent() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse = throw NetworkTimeoutException("timed out", java.io.IOException("slow"))
-            }
-            val ex = assertThrows(NetworkTimeoutException::class.java) {
-                runBlocking { PerCallApi(client).call(method = "POST", path = "/items") }
-            }
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = throw NetworkTimeoutException("timed out", java.io.IOException("slow"))
+                }
+            val ex =
+                assertThrows(NetworkTimeoutException::class.java) {
+                    runBlocking { PerCallApi(client).call(method = "POST", path = "/items") }
+                }
             assertEquals("POST", ex.requestMethod)
             assertEquals("/items", ex.requestPath)
             assertEquals(0, ex.statusCode)
@@ -1499,18 +1642,20 @@ class BaseApiTest {
         @Tag("errors057")
         @DisplayName("a network failure error carries the request method and path")
         fun aNetworkFailureErrorCarriesTheRequestMethodAndPath() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse = throw NetworkException("refused", java.io.IOException("refused"))
-            }
-            val ex = assertThrows(NetworkException::class.java) {
-                runBlocking { PerCallApi(client).call(method = "GET", path = "/items") }
-            }
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = throw NetworkException("refused", java.io.IOException("refused"))
+                }
+            val ex =
+                assertThrows(NetworkException::class.java) {
+                    runBlocking { PerCallApi(client).call(method = "GET", path = "/items") }
+                }
             assertEquals("GET", ex.requestMethod)
             assertEquals("/items", ex.requestPath)
         }
@@ -1539,16 +1684,19 @@ class BaseApiTest {
         fun aRequestWhoseDeadlineHasAlreadyPassedRaisesATimeoutErrorAndSendsNothing() {
             val clock = FakeClock()
             val (client, seen) = statusClient(200, clock = clock)
-            val slowAuth = object : Authenticator {
-                override fun getHost(): String = "http://localhost"
-                override suspend fun getAuthHeaders(): Map<String, String> {
-                    clock.advance(50.milliseconds)
-                    return mapOf("Authorization" to "Bearer t")
+            val slowAuth =
+                object : Authenticator {
+                    override fun getHost(): String = "http://localhost"
+
+                    override suspend fun getAuthHeaders(): Map<String, String> {
+                        clock.advance(50.milliseconds)
+                        return mapOf("Authorization" to "Bearer t")
+                    }
                 }
-            }
-            val timeout = assertThrows(NetworkTimeoutException::class.java) {
-                runBlocking { PerCallApi(client).call(callTimeout = 1L, auth = slowAuth) }
-            }
+            val timeout =
+                assertThrows(NetworkTimeoutException::class.java) {
+                    runBlocking { PerCallApi(client).call(callTimeout = 1L, auth = slowAuth) }
+                }
             assertEquals("The call timed out before it was sent", timeout.message)
             assertTrue(seen.isEmpty())
         }
@@ -1559,13 +1707,15 @@ class BaseApiTest {
         fun aCallTimeoutEndsTheCallOnceTheInjectedClockPassesIt() {
             val clock = FakeClock()
             val (client, seen) = statusClient(200, clock = clock)
-            val slowAuth = object : Authenticator {
-                override fun getHost(): String = "http://localhost"
-                override suspend fun getAuthHeaders(): Map<String, String> {
-                    clock.advance(1500.milliseconds)
-                    return mapOf("Authorization" to "Bearer t")
+            val slowAuth =
+                object : Authenticator {
+                    override fun getHost(): String = "http://localhost"
+
+                    override suspend fun getAuthHeaders(): Map<String, String> {
+                        clock.advance(1500.milliseconds)
+                        return mapOf("Authorization" to "Bearer t")
+                    }
                 }
-            }
             assertThrows(NetworkTimeoutException::class.java) {
                 runBlocking { PerCallApi(client).call(callTimeout = 1000L, auth = slowAuth) }
             }
@@ -1578,13 +1728,15 @@ class BaseApiTest {
         fun aCallThatFinishesBeforeTheInjectedClockPassesItsTimeoutIsNotCancelled() {
             val clock = FakeClock()
             val (client, seen) = statusClient(200, clock = clock)
-            val slowAuth = object : Authenticator {
-                override fun getHost(): String = "http://localhost"
-                override suspend fun getAuthHeaders(): Map<String, String> {
-                    clock.advance(400.milliseconds)
-                    return mapOf("Authorization" to "Bearer t")
+            val slowAuth =
+                object : Authenticator {
+                    override fun getHost(): String = "http://localhost"
+
+                    override suspend fun getAuthHeaders(): Map<String, String> {
+                        clock.advance(400.milliseconds)
+                        return mapOf("Authorization" to "Bearer t")
+                    }
                 }
-            }
             val ok = runBlocking { PerCallApi(client).call(callTimeout = 1000L, auth = slowAuth) }
             assertEquals(200, ok.statusCode)
             assertEquals(1, seen.size)
@@ -1622,17 +1774,25 @@ class BaseApiTest {
         @DisplayName("a call that disables its deadline is not cut short while it waits to retry")
         fun aCallThatDisablesItsDeadlineIsNotCutShortWhileItWaitsToRetry() {
             val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-            val engine = FakeEngine { request ->
-                seen.add(request)
-                respond(
-                    "{}",
-                    if (seen.size == 1) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
-                    headersOf("Content-Type", "application/json"),
+            val engine =
+                FakeEngine { request ->
+                    seen.add(request)
+                    respond(
+                        "{}",
+                        if (seen.size == 1) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
+                        headersOf("Content-Type", "application/json"),
+                    )
+                }
+            val client =
+                DefaultApiClient(
+                    TransportOptions
+                        .builder()
+                        .httpClient(HttpClient(engine) { followRedirects = false })
+                        .timeout(null)
+                        .maxRetries(1)
+                        .clock(FakeClock())
+                        .build(),
                 )
-            }
-            val client = DefaultApiClient(
-                TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).timeout(null).maxRetries(1).clock(FakeClock()).build(),
-            )
             val ok = runBlocking { PerCallApi(client).call() }
             assertEquals(200, ok.statusCode)
             assertEquals(2, seen.size)
@@ -1694,14 +1854,15 @@ class BaseApiTest {
         @DisplayName("a call made without per call options keeps the client timeout retry limit and headers")
         fun callWithoutPerCallOptionsKeepsTheClientSettings() {
             val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-            val engine = FakeEngine { request ->
-                seen.add(request)
-                respond(
-                    "{}",
-                    if (seen.size < 3) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
-                    headersOf("Content-Type", "application/json"),
-                )
-            }
+            val engine =
+                FakeEngine { request ->
+                    seen.add(request)
+                    respond(
+                        "{}",
+                        if (seen.size < 3) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
+                        headersOf("Content-Type", "application/json"),
+                    )
+                }
             val transport =
                 TransportOptions
                     .builder()
@@ -1725,23 +1886,25 @@ class BaseApiTest {
         fun perCallOptionsOverrideTheOptionsObjectAndUnsetOnesFallThroughToItsValue() {
             fun retryingClient(): Pair<DefaultApiClient, MutableList<io.ktor.client.request.HttpRequestData>> {
                 val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-                val engine = FakeEngine { request ->
-                    seen.add(request)
-                    respond(
-                        "{}",
-                        if (seen.size < 3) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
-                        headersOf("Content-Type", "application/json"),
+                val engine =
+                    FakeEngine { request ->
+                        seen.add(request)
+                        respond(
+                            "{}",
+                            if (seen.size < 3) HttpStatusCode.ServiceUnavailable else HttpStatusCode.OK,
+                            headersOf("Content-Type", "application/json"),
+                        )
+                    }
+                val client =
+                    DefaultApiClient(
+                        TransportOptions
+                            .builder()
+                            .httpClient(HttpClient(engine) { followRedirects = false })
+                            .timeout(5000L)
+                            .maxRetries(2)
+                            .clock(FakeClock())
+                            .build(),
                     )
-                }
-                val client = DefaultApiClient(
-                    TransportOptions
-                        .builder()
-                        .httpClient(HttpClient(engine) { followRedirects = false })
-                        .timeout(5000L)
-                        .maxRetries(2)
-                        .clock(FakeClock())
-                        .build(),
-                )
                 return Pair(client, seen)
             }
             val (overridden, seenOverridden) = retryingClient()
@@ -1829,14 +1992,14 @@ class BaseApiTest {
     @Nested
     @DisplayName("exception dispatch")
     inner class ExceptionDispatch {
-
         @Test
         @Tag("errors058")
         @DisplayName("a 400 response maps to the bad request error")
         fun a400ResponseMapsToTheBadRequestError() {
-            val ex = assertThrows(BadRequestException::class.java) {
-                runBlocking { api().call("GET", "/test/status/400") }
-            }
+            val ex =
+                assertThrows(BadRequestException::class.java) {
+                    runBlocking { api().call("GET", "/test/status/400") }
+                }
             assertEquals(400, ex.statusCode)
             assertNotNull(ex.responseBody)
             assertFalse(ex.responseBody!!.isEmpty())
@@ -1927,14 +2090,14 @@ class BaseApiTest {
     @Nested
     @DisplayName("error body parsing")
     inner class ErrorBodyParsing {
-
         @Test
         @Tag("errors034")
         @DisplayName("a JSON error body is parsed and kept as structured data on the error")
         fun parsesJsonErrorBody() {
-            val ex = assertThrows(BadRequestException::class.java) {
-                runBlocking { api().call("GET", "/test/status/400") }
-            }
+            val ex =
+                assertThrows(BadRequestException::class.java) {
+                    runBlocking { api().call("GET", "/test/status/400") }
+                }
             assertNotNull(ex.errorBody, "errorBody should not be null for JSON responses")
         }
     }
@@ -1942,14 +2105,14 @@ class BaseApiTest {
     @Nested
     @DisplayName("exception hierarchy")
     inner class ExceptionHierarchy {
-
         @Test
         @Tag("errors033")
         @DisplayName("a not-found error is a client error and an API error")
         fun notFoundIsClientException() {
-            val ex = assertThrowsExactly(NotFoundException::class.java) {
-                runBlocking { api().call("GET", "/test/status/404") }
-            }
+            val ex =
+                assertThrowsExactly(NotFoundException::class.java) {
+                    runBlocking { api().call("GET", "/test/status/404") }
+                }
             assertInstanceOf(ClientException::class.java, ex)
             assertInstanceOf(ApiException::class.java, ex)
             assertInstanceOf(OpenAPIException::class.java, ex)
@@ -1959,9 +2122,10 @@ class BaseApiTest {
         @Tag("errors031")
         @DisplayName("an internal server error is a server error")
         fun internalServerErrorIsServerException() {
-            val ex = assertThrowsExactly(InternalServerErrorException::class.java) {
-                runBlocking { api().call("GET", "/test/status/500") }
-            }
+            val ex =
+                assertThrowsExactly(InternalServerErrorException::class.java) {
+                    runBlocking { api().call("GET", "/test/status/500") }
+                }
             assertInstanceOf(ServerException::class.java, ex)
             assertInstanceOf(ApiException::class.java, ex)
             assertInstanceOf(OpenAPIException::class.java, ex)
@@ -1971,16 +2135,19 @@ class BaseApiTest {
     @Nested
     @DisplayName("success deserialization")
     inner class SuccessDeserialization {
-
         @Test
         @Tag("serializationwire004")
         @DisplayName("a JSON response body is deserialized into the declared return type")
         fun deserializesJsonResponse() {
-            val response = runBlocking {
-                api().call("GET", "/test/echo")
-            }
+            val response =
+                runBlocking {
+                    api().call("GET", "/test/echo")
+                }
             assertNotNull(response)
-            val json = com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body)
+            val json =
+                com.fasterxml.jackson.databind
+                    .ObjectMapper()
+                    .readTree(response.body)
             assertEquals("GET", json.get("method").asText())
         }
 
@@ -1988,12 +2155,14 @@ class BaseApiTest {
         @Tag("serializationwire019")
         @DisplayName("returns raw string for non JSON response")
         fun returnsRawStringForNonJson() {
-            val response = runBlocking {
-                api().call(
-                    "GET", "/test/text-plain",
-                    accepts = arrayOf("text/plain")
-                )
-            }
+            val response =
+                runBlocking {
+                    api().call(
+                        "GET",
+                        "/test/text-plain",
+                        accepts = arrayOf("text/plain"),
+                    )
+                }
             assertNotNull(response)
             assertFalse(response.body.isEmpty())
         }
@@ -2004,11 +2173,13 @@ class BaseApiTest {
         fun returnsNullWhenReturnTypeIsNull() {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val result = runBlocking {
-                testApi.callForResult<Unit>(
-                    "GET", "/test/echo"
-                )
-            }
+            val result =
+                runBlocking {
+                    testApi.callForResult<Unit>(
+                        "GET",
+                        "/test/echo",
+                    )
+                }
             assertEquals(200, result.statusCode)
         }
     }
@@ -2016,7 +2187,6 @@ class BaseApiTest {
     @Nested
     @DisplayName("auth injection")
     inner class AuthInjection {
-
         @Test
         @Tag("auth021")
         @DisplayName("a request with no credential is sent with no Authorization header and is not refused")
@@ -2032,19 +2202,25 @@ class BaseApiTest {
         @Tag("authintegration010")
         @DisplayName("the headers an authenticator supplies are sent with the call")
         fun forwardsAuthHeaders() {
-            val auth = TestAuthenticator(
-                mapOf("X-Custom" to "auth-value"),
-                emptyMap(),
-                emptyMap()
-            )
-            val response = runBlocking {
-                api().call(
-                    "GET", "/test/echo",
-                    auth = auth
+            val auth =
+                TestAuthenticator(
+                    mapOf("X-Custom" to "auth-value"),
+                    emptyMap(),
+                    emptyMap(),
                 )
-            }
+            val response =
+                runBlocking {
+                    api().call(
+                        "GET",
+                        "/test/echo",
+                        auth = auth,
+                    )
+                }
             assertNotNull(response)
-            val json = com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body)
+            val json =
+                com.fasterxml.jackson.databind
+                    .ObjectMapper()
+                    .readTree(response.body)
             assertEquals("auth-value", json.get("headers").get("x-custom").asText())
         }
 
@@ -2054,20 +2230,26 @@ class BaseApiTest {
         fun anAuthenticatorThatMakesARequestReceivesTheCallersCancellationAndContextValues() {
             var seenName: String? = null
             var seenActive: Boolean? = null
-            val auth = object : Authenticator {
-                override fun getHost(): String = "https://api.example.com"
-                override suspend fun getAuthHeaders(): Map<String, String> {
-                    seenName = kotlin.coroutines.coroutineContext[kotlinx.coroutines.CoroutineName]?.name
-                    seenActive = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.isActive
-                    return mapOf("X-From-Auth" to "auth-value")
+            val auth =
+                object : Authenticator {
+                    override fun getHost(): String = "https://api.example.com"
+
+                    override suspend fun getAuthHeaders(): Map<String, String> {
+                        seenName = kotlin.coroutines.coroutineContext[kotlinx.coroutines.CoroutineName]?.name
+                        seenActive = kotlin.coroutines.coroutineContext[kotlinx.coroutines.Job]?.isActive
+                        return mapOf("X-From-Auth" to "auth-value")
+                    }
                 }
-            }
-            val response = runBlocking(kotlinx.coroutines.CoroutineName("caller-context")) {
-                api().call("GET", "/test/echo", auth = auth)
-            }
+            val response =
+                runBlocking(kotlinx.coroutines.CoroutineName("caller-context")) {
+                    api().call("GET", "/test/echo", auth = auth)
+                }
             assertEquals("caller-context", seenName)
             assertEquals(true, seenActive)
-            val json = com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body)
+            val json =
+                com.fasterxml.jackson.databind
+                    .ObjectMapper()
+                    .readTree(response.body)
             assertEquals("auth-value", json.get("headers").get("x-from-auth").asText())
         }
 
@@ -2075,16 +2257,18 @@ class BaseApiTest {
         @Tag("authintegration017")
         @DisplayName("authentication cookies are sent in the Cookie header")
         fun setsCookieHeader() {
-            val auth = TestAuthenticator(
-                emptyMap(),
-                emptyMap(),
-                mapOf("session" to "abc123")
-            )
+            val auth =
+                TestAuthenticator(
+                    emptyMap(),
+                    emptyMap(),
+                    mapOf("session" to "abc123"),
+                )
             val client = CapturingApiClient()
             runBlocking {
                 TestableApiWithClient(client, "http://localhost").call(
-                    "GET", "/test/echo",
-                    auth = auth
+                    "GET",
+                    "/test/echo",
+                    auth = auth,
                 )
             }
             assertEquals("session=abc123", client.capturedHeaders["Cookie"])
@@ -2110,9 +2294,10 @@ class BaseApiTest {
             val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf("session" to "abc123"))
             runBlocking {
                 TestableApiWithClient(client, "http://localhost").call(
-                    "GET", "/test/echo",
+                    "GET",
+                    "/test/echo",
                     headerParams = mutableMapOf("Cookie" to "theme=dark"),
-                    auth = auth
+                    auth = auth,
                 )
             }
             assertEquals("theme=dark; session=abc123", client.capturedHeaders["Cookie"])
@@ -2135,9 +2320,10 @@ class BaseApiTest {
         fun invalidAuthCookieFailsBeforeAnyRequestIsSent() {
             val client = CapturingApiClient()
             val auth = TestAuthenticator(emptyMap(), emptyMap(), mapOf("session" to "a;b"))
-            val ex = assertThrows(IllegalArgumentException::class.java) {
-                runBlocking { TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth) }
-            }
+            val ex =
+                assertThrows(IllegalArgumentException::class.java) {
+                    runBlocking { TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", auth = auth) }
+                }
             assertTrue(ex.message!!.contains("session"), ex.message)
             assertEquals("", client.capturedUrl)
         }
@@ -2149,7 +2335,8 @@ class BaseApiTest {
             val client = CapturingApiClient()
             runBlocking {
                 TestableApiWithClient(client, "http://localhost").call(
-                    "GET", "/test/echo",
+                    "GET",
+                    "/test/echo",
                     queryParams = mutableMapOf("k*'" to "a~b*c!d'e(f)g"),
                 )
             }
@@ -2186,11 +2373,12 @@ class BaseApiTest {
         fun securityNoneOperationSuppressesApiKeyHeaderAndQuery() {
             val client = CapturingApiClient()
             val config = Configuration.builder().baseUrl("http://localhost").build()
-            val authenticator = TestAuthenticator(
-                mapOf("api-key" to "header-key"),
-                mapOf("api_key" to "query-key"),
-                emptyMap(),
-            )
+            val authenticator =
+                TestAuthenticator(
+                    mapOf("api-key" to "header-key"),
+                    mapOf("api_key" to "query-key"),
+                    emptyMap(),
+                )
             val api = StoreApi(client, config, authenticator)
             try {
                 runBlocking { api.getInventory() }
@@ -2219,9 +2407,12 @@ class BaseApiTest {
         @DisplayName("falls back to client level authenticator when no per call auth is supplied")
         fun fallsBackToClientLevelAuthenticator() {
             val client = CapturingApiClient()
-            val clientAuth = TestAuthenticator(
-                mapOf("X-Client-Auth" to "client-level-token"), emptyMap(), emptyMap()
-            )
+            val clientAuth =
+                TestAuthenticator(
+                    mapOf("X-Client-Auth" to "client-level-token"),
+                    emptyMap(),
+                    emptyMap(),
+                )
             val testApi = TestableApiWithAuth(client, "http://localhost", clientAuth)
             runBlocking {
                 testApi.call("GET", "/test/echo")
@@ -2234,12 +2425,18 @@ class BaseApiTest {
         @DisplayName("each operation sends the credential of its own scheme")
         fun schemeCredentialIsUsedInPlaceOfClientLevel() {
             val client = CapturingApiClient()
-            val clientAuth = TestAuthenticator(
-                mapOf("X-Client-Auth" to "client-level-token"), emptyMap(), emptyMap()
-            )
-            val perCallAuth = TestAuthenticator(
-                mapOf("X-Client-Auth" to "per-call-token"), emptyMap(), emptyMap()
-            )
+            val clientAuth =
+                TestAuthenticator(
+                    mapOf("X-Client-Auth" to "client-level-token"),
+                    emptyMap(),
+                    emptyMap(),
+                )
+            val perCallAuth =
+                TestAuthenticator(
+                    mapOf("X-Client-Auth" to "per-call-token"),
+                    emptyMap(),
+                    emptyMap(),
+                )
             val testApi = TestableApiWithAuth(client, "http://localhost", clientAuth)
             runBlocking {
                 testApi.call("GET", "/test/echo", auth = perCallAuth)
@@ -2253,9 +2450,13 @@ class BaseApiTest {
         fun schemeAuthenticatorReturnsTheFirstHeldScheme() {
             val first = TestAuthenticator(mapOf("X" to "first"), emptyMap(), emptyMap())
             val second = TestAuthenticator(mapOf("X" to "second"), emptyMap(), emptyMap())
-            val api = TestableApiWithSchemes(
-                CapturingApiClient(), "http://localhost", null, mapOf("a" to first, "b" to second)
-            )
+            val api =
+                TestableApiWithSchemes(
+                    CapturingApiClient(),
+                    "http://localhost",
+                    null,
+                    mapOf("a" to first, "b" to second),
+                )
             assertSame(second, api.pick("c", "b", "a"))
             assertSame(first, api.pick("a", "b"))
             assertNull(api.pick("c", "d"))
@@ -2266,9 +2467,10 @@ class BaseApiTest {
         @Tag("misc065")
         @DisplayName("scheme credentials are copied when the API is built so later map changes do not reach it")
         fun schemeCredentialsAreCopiedWhenTheAPIIsBuiltSoLaterMapChangesDoNotReachIt() {
-            val held = mutableMapOf<String, Authenticator>(
-                "a" to TestAuthenticator(mapOf("X" to "a"), emptyMap(), emptyMap())
-            )
+            val held =
+                mutableMapOf<String, Authenticator>(
+                    "a" to TestAuthenticator(mapOf("X" to "a"), emptyMap(), emptyMap()),
+                )
             val api = TestableApiWithSchemes(CapturingApiClient(), "http://localhost", null, held)
             held["b"] = TestAuthenticator(mapOf("X" to "b"), emptyMap(), emptyMap())
             assertNull(api.pick("b"))
@@ -2279,15 +2481,16 @@ class BaseApiTest {
         @DisplayName("each operation sends only the credential of the scheme it names")
         fun eachOperationSendsOnlyTheCredentialOfTheSchemeItNames() {
             val client = CapturingApiClient()
-            val api = TestableApiWithSchemes(
-                client,
-                "http://localhost",
-                null,
-                mapOf(
-                    "a" to TestAuthenticator(mapOf("X-A" to "a-secret"), emptyMap(), emptyMap()),
-                    "b" to TestAuthenticator(mapOf("X-B" to "b-secret"), emptyMap(), emptyMap()),
-                ),
-            )
+            val api =
+                TestableApiWithSchemes(
+                    client,
+                    "http://localhost",
+                    null,
+                    mapOf(
+                        "a" to TestAuthenticator(mapOf("X-A" to "a-secret"), emptyMap(), emptyMap()),
+                        "b" to TestAuthenticator(mapOf("X-B" to "b-secret"), emptyMap(), emptyMap()),
+                    ),
+                )
             runBlocking { api.call("/test/echo", api.pick("b")) }
             assertEquals("b-secret", client.capturedHeaders["X-B"])
             assertFalse(client.capturedHeaders.containsKey("X-A"))
@@ -2327,12 +2530,15 @@ class BaseApiTest {
             // back to the client-level authenticator — not just the generic invokeApi helper.
             val client = CapturingApiClient()
             val config = Configuration.builder().baseUrl("http://localhost").build()
-            val authenticator = com.example.petstore.auth.BearerAuthenticator(
-                "http://localhost",
-                "secret-token-123",
-            )
+            val authenticator =
+                com.example.petstore.auth.BearerAuthenticator(
+                    "http://localhost",
+                    "secret-token-123",
+                )
             val api = PetApi(client, config, authenticator)
-            val pet = com.example.petstore.models.Pet(name = "Rex", photoUrls = setOf("http://example.com/rex.png"))
+            val pet =
+                com.example.petstore.models
+                    .Pet(name = "Rex", photoUrls = setOf("http://example.com/rex.png"))
             try {
                 runBlocking { api.addPet(pet) }
             } catch (_: Exception) {
@@ -2369,7 +2575,12 @@ class BaseApiTest {
         @DisplayName("credential cookies keep the order of the requirement and an empty Cookie header counts as absent")
         fun credentialCookiesKeepTheOrderOfTheRequirementAndAnEmptyCookieHeaderCountsAsAbsent() {
             val client = CapturingApiClient()
-            val config = Configuration.builder().baseUrl("http://localhost").defaultHeader("Cookie", "").build()
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultHeader("Cookie", "")
+                    .build()
             val first = TestAuthenticator(emptyMap(), emptyMap(), mapOf("zCookie" to "1"))
             val second = TestAuthenticator(emptyMap(), emptyMap(), mapOf("aCookie" to "2"))
             val api = StoreApi(client, config, null, mapOf("petStoreBearer" to first, "apiKeyHeader" to second))
@@ -2483,31 +2694,33 @@ class BaseApiTest {
     @Nested
     @DisplayName("content-type handling")
     inner class ContentTypeHandling {
-
         @Test
         @Tag("serializationwire025")
         @DisplayName("skips deserialization for non json content type")
         fun skipsDeserializationForTextPlain() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse {
-                    capturedHeaders = headers
-                    capturedBody = body
-                    return ApiHttpResponse(200, "hello", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse {
+                        capturedHeaders = headers
+                        capturedBody = body
+                        return ApiHttpResponse(200, "hello", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
+                    }
                 }
-            }
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val result = runBlocking {
-                testApi.callForResult<String>(
-                    "GET", "/test/echo",
-                    accepts = arrayOf("text/plain")
-                )
-            }
+            val result =
+                runBlocking {
+                    testApi.callForResult<String>(
+                        "GET",
+                        "/test/echo",
+                        accepts = arrayOf("text/plain"),
+                    )
+                }
             assertNotNull(result.data)
             assertEquals("hello", result.data)
         }
@@ -2517,19 +2730,21 @@ class BaseApiTest {
         @DisplayName("the headers of an API result are a read only copy taken when the result is built")
         fun resultHeadersAreACopy() {
             val transportHeaders = mutableMapOf("Content-Type" to "text/plain", "x-a" to "1")
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse = ApiHttpResponse(200, "hello", ResponseHeaders.of(transportHeaders.mapValues { listOf(it.value) }))
-            }
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "hello", ResponseHeaders.of(transportHeaders.mapValues { listOf(it.value) }))
+                }
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val result = runBlocking {
-                testApi.callForResult<String>("GET", "/test/echo", accepts = arrayOf("text/plain"))
-            }
+            val result =
+                runBlocking {
+                    testApi.callForResult<String>("GET", "/test/echo", accepts = arrayOf("text/plain"))
+                }
             transportHeaders["x-a"] = "changed"
             assertEquals("1", result.headers["x-a"])
         }
@@ -2538,21 +2753,23 @@ class BaseApiTest {
         @Tag("errors054")
         @DisplayName("an unexpected content type error names the operation rather than the HTTP verb")
         fun nonJsonBodyOnAModelReturnNamesTheOperation() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse = ApiHttpResponse(200, "<html></html>", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/html; charset=utf-8"))))
-            }
-            val testApi = TestableApiWithClient(client, "http://localhost")
-            val ex = assertThrows(SerializationException::class.java) {
-                runBlocking {
-                    testApi.callForResult<Map<String, String>>("GET", "/test/echo", operation = "PetApi.getPetById")
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "<html></html>", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/html; charset=utf-8"))))
                 }
-            }
+            val testApi = TestableApiWithClient(client, "http://localhost")
+            val ex =
+                assertThrows(SerializationException::class.java) {
+                    runBlocking {
+                        testApi.callForResult<Map<String, String>>("GET", "/test/echo", operation = "PetApi.getPetById")
+                    }
+                }
             assertEquals(
                 "Unexpected response Content-Type 'text/html' for PetApi.getPetById: expected a JSON body",
                 ex.message,
@@ -2563,23 +2780,26 @@ class BaseApiTest {
         @Tag("errors205")
         @DisplayName("a decode failure of a response carries the status the headers and the raw body")
         fun decodeFailureCarriesTheResponseAndTheRequest() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse = ApiHttpResponse(
-                    201,
-                    "{\"id\":",
-                    ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"), "x-request-id" to listOf("abc"))),
-                )
-            }
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse =
+                        ApiHttpResponse(
+                            201,
+                            "{\"id\":",
+                            ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"), "x-request-id" to listOf("abc"))),
+                        )
+                }
             val testApi = TestableApiWithClient(client, "http://localhost/v2")
-            val ex = assertThrows(SerializationException::class.java) {
-                runBlocking { testApi.callForResult<Map<String, String>>("POST", "/test/echo?page=2") }
-            }
+            val ex =
+                assertThrows(SerializationException::class.java) {
+                    runBlocking { testApi.callForResult<Map<String, String>>("POST", "/test/echo?page=2") }
+                }
             assertEquals(201, ex.statusCode)
             assertEquals("abc", ex.responseHeaders?.get("x-request-id"))
             assertEquals("{\"id\":", ex.responseBody)
@@ -2591,25 +2811,30 @@ class BaseApiTest {
         @Tag("serializationwire005")
         @DisplayName("vendor JSON media types such as application problem json are parsed as JSON")
         fun deserializesVendorJsonMimeType() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse {
-                    capturedHeaders = headers
-                    capturedBody = body
-                    return ApiHttpResponse(200, "{\"title\":\"Not Found\"}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/problem+json"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse {
+                        capturedHeaders = headers
+                        capturedBody = body
+                        return ApiHttpResponse(200, "{\"title\":\"Not Found\"}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/problem+json"))))
+                    }
                 }
-            }
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val response = runBlocking {
-                testApi.call("GET", "/test/echo")
-            }
+            val response =
+                runBlocking {
+                    testApi.call("GET", "/test/echo")
+                }
             assertNotNull(response)
-            val json = com.fasterxml.jackson.databind.ObjectMapper().readTree(response.body)
+            val json =
+                com.fasterxml.jackson.databind
+                    .ObjectMapper()
+                    .readTree(response.body)
             assertEquals("Not Found", json.get("title").asText())
         }
     }
@@ -2617,32 +2842,37 @@ class BaseApiTest {
     @Nested
     @DisplayName("per-call authenticators")
     inner class PerCallAuthenticators {
-
         @Test
         @Tag("authintegration002")
         @DisplayName("a per call HTTP aware authenticator is given the APIs client")
         fun perCallOAuth2AuthenticatorUsesTheApiTransport() {
             val urls = mutableListOf<String>()
             var apiAuthorization: String? = null
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse {
-                    urls.add(url)
-                    if (url.startsWith("https://auth.example.com/")) {
-                        return ApiHttpResponse(200, "{\"access_token\":\"per-call-token\",\"expires_in\":3600}", ResponseHeaders.of(emptyMap()))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse {
+                        urls.add(url)
+                        if (url.startsWith("https://auth.example.com/")) {
+                            return ApiHttpResponse(200, "{\"access_token\":\"per-call-token\",\"expires_in\":3600}", ResponseHeaders.of(emptyMap()))
+                        }
+                        apiAuthorization = headers["Authorization"]
+                        return ApiHttpResponse(200, "{}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
                     }
-                    apiAuthorization = headers["Authorization"]
-                    return ApiHttpResponse(200, "{}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
                 }
-            }
-            val authenticator = com.example.petstore.auth.oauth.OAuth2ClientCredentialsAuthenticator(
-                "http://localhost", "client-id", "client-secret", "https://auth.example.com/token", listOf(),
-            )
+            val authenticator =
+                com.example.petstore.auth.oauth.OAuth2ClientCredentialsAuthenticator(
+                    "http://localhost",
+                    "client-id",
+                    "client-secret",
+                    "https://auth.example.com/token",
+                    listOf(),
+                )
             val testApi = TestableApiWithClient(client, "http://localhost")
 
             runBlocking { testApi.call("GET", "/test/echo", auth = authenticator) }
@@ -2655,20 +2885,23 @@ class BaseApiTest {
     @Nested
     @DisplayName("body serialization")
     inner class BodySerialization {
-
         @Test
         @Tag("serializationwire022")
         @DisplayName("serializes JSON body for POST")
         fun serializesJsonBody() {
             val body = mapOf("key" to "value")
-            val response = runBlocking {
-                api().call(
-                    "POST", "/test/echo",
-                    body = body
-                )
-            }
+            val response =
+                runBlocking {
+                    api().call(
+                        "POST",
+                        "/test/echo",
+                        body = body,
+                    )
+                }
             assertNotNull(response)
-            val mapper = com.fasterxml.jackson.databind.ObjectMapper()
+            val mapper =
+                com.fasterxml.jackson.databind
+                    .ObjectMapper()
             val envelope = mapper.readTree(response.body)
             val innerBody = mapper.readTree(envelope.get("body").asText())
             assertEquals("value", innerBody.get("key").asText())
@@ -2706,7 +2939,8 @@ class BaseApiTest {
             val client = CapturingApiClient()
             runBlocking {
                 TestableApiWithClient(client, "http://localhost").call(
-                    "POST", "/test/echo",
+                    "POST",
+                    "/test/echo",
                     body = linkedMapOf<String, Any?>("tags" to listOf("a", "b")),
                     contentType = "application/x-www-form-urlencoded",
                 )
@@ -2721,9 +2955,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("name" to "alice"),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertNotNull(client.capturedBody)
             assertTrue(client.capturedBody.toString().contains("name=alice"))
@@ -2739,9 +2976,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("full name" to "Ada Lovelace"),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertNotNull(client.capturedBody)
             val wire = client.capturedBody.toString()
@@ -2756,9 +2996,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("nickname" to "a~b*c!d'e(f)g"),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertEquals("nickname=a~b%2Ac%21d%27e%28f%29g", client.capturedBody.toString())
         }
@@ -2770,9 +3013,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("nickname" to "Good Boy", "note" to "very fast"),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertNotNull(client.capturedBody)
             val wire = client.capturedBody.toString()
@@ -2788,9 +3034,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("note" to "a&b=c+d #e/f?", "k=v" to "C++"),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertEquals("note=a%26b%3Dc%2Bd+%23e%2Ff%3F&k%3Dv=C%2B%2B", client.capturedBody.toString())
         }
@@ -2802,9 +3051,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("nickname" to "Rex", "tags" to listOf("fast", "loyal")),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertEquals("nickname=Rex&tags=fast&tags=loyal", client.capturedBody.toString())
         }
@@ -2821,7 +3073,8 @@ class BaseApiTest {
                     {
                         runBlocking {
                             testApi.call(
-                                "POST", "/test/echo",
+                                "POST",
+                                "/test/echo",
                                 body = mapOf("name" to value),
                                 contentType = "application/x-www-form-urlencoded",
                             )
@@ -2841,16 +3094,20 @@ class BaseApiTest {
                     mapOf("location" to listOf(mapOf("lat" to 1.5), mapOf("lat" to 2.5))) to "location=%7B%22lat%22%3A1.5%7D&location=%7B%22lat%22%3A2.5%7D",
                     mapOf(
                         "labels" to
-                            com.example.petstore.ValueSerializer.encodedPart(listOf("a", "b"), "application/json", emptyMap()),
+                            com.example.petstore.ValueSerializer
+                                .encodedPart(listOf("a", "b"), "application/json", emptyMap()),
                     ) to "labels=%5B%22a%22%2C%22b%22%5D",
                 )
             for ((form, expected) in cases) {
                 val client = CapturingApiClient()
                 val testApi = TestableApiWithClient(client, "http://localhost")
                 runBlocking {
-                    testApi.call("POST", "/test/echo",
+                    testApi.call(
+                        "POST",
+                        "/test/echo",
                         body = form,
-                        contentType = "application/x-www-form-urlencoded")
+                        contentType = "application/x-www-form-urlencoded",
+                    )
                 }
                 assertEquals(expected, client.capturedBody.toString())
             }
@@ -2863,9 +3120,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("name" to "alice", "nickname" to null),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertEquals("name=alice", client.capturedBody.toString())
         }
@@ -2877,9 +3137,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = mapOf("emoji" to "😀"),
-                    contentType = "application/x-www-form-urlencoded")
+                    contentType = "application/x-www-form-urlencoded",
+                )
             }
             assertEquals("emoji=%F0%9F%98%80", client.capturedBody.toString())
         }
@@ -2891,9 +3154,12 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("POST", "/test/echo",
+                testApi.call(
+                    "POST",
+                    "/test/echo",
                     body = byteArrayOf(0x01, 0x02, 0x03),
-                    contentType = "application/octet-stream")
+                    contentType = "application/octet-stream",
+                )
             }
             assertArrayEquals(byteArrayOf(0x01, 0x02, 0x03), client.capturedBody as ByteArray)
         }
@@ -2902,7 +3168,6 @@ class BaseApiTest {
     @Nested
     @DisplayName("query parameters")
     inner class QueryParameters {
-
         @Test
         @Tag("serialization007")
         @DisplayName("a literal plus sign is sent as %2B and non-ASCII text as percent-encoded UTF-8 bytes")
@@ -2910,7 +3175,8 @@ class BaseApiTest {
             val client = CapturingApiClient()
             runBlocking {
                 TestableApiWithClient(client, "http://localhost").call(
-                    "GET", "/test/echo",
+                    "GET",
+                    "/test/echo",
                     queryParams = mutableMapOf("q" to "a+b é"),
                 )
             }
@@ -3020,13 +3286,20 @@ class BaseApiTest {
             val client = CapturingApiClient()
             val testApi = TestableApiWithClient(client, "http://localhost")
             runBlocking {
-                testApi.call("GET", "/test/echo", queryParams = mutableMapOf(
-                    "category" to "a&b=c+d #e/f?",
-                    "filter[name]" to "x"))
+                testApi.call(
+                    "GET",
+                    "/test/echo",
+                    queryParams =
+                        mutableMapOf(
+                            "category" to "a&b=c+d #e/f?",
+                            "filter[name]" to "x",
+                        ),
+                )
             }
             assertEquals(
                 "http://localhost/test/echo?category=a%26b%3Dc%2Bd%20%23e%2Ff%3F&filter%5Bname%5D=x",
-                client.capturedUrl)
+                client.capturedUrl,
+            )
         }
 
         @Test
@@ -3048,7 +3321,6 @@ class BaseApiTest {
     @Nested
     @DisplayName("allowEmptyValue query params")
     inner class AllowEmptyValueQueryParams {
-
         @Test
         @Tag("serializationwire010")
         @DisplayName("omitting an optional status array sends no status key in the query")
@@ -3065,8 +3337,10 @@ class BaseApiTest {
             } catch (_: Exception) {
                 // Response deserialization may fail; we only care about the captured URL
             }
-            assertFalse(client.capturedUrl.contains("status="),
-                "Expected no status= in URL when allowEmptyValue param is omitted, got: ${client.capturedUrl}")
+            assertFalse(
+                client.capturedUrl.contains("status="),
+                "Expected no status= in URL when allowEmptyValue param is omitted, got: ${client.capturedUrl}",
+            )
         }
 
         @Test
@@ -3081,8 +3355,10 @@ class BaseApiTest {
             } catch (_: Exception) {
                 // Response deserialization may fail; we only care about the captured URL
             }
-            assertFalse(client.capturedUrl.contains("status="),
-                "Expected no status= in URL when the option is null, got: ${client.capturedUrl}")
+            assertFalse(
+                client.capturedUrl.contains("status="),
+                "Expected no status= in URL when the option is null, got: ${client.capturedUrl}",
+            )
         }
 
         @Test
@@ -3097,8 +3373,10 @@ class BaseApiTest {
             } catch (_: Exception) {
                 // Response deserialization may fail; we only care about the captured URL
             }
-            assertFalse(client.capturedUrl.contains("status="),
-                "Expected no status= in URL when the options are null, got: ${client.capturedUrl}")
+            assertFalse(
+                client.capturedUrl.contains("status="),
+                "Expected no status= in URL when the options are null, got: ${client.capturedUrl}",
+            )
         }
 
         @Test
@@ -3113,22 +3391,25 @@ class BaseApiTest {
             } catch (_: Exception) {
                 // Response deserialization may fail; we only care about the captured URL
             }
-            assertTrue(client.capturedUrl.contains("status="),
-                "Expected status= in URL for empty string allowEmptyValue param, got: ${client.capturedUrl}")
+            assertTrue(
+                client.capturedUrl.contains("status="),
+                "Expected status= in URL for empty string allowEmptyValue param, got: ${client.capturedUrl}",
+            )
         }
     }
 
     @Nested
     @DisplayName("server variable overrides")
     inner class ServerVariableOverrides {
-
         @Test
         @Tag("options003")
         @DisplayName("server variable overrides resolve in base URL")
         fun serverVariableOverridesResolve() {
-            val config = Configuration.builder()
-                .server(Servers.SERVER_1, mapOf("environment" to "staging"))
-                .build()
+            val config =
+                Configuration
+                    .builder()
+                    .server(Servers.SERVER_1, mapOf("environment" to "staging"))
+                    .build()
             assertEquals("https://staging.example.com/api/v3", config.baseUrl)
         }
 
@@ -3136,9 +3417,11 @@ class BaseApiTest {
         @Tag("operations009")
         @DisplayName("default server variables produce correct base URL")
         fun defaultServerVariablesResolve() {
-            val config = Configuration.builder()
-                .server(Servers.SERVER_1)
-                .build()
+            val config =
+                Configuration
+                    .builder()
+                    .server(Servers.SERVER_1)
+                    .build()
             assertEquals("https://api.example.com/api/v3", config.baseUrl)
         }
 
@@ -3146,11 +3429,15 @@ class BaseApiTest {
         @Tag("operations005")
         @DisplayName("API request uses resolved server URL")
         fun apiRequestUsesResolvedUrl() {
-            val config = Configuration.builder()
-                .server(Servers.SERVER_1, mapOf("environment" to "staging"))
-                .build()
-            assertTrue(config.baseUrl.startsWith("https://staging.example.com"),
-                "expected base URL to start with https://staging.example.com, got: ${config.baseUrl}")
+            val config =
+                Configuration
+                    .builder()
+                    .server(Servers.SERVER_1, mapOf("environment" to "staging"))
+                    .build()
+            assertTrue(
+                config.baseUrl.startsWith("https://staging.example.com"),
+                "expected base URL to start with https://staging.example.com, got: ${config.baseUrl}",
+            )
         }
 
         @Test
@@ -3158,7 +3445,8 @@ class BaseApiTest {
         @DisplayName("an invalid enum value raises an error")
         fun invalidEnumValueThrows() {
             assertThrows(IllegalArgumentException::class.java) {
-                Configuration.builder()
+                Configuration
+                    .builder()
                     .server(Servers.SERVER_1, mapOf("environment" to "invalid"))
                     .build()
             }
@@ -3168,7 +3456,6 @@ class BaseApiTest {
     @Nested
     @DisplayName("header flow-through")
     inner class HeaderFlowThrough {
-
         @Test
         @Tag("serializationwire007")
         @DisplayName("an empty content type defaults to application json")
@@ -3204,16 +3491,21 @@ class BaseApiTest {
             // defaults are merged OVER it, so the outgoing request carries the
             // caller's configured Accept. Matches java/elixir/python.
             val client = CapturingApiClient()
-            val config = Configuration.builder()
-                .baseUrl("http://localhost")
-                .defaultHeader("Accept", "application/xml")
-                .build()
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultHeader("Accept", "application/xml")
+                    .build()
             val testApi = TestableApiWithConfig(client, config)
             runBlocking {
                 testApi.call("GET", "/test/echo", accepts = arrayOf("application/json"))
             }
-            assertEquals("application/xml", client.capturedHeaders["Accept"],
-                "config default Accept must override the operation-negotiated application/json")
+            assertEquals(
+                "application/xml",
+                client.capturedHeaders["Accept"],
+                "config default Accept must override the operation-negotiated application/json",
+            )
         }
 
         @Test
@@ -3221,10 +3513,12 @@ class BaseApiTest {
         @DisplayName("a default header in another case replaces the negotiated one instead of joining it")
         fun defaultHeaderInAnotherCaseReplacesTheNegotiatedOne() {
             val client = CapturingApiClient()
-            val config = Configuration.builder()
-                .baseUrl("http://localhost")
-                .defaultHeader("accept", "application/xml")
-                .build()
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultHeader("accept", "application/xml")
+                    .build()
             val testApi = TestableApiWithConfig(client, config)
             runBlocking {
                 testApi.call("GET", "/test/echo", accepts = arrayOf("application/json"))
@@ -3239,16 +3533,21 @@ class BaseApiTest {
         @DisplayName("a default Accept header from the configuration wins over the operation negotiated Accept")
         fun configDefaultHeadersAcceptWinsOverAllNegotiatedValues() {
             val client = CapturingApiClient()
-            val config = Configuration.builder()
-                .baseUrl("http://localhost")
-                .defaultHeader("Accept", "application/xml")
-                .build()
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .defaultHeader("Accept", "application/xml")
+                    .build()
             val testApi = TestableApiWithConfig(client, config)
             runBlocking {
                 testApi.call("GET", "/test/echo", accepts = arrayOf("application/json", "text/plain"))
             }
-            assertEquals("application/xml", client.capturedHeaders["Accept"],
-                "the configured Accept must replace the whole negotiated list")
+            assertEquals(
+                "application/xml",
+                client.capturedHeaders["Accept"],
+                "the configured Accept must replace the whole negotiated list",
+            )
         }
     }
 
@@ -3257,23 +3556,31 @@ class BaseApiTest {
     @Nested
     @DisplayName("BinaryResponseTests")
     inner class BinaryResponseTests {
-
         @Test
         @Tag("serializationwire018")
         @DisplayName("octet stream response decoded as base64 bytes")
         fun octetStreamBase64DecodesToCorrectBytes() {
             // Original bytes include 0x00 and 0xFF — values that would mangle under UTF-8 conversion.
             val original = byteArrayOf(0x00, 0xFF.toByte(), 0x42)
-            val encoded = java.util.Base64.getEncoder().encodeToString(original)
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, encoded, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
+            val encoded =
+                java.util.Base64
+                    .getEncoder()
+                    .encodeToString(original)
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, encoded, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
                 }
-            }
             val response = runBlocking { client.sendRequest("GET", "/api/binary", emptyMap(), null) }
-            val decoded = java.util.Base64.getDecoder().decode(response.body)
+            val decoded =
+                java.util.Base64
+                    .getDecoder()
+                    .decode(response.body)
             assertArrayEquals(original, decoded, "binary roundtrip must preserve bytes exactly")
         }
 
@@ -3281,15 +3588,21 @@ class BaseApiTest {
         @Tag("operations012")
         @DisplayName("image png response decoded as bytes")
         fun imagePngResponseRepresentsBytes() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, "iVBORw0KGgo=", ResponseHeaders.of(mapOf("Content-Type" to listOf("image/png"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "iVBORw0KGgo=", ResponseHeaders.of(mapOf("Content-Type" to listOf("image/png"))))
                 }
-            }
             val response = runBlocking { client.sendRequest("GET", "/api/image", emptyMap(), null) }
-            val decoded = java.util.Base64.getDecoder().decode(response.body)
+            val decoded =
+                java.util.Base64
+                    .getDecoder()
+                    .decode(response.body)
             assertNotNull(decoded)
             assertTrue(decoded.isNotEmpty())
         }
@@ -3299,12 +3612,20 @@ class BaseApiTest {
         @DisplayName("octet stream binary response roundtrips exactly via base64 decode")
         fun octetStreamResponseRoundtripsThroughCallForResult() {
             val original = byteArrayOf(0x00, 0xFF.toByte(), 0x42, 0x0A, 0x0D)
-            val encoded = java.util.Base64.getEncoder().encodeToString(original)
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse = ApiHttpResponse(200, encoded, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
-            }
+            val encoded =
+                java.util.Base64
+                    .getEncoder()
+                    .encodeToString(original)
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, encoded, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
+                }
             val testApi = TestableApiWithClient(client, "http://localhost")
             val result = runBlocking { testApi.callForResult<ByteArray>("GET", "/test/echo") }
             assertArrayEquals(original, result.data!!)
@@ -3315,11 +3636,16 @@ class BaseApiTest {
         @DisplayName("a binary return type gets the raw bytes of a JSON body")
         fun binaryReturnTypeGetsTheRawBytesOfAJsonBody() {
             val json = "{\"id\":7,\"name\":\"photo\"}"
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse = ApiHttpResponse(200, json, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
-            }
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, json, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
+                }
             val testApi = TestableApiWithClient(client, "http://localhost")
             val result = runBlocking { testApi.callForResult<ByteArray>("GET", "/test/echo") }
             assertArrayEquals(json.toByteArray(Charsets.UTF_8), result.data!!)
@@ -3329,11 +3655,16 @@ class BaseApiTest {
         @Tag("serializationwire515")
         @DisplayName("a success body of only white space is decoded and fails and only an empty body is no data")
         fun aSuccessBodyOfOnlyWhiteSpaceIsDecodedAndFailsAndOnlyAnEmptyBodyIsNoData() {
-            fun answer(text: String) = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse = ApiHttpResponse(200, text, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
-            }
+            fun answer(text: String) =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, text, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
+                }
             for (blank in listOf("\n", " \t\r\n")) {
                 assertThrows(SerializationException::class.java) {
                     runBlocking {
@@ -3341,9 +3672,10 @@ class BaseApiTest {
                     }
                 }
             }
-            val empty = runBlocking {
-                TestableApiWithClient(answer(""), "http://localhost").callForResult<Map<String, String>>("GET", "/test/echo")
-            }
+            val empty =
+                runBlocking {
+                    TestableApiWithClient(answer(""), "http://localhost").callForResult<Map<String, String>>("GET", "/test/echo")
+                }
             assertNull(empty.data)
         }
 
@@ -3351,11 +3683,16 @@ class BaseApiTest {
         @Tag("serializationwire006")
         @DisplayName("an empty binary response body yields no value")
         fun emptyBinaryBodyYieldsNull() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse = ApiHttpResponse(200, "", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
-            }
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
+                }
             val testApi = TestableApiWithClient(client, "http://localhost")
             val result = runBlocking { testApi.callForResult<ByteArray>("GET", "/test/echo") }
             assertNull(result.data)
@@ -3365,17 +3702,21 @@ class BaseApiTest {
         @Tag("serializationwire003")
         @DisplayName("an application json response is parsed to an object")
         fun jsonResponseParsesToObject() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, "{\"key\":\"value\"}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "{\"key\":\"value\"}", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
                 }
-            }
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val result = runBlocking {
-                testApi.callForResult<Map<String, String>>("GET", "/test/echo")
-            }
+            val result =
+                runBlocking {
+                    testApi.callForResult<Map<String, String>>("GET", "/test/echo")
+                }
             assertNotNull(result.data)
             assertEquals("value", result.data?.get("key"))
         }
@@ -3384,13 +3725,16 @@ class BaseApiTest {
         @Tag("misc209")
         @DisplayName("a void operation ignores a success body of any kind and returns no data")
         fun aVoidOperationIgnoresASuccessBodyOfAnyKindAndReturnsNoData() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, "Deleted", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "Deleted", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
                 }
-            }
             val testApi = TestableApiWithClient(client, "http://localhost")
             val result = runBlocking { testApi.callForResult<Unit>("DELETE", "/test/echo") }
             assertEquals(200, result.statusCode)
@@ -3402,13 +3746,16 @@ class BaseApiTest {
         @Tag("langkotlin006")
         @DisplayName("a void operation ignores a success body that is JSON but not an object")
         fun aVoidOperationIgnoresASuccessBodyThatIsJSONButNotAnObject() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, "true", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "true", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))))
                 }
-            }
             val testApi = TestableApiWithClient(client, "http://localhost")
             val result = runBlocking { testApi.callForResult<Unit>("DELETE", "/test/echo") }
             assertEquals(200, result.statusCode)
@@ -3424,17 +3771,21 @@ class BaseApiTest {
         @Tag("operations017")
         @DisplayName("a text plain response returns a string")
         fun textPlainResponseReturnsString() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, "hello", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "hello", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain"))))
                 }
-            }
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val result = runBlocking {
-                testApi.callForResult<String>("GET", "/api/text", accepts = arrayOf("text/plain"))
-            }
+            val result =
+                runBlocking {
+                    testApi.callForResult<String>("GET", "/api/text", accepts = arrayOf("text/plain"))
+                }
             assertNotNull(result.data)
             assertEquals("hello", result.data)
         }
@@ -3443,23 +3794,30 @@ class BaseApiTest {
         @Tag("errors035")
         @DisplayName("a text plain body for a model return is rejected naming the content type")
         fun textPlainResponseForNonStringTypeIsSerializationError() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, "hello", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain; charset=utf-8"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "hello", ResponseHeaders.of(mapOf("Content-Type" to listOf("text/plain; charset=utf-8"))))
                 }
-            }
             val testApi = TestableApiWithClient(client, "http://localhost")
-            val ex = assertThrows(
-                com.example.petstore.errors.SerializationException::class.java
-            ) {
-                runBlocking {
-                    testApi.callForResult<Int>(
-                        "GET", "/api/text", accepts = arrayOf("text/plain"), operation = "PetApi.getText"
-                    )
+            val ex =
+                assertThrows(
+                    com.example.petstore.errors.SerializationException::class.java,
+                ) {
+                    runBlocking {
+                        testApi.callForResult<Int>(
+                            "GET",
+                            "/api/text",
+                            accepts = arrayOf("text/plain"),
+                            operation = "PetApi.getText",
+                        )
+                    }
                 }
-            }
             assertTrue(ex.message!!.contains("text/plain"))
             assertTrue(ex.message!!.contains("for PetApi.getText:"))
             assertFalse(ex.message!!.contains("invokeApiForResult"))
@@ -3469,13 +3827,16 @@ class BaseApiTest {
         @Tag("operations010")
         @DisplayName("an empty response body yields a null result")
         fun octetStreamEmptyBodyYieldsEmpty() {
-            val client = object : CapturingApiClient() {
-                override suspend fun sendRequest(
-                    method: String, url: String, headers: Map<String, String>, body: Any?, noRedirect: Boolean
-                ): ApiHttpResponse {
-                    return ApiHttpResponse(200, "", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
+            val client =
+                object : CapturingApiClient() {
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse = ApiHttpResponse(200, "", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream"))))
                 }
-            }
             val response = runBlocking { client.sendRequest("GET", "/api/binary/empty", emptyMap(), null) }
             assertTrue(response.body.isEmpty(), "Empty octet-stream body should be empty string")
         }
@@ -3486,7 +3847,6 @@ class BaseApiTest {
     @Nested
     @DisplayName("NullBodyContentTypeTests")
     inner class NullBodyContentTypeTests {
-
         @Test
         @Tag("operations131")
         @DisplayName("a request with no body sends no Content-Type header")
@@ -3496,8 +3856,10 @@ class BaseApiTest {
             runBlocking {
                 testApi.call("POST", "/test/echo", body = null)
             }
-            assertFalse(client.capturedHeaders.containsKey("Content-Type"),
-                "Content-Type must NOT be sent when body is null")
+            assertFalse(
+                client.capturedHeaders.containsKey("Content-Type"),
+                "Content-Type must NOT be sent when body is null",
+            )
         }
 
         @Test
@@ -3509,8 +3871,10 @@ class BaseApiTest {
             runBlocking {
                 testApi.call("POST", "/test/echo", body = "")
             }
-            assertTrue(client.capturedHeaders.containsKey("Content-Type"),
-                "Content-Type must be sent when body is an empty string")
+            assertTrue(
+                client.capturedHeaders.containsKey("Content-Type"),
+                "Content-Type must be sent when body is an empty string",
+            )
         }
 
         @Test
@@ -3522,8 +3886,10 @@ class BaseApiTest {
             runBlocking {
                 testApi.call("POST", "/test/echo", body = mapOf<String, Any>())
             }
-            assertTrue(client.capturedHeaders.containsKey("Content-Type"),
-                "Content-Type must be sent when body is {}")
+            assertTrue(
+                client.capturedHeaders.containsKey("Content-Type"),
+                "Content-Type must be sent when body is {}",
+            )
             assertNotNull(client.capturedBody)
             assertEquals("{}", client.capturedBody.toString())
         }
@@ -3534,7 +3900,6 @@ class BaseApiTest {
     @Nested
     @DisplayName("ProxyAuthTests")
     inner class ProxyAuthTests {
-
         @Test
         @Tag("transport001")
         @DisplayName("proxy URL with embedded basic auth credentials routes through proxy")
@@ -3542,13 +3907,16 @@ class BaseApiTest {
             val chasmUrl = ChasmContainer.getInternalHttpUrl()
             val proxyHostPort = SquidContainer.getAuthProxyUrl().removePrefix("http://")
             val authenticatedProxy = "http://user:pass@$proxyHostPort"
-            val transport = TransportOptions.builder()
-                .proxy(authenticatedProxy)
-                .build()
+            val transport =
+                TransportOptions
+                    .builder()
+                    .proxy(authenticatedProxy)
+                    .build()
             val client = DefaultApiClient(transport)
-            val response = runBlocking {
-                client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
-            }
+            val response =
+                runBlocking {
+                    client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
+                }
             assertEquals(200, response.statusCode)
             assertTrue(response.body.contains("\"method\""))
         }
@@ -3558,13 +3926,16 @@ class BaseApiTest {
         @DisplayName("authenticating proxy refuses a request without credentials")
         fun proxyWithoutCredentialsIsRefused() {
             val chasmUrl = ChasmContainer.getInternalHttpUrl()
-            val transport = TransportOptions.builder()
-                .proxy(SquidContainer.getAuthProxyUrl())
-                .build()
+            val transport =
+                TransportOptions
+                    .builder()
+                    .proxy(SquidContainer.getAuthProxyUrl())
+                    .build()
             val client = DefaultApiClient(transport)
-            val response = runBlocking {
-                client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
-            }
+            val response =
+                runBlocking {
+                    client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
+                }
             assertEquals(407, response.statusCode)
         }
 
@@ -3573,13 +3944,16 @@ class BaseApiTest {
         @DisplayName("a proxy that requires credentials answers 407 when none are sent")
         fun proxyThatRequiresCredentialsAnswers407WhenNoneAreSent() {
             val chasmUrl = ChasmContainer.getInternalHttpUrl()
-            val transport = TransportOptions.builder()
-                .proxy(SquidContainer.getAuthProxyUrl())
-                .build()
+            val transport =
+                TransportOptions
+                    .builder()
+                    .proxy(SquidContainer.getAuthProxyUrl())
+                    .build()
             val client = DefaultApiClient(transport)
-            val response = runBlocking {
-                client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
-            }
+            val response =
+                runBlocking {
+                    client.sendRequest("GET", "$chasmUrl/test/echo", emptyMap(), null)
+                }
             assertEquals(407, response.statusCode)
         }
     }
@@ -3589,12 +3963,18 @@ class BaseApiTest {
     @Nested
     @DisplayName("TypedErrorBodyTests")
     inner class TypedErrorBodyTests {
-
         @Test
         @Tag("errors029")
         @DisplayName("the typed error body is the raw body deserialized into the requested type")
         fun deserializesRawBody() {
-            val ex = BadRequestException("boom", com.example.petstore.ResponseHeaders.of(emptyMap()), "{\"id\":42,\"name\":\"Dogs\"}", null)
+            val ex =
+                BadRequestException(
+                    "boom",
+                    com.example.petstore.ResponseHeaders
+                        .of(emptyMap()),
+                    "{\"id\":42,\"name\":\"Dogs\"}",
+                    null,
+                )
             val typed = ex.getTypedErrorBody<com.example.petstore.models.Category>()
             assertNotNull(typed)
             assertEquals(42L, typed!!.id)
@@ -3605,28 +3985,42 @@ class BaseApiTest {
         @Tag("errors015")
         @DisplayName("the typed error body is null when there is no response body")
         fun returnsNullWhenThereIsNoResponseBody() {
-            val ex = BadRequestException("boom", com.example.petstore.ResponseHeaders.of(emptyMap()), "", null)
+            val ex =
+                BadRequestException(
+                    "boom",
+                    com.example.petstore.ResponseHeaders
+                        .of(emptyMap()),
+                    "",
+                    null,
+                )
             assertNull(ex.getTypedErrorBody<com.example.petstore.models.Category>())
         }
     }
 
     /** Makes an OpenTelemetry context current on whichever thread runs the coroutine. */
     @OptIn(ExperimentalCoroutinesApi::class)
-    class CallerContextElement(private val callerContext: Context) : ThreadContextElement<Scope> {
+    class CallerContextElement(
+        private val callerContext: Context,
+    ) : ThreadContextElement<Scope> {
         companion object Key : CoroutineContext.Key<CallerContextElement>
 
         override val key: CoroutineContext.Key<CallerContextElement> get() = Key
 
         override fun updateThreadContext(context: CoroutineContext): Scope = callerContext.makeCurrent()
 
-        override fun restoreThreadContext(context: CoroutineContext, oldState: Scope) = oldState.close()
+        override fun restoreThreadContext(
+            context: CoroutineContext,
+            oldState: Scope,
+        ) = oldState.close()
     }
 
     class HoppingAuthenticator : Authenticator {
         override fun getHost(): String = ""
-        override suspend fun getAuthHeaders(): Map<String, String> =
-            withContext(Dispatchers.Default) { emptyMap() }
+
+        override suspend fun getAuthHeaders(): Map<String, String> = withContext(Dispatchers.Default) { emptyMap() }
+
         override fun getQueryParams(): Map<String, String> = emptyMap()
+
         override fun getCookieParams(): Map<String, String> = emptyMap()
     }
 
@@ -3636,14 +4030,14 @@ class BaseApiTest {
     @Isolated
     @DisplayName("TraceContextFromCaller")
     inner class TraceContextFromCaller {
-
         private lateinit var tracerProvider: SdkTracerProvider
 
         @org.junit.jupiter.api.BeforeEach
         fun registerTracing() {
             GlobalOpenTelemetry.resetForTest()
             tracerProvider = SdkTracerProvider.builder().build()
-            OpenTelemetrySdk.builder()
+            OpenTelemetrySdk
+                .builder()
                 .setTracerProvider(tracerProvider)
                 .setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
                 .buildAndRegisterGlobal()
@@ -3655,13 +4049,14 @@ class BaseApiTest {
             GlobalOpenTelemetry.resetForTest()
         }
 
-        private fun newSpan(): Span =
-            GlobalOpenTelemetry.getTracer("trace-context-test").spanBuilder("caller").startSpan()
+        private fun newSpan(): Span = GlobalOpenTelemetry.getTracer("trace-context-test").spanBuilder("caller").startSpan()
 
-        private fun expected(span: Span): String =
-            "00-${span.spanContext.traceId}-${span.spanContext.spanId}-${span.spanContext.traceFlags.asHex()}"
+        private fun expected(span: Span): String = "00-${span.spanContext.traceId}-${span.spanContext.spanId}-${span.spanContext.traceFlags.asHex()}"
 
-        private suspend fun callUnder(span: Span?, auth: Authenticator? = null): Map<String, String> {
+        private suspend fun callUnder(
+            span: Span?,
+            auth: Authenticator? = null,
+        ): Map<String, String> {
             val client = CapturingApiClient()
             val callerContext = if (span == null) Context.root() else Context.root().with(span)
             withContext(CallerContextElement(callerContext)) {
@@ -3703,9 +4098,10 @@ class BaseApiTest {
             val first = newSpan()
             val second = newSpan()
             try {
-                val headers = runBlocking(Dispatchers.Default) {
-                    listOf(first, second).map { span -> async { callUnder(span, HoppingAuthenticator()) } }.awaitAll()
-                }
+                val headers =
+                    runBlocking(Dispatchers.Default) {
+                        listOf(first, second).map { span -> async { callUnder(span, HoppingAuthenticator()) } }.awaitAll()
+                    }
                 assertEquals(expected(first), headers[0]["traceparent"])
                 assertEquals(expected(second), headers[1]["traceparent"])
             } finally {
@@ -3732,13 +4128,18 @@ class BaseApiTest {
 
     // ── Call hook ──
 
-    /* Keeps what the hook was told and, optionally, edits the headers it was given. */
-    class RecordingHook(private val edit: (MutableMap<String, String>) -> Unit = {}) : CallHook {
+    // Keeps what the hook was told and, optionally, edits the headers it was given.
+    class RecordingHook(
+        private val edit: (MutableMap<String, String>) -> Unit = {},
+    ) : CallHook {
         val infos = mutableListOf<CallInfo>()
         val seen = mutableListOf<Map<String, String>>()
         val outcomes = mutableListOf<CallOutcome>()
 
-        override fun start(info: CallInfo, headers: MutableMap<String, String>): CallObserver? {
+        override fun start(
+            info: CallInfo,
+            headers: MutableMap<String, String>,
+        ): CallObserver? {
             infos.add(info)
             seen.add(headers.toMap())
             edit(headers)
@@ -3752,10 +4153,14 @@ class BaseApiTest {
         baseUrl: String = "http://localhost:8080",
         authenticator: Authenticator? = null,
     ) : com.example.petstore.api.BaseApi(
-        client,
-        Configuration.builder().baseUrl(baseUrl).callHook(hook).build(),
-        authenticator,
-    ) {
+            client,
+            Configuration
+                .builder()
+                .baseUrl(baseUrl)
+                .callHook(hook)
+                .build(),
+            authenticator,
+        ) {
         suspend fun call(
             path: String = "/items/7",
             queryParams: MutableMap<String, Any?> = mutableMapOf(),
@@ -3766,19 +4171,36 @@ class BaseApiTest {
             method: String = "get",
         ): ApiHttpResponse =
             invokeApi(
-                method, path, queryParams, mutableMapOf(), body, arrayOf("application/json"), contentType, auth,
-                callTimeout = callTimeout, operationId = "getItem", urlTemplate = "/items/{id}",
+                method,
+                path,
+                queryParams,
+                mutableMapOf(),
+                body,
+                arrayOf("application/json"),
+                contentType,
+                auth,
+                callTimeout = callTimeout,
+                operationId = "getItem",
+                urlTemplate = "/items/{id}",
             )
 
         internal suspend inline fun <reified T> callForResult(): ApiResult<T> =
             invokeApiForResult<T>(
-                "GET", "/items/7", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"),
-                "application/json", null, "HookedApi.callForResult",
-                operationId = "getItem", urlTemplate = "/items/{id}",
+                "GET",
+                "/items/7",
+                mutableMapOf(),
+                mutableMapOf(),
+                null,
+                arrayOf("application/json"),
+                "application/json",
+                null,
+                "HookedApi.callForResult",
+                operationId = "getItem",
+                urlTemplate = "/items/{id}",
             )
     }
 
-    /* Moves [clock] by [elapsed] while it answers, then answers 200 or throws [failure] when one is given. */
+    // Moves [clock] by [elapsed] while it answers, then answers 200 or throws [failure] when one is given.
     internal class TimedApiClient(
         override val clock: FakeClock,
         private val elapsed: Duration,
@@ -3789,50 +4211,73 @@ class BaseApiTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse {
             clock.advance(elapsed)
             failure?.let { throw it }
             super.sendRequest(method, url, headers, body, noRedirect)
-            return ApiHttpResponse(200, "{}", com.example.petstore.ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"), "X-Reply" to listOf("yes"))))
+            return ApiHttpResponse(
+                200,
+                "{}",
+                com.example.petstore.ResponseHeaders
+                    .of(mapOf("Content-Type" to listOf("application/json"), "X-Reply" to listOf("yes"))),
+            )
         }
     }
 
-    class BodyApiClient(private val status: Int, private val replyBody: String) : CapturingApiClient() {
+    class BodyApiClient(
+        private val status: Int,
+        private val replyBody: String,
+    ) : CapturingApiClient() {
         override suspend fun sendRequest(
             method: String,
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse {
             super.sendRequest(method, url, headers, body, noRedirect)
             return ApiHttpResponse(status, replyBody, ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"), "X-Reply" to listOf("yes"))))
         }
     }
 
-    /* A transport that retries (two retries, no waiting) over a mock engine with the HttpTimeout plugin. */
+    // A transport that retries (two retries, no waiting) over a mock engine with the HttpTimeout plugin.
     private fun retryingClient(vararg statuses: Int): Pair<DefaultApiClient, MutableList<io.ktor.client.request.HttpRequestData>> {
         val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-        val engine = FakeEngine { request ->
-            seen.add(request)
-            val status = statuses[minOf(seen.size - 1, statuses.size - 1)]
-            respond("{}", HttpStatusCode.fromValue(status), headersOf("Content-Type", "application/json"))
-        }
-        val http = HttpClient(engine) {
-            followRedirects = false
-            install(io.ktor.client.plugins.HttpTimeout)
-        }
-        val client = DefaultApiClient(http, TransportOptions.builder().maxRetries(2).clock(FakeClock()).build())
+        val engine =
+            FakeEngine { request ->
+                seen.add(request)
+                val status = statuses[minOf(seen.size - 1, statuses.size - 1)]
+                respond("{}", HttpStatusCode.fromValue(status), headersOf("Content-Type", "application/json"))
+            }
+        val http =
+            HttpClient(engine) {
+                followRedirects = false
+                install(io.ktor.client.plugins.HttpTimeout)
+            }
+        val client =
+            DefaultApiClient(
+                http,
+                TransportOptions
+                    .builder()
+                    .maxRetries(2)
+                    .clock(FakeClock())
+                    .build(),
+            )
         return Pair(client, seen)
     }
 
-    /* A hook whose observer writes down each retry, the end of the call and what it is told. */
-    private class RetryRecordingHook(private val failing: Boolean = false) : CallHook {
+    // A hook whose observer writes down each retry, the end of the call and what it is told.
+    private class RetryRecordingHook(
+        private val failing: Boolean = false,
+    ) : CallHook {
         val log = mutableListOf<String>()
         val retries = mutableListOf<RetryInfo>()
 
-        override fun start(info: CallInfo, headers: MutableMap<String, String>): CallObserver =
+        override fun start(
+            info: CallInfo,
+            headers: MutableMap<String, String>,
+        ): CallObserver =
             object : CallObserver {
                 override fun finish(outcome: CallOutcome) {
                     log.add("finish ${outcome.statusCode}")
@@ -3851,7 +4296,6 @@ class BaseApiTest {
     @Nested
     @DisplayName("call hook")
     inner class CallHookTests {
-
         @Test
         @Tag("hooks026")
         @DisplayName("the observer is told of each retry before its wait with the attempt the wait the status code and the error")
@@ -3860,25 +4304,34 @@ class BaseApiTest {
             val startedAt = clock.now()
             val toldAt = mutableListOf<Duration>()
             val hook = RetryRecordingHook()
-            val timed = CallHook { info, headers ->
-                val observer = hook.start(info, headers)
-                object : CallObserver by observer {
-                    override fun retry(info: RetryInfo) {
-                        toldAt.add(clock.now() - startedAt)
-                        observer.retry(info)
+            val timed =
+                CallHook { info, headers ->
+                    val observer = hook.start(info, headers)
+                    object : CallObserver by observer {
+                        override fun retry(info: RetryInfo) {
+                            toldAt.add(clock.now() - startedAt)
+                            observer.retry(info)
+                        }
                     }
                 }
-            }
-            val sends = java.util.concurrent.atomic.AtomicInteger()
-            val engine = FakeEngine {
-                when (sends.incrementAndGet()) {
-                    1 -> respond("{}", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After-Ms", "1500"))
-                    2 -> throw java.io.IOException("connection reset")
-                    else -> respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+            val sends =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
+            val engine =
+                FakeEngine {
+                    when (sends.incrementAndGet()) {
+                        1 -> respond("{}", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After-Ms", "1500"))
+                        2 -> throw java.io.IOException("connection reset")
+                        else -> respond("{}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
+                    }
                 }
-            }
             val transport =
-                TransportOptions.builder().httpClient(HttpClient(engine) { followRedirects = false }).clock(clock).jitter(false).build()
+                TransportOptions
+                    .builder()
+                    .httpClient(HttpClient(engine) { followRedirects = false })
+                    .clock(clock)
+                    .jitter(false)
+                    .build()
             runBlocking { HookedApi(DefaultApiClient(transport), timed).call() }
 
             assertEquals(3, sends.get())
@@ -3897,7 +4350,13 @@ class BaseApiTest {
         @Tag("hooks027")
         @DisplayName("a call that is not retried a replay after a 401 a redirect and a refused retry give no retry notification")
         fun aCallThatIsNotRetriedAReplayAfterA401ARedirectAndARefusedRetryGiveNoRetryNotification() {
-            fun retriesOf(statuses: List<Int>, maxRetries: Int, sends: Int, auth: Authenticator? = null, budget: Long? = null): List<Int> {
+            fun retriesOf(
+                statuses: List<Int>,
+                maxRetries: Int,
+                sends: Int,
+                auth: Authenticator? = null,
+                budget: Long? = null,
+            ): List<Int> {
                 val hook = RetryRecordingHook()
                 val (client, seen) = anyMethodAnswers(statuses) { maxRetries(maxRetries).timeout(budget) }
                 runCatching { runBlocking { HookedApi(client, hook, authenticator = auth).call() } }
@@ -3927,6 +4386,7 @@ class BaseApiTest {
             assertEquals(listOf("retry 1", "finish 200"), failing.log)
 
             val order = mutableListOf<String>()
+
             fun named(name: String) =
                 CallHook { _, _ ->
                     object : CallObserver {
@@ -3968,7 +4428,11 @@ class BaseApiTest {
             val api =
                 com.example.petstore.api.PetApi(
                     CapturingApiClient(),
-                    Configuration.builder().baseUrl("http://localhost:8080").callHook(hook).build(),
+                    Configuration
+                        .builder()
+                        .baseUrl("http://localhost:8080")
+                        .callHook(hook)
+                        .build(),
                 )
             runCatching { runBlocking { api.getPetById(7L) } }
             assertEquals(1, hook.infos.size)
@@ -4013,17 +4477,29 @@ class BaseApiTest {
         fun startSeesTheFinalHeaders() {
             val client = CapturingApiClient()
             val hook = RecordingHook { it["Authorization"] = "Bearer replaced" }
-            val api = object : com.example.petstore.api.BaseApi(
-                client,
-                Configuration.builder().baseUrl("http://localhost").defaultHeader("X-Default", "d").callHook(hook).build(),
-            ) {
-                suspend fun call() =
-                    invokeApi(
-                        "GET", "/items", mutableMapOf(), mutableMapOf("X-Op" to "o"), null, arrayOf("application/json"),
-                        "application/json", TestAuthenticator(mapOf("Authorization" to "Bearer original"), emptyMap(), emptyMap()),
-                        callHeaders = mapOf("X-Call" to "c"),
-                    )
-            }
+            val api =
+                object : com.example.petstore.api.BaseApi(
+                    client,
+                    Configuration
+                        .builder()
+                        .baseUrl("http://localhost")
+                        .defaultHeader("X-Default", "d")
+                        .callHook(hook)
+                        .build(),
+                ) {
+                    suspend fun call() =
+                        invokeApi(
+                            "GET",
+                            "/items",
+                            mutableMapOf(),
+                            mutableMapOf("X-Op" to "o"),
+                            null,
+                            arrayOf("application/json"),
+                            "application/json",
+                            TestAuthenticator(mapOf("Authorization" to "Bearer original"), emptyMap(), emptyMap()),
+                            callHeaders = mapOf("X-Call" to "c"),
+                        )
+                }
             runBlocking { api.call() }
             val seen = hook.seen.single()
             assertEquals("Bearer original", seen["Authorization"])
@@ -4037,7 +4513,9 @@ class BaseApiTest {
                 HookedApi(
                     CapturingApiClient(),
                     clientLevel,
-                    authenticator = com.example.petstore.auth.BearerAuthenticator("http://localhost", "secret-token-123"),
+                    authenticator =
+                        com.example.petstore.auth
+                            .BearerAuthenticator("http://localhost", "secret-token-123"),
                 ).call()
             }
             assertEquals("Bearer secret-token-123", clientLevel.seen.single()["Authorization"])
@@ -4048,13 +4526,17 @@ class BaseApiTest {
         @DisplayName("a header set by a hook is sent on every attempt of the call including retries and replays")
         fun aHookHeaderIsOnEverySend() {
             val replayed = ScriptedApiClient(listOf(401, 200))
-            val replayApi = object : com.example.petstore.api.BaseApi(
-                replayed,
-                Configuration.builder().baseUrl("http://localhost").callHook(RecordingHook { it["X-Hook"] = "on" }).build(),
-            ) {
-                suspend fun call(auth: Authenticator) =
-                    invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-            }
+            val replayApi =
+                object : com.example.petstore.api.BaseApi(
+                    replayed,
+                    Configuration
+                        .builder()
+                        .baseUrl("http://localhost")
+                        .callHook(RecordingHook { it["X-Hook"] = "on" })
+                        .build(),
+                ) {
+                    suspend fun call(auth: Authenticator) = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+                }
             runBlocking { replayApi.call(RotatingOAuthAuthenticator()) }
             assertEquals(listOf("on", "on"), replayed.sentHeaders.map { it["X-Hook"] })
 
@@ -4069,13 +4551,17 @@ class BaseApiTest {
         @DisplayName("fresh authentication headers of a replay replace a hook header of the same name")
         fun aReplayKeepsItsFreshAuthentication() {
             val client = ScriptedApiClient(listOf(401, 200))
-            val api = object : com.example.petstore.api.BaseApi(
-                client,
-                Configuration.builder().baseUrl("http://localhost").callHook(RecordingHook { it["authorization"] = "Bearer hook" }).build(),
-            ) {
-                suspend fun call(auth: Authenticator) =
-                    invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
-            }
+            val api =
+                object : com.example.petstore.api.BaseApi(
+                    client,
+                    Configuration
+                        .builder()
+                        .baseUrl("http://localhost")
+                        .callHook(RecordingHook { it["authorization"] = "Bearer hook" })
+                        .build(),
+                ) {
+                    suspend fun call(auth: Authenticator) = invokeApi("GET", "/items", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json", auth)
+                }
             runBlocking { api.call(RotatingOAuthAuthenticator()) }
             assertEquals("Bearer hook", client.sentHeaders[0]["authorization"])
             assertEquals("Bearer t2", client.sentHeaders[1]["Authorization"])
@@ -4103,7 +4589,11 @@ class BaseApiTest {
             val api =
                 com.example.petstore.api.PetApi(
                     client,
-                    Configuration.builder().baseUrl("http://localhost:8080").callHook(hook).build(),
+                    Configuration
+                        .builder()
+                        .baseUrl("http://localhost:8080")
+                        .callHook(hook)
+                        .build(),
                 )
             runBlocking { api.getPetById(7L) }
             assertEquals(1, hook.infos.size)
@@ -4119,10 +4609,11 @@ class BaseApiTest {
             val clock = FakeClock()
             val recorder = RecordingHook()
             // The hook's own start takes 100 ms on the clock and the send takes 250 ms: only the send is timed.
-            val slowStart = CallHook { info, headers ->
-                clock.advance(100.milliseconds)
-                recorder.start(info, headers)
-            }
+            val slowStart =
+                CallHook { info, headers ->
+                    clock.advance(100.milliseconds)
+                    recorder.start(info, headers)
+                }
             runBlocking { HookedApi(TimedApiClient(clock, 250.milliseconds), slowStart).call() }
             val outcome = recorder.outcomes.single()
             assertEquals(200, outcome.statusCode)
@@ -4139,9 +4630,10 @@ class BaseApiTest {
         @DisplayName("finish gets the status headers and the same typed API error the caller receives")
         fun finishGetsTheTypedError() {
             val hook = RecordingHook()
-            val thrown = assertThrows(NotFoundException::class.java) {
-                runBlocking { HookedApi(BodyApiClient(404, "{}"), hook).call() }
-            }
+            val thrown =
+                assertThrows(NotFoundException::class.java) {
+                    runBlocking { HookedApi(BodyApiClient(404, "{}"), hook).call() }
+                }
             val outcome = hook.outcomes.single()
             assertEquals(404, outcome.statusCode)
             assertEquals("yes", outcome.headers!!["x-reply"])
@@ -4154,9 +4646,10 @@ class BaseApiTest {
         fun finishGetsTheNetworkError() {
             val hook = RecordingHook()
             val failure = NetworkException("down", java.io.IOException("refused"))
-            val thrown = assertThrows(NetworkException::class.java) {
-                runBlocking { HookedApi(TimedApiClient(FakeClock(), 40.milliseconds, failure), hook).call() }
-            }
+            val thrown =
+                assertThrows(NetworkException::class.java) {
+                    runBlocking { HookedApi(TimedApiClient(FakeClock(), 40.milliseconds, failure), hook).call() }
+                }
             val outcome = hook.outcomes.single()
             assertEquals(0, outcome.statusCode)
             assertNull(outcome.headers)
@@ -4168,18 +4661,21 @@ class BaseApiTest {
         @Tag("hooks014")
         @DisplayName("finish gets the timeout error when the end to end budget runs out")
         fun finishGetsTheTimeout() {
-            val engine = FakeEngine {
-                kotlinx.coroutines.delay(10_000)
-                respond("{}")
-            }
-            val http = HttpClient(engine) {
-                followRedirects = false
-                install(io.ktor.client.plugins.HttpTimeout)
-            }
+            val engine =
+                FakeEngine {
+                    kotlinx.coroutines.delay(10_000)
+                    respond("{}")
+                }
+            val http =
+                HttpClient(engine) {
+                    followRedirects = false
+                    install(io.ktor.client.plugins.HttpTimeout)
+                }
             val hook = RecordingHook()
-            val thrown = assertThrows(NetworkTimeoutException::class.java) {
-                runBlocking { HookedApi(DefaultApiClient(http), hook).call(callTimeout = 100) }
-            }
+            val thrown =
+                assertThrows(NetworkTimeoutException::class.java) {
+                    runBlocking { HookedApi(DefaultApiClient(http), hook).call(callTimeout = 100) }
+                }
             val outcome = hook.outcomes.single()
             assertSame(thrown, outcome.error)
             assertFalse(outcome.error is kotlin.coroutines.cancellation.CancellationException)
@@ -4190,29 +4686,32 @@ class BaseApiTest {
         @DisplayName("the finish hook gets the cancellation and the call raises it again, never as the timeout error")
         fun finishGetsTheCancellation() {
             val hook = RecordingHook()
-            val hung = object : ApiClient {
-                val started = kotlinx.coroutines.CompletableDeferred<Unit>()
-                override suspend fun sendRequest(
-                    method: String,
-                    url: String,
-                    headers: Map<String, String>,
-                    body: Any?,
-                    noRedirect: Boolean
-                ): ApiHttpResponse {
-                    started.complete(Unit)
-                    kotlinx.coroutines.awaitCancellation()
-                }
-            }
-            var thrown: Throwable? = null
-            runBlocking {
-                val job = launch {
-                    try {
-                        HookedApi(hung, hook).call()
-                    } catch (e: Throwable) {
-                        thrown = e
-                        throw e
+            val hung =
+                object : ApiClient {
+                    val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+
+                    override suspend fun sendRequest(
+                        method: String,
+                        url: String,
+                        headers: Map<String, String>,
+                        body: Any?,
+                        noRedirect: Boolean,
+                    ): ApiHttpResponse {
+                        started.complete(Unit)
+                        kotlinx.coroutines.awaitCancellation()
                     }
                 }
+            var thrown: Throwable? = null
+            runBlocking {
+                val job =
+                    launch {
+                        try {
+                            HookedApi(hung, hook).call()
+                        } catch (e: Throwable) {
+                            thrown = e
+                            throw e
+                        }
+                    }
                 hung.started.await()
                 job.cancelAndJoin()
             }
@@ -4226,11 +4725,12 @@ class BaseApiTest {
         @DisplayName("finish gets the serialization error with the status that arrived when decoding fails")
         fun finishGetsTheDecodeError() {
             val hook = RecordingHook()
-            val thrown = assertThrows(SerializationException::class.java) {
-                runBlocking {
-                    HookedApi(BodyApiClient(200, "{nope"), hook).callForResult<com.example.petstore.models.Category>()
+            val thrown =
+                assertThrows(SerializationException::class.java) {
+                    runBlocking {
+                        HookedApi(BodyApiClient(200, "{nope"), hook).callForResult<com.example.petstore.models.Category>()
+                    }
                 }
-            }
             val outcome = hook.outcomes.single()
             assertEquals(200, outcome.statusCode)
             assertEquals("yes", outcome.headers!!["x-reply"])
@@ -4243,14 +4743,15 @@ class BaseApiTest {
         fun finishIsCalledWhenTheBodyCannotBeEncoded() {
             val client = CapturingApiClient()
             val hook = RecordingHook()
-            val thrown = assertThrows(SerializationException::class.java) {
-                runBlocking {
-                    HookedApi(client, hook).call(
-                        body = mapOf("field" to mapOf("nested" to Double.NaN)),
-                        contentType = "application/x-www-form-urlencoded",
-                    )
+            val thrown =
+                assertThrows(SerializationException::class.java) {
+                    runBlocking {
+                        HookedApi(client, hook).call(
+                            body = mapOf("field" to mapOf("nested" to Double.NaN)),
+                            contentType = "application/x-www-form-urlencoded",
+                        )
+                    }
                 }
-            }
             assertEquals("", client.capturedUrl)
             assertEquals(1, hook.infos.size)
             assertSame(thrown, hook.outcomes.single().error)
@@ -4272,12 +4773,14 @@ class BaseApiTest {
         fun aThrowingStartPropagates() {
             val client = CapturingApiClient()
             val failure = IllegalStateException("refused")
-            val hook = CallHook { _, _ ->
-                throw failure
-            }
-            val thrown = assertThrows(IllegalStateException::class.java) {
-                runBlocking { HookedApi(client, hook).call() }
-            }
+            val hook =
+                CallHook { _, _ ->
+                    throw failure
+                }
+            val thrown =
+                assertThrows(IllegalStateException::class.java) {
+                    runBlocking { HookedApi(client, hook).call() }
+                }
             assertSame(failure, thrown)
             assertEquals("", client.capturedUrl)
         }
@@ -4309,7 +4812,9 @@ class BaseApiTest {
         }
     }
 
-    private class FixedAnswerApiClient(private val response: ApiHttpResponse) : CapturingApiClient() {
+    private class FixedAnswerApiClient(
+        private val response: ApiHttpResponse,
+    ) : CapturingApiClient() {
         override suspend fun sendRequest(
             method: String,
             url: String,
@@ -4322,81 +4827,99 @@ class BaseApiTest {
     @Test
     @Tag("misc216")
     @DisplayName("a binary response is returned as decoded bytes while the raw body keeps the encoded text")
-    fun aBinaryResponseIsReturnedAsDecodedBytesWhileTheRawBodyKeepsTheEncodedText() = runBlocking<Unit> {
-        val client = FixedAnswerApiClient(
-            ApiHttpResponse(200, "AQID", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream")))),
-        )
-        val result = TestableApiWithClient(client, "http://localhost")
-            .callForResult<ByteArray>("GET", "/test/echo", accepts = arrayOf("application/octet-stream"))
-        assertArrayEquals(byteArrayOf(1, 2, 3), result.data)
-        assertEquals("AQID", result.rawBody)
-    }
+    fun aBinaryResponseIsReturnedAsDecodedBytesWhileTheRawBodyKeepsTheEncodedText() =
+        runBlocking<Unit> {
+            val client =
+                FixedAnswerApiClient(
+                    ApiHttpResponse(200, "AQID", ResponseHeaders.of(mapOf("Content-Type" to listOf("application/octet-stream")))),
+                )
+            val result =
+                TestableApiWithClient(client, "http://localhost")
+                    .callForResult<ByteArray>("GET", "/test/echo", accepts = arrayOf("application/octet-stream"))
+            assertArrayEquals(byteArrayOf(1, 2, 3), result.data)
+            assertEquals("AQID", result.rawBody)
+        }
 
     @Test
     @Tag("misc081")
     @DisplayName("a string result under a binary content type is the decoded body never base64 text")
-    fun aStringResultUnderABinaryContentTypeIsTheDecodedBodyNeverBase64Text() = runBlocking<Unit> {
-        val client = FixedAnswerApiClient(
-            ApiHttpResponse(200, java.util.Base64.getEncoder().encodeToString("hello".toByteArray()),
-                ResponseHeaders.of(mapOf("Content-Type" to listOf("application/pdf")))),
-        )
-        val result = TestableApiWithClient(client, "http://localhost")
-            .callForResult<String>("GET", "/test/echo", accepts = arrayOf("application/pdf"))
-        assertEquals("hello", result.data)
-    }
+    fun aStringResultUnderABinaryContentTypeIsTheDecodedBodyNeverBase64Text() =
+        runBlocking<Unit> {
+            val client =
+                FixedAnswerApiClient(
+                    ApiHttpResponse(
+                        200,
+                        java.util.Base64
+                            .getEncoder()
+                            .encodeToString("hello".toByteArray()),
+                        ResponseHeaders.of(mapOf("Content-Type" to listOf("application/pdf"))),
+                    ),
+                )
+            val result =
+                TestableApiWithClient(client, "http://localhost")
+                    .callForResult<String>("GET", "/test/echo", accepts = arrayOf("application/pdf"))
+            assertEquals("hello", result.data)
+        }
 
     @Test
     @Tag("misc236")
     @DisplayName("a date only value is written as yyyy mm dd with no time in any location")
-    fun aDateOnlyValueIsWrittenAsYyyyMmDdWithNoTimeInAnyLocation() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost").call(
-            "GET", "/test/echo", mutableMapOf<String, Any?>("bornAfter" to java.time.LocalDate.of(2024, 1, 1)),
-        )
-        assertTrue(client.capturedUrl.contains("bornAfter=2024-01-01"), client.capturedUrl)
-        assertFalse(client.capturedUrl.contains("2024-01-01T"), client.capturedUrl)
-    }
+    fun aDateOnlyValueIsWrittenAsYyyyMmDdWithNoTimeInAnyLocation() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost").call(
+                "GET",
+                "/test/echo",
+                mutableMapOf<String, Any?>("bornAfter" to java.time.LocalDate.of(2024, 1, 1)),
+            )
+            assertTrue(client.capturedUrl.contains("bornAfter=2024-01-01"), client.capturedUrl)
+            assertFalse(client.capturedUrl.contains("2024-01-01T"), client.capturedUrl)
+        }
 
     @Test
     @Tag("misc239")
     @DisplayName("an operations query parameter is serialized when no authenticator is configured")
-    fun anOperationsQueryParameterIsSerializedWhenNoAuthenticatorIsConfigured() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", mutableMapOf<String, Any?>("q" to "a b"))
-        assertTrue(client.capturedUrl.contains("q=a%20b"), client.capturedUrl)
-    }
+    fun anOperationsQueryParameterIsSerializedWhenNoAuthenticatorIsConfigured() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", mutableMapOf<String, Any?>("q" to "a b"))
+            assertTrue(client.capturedUrl.contains("q=a%20b"), client.capturedUrl)
+        }
 
     @Test
     @Tag("misc254")
     @DisplayName("an unmarked query value percent encodes reserved characters such as slash and colon")
-    fun anUnmarkedQueryValuePercentEncodesReservedCharactersSuchAsSlashAndColon() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", mutableMapOf<String, Any?>("q" to "a/b:c"))
-        assertTrue(client.capturedUrl.contains("q=a%2Fb%3Ac"), client.capturedUrl)
-    }
+    fun anUnmarkedQueryValuePercentEncodesReservedCharactersSuchAsSlashAndColon() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", mutableMapOf<String, Any?>("q" to "a/b:c"))
+            assertTrue(client.capturedUrl.contains("q=a%2Fb%3Ac"), client.capturedUrl)
+        }
 
     @Test
     @Tag("misc255")
     @DisplayName("separate query parameters encode a space as %20")
-    fun separateQueryParametersEncodeASpaceAs20() = runBlocking<Unit> {
-        val client = CapturingApiClient()
-        TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", mutableMapOf<String, Any?>("q" to "a b"))
-        assertTrue(client.capturedUrl.contains("q=a%20b"), client.capturedUrl)
-    }
+    fun separateQueryParametersEncodeASpaceAs20() =
+        runBlocking<Unit> {
+            val client = CapturingApiClient()
+            TestableApiWithClient(client, "http://localhost").call("GET", "/test/echo", mutableMapOf<String, Any?>("q" to "a b"))
+            assertTrue(client.capturedUrl.contains("q=a%20b"), client.capturedUrl)
+        }
 
     @Test
     @Tag("misc262")
     @DisplayName("cancelling requests on the underlying HTTP client surfaces the cancellation unwrapped")
     fun cancellingRequestsOnTheUnderlyingHTTPClientSurfacesTheCancellationUnwrapped() {
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean,
-            ): ApiHttpResponse = throw kotlinx.coroutines.CancellationException("cancelled")
-        }
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse = throw kotlinx.coroutines.CancellationException("cancelled")
+            }
         assertThrows(kotlinx.coroutines.CancellationException::class.java) {
             runBlocking { PerCallApi(client).call() }
         }
@@ -4417,9 +4940,10 @@ class BaseApiTest {
     fun eachListedErrorStatusFromTheServerRaisesTheSDKAPIErrorWithThatStatus() {
         for (status in listOf(400, 404, 500)) {
             val (client, _) = statusClient(status)
-            val ex = assertThrows(ApiException::class.java) {
-                runBlocking { PerCallApi(client).call() }
-            }
+            val ex =
+                assertThrows(ApiException::class.java) {
+                    runBlocking { PerCallApi(client).call() }
+                }
             assertEquals(status, ex.statusCode)
         }
     }
@@ -4428,16 +4952,19 @@ class BaseApiTest {
     @Tag("misc265")
     @DisplayName("a redirect to a non HTTP scheme surfaces as an API error carrying the redirect status")
     fun aRedirectToANonHTTPSchemeSurfacesAsAnAPIErrorCarryingTheRedirectStatus() {
-        val ex = assertThrows(ApiException::class.java) {
-            runBlocking {
-                PerCallApi(FixedAnswerApiClient(ApiHttpResponse(302, "", ResponseHeaders.of(mapOf("Location" to listOf("ftp://example.com/x")))))).call()
+        val ex =
+            assertThrows(ApiException::class.java) {
+                runBlocking {
+                    PerCallApi(FixedAnswerApiClient(ApiHttpResponse(302, "", ResponseHeaders.of(mapOf("Location" to listOf("ftp://example.com/x")))))).call()
+                }
             }
-        }
         assertEquals(302, ex.statusCode)
     }
 
     /** A response body that remembers whether it was closed. */
-    class CloseTrackingBody(private val bytes: ByteArray) : ApiStreamBody {
+    class CloseTrackingBody(
+        private val bytes: ByteArray,
+    ) : ApiStreamBody {
         var closed = false
         private var position = 0
 
@@ -4503,13 +5030,25 @@ class BaseApiTest {
         }
     }
 
-    class TestableStreamApi(client: ApiClient, config: Configuration) : com.example.petstore.api.BaseApi(client, config) {
+    class TestableStreamApi(
+        client: ApiClient,
+        config: Configuration,
+    ) : com.example.petstore.api.BaseApi(client, config) {
         constructor(client: ApiClient, baseUrl: String) : this(client, Configuration.builder().baseUrl(baseUrl).build())
 
-        suspend fun stream(path: String, auth: Authenticator? = null): ApiResult<ByteStream> =
+        suspend fun stream(
+            path: String,
+            auth: Authenticator? = null,
+        ): ApiResult<ByteStream> =
             invokeApiForStream(
-                "GET", path, mutableMapOf(), mutableMapOf(), null, arrayOf("application/octet-stream"),
-                "application/json", auth,
+                "GET",
+                path,
+                mutableMapOf(),
+                mutableMapOf(),
+                null,
+                arrayOf("application/octet-stream"),
+                "application/json",
+                auth,
             )
 
         suspend fun events(
@@ -4518,24 +5057,41 @@ class BaseApiTest {
             auth: Authenticator? = null,
         ): SseStream<String> =
             invokeApiForSse<String>(
-                "GET", "/items/events", mutableMapOf(), headerParams, null, arrayOf("text/event-stream"),
-                "application/json", auth, streamOptions = streamOptions,
+                "GET",
+                "/items/events",
+                mutableMapOf(),
+                headerParams,
+                null,
+                arrayOf("text/event-stream"),
+                "application/json",
+                auth,
+                streamOptions = streamOptions,
             )
 
-        suspend fun buffered(path: String, auth: Authenticator? = null): ApiHttpResponse =
+        suspend fun buffered(
+            path: String,
+            auth: Authenticator? = null,
+        ): ApiHttpResponse =
             invokeApi(
-                "GET", path, mutableMapOf(), mutableMapOf(), null, arrayOf("application/octet-stream"),
-                "application/json", auth,
+                "GET",
+                path,
+                mutableMapOf(),
+                mutableMapOf(),
+                null,
+                arrayOf("application/octet-stream"),
+                "application/json",
+                auth,
             )
     }
 
-    private fun streamCall(client: ApiClient, auth: Authenticator? = null): ApiResult<ByteStream> =
-        runBlocking { TestableStreamApi(client, "http://localhost").stream("/items/blob", auth) }
+    private fun streamCall(
+        client: ApiClient,
+        auth: Authenticator? = null,
+    ): ApiResult<ByteStream> = runBlocking { TestableStreamApi(client, "http://localhost").stream("/items/blob", auth) }
 
     @Nested
     @DisplayName("binary streams")
     inner class BinaryStreams {
-
         @Test
         @Tag("streaming008")
         @DisplayName("a non 2xx streaming call raises the typed error with the status and body never a stream")
@@ -4558,10 +5114,21 @@ class BaseApiTest {
         fun aStreamingCallSendsTheSameUserAgentRequestIdTraceAndAuthHeadersAsBuffered() {
             DefaultApiClientUnitTest.RawServer.serve(DefaultApiClientUnitTest.replyOk).use { server ->
                 val trace = RecordingHook { it["traceparent"] = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01" }
-                val config = Configuration.builder().baseUrl(server.url("")).callHook(trace).build()
+                val config =
+                    Configuration
+                        .builder()
+                        .baseUrl(server.url(""))
+                        .callHook(trace)
+                        .build()
                 val api =
                     TestableStreamApi(
-                        DefaultApiClient(TransportOptions.builder().injectRequestId(true).maxRetries(0).build()),
+                        DefaultApiClient(
+                            TransportOptions
+                                .builder()
+                                .injectRequestId(true)
+                                .maxRetries(0)
+                                .build(),
+                        ),
                         config,
                     )
                 val auth = TestAuthenticator(mapOf("X-Api-Key" to "k-123"), emptyMap(), emptyMap())
@@ -4679,12 +5246,14 @@ class BaseApiTest {
     @Nested
     @DisplayName("event streams")
     inner class EventStreams {
-
         @Test
         @Tag("streaming028")
         @DisplayName("a streaming media type gets a stream method and a JSON Lines only operation gets no buffered one")
         fun aStreamingMediaTypeGetsAStreamMethodAndAJSONLinesOnlyOperationGetsNoBufferedOne() {
-            val names = com.example.petstore.api.StoreApiInterface::class.java.methods.map { it.name }.toSet()
+            val names =
+                com.example.petstore.api.StoreApiInterface::class.java.methods
+                    .map { it.name }
+                    .toSet()
             for (operation in listOf("exportOrders", "watchOrders", "watchNotices")) {
                 assertTrue("${operation}Stream" in names, "${operation}Stream")
                 assertFalse(operation in names, "no buffered $operation")
@@ -4713,7 +5282,12 @@ class BaseApiTest {
             drain(
                 own,
                 mutableMapOf("cache-control" to "max-age=0"),
-                config = Configuration.builder().baseUrl("http://localhost").defaultHeaders(mapOf("accept-encoding" to "gzip")).build(),
+                config =
+                    Configuration
+                        .builder()
+                        .baseUrl("http://localhost")
+                        .defaultHeaders(mapOf("accept-encoding" to "gzip"))
+                        .build(),
             )
             val chosen = own.sentHeaders[0]
             assertEquals("max-age=0", headerOf(chosen, "Cache-Control"))
@@ -4756,7 +5330,7 @@ class BaseApiTest {
         }
     }
 
-    /* D189: the opt-in check of a request body against the validation keywords of its schema. */
+    // D189: the opt-in check of a request body against the validation keywords of its schema.
     @Nested
     @DisplayName("Constraint validation")
     inner class ConstraintValidation {
@@ -4766,10 +5340,16 @@ class BaseApiTest {
         ): StoreApi =
             StoreApi(
                 client,
-                Configuration.builder().baseUrl("http://localhost").validateConstraints(validateConstraints).build(),
+                Configuration
+                    .builder()
+                    .baseUrl("http://localhost")
+                    .validateConstraints(validateConstraints)
+                    .build(),
             )
 
-        private val tier = com.example.petstore.models.AllowanceTier(level = 0, name = "ab")
+        private val tier =
+            com.example.petstore.models
+                .AllowanceTier(level = 0, name = "ab")
 
         private val valid =
             com.example.petstore.models.Allowance(
@@ -4855,14 +5435,26 @@ class BaseApiTest {
                 assertThrowsExactly(IllegalArgumentException::class.java, {
                     runBlocking {
                         storeApi(client, true).submitAllowance(
-                            valid.copy(badges = setOf(com.example.petstore.models.AllowanceBadge(code = "ABC\n"))),
+                            valid.copy(
+                                badges =
+                                    setOf(
+                                        com.example.petstore.models
+                                            .AllowanceBadge(code = "ABC\n"),
+                                    ),
+                            ),
                         )
                     }
                 })
             assertEquals("Invalid request body: badges[0].code must match the pattern ^[A-Z]+\$", refused.message)
             runBlocking {
                 storeApi(client, true).submitAllowance(
-                    valid.copy(badges = setOf(com.example.petstore.models.AllowanceBadge(code = "ABC"))),
+                    valid.copy(
+                        badges =
+                            setOf(
+                                com.example.petstore.models
+                                    .AllowanceBadge(code = "ABC"),
+                            ),
+                    ),
                 )
             }
         }
@@ -4872,8 +5464,12 @@ class BaseApiTest {
         @DisplayName("with constraint validation on a violation inside a held model or a list of models names its path")
         fun aViolationInsideAHeldModelOrAListNamesItsPath() {
             val client = ScriptedApiClient(listOf(204))
-            val ok = com.example.petstore.models.AllowanceTier(level = 1, name = "ab")
-            val negative = com.example.petstore.models.AllowanceTier(level = -1)
+            val ok =
+                com.example.petstore.models
+                    .AllowanceTier(level = 1, name = "ab")
+            val negative =
+                com.example.petstore.models
+                    .AllowanceTier(level = -1)
             val held =
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     runBlocking { storeApi(client, true).submitAllowance(valid.copy(tier = negative)) }
@@ -4892,7 +5488,15 @@ class BaseApiTest {
             val inSet =
                 assertThrowsExactly(IllegalArgumentException::class.java) {
                     runBlocking {
-                        storeApi(client, true).submitAllowance(valid.copy(badges = setOf(com.example.petstore.models.AllowanceBadge(code = "bad"))))
+                        storeApi(client, true).submitAllowance(
+                            valid.copy(
+                                badges =
+                                    setOf(
+                                        com.example.petstore.models
+                                            .AllowanceBadge(code = "bad"),
+                                    ),
+                            ),
+                        )
                     }
                 }
             assertEquals("Invalid request body: badges[0].code must match the pattern ^[A-Z]+\$", inSet.message)
@@ -4908,8 +5512,18 @@ class BaseApiTest {
                 val api = storeApi(client, true)
                 api.submitAllowance(valid)
                 assertEquals(1, client.sentHeaders.size)
-                api.submitAllowance(com.example.petstore.models.Allowance())
-                api.submitAllowance(com.example.petstore.models.Allowance(tier = com.example.petstore.models.AllowanceTier()))
+                api.submitAllowance(
+                    com.example.petstore.models
+                        .Allowance(),
+                )
+                api.submitAllowance(
+                    com.example.petstore.models
+                        .Allowance(
+                            tier =
+                                com.example.petstore.models
+                                    .AllowanceTier(),
+                        ),
+                )
                 assertEquals(3, client.sentHeaders.size)
             }
 
@@ -4929,14 +5543,22 @@ class BaseApiTest {
         }
     }
 
-    /* The two recipes of the README, run by the tests of the challenge callback. */
+    // The two recipes of the README, run by the tests of the challenge callback.
     object Recipes {
         /** Your own sign-in: it sends the user to the authorization server and returns the new access token. */
         fun interface SignIn {
-            suspend fun signIn(acrValues: String?, maxAge: Int?, scope: String?): String
+            suspend fun signIn(
+                acrValues: String?,
+                maxAge: Int?,
+                scope: String?,
+            ): String
         }
-        
-        fun createStepUpClient(host: String, token: String, signIn: SignIn): Client {
+
+        fun createStepUpClient(
+            host: String,
+            token: String,
+            signIn: SignIn,
+        ): Client {
             val authenticator = BearerAuthenticator(host, token)
             authenticator.setChallengeCallback { challenge, _, _ ->
                 val error = challenge.error
@@ -4963,7 +5585,7 @@ class BaseApiTest {
                 if (challenge.error != "insufficient_user_authentication") {
                     return@callback null
                 }
-        
+
                 // Ask the authorization server to contact the user.
                 val request =
                     mutableMapOf(
@@ -4975,7 +5597,7 @@ class BaseApiTest {
                     )
                 challenge.acrValues?.let { request["acr_values"] = it }
                 val started = authServer.postForm(backchannelUrl, request)
-        
+
                 // Poll the token endpoint until the user has answered.
                 val poll =
                     mapOf(
@@ -5019,10 +5641,16 @@ class BaseApiTest {
     )
 
     /** An answer of [ChallengingServer], with the lines of its `WWW-Authenticate` header. */
-    class Answer(val status: Int, val body: String, vararg val challenges: String)
+    class Answer(
+        val status: Int,
+        val body: String,
+        vararg val challenges: String,
+    )
 
     /** An API and an authorization server on the shared local server; a function answers each request. */
-    class ChallengingServer(answers: (Received) -> Answer) : AutoCloseable {
+    class ChallengingServer(
+        answers: (Received) -> Answer,
+    ) : AutoCloseable {
         val requests: MutableList<Received> = java.util.concurrent.CopyOnWriteArrayList()
         private val server =
             ChasmContainer.mount { exchange ->
@@ -5060,7 +5688,9 @@ class BaseApiTest {
     inner class ChallengeCallbacks {
         private val stepUp = "Bearer error=\"insufficient_user_authentication\", acr_values=\"urn:mfa\", max_age=\"300\""
         private val moreScope = "Bearer error=\"insufficient_scope\", scope=\"items:read items:write\""
-        private val runs = java.util.concurrent.atomic.AtomicInteger()
+        private val runs =
+            java.util.concurrent.atomic
+                .AtomicInteger()
 
         /** An API whose requests go to a [ChallengingServer]. */
         private inner class ChallengedApi(
@@ -5071,37 +5701,69 @@ class BaseApiTest {
             hook: CallHook? = null,
             defaults: Map<String, String> = emptyMap(),
         ) : com.example.petstore.api.BaseApi(
-            client,
-            Configuration.builder().baseUrl(url).callHook(hook).defaultHeaders(defaults).build(),
-            authenticator,
-            schemes,
-        ) {
+                client,
+                Configuration
+                    .builder()
+                    .baseUrl(url)
+                    .callHook(hook)
+                    .defaultHeaders(defaults)
+                    .build(),
+                authenticator,
+                schemes,
+            ) {
             suspend fun get(
                 auth: Authenticator? = null,
                 callTimeout: Long? = null,
             ): ApiHttpResponse =
                 invokeApi(
-                    "GET", "/items/7", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"), "application/json",
-                    auth, callTimeout, operationId = "echo_operation", urlTemplate = "/items/{id}",
+                    "GET",
+                    "/items/7",
+                    mutableMapOf(),
+                    mutableMapOf(),
+                    null,
+                    arrayOf("application/json"),
+                    "application/json",
+                    auth,
+                    callTimeout,
+                    operationId = "echo_operation",
+                    urlTemplate = "/items/{id}",
                 )
 
             suspend fun post(body: BodySource): ApiHttpResponse =
                 invokeApi(
-                    "POST", "/items", mutableMapOf(), mutableMapOf(), body, arrayOf("application/json"),
-                    "application/octet-stream", null,
+                    "POST",
+                    "/items",
+                    mutableMapOf(),
+                    mutableMapOf(),
+                    body,
+                    arrayOf("application/json"),
+                    "application/octet-stream",
+                    null,
                 )
 
             suspend fun stream(): ApiResult<ByteStream> =
                 invokeApiForStream(
-                    "GET", "/items/7", mutableMapOf(), mutableMapOf(), null, arrayOf("application/json"),
-                    "application/json", null,
+                    "GET",
+                    "/items/7",
+                    mutableMapOf(),
+                    mutableMapOf(),
+                    null,
+                    arrayOf("application/json"),
+                    "application/json",
+                    null,
                 )
 
             fun firstRequirement(vararg schemes: String): Authenticator? = requirementAuthenticator(arrayOf(*schemes))
         }
 
         private fun transport(clock: Clock = FakeClock()) =
-            DefaultApiClient(TransportOptions.builder().clock(clock).jitter(false).build())
+            DefaultApiClient(
+                TransportOptions
+                    .builder()
+                    .clock(clock)
+                    .jitter(false)
+                    .build(),
+            )
 
         /** Runs [test] with an API over a transport of its own, which is closed after it. */
         private fun calling(
@@ -5116,10 +5778,12 @@ class BaseApiTest {
             token: String,
             status: Int,
             vararg challenges: String,
-        ): Answer =
-            if (received.authorization == "Bearer $token") Answer(200, "{\"ok\":true}") else Answer(status, "{}", *challenges)
+        ): Answer = if (received.authorization == "Bearer $token") Answer(200, "{\"ok\":true}") else Answer(status, "{}", *challenges)
 
-        private fun answering(host: String, newToken: String?): BearerAuthenticator {
+        private fun answering(
+            host: String,
+            newToken: String?,
+        ): BearerAuthenticator {
             val authenticator = BearerAuthenticator(host, "old")
             authenticator.setChallengeCallback { _, _, _ ->
                 runs.incrementAndGet()
@@ -5164,8 +5828,13 @@ class BaseApiTest {
                         assertEquals(header, challenge.rawHeader)
                         assertEquals(challenge.error, challenge.parameters["error"])
                         listOf(
-                            challenge.scheme, challenge.realm, challenge.error, challenge.errorDescription, challenge.scope,
-                            challenge.acrValues, challenge.maxAge,
+                            challenge.scheme,
+                            challenge.realm,
+                            challenge.error,
+                            challenge.errorDescription,
+                            challenge.scope,
+                            challenge.acrValues,
+                            challenge.maxAge,
                         ).joinToString("|") { it?.toString() ?: "-" }
                     }
                 assertEquals(expected, read.joinToString(";"), header)
@@ -5182,8 +5851,14 @@ class BaseApiTest {
                 authenticator.setChallengeCallback { challenge, call, _ ->
                     asked.add(
                         listOf(
-                            challenge.scheme, challenge.error, challenge.acrValues, challenge.maxAge, call.operationId,
-                            call.method, call.urlTemplate, call.url,
+                            challenge.scheme,
+                            challenge.error,
+                            challenge.acrValues,
+                            challenge.maxAge,
+                            call.operationId,
+                            call.method,
+                            call.urlTemplate,
+                            call.url,
                         ),
                     )
                     BearerAuthenticator(server.url, "new")
@@ -5196,8 +5871,14 @@ class BaseApiTest {
                 assertEquals(
                     listOf(
                         listOf(
-                            "Bearer", "insufficient_user_authentication", "urn:mfa", 300, "echo_operation", "GET",
-                            "/items/{id}", "${server.url}/items/7",
+                            "Bearer",
+                            "insufficient_user_authentication",
+                            "urn:mfa",
+                            300,
+                            "echo_operation",
+                            "GET",
+                            "/items/{id}",
+                            "${server.url}/items/7",
                         ),
                     ),
                     asked,
@@ -5260,7 +5941,9 @@ class BaseApiTest {
         @DisplayName("concurrent calls that meet one challenge run the callback once and share its answer")
         fun concurrentCallsThatMeetOneChallengeRunTheCallbackOnceAndShareItsAnswer() {
             val calls = 8
-            val refused = java.util.concurrent.atomic.AtomicInteger()
+            val refused =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
             val allRefused = CompletableDeferred<Unit>()
             ChallengingServer { received ->
                 accepting(received, "new", 401, stepUp).also {
@@ -5391,7 +6074,9 @@ class BaseApiTest {
         @Tag("challenge009")
         @DisplayName("the callback is asked before a token is renewed and the token is renewed when it gives nothing")
         fun theCallbackIsAskedBeforeATokenIsRenewedAndTheTokenIsRenewedWhenItGivesNothing() {
-            val issued = java.util.concurrent.atomic.AtomicInteger()
+            val issued =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
             ChallengingServer {
                 if (it.path == "/token") {
                     Answer(200, "{\"access_token\":\"t${issued.incrementAndGet()}\"}")
@@ -5476,7 +6161,9 @@ class BaseApiTest {
         @Tag("challenge013")
         @DisplayName("credentials of the callback that a 401 refuses later are dropped for the authenticators own")
         fun credentialsOfTheCallbackThatA401RefusesLaterAreDroppedForTheAuthenticatorsOwn() {
-            val accepted = java.util.concurrent.atomic.AtomicReference("new")
+            val accepted =
+                java.util.concurrent.atomic
+                    .AtomicReference("new")
             ChallengingServer { accepting(it, accepted.get(), 401, stepUp) }.use { server ->
                 val authenticator = BearerAuthenticator(server.url, "old")
                 authenticator.setChallengeCallback { _, _, _ ->
@@ -5580,7 +6267,9 @@ class BaseApiTest {
 
         /** An API and an authorization server that gives the scripted answers to the polls of the CIBA recipe. */
         private fun backchannelServer(vararg pollAnswers: String): ChallengingServer {
-            val polls = java.util.concurrent.atomic.AtomicInteger()
+            val polls =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
             return ChallengingServer {
                 when (it.path) {
                     "/bc-authorize" -> Answer(200, "{\"auth_req_id\":\"req-1\",\"expires_in\":120,\"interval\":2}")
@@ -5597,11 +6286,19 @@ class BaseApiTest {
             }
         }
 
-        private fun backchannelClient(server: ChallengingServer, clock: Clock): Client {
+        private fun backchannelClient(
+            server: ChallengingServer,
+            clock: Clock,
+        ): Client {
             val authenticator = BearerAuthenticator(server.url, "old")
             authenticator.setChallengeCallback(
                 Recipes.backchannelSignIn(
-                    server.url, "${server.url}/bc-authorize", "${server.url}/token", "my-client", "my-secret", "ada@example.com",
+                    server.url,
+                    "${server.url}/bc-authorize",
+                    "${server.url}/token",
+                    "my-client",
+                    "my-secret",
+                    "ada@example.com",
                 ),
             )
             return Client.withAuthenticator(authenticator, TransportOptions.builder().clock(clock).build())
@@ -5697,7 +6394,8 @@ class BaseApiTest {
                 }
             }.use { server ->
                 val authenticator =
-                    com.example.petstore.auth.DigestAuthenticator(server.url, "ada", listOf("sec", "ret").joinToString(""))
+                    com.example.petstore.auth
+                        .DigestAuthenticator(server.url, "ada", listOf("sec", "ret").joinToString(""))
                 authenticator.setChallengeCallback { challenge, _, _ ->
                     if (challenge.error == null) null else BearerAuthenticator(server.url, "new")
                 }
@@ -5724,7 +6422,8 @@ class BaseApiTest {
                 }
             }.use { server ->
                 val authenticator =
-                    com.example.petstore.auth.DigestAuthenticator(server.url, "ada", listOf("sec", "ret").joinToString(""))
+                    com.example.petstore.auth
+                        .DigestAuthenticator(server.url, "ada", listOf("sec", "ret").joinToString(""))
                 authenticator.setChallengeCallback { challenge, _, _ ->
                     challenge.error?.let { ApiKeyAuthenticator(server.url, "X-Api-Key", "k", ApiKeyLocation.HEADER) }
                 }
@@ -5740,7 +6439,9 @@ class BaseApiTest {
         @Tag("langkotlin873")
         @DisplayName("a Digest authenticator the callback gives answers the nonce it remembers and a retry repeats the answer")
         fun aDigestAuthenticatorTheCallbackGivesAnswersTheNonceItRemembersAndARetryRepeatsTheAnswer() {
-            val busy = java.util.concurrent.atomic.AtomicBoolean(true)
+            val busy =
+                java.util.concurrent.atomic
+                    .AtomicBoolean(true)
             ChallengingServer {
                 when {
                     !it.authorization.orEmpty().startsWith("Digest") -> Answer(401, "{}", stepUp)
@@ -5749,7 +6450,8 @@ class BaseApiTest {
                 }
             }.use { server ->
                 val digest =
-                    com.example.petstore.auth.DigestAuthenticator(server.url, "ada", listOf("sec", "ret").joinToString(""))
+                    com.example.petstore.auth
+                        .DigestAuthenticator(server.url, "ada", listOf("sec", "ret").joinToString(""))
                 assertTrue(digest.acceptChallenge("Digest realm=\"items\", nonce=\"n\", qop=\"auth\""))
                 val authenticator = BearerAuthenticator(server.url, "old")
                 authenticator.setChallengeCallback { _, _, _ -> digest }
@@ -5811,7 +6513,9 @@ class BaseApiTest {
         @Tag("challenge025")
         @DisplayName("the replay takes the headers of new credentials only and a later call their query as well")
         fun theReplayTakesTheHeadersOfNewCredentialsOnlyAndALaterCallTheirQueryAsWell() {
-            val requests = java.util.concurrent.atomic.AtomicInteger()
+            val requests =
+                java.util.concurrent.atomic
+                    .AtomicInteger()
             ChallengingServer {
                 if (requests.incrementAndGet() == 1) Answer(401, "{}", stepUp) else Answer(200, "{}")
             }.use { server ->

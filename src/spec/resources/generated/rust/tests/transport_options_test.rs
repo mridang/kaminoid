@@ -16,21 +16,33 @@ use petstore::*;
 #[test]
 /* bhv: options043 */
 fn the_verify_ssl_option_defaults_to_true() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
-    assert!(opts.verify_ssl(), "expected verify_ssl to be true by default");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
+    assert!(
+        opts.verify_ssl(),
+        "expected verify_ssl to be true by default"
+    );
 }
 
 #[test]
 /* bhv: options018 */
 fn the_ca_certificate_path_is_unset_by_default() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
-    assert!(opts.ca_cert_path().is_none(), "expected no CA cert path by default");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
+    assert!(
+        opts.ca_cert_path().is_none(),
+        "expected no CA cert path by default"
+    );
 }
 
 #[test]
 /* bhv: options032 */
 fn the_proxy_is_unset_by_default() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert!(opts.proxy().is_none(), "expected no proxy by default");
 }
 
@@ -39,35 +51,51 @@ fn the_proxy_is_unset_by_default() {
 fn the_timeout_defaults_to_60_seconds() {
     /* Cross-language parity: a 60s end-to-end timeout (60_000 ms) is the
      * default for every SDK. Callers can override or disable per request. */
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert_eq!(opts.timeout(), Some(60_000), "expected 60s default timeout");
 }
 
 #[test]
 /* bhv: options020 */
 fn the_follow_redirects_option_defaults_to_true() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
-    assert!(opts.follow_redirects(), "expected follow_redirects to be true by default");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
+    assert!(
+        opts.follow_redirects(),
+        "expected follow_redirects to be true by default"
+    );
 }
 
 #[test]
 /* bhv: options025 */
 fn the_redirect_limit_is_unset_by_default() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
-    assert!(opts.max_redirects().is_none(), "expected no max_redirects by default");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
+    assert!(
+        opts.max_redirects().is_none(),
+        "expected no max_redirects by default"
+    );
 }
 
 #[test]
 /* bhv: options042 */
 fn user_agent_defaults_to_the_published_artifact_name_version_and_language() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert_eq!(opts.user_agent(), Some("petstore/2.4.1 (rust)"));
 }
 
 #[test]
 /* bhv: options940 */
 fn the_version_constant_is_the_version_the_default_user_agent_names() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert_eq!("2.4.1", petstore::VERSION);
     let expected = format!("petstore/{} (rust)", petstore::VERSION);
     assert_eq!(opts.user_agent(), Some(expected.as_str()));
@@ -76,43 +104,65 @@ fn the_version_constant_is_the_version_the_default_user_agent_names() {
 #[test]
 /* bhv: options041 */
 fn user_agent_defaults_to_non_empty_string() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert!(!opts.user_agent().expect("a default user agent").is_empty());
 }
 
 #[test]
 /* bhv: langrust055 */
 fn a_user_agent_set_on_the_transport_options_is_applied_to_requests() {
-    let opts = TransportOptionsBuilder::new().user_agent("CustomAgent/2.0").build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .user_agent("CustomAgent/2.0")
+        .build()
+        .expect("valid transport options");
     assert_eq!(opts.user_agent(), Some("CustomAgent/2.0"));
 }
 
 #[test]
 /* bhv: options061 */
 fn a_user_agent_set_on_transport_options_is_kept_as_given_and_none_sends_no_user_agent_header() {
-    let some = TransportOptionsBuilder::new().user_agent_opt(Some("UA/1.0")).build().expect("valid transport options");
+    let some = TransportOptionsBuilder::new()
+        .user_agent_opt(Some("UA/1.0"))
+        .build()
+        .expect("valid transport options");
     assert_eq!(some.user_agent(), Some("UA/1.0"));
 
     /* Passing None explicitly omits the header. */
     let none = TransportOptionsBuilder::new()
         .user_agent("UA/1.0")
         .user_agent_opt(None)
-        .build().expect("valid transport options");
-    assert!(none.user_agent().is_none(), "expected user_agent_opt(None) to clear the User-Agent");
+        .build()
+        .expect("valid transport options");
+    assert!(
+        none.user_agent().is_none(),
+        "expected user_agent_opt(None) to clear the User-Agent"
+    );
 }
 
 #[test]
 /* bhv: options019 */
 fn default_headers_defaults_to_empty_map() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
-    assert!(opts.default_headers().is_empty(), "expected empty default headers");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
+    assert!(
+        opts.default_headers().is_empty(),
+        "expected empty default headers"
+    );
 }
 
 #[test]
 /* bhv: options022 */
 fn inject_request_id_defaults_to_false() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
-    assert!(!opts.inject_request_id(), "expected inject_request_id to be false by default");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
+    assert!(
+        !opts.inject_request_id(),
+        "expected inject_request_id to be false by default"
+    );
 }
 
 #[test]
@@ -129,7 +179,8 @@ fn every_field_that_is_set_is_read_back() {
         .user_agent("CustomAgent/2.0")
         .default_header("X-Custom", "value")
         .inject_request_id(true)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     assert!(!opts.verify_ssl());
     assert_eq!(opts.ca_cert_path(), Some(ca_cert.as_str()));
@@ -147,9 +198,13 @@ fn every_field_that_is_set_is_read_back() {
 fn the_follow_redirects_option_defaults_to_true_with_a_null_max_redirects() {
     let opts = TransportOptionsBuilder::new()
         .follow_redirects(true)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
-    assert!(opts.follow_redirects(), "expected follow_redirects to be true");
+    assert!(
+        opts.follow_redirects(),
+        "expected follow_redirects to be true"
+    );
     assert!(opts.max_redirects().is_none(), "expected no max_redirects");
 }
 
@@ -211,7 +266,11 @@ fn an_invalid_proxy_url_is_refused() {
 #[test]
 /* bhv: options009 */
 fn a_proxy_url_with_an_ipv6_literal_host_is_accepted_and_kept_verbatim() {
-    for proxy in ["http://[::1]:3128", "http://user@[::1]:3128", "https://[2001:db8::1]"] {
+    for proxy in [
+        "http://[::1]:3128",
+        "http://user@[::1]:3128",
+        "https://[2001:db8::1]",
+    ] {
         let opts = TransportOptionsBuilder::new()
             .proxy(proxy)
             .build()
@@ -227,7 +286,10 @@ fn a_proxy_url_with_an_ipv6_literal_host_is_accepted_and_kept_verbatim() {
 fn a_proxy_url_with_an_unterminated_i_pv6_literal_is_rejected() {
     for (proxy, message) in [
         ("http://[::1:3128", "Invalid proxy URL: http://[::1:3128"),
-        ("http://user@[::1:3128", "Invalid proxy URL: http://***@[::1:3128"),
+        (
+            "http://user@[::1:3128",
+            "Invalid proxy URL: http://***@[::1:3128",
+        ),
     ] {
         let result = TransportOptionsBuilder::new().proxy(proxy).build();
         assert_eq!(
@@ -265,7 +327,10 @@ fn a_proxy_url_error_never_carries_the_user_info() {
 fn a_proxy_url_with_no_host_is_rejected() {
     let secret = ["s3", "cr3t"].concat();
     for (proxy, message) in [
-        ("http://".to_string(), "Invalid proxy URL (missing host): http://".to_string()),
+        (
+            "http://".to_string(),
+            "Invalid proxy URL (missing host): http://".to_string(),
+        ),
         (
             format!("http://user:{}@", secret),
             "Invalid proxy URL (missing host): http://***@".to_string(),
@@ -358,7 +423,8 @@ fn ca_file_rejection(name: &str, contents: &str) -> String {
 fn a_ca_certificate_file_that_is_not_pem_is_refused_at_construction() {
     let reason = ca_file_rejection("no-pem", "this is not a certificate\n");
     assert!(
-        reason.starts_with("failed to parse CA certificate from ") && reason.ends_with(": no PEM blocks found"),
+        reason.starts_with("failed to parse CA certificate from ")
+            && reason.ends_with(": no PEM blocks found"),
         "unexpected reason: {}",
         reason
     );
@@ -399,7 +465,11 @@ fn a_ca_certificate_block_that_is_not_an_x_509_certificate_is_rejected() {
         "not-x509",
         "-----BEGIN CERTIFICATE-----\nMAA=\n-----END CERTIFICATE-----\n",
     );
-    assert!(reason.contains("failed to parse"), "unexpected reason: {}", reason);
+    assert!(
+        reason.contains("failed to parse"),
+        "unexpected reason: {}",
+        reason
+    );
 }
 
 #[test]
@@ -429,7 +499,9 @@ fn a_negative_timeout_is_rejected_at_configuration() {
 #[test]
 /* bhv: options046 */
 fn constructing_transport_options_directly_with_a_non_http_proxy_scheme_is_rejected() {
-    let result = TransportOptions::builder().proxy("socks5://proxy.example.com:1080").build();
+    let result = TransportOptions::builder()
+        .proxy("socks5://proxy.example.com:1080")
+        .build();
     assert!(
         matches!(result, Err(ConfigurationException::InvalidProxy(_))),
         "expected InvalidProxy, got {:?}",
@@ -460,7 +532,10 @@ fn a_negative_idle_timeout_is_refused_on_the_options_and_for_one_stream_call() {
         .idle_timeout(Some(-1))
         .build()
         .expect_err("a negative idle timeout must be rejected");
-    assert_eq!("Invalid idleTimeout: must be a non-negative number of milliseconds (got -1)", err.to_string());
+    assert_eq!(
+        "Invalid idleTimeout: must be a non-negative number of milliseconds (got -1)",
+        err.to_string()
+    );
 }
 
 /* D77: a timeout must be a positive number of milliseconds or None, so zero is
@@ -469,8 +544,14 @@ fn a_negative_idle_timeout_is_refused_on_the_options_and_for_one_stream_call() {
 /* bhv: options033 */
 fn rejects_a_non_positive_timeout_with_the_canonical_message() {
     for (ms, message) in [
-        (-5, "Invalid timeout: must be a positive number of milliseconds (got -5)"),
-        (0, "Invalid timeout: must be a positive number of milliseconds (got 0)"),
+        (
+            -5,
+            "Invalid timeout: must be a positive number of milliseconds (got -5)",
+        ),
+        (
+            0,
+            "Invalid timeout: must be a positive number of milliseconds (got 0)",
+        ),
     ] {
         let err = TransportOptionsBuilder::new()
             .timeout(Some(ms))
@@ -485,7 +566,8 @@ fn rejects_a_non_positive_timeout_with_the_canonical_message() {
 fn null_proxy_url_is_accepted() {
     let opts = TransportOptionsBuilder::new()
         .clear_proxy()
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     assert!(opts.proxy().is_none(), "expected no proxy for empty string");
 }
@@ -497,7 +579,8 @@ fn builder_methods_return_same_instance() {
         .verify_ssl(true)
         .user_agent("Test/1.0")
         .timeout(Some(10000))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     assert_eq!(opts.user_agent(), Some("Test/1.0"));
     assert_eq!(opts.timeout(), Some(10000));
@@ -509,7 +592,8 @@ fn accumulates_headers_from_default_header_calls() {
     let opts = TransportOptionsBuilder::new()
         .default_header("X-First", "one")
         .default_header("X-Second", "two")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     let headers = opts.default_headers();
     assert_eq!(headers.len(), 2);
@@ -527,7 +611,8 @@ fn merges_headers_from_default_headers_call() {
     let opts = TransportOptionsBuilder::new()
         .default_header("X-First", "one")
         .default_headers(extra)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     let headers = opts.default_headers();
     assert_eq!(headers.len(), 3);
@@ -541,10 +626,14 @@ fn merges_headers_from_default_headers_call() {
 fn modifying_source_map_does_not_affect_built_options() {
     let opts = TransportOptionsBuilder::new()
         .default_header("X-Test", "value")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     let mut headers = opts.default_headers();
-    headers.insert("X-Mutated".to_string(), "should-not-affect-options".to_string());
+    headers.insert(
+        "X-Mutated".to_string(),
+        "should-not-affect-options".to_string(),
+    );
 
     let original = opts.default_headers();
     assert!(
@@ -556,8 +645,14 @@ fn modifying_source_map_does_not_affect_built_options() {
 #[test]
 /* bhv: config006 */
 fn two_instances_built_separately_are_independent_of_each_other() {
-    let first = TransportOptionsBuilder::new().verify_ssl(false).build().expect("valid transport options");
-    let second = TransportOptionsBuilder::new().verify_ssl(false).build().expect("valid transport options");
+    let first = TransportOptionsBuilder::new()
+        .verify_ssl(false)
+        .build()
+        .expect("valid transport options");
+    let second = TransportOptionsBuilder::new()
+        .verify_ssl(false)
+        .build()
+        .expect("valid transport options");
 
     assert_eq!(first.verify_ssl(), second.verify_ssl());
     assert_ne!(&first as *const _, &second as *const _);
@@ -568,14 +663,19 @@ fn two_instances_built_separately_are_independent_of_each_other() {
 #[test]
 /* bhv: options039 */
 fn the_timeout_defaults_to_60000_ms_which_is_60_seconds() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert_eq!(opts.timeout(), Some(60_000), "expected default 60s timeout");
 }
 
 #[test]
 /* bhv: options036 */
 fn a_timeout_that_is_set_is_read_back() {
-    let opts = TransportOptionsBuilder::new().timeout(Some(5000)).build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .timeout(Some(5000))
+        .build()
+        .expect("valid transport options");
     assert_eq!(opts.timeout(), Some(5000), "expected timeout to be 5000");
 }
 
@@ -584,17 +684,30 @@ fn a_timeout_that_is_set_is_read_back() {
 #[test]
 /* bhv: options037 */
 fn timeout_can_be_explicitly_disabled() {
-    let opts = TransportOptionsBuilder::new().timeout(None).build().expect("valid transport options");
-    assert_eq!(opts.timeout(), None, "expected timeout(None) to mean no timeout");
+    let opts = TransportOptionsBuilder::new()
+        .timeout(None)
+        .build()
+        .expect("valid transport options");
+    assert_eq!(
+        opts.timeout(),
+        None,
+        "expected timeout(None) to mean no timeout"
+    );
 }
 
 /// `TransportOptions::builder()` is the static entry point every SDK exposes.
 #[test]
 /* bhv: options060 */
 fn the_transport_options_builder_entry_point_carries_the_values_set_on_it_and_the_same_defaults() {
-    let opts = TransportOptions::builder().timeout(Some(2500)).build().expect("valid transport options");
+    let opts = TransportOptions::builder()
+        .timeout(Some(2500))
+        .build()
+        .expect("valid transport options");
     assert_eq!(opts.timeout(), Some(2500));
-    assert!(opts.verify_ssl(), "expected the same defaults as TransportOptionsBuilder::new()");
+    assert!(
+        opts.verify_ssl(),
+        "expected the same defaults as TransportOptionsBuilder::new()"
+    );
 }
 
 #[test]
@@ -602,7 +715,10 @@ fn the_transport_options_builder_entry_point_carries_the_values_set_on_it_and_th
 fn timeout_field_is_named_exactly_timeout() {
     // Verify via the timeout() accessor that the field is named 'timeout'
     // (not e.g. 'connection_timeout' or 'open_timeout').
-    let opts = TransportOptionsBuilder::new().timeout(Some(1000)).build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .timeout(Some(1000))
+        .build()
+        .expect("valid transport options");
     assert!(opts.timeout().is_some(), "expected non-None timeout");
     assert_eq!(opts.timeout(), Some(1000));
 }
@@ -614,7 +730,8 @@ fn timeout_field_is_named_exactly_timeout() {
 fn setting_proxy_url_is_preserved_on_read_back() {
     let opts = TransportOptionsBuilder::new()
         .proxy("http://proxy.example.com:8080")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     assert_eq!(opts.proxy(), Some("http://proxy.example.com:8080"));
 }
 
@@ -636,7 +753,8 @@ fn a_proxy_that_is_set_is_read_back() {
     // Proxy configuration must not panic on any platform.
     let opts = TransportOptionsBuilder::new()
         .proxy("http://proxy.example.com:8080")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     assert!(opts.proxy().is_some(), "expected proxy to be set");
 }
 
@@ -646,7 +764,9 @@ fn a_proxy_that_is_set_is_read_back() {
 fn the_readme_names_the_builder_setter_that_rejects_a_socks_proxy() {
     let readme = include_str!("../README.md");
     assert!(
-        readme.contains("`TransportOptionsBuilder::proxy()` accepts only `http://` and `https://` URLs."),
+        readme.contains(
+            "`TransportOptionsBuilder::proxy()` accepts only `http://` and `https://` URLs."
+        ),
         "the SOCKS note must name TransportOptionsBuilder::proxy()"
     );
     assert!(
@@ -677,7 +797,9 @@ fn inspect_masks_the_proxy_password_and_sensitive_default_headers() {
 #[test]
 /* bhv: options026 */
 fn the_retry_limit_defaults_to_2() {
-    let opts = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let opts = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert_eq!(2, opts.max_retries());
     assert_eq!(2, TransportOptions::default().max_retries());
 }
@@ -685,8 +807,14 @@ fn the_retry_limit_defaults_to_2() {
 #[test]
 /* bhv: options027 */
 fn max_retries_is_set_by_the_builder_and_by_the_constructor_0_disabling_retries() {
-    let five = TransportOptions::builder().max_retries(5).build().expect("valid transport options");
-    let none = TransportOptions::builder().max_retries(0).build().expect("valid transport options");
+    let five = TransportOptions::builder()
+        .max_retries(5)
+        .build()
+        .expect("valid transport options");
+    let none = TransportOptions::builder()
+        .max_retries(0)
+        .build()
+        .expect("valid transport options");
     assert_eq!(5, five.max_retries());
     assert_eq!(0, none.max_retries());
     assert!(format!("{:?}", five).contains("max_retries: 5"));
@@ -703,7 +831,10 @@ fn the_client_reports_its_retry_budget_to_each_call() {
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(opts));
     assert_eq!(4, ApiClient::max_retries(&client));
-    assert_eq!(Some(std::time::Duration::from_millis(2_500)), ApiClient::request_timeout(&client));
+    assert_eq!(
+        Some(std::time::Duration::from_millis(2_500)),
+        ApiClient::request_timeout(&client)
+    );
 }
 
 #[test]
@@ -723,7 +854,11 @@ fn an_options_object_reports_the_values_it_was_built_with_and_unset_fields_read_
         .timeout(None)
         .build()
         .expect("valid transport options");
-    assert_eq!(unset.timeout(), None, "an unset timeout must read back as absent");
+    assert_eq!(
+        unset.timeout(),
+        None,
+        "an unset timeout must read back as absent"
+    );
 }
 
 #[test]
@@ -748,7 +883,11 @@ fn the_printable_transport_options_never_show_a_proxy_password_or_caller_supplie
         .build()
         .expect("valid transport options");
     let shown = format!("{:?}", opts);
-    assert!(!shown.contains(&secret), "the secret must not appear in the printable form: {}", shown);
+    assert!(
+        !shown.contains(&secret),
+        "the secret must not appear in the printable form: {}",
+        shown
+    );
     assert!(shown.contains("***"), "{}", shown);
 }
 
@@ -760,7 +899,11 @@ fn the_printable_transport_options_show_a_proxy_url_with_no_credentials_exactly_
         .build()
         .expect("valid transport options");
     let shown = format!("{:?}", opts);
-    assert!(shown.contains("\"http://proxy.example.com:8080\""), "{}", shown);
+    assert!(
+        shown.contains("\"http://proxy.example.com:8080\""),
+        "{}",
+        shown
+    );
 }
 
 #[test]
@@ -786,7 +929,11 @@ fn a_lone_proxy_user_name_is_masked_and_the_rest_of_the_proxy_url_is_left_as_wri
             .expect("valid transport options");
         let text = format!("{:?}", opts);
         assert!(text.contains(shown), "{}", text);
-        assert!(!text.contains("pw-1") && !text.contains("tok-3n"), "{}", text);
+        assert!(
+            !text.contains("pw-1") && !text.contains("tok-3n"),
+            "{}",
+            text
+        );
     }
 }
 
@@ -802,7 +949,10 @@ fn transport_options_built_with_a_valid_proxy_url_keep_it_and_with_no_proxy_it_i
     let without = TransportOptionsBuilder::new()
         .build()
         .expect("valid transport options");
-    assert!(without.proxy().is_none(), "no proxy must leave the proxy unset");
+    assert!(
+        without.proxy().is_none(),
+        "no proxy must leave the proxy unset"
+    );
 }
 
 #[test]
@@ -813,7 +963,10 @@ fn a_caller_http_client_or_connection_is_refused_at_construction_when_a_proxy_is
         .build()
         .expect("valid transport options");
     let result = DefaultApiClient::with_client(reqwest::Client::new(), Some(transport));
-    assert!(result.is_err(), "a proxy cannot be applied to a client the caller built");
+    assert!(
+        result.is_err(),
+        "a proxy cannot be applied to a client the caller built"
+    );
 }
 
 #[test]
@@ -822,7 +975,10 @@ fn a_proxy_setting_the_client_cannot_apply_fails_construction_rather_than_being_
     let result = TransportOptions::builder()
         .proxy("socks5://127.0.0.1:1080")
         .build();
-    assert!(result.is_err(), "a proxy the client cannot apply must not be silently dropped");
+    assert!(
+        result.is_err(),
+        "a proxy the client cannot apply must not be silently dropped"
+    );
 }
 
 #[test]
@@ -832,7 +988,10 @@ fn an_unreadable_directory_or_empty_ca_certificate_path_fails_at_build_naming_th
     let dir_text = dir.to_str().expect("a UTF-8 temp directory");
     let result = TransportOptions::builder().ca_cert_path(dir_text).build();
     assert!(result.is_err(), "a directory is not a certificate file");
-    assert!(result.unwrap_err().to_string().contains(dir_text), "the error must name the path");
+    assert!(
+        result.unwrap_err().to_string().contains(dir_text),
+        "the error must name the path"
+    );
 }
 
 #[test]
@@ -845,7 +1004,11 @@ fn supplying_both_a_caller_http_client_and_a_caller_transport_is_refused_at_cons
     let err = DefaultApiClient::with_client(reqwest::Client::new(), Some(transport))
         .err()
         .expect("a caller client and a transport together must be refused");
-    assert!(err.to_string().contains("do not combine it with proxy"), "the refusal names the conflict, got: {}", err);
+    assert!(
+        err.to_string().contains("do not combine it with proxy"),
+        "the refusal names the conflict, got: {}",
+        err
+    );
 }
 
 #[test]
@@ -858,7 +1021,11 @@ fn a_custom_http_connection_with_tls_verification_disabled_is_refused_when_optio
     let err = DefaultApiClient::with_client(reqwest::Client::new(), Some(transport))
         .err()
         .expect("a caller client with verification disabled must be refused");
-    assert!(err.to_string().contains("verify_ssl(false)"), "the refusal names the setting, got: {}", err);
+    assert!(
+        err.to_string().contains("verify_ssl(false)"),
+        "the refusal names the setting, got: {}",
+        err
+    );
 }
 
 #[test]
@@ -869,7 +1036,11 @@ fn configuration_mistakes_and_wrong_call_order_produce_errors_that_are_not_api_e
         .build()
         .expect_err("a negative timeout must be refused");
     let boxed: Box<dyn std::error::Error> = Box::new(err);
-    assert!(boxed.downcast_ref::<ApiException>().is_none(), "a configuration error is not an ApiException, got: {}", boxed);
+    assert!(
+        boxed.downcast_ref::<ApiException>().is_none(),
+        "a configuration error is not an ApiException, got: {}",
+        boxed
+    );
 }
 
 #[test]
@@ -965,7 +1136,9 @@ fn a_zero_timeout_is_refused_when_the_configuration_is_built_with_an_argument_er
 #[test]
 /* bhv: options069 */
 fn the_maximum_response_size_is_off_by_default_and_refuses_zero_or_a_negative_value() {
-    let defaults = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let defaults = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     assert_eq!(None, defaults.max_response_bytes());
 
     let opts = TransportOptionsBuilder::new()
@@ -978,7 +1151,11 @@ fn the_maximum_response_size_is_off_by_default_and_refuses_zero_or_a_negative_va
         .max_response_bytes(Some(0))
         .build()
         .expect_err("a zero limit must be refused");
-    assert!(matches!(err, ConfigurationException::InvalidMaxResponseBytes(0)), "got {:?}", err);
+    assert!(
+        matches!(err, ConfigurationException::InvalidMaxResponseBytes(0)),
+        "got {:?}",
+        err
+    );
     assert_eq!(
         "Invalid maxResponseBytes: must be a positive number of bytes (got 0)",
         err.to_string()
@@ -993,7 +1170,10 @@ fn a_decoder_registered_under_a_non_token_name_or_under_identity_is_refused_nami
             .content_decoder(name, |encoded| Ok(encoded.to_vec()))
             .build()
             .expect_err("the name must be refused");
-        assert_eq!(ConfigurationException::InvalidContentDecoderName(name.to_string()), err);
+        assert_eq!(
+            ConfigurationException::InvalidContentDecoderName(name.to_string()),
+            err
+        );
         assert_eq!(
             format!("Invalid content decoder name: must be an HTTP token other than identity (got '{}')", name),
             err.to_string()
@@ -1013,12 +1193,22 @@ fn an_idempotency_header_is_off_by_default_and_a_name_that_is_not_a_valid_header
     assert_eq!(Some("Idempotency-Key"), named.idempotency_header());
     assert!(format!("{named:?}").contains("idempotency_header: Some(\"Idempotency-Key\")"));
 
-    for name in ["", "Idempotency Key", "Key:", "Key\r\nX-Evil", "Key\n", "Cl\u{e9}"] {
+    for name in [
+        "",
+        "Idempotency Key",
+        "Key:",
+        "Key\r\nX-Evil",
+        "Key\n",
+        "Cl\u{e9}",
+    ] {
         let err = TransportOptions::builder()
             .idempotency_header(name)
             .build()
             .expect_err("the name must be refused");
-        assert_eq!(ConfigurationException::InvalidIdempotencyHeader(name.to_string()), err);
+        assert_eq!(
+            ConfigurationException::InvalidIdempotencyHeader(name.to_string()),
+            err
+        );
         assert_eq!(
             format!("Invalid idempotencyHeader: must be a valid HTTP header name (got '{name}')"),
             err.to_string()
@@ -1048,26 +1238,44 @@ fn a_cancellation_handle_given_to_the_builder_is_stored_on_the_built_configurati
         .build()
         .expect("valid options");
     token.cancel();
-    assert!(options.cancellation_token().expect("the token is stored").is_cancelled());
+    assert!(options
+        .cancellation_token()
+        .expect("the token is stored")
+        .is_cancelled());
 }
 
 #[test]
 /* bhv: retries962 */
 fn an_attempt_header_is_off_by_default_and_a_name_that_is_not_a_valid_header_name_is_refused() {
     let default = TransportOptions::builder().build().expect("valid options");
-    assert_eq!((None, false), (default.attempt_header(), default.compress_requests()));
+    assert_eq!(
+        (None, false),
+        (default.attempt_header(), default.compress_requests())
+    );
     let named = TransportOptions::builder()
         .attempt_header("X-Attempt-Number")
         .compress_requests(true)
         .build()
         .expect("valid options");
-    assert_eq!((Some("X-Attempt-Number"), true), (named.attempt_header(), named.compress_requests()));
+    assert_eq!(
+        (Some("X-Attempt-Number"), true),
+        (named.attempt_header(), named.compress_requests())
+    );
     assert!(format!("{named:?}")
         .contains("attempt_header: Some(\"X-Attempt-Number\"), compress_requests: true"));
 
     for name in ["", "Attempt Number", "Attempt:", "Attempt\r\nX-Evil"] {
-        let err = TransportOptions::builder().attempt_header(name).build().expect_err("the name must be refused");
-        assert_eq!(ConfigurationException::InvalidAttemptHeader(name.to_string()), err);
-        assert_eq!(format!("Invalid attemptHeader: must be a valid HTTP header name (got '{name}')"), err.to_string());
+        let err = TransportOptions::builder()
+            .attempt_header(name)
+            .build()
+            .expect_err("the name must be refused");
+        assert_eq!(
+            ConfigurationException::InvalidAttemptHeader(name.to_string()),
+            err
+        );
+        assert_eq!(
+            format!("Invalid attemptHeader: must be a valid HTTP header name (got '{name}')"),
+            err.to_string()
+        );
     }
 }

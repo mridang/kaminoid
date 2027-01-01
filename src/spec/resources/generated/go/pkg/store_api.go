@@ -14,9 +14,7 @@ package petstore
 import (
 	"context"
 	"fmt"
-	"net/netip"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
 
@@ -68,7 +66,7 @@ type StoreApiInterface interface {
 	// The AUDITR153 operation.
 	//
 	//   - Tags: store
-	AUDITR153(ctx context.Context, callOptions ...RequestOption) (error)
+	AUDITR153(ctx context.Context, callOptions ...RequestOption) error
 	// The AUDITR153 operation with its status code, headers and body.
 	//
 	//   - Tags: store
@@ -133,7 +131,7 @@ type StoreApiInterface interface {
 	//
 	//   - Tags: store
 	//   - Security: petStoreBasic or petStoreBearer
-	DeleteOrder(ctx context.Context, orderId int64, callOptions ...RequestOption) (error)
+	DeleteOrder(ctx context.Context, orderId int64, callOptions ...RequestOption) error
 	// The DeleteOrder operation with its status code, headers and body.
 	//
 	//   - Tags: store
@@ -535,7 +533,7 @@ type StoreApiInterface interface {
 	// The HeadMemo operation.
 	//
 	//   - Tags: store
-	HeadMemo(ctx context.Context, memoId string, callOptions ...RequestOption) (error)
+	HeadMemo(ctx context.Context, memoId string, callOptions ...RequestOption) error
 	// The HeadMemo operation with its status code, headers and body.
 	//
 	//   - Tags: store
@@ -579,7 +577,7 @@ type StoreApiInterface interface {
 	// The OptionsMemo operation.
 	//
 	//   - Tags: store
-	OptionsMemo(ctx context.Context, memoId string, callOptions ...RequestOption) (error)
+	OptionsMemo(ctx context.Context, memoId string, callOptions ...RequestOption) error
 	// The OptionsMemo operation with its status code, headers and body.
 	//
 	//   - Tags: store
@@ -676,7 +674,7 @@ type StoreApiInterface interface {
 	//
 	//   - Tags: store
 	//   - Security: petStoreBasic or petStoreBearer
-	SubmitAllowance(ctx context.Context, allowance Allowance, callOptions ...RequestOption) (error)
+	SubmitAllowance(ctx context.Context, allowance Allowance, callOptions ...RequestOption) error
 	// The SubmitAllowance operation with its status code, headers and body.
 	//
 	//   - Tags: store
@@ -706,7 +704,7 @@ type StoreApiInterface interface {
 	// The SubmitTicket_0 operation.
 	//
 	//   - Tags: store
-	SubmitTicket_0(ctx context.Context, callOptions ...RequestOption) (error)
+	SubmitTicket_0(ctx context.Context, callOptions ...RequestOption) error
 	// The SubmitTicket_0 operation with its status code, headers and body.
 	//
 	//   - Tags: store
@@ -734,7 +732,7 @@ type StoreApiInterface interface {
 	// The TraceMemo operation.
 	//
 	//   - Tags: store
-	TraceMemo(ctx context.Context, memoId string, callOptions ...RequestOption) (error)
+	TraceMemo(ctx context.Context, memoId string, callOptions ...RequestOption) error
 	// The TraceMemo operation with its status code, headers and body.
 	//
 	//   - Tags: store
@@ -774,13 +772,13 @@ var _ StoreApiInterface = (*StoreApi)(nil)
 // metadataStoreApiAUDITR153 is what the specification says about AUDITR153.
 var metadataStoreApiAUDITR153 = operationMetadata{
 	OperationID: "AUDIT_r153",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/tickets/audits",
-	Tags: []string{ "store" },
-	Summary: "Checks the ticket audit log",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Checks the ticket audit log",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // AUDITR153 Checks the ticket audit log
@@ -791,7 +789,7 @@ var metadataStoreApiAUDITR153 = operationMetadata{
 //   - Tags: store
 //
 // GET /store/tickets/audits
-func (a *StoreApi) AUDITR153(ctx context.Context, callOptions ...RequestOption) (error) {
+func (a *StoreApi) AUDITR153(ctx context.Context, callOptions ...RequestOption) error {
 	result, err := a.AUDITR153WithHTTPInfo(ctx, callOptions...)
 	if err != nil {
 		return err
@@ -845,18 +843,18 @@ func (a *StoreApi) aUDITR153Params(ctx context.Context, callOptions []RequestOpt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiAUDITR153,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -876,13 +874,13 @@ func (a *StoreApi) AUDITR153AsRequest(ctx context.Context, callOptions ...Reques
 // metadataStoreApiAuditShelves is what the specification says about AuditShelves.
 var metadataStoreApiAuditShelves = operationMetadata{
 	OperationID: "auditShelves",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/shelf-audit",
-	Tags: []string{ "store" },
-	Summary: "Audit the shelves, answering with the slots or with a task that was accepted",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Audit the shelves, answering with the slots or with a task that was accepted",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // AuditShelves Audit the shelves, answering with the slots or with a task that was accepted
@@ -1039,18 +1037,18 @@ func (a *StoreApi) auditShelvesParams(ctx context.Context, callOptions []Request
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiAuditShelves,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "AuditShelvesResponse",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -1090,13 +1088,13 @@ func (a *StoreApi) AuditShelvesWithStreamingResponse(ctx context.Context, callOp
 // metadataStoreApiCountShelves is what the specification says about CountShelves.
 var metadataStoreApiCountShelves = operationMetadata{
 	OperationID: "countShelves",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/shelf-count",
-	Tags: []string{ "store" },
-	Summary: "Count the shelves, answering with the counts or with a task that was accepted",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Count the shelves, answering with the counts or with a task that was accepted",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // CountShelves Count the shelves, answering with the counts or with a task that was accepted
@@ -1253,18 +1251,18 @@ func (a *StoreApi) countShelvesParams(ctx context.Context, callOptions []Request
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiCountShelves,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "CountShelvesResponse",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -1304,13 +1302,13 @@ func (a *StoreApi) CountShelvesWithStreamingResponse(ctx context.Context, callOp
 // metadataStoreApiCreateAccount is what the specification says about CreateAccount.
 var metadataStoreApiCreateAccount = operationMetadata{
 	OperationID: "createAccount",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/store/account",
-	Tags: []string{ "store" },
-	Summary: "Create an account",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{ "x-fern-retries": []byte("{\"disabled\":true}") },
+	Tags:        []string{"store"},
+	Summary:     "Create an account",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{"x-fern-retries": []byte("{\"disabled\":true}")},
 }
 
 // CreateAccount Create an account
@@ -1440,18 +1438,18 @@ func (a *StoreApi) createAccountParams(ctx context.Context, account Account, cal
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiCreateAccount,
-		order:        []string{ },
+		order:        []string{},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Account",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -1493,13 +1491,13 @@ func (a *StoreApi) CreateAccountWithStreamingResponse(ctx context.Context, accou
 // metadataStoreApiDeleteOrder is what the specification says about DeleteOrder.
 var metadataStoreApiDeleteOrder = operationMetadata{
 	OperationID: "deleteOrder",
-	Method: "DELETE",
+	Method:      "DELETE",
 	URLTemplate: "/store/order/{orderId}",
-	Tags: []string{ "store" },
-	Summary: "Delete purchase order by ID",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Delete purchase order by ID",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
+	Extensions:  extensionValues{},
 }
 
 // DeleteOrder Delete purchase order by ID
@@ -1509,14 +1507,17 @@ var metadataStoreApiDeleteOrder = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 400: *BadRequestException
+//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: store
+//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // DELETE /store/order/{orderId}
-func (a *StoreApi) DeleteOrder(ctx context.Context, orderId int64, callOptions ...RequestOption) (error) {
+func (a *StoreApi) DeleteOrder(ctx context.Context, orderId int64, callOptions ...RequestOption) error {
 	result, err := a.DeleteOrderWithHTTPInfo(ctx, orderId, callOptions...)
 	if err != nil {
 		return err
@@ -1585,18 +1586,18 @@ func (a *StoreApi) deleteOrderParams(ctx context.Context, orderId int64, callOpt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiDeleteOrder,
-		order:        []string{ },
+		order:        []string{},
 		method:       "DELETE",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{  },
-		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
+		schemes:      []string{},
+		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid ID supplied"),
 			"404": describedApiException("Order not found"),
@@ -1621,13 +1622,13 @@ func (a *StoreApi) DeleteOrderAsRequest(ctx context.Context, orderId int64, call
 // metadataStoreApiExportOrderLines is what the specification says about ExportOrderLines.
 var metadataStoreApiExportOrderLines = operationMetadata{
 	OperationID: "exportOrderLines",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/orders/lines",
-	Tags: []string{ "store" },
-	Summary: "Exports every order as JSON Lines, with an item schema beside the array schema",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Exports every order as JSON Lines, with an item schema beside the array schema",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ExportOrderLinesStream Exports every order as JSON Lines, with an item schema beside the array schema
@@ -1673,18 +1674,18 @@ func (a *StoreApi) exportOrderLinesParams(ctx context.Context, callOptions []Req
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiExportOrderLines,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/x-ndjson" },
+		accepts:      []string{"application/x-ndjson"},
 		contentType:  "application/json",
 		returnType:   "JsonLinesStream[Order]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -1704,13 +1705,13 @@ func (a *StoreApi) ExportOrderLinesStreamAsRequest(ctx context.Context, callOpti
 // metadataStoreApiExportOrderParts is what the specification says about ExportOrderParts.
 var metadataStoreApiExportOrderParts = operationMetadata{
 	OperationID: "exportOrderParts",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/orders/parts",
-	Tags: []string{ "store" },
-	Summary: "Exports every order as a multipart/mixed body, one order per part",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Exports every order as a multipart/mixed body, one order per part",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ExportOrderPartsStream Exports every order as a multipart/mixed body, one order per part
@@ -1756,18 +1757,18 @@ func (a *StoreApi) exportOrderPartsParams(ctx context.Context, callOptions []Req
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiExportOrderParts,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "multipart/mixed" },
+		accepts:      []string{"multipart/mixed"},
 		contentType:  "application/json",
 		returnType:   "JsonLinesStream[Order]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -1787,13 +1788,13 @@ func (a *StoreApi) ExportOrderPartsStreamAsRequest(ctx context.Context, callOpti
 // metadataStoreApiExportOrders is what the specification says about ExportOrders.
 var metadataStoreApiExportOrders = operationMetadata{
 	OperationID: "exportOrders",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/orders/export",
-	Tags: []string{ "store" },
-	Summary: "Exports every order as JSON Lines",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Exports every order as JSON Lines",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ExportOrdersStream Exports every order as JSON Lines
@@ -1839,18 +1840,18 @@ func (a *StoreApi) exportOrdersParams(ctx context.Context, callOptions []Request
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiExportOrders,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/x-ndjson" },
+		accepts:      []string{"application/x-ndjson"},
 		contentType:  "application/json",
 		returnType:   "JsonLinesStream[Order]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -1870,13 +1871,13 @@ func (a *StoreApi) ExportOrdersStreamAsRequest(ctx context.Context, callOptions 
 // metadataStoreApiExportOrdersSequence is what the specification says about ExportOrdersSequence.
 var metadataStoreApiExportOrdersSequence = operationMetadata{
 	OperationID: "exportOrdersSequence",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/orders/sequence",
-	Tags: []string{ "store" },
-	Summary: "Exports every order as a JSON text sequence",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Exports every order as a JSON text sequence",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ExportOrdersSequenceStream Exports every order as a JSON text sequence
@@ -1922,18 +1923,18 @@ func (a *StoreApi) exportOrdersSequenceParams(ctx context.Context, callOptions [
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiExportOrdersSequence,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json-seq" },
+		accepts:      []string{"application/json-seq"},
 		contentType:  "application/json",
 		returnType:   "JsonLinesStream[Order]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -1953,13 +1954,13 @@ func (a *StoreApi) ExportOrdersSequenceStreamAsRequest(ctx context.Context, call
 // metadataStoreApiExportShelves is what the specification says about ExportShelves.
 var metadataStoreApiExportShelves = operationMetadata{
 	OperationID: "exportShelves",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/shelf-export",
-	Tags: []string{ "store" },
-	Summary: "Export the shelves, answering with the file or with the receipt of an export that was accepted",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Export the shelves, answering with the file or with the receipt of an export that was accepted",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ExportShelves Export the shelves, answering with the file or with the receipt of an export that was accepted
@@ -2116,18 +2117,18 @@ func (a *StoreApi) exportShelvesParams(ctx context.Context, callOptions []Reques
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiExportShelves,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/octet-stream", "application/json" },
+		accepts:      []string{"application/octet-stream", "application/json"},
 		contentType:  "application/json",
 		returnType:   "ExportShelvesResponse",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -2167,13 +2168,13 @@ func (a *StoreApi) ExportShelvesWithStreamingResponse(ctx context.Context, callO
 // metadataStoreApiFollowOrders is what the specification says about FollowOrders.
 var metadataStoreApiFollowOrders = operationMetadata{
 	OperationID: "followOrders",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/orders/feed",
-	Tags: []string{ "store" },
-	Summary: "Returns the latest order change, or streams the changes as server-sent events",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns the latest order change, or streams the changes as server-sent events",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // FollowOrders Returns the latest order change, or streams the changes as server-sent events
@@ -2301,18 +2302,18 @@ func (a *StoreApi) followOrdersParams(ctx context.Context, callOptions []Request
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiFollowOrders,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Order",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -2392,18 +2393,18 @@ func (a *StoreApi) followOrdersStreamParams(ctx context.Context, callOptions []R
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiFollowOrders,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "text/event-stream" },
+		accepts:      []string{"text/event-stream"},
 		contentType:  "application/json",
 		returnType:   "SseStream[Order]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -2423,13 +2424,13 @@ func (a *StoreApi) FollowOrdersStreamAsRequest(ctx context.Context, callOptions 
 // metadataStoreApiGetAuditTrail is what the specification says about GetAuditTrail.
 var metadataStoreApiGetAuditTrail = operationMetadata{
 	OperationID: "getAuditTrail",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/audit",
-	Tags: []string{ "store" },
-	Summary: "Read the audit trail, which needs a bearer token and an API key together",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBearer", Scopes: []string{  } }, {Scheme: "apiKeyHeader", Scopes: []string{  } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Read the audit trail, which needs a bearer token and an API key together",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBearer", Scopes: []string{}}, {Scheme: "apiKeyHeader", Scopes: []string{}}}},
+	Extensions:  extensionValues{},
 }
 
 // GetAuditTrail Read the audit trail, which needs a bearer token and an API key together
@@ -2561,18 +2562,18 @@ func (a *StoreApi) getAuditTrailParams(ctx context.Context, options *opts.GetAud
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetAuditTrail,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "ApiResponse",
 		auth:         nil,
-		schemes:      []string{ "petStoreBearer", "apiKeyHeader" },
-		schemeGroups: [][]string{ { "petStoreBearer", "apiKeyHeader" },  },
+		schemes:      []string{"petStoreBearer", "apiKeyHeader"},
+		schemeGroups: [][]string{{"petStoreBearer", "apiKeyHeader"}},
 	}), nil
 }
 
@@ -2614,13 +2615,13 @@ func (a *StoreApi) GetAuditTrailWithStreamingResponse(ctx context.Context, optio
 // metadataStoreApiGetBySwatch is what the specification says about GetBySwatch.
 var metadataStoreApiGetBySwatch = operationMetadata{
 	OperationID: "getBySwatch",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/by-swatch/{pathSwatch}",
-	Tags: []string{ "store" },
-	Summary: "Echoes a swatch supplied via path, query and header parameters.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Echoes a swatch supplied via path, query and header parameters.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetBySwatch Echoes a swatch supplied via path, query and header parameters.
@@ -2781,18 +2782,18 @@ func (a *StoreApi) getBySwatchParams(ctx context.Context, pathSwatch Swatch, opt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetBySwatch,
-		order:        []string{ "querySwatch", },
+		order:        []string{"querySwatch"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Category",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -2832,13 +2833,13 @@ func (a *StoreApi) GetBySwatchWithStreamingResponse(ctx context.Context, pathSwa
 // metadataStoreApiGetDefaults is what the specification says about GetDefaults.
 var metadataStoreApiGetDefaults = operationMetadata{
 	OperationID: "getDefaults",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/defaults",
-	Tags: []string{ "store" },
-	Summary: "Returns a model exercising schema defaults on deserialize.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns a model exercising schema defaults on deserialize.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetDefaults Returns a model exercising schema defaults on deserialize.
@@ -2966,18 +2967,18 @@ func (a *StoreApi) getDefaultsParams(ctx context.Context, callOptions []RequestO
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetDefaults,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Defaults",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -3017,13 +3018,13 @@ func (a *StoreApi) GetDefaultsWithStreamingResponse(ctx context.Context, callOpt
 // metadataStoreApiGetDepartment is what the specification says about GetDepartment.
 var metadataStoreApiGetDepartment = operationMetadata{
 	OperationID: "getDepartment",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/department",
-	Tags: []string{ "store" },
-	Summary: "Returns a department (mutual-recursion codegen fixture).",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns a department (mutual-recursion codegen fixture).",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetDepartment Returns a department (mutual-recursion codegen fixture).
@@ -3151,18 +3152,18 @@ func (a *StoreApi) getDepartmentParams(ctx context.Context, callOptions []Reques
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetDepartment,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Department",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -3202,13 +3203,13 @@ func (a *StoreApi) GetDepartmentWithStreamingResponse(ctx context.Context, callO
 // metadataStoreApiGetGroupedCategories is what the specification says about GetGroupedCategories.
 var metadataStoreApiGetGroupedCategories = operationMetadata{
 	OperationID: "getGroupedCategories",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/grouped-categories",
-	Tags: []string{ "store" },
-	Summary: "Returns categories grouped into an array of string-keyed maps.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns categories grouped into an array of string-keyed maps.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetGroupedCategories Returns categories grouped into an array of string-keyed maps.
@@ -3337,18 +3338,18 @@ func (a *StoreApi) getGroupedCategoriesParams(ctx context.Context, callOptions [
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetGroupedCategories,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "[]map[string]Category",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -3388,13 +3389,13 @@ func (a *StoreApi) GetGroupedCategoriesWithStreamingResponse(ctx context.Context
 // metadataStoreApiGetInventory is what the specification says about GetInventory.
 var metadataStoreApiGetInventory = operationMetadata{
 	OperationID: "getInventory",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/inventory",
-	Tags: []string{ "store" },
-	Summary: "Returns pet inventories by status",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns pet inventories by status",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetInventory Returns pet inventories by status
@@ -3523,18 +3524,18 @@ func (a *StoreApi) getInventoryParams(ctx context.Context, callOptions []Request
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetInventory,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "map[string]int32",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -3574,13 +3575,13 @@ func (a *StoreApi) GetInventoryWithStreamingResponse(ctx context.Context, callOp
 // metadataStoreApiGetLedgerEntry is what the specification says about GetLedgerEntry.
 var metadataStoreApiGetLedgerEntry = operationMetadata{
 	OperationID: "getLedgerEntry",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/ledgers/{accountId}/{path}",
-	Tags: []string{ "store" },
-	Summary: "Read a ledger entry, whose path parameter is named like a local of the generated method",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Read a ledger entry, whose path parameter is named like a local of the generated method",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
+	Extensions:  extensionValues{},
 }
 
 // GetLedgerEntry Read a ledger entry, whose path parameter is named like a local of the generated method
@@ -3749,18 +3750,18 @@ func (a *StoreApi) getLedgerEntryParams(ctx context.Context, accountId string, p
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetLedgerEntry,
-		order:        []string{ "accountId", },
+		order:        []string{"accountId"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "ApiResponse",
 		auth:         nil,
-		schemes:      []string{  },
-		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
+		schemes:      []string{},
+		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
 	}), nil
 }
 
@@ -3802,13 +3803,13 @@ func (a *StoreApi) GetLedgerEntryWithStreamingResponse(ctx context.Context, acco
 // metadataStoreApiGetMatrix is what the specification says about GetMatrix.
 var metadataStoreApiGetMatrix = operationMetadata{
 	OperationID: "getMatrix",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/matrix",
-	Tags: []string{ "store" },
-	Summary: "Returns a matrix as an array of integer arrays.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns a matrix as an array of integer arrays.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetMatrix Returns a matrix as an array of integer arrays.
@@ -3937,18 +3938,18 @@ func (a *StoreApi) getMatrixParams(ctx context.Context, callOptions []RequestOpt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetMatrix,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "[][]int32",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -3988,13 +3989,13 @@ func (a *StoreApi) GetMatrixWithStreamingResponse(ctx context.Context, callOptio
 // metadataStoreApiGetMemo is what the specification says about GetMemo.
 var metadataStoreApiGetMemo = operationMetadata{
 	OperationID: "getMemo",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/memos/{memoId}",
-	Tags: []string{ "store" },
-	Summary: "Reads a memo from the server its path declares",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{ "x-audience": []byte("\"internal-tools\"") },
+	Tags:        []string{"store"},
+	Summary:     "Reads a memo from the server its path declares",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{"x-audience": []byte("\"internal-tools\"")},
 }
 
 // GetMemo Reads a memo from the server its path declares
@@ -4011,7 +4012,9 @@ var metadataStoreApiGetMemo = operationMetadata{
 // Extension x-audience: internal-tools
 //
 // Declared errors:
+//
 //   - HTTP 404: *NotFoundException
+//
 //   - HTTP 5XX: *ServerException
 //
 //   - Tags: store
@@ -4154,18 +4157,18 @@ func (a *StoreApi) getMemoParams(ctx context.Context, memoId string, server GetM
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetMemo,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Memo",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("The memo does not exist"),
 			"5XX": describedApiException("The server failed"),
@@ -4209,13 +4212,13 @@ func (a *StoreApi) GetMemoWithStreamingResponse(ctx context.Context, memoId stri
 // metadataStoreApiGetNativeAmount is what the specification says about GetNativeAmount.
 var metadataStoreApiGetNativeAmount = operationMetadata{
 	OperationID: "getNativeAmount",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/native-values/amount",
-	Tags: []string{ "store" },
-	Summary: "Reads one exact decimal as the whole response body.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Reads one exact decimal as the whole response body.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetNativeAmount Reads one exact decimal as the whole response body.
@@ -4343,18 +4346,18 @@ func (a *StoreApi) getNativeAmountParams(ctx context.Context, callOptions []Requ
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetNativeAmount,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "decimal.Decimal",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -4394,13 +4397,13 @@ func (a *StoreApi) GetNativeAmountWithStreamingResponse(ctx context.Context, cal
 // metadataStoreApiGetNativeValues is what the specification says about GetNativeValues.
 var metadataStoreApiGetNativeValues = operationMetadata{
 	OperationID: "getNativeValues",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/native-values",
-	Tags: []string{ "store" },
-	Summary: "Reads values of the formats the SDKs type natively.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Reads values of the formats the SDKs type natively.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetNativeValues Reads values of the formats the SDKs type natively.
@@ -4583,18 +4586,18 @@ func (a *StoreApi) getNativeValuesParams(ctx context.Context, options *opts.GetN
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetNativeValues,
-		order:        []string{ "address4", "delay", "amount", "wait", "toString", },
+		order:        []string{"address4", "delay", "amount", "wait", "toString"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "NativeValues",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -4634,13 +4637,13 @@ func (a *StoreApi) GetNativeValuesWithStreamingResponse(ctx context.Context, opt
 // metadataStoreApiGetOrderById is what the specification says about GetOrderById.
 var metadataStoreApiGetOrderById = operationMetadata{
 	OperationID: "getOrderById",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/order/{orderId}",
-	Tags: []string{ "store" },
-	Summary: "Find purchase order by ID",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Find purchase order by ID",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
+	Extensions:  extensionValues{},
 }
 
 // GetOrderById Find purchase order by ID
@@ -4650,10 +4653,13 @@ var metadataStoreApiGetOrderById = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 400: *BadRequestException
+//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: store
+//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // GET /store/order/{orderId}
@@ -4789,18 +4795,18 @@ func (a *StoreApi) getOrderByIdParams(ctx context.Context, orderId int64, callOp
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetOrderById,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Order",
 		auth:         nil,
-		schemes:      []string{  },
-		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
+		schemes:      []string{},
+		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid ID supplied"),
 			"404": describedApiException("Order not found"),
@@ -4846,13 +4852,13 @@ func (a *StoreApi) GetOrderByIdWithStreamingResponse(ctx context.Context, orderI
 // metadataStoreApiGetOrderByTrackingId is what the specification says about GetOrderByTrackingId.
 var metadataStoreApiGetOrderByTrackingId = operationMetadata{
 	OperationID: "getOrderByTrackingId",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/order/by-tracking/{trackingId}",
-	Tags: []string{ "store" },
-	Summary: "Find purchase order by tracking id",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Find purchase order by tracking id",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetOrderByTrackingId Find purchase order by tracking id
@@ -5016,18 +5022,18 @@ func (a *StoreApi) getOrderByTrackingIdParams(ctx context.Context, trackingId uu
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetOrderByTrackingId,
-		order:        []string{ "sessionId", "since", },
+		order:        []string{"sessionId", "since"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Order",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -5067,13 +5073,13 @@ func (a *StoreApi) GetOrderByTrackingIdWithStreamingResponse(ctx context.Context
 // metadataStoreApiGetStockItem is what the specification says about GetStockItem.
 var metadataStoreApiGetStockItem = operationMetadata{
 	OperationID: "getStockItem",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/stock-item",
-	Tags: []string{ "store" },
-	Summary: "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetStockItem Returns a stock item exercising int-enum, non-lowercase enum and nested-container fields.
@@ -5211,18 +5217,18 @@ func (a *StoreApi) getStockItemParams(ctx context.Context, options *opts.GetStoc
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetStockItem,
-		order:        []string{ "asOf", },
+		order:        []string{"asOf"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "StockItem",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -5262,13 +5268,13 @@ func (a *StoreApi) GetStockItemWithStreamingResponse(ctx context.Context, option
 // metadataStoreApiGetSwatch is what the specification says about GetSwatch.
 var metadataStoreApiGetSwatch = operationMetadata{
 	OperationID: "getSwatch",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/swatch",
-	Tags: []string{ "store" },
-	Summary: "Returns a bare enum (value-type response codegen fixture).",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns a bare enum (value-type response codegen fixture).",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetSwatch Returns a bare enum (value-type response codegen fixture).
@@ -5396,18 +5402,18 @@ func (a *StoreApi) getSwatchParams(ctx context.Context, callOptions []RequestOpt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetSwatch,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Swatch",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -5447,13 +5453,13 @@ func (a *StoreApi) GetSwatchWithStreamingResponse(ctx context.Context, callOptio
 // metadataStoreApiGetSwatchGroups is what the specification says about GetSwatchGroups.
 var metadataStoreApiGetSwatchGroups = operationMetadata{
 	OperationID: "getSwatchGroups",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/swatch-groups",
-	Tags: []string{ "store" },
-	Summary: "Returns swatches grouped as an array of string-keyed enum maps.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns swatches grouped as an array of string-keyed enum maps.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetSwatchGroups Returns swatches grouped as an array of string-keyed enum maps.
@@ -5582,18 +5588,18 @@ func (a *StoreApi) getSwatchGroupsParams(ctx context.Context, callOptions []Requ
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetSwatchGroups,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "[]map[string]Swatch",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -5633,13 +5639,13 @@ func (a *StoreApi) GetSwatchGroupsWithStreamingResponse(ctx context.Context, cal
 // metadataStoreApiGetTimestampGroups is what the specification says about GetTimestampGroups.
 var metadataStoreApiGetTimestampGroups = operationMetadata{
 	OperationID: "getTimestampGroups",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/timestamp-groups",
-	Tags: []string{ "store" },
-	Summary: "Returns timestamps grouped as an array of string-keyed maps.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns timestamps grouped as an array of string-keyed maps.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetTimestampGroups Returns timestamps grouped as an array of string-keyed maps.
@@ -5768,18 +5774,18 @@ func (a *StoreApi) getTimestampGroupsParams(ctx context.Context, callOptions []R
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetTimestampGroups,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "[]map[string]DateTime",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -5819,13 +5825,13 @@ func (a *StoreApi) GetTimestampGroupsWithStreamingResponse(ctx context.Context, 
 // metadataStoreApiGetTree is what the specification says about GetTree.
 var metadataStoreApiGetTree = operationMetadata{
 	OperationID: "getTree",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/tree",
-	Tags: []string{ "store" },
-	Summary: "Returns a self-referential tree (recursive-type codegen fixture)",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Returns a self-referential tree (recursive-type codegen fixture)",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetTree Returns a self-referential tree (recursive-type codegen fixture)
@@ -5953,18 +5959,18 @@ func (a *StoreApi) getTreeParams(ctx context.Context, callOptions []RequestOptio
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetTree,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "TreeNode",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -6004,13 +6010,13 @@ func (a *StoreApi) GetTreeWithStreamingResponse(ctx context.Context, callOptions
 // metadataStoreApiGetWorkspace is what the specification says about GetWorkspace.
 var metadataStoreApiGetWorkspace = operationMetadata{
 	OperationID: "getWorkspace",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/workspaces/{quote}",
-	Tags: []string{ "store" },
-	Summary: "Reads a workspace",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Reads a workspace",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetWorkspace Reads a workspace
@@ -6177,18 +6183,18 @@ func (a *StoreApi) getWorkspaceParams(ctx context.Context, quote string, options
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiGetWorkspace,
-		order:        []string{ "window", "expand", },
+		order:        []string{"window", "expand"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Workspace",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -6228,13 +6234,13 @@ func (a *StoreApi) GetWorkspaceWithStreamingResponse(ctx context.Context, quote 
 // metadataStoreApiHeadMemo is what the specification says about HeadMemo.
 var metadataStoreApiHeadMemo = operationMetadata{
 	OperationID: "headMemo",
-	Method: "HEAD",
+	Method:      "HEAD",
 	URLTemplate: "/store/memos/{memoId}/revisions",
-	Tags: []string{ "store" },
-	Summary: "Checks that a memo exists with a HEAD request",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Checks that a memo exists with a HEAD request",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // HeadMemo Checks that a memo exists with a HEAD request
@@ -6248,7 +6254,7 @@ var metadataStoreApiHeadMemo = operationMetadata{
 //   - Tags: store
 //
 // HEAD /store/memos/{memoId}/revisions
-func (a *StoreApi) HeadMemo(ctx context.Context, memoId string, callOptions ...RequestOption) (error) {
+func (a *StoreApi) HeadMemo(ctx context.Context, memoId string, callOptions ...RequestOption) error {
 	result, err := a.HeadMemoWithHTTPInfo(ctx, memoId, callOptions...)
 	if err != nil {
 		return err
@@ -6316,18 +6322,18 @@ func (a *StoreApi) headMemoParams(ctx context.Context, memoId string, callOption
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiHeadMemo,
-		order:        []string{ },
+		order:        []string{},
 		method:       "HEAD",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -6347,13 +6353,13 @@ func (a *StoreApi) HeadMemoAsRequest(ctx context.Context, memoId string, callOpt
 // metadataStoreApiListNativeAmounts is what the specification says about ListNativeAmounts.
 var metadataStoreApiListNativeAmounts = operationMetadata{
 	OperationID: "listNativeAmounts",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/native-values/amounts",
-	Tags: []string{ "store" },
-	Summary: "Reads a list of exact decimals as the whole response body.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Reads a list of exact decimals as the whole response body.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ListNativeAmounts Reads a list of exact decimals as the whole response body.
@@ -6482,18 +6488,18 @@ func (a *StoreApi) listNativeAmountsParams(ctx context.Context, callOptions []Re
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiListNativeAmounts,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "[]decimal.Decimal",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -6533,13 +6539,13 @@ func (a *StoreApi) ListNativeAmountsWithStreamingResponse(ctx context.Context, c
 // metadataStoreApiLookupAccount is what the specification says about LookupAccount.
 var metadataStoreApiLookupAccount = operationMetadata{
 	OperationID: "lookupAccount",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/account/lookup",
-	Tags: []string{ "store" },
-	Summary: "Looks an account up by a password-formatted query and header value",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Looks an account up by a password-formatted query and header value",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // LookupAccount Looks an account up by a password-formatted query and header value
@@ -6689,18 +6695,18 @@ func (a *StoreApi) lookupAccountParams(ctx context.Context, options *opts.Lookup
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiLookupAccount,
-		order:        []string{ "passphrase", },
+		order:        []string{"passphrase"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Account",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -6740,13 +6746,13 @@ func (a *StoreApi) LookupAccountWithStreamingResponse(ctx context.Context, optio
 // metadataStoreApiOptionsMemo is what the specification says about OptionsMemo.
 var metadataStoreApiOptionsMemo = operationMetadata{
 	OperationID: "optionsMemo",
-	Method: "OPTIONS",
+	Method:      "OPTIONS",
 	URLTemplate: "/store/memos/{memoId}/revisions",
-	Tags: []string{ "store" },
-	Summary: "Lists the methods a memo accepts with an OPTIONS request",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Lists the methods a memo accepts with an OPTIONS request",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // OptionsMemo Lists the methods a memo accepts with an OPTIONS request
@@ -6760,7 +6766,7 @@ var metadataStoreApiOptionsMemo = operationMetadata{
 //   - Tags: store
 //
 // OPTIONS /store/memos/{memoId}/revisions
-func (a *StoreApi) OptionsMemo(ctx context.Context, memoId string, callOptions ...RequestOption) (error) {
+func (a *StoreApi) OptionsMemo(ctx context.Context, memoId string, callOptions ...RequestOption) error {
 	result, err := a.OptionsMemoWithHTTPInfo(ctx, memoId, callOptions...)
 	if err != nil {
 		return err
@@ -6828,18 +6834,18 @@ func (a *StoreApi) optionsMemoParams(ctx context.Context, memoId string, callOpt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiOptionsMemo,
-		order:        []string{ },
+		order:        []string{},
 		method:       "OPTIONS",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -6859,13 +6865,13 @@ func (a *StoreApi) OptionsMemoAsRequest(ctx context.Context, memoId string, call
 // metadataStoreApiPatchMemo is what the specification says about PatchMemo.
 var metadataStoreApiPatchMemo = operationMetadata{
 	OperationID: "patchMemo",
-	Method: "PATCH",
+	Method:      "PATCH",
 	URLTemplate: "/store/memos/{memoId}/revisions",
-	Tags: []string{ "store" },
-	Summary: "Changes a memo with a PATCH request",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Changes a memo with a PATCH request",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // PatchMemo Changes a memo with a PATCH request
@@ -7020,18 +7026,18 @@ func (a *StoreApi) patchMemoParams(ctx context.Context, memoId string, memo Memo
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiPatchMemo,
-		order:        []string{ },
+		order:        []string{},
 		method:       "PATCH",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Memo",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -7071,13 +7077,13 @@ func (a *StoreApi) PatchMemoWithStreamingResponse(ctx context.Context, memoId st
 // metadataStoreApiPlaceOrder is what the specification says about PlaceOrder.
 var metadataStoreApiPlaceOrder = operationMetadata{
 	OperationID: "placeOrder",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/store/order",
-	Tags: []string{ "store" },
-	Summary: "Place an order for a pet",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Place an order for a pet",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
+	Extensions:  extensionValues{},
 }
 
 // PlaceOrder Place an order for a pet
@@ -7086,9 +7092,11 @@ var metadataStoreApiPlaceOrder = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 400: *BadRequestException
 //
 //   - Tags: store
+//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /store/order
@@ -7210,18 +7218,18 @@ func (a *StoreApi) placeOrderParams(ctx context.Context, order *Order, callOptio
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiPlaceOrder,
-		order:        []string{ },
+		order:        []string{},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Order",
 		auth:         nil,
-		schemes:      []string{  },
-		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
+		schemes:      []string{},
+		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid Order"),
 		},
@@ -7266,13 +7274,13 @@ func (a *StoreApi) PlaceOrderWithStreamingResponse(ctx context.Context, order *O
 // metadataStoreApiPlanShelves is what the specification says about PlanShelves.
 var metadataStoreApiPlanShelves = operationMetadata{
 	OperationID: "planShelves",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/store/shelf-plan",
-	Tags: []string{ "store" },
-	Summary: "Plan the shelves",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Plan the shelves",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // PlanShelves Plan the shelves
@@ -7418,18 +7426,18 @@ func (a *StoreApi) planShelvesParams(ctx context.Context, options *opts.PlanShel
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiPlanShelves,
-		order:        []string{ "labels", "slots", },
+		order:        []string{"labels", "slots"},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/x-www-form-urlencoded",
 		returnType:   "File2",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -7469,13 +7477,13 @@ func (a *StoreApi) PlanShelvesWithStreamingResponse(ctx context.Context, options
 // metadataStoreApiReserveStock is what the specification says about ReserveStock.
 var metadataStoreApiReserveStock = operationMetadata{
 	OperationID: "reserveStock",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/store/reservation",
-	Tags: []string{ "store" },
-	Summary: "Reserve stock, answering with the existing or a new reservation",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Reserve stock, answering with the existing or a new reservation",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ReserveStock Reserve stock, answering with the existing or a new reservation
@@ -7485,6 +7493,7 @@ var metadataStoreApiReserveStock = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 400: *BadRequestException
 //
 //   - Tags: store
@@ -7636,18 +7645,18 @@ func (a *StoreApi) reserveStockParams(ctx context.Context, callOptions []Request
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiReserveStock,
-		order:        []string{ },
+		order:        []string{},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "ReserveStockResponse",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid reservation"),
 		},
@@ -7690,13 +7699,13 @@ func (a *StoreApi) ReserveStockWithStreamingResponse(ctx context.Context, callOp
 // metadataStoreApiSearchStore is what the specification says about SearchStore.
 var metadataStoreApiSearchStore = operationMetadata{
 	OperationID: "searchStore",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/search",
-	Tags: []string{ "store" },
-	Summary: "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Searches the store; exercises content-encoded, Set and time-of-day parameters.",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // SearchStore Searches the store; exercises content-encoded, Set and time-of-day parameters.
@@ -7861,18 +7870,18 @@ func (a *StoreApi) searchStoreParams(ctx context.Context, options *opts.SearchSt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiSearchStore,
-		order:        []string{ "q", "labels", "at", },
+		order:        []string{"q", "labels", "at"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "[]Order",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -7912,13 +7921,13 @@ func (a *StoreApi) SearchStoreWithStreamingResponse(ctx context.Context, options
 // metadataStoreApiSubmitAllowance is what the specification says about SubmitAllowance.
 var metadataStoreApiSubmitAllowance = operationMetadata{
 	OperationID: "submitAllowance",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/store/allowance",
-	Tags: []string{ "store" },
-	Summary: "Submit an allowance whose schema uses every validation keyword",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Submit an allowance whose schema uses every validation keyword",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
+	Extensions:  extensionValues{},
 }
 
 // SubmitAllowance Submit an allowance whose schema uses every validation keyword
@@ -7930,7 +7939,7 @@ var metadataStoreApiSubmitAllowance = operationMetadata{
 //   - Security: petStoreBasic or petStoreBearer
 //
 // POST /store/allowance
-func (a *StoreApi) SubmitAllowance(ctx context.Context, allowance Allowance, callOptions ...RequestOption) (error) {
+func (a *StoreApi) SubmitAllowance(ctx context.Context, allowance Allowance, callOptions ...RequestOption) error {
 	result, err := a.SubmitAllowanceWithHTTPInfo(ctx, allowance, callOptions...)
 	if err != nil {
 		return err
@@ -7985,18 +7994,18 @@ func (a *StoreApi) submitAllowanceParams(ctx context.Context, allowance Allowanc
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiSubmitAllowance,
-		order:        []string{ },
+		order:        []string{},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         nil,
-		schemes:      []string{  },
-		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
+		schemes:      []string{},
+		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
 	}), nil
 }
 
@@ -8017,13 +8026,13 @@ func (a *StoreApi) SubmitAllowanceAsRequest(ctx context.Context, allowance Allow
 // metadataStoreApiSubmitTicket is what the specification says about SubmitTicket.
 var metadataStoreApiSubmitTicket = operationMetadata{
 	OperationID: "submitTicket",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/store/tickets",
-	Tags: []string{ "store" },
-	Summary: "Submits a support ticket",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Submits a support ticket",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // SubmitTicket Submits a support ticket
@@ -8037,8 +8046,11 @@ var metadataStoreApiSubmitTicket = operationMetadata{
 // {}
 //
 // Declared errors:
+//
 //   - HTTP 403: *AccessRefusalException, whose Body is a AccessRefusal
+//
 //   - HTTP 501: *NotImplementedModelException, whose Body is a NotImplemented
+//
 //   - HTTP 503: *ResponseTooLargeModelException, whose Body is a ResponseTooLarge
 //
 //   - Tags: store
@@ -8170,18 +8182,18 @@ func (a *StoreApi) submitTicketParams(ctx context.Context, submitTicket SubmitTi
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiSubmitTicket,
-		order:        []string{ },
+		order:        []string{},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "SubmitTicket",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"403": describedAccessRefusalException("The caller may not submit tickets"),
 			"501": describedNotImplementedModelException("Tickets are not supported here"),
@@ -8226,13 +8238,13 @@ func (a *StoreApi) SubmitTicketWithStreamingResponse(ctx context.Context, submit
 // metadataStoreApiSubmitTicket_0 is what the specification says about SubmitTicket_0.
 var metadataStoreApiSubmitTicket_0 = operationMetadata{
 	OperationID: "SubmitTicket",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/store/tickets/resubmissions",
-	Tags: []string{ "store" },
-	Summary: "Submits the last ticket again",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Submits the last ticket again",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // SubmitTicket_0 Submits the last ticket again
@@ -8243,7 +8255,7 @@ var metadataStoreApiSubmitTicket_0 = operationMetadata{
 //   - Tags: store
 //
 // POST /store/tickets/resubmissions
-func (a *StoreApi) SubmitTicket_0(ctx context.Context, callOptions ...RequestOption) (error) {
+func (a *StoreApi) SubmitTicket_0(ctx context.Context, callOptions ...RequestOption) error {
 	result, err := a.SubmitTicket_0WithHTTPInfo(ctx, callOptions...)
 	if err != nil {
 		return err
@@ -8297,18 +8309,18 @@ func (a *StoreApi) submitTicket_0Params(ctx context.Context, callOptions []Reque
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiSubmitTicket_0,
-		order:        []string{ },
+		order:        []string{},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -8328,13 +8340,13 @@ func (a *StoreApi) SubmitTicket_0AsRequest(ctx context.Context, callOptions ...R
 // metadataStoreApiTicketsSettings is what the specification says about TicketsSettings.
 var metadataStoreApiTicketsSettings = operationMetadata{
 	OperationID: "tickets/settings",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/tickets/settings/{ticketCode}",
-	Tags: []string{ "store" },
-	Summary: "Reads the settings of a ticket",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Reads the settings of a ticket",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // TicketsSettings Reads the settings of a ticket
@@ -8476,18 +8488,18 @@ func (a *StoreApi) ticketsSettingsParams(ctx context.Context, ticketCode string,
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiTicketsSettings,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "TicketSettings",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -8527,13 +8539,13 @@ func (a *StoreApi) TicketsSettingsWithStreamingResponse(ctx context.Context, tic
 // metadataStoreApiTraceMemo is what the specification says about TraceMemo.
 var metadataStoreApiTraceMemo = operationMetadata{
 	OperationID: "traceMemo",
-	Method: "TRACE",
+	Method:      "TRACE",
 	URLTemplate: "/store/memos/{memoId}/revisions",
-	Tags: []string{ "store" },
-	Summary: "Echoes a memo request with a TRACE request",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Echoes a memo request with a TRACE request",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // TraceMemo Echoes a memo request with a TRACE request
@@ -8547,7 +8559,7 @@ var metadataStoreApiTraceMemo = operationMetadata{
 //   - Tags: store
 //
 // TRACE /store/memos/{memoId}/revisions
-func (a *StoreApi) TraceMemo(ctx context.Context, memoId string, callOptions ...RequestOption) (error) {
+func (a *StoreApi) TraceMemo(ctx context.Context, memoId string, callOptions ...RequestOption) error {
 	result, err := a.TraceMemoWithHTTPInfo(ctx, memoId, callOptions...)
 	if err != nil {
 		return err
@@ -8615,18 +8627,18 @@ func (a *StoreApi) traceMemoParams(ctx context.Context, memoId string, callOptio
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiTraceMemo,
-		order:        []string{ },
+		order:        []string{},
 		method:       "TRACE",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/json",
 		returnType:   "",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -8646,13 +8658,13 @@ func (a *StoreApi) TraceMemoAsRequest(ctx context.Context, memoId string, callOp
 // metadataStoreApiWatchNotices is what the specification says about WatchNotices.
 var metadataStoreApiWatchNotices = operationMetadata{
 	OperationID: "watchNotices",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/notices",
-	Tags: []string{ "store" },
-	Summary: "Streams plain text notices as server-sent events",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Streams plain text notices as server-sent events",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // WatchNoticesStream Streams plain text notices as server-sent events
@@ -8698,18 +8710,18 @@ func (a *StoreApi) watchNoticesParams(ctx context.Context, callOptions []Request
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiWatchNotices,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "text/event-stream" },
+		accepts:      []string{"text/event-stream"},
 		contentType:  "application/json",
 		returnType:   "SseStream[string]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -8729,13 +8741,13 @@ func (a *StoreApi) WatchNoticesStreamAsRequest(ctx context.Context, callOptions 
 // metadataStoreApiWatchOrderEnvelopes is what the specification says about WatchOrderEnvelopes.
 var metadataStoreApiWatchOrderEnvelopes = operationMetadata{
 	OperationID: "watchOrderEnvelopes",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/orders/envelopes",
-	Tags: []string{ "store" },
-	Summary: "Streams order changes as server-sent events whose data is JSON",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Streams order changes as server-sent events whose data is JSON",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // WatchOrderEnvelopesStream Streams order changes as server-sent events whose data is JSON
@@ -8781,18 +8793,18 @@ func (a *StoreApi) watchOrderEnvelopesParams(ctx context.Context, callOptions []
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiWatchOrderEnvelopes,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "text/event-stream" },
+		accepts:      []string{"text/event-stream"},
 		contentType:  "application/json",
 		returnType:   "SseStream[Order]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -8812,13 +8824,13 @@ func (a *StoreApi) WatchOrderEnvelopesStreamAsRequest(ctx context.Context, callO
 // metadataStoreApiWatchOrders is what the specification says about WatchOrders.
 var metadataStoreApiWatchOrders = operationMetadata{
 	OperationID: "watchOrders",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/store/orders/events",
-	Tags: []string{ "store" },
-	Summary: "Streams order changes as server-sent events",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"store"},
+	Summary:     "Streams order changes as server-sent events",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // WatchOrdersStream Streams order changes as server-sent events
@@ -8874,18 +8886,18 @@ func (a *StoreApi) watchOrdersParams(ctx context.Context, options *opts.WatchOrd
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataStoreApiWatchOrders,
-		order:        []string{ "status", },
+		order:        []string{"status"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "text/event-stream" },
+		accepts:      []string{"text/event-stream"},
 		contentType:  "application/json",
 		returnType:   "SseStream[Order]",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 

@@ -11,11 +11,29 @@ import '../../environment.dart';
 import 'oauth2_client_credentials_authenticator.dart';
 
 /// Authenticator for the `adoptionClientAuth` security scheme.
-class AdoptionClientAuthClientCredentialsAuthenticator extends OAuth2ClientCredentialsAuthenticator {
+class AdoptionClientAuthClientCredentialsAuthenticator
+    extends OAuth2ClientCredentialsAuthenticator {
   /// Creates an authenticator for the `adoptionClientAuth` security scheme.
   AdoptionClientAuthClientCredentialsAuthenticator({
-    required String host, String? clientId, String? clientSecret, Map<String, String>? environment,
+    required String host,
+    String? clientId,
+    String? clientSecret,
+    Map<String, String>? environment,
   }) : super(
-         host, requireCredential(clientId, 'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID', 'clientId', environment), requireCredential(clientSecret, 'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET', 'clientSecret', environment), 'https://auth.example.com/oauth/token', ['adoptions:read'],
+         host,
+         requireCredential(
+           clientId,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID',
+           'clientId',
+           environment,
+         ),
+         requireCredential(
+           clientSecret,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET',
+           'clientSecret',
+           environment,
+         ),
+         'https://auth.example.com/oauth/token',
+         ['adoptions:read'],
        );
 }

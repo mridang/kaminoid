@@ -260,7 +260,7 @@ test('a built configuration cannot be modified', function (): void {
 })->group('config017');
 
 test('the README names the builder setter that rejects a SOCKS proxy', function (): void {
-    $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
     $section = strpos($readme, '### SOCKS proxies');
 
     expect($section)->not->toBeFalse();
@@ -268,14 +268,14 @@ test('the README names the builder setter that rejects a SOCKS proxy', function 
 })->group('options044');
 
 test('the README carries an API information section with the spec metadata', function (): void {
-    $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
 
     expect($readme)->toContain("\n## API information\n");
     expect($readme)->toContain('`offset`', '`page`', '`has_more`', '`next_url`');
 })->group('metadata001');
 
 test('the Makefile has the target names that every SDK shares', function (): void {
-    $makefile = (string) file_get_contents(dirname(__DIR__) . '/Makefile');
+    $makefile = (string) file_get_contents(__DIR__ . '/../Makefile');
 
     foreach (['install', 'build', 'test', 'lint', 'format', 'analyze', 'docs', 'clean'] as $target) {
         expect($makefile)->toContain("\n" . $target . ':');
@@ -283,7 +283,7 @@ test('the Makefile has the target names that every SDK shares', function (): voi
 })->group('metadata040');
 
 test('the README has a Testing your code section that names the interfaces and shows a fake', function (): void {
-    $readme = (string) file_get_contents(dirname(__DIR__) . '/README.md');
+    $readme = (string) file_get_contents(__DIR__ . '/../README.md');
     $section = strpos($readme, '### Testing your code');
 
     expect($section)->not->toBeFalse();
@@ -421,8 +421,9 @@ test('the README names the published package and the proxy setter that exists', 
 })->group('langphp042');
 
 test('file upload parameters are typed as the file object the options require', function (): void {
-    $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect($skills)->toContain('Multipart file parameters are typed as `BodySource` (`BodySource[]` for a multi-file field)');
     expect($skills)->not->toContain('SplFileInfo');
 })->group('langphp043');
@@ -434,14 +435,14 @@ test('the test runner configuration runs the hand written spec directory as well
     }
     $xml = simplexml_load_file($root . '/phpunit.xml');
     assert($xml instanceof \SimpleXMLElement);
-    $directories = array_map('strval', $xml->xpath('//testsuite/directory') ?: []);
+    $directories = array_map(strval(...), $xml->xpath('//testsuite/directory') ?: []);
 
     expect($directories)->toContain('tests');
     expect($directories)->toContain('spec');
 })->group('langphp044');
 
 test('the skills guide names the root error and the error types that are siblings of the API error', function (): void {
-    $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
 
     expect(preg_match('/- `[A-Za-z0-9]+Exception` \(root\)/', $skills))->toBe(1);
     foreach (['SerializationException', 'OAuth2ServerException', 'OAuth2TokenException'] as $name) {
@@ -452,7 +453,7 @@ test('the skills guide names the root error and the error types that are sibling
 })->group('skills001');
 
 test('the skills guide documents the retries in its configuration section', function (): void {
-    $skills = (string) file_get_contents(dirname(__DIR__) . '/SKILLS.md');
+    $skills = (string) file_get_contents(__DIR__ . '/../SKILLS.md');
     $start = strpos($skills, "\n## Configuration\n");
     $end = strpos($skills, "\n## API Methods\n");
     expect($start)->toBeInt();
@@ -486,6 +487,7 @@ test('a call hook set on the builder is returned by the configuration', function
 test('a configuration has no call hook unless one was set', function (): void {
     expect(Configuration::builder()->build()->getCallHook())->toBeNull();
     expect((new Configuration())->getCallHook())->toBeNull();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(Configuration::builder()->callHook(new RecordingCallHook())->callHook(null)->build()->getCallHook())->toBeNull();
 })->group('langphp046');
 
@@ -580,7 +582,7 @@ function examplesPhpFences(string $text): array
 
 function examplesRootFile(string $name): string
 {
-    return (string) file_get_contents(dirname(__DIR__) . '/' . $name);
+    return (string) file_get_contents(__DIR__ . '/../' . $name);
 }
 
 test('a generated SDK ships a quickstart example that builds a client and calls one operation', function (): void {
@@ -643,6 +645,7 @@ test('no fence tagged with the SDK language holds a placeholder line', function 
             foreach (explode("\n", $body) as $line) {
                 $stripped = trim($line);
                 expect($stripped === '...' || str_contains($line, '(...)'))->toBeFalse($name . ': ' . $line);
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                 expect(str_starts_with($stripped, '<') && str_ends_with($stripped, '>'))->toBeFalse($name . ': ' . $line);
                 expect($line)->not->toContain('$api->');
                 expect($line)->not->toContain('$body');
@@ -662,8 +665,8 @@ test('the SDK makefile has an examples target that builds every file under examp
 })->group('examples006');
 
 test('the reference has every operation and a call of each one that is not deprecated', function (): void {
-    $operations = preg_match_all('/^\| `\w+` \| `[A-Z]+ /m', (string) file_get_contents(dirname(__DIR__) . '/README.md'));
-    $sections = array_slice(explode("\n### ", (string) file_get_contents(dirname(__DIR__) . '/REFERENCE.md')), 1);
+    $operations = preg_match_all('/^\| `\w+` \| `[A-Z]+ /m', (string) file_get_contents(__DIR__ . '/../README.md'));
+    $sections = array_slice(explode("\n### ", (string) file_get_contents(__DIR__ . '/../REFERENCE.md')), 1);
 
     expect(count($sections))->toBe($operations);
     foreach ($sections as $section) {

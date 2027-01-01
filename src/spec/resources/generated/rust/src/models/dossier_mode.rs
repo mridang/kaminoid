@@ -39,7 +39,9 @@ impl<'de> serde::Deserialize<'de> for DossierMode {
         match value.as_str() {
             "default" => Ok(DossierMode::Default),
             "strict" => Ok(DossierMode::Strict),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DossierMode"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum DossierMode"
+            ))),
         }
     }
 }
@@ -47,9 +49,6 @@ impl<'de> serde::Deserialize<'de> for DossierMode {
 impl DossierMode {
     /// Returns all allowed values of DossierMode.
     pub fn all_values() -> Vec<DossierMode> {
-        vec![
-            DossierMode::Default,
-            DossierMode::Strict,
-        ]
+        vec![DossierMode::Default, DossierMode::Strict]
     }
 }

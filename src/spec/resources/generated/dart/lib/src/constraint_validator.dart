@@ -69,8 +69,13 @@ void _validateValue(Object? value, String prefix) {
     _checkPetProfileUpdate(value as PetProfileUpdate, prefix);
     return;
   }
-  if (value.runtimeType == PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
-    _checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(value as PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields, prefix);
+  if (value.runtimeType ==
+      PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
+    _checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
+      value
+          as PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields,
+      prefix,
+    );
     return;
   }
   if (value.runtimeType == PetWithOwner) {
@@ -254,7 +259,12 @@ void _checkPetProfileUpdate(PetProfileUpdate value, String prefix) {
 }
 
 /// Checks the properties of a [PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields] in declaration order.
-void _checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields value, String prefix) {
+void
+_checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
+  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+  value,
+  String prefix,
+) {
   if (value.label case final field?) {
     final path = _at(prefix, 'label');
     if (_longer(field.runes.length, 40)) {

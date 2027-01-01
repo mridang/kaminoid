@@ -3,7 +3,6 @@
 package options
 
 import (
-
 	"cloud.google.com/go/civil"
 )
 
@@ -19,7 +18,7 @@ type FindPetsByStatusOptions struct {
 	Filter *map[string]string
 	/* BornAfter Only return pets born on or after this date */
 	BornAfter *civil.Date
-	N2ndPage *int32
+	N2ndPage  *int32
 	/* ReportDate Reference date for the report */
 	ReportDate *civil.Date
 }

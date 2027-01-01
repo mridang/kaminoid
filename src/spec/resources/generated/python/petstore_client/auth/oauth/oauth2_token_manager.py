@@ -11,7 +11,7 @@ import json
 import re
 import threading
 from dataclasses import replace
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Callable, Dict, Iterable, Mapping, Optional, Tuple
 
 from ...api_client import ApiClient
@@ -20,6 +20,7 @@ from ...errors.oauth2_token_exception import OAuth2TokenException
 from ...secret_string import SecretString
 from ..auth_server_client import _post_form
 from .oauth2_token import OAuth2Token
+
 
 class OAuth2TokenManager:
     """Manages OAuth2 token lifecycle: fetching, caching, and refreshing.
@@ -108,7 +109,7 @@ class OAuth2TokenManager:
 
     def _require_running(self) -> None:
         if self._stopped:
-            raise OAuth2TokenException('The token manager has been stopped.')
+            raise OAuth2TokenException("The token manager has been stopped.")
 
     def set_api_client(self, api_client: ApiClient) -> None:
         """Inject the shared API client for making token requests.
@@ -136,7 +137,9 @@ class OAuth2TokenManager:
             for manager in self._scoped.values():
                 manager.set_token_params(copied)
 
-    def set_token_listener(self, listener: Optional[Callable[[OAuth2Token], None]]) -> None:
+    def set_token_listener(
+        self, listener: Optional[Callable[[OAuth2Token], None]]
+    ) -> None:
         """Set the function told of every token this manager obtains.
 
         An error it raises fails the call that obtained the token; the token
@@ -178,7 +181,9 @@ class OAuth2TokenManager:
         with self._lock:
             self._access_token = token.access_token.expose() or None
             self._refresh_token = (
-                token.refresh_token.expose() or None if token.refresh_token is not None else None
+                token.refresh_token.expose() or None
+                if token.refresh_token is not None
+                else None
             )
             self._token_expiry = (
                 self._clock.monotonic()
@@ -217,14 +222,16 @@ class OAuth2TokenManager:
         self._require_running()
         url = revocation_url or self._revocation_url
         if not url:
-            raise ValueError('No revocation URL is configured; pass one when revoking the token')
+            raise ValueError(
+                "No revocation URL is configured; pass one when revoking the token"
+            )
         with self._lock:
             token = self._refresh_token or self._access_token
             if token:
-                hint = 'refresh_token' if self._refresh_token else 'access_token'
+                hint = "refresh_token" if self._refresh_token else "access_token"
                 self._post_form(
                     url,
-                    {'token': token, 'token_type_hint': hint, **params},
+                    {"token": token, "token_type_hint": hint, **params},
                     extra_headers,
                 )
             self._access_token = None
@@ -297,28 +304,30 @@ class OAuth2TokenManager:
 
         Called with ``_lock`` held; the answer is kept.
         """
-        if self._refresh_token and params.get('grant_type') != 'refresh_token':
+        if self._refresh_token and params.get("grant_type") != "refresh_token":
             refresh_params: Dict[str, str] = {
-                'grant_type': 'refresh_token',
-                'refresh_token': self._refresh_token,
+                "grant_type": "refresh_token",
+                "refresh_token": self._refresh_token,
             }
-            if 'client_id' in params:
-                refresh_params['client_id'] = params['client_id']
-            if 'client_secret' in params:
-                refresh_params['client_secret'] = params['client_secret']
+            if "client_id" in params:
+                refresh_params["client_id"] = params["client_id"]
+            if "client_secret" in params:
+                refresh_params["client_secret"] = params["client_secret"]
             try:
-                self._fetch_token(refresh_url or token_url, refresh_params, extra_headers)
+                self._fetch_token(
+                    refresh_url or token_url, refresh_params, extra_headers
+                )
                 if self._access_token is not None:
                     return self._access_token
             except Exception:
                 # Refresh failed (e.g. refresh token revoked or expired).
                 # Fall back to re-running the original grant below.
                 pass
-        if params.get('grant_type') == 'refresh_token':
+        if params.get("grant_type") == "refresh_token":
             params = self._with_held_refresh_token(params)
         self._fetch_token(token_url, params, extra_headers)
         if self._access_token is None:
-            raise OAuth2TokenException('Token fetch did not return an access token')
+            raise OAuth2TokenException("Token fetch did not return an access token")
         return self._access_token
 
     def _with_held_refresh_token(self, params: Dict[str, str]) -> Dict[str, str]:
@@ -330,13 +339,13 @@ class OAuth2TokenManager:
         Raises:
             OAuth2TokenException: If there is no refresh token to send.
         """
-        given = '' if self._revoked else params.get('refresh_token')
+        given = "" if self._revoked else params.get("refresh_token")
         held = self._refresh_token or given
         if not held:
             raise OAuth2TokenException(
-                'The access token has expired and no refresh token is held'
+                "The access token has expired and no refresh token is held"
             )
-        return {**params, 'refresh_token': held}
+        return {**params, "refresh_token": held}
 
     def _notify(self, access_token: str) -> None:
         """Hand the session to the listener.
@@ -425,7 +434,7 @@ class OAuth2TokenManager:
                 raise
             self._exchanged = True
             if self._access_token is None:
-                raise OAuth2TokenException('Token fetch did not return an access token')
+                raise OAuth2TokenException("Token fetch did not return an access token")
             self._notify(self._access_token)
             return self._access_token
 
@@ -496,37 +505,41 @@ class OAuth2TokenManager:
             OAuth2TokenException: If the token endpoint answers 2xx with an
                 unusable body.
         """
-        body = self._post_form(token_url, {**self._token_params, **params}, extra_headers)
+        body = self._post_form(
+            token_url, {**self._token_params, **params}, extra_headers
+        )
 
         # A 2xx body that is not a JSON object cannot yield a token: surface
         # it as OAuth2TokenException rather than a raw decoder error.
         try:
             token_data = json.loads(body)
         except ValueError:
-            raise OAuth2TokenException('Token response is not valid JSON') from None
+            raise OAuth2TokenException("Token response is not valid JSON") from None
         if not isinstance(token_data, dict):
-            raise OAuth2TokenException('Token response is not a JSON object')
-        access_token = token_data.get('access_token')
+            raise OAuth2TokenException("Token response is not a JSON object")
+        access_token = token_data.get("access_token")
         if not isinstance(access_token, str) or not access_token:
-            raise OAuth2TokenException('Token response missing or empty access_token field')
+            raise OAuth2TokenException(
+                "Token response missing or empty access_token field"
+            )
         # RFC 6749 section 7.1: a client must not use a token whose type it does
         # not understand. Only a bearer token (any case) or an absent type is
         # sent as "Bearer"; a DPoP or MAC token would be refused by the server.
-        token_type = token_data.get('token_type')
+        token_type = token_data.get("token_type")
         if token_type is not None and not (
-            isinstance(token_type, str) and token_type.lower() == 'bearer'
+            isinstance(token_type, str) and token_type.lower() == "bearer"
         ):
-            raise OAuth2TokenException('Unsupported token_type in token response')
+            raise OAuth2TokenException("Unsupported token_type in token response")
         self._access_token = access_token
         self._revoked = False
-        id_token = token_data.get('id_token')
+        id_token = token_data.get("id_token")
         self._last_id_token = (
-            None if id_token is None else id_token if isinstance(id_token, str) else ''
+            None if id_token is None else id_token if isinstance(id_token, str) else ""
         )
-        new_refresh_token = token_data.get('refresh_token')
+        new_refresh_token = token_data.get("refresh_token")
         if isinstance(new_refresh_token, str) and new_refresh_token:
             self._refresh_token = new_refresh_token
-        if 'expires_in' in token_data and token_data['expires_in'] is not None:
+        if "expires_in" in token_data and token_data["expires_in"] is not None:
             # RFC 6749 §5.1 says expires_in is a JSON number, but real-world
             # providers (Salesforce, some Apigee deployments) send a quoted
             # string and others send a JSON float. Accept ints, floor floats,
@@ -534,7 +547,7 @@ class OAuth2TokenManager:
             # mark the token as immediately stale so the next call refetches
             # (preferable to caching a token of unknown lifetime forever).
             expires_in = min(
-                self._parse_expires_in(token_data['expires_in']),
+                self._parse_expires_in(token_data["expires_in"]),
                 self._MAX_EXPIRES_IN_S,
             )
             if expires_in > 0:
@@ -577,9 +590,9 @@ class OAuth2TokenManager:
         self._require_running()
         if self._api_client is None:
             raise RuntimeError(
-                'ApiClient has not been injected. '
-                'Ensure the Client constructor calls set_api_client() '
-                'on HttpAwareAuthenticator before making API requests.'
+                "ApiClient has not been injected. "
+                "Ensure the Client constructor calls set_api_client() "
+                "on HttpAwareAuthenticator before making API requests."
             )
         return _post_form(self._api_client, url, params, extra_headers)
 
@@ -607,6 +620,7 @@ class OAuth2TokenManager:
             return raw if raw >= 0 else None
         if isinstance(raw, float):
             import math
+
             if math.isnan(raw) or math.isinf(raw) or raw < 0:
                 return None
             return int(math.floor(raw))
@@ -615,9 +629,9 @@ class OAuth2TokenManager:
             # Only a plain decimal (digits, optionally a fraction) is a lifetime.
             # float() would also read '1e4' and '1_000', which are not decimal
             # numbers, so they must not be cached as a lifetime.
-            if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', trimmed):
+            if not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?", trimmed):
                 return None
-            return int(trimmed.partition('.')[0])
+            return int(trimmed.partition(".")[0])
         return None
 
     @property

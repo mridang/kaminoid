@@ -14,7 +14,7 @@ package models
 // PetEventPage is a model class generated from the OpenAPI schema.
 type PetEventPage struct {
 	Events *[]string `json:"events,omitempty"`
-	Upto *string `json:"upto,omitempty"`
+	Upto   *string   `json:"upto,omitempty"`
 }
 
 // Equal reports whether this PetEventPage is value-equal to other.
@@ -62,8 +62,7 @@ func (o PetEventPage) WithoutUpto() PetEventPage {
 
 // NewPetEventPage creates a new PetEventPage instance.
 func NewPetEventPage() *PetEventPage {
-	return &PetEventPage{
-	}
+	return &PetEventPage{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

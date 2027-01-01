@@ -9,27 +9,23 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, Union
+
+from pydantic import ConfigDict, Field, StrictStr, ValidationInfo, model_validator
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from decimal import Decimal
-from enum import Enum
-from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
-    from petstore_client.models.car import Car
-    from petstore_client.models.truck import Truck
+    pass
+
 
 class Vehicle(ApiModel):
     """
     Vehicle
     """
 
-    vehicle_type: StrictStr = Field(alias='vehicleType')
-    plate: StrictStr = Field(alias='plate')
+    vehicle_type: StrictStr = Field(alias="vehicleType")
+    plate: StrictStr = Field(alias="plate")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -44,10 +40,11 @@ class Vehicle(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-    __discriminator_property_name: ClassVar[str] = 'vehicleType'
+    __discriminator_property_name: ClassVar[str] = "vehicleType"
 
     __discriminator_value_class_map: ClassVar[Dict[str, str]] = {
-        'car': 'Car','truck': 'Truck',
+        "car": "Car",
+        "truck": "Truck",
     }
 
     @classmethod
@@ -75,8 +72,7 @@ class Vehicle(ApiModel):
             )
             if mapped is None:
                 raise ValueError(
-                    f"Unknown discriminator value '{discriminator_value}' "
-                    f"for Vehicle"
+                    f"Unknown discriminator value '{discriminator_value}' for Vehicle"
                 )
             return mapped
         else:
@@ -85,7 +81,7 @@ class Vehicle(ApiModel):
                 f"in Vehicle payload"
             )
 
-    @model_validator(mode='wrap')
+    @model_validator(mode="wrap")
     @classmethod
     def _route_to_subtype(cls, data: Any, handler: Any, info: ValidationInfo) -> Any:
         """Decode the base type into the subtype its discriminator names.
@@ -97,14 +93,16 @@ class Vehicle(ApiModel):
         if cls is not Vehicle or not isinstance(data, dict):
             return handler(data)
         import petstore_client.models as _models
+
         subtype = getattr(_models, cls.get_discriminator_value(data))
-        wire = bool(info.context and info.context.get('wire_decode'))
+        wire = bool(info.context and info.context.get("wire_decode"))
         return subtype.model_validate(
             data,
             by_alias=True if wire else None,
             by_name=False if wire else None,
             context=info.context,
         )
+
 
 import typing
 
@@ -113,13 +111,13 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.truck import TruckDict
 
 _VehicleDictFields = typing.TypedDict(
-    '_VehicleDictFields',
+    "_VehicleDictFields",
     {
-        'vehicleType': 'StrictStr',
-        'plate': 'StrictStr',
+        "vehicleType": "StrictStr",
+        "plate": "StrictStr",
     },
 )
 
-VehicleDict: typing.TypeAlias = Union['_VehicleDictFields', 'CarDict', 'TruckDict']
+VehicleDict: typing.TypeAlias = Union["_VehicleDictFields", "CarDict", "TruckDict"]
 
 Vehicle.model_rebuild(raise_errors=False)

@@ -96,5 +96,4 @@ defmodule PetstoreClient.Models.PostNoteRequest do
       text: "String.t()"
     }
   end
-
 end

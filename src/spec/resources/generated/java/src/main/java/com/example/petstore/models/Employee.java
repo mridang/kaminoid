@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,19 +14,14 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Employee. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Employee.Builder.class)
 public class Employee {
 
-  /**
-   * The {@code name} property.
-   */
+  /** The {@code name} property. */
   @JsonProperty("name")
   public final String name;
 
-  /**
-   * The {@code department} property.
-   */
+  /** The {@code department} property. */
   @JsonProperty("department")
   @Nullable
   public final Department department;
@@ -44,10 +40,8 @@ public class Employee {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Employee(Builder builder) {
     builder.requireNullableProperties();
-    this.name =
-        java.util.Objects.requireNonNull(builder.name, "name is required");
-    this.department =
-        builder.department;
+    this.name = java.util.Objects.requireNonNull(builder.name, "name is required");
+    this.department = builder.department;
   }
 
   /**
@@ -60,8 +54,8 @@ public class Employee {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -93,7 +87,8 @@ public class Employee {
      * @return this builder
      */
     @JsonProperty("name")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder name(String name) {
       this.name = name;
       return this;
@@ -112,8 +107,7 @@ public class Employee {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -140,7 +134,8 @@ public class Employee {
     if (!(o instanceof Employee other)) {
       return false;
     }
-    return java.util.Objects.equals(this.name, other.name) && java.util.Objects.equals(this.department, other.department);
+    return java.util.Objects.equals(this.name, other.name)
+        && java.util.Objects.equals(this.department, other.department);
   }
 
   @Override

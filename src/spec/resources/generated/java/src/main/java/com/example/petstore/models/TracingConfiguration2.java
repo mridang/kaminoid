@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,20 +14,16 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** TracingConfiguration2. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = TracingConfiguration2.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = TracingConfiguration2.Builder.class)
 public class TracingConfiguration2 {
 
-  /**
-   * The {@code workflowName} property.
-   */
+  /** The {@code workflowName} property. */
   @JsonProperty("workflowName")
   @Nullable
   public final String workflowName;
 
-  /**
-   * The {@code teamKey} property.
-   */
+  /** The {@code teamKey} property. */
   @JsonProperty("teamKey")
   @Nullable
   public final String teamKey;
@@ -41,10 +38,8 @@ public class TracingConfiguration2 {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private TracingConfiguration2(Builder builder) {
     builder.requireNullableProperties();
-    this.workflowName =
-        builder.workflowName;
-    this.teamKey =
-        builder.teamKey;
+    this.workflowName = builder.workflowName;
+    this.teamKey = builder.teamKey;
   }
 
   /**
@@ -57,8 +52,8 @@ public class TracingConfiguration2 {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -108,8 +103,7 @@ public class TracingConfiguration2 {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -136,7 +130,8 @@ public class TracingConfiguration2 {
     if (!(o instanceof TracingConfiguration2 other)) {
       return false;
     }
-    return java.util.Objects.equals(this.workflowName, other.workflowName) && java.util.Objects.equals(this.teamKey, other.teamKey);
+    return java.util.Objects.equals(this.workflowName, other.workflowName)
+        && java.util.Objects.equals(this.teamKey, other.teamKey);
   }
 
   @Override

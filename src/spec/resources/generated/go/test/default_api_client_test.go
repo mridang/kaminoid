@@ -15,8 +15,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"encoding/pem"
 	"encoding/json"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"io"
@@ -33,10 +33,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/klauspost/compress/zstd"
 	. "petstore/pkg"
 	_ "petstore/pkg/codecs"
 	pkgerrors "petstore/pkg/errors"
+
+	"github.com/klauspost/compress/zstd"
 )
 
 // D76/F1133: the timeout is one budget for the whole redirect chain. Each of
@@ -1313,6 +1314,7 @@ func TestDefaultApiClient_OneClientSharedBy50ConcurrentCallsReturnsEachCallTheRe
 // chain of configurable depth. With MaxRedirects(5):
 //   - shallow requests (1 hop) MUST succeed with 200, and
 //   - deep requests (20 hops) MUST independently fail with the limit error,
+//
 // proving one request's redirects neither inflate another's hop count nor
 // leak another's refusal error. The chain is built with httptest because the
 // chasm fixture only serves fixed-depth (302/303/307) redirects and cannot

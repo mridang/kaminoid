@@ -29,5 +29,5 @@ open class RequestTimeoutException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null
+    requestPath: String? = null,
 ) : ClientException(408, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

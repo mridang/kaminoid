@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,21 +14,17 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Freeform. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Freeform.Builder.class)
 public class Freeform {
 
-  /**
-   * The {@code label} property.
-   */
+  /** The {@code label} property. */
   @JsonProperty("label")
   @Nullable
   public final String label;
 
   /* Wire names of the declared properties; an additional property with one of
    * these keys is never serialised (the declared property wins). */
-  private static final java.util.Set<String> DECLARED_PROPERTY_NAMES =
-      java.util.Set.of("label");
+  private static final java.util.Set<String> DECLARED_PROPERTY_NAMES = java.util.Set.of("label");
 
   /* Not a property itself: the entries are written flat by the any-getter. */
   @com.fasterxml.jackson.annotation.JsonIgnore
@@ -59,8 +56,7 @@ public class Freeform {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Freeform(Builder builder) {
     builder.requireNullableProperties();
-    this.label =
-        builder.label;
+    this.label = builder.label;
     this.additionalProperties = new java.util.LinkedHashMap<>(builder.additionalProperties);
   }
 
@@ -74,8 +70,8 @@ public class Freeform {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -96,7 +92,8 @@ public class Freeform {
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
     @Nullable private String label;
-    private final java.util.Map<String, Object> additionalProperties = new java.util.LinkedHashMap<>();
+    private final java.util.Map<String, Object> additionalProperties =
+        new java.util.LinkedHashMap<>();
 
     private Builder() {}
 
@@ -125,8 +122,8 @@ public class Freeform {
     }
 
     /**
-     * Adds one additional, undeclared property; deserialization uses it for every key the
-     * schema does not declare.
+     * Adds one additional, undeclared property; deserialization uses it for every key the schema
+     * does not declare.
      *
      * @param key the property name
      * @param value the property value
@@ -161,8 +158,7 @@ public class Freeform {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -191,12 +187,14 @@ public class Freeform {
       return false;
     }
     return java.util.Objects.equals(this.label, other.label)
-        && com.example.petstore.ObjectSerializer.structuralEquals(this.additionalProperties, other.additionalProperties);
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.additionalProperties, other.additionalProperties);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(label, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
+    return java.util.Objects.hash(
+        label, com.example.petstore.ObjectSerializer.structuralHashCode(additionalProperties));
   }
 
   @Override
@@ -204,7 +202,8 @@ public class Freeform {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("label=").append(label);
-    sb.append(", additionalProperties=").append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
+    sb.append(", additionalProperties=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(additionalProperties));
     sb.append("}");
     return sb.toString();
   }

@@ -9,25 +9,21 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import Any, Callable, Dict, Optional
+
+from pydantic import ConfigDict, Field, SerializationInfo, StrictStr, model_serializer
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
 
 class PetKeeperUpdate(ApiModel):
     """
     PetKeeperUpdate
     """
 
-    phone: Optional[StrictStr] = Field(default=None, alias='phone')
+    phone: Optional[StrictStr] = Field(default=None, alias="phone")
 
-    @model_serializer(mode='wrap')
+    @model_serializer(mode="wrap")
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -38,7 +34,8 @@ class PetKeeperUpdate(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        if 'phone' in self.model_fields_set: data.setdefault('phone' if info.by_alias else 'phone', None)
+        if "phone" in self.model_fields_set:
+            data.setdefault("phone" if info.by_alias else "phone", None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -61,16 +58,17 @@ class PetKeeperUpdate(ApiModel):
             and super().__eq__(other)
             and all(
                 (name in self.model_fields_set) == (name in other.model_fields_set)
-                for name in ('phone', )
+                for name in ("phone",)
             )
         )
+
 
 import typing
 
 PetKeeperUpdateDict = typing.TypedDict(
-    'PetKeeperUpdateDict',
+    "PetKeeperUpdateDict",
     {
-        'phone': 'Optional[StrictStr]',
+        "phone": "Optional[StrictStr]",
     },
     total=False,
 )

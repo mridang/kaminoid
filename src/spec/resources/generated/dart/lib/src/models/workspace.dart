@@ -27,9 +27,9 @@ import 'workspace_channels.dart';
 enum WorkspaceOutcomeEnum {
   /// Represents the value 'reserved_name'.
   reservedName('reserved_name'),
+
   /// Represents the value 'invalid_profile'.
-  invalidProfile('invalid_profile'),
-  ;
+  invalidProfile('invalid_profile');
 
   final String value;
   const WorkspaceOutcomeEnum(this.value);
@@ -38,7 +38,9 @@ enum WorkspaceOutcomeEnum {
   static WorkspaceOutcomeEnum fromJson(String value) {
     return WorkspaceOutcomeEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum WorkspaceOutcomeEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum WorkspaceOutcomeEnum",
+      ),
     );
   }
 
@@ -97,22 +99,85 @@ class Workspace {
   /// Creates a [Workspace] from a JSON map.
   factory Workspace.fromJson(Map<String, dynamic> json) {
     try {
-    return Workspace(
-      accept: decodeAt('accept', () => json['accept'] as String?),
-      attachment: decodeAt('attachment', () => json['attachment'] != null ? File.fromJson(json['attachment'] as Map<String, dynamic>) : null),
-      worker: decodeAt('worker', () => json['worker'] != null ? Thread.fromJson(json['worker'] as Map<String, dynamic>) : null),
-      stage: decodeAt('stage', () => json['stage'] != null ? Environment.fromJson(json['stage'] as Map<String, dynamic>) : null),
-      fallback: decodeAt('fallback', () => json['fallback'] != null ? ModelDefault.fromJson(json['fallback'] as Map<String, dynamic>) : null),
-      channels: decodeAt('channels', () => json['channels'] != null ? WorkspaceChannels.fromJson(json['channels']) : null),
-      span: decodeAt('span', () => json['span'] != null ? Range.fromJson(json['span'] as Map<String, dynamic>) : null),
-      route: decodeAt('route', () => json['route'] != null ? Network.fromJson(json['route'] as Map<String, dynamic>) : null),
-      parcels: decodeAt('parcels', () => json['parcels'] != null ? ParcelList.fromJson(json['parcels'] as Map<String, dynamic>) : null),
-      seal: decodeAt('seal', () => json['seal'] != null ? ParcelSeal.fromJson(json['seal']) : null),
-      engine: decodeAt('engine', () => json['engine'] != null ? Runtime.fromJson(json['engine'] as Map<String, dynamic>) : null),
-      host: decodeAt('host', () => json['host'] != null ? Platform.fromJson(json['host'] as Map<String, dynamic>) : null),
-      ipam: decodeAt('IPAM', () => json['IPAM'] != null ? IPAM.fromJson(json['IPAM'] as Map<String, dynamic>) : null),
-      outcome: decodeAt('outcome', () => json['outcome'] != null ? WorkspaceOutcomeEnum.fromJson(json['outcome'] as String) : null),
-    );
+      return Workspace(
+        accept: decodeAt('accept', () => json['accept'] as String?),
+        attachment: decodeAt(
+          'attachment',
+          () => json['attachment'] != null
+              ? File.fromJson(json['attachment'] as Map<String, dynamic>)
+              : null,
+        ),
+        worker: decodeAt(
+          'worker',
+          () => json['worker'] != null
+              ? Thread.fromJson(json['worker'] as Map<String, dynamic>)
+              : null,
+        ),
+        stage: decodeAt(
+          'stage',
+          () => json['stage'] != null
+              ? Environment.fromJson(json['stage'] as Map<String, dynamic>)
+              : null,
+        ),
+        fallback: decodeAt(
+          'fallback',
+          () => json['fallback'] != null
+              ? ModelDefault.fromJson(json['fallback'] as Map<String, dynamic>)
+              : null,
+        ),
+        channels: decodeAt(
+          'channels',
+          () => json['channels'] != null
+              ? WorkspaceChannels.fromJson(json['channels'])
+              : null,
+        ),
+        span: decodeAt(
+          'span',
+          () => json['span'] != null
+              ? Range.fromJson(json['span'] as Map<String, dynamic>)
+              : null,
+        ),
+        route: decodeAt(
+          'route',
+          () => json['route'] != null
+              ? Network.fromJson(json['route'] as Map<String, dynamic>)
+              : null,
+        ),
+        parcels: decodeAt(
+          'parcels',
+          () => json['parcels'] != null
+              ? ParcelList.fromJson(json['parcels'] as Map<String, dynamic>)
+              : null,
+        ),
+        seal: decodeAt(
+          'seal',
+          () => json['seal'] != null ? ParcelSeal.fromJson(json['seal']) : null,
+        ),
+        engine: decodeAt(
+          'engine',
+          () => json['engine'] != null
+              ? Runtime.fromJson(json['engine'] as Map<String, dynamic>)
+              : null,
+        ),
+        host: decodeAt(
+          'host',
+          () => json['host'] != null
+              ? Platform.fromJson(json['host'] as Map<String, dynamic>)
+              : null,
+        ),
+        ipam: decodeAt(
+          'IPAM',
+          () => json['IPAM'] != null
+              ? IPAM.fromJson(json['IPAM'] as Map<String, dynamic>)
+              : null,
+        ),
+        outcome: decodeAt(
+          'outcome',
+          () => json['outcome'] != null
+              ? WorkspaceOutcomeEnum.fromJson(json['outcome'] as String)
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Workspace', e);
     }
@@ -235,12 +300,28 @@ class Workspace {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([accept, attachment, worker, stage, fallback, channels, span, route, parcels, seal, engine, host, ipam, outcome]);
+  int get hashCode => Object.hashAll([
+    accept,
+    attachment,
+    worker,
+    stage,
+    fallback,
+    channels,
+    span,
+    route,
+    parcels,
+    seal,
+    engine,
+    host,
+    ipam,
+    outcome,
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Workspace(accept: $accept, attachment: $attachment, worker: $worker, stage: $stage, fallback: $fallback, channels: $channels, span: $span, route: $route, parcels: $parcels, seal: $seal, engine: $engine, host: $host, ipam: $ipam, outcome: $outcome)';
+  String toString() =>
+      'Workspace(accept: $accept, attachment: $attachment, worker: $worker, stage: $stage, fallback: $fallback, channels: $channels, span: $span, route: $route, parcels: $parcels, seal: $seal, engine: $engine, host: $host, ipam: $ipam, outcome: $outcome)';
 }

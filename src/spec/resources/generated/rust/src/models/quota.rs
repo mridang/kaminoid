@@ -25,9 +25,17 @@ fn default_history() -> Option<Vec<Quota>> {
 pub struct Quota {
     #[serde(rename = "rate", skip_serializing_if = "Option::is_none")]
     pub rate: Option<f64>,
-    #[serde(rename = "history", default = "default_history", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "history",
+        default = "default_history",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub history: Option<Vec<Quota>>,
-    #[serde(rename = "roles", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    #[serde(
+        rename = "roles",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_map::option"
+    )]
     pub roles: Option<std::collections::HashMap<String, QuotaRolesValue>>,
 }
 

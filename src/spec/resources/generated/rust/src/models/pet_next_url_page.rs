@@ -17,7 +17,12 @@ pub struct PetNextUrlPage {
     #[serde(rename = "items", skip_serializing_if = "Option::is_none")]
     pub items: Option<Vec<Pet>>,
     /// The URL of the next page, absent on the last page
-    #[serde(rename = "next_url", skip_serializing_if = "Option::is_none", default, deserialize_with = "crate::object_serializer::absolute_uri::option")]
+    #[serde(
+        rename = "next_url",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::object_serializer::absolute_uri::option"
+    )]
     pub next_url: Option<String>,
 }
 

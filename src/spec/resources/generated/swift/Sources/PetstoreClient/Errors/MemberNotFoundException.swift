@@ -12,89 +12,89 @@ import Foundation
 /// Error for a response that declares the ``MemberNotFound`` schema: it is a
 /// ``NotFoundException`` and carries the decoded body as ``typedErrorBody``.
 public class MemberNotFoundException: NotFoundException, @unchecked Sendable {
-    /// Creates the error. The status is fixed by the parent type.
-    public init(
-        message: String = "",
-        responseBody: String? = nil,
-        responseHeaders: ResponseHeaders? = nil,
-        errorBody: MemberNotFound? = nil,
-        underlyingError: Error? = nil,
-        requestMethod: String? = nil,
-        requestPath: String? = nil
-    ) {
-        super.init(
-            message: message,
-            responseBody: responseBody,
-            responseHeaders: responseHeaders,
-            errorBody: errorBody,
-            underlyingError: underlyingError,
-            requestMethod: requestMethod,
-            requestPath: requestPath
-        )
-    }
+  /// Creates the error. The status is fixed by the parent type.
+  public init(
+    message: String = "",
+    responseBody: String? = nil,
+    responseHeaders: ResponseHeaders? = nil,
+    errorBody: MemberNotFound? = nil,
+    underlyingError: Error? = nil,
+    requestMethod: String? = nil,
+    requestPath: String? = nil
+  ) {
+    super.init(
+      message: message,
+      responseBody: responseBody,
+      responseHeaders: responseHeaders,
+      errorBody: errorBody,
+      underlyingError: underlyingError,
+      requestMethod: requestMethod,
+      requestPath: requestPath
+    )
+  }
 
-    /// The response body decoded as ``MemberNotFound``, or nil when there is none.
-    public var typedErrorBody: MemberNotFound? {
-        return errorBody as? MemberNotFound
-    }
+  /// The response body decoded as ``MemberNotFound``, or nil when there is none.
+  public var typedErrorBody: MemberNotFound? {
+    return errorBody as? MemberNotFound
+  }
 
-    /// Builds the error for a response of an operation that declares the
-    /// ``MemberNotFound`` schema. A body that does not match the schema never
-    /// hides the real error: the status error is returned with the raw body and
-    /// the decoding failure as its ``ApiException/underlyingError``.
-    public static func fromErrorResponse(
-        statusCode: Int,
-        headers: ResponseHeaders?,
-        body: String,
-        requestMethod: String?,
-        requestPath: String?
-    ) -> ApiException {
-        return describedFactory(nil)(statusCode, headers, body, requestMethod, requestPath)
-    }
+  /// Builds the error for a response of an operation that declares the
+  /// ``MemberNotFound`` schema. A body that does not match the schema never
+  /// hides the real error: the status error is returned with the raw body and
+  /// the decoding failure as its ``ApiException/underlyingError``.
+  public static func fromErrorResponse(
+    statusCode: Int,
+    headers: ResponseHeaders?,
+    body: String,
+    requestMethod: String?,
+    requestPath: String?
+  ) -> ApiException {
+    return describedFactory(nil)(statusCode, headers, body, requestMethod, requestPath)
+  }
 
-    /// The factory of a response declared with this schema. The message of its
-    /// error is the description when the server sent no words.
-    override class func describedFactory(_ description: String?) -> ErrorFactory {
-        return { statusCode, headers, body, requestMethod, requestPath in
-            build(
-                statusCode: statusCode, headers: headers, body: body,
-                requestMethod: requestMethod, requestPath: requestPath, description: description)
-        }
+  /// The factory of a response declared with this schema. The message of its
+  /// error is the description when the server sent no words.
+  override class func describedFactory(_ description: String?) -> ErrorFactory {
+    return { statusCode, headers, body, requestMethod, requestPath in
+      build(
+        statusCode: statusCode, headers: headers, body: body,
+        requestMethod: requestMethod, requestPath: requestPath, description: description)
     }
+  }
 
-    /// The member of the body the document marks as the message, or nil when it
-    /// marks none.
-    private static let messageField: String? = nil
+  /// The member of the body the document marks as the message, or nil when it
+  /// marks none.
+  private static let messageField: String? = nil
 
-    private static func build(
-        statusCode: Int,
-        headers: ResponseHeaders?,
-        body: String,
-        requestMethod: String?,
-        requestPath: String?,
-        description: String?
-    ) -> ApiException {
-        let status = ApiException.statusError(
-            statusCode: statusCode, headers: headers, body: body,
-            requestMethod: requestMethod, requestPath: requestPath,
-            markedField: messageField, description: description)
-        if body.isEmpty {
-            return status
-        }
-        do {
-            guard let decoded = try ObjectSerializer.deserialize(body, as: MemberNotFound.self) else {
-                throw SerializationException(message: "Error body is empty")
-            }
-            return MemberNotFoundException(
-                message: status.message,
-                responseBody: body,
-                responseHeaders: headers,
-                errorBody: decoded,
-                requestMethod: status.requestMethod,
-                requestPath: status.requestPath
-            )
-        } catch {
-            return ApiException.statusFallback(status, cause: error)
-        }
+  private static func build(
+    statusCode: Int,
+    headers: ResponseHeaders?,
+    body: String,
+    requestMethod: String?,
+    requestPath: String?,
+    description: String?
+  ) -> ApiException {
+    let status = ApiException.statusError(
+      statusCode: statusCode, headers: headers, body: body,
+      requestMethod: requestMethod, requestPath: requestPath,
+      markedField: messageField, description: description)
+    if body.isEmpty {
+      return status
     }
+    do {
+      guard let decoded = try ObjectSerializer.deserialize(body, as: MemberNotFound.self) else {
+        throw SerializationException(message: "Error body is empty")
+      }
+      return MemberNotFoundException(
+        message: status.message,
+        responseBody: body,
+        responseHeaders: headers,
+        errorBody: decoded,
+        requestMethod: status.requestMethod,
+        requestPath: status.requestPath
+      )
+    } catch {
+      return ApiException.statusFallback(status, cause: error)
+    }
+  }
 }

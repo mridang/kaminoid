@@ -9,15 +9,14 @@
 
 package com.example.petstore
 
+import com.example.petstore.errors.OpenAPIException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import com.example.petstore.errors.OpenAPIException
 
 class ServerConfigurationTest {
-
     @Test
     @Tag("servers028")
     @DisplayName("the generated server list and its variables cannot be changed after creation")
@@ -32,14 +31,15 @@ class ServerConfigurationTest {
     @Tag("servers010")
     @DisplayName("substitutes variables with their default values")
     fun getUrlUsesVariableDefaults() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com/api/{version}",
-            "Test server",
-            mapOf(
-                "env" to ServerVariable("api", null, listOf("api", "staging")),
-                "version" to ServerVariable("v3", null, listOf("v2", "v3"))
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com/api/{version}",
+                "Test server",
+                mapOf(
+                    "env" to ServerVariable("api", null, listOf("api", "staging")),
+                    "version" to ServerVariable("v3", null, listOf("v2", "v3")),
+                ),
             )
-        )
         assertEquals("https://api.example.com/api/v3", server.getUrl())
     }
 
@@ -47,17 +47,18 @@ class ServerConfigurationTest {
     @Tag("servers009")
     @DisplayName("resolves url template using default variable values")
     fun getUrlAppliesOverrides() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com/api/{version}",
-            null,
-            mapOf(
-                "env" to ServerVariable("api", null, listOf("api", "staging")),
-                "version" to ServerVariable("v3", null, listOf("v2", "v3"))
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com/api/{version}",
+                null,
+                mapOf(
+                    "env" to ServerVariable("api", null, listOf("api", "staging")),
+                    "version" to ServerVariable("v3", null, listOf("v2", "v3")),
+                ),
             )
-        )
         assertEquals(
             "https://staging.example.com/api/v2",
-            server.getUrl(mapOf("env" to "staging", "version" to "v2"))
+            server.getUrl(mapOf("env" to "staging", "version" to "v2")),
         )
     }
 
@@ -65,16 +66,17 @@ class ServerConfigurationTest {
     @Tag("servers005")
     @DisplayName("does not expand a placeholder that a substituted value introduces")
     fun getUrlDoesNotReExpandSubstitutedPlaceholders() {
-        val variables = listOf(
-            mapOf(
-                "env" to ServerVariable("{version}"),
-                "version" to ServerVariable("v2")
-            ),
-            mapOf(
-                "version" to ServerVariable("v2"),
-                "env" to ServerVariable("{version}")
+        val variables =
+            listOf(
+                mapOf(
+                    "env" to ServerVariable("{version}"),
+                    "version" to ServerVariable("v2"),
+                ),
+                mapOf(
+                    "version" to ServerVariable("v2"),
+                    "env" to ServerVariable("{version}"),
+                ),
             )
-        )
         for (declared in variables) {
             val server = ServerConfiguration("https://{env}.api.example.com/{version}", null, declared)
             assertEquals("https://{version}.api.example.com/v2", server.getUrl())
@@ -93,14 +95,16 @@ class ServerConfigurationTest {
     @Tag("servers008")
     @DisplayName("rejects override value outside the variable enum")
     fun getUrlRejectsInvalidEnumValue() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, listOf("api", "staging")))
-        )
-        val ex = assertThrowsExactly(IllegalArgumentException::class.java) {
-            server.getUrl(mapOf("env" to "invalid"))
-        }
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
+            )
+        val ex =
+            assertThrowsExactly(IllegalArgumentException::class.java) {
+                server.getUrl(mapOf("env" to "invalid"))
+            }
         // A server variable outside its enum is a caller mistake, not an SDK error.
         assertFalse(OpenAPIException::class.java.isInstance(ex))
         assertTrue(ex.message!!.contains("Invalid value"))
@@ -110,14 +114,15 @@ class ServerConfigurationTest {
     @Tag("servers003")
     @DisplayName("accepts an override value that is in the variable enum")
     fun getUrlAcceptsValidEnumValue() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, listOf("api", "staging")))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
+            )
         assertEquals(
             "https://staging.example.com",
-            server.getUrl(mapOf("env" to "staging"))
+            server.getUrl(mapOf("env" to "staging")),
         )
     }
 
@@ -125,11 +130,12 @@ class ServerConfigurationTest {
     @Tag("servers007")
     @DisplayName("leaves an unknown placeholder in the template untouched")
     fun getUrlLeavesAnUnknownPlaceholderUntouched() {
-        val server = ServerConfiguration(
-            "https://{tenant}.example.com/{unknown}",
-            null,
-            mapOf("tenant" to ServerVariable("acme", null, emptyList()))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{tenant}.example.com/{unknown}",
+                null,
+                mapOf("tenant" to ServerVariable("acme", null, emptyList())),
+            )
         assertEquals("https://acme.example.com/{unknown}", server.getUrl())
     }
 
@@ -137,14 +143,15 @@ class ServerConfigurationTest {
     @Tag("servers014")
     @DisplayName("variable without an enum accepts any override")
     fun getUrlAcceptsUnconstrainedVariable() {
-        val server = ServerConfiguration(
-            "https://{tenant}.example.com",
-            null,
-            mapOf("tenant" to ServerVariable("acme", null, emptyList()))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{tenant}.example.com",
+                null,
+                mapOf("tenant" to ServerVariable("acme", null, emptyList())),
+            )
         assertEquals(
             "https://anything.example.com",
-            server.getUrl(mapOf("tenant" to "anything"))
+            server.getUrl(mapOf("tenant" to "anything")),
         )
     }
 
@@ -152,14 +159,16 @@ class ServerConfigurationTest {
     @Tag("servers012")
     @DisplayName("the rejection names the value the variable and the allowed values")
     fun getUrlRejectionMessageIsExact() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, listOf("api", "staging")))
-        )
-        val ex = assertThrowsExactly(IllegalArgumentException::class.java) {
-            server.getUrl(mapOf("env" to "dev"))
-        }
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
+            )
+        val ex =
+            assertThrowsExactly(IllegalArgumentException::class.java) {
+                server.getUrl(mapOf("env" to "dev"))
+            }
         assertEquals("Invalid value 'dev' for server variable 'env'. Allowed values: [api, staging]", ex.message)
     }
 
@@ -177,9 +186,10 @@ class ServerConfigurationTest {
     @Tag("servers502")
     @DisplayName("looking up a server by a name that no server has fails listing the known names")
     fun unknownServerNameIsRejected() {
-        val ex = assertThrowsExactly(IllegalArgumentException::class.java) {
-            Servers.byName("missing")
-        }
+        val ex =
+            assertThrowsExactly(IllegalArgumentException::class.java) {
+                Servers.byName("missing")
+            }
         assertEquals("Unknown server name 'missing'. Known names: []", ex.message)
     }
 
@@ -187,11 +197,12 @@ class ServerConfigurationTest {
     @Tag("servers004")
     @DisplayName("default value outside the enum is rejected")
     fun getUrlRejectsADefaultOutsideTheEnum() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("prod", null, listOf("api", "staging")))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("prod", null, listOf("api", "staging"))),
+            )
         val ex = assertThrowsExactly(IllegalArgumentException::class.java) { server.getUrl() }
         assertEquals("Invalid value 'prod' for server variable 'env'. Allowed values: [api, staging]", ex.message)
     }
@@ -200,14 +211,15 @@ class ServerConfigurationTest {
     @Tag("servers001")
     @DisplayName("a partial override keeps the other variables defaults")
     fun getUrlPartialOverrideKeepsOtherDefaults() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com/api/{version}",
-            null,
-            mapOf(
-                "env" to ServerVariable("api", null, listOf("api", "staging")),
-                "version" to ServerVariable("v3", null, listOf("v2", "v3"))
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com/api/{version}",
+                null,
+                mapOf(
+                    "env" to ServerVariable("api", null, listOf("api", "staging")),
+                    "version" to ServerVariable("v3", null, listOf("v2", "v3")),
+                ),
             )
-        )
         assertEquals("https://staging.example.com/api/v3", server.getUrl(mapOf("env" to "staging")))
     }
 
@@ -215,11 +227,12 @@ class ServerConfigurationTest {
     @Tag("servers002")
     @DisplayName("a variable repeated in the template is replaced everywhere")
     fun getUrlReplacesEveryOccurrenceOfAVariable() {
-        val server = ServerConfiguration(
-            "https://{region}.example.com/{region}",
-            null,
-            mapOf("region" to ServerVariable("eu", null, emptyList()))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{region}.example.com/{region}",
+                null,
+                mapOf("region" to ServerVariable("eu", null, emptyList())),
+            )
         assertEquals("https://us.example.com/us", server.getUrl(mapOf("region" to "us")))
     }
 
@@ -248,14 +261,15 @@ class ServerConfigurationTest {
     @Tag("servers021")
     @DisplayName("a server URL with special characters in its defaults and enum values resolves them raw")
     fun specialCharactersInDefaultAndEnumValuesResolveRaw() {
-        val server = ServerConfiguration(
-            "https://{host}.example.com/{path}",
-            null,
-            mapOf(
-                "host" to ServerVariable("a b&c", null, listOf("a b&c", "d?e#f")),
-                "path" to ServerVariable("x'y(z)", null, emptyList())
+        val server =
+            ServerConfiguration(
+                "https://{host}.example.com/{path}",
+                null,
+                mapOf(
+                    "host" to ServerVariable("a b&c", null, listOf("a b&c", "d?e#f")),
+                    "path" to ServerVariable("x'y(z)", null, emptyList()),
+                ),
             )
-        )
         assertEquals("https://a b&c.example.com/x'y(z)", server.getUrl())
         assertEquals("https://d?e#f.example.com/x'y(z)", server.getUrl(mapOf("host" to "d?e#f")))
     }
@@ -264,11 +278,12 @@ class ServerConfigurationTest {
     @Tag("servers023")
     @DisplayName("a server variable value containing replacement patterns is substituted literally")
     fun replacementPatternsInValueAreSubstitutedLiterally() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("x", null, emptyList()))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("x", null, emptyList())),
+            )
         val value = "$&-$1-\${name}-\\0"
         assertEquals("https://$value.example.com", server.getUrl(mapOf("env" to value)))
     }
@@ -276,27 +291,30 @@ class ServerConfigurationTest {
     @Test
     @Tag("misc278")
     @DisplayName("a templated server URL resolves from each variables default when no overrides are given")
-    fun aTemplatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() = runBlocking<Unit> {
-        val server = ServerConfiguration(
-            "https://{env}.example.com/api/{version}",
-            null,
-            mapOf(
-                "env" to ServerVariable("api", null, listOf("api", "staging")),
-                "version" to ServerVariable("v3", null, listOf("v2", "v3")),
-            ),
-        )
-        assertEquals("https://api.example.com/api/v3", server.getUrl())
-    }
+    fun aTemplatedServerURLResolvesFromEachVariablesDefaultWhenNoOverridesAreGiven() =
+        runBlocking<Unit> {
+            val server =
+                ServerConfiguration(
+                    "https://{env}.example.com/api/{version}",
+                    null,
+                    mapOf(
+                        "env" to ServerVariable("api", null, listOf("api", "staging")),
+                        "version" to ServerVariable("v3", null, listOf("v2", "v3")),
+                    ),
+                )
+            assertEquals("https://api.example.com/api/v3", server.getUrl())
+        }
 
     @Test
     @Tag("misc154")
     @DisplayName("editing the variables map from a server configuration does not change the configuration")
     fun editingTheVariablesMapFromAServerConfigurationDoesNotChangeTheConfiguration() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, emptyList())),
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, emptyList())),
+            )
         val view = server.variables as MutableMap<String, ServerVariable>
         view["env"] = ServerVariable("changed", null, emptyList())
         assertEquals("https://api.example.com", server.getUrl())
@@ -306,11 +324,12 @@ class ServerConfigurationTest {
     @Tag("misc155")
     @DisplayName("a server URL with an unset enum variable is refused naming the variable and its values")
     fun aServerURLWithAnUnsetEnumVariableIsRefusedNamingTheVariableAndItsValues() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("qa", null, listOf("prod", "staging"))),
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("qa", null, listOf("prod", "staging"))),
+            )
         val ex = assertThrowsExactly(IllegalArgumentException::class.java) { server.getUrl() }
         assertTrue(ex.message!!.contains("'env'"), ex.message)
         assertTrue(ex.message!!.contains("[prod, staging]"), ex.message)
@@ -332,10 +351,11 @@ class ServerConfigurationTest {
     @Tag("misc157")
     @DisplayName("a server built with explicit variable values resolves those values into its URL")
     fun aServerBuiltWithExplicitVariableValuesResolvesThoseValuesIntoItsURL() {
-        val server = ServerConfiguration(
-            urlTemplate = "https://{host}.example.com/v1",
-            variables = mapOf("host" to ServerVariable(defaultValue = "api")),
-        )
+        val server =
+            ServerConfiguration(
+                urlTemplate = "https://{host}.example.com/v1",
+                variables = mapOf("host" to ServerVariable(defaultValue = "api")),
+            )
         assertEquals("https://eu.example.com/v1", server.getUrl(mapOf("host" to "eu")))
     }
 
@@ -349,54 +369,61 @@ class ServerConfigurationTest {
     @Test
     @Tag("misc297")
     @DisplayName("server URL template variables are replaced with the supplied values when the URL is built")
-    fun serverURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt() = runBlocking<Unit> {
-        val server = ServerConfiguration(
-            "https://{a}.example.com/{b}/{c}",
-            null,
-            mapOf(
-                "a" to ServerVariable("one", null, emptyList()),
-                "b" to ServerVariable("two", null, emptyList()),
-                "c" to ServerVariable("three", null, emptyList()),
-            ),
-        )
-        assertEquals("https://x.example.com/y/z", server.getUrl(mapOf("a" to "x", "b" to "y", "c" to "z")))
-    }
+    fun serverURLTemplateVariablesAreReplacedWithTheSuppliedValuesWhenTheURLIsBuilt() =
+        runBlocking<Unit> {
+            val server =
+                ServerConfiguration(
+                    "https://{a}.example.com/{b}/{c}",
+                    null,
+                    mapOf(
+                        "a" to ServerVariable("one", null, emptyList()),
+                        "b" to ServerVariable("two", null, emptyList()),
+                        "c" to ServerVariable("three", null, emptyList()),
+                    ),
+                )
+            assertEquals("https://x.example.com/y/z", server.getUrl(mapOf("a" to "x", "b" to "y", "c" to "z")))
+        }
 
     @Test
     @Tag("servers029")
     @DisplayName("a placeholder introduced by a substituted value stays literal and is never expanded again")
-    fun aPlaceholderIntroducedByASubstitutedValueStaysLiteralAndIsNeverExpandedAgain() = runBlocking<Unit> {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, emptyList())),
-        )
-        assertEquals("https://{env}.example.com", server.getUrl(mapOf("env" to "{env}")))
-    }
+    fun aPlaceholderIntroducedByASubstitutedValueStaysLiteralAndIsNeverExpandedAgain() =
+        runBlocking<Unit> {
+            val server =
+                ServerConfiguration(
+                    "https://{env}.example.com",
+                    null,
+                    mapOf("env" to ServerVariable("api", null, emptyList())),
+                )
+            assertEquals("https://{env}.example.com", server.getUrl(mapOf("env" to "{env}")))
+        }
 
     @Test
     @Tag("servers030")
     @DisplayName("a value outside a server variables declared enum values is rejected with an error")
-    fun aValueOutsideAServerVariablesDeclaredEnumValuesIsRejectedWithAnError() = runBlocking<Unit> {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
-        )
-        assertThrows(IllegalArgumentException::class.java) {
-            server.getUrl(mapOf("env" to "prod"))
+    fun aValueOutsideAServerVariablesDeclaredEnumValuesIsRejectedWithAnError() =
+        runBlocking<Unit> {
+            val server =
+                ServerConfiguration(
+                    "https://{env}.example.com",
+                    null,
+                    mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
+                )
+            assertThrows(IllegalArgumentException::class.java) {
+                server.getUrl(mapOf("env" to "prod"))
+            }
         }
-    }
 
     @Test
     @Tag("misc257")
     @DisplayName("a variable declared with an empty enum accepts any value and the URL uses it")
     fun aVariableDeclaredWithAnEmptyEnumAcceptsAnyValueAndTheURLUsesIt() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, emptyList()))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, emptyList())),
+            )
         assertEquals("https://anything.example.com", server.getUrl(mapOf("env" to "anything")))
     }
 
@@ -404,11 +431,12 @@ class ServerConfigurationTest {
     @Tag("misc258")
     @DisplayName("when no override is supplied for a variable its default value is used in the URL")
     fun whenNoOverrideIsSuppliedForAVariableItsDefaultValueIsUsedInTheURL() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, listOf("api", "staging")))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, listOf("api", "staging"))),
+            )
         assertEquals("https://api.example.com", server.getUrl())
     }
 
@@ -416,11 +444,12 @@ class ServerConfigurationTest {
     @Tag("misc259")
     @DisplayName("a placeholder with no declared variable stays in the URL exactly as written")
     fun aPlaceholderWithNoDeclaredVariableStaysInTheURLExactlyAsWritten() {
-        val server = ServerConfiguration(
-            "https://{env}.{region}.example.com",
-            null,
-            mapOf("env" to ServerVariable("api", null, listOf("api")))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.{region}.example.com",
+                null,
+                mapOf("env" to ServerVariable("api", null, listOf("api"))),
+            )
         assertEquals("https://api.{region}.example.com", server.getUrl())
     }
 
@@ -428,11 +457,12 @@ class ServerConfigurationTest {
     @Tag("misc261")
     @DisplayName("a value containing backslash sequences is inserted into the URL exactly as given")
     fun aValueContainingBackslashSequencesIsInsertedIntoTheURLExactlyAsGiven() {
-        val server = ServerConfiguration(
-            "https://{env}.example.com",
-            null,
-            mapOf("env" to ServerVariable("a", null, listOf("a", "\\1\\n")))
-        )
+        val server =
+            ServerConfiguration(
+                "https://{env}.example.com",
+                null,
+                mapOf("env" to ServerVariable("a", null, listOf("a", "\\1\\n"))),
+            )
         assertEquals("https://\\1\\n.example.com", server.getUrl(mapOf("env" to "\\1\\n")))
     }
 }

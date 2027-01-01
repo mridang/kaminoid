@@ -9,21 +9,17 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from pydantic import ConfigDict, Field
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from decimal import Decimal
-from enum import Enum
+
 
 class UploadPetCertificateRequest(ApiModel):
     """
     UploadPetCertificateRequest
     """
 
-    file: bytes = Field(alias='file')
+    file: bytes = Field(alias="file")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -38,12 +34,13 @@ class UploadPetCertificateRequest(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 UploadPetCertificateRequestDict = typing.TypedDict(
-    'UploadPetCertificateRequestDict',
+    "UploadPetCertificateRequestDict",
     {
-        'file': 'bytes',
+        "file": "bytes",
     },
 )
 

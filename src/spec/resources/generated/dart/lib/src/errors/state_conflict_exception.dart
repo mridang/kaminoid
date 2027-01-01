@@ -45,9 +45,14 @@ class StateConflictException extends ClientException {
     String? responseBody,
     String? requestMethod,
     String? requestPath,
-  }) =>
-      _build(statusCode, responseHeaders, responseBody, requestMethod,
-          requestPath, null);
+  }) => _build(
+    statusCode,
+    responseHeaders,
+    responseBody,
+    requestMethod,
+    requestPath,
+    null,
+  );
 
   static ApiException _build(
     int statusCode,
@@ -99,13 +104,19 @@ class StateConflictException extends ClientException {
 
   /// The factory of a response declared with this schema, with the
   /// [description] the document gives it.
-  static ErrorFactory describedFactory(String? description) => ({
+  static ErrorFactory describedFactory(String? description) =>
+      ({
         required int statusCode,
         ResponseHeaders? responseHeaders,
         String? responseBody,
         String? requestMethod,
         String? requestPath,
-      }) =>
-          _build(statusCode, responseHeaders, responseBody, requestMethod,
-              requestPath, description);
+      }) => _build(
+        statusCode,
+        responseHeaders,
+        responseBody,
+        requestMethod,
+        requestPath,
+        description,
+      );
 }

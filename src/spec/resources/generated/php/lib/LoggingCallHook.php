@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -62,7 +64,7 @@ final readonly class LoggingCallHook implements CallHook
 
         $tags = $info->tags === [] ? [] : ['operation.tags' => implode(',', $info->tags)];
 
-        return new class ($this->logger, $described, $tags, self::traceIdOf($headers)) implements RetryObserver {
+        return new class ($this->logger, $described, $tags, $this->traceIdOf($headers)) implements RetryObserver {
             private int $attempts = 1;
 
             /**
@@ -80,10 +82,10 @@ final readonly class LoggingCallHook implements CallHook
             public function retry(RetryInfo $info): void
             {
                 $this->attempts++;
-                $this->logger->warning('HTTP call will be retried', $this->described + self::present([
-                    'retry.reason' => self::reasonOf($info),
+                $this->logger->warning('HTTP call will be retried', $this->described + $this->present([
+                    'retry.reason' => $this->reasonOf($info),
                     'retry.attempt' => $info->attempt,
-                    'retry.delay' => self::seconds($info->delay),
+                    'retry.delay' => $this->seconds($info->delay),
                     'http.response.status_code' => $info->statusCode > 0 ? $info->statusCode : null,
                     'trace_id' => $this->traceId,
                 ]));
@@ -95,16 +97,16 @@ final readonly class LoggingCallHook implements CallHook
                 $contentType = $outcome->headers?->getFirstHeader('content-type');
                 $fields = ['operation.name' => $this->described['operation.name']]
                     + $this->tags + $this->described;
-                $this->logger->debug('HTTP call finished', $fields + self::present([
+                $this->logger->debug('HTTP call finished', $fields + $this->present([
                     'http.response.status_code' => $outcome->statusCode > 0 ? $outcome->statusCode : null,
-                    'http.client.request.duration' => self::seconds($outcome->duration),
+                    'http.client.request.duration' => $this->seconds($outcome->duration),
                     'http.request.attempts' => $this->attempts,
                     'http.request.body.size' => $outcome->requestBodySize,
                     'http.response.body.size' => $length !== null && ctype_digit($length) ? (int) $length : null,
                     'http.response.content_type' => $contentType === null
                         ? null
                         : strtolower(trim(explode(';', $contentType, 2)[0])),
-                    'error.type' => self::errorType($outcome),
+                    'error.type' => $this->errorType($outcome),
                     'http.response.request_id' => $outcome->headers?->getFirstHeader('x-request-id'),
                     'trace_id' => $this->traceId,
                 ]));
@@ -117,18 +119,18 @@ final readonly class LoggingCallHook implements CallHook
              *
              * @return array<string, string|int|float>
              */
-            private static function present(array $fields): array
+            private function present(array $fields): array
             {
                 return array_filter($fields, static fn (string|int|float|null $value): bool => $value !== null);
             }
 
             /** The length of a duration in seconds. */
-            private static function seconds(\DateInterval $duration): float
+            private function seconds(\DateInterval $duration): float
             {
                 return $duration->d * 86400 + $duration->h * 3600 + $duration->i * 60 + $duration->s + $duration->f;
             }
 
-            private static function reasonOf(RetryInfo $retry): string
+            private function reasonOf(RetryInfo $retry): string
             {
                 return match (true) {
                     $retry->statusCode === 429 => 'rate_limit',
@@ -139,13 +141,13 @@ final readonly class LoggingCallHook implements CallHook
             }
 
             /** What went wrong in the words of the span of the OpenTelemetry hook, or null on success. */
-            private static function errorType(CallOutcome $outcome): ?string
+            private function errorType(CallOutcome $outcome): ?string
             {
                 $error = $outcome->error;
 
                 return match (true) {
                     $outcome->statusCode >= 400 => (string) $outcome->statusCode,
-                    $error === null => null,
+                    !$error instanceof \Throwable => null,
                     $error instanceof CancelledException => 'cancelled',
                     $error instanceof NetworkTimeoutException => 'timeout',
                     $error instanceof NetworkException => 'network_error',
@@ -161,7 +163,7 @@ final readonly class LoggingCallHook implements CallHook
      *
      * @param array<string, string> $headers
      */
-    private static function traceIdOf(array $headers): ?string
+    private function traceIdOf(array $headers): ?string
     {
         foreach ($headers as $name => $value) {
             if (strcasecmp((string) $name, 'traceparent') === 0) {

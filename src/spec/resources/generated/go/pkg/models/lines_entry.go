@@ -76,8 +76,8 @@ func (v LinesEntryTypeEnum) MarshalJSON() ([]byte, error) {
 }
 
 type LinesEntry struct {
-	Type LinesEntryTypeEnum `json:"type"`
-	Lines []string `json:"lines"`
+	Type  LinesEntryTypeEnum `json:"type"`
+	Lines []string           `json:"lines"`
 }
 
 // Equal reports whether this LinesEntry is value-equal to other.
@@ -114,7 +114,7 @@ func (o LinesEntry) WithLines(value []string) LinesEntry {
 // NewLinesEntry creates a new LinesEntry instance.
 func NewLinesEntry(_type LinesEntryTypeEnum, lines []string) *LinesEntry {
 	return &LinesEntry{
-		Type: _type,
+		Type:  _type,
 		Lines: lines,
 	}
 }

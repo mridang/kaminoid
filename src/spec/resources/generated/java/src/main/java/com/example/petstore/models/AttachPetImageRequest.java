@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,19 +15,15 @@ import java.io.InputStream;
 import javax.annotation.Nullable;
 
 /** AttachPetImageRequest. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = AttachPetImageRequest.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = AttachPetImageRequest.Builder.class)
 public class AttachPetImageRequest {
 
-  /**
-   * The {@code image} property.
-   */
+  /** The {@code image} property. */
   @JsonProperty("image")
   public final InputStream image;
 
-  /**
-   * The {@code note} property.
-   */
+  /** The {@code note} property. */
   @JsonProperty("note")
   @Nullable
   public final String note;
@@ -45,10 +42,8 @@ public class AttachPetImageRequest {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private AttachPetImageRequest(Builder builder) {
     builder.requireNullableProperties();
-    this.image =
-        java.util.Objects.requireNonNull(builder.image, "image is required");
-    this.note =
-        builder.note;
+    this.image = java.util.Objects.requireNonNull(builder.image, "image is required");
+    this.note = builder.note;
   }
 
   /**
@@ -61,8 +56,8 @@ public class AttachPetImageRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -94,7 +89,8 @@ public class AttachPetImageRequest {
      * @return this builder
      */
     @JsonProperty("image")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder image(InputStream image) {
       this.image = image;
       return this;
@@ -113,8 +109,7 @@ public class AttachPetImageRequest {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -141,7 +136,8 @@ public class AttachPetImageRequest {
     if (!(o instanceof AttachPetImageRequest other)) {
       return false;
     }
-    return java.util.Objects.equals(this.image, other.image) && java.util.Objects.equals(this.note, other.note);
+    return java.util.Objects.equals(this.image, other.image)
+        && java.util.Objects.equals(this.note, other.note);
   }
 
   @Override

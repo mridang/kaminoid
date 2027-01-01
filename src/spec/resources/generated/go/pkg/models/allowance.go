@@ -84,8 +84,8 @@ type AllowanceOffsetEnum int
 
 const (
 	AllowanceOffsetEnumNumberMinus1 AllowanceOffsetEnum = -1
-	AllowanceOffsetEnumNumber0 AllowanceOffsetEnum = 0
-	AllowanceOffsetEnumNumber1 AllowanceOffsetEnum = 1
+	AllowanceOffsetEnumNumber0      AllowanceOffsetEnum = 0
+	AllowanceOffsetEnumNumber1      AllowanceOffsetEnum = 1
 )
 
 // AllAllowanceOffsetEnumValues returns all allowed values.
@@ -262,24 +262,24 @@ func (v AllowanceConfirmedEnum) MarshalJSON() ([]byte, error) {
 }
 
 type Allowance struct {
-	Label *string `json:"label,omitempty"`
-	Count *int32 `json:"count,omitempty"`
-	Ratio *float64 `json:"ratio,omitempty"`
-	Grade *AllowanceGradeEnum `json:"grade,omitempty"`
-	Offset *AllowanceOffsetEnum `json:"offset,omitempty"`
-	Weight *AllowanceWeightEnum `json:"weight,omitempty"`
-	Confirmed *AllowanceConfirmedEnum `json:"confirmed,omitempty"`
-	Step *int32 `json:"step,omitempty"`
-	Fee *float64 `json:"fee,omitempty"`
-	Codes *[]string `json:"codes,omitempty"`
-	Limits *map[string]int32 `json:"limits,omitempty"`
-	Tier *AllowanceTier `json:"tier,omitempty"`
-	Parts *[]AllowanceTier `json:"parts,omitempty"`
-	Rows *[][]AllowanceTier `json:"rows,omitempty"`
-	ByGroup *map[string][]AllowanceTier `json:"byGroup,omitempty"`
-	Reference *Reference `json:"reference,omitempty"`
-	ReferencesByName *map[string]Reference `json:"referencesByName,omitempty"`
-	Badges *Set[AllowanceBadge] `json:"badges,omitempty"`
+	Label            *string                     `json:"label,omitempty"`
+	Count            *int32                      `json:"count,omitempty"`
+	Ratio            *float64                    `json:"ratio,omitempty"`
+	Grade            *AllowanceGradeEnum         `json:"grade,omitempty"`
+	Offset           *AllowanceOffsetEnum        `json:"offset,omitempty"`
+	Weight           *AllowanceWeightEnum        `json:"weight,omitempty"`
+	Confirmed        *AllowanceConfirmedEnum     `json:"confirmed,omitempty"`
+	Step             *int32                      `json:"step,omitempty"`
+	Fee              *float64                    `json:"fee,omitempty"`
+	Codes            *[]string                   `json:"codes,omitempty"`
+	Limits           *map[string]int32           `json:"limits,omitempty"`
+	Tier             *AllowanceTier              `json:"tier,omitempty"`
+	Parts            *[]AllowanceTier            `json:"parts,omitempty"`
+	Rows             *[][]AllowanceTier          `json:"rows,omitempty"`
+	ByGroup          *map[string][]AllowanceTier `json:"byGroup,omitempty"`
+	Reference        *Reference                  `json:"reference,omitempty"`
+	ReferencesByName *map[string]Reference       `json:"referencesByName,omitempty"`
+	Badges           *Set[AllowanceBadge]        `json:"badges,omitempty"`
 }
 
 // Equal reports whether this Allowance is value-equal to other.
@@ -522,7 +522,7 @@ func NewAllowance() *Allowance {
 	var defaultWeight AllowanceWeightEnum = AllowanceWeightEnumNumber1Dot0
 	var defaultConfirmed AllowanceConfirmedEnum = AllowanceConfirmedEnumTrue
 	return &Allowance{
-		Weight: &defaultWeight,
+		Weight:    &defaultWeight,
 		Confirmed: &defaultConfirmed,
 	}
 }

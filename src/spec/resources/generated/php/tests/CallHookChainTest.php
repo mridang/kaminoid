@@ -16,6 +16,7 @@ use Psr\Log\LoggerInterface;
 
 function chainTestInfo(): CallInfo
 {
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     return new CallInfo('listThings', 'GET', '/things', 'https://api.example.com/things', 'api.example.com', new SystemClock());
 }
 
@@ -34,6 +35,7 @@ test('chained hooks start in order finish their observers in reverse and skip a 
     expect($log->getArrayCopy())->toBe(['start:a', 'start:b', 'start:c', 'finish:c', 'finish:b', 'finish:a']);
 })->group('hooks020');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a later hook that refuses the call finishes the observers already started and the caller gets its error', function (): void {
     /** @var \ArrayObject<int, string> $log */
     $log = new \ArrayObject();
@@ -122,6 +124,7 @@ function loggedCall(): array
 {
     /** @var \ArrayObject<int, array{mixed, array<mixed>}> $records */
     $records = new \ArrayObject();
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     $info = new CallInfo('getItem', 'GET', '/items/{id}', 'https://api.example.com/items/7?key=hidden-value', 'api.example.com', new SystemClock(), ['items']);
     $headers = [
         'Authorization' => 'Bearer hidden-value',
@@ -144,6 +147,7 @@ test('the logging hook writes one debug record with the agreed fields', function
 
     expect($records)->toHaveCount(1);
     expect($records[0][0])->toBe('debug');
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(implode(',', array_keys($records[0][1])))->toBe('operation.name,operation.tags,http.request.method,server.address,url.template,http.response.status_code,http.client.request.duration,http.request.attempts,http.request.body.size,http.response.body.size,http.response.content_type,error.type,http.response.request_id,trace_id');
 })->group('logging001');
 

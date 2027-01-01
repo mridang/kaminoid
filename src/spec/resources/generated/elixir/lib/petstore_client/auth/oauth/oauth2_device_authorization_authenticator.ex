@@ -22,7 +22,14 @@ defmodule PetstoreClient.Auth.OAuth.DeviceAuthorization do
   @enforce_keys [:device_code, :user_code, :verification_uri, :expires_in, :interval]
   # The device code is the secret a public client polls with, so it is left out of the Inspect form.
   @derive {Inspect, except: [:device_code]}
-  defstruct [:device_code, :user_code, :verification_uri, :verification_uri_complete, :expires_in, :interval]
+  defstruct [
+    :device_code,
+    :user_code,
+    :verification_uri,
+    :verification_uri_complete,
+    :expires_in,
+    :interval
+  ]
 
   @type t :: %__MODULE__{
           device_code: String.t(),
@@ -324,7 +331,12 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
   """
   @spec set_revocation_url(t(), String.t() | nil) :: t()
   def set_revocation_url(%__MODULE__{} = self, revocation_url) do
-    :ok = PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_revocation_url(self.token_manager, revocation_url)
+    :ok =
+      PetstoreClient.Auth.OAuth.OAuth2TokenManager.set_revocation_url(
+        self.token_manager,
+        revocation_url
+      )
+
     self
   end
 
@@ -387,7 +399,11 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2DeviceAuthorizationAuthenticator do
       "client_id" => self.client_id
     }
 
-    token = OAuth2TokenManager.get_access_token(self.token_manager, self.refresh_url, params, %{}, cancellation_token: Keyword.get(context, :cancellation_token))
+    token =
+      OAuth2TokenManager.get_access_token(self.token_manager, self.refresh_url, params, %{},
+        cancellation_token: Keyword.get(context, :cancellation_token)
+      )
+
     %{"Authorization" => "Bearer #{token}"}
   end
 end

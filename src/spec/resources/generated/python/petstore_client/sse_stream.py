@@ -15,15 +15,21 @@ from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.byte_stream import ByteStream
 from petstore_client.clock import Clock, SystemClock
 from petstore_client.default_api_client import _retry_after_seconds
-from petstore_client.errors import ApiException, NetworkException, SerializationException, StreamException
+from petstore_client.errors import (
+    ApiException,
+    NetworkException,
+    SerializationException,
+    StreamException,
+)
 from petstore_client.event_stream import RawEvent, SseParser, TooLongError
 from petstore_client.server_sent_event import ServerSentEvent
 from petstore_client.stream_options import StreamOptions
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 _MAX_RECONNECT_DELAY_MS = 30000
 _RETRYABLE_STATUSES = frozenset({408, 429}) | frozenset(range(500, 600))
+
 
 def reconnect_wait_millis(
     attempt: int,
@@ -51,6 +57,7 @@ def reconnect_wait_millis(
     doubled = min(_MAX_RECONNECT_DELAY_MS, base << min(attempt - 1, 20))
     return int(min(_MAX_RECONNECT_DELAY_MS, doubled) * (1.0 - 0.25 * jitter_sample))
 
+
 def _retry_after_of(failure: Optional[Exception], clock: Clock) -> Optional[int]:
     """The ``Retry-After`` of a 429, 502, 503 or 504 failure, in milliseconds."""
     if not isinstance(failure, ApiException) or isinstance(failure, NetworkException):
@@ -58,9 +65,14 @@ def _retry_after_of(failure: Optional[Exception], clock: Clock) -> Optional[int]
     headers = failure.response_headers
     if headers is None or failure.status_code not in (429, 502, 503, 504):
         return None
-    value = headers.get('retry-after')
-    seconds = _retry_after_seconds(value, now=clock.now().timestamp()) if value is not None else None
+    value = headers.get("retry-after")
+    seconds = (
+        _retry_after_seconds(value, now=clock.now().timestamp())
+        if value is not None
+        else None
+    )
     return None if seconds is None else int(seconds * 1000)
+
 
 class SseStream(Generic[T]):
     """The events of a server-sent events response, parsed as they arrive (WHATWG HTML, "Server-sent
@@ -106,10 +118,20 @@ class SseStream(Generic[T]):
         self._max_reconnects = (
             0
             if single_use_body
-            else (options.max_reconnects if options.max_reconnects is not None else (0 if has_body else 5))
+            else (
+                options.max_reconnects
+                if options.max_reconnects is not None
+                else (0 if has_body else 5)
+            )
         )
-        self._reconnect_delay = options.reconnect_delay if options.reconnect_delay is not None else 1000
-        self._max_event_bytes = options.max_event_bytes if options.max_event_bytes is not None else 1024 * 1024
+        self._reconnect_delay = (
+            options.reconnect_delay if options.reconnect_delay is not None else 1000
+        )
+        self._max_event_bytes = (
+            options.max_event_bytes
+            if options.max_event_bytes is not None
+            else 1024 * 1024
+        )
         self._method = method
         self._path = path
         self._last_event_id = last_event_id
@@ -133,7 +155,7 @@ class SseStream(Generic[T]):
         single_use_body: bool = False,
         clock: Optional[Clock] = None,
         jitter: bool = True,
-    ) -> 'SseStream[T]':
+    ) -> "SseStream[T]":
         """Open the first connection of an event stream; a failure of that request is raised here.
 
         Args:
@@ -153,10 +175,21 @@ class SseStream(Generic[T]):
                 exactly the computed delay.
         """
         given = options if options is not None else StreamOptions()
-        last_event_id = given.last_event_id or ''
+        last_event_id = given.last_event_id or ""
         first = await cls._connect_to(opener, last_event_id, method, path)
         return cls(
-            opener, decoder, terminator, given, has_body, method, path, first, last_event_id, single_use_body, clock, jitter
+            opener,
+            decoder,
+            terminator,
+            given,
+            has_body,
+            method,
+            path,
+            first,
+            last_event_id,
+            single_use_body,
+            clock,
+            jitter,
         )
 
     @property
@@ -177,22 +210,25 @@ class SseStream(Generic[T]):
 
     @staticmethod
     async def _connect_to(
-        opener: Callable[[str], Awaitable[ByteStream]], last_event_id: str, method: str, path: str
+        opener: Callable[[str], Awaitable[ByteStream]],
+        last_event_id: str,
+        method: str,
+        path: str,
     ) -> ByteStream:
         """Send the request and check that the answer is an event stream."""
         stream = await opener(last_event_id)
         if stream.status_code == 204:
             return stream
-        content_type = stream.headers.get('content-type', '')
-        if not content_type.lower().startswith('text/event-stream'):
+        content_type = stream.headers.get("content-type", "")
+        if not content_type.lower().startswith("text/event-stream"):
             stream.close()
             raise SerializationException(
                 f"Unexpected response Content-Type '{content_type.split(';')[0].strip()}' "
-                f'for {path}: expected text/event-stream'
+                f"for {path}: expected text/event-stream"
             )._with_response(stream.status_code, stream.headers, None, method, path)
         return stream
 
-    def __aiter__(self) -> 'SseStream[T]':
+    def __aiter__(self) -> "SseStream[T]":
         return self
 
     async def __anext__(self) -> ServerSentEvent[T]:
@@ -218,9 +254,13 @@ class SseStream(Generic[T]):
                 raw = await self._parser.next()
             except TooLongError as too_long:
                 raise SerializationException(
-                    f'An event of the stream is too long: {too_long}', too_long
+                    f"An event of the stream is too long: {too_long}", too_long
                 )._with_response(
-                    self._current.status_code, self._current.headers, None, self._method, self._path
+                    self._current.status_code,
+                    self._current.headers,
+                    None,
+                    self._method,
+                    self._path,
                 ) from too_long
             except ValueError:
                 # The caller closed the stream while it was reading.
@@ -239,10 +279,10 @@ class SseStream(Generic[T]):
         return None
 
     def _deliver(self, raw: RawEvent) -> Optional[ServerSentEvent[T]]:
-        if raw.event == 'error':
+        if raw.event == "error":
             raise ApiException(
                 status_code=self._current.status_code,
-                message='The server sent an error event',
+                message="The server sent an error event",
                 response_headers=self._current.headers,
                 response_body=raw.data,
             )
@@ -256,9 +296,13 @@ class SseStream(Generic[T]):
                 data = self._decoder(raw.data)
             except SerializationException as failure:
                 raise SerializationException(
-                    f'The data of an event does not decode: {failure.message}', failure
+                    f"The data of an event does not decode: {failure.message}", failure
                 )._with_response(
-                    self._current.status_code, self._current.headers, None, self._method, self._path
+                    self._current.status_code,
+                    self._current.headers,
+                    None,
+                    self._method,
+                    self._path,
                 ) from failure
         self._delivered += 1
         return ServerSentEvent(raw.id, raw.event, data, raw.retry, raw.data)
@@ -283,7 +327,7 @@ class SseStream(Generic[T]):
                 if cause is not None:
                     raise cause
                 raise StreamException(
-                    f'The event stream ended and was not re-established after {self._max_reconnects} reconnects',
+                    f"The event stream ended and was not re-established after {self._max_reconnects} reconnects",
                     request_method=self._method,
                     request_path=self._path,
                 )
@@ -300,9 +344,13 @@ class SseStream(Generic[T]):
             if self._done:
                 return False
             try:
-                following = await self._connect_to(self._opener, self._last_event_id, self._method, self._path)
+                following = await self._connect_to(
+                    self._opener, self._last_event_id, self._method, self._path
+                )
                 self._current = following
-                self._parser = SseParser(following, self._max_event_bytes, self._last_event_id)
+                self._parser = SseParser(
+                    following, self._max_event_bytes, self._last_event_id
+                )
                 return following.status_code != 204
             except NetworkException as network:
                 cause = network
@@ -320,7 +368,7 @@ class SseStream(Generic[T]):
         self._done = True
         self._current.close()
 
-    async def __aenter__(self) -> 'SseStream[T]':
+    async def __aenter__(self) -> "SseStream[T]":
         return self
 
     async def __aexit__(
@@ -334,6 +382,6 @@ class SseStream(Generic[T]):
     def __repr__(self) -> str:
         """Shows the status code, the events delivered and the last event id."""
         return (
-            f'SseStream(status_code={self._current.status_code}, events_delivered={self._delivered}, '
-            f'last_event_id={self._last_event_id!r})'
+            f"SseStream(status_code={self._current.status_code}, events_delivered={self._delivered}, "
+            f"last_event_id={self._last_event_id!r})"
         )

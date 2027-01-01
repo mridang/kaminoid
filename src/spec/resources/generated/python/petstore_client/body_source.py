@@ -12,12 +12,26 @@ import copy
 import os
 import threading
 from types import TracebackType
-from typing import Any, AsyncIterable, BinaryIO, Callable, Iterable, Iterator, List, Optional, Type, Union
+from typing import (
+    Any,
+    AsyncIterable,
+    BinaryIO,
+    Callable,
+    Iterable,
+    Iterator,
+    List,
+    Optional,
+    Type,
+    Union,
+)
 
 _CHUNK_SIZE = 64 * 1024
 
-BodyContent = Union[bytes, bytearray, memoryview, BinaryIO, Iterable[bytes], AsyncIterable[bytes]]
+BodyContent = Union[
+    bytes, bytearray, memoryview, BinaryIO, Iterable[bytes], AsyncIterable[bytes]
+]
 """What a body can be made of: bytes, a binary file object, an iterable of bytes or an async iterable of bytes."""
+
 
 class OpenedBody:
     """One send of a :class:`BodySource`: an iterator over its chunks.
@@ -27,12 +41,14 @@ class OpenedBody:
     passed to :meth:`BodySource.once`.
     """
 
-    def __init__(self, chunks: Iterator[bytes], on_close: Optional[Callable[[], None]] = None) -> None:
+    def __init__(
+        self, chunks: Iterator[bytes], on_close: Optional[Callable[[], None]] = None
+    ) -> None:
         self._chunks = chunks
         self._on_close = on_close
         self._closed = False
 
-    def __iter__(self) -> 'OpenedBody':
+    def __iter__(self) -> "OpenedBody":
         return self
 
     def __next__(self) -> bytes:
@@ -49,7 +65,7 @@ class OpenedBody:
             except Exception:
                 pass
 
-    def __enter__(self) -> 'OpenedBody':
+    def __enter__(self) -> "OpenedBody":
         return self
 
     def __exit__(
@@ -60,10 +76,12 @@ class OpenedBody:
     ) -> None:
         self.close()
 
+
 def _slices(data: Union[bytes, bytearray, memoryview]) -> Iterator[bytes]:
     view = memoryview(data)
     for start in range(0, len(view), _CHUNK_SIZE):
         yield bytes(view[start : start + _CHUNK_SIZE])
+
 
 def _reads(read: Callable[[int], Any]) -> Iterator[bytes]:
     while True:
@@ -71,15 +89,19 @@ def _reads(read: Callable[[int], Any]) -> Iterator[bytes]:
         if not chunk:
             return
         if not isinstance(chunk, (bytes, bytearray, memoryview)):
-            raise TypeError('A request body stream must be opened in binary mode and yield bytes')
+            raise TypeError(
+                "A request body stream must be opened in binary mode and yield bytes"
+            )
         yield bytes(chunk)
+
 
 def _items(chunks: Iterable[Any]) -> Iterator[bytes]:
     for chunk in chunks:
         if not isinstance(chunk, (bytes, bytearray, memoryview)):
-            raise TypeError('A request body iterable must yield bytes')
+            raise TypeError("A request body iterable must yield bytes")
         if chunk:
             yield bytes(chunk)
+
 
 async def _next_chunk(iterator: Any) -> Optional[bytes]:
     try:
@@ -88,23 +110,31 @@ async def _next_chunk(iterator: Any) -> Optional[bytes]:
         return None
     return chunk
 
-def _async_items(iterable: Any, loop: Optional[asyncio.AbstractEventLoop]) -> Iterator[bytes]:
+
+def _async_items(
+    iterable: Any, loop: Optional[asyncio.AbstractEventLoop]
+) -> Iterator[bytes]:
     """Pull an async iterable from a worker thread, one chunk at a time, on the loop of the call."""
     if loop is None:
-        raise RuntimeError('An async request body can only be sent by an async operation')
+        raise RuntimeError(
+            "An async request body can only be sent by an async operation"
+        )
     iterator = iterable.__aiter__()
 
     def pull() -> Iterator[bytes]:
         while True:
-            chunk = asyncio.run_coroutine_threadsafe(_next_chunk(iterator), loop).result()
+            chunk = asyncio.run_coroutine_threadsafe(
+                _next_chunk(iterator), loop
+            ).result()
             if chunk is None:
                 return
             if not isinstance(chunk, (bytes, bytearray, memoryview)):
-                raise TypeError('A request body iterable must yield bytes')
+                raise TypeError("A request body iterable must yield bytes")
             if chunk:
                 yield bytes(chunk)
 
     return pull()
+
 
 def _exact(chunks: Iterator[bytes], length: int) -> Iterator[bytes]:
     """Yield the chunks and refuse a body that is not exactly ``length`` bytes long."""
@@ -112,10 +142,15 @@ def _exact(chunks: Iterator[bytes], length: int) -> Iterator[bytes]:
     for chunk in chunks:
         sent += len(chunk)
         if sent > length:
-            raise ValueError(f'The request body is longer than its declared length of {length} bytes')
+            raise ValueError(
+                f"The request body is longer than its declared length of {length} bytes"
+            )
         yield chunk
     if sent != length:
-        raise ValueError(f'The request body is {sent} bytes long, not its declared length of {length} bytes')
+        raise ValueError(
+            f"The request body is {sent} bytes long, not its declared length of {length} bytes"
+        )
+
 
 class BodySource:
     """The body of a request that is sent as it is read, never buffered. An operation whose
@@ -145,7 +180,7 @@ class BodySource:
         factory: Optional[Callable[[], BodyContent]] = None,
         stream: Optional[BodyContent] = None,
         length: Optional[int] = None,
-        parts: Optional[List[Union[bytes, 'BodySource']]] = None,
+        parts: Optional[List[Union[bytes, "BodySource"]]] = None,
     ) -> None:
         self._kind = kind
         self._data = data
@@ -161,17 +196,17 @@ class BodySource:
         self._loop: Optional[asyncio.AbstractEventLoop] = None
 
     @staticmethod
-    def of(data: Union[bytes, bytearray, memoryview]) -> 'BodySource':
+    def of(data: Union[bytes, bytearray, memoryview]) -> "BodySource":
         """A replayable body of bytes held in memory; its length is known.
 
         Args:
             data: The content, which is copied.
         """
         copy = bytes(data)
-        return BodySource('bytes', data=copy, length=len(copy))
+        return BodySource("bytes", data=copy, length=len(copy))
 
     @staticmethod
-    def of_file(path: Union[str, 'os.PathLike[str]']) -> 'BodySource':
+    def of_file(path: Union[str, "os.PathLike[str]"]) -> "BodySource":
         """A replayable body read from a file, opened again for every send.
 
         Its length is the size of the file and the SDK closes what it opens.
@@ -179,10 +214,12 @@ class BodySource:
         Args:
             path: The file.
         """
-        return BodySource('file', path=os.fspath(path))
+        return BodySource("file", path=os.fspath(path))
 
     @staticmethod
-    def from_factory(factory: Callable[[], BodyContent], length: Optional[int] = None) -> 'BodySource':
+    def from_factory(
+        factory: Callable[[], BodyContent], length: Optional[int] = None
+    ) -> "BodySource":
         """A replayable body made by a factory that opens a fresh stream every time it is called.
 
         The SDK closes each stream it opens.
@@ -196,10 +233,10 @@ class BodySource:
         Raises:
             ValueError: If ``length`` is negative.
         """
-        return BodySource('factory', factory=factory, length=_checked_length(length))
+        return BodySource("factory", factory=factory, length=_checked_length(length))
 
     @staticmethod
-    def once(stream: BodyContent, length: Optional[int] = None) -> 'BodySource':
+    def once(stream: BodyContent, length: Optional[int] = None) -> "BodySource":
         """A single-use body. The stream is read once, never buffered and never closed by the SDK.
 
         Args:
@@ -210,9 +247,9 @@ class BodySource:
         Raises:
             ValueError: If ``length`` is negative.
         """
-        return BodySource('single use', stream=stream, length=_checked_length(length))
+        return BodySource("single use", stream=stream, length=_checked_length(length))
 
-    def with_filename(self, filename: str) -> 'BodySource':
+    def with_filename(self, filename: str) -> "BodySource":
         """A copy of this body that is sent under ``filename`` when it is a multipart file part.
 
         The media type of the part follows from the extension of the name, unless the
@@ -226,7 +263,7 @@ class BodySource:
         copied._filename = filename or None
         return copied
 
-    def with_content_type(self, content_type: str) -> 'BodySource':
+    def with_content_type(self, content_type: str) -> "BodySource":
         """A copy of this body that is sent with this media type when it is a multipart file part.
 
         It replaces the type the specification declares and the type of the filename. An empty
@@ -250,21 +287,31 @@ class BodySource:
         return self._content_type
 
     @staticmethod
-    def _composed(pieces: List[Union[bytes, 'BodySource']]) -> 'BodySource':
+    def _composed(pieces: List[Union[bytes, "BodySource"]]) -> "BodySource":
         """A multipart body made of in-memory bytes and file-part sources, read as it is sent.
 
         Its length is known only when every source's is, and it is replayable only when every source
         is. A file part is never read whole into memory.
         """
-        lengths = [len(piece) if isinstance(piece, bytes) else piece.length for piece in pieces]
-        known = None if any(size is None for size in lengths) else sum(size for size in lengths if size is not None)
-        replayable = all(isinstance(piece, bytes) or piece.replayable for piece in pieces)
-        return BodySource('multipart' if replayable else 'single use', parts=pieces, length=known)
+        lengths = [
+            len(piece) if isinstance(piece, bytes) else piece.length for piece in pieces
+        ]
+        known = (
+            None
+            if any(size is None for size in lengths)
+            else sum(size for size in lengths if size is not None)
+        )
+        replayable = all(
+            isinstance(piece, bytes) or piece.replayable for piece in pieces
+        )
+        return BodySource(
+            "multipart" if replayable else "single use", parts=pieces, length=known
+        )
 
     def _take(self) -> None:
         """Claim the one send of a single-use body."""
         if not self._unread.acquire(blocking=False):
-            raise RuntimeError('A single use request body can be sent only once')
+            raise RuntimeError("A single use request body can be sent only once")
 
     def _open_parts(self) -> OpenedBody:
         """Open a composed body for one send: each source is opened in turn and read in chunks."""
@@ -292,7 +339,7 @@ class BodySource:
     @property
     def replayable(self) -> bool:
         """Whether the body can be sent again, which is what a retry or a redirect needs."""
-        return self._kind != 'single use'
+        return self._kind != "single use"
 
     @property
     def length(self) -> Optional[int]:
@@ -301,7 +348,7 @@ class BodySource:
         Raises:
             OSError: If the size of a file cannot be read.
         """
-        if self._kind == 'file':
+        if self._kind == "file":
             assert self._path is not None
             return os.path.getsize(self._path)
         return self._length
@@ -329,18 +376,18 @@ class BodySource:
         """
         if self._parts is not None:
             return self._open_parts()
-        if self._kind == 'bytes':
+        if self._kind == "bytes":
             assert self._data is not None
             return OpenedBody(_slices(self._data))
-        if self._kind == 'file':
+        if self._kind == "file":
             assert self._path is not None
-            handle = open(self._path, 'rb')
+            handle = open(self._path, "rb")
             return OpenedBody(_reads(handle.read), handle.close)
-        if self._kind == 'factory':
+        if self._kind == "factory":
             assert self._factory is not None
             made = self._factory()
             if made is None:
-                raise ValueError('The stream factory of a request body returned None')
+                raise ValueError("The stream factory of a request body returned None")
             return self._adapt(made, owned=True)
         self._take()
         assert self._stream is not None
@@ -351,21 +398,27 @@ class BodySource:
         chunks: Iterator[bytes]
         if isinstance(content, (bytes, bytearray, memoryview)):
             chunks = _slices(content)
-        elif hasattr(content, 'read'):
+        elif hasattr(content, "read"):
             chunks = _reads(content.read)
-            if owned and hasattr(content, 'close'):
+            if owned and hasattr(content, "close"):
                 closers.append(content.close)
-        elif hasattr(content, '__aiter__'):
+        elif hasattr(content, "__aiter__"):
             chunks = _async_items(content, self._loop)
-            if owned and hasattr(content, 'aclose') and self._loop is not None:
+            if owned and hasattr(content, "aclose") and self._loop is not None:
                 loop = self._loop
-                closers.append(lambda: asyncio.run_coroutine_threadsafe(content.aclose(), loop).result())
-        elif hasattr(content, '__iter__'):
+                closers.append(
+                    lambda: asyncio.run_coroutine_threadsafe(
+                        content.aclose(), loop
+                    ).result()
+                )
+        elif hasattr(content, "__iter__"):
             chunks = _items(content)
-            if owned and hasattr(content, 'close'):
+            if owned and hasattr(content, "close"):
                 closers.append(content.close)
         else:
-            raise TypeError(f'A request body cannot be made of {type(content).__name__}')
+            raise TypeError(
+                f"A request body cannot be made of {type(content).__name__}"
+            )
 
         def close() -> None:
             for closer in closers:
@@ -384,7 +437,7 @@ class BodySource:
             return self._data
         known = self.length
         if known == 0:
-            return b''
+            return b""
         stream = self.open()
         opened.append(stream)
         return stream if known is None else _exact(iter(stream), known)
@@ -392,14 +445,15 @@ class BodySource:
     def __repr__(self) -> str:
         try:
             known = self.length
-            size = f'{known} bytes' if known is not None else 'length unknown'
+            size = f"{known} bytes" if known is not None else "length unknown"
         except OSError:
-            size = 'length unknown'
-        return f'BodySource[{self._kind}, {size}]'
+            size = "length unknown"
+        return f"BodySource[{self._kind}, {size}]"
 
     __str__ = __repr__
 
+
 def _checked_length(length: Optional[int]) -> Optional[int]:
     if length is not None and length < 0:
-        raise ValueError('The length of a body cannot be negative')
+        raise ValueError("The length of a body cannot be negative")
     return length

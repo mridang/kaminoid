@@ -9,16 +9,17 @@
 
 from enum import Enum
 
+
 class Stage(str, Enum):
     """
     Stage
     """
 
     #: Waiting.
-    ON_HOLD = 'paused'
-    ACTIVE = 'active'
+    ON_HOLD = "paused"
+    ACTIVE = "active"
     #: Running.
-    ACTIVE2 = 'live'
+    ACTIVE2 = "live"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

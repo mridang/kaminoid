@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,26 +15,19 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** StockItem. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = StockItem.Builder.class)
 public class StockItem {
 
-  /**
-   * The {@code priority} property.
-   */
+  /** The {@code priority} property. */
   @JsonProperty("priority")
   public final Priority priority;
 
-  /**
-   * The {@code availability} property.
-   */
+  /** The {@code availability} property. */
   @JsonProperty("availability")
   @Nullable
   public final Availability availability;
 
-  /**
-   * Quantity grid as an array of integer arrays
-   */
+  /** Quantity grid as an array of integer arrays */
   @JsonProperty("matrix")
   @Nullable
   public final List<List<Integer>> matrix;
@@ -52,12 +46,12 @@ public class StockItem {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private StockItem(Builder builder) {
     builder.requireNullableProperties();
-    this.priority =
-        java.util.Objects.requireNonNull(builder.priority, "priority is required");
-    this.availability =
-        builder.availability;
+    this.priority = java.util.Objects.requireNonNull(builder.priority, "priority is required");
+    this.availability = builder.availability;
     this.matrix =
-        builder.matrix == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.matrix));
+        builder.matrix == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.matrix));
   }
 
   /**
@@ -70,8 +64,8 @@ public class StockItem {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -105,7 +99,8 @@ public class StockItem {
      * @return this builder
      */
     @JsonProperty("priority")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder priority(Priority priority) {
       this.priority = priority;
       return this;
@@ -131,13 +126,15 @@ public class StockItem {
      */
     @JsonProperty("matrix")
     public Builder matrix(@Nullable List<List<Integer>> matrix) {
-      this.matrix = matrix == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(matrix));
+      this.matrix =
+          matrix == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(matrix));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -164,12 +161,15 @@ public class StockItem {
     if (!(o instanceof StockItem other)) {
       return false;
     }
-    return java.util.Objects.equals(this.priority, other.priority) && java.util.Objects.equals(this.availability, other.availability) && com.example.petstore.ObjectSerializer.structuralEquals(this.matrix, other.matrix);
+    return java.util.Objects.equals(this.priority, other.priority)
+        && java.util.Objects.equals(this.availability, other.availability)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.matrix, other.matrix);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(priority, availability, com.example.petstore.ObjectSerializer.structuralHashCode(matrix));
+    return java.util.Objects.hash(
+        priority, availability, com.example.petstore.ObjectSerializer.structuralHashCode(matrix));
   }
 
   @Override

@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -28,7 +30,7 @@ namespace PetstoreClient;
 final class ConstraintValidator
 {
     /** The method that checks each model with a check, by class name. */
-    private const CHECKS = [
+    private const array CHECKS = [
         \PetstoreClient\Models\Allowance::class => 'checkAllowance',
         \PetstoreClient\Models\AllowanceBadge::class => 'checkAllowanceBadge',
         \PetstoreClient\Models\AllowanceTier::class => 'checkAllowanceTier',
@@ -36,6 +38,7 @@ final class ConstraintValidator
         \PetstoreClient\Models\Order::class => 'checkOrder',
         \PetstoreClient\Models\Pet::class => 'checkPet',
         \PetstoreClient\Models\PetProfileUpdate::class => 'checkPetProfileUpdate',
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         \PetstoreClient\Models\PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields::class => 'checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields',
         \PetstoreClient\Models\PetWithOwner::class => 'checkPetWithOwner',
         \PetstoreClient\Models\Quota::class => 'checkQuota',
@@ -249,33 +252,39 @@ final class ConstraintValidator
      * @param string                       $rule  the rule the value breaks
      * @throws \InvalidArgumentException when the value is below the limit
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public static function decimalMinimum(?\Brick\Math\BigDecimal $value, string $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value->isLessThan(\Brick\Math\BigDecimal::of($limit))) {
+        if ($value instanceof \Brick\Math\BigDecimal && $value->isLessThan(\Brick\Math\BigDecimal::of($limit))) {
             self::refuse($path, $rule);
         }
     }
 
     /** Refuse a decimal above a limit; the arguments are those of {@see decimalMinimum()}. */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public static function decimalMaximum(?\Brick\Math\BigDecimal $value, string $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value->isGreaterThan(\Brick\Math\BigDecimal::of($limit))) {
+        if ($value instanceof \Brick\Math\BigDecimal && $value->isGreaterThan(\Brick\Math\BigDecimal::of($limit))) {
             self::refuse($path, $rule);
         }
     }
 
     /** Refuse a decimal at or below a limit; the arguments are those of {@see decimalMinimum()}. */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public static function decimalExclusiveMinimum(?\Brick\Math\BigDecimal $value, string $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value->isLessThanOrEqualTo(\Brick\Math\BigDecimal::of($limit))) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        if ($value instanceof \Brick\Math\BigDecimal && $value->isLessThanOrEqualTo(\Brick\Math\BigDecimal::of($limit))) {
             self::refuse($path, $rule);
         }
     }
 
     /** Refuse a decimal at or above a limit; the arguments are those of {@see decimalMinimum()}. */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public static function decimalExclusiveMaximum(?\Brick\Math\BigDecimal $value, string $limit, string $path, string $rule): void
     {
-        if ($value !== null && $value->isGreaterThanOrEqualTo(\Brick\Math\BigDecimal::of($limit))) {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+        if ($value instanceof \Brick\Math\BigDecimal && $value->isGreaterThanOrEqualTo(\Brick\Math\BigDecimal::of($limit))) {
             self::refuse($path, $rule);
         }
     }
@@ -317,19 +326,19 @@ final class ConstraintValidator
         self::minCount($value->limits, 1, self::join($prefix, 'limits'), 'must have at least 1 properties');
         self::maxCount($value->limits, 2, self::join($prefix, 'limits'), 'must have at most 2 properties');
         $property = $value->tier;
-        if ($property !== null) {
-        $path = self::join($prefix, 'tier');
-        self::checkAllowanceTier($property, $path);
+        if ($property instanceof \PetstoreClient\Models\AllowanceTier) {
+            $path = self::join($prefix, 'tier');
+            self::checkAllowanceTier($property, $path);
         }
         $property = $value->parts;
-        if ($property !== null) {
-        $path = self::join($prefix, 'parts');
-        self::checkItems($property, $path);
+        if ($property instanceof \Ds\Vector) {
+            $path = self::join($prefix, 'parts');
+            self::checkItems($property, $path);
         }
         $property = $value->badges;
-        if ($property !== null) {
-        $path = self::join($prefix, 'badges');
-        self::checkItems($property, $path);
+        if ($property instanceof \Ds\Set) {
+            $path = self::join($prefix, 'badges');
+            self::checkItems($property, $path);
         }
     }
 
@@ -350,6 +359,7 @@ final class ConstraintValidator
         }
         self::minimum($value->level, 0, self::join($prefix, 'level'), 'must be greater than or equal to 0');
         self::maxLength($value->name, 3, self::join($prefix, 'name'), 'must be at most 3 characters long');
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         self::maximum($value->serial, 18014398509481983, self::join($prefix, 'serial'), 'must be less than or equal to 18014398509481983');
     }
 
@@ -360,9 +370,9 @@ final class ConstraintValidator
             return;
         }
         $property = $value->quota;
-        if ($property !== null) {
-        $path = self::join($prefix, 'quota');
-        self::checkQuota($property, $path);
+        if ($property instanceof \PetstoreClient\Models\Quota) {
+            $path = self::join($prefix, 'quota');
+            self::checkQuota($property, $path);
         }
     }
 
@@ -384,6 +394,7 @@ final class ConstraintValidator
         }
         self::minLength($value->nickname, 2, self::join($prefix, 'nickname'), 'must be at least 2 characters long');
         self::maxLength($value->nickname, 8, self::join($prefix, 'nickname'), 'must be at most 8 characters long');
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         self::pattern($value->nickname, '/^(?!admin)[a-z\']+$/uD', self::join($prefix, 'nickname'), 'must match the pattern ^(?!admin)[a-z\']+$');
     }
 
@@ -396,9 +407,12 @@ final class ConstraintValidator
         self::maxLength($value->nickname, 40, self::join($prefix, 'nickname'), 'must be at most 40 characters long');
     }
 
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     /** Check a value of the PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields model; the arguments are those of {@see checkModel()}. */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     public static function checkPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(object $value, string $prefix): void
     {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         if (!$value instanceof \PetstoreClient\Models\PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields) {
             return;
         }
@@ -414,6 +428,7 @@ final class ConstraintValidator
         }
         self::minLength($value->nickname, 2, self::join($prefix, 'nickname'), 'must be at least 2 characters long');
         self::maxLength($value->nickname, 8, self::join($prefix, 'nickname'), 'must be at most 8 characters long');
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         self::pattern($value->nickname, '/^(?!admin)[a-z\']+$/uD', self::join($prefix, 'nickname'), 'must match the pattern ^(?!admin)[a-z\']+$');
     }
 

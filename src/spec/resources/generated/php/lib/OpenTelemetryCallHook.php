@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -57,9 +59,9 @@ use OpenTelemetry\Context\Propagation\TextMapPropagatorInterface;
  */
 final class OpenTelemetryCallHook implements CallHook
 {
-    private const SCOPE_NAME = 'openapi/petstoreclient';
+    private const string SCOPE_NAME = 'openapi/petstoreclient';
 
-    private const SCOPE_VERSION = Client::VERSION;
+    private const string SCOPE_VERSION = Client::VERSION;
 
     private function __construct(
         private readonly ?TracerProviderInterface $tracerProvider,
@@ -150,7 +152,7 @@ final class OpenTelemetryCallHook implements CallHook
                 if ($outcome->statusCode > 0) {
                     $attributes['http.response.status_code'] = $outcome->statusCode;
                 }
-                $errorType = self::errorType($outcome);
+                $errorType = $this->errorType($outcome);
                 if ($errorType !== null) {
                     $attributes['error.type'] = $errorType;
                 }
@@ -160,22 +162,22 @@ final class OpenTelemetryCallHook implements CallHook
                 }
                 $this->span->end();
                 $this->counter->add(1, $attributes);
-                $this->histogram->record(self::seconds($outcome->duration), $attributes);
+                $this->histogram->record($this->seconds($outcome->duration), $attributes);
             }
 
             /** The length of a duration in seconds. */
-            private static function seconds(\DateInterval $duration): float
+            private function seconds(\DateInterval $duration): float
             {
                 return $duration->d * 86400 + $duration->h * 3600 + $duration->i * 60 + $duration->s + $duration->f;
             }
 
-            private static function errorType(CallOutcome $outcome): ?string
+            private function errorType(CallOutcome $outcome): ?string
             {
                 if ($outcome->statusCode >= 400) {
                     return (string) $outcome->statusCode;
                 }
                 $error = $outcome->error;
-                if ($error === null) {
+                if (!$error instanceof \Throwable) {
                     return null;
                 }
 

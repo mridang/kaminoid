@@ -9,6 +9,7 @@
 
 from petstore_client.errors import OpenAPIException
 
+
 class OAuth2TokenException(OpenAPIException):
     """Raised when the OAuth2 token endpoint returns a 2xx response that
     cannot be used: a body that is not a JSON object, or one whose

@@ -13,12 +13,8 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /**
@@ -29,57 +25,72 @@ import kotlinx.serialization.serializer
  */
 @Serializable(with = Shape.Serializer::class)
 sealed interface Shape {
+    /** The `shapeType` property. */
+    val shapeType: String
 
-  /** The `shapeType` property. */
-  val shapeType: String
+    /** The `label` property. */
+    val label: String?
 
-  /** The `label` property. */
-  val label: String?
+    object Serializer : kotlinx.serialization.KSerializer<Shape> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("Shape") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
 
-  object Serializer : kotlinx.serialization.KSerializer<Shape> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("Shape") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: Shape,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Shape can only be serialized to JSON",
+                    )
+            when (value) {
+                is Circle ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, Circle.serializer(), value),
+                    )
+                is Square ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, Square.serializer(), value),
+                    )
+            }
+        }
 
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: Shape,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "Shape can only be serialized to JSON")
-      when (value) {
-        is Circle ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, Circle.serializer(), value))
-        is Square ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, Square.serializer(), value))
-      }
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Shape {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Shape can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            val obj =
+                element as? kotlinx.serialization.json.JsonObject
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Expected a JSON object for Shape but found ${element::class.simpleName}",
+                    )
+            val discriminator =
+                (
+                    obj["shapeType"]
+                        as? kotlinx.serialization.json.JsonPrimitive
+                )?.content
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Missing discriminator property 'shapeType' in Shape",
+                    )
+            return when (discriminator) {
+                "Circle" ->
+                    com.example.petstore.ObjectSerializer
+                        .decodeVariant(jsonDecoder, Circle.serializer(), obj)
+                "Square" ->
+                    com.example.petstore.ObjectSerializer
+                        .decodeVariant(jsonDecoder, Square.serializer(), obj)
+                else -> throw kotlinx.serialization.SerializationException(
+                    "Unknown discriminator value '$discriminator' for Shape",
+                )
+            }
+        }
     }
-
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Shape {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "Shape can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      val obj = element as? kotlinx.serialization.json.JsonObject
-        ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for Shape but found ${element::class.simpleName}")
-      val discriminator =
-        (obj["shapeType"]
-          as? kotlinx.serialization.json.JsonPrimitive)?.content
-          ?: throw kotlinx.serialization.SerializationException(
-            "Missing discriminator property 'shapeType' in Shape")
-      return when (discriminator) {
-        "Circle" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, Circle.serializer(), obj)
-        "Square" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, Square.serializer(), obj)
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unknown discriminator value '$discriminator' for Shape")
-      }
-    }
-  }
 }

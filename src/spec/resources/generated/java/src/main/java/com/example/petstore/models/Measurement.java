@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,13 +15,10 @@ import java.math.BigDecimal;
 import javax.annotation.Nullable;
 
 /** Measurement. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Measurement.Builder.class)
 public class Measurement {
 
-  /**
-   * The {@code value} property.
-   */
+  /** The {@code value} property. */
   @JsonProperty("value")
   @Nullable
   public final BigDecimal value;
@@ -35,8 +33,7 @@ public class Measurement {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Measurement(Builder builder) {
     builder.requireNullableProperties();
-    this.value =
-        builder.value;
+    this.value = builder.value;
   }
 
   /**
@@ -49,8 +46,8 @@ public class Measurement {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -86,8 +83,7 @@ public class Measurement {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.

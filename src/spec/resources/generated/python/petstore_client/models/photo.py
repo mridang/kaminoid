@@ -9,28 +9,22 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
-from pydantic import StrictBool
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictBool, StrictStr
+
+from petstore_client._types import ApiModel, Int64, hash_model
+
 
 class Photo(ApiModel):
     """
     Photo
     """
 
-    id: Optional[Int64] = Field(default=None, alias='id')
-    caption: Optional[StrictStr] = Field(default=None, alias='caption')
-    is_primary: Optional[StrictBool] = Field(default=None, alias='isPrimary')
-    url: Optional[StrictStr] = Field(default=None, alias='url')
+    id: Optional[Int64] = Field(default=None, alias="id")
+    caption: Optional[StrictStr] = Field(default=None, alias="caption")
+    is_primary: Optional[StrictBool] = Field(default=None, alias="isPrimary")
+    url: Optional[StrictStr] = Field(default=None, alias="url")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -45,15 +39,16 @@ class Photo(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 PhotoDict = typing.TypedDict(
-    'PhotoDict',
+    "PhotoDict",
     {
-        'id': 'Optional[Int64]',
-        'caption': 'Optional[StrictStr]',
-        'isPrimary': 'Optional[StrictBool]',
-        'url': 'Optional[StrictStr]',
+        "id": "Optional[Int64]",
+        "caption": "Optional[StrictStr]",
+        "isPrimary": "Optional[StrictBool]",
+        "url": "Optional[StrictStr]",
     },
     total=False,
 )

@@ -36,7 +36,6 @@ import io.opentelemetry.sdk.testing.exporter.InMemorySpanExporter
 import io.opentelemetry.sdk.trace.SdkTracerProvider
 import io.opentelemetry.sdk.trace.data.SpanData
 import io.opentelemetry.sdk.trace.export.SimpleSpanProcessor
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
@@ -44,6 +43,7 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.parallel.Isolated
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Tests for OpenTelemetryCallHook. Some tests register a global OpenTelemetry instance, so the
@@ -51,15 +51,17 @@ import kotlin.coroutines.cancellation.CancellationException
  */
 @Isolated
 class OpenTelemetryCallHookTest {
-
-    private class Telemetry(propagator: TextMapPropagator = W3CTraceContextPropagator.getInstance()) {
+    private class Telemetry(
+        propagator: TextMapPropagator = W3CTraceContextPropagator.getInstance(),
+    ) {
         val exporter: InMemorySpanExporter = InMemorySpanExporter.create()
         val reader: InMemoryMetricReader = InMemoryMetricReader.create()
         private val tracerProvider =
             SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(exporter)).build()
         private val meterProvider = SdkMeterProvider.builder().registerMetricReader(reader).build()
         val sdk: OpenTelemetrySdk =
-            OpenTelemetrySdk.builder()
+            OpenTelemetrySdk
+                .builder()
                 .setTracerProvider(tracerProvider)
                 .setMeterProvider(meterProvider)
                 .setPropagators(ContextPropagators.create(propagator))
@@ -72,21 +74,39 @@ class OpenTelemetryCallHookTest {
         fun metric(name: String): MetricData = metrics().single { it.name == name }
     }
 
-    private class Api(client: ApiClient, hook: CallHook?) : com.example.petstore.api.BaseApi(
-        client,
-        Configuration.builder().baseUrl("http://localhost:8080").callHook(hook).build(),
-    ) {
+    private class Api(
+        client: ApiClient,
+        hook: CallHook?,
+    ) : com.example.petstore.api.BaseApi(
+            client,
+            Configuration
+                .builder()
+                .baseUrl("http://localhost:8080")
+                .callHook(hook)
+                .build(),
+        ) {
         suspend fun call(
             queryParams: MutableMap<String, Any?> = mutableMapOf(),
             auth: Authenticator? = null,
         ): ApiHttpResponse =
             invokeApi(
-                "get", "/items/7", queryParams, mutableMapOf(), null, arrayOf("application/json"), "application/json", auth,
-                operationId = "getItem", urlTemplate = "/items/{id}",
+                "get",
+                "/items/7",
+                queryParams,
+                mutableMapOf(),
+                null,
+                arrayOf("application/json"),
+                "application/json",
+                auth,
+                operationId = "getItem",
+                urlTemplate = "/items/{id}",
             )
     }
 
-    private class Replying(private val status: Int, private val replyBody: String = "{}") : CapturingApiClient() {
+    private class Replying(
+        private val status: Int,
+        private val replyBody: String = "{}",
+    ) : CapturingApiClient() {
         override suspend fun sendRequest(
             method: String,
             url: String,
@@ -99,7 +119,9 @@ class OpenTelemetryCallHookTest {
         }
     }
 
-    private class Failing(private val failure: Throwable) : ApiClient {
+    private class Failing(
+        private val failure: Throwable,
+    ) : ApiClient {
         override suspend fun sendRequest(
             method: String,
             url: String,
@@ -109,11 +131,20 @@ class OpenTelemetryCallHookTest {
         ): ApiHttpResponse = throw failure
     }
 
-    private fun runCall(client: ApiClient, hook: CallHook): Result<ApiHttpResponse> =
-        runCatching { runBlocking { Api(client, hook).call() } }
+    private fun runCall(
+        client: ApiClient,
+        hook: CallHook,
+    ): Result<ApiHttpResponse> = runCatching { runBlocking { Api(client, hook).call() } }
 
-    private fun attr(span: SpanData, key: String): Any? =
-        span.attributes.asMap().entries.firstOrNull { it.key.key == key }?.value
+    private fun attr(
+        span: SpanData,
+        key: String,
+    ): Any? =
+        span.attributes
+            .asMap()
+            .entries
+            .firstOrNull { it.key.key == key }
+            ?.value
 
     @Test
     @Tag("telemetry001")
@@ -199,7 +230,8 @@ class OpenTelemetryCallHookTest {
         val telemetry = Telemetry()
         try {
             val global =
-                OpenTelemetrySdk.builder()
+                OpenTelemetrySdk
+                    .builder()
                     .setTracerProvider(
                         SdkTracerProvider.builder().addSpanProcessor(SimpleSpanProcessor.create(telemetry.exporter)).build(),
                     ).setPropagators(ContextPropagators.create(W3CTraceContextPropagator.getInstance()))
@@ -226,19 +258,36 @@ class OpenTelemetryCallHookTest {
     fun aRetriedCallRecordsOnce() {
         val telemetry = Telemetry()
         var sends = 0
-        val engine = FakeEngine {
-            sends++
-            respond("{}", HttpStatusCode.fromValue(if (sends < 2) 503 else 200), headersOf("Content-Type", "application/json"))
-        }
-        val http = HttpClient(engine) {
-            followRedirects = false
-            install(io.ktor.client.plugins.HttpTimeout)
-        }
-        val transport = DefaultApiClient(http, TransportOptions.builder().maxRetries(2).clock(FakeClock()).build())
+        val engine =
+            FakeEngine {
+                sends++
+                respond("{}", HttpStatusCode.fromValue(if (sends < 2) 503 else 200), headersOf("Content-Type", "application/json"))
+            }
+        val http =
+            HttpClient(engine) {
+                followRedirects = false
+                install(io.ktor.client.plugins.HttpTimeout)
+            }
+        val transport =
+            DefaultApiClient(
+                http,
+                TransportOptions
+                    .builder()
+                    .maxRetries(2)
+                    .clock(FakeClock())
+                    .build(),
+            )
         runCall(transport, OpenTelemetryCallHook.create(telemetry.sdk))
         assertEquals(2, sends)
         assertEquals(1, telemetry.spans().size)
-        assertEquals(1L, telemetry.metric("http.client.request.count").longSumData.points.single().value)
+        assertEquals(
+            1L,
+            telemetry
+                .metric("http.client.request.count")
+                .longSumData.points
+                .single()
+                .value,
+        )
     }
 
     @Test
@@ -253,7 +302,14 @@ class OpenTelemetryCallHookTest {
         assertEquals("", telemetry.metric("http.client.request.duration").description)
         val point = metric.longSumData.points.single()
         assertEquals(1L, point.value)
-        assertEquals(telemetry.spans().single().attributes.asMap(), point.attributes.asMap())
+        assertEquals(
+            telemetry
+                .spans()
+                .single()
+                .attributes
+                .asMap(),
+            point.attributes.asMap(),
+        )
     }
 
     @Test
@@ -262,27 +318,35 @@ class OpenTelemetryCallHookTest {
     fun theDurationIsRecordedInSeconds() {
         val telemetry = Telemetry()
         val fake = FakeClock()
-        val slow = object : CapturingApiClient() {
-            override val clock: Clock = fake
+        val slow =
+            object : CapturingApiClient() {
+                override val clock: Clock = fake
 
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean,
-            ): ApiHttpResponse {
-                fake.advance(250.milliseconds)
-                return super.sendRequest(method, url, headers, body, noRedirect)
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    fake.advance(250.milliseconds)
+                    return super.sendRequest(method, url, headers, body, noRedirect)
+                }
             }
-        }
         runCall(slow, OpenTelemetryCallHook.create(telemetry.sdk))
         val metric = telemetry.metric("http.client.request.duration")
         assertEquals("s", metric.unit)
         val point = metric.histogramData.points.single()
         assertEquals(1L, point.count)
         assertEquals(0.25, point.sum)
-        assertEquals(telemetry.spans().single().attributes.asMap(), point.attributes.asMap())
+        assertEquals(
+            telemetry
+                .spans()
+                .single()
+                .attributes
+                .asMap(),
+            point.attributes.asMap(),
+        )
     }
 
     @Test
@@ -291,22 +355,27 @@ class OpenTelemetryCallHookTest {
     fun theHookIsToldTheDurationMeasuredOnTheInjectedClock() {
         val telemetry = Telemetry()
         val fake = FakeClock()
-        val slow = object : CapturingApiClient() {
-            override val clock: Clock = fake
+        val slow =
+            object : CapturingApiClient() {
+                override val clock: Clock = fake
 
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean,
-            ): ApiHttpResponse {
-                fake.advance(1500.milliseconds)
-                return super.sendRequest(method, url, headers, body, noRedirect)
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    fake.advance(1500.milliseconds)
+                    return super.sendRequest(method, url, headers, body, noRedirect)
+                }
             }
-        }
         runCall(slow, OpenTelemetryCallHook.create(telemetry.sdk))
-        val point = telemetry.metric("http.client.request.duration").histogramData.points.single()
+        val point =
+            telemetry
+                .metric("http.client.request.duration")
+                .histogramData.points
+                .single()
         assertEquals(1.5, point.sum)
     }
 
@@ -348,11 +417,19 @@ class OpenTelemetryCallHookTest {
     private class MarkerPropagator : TextMapPropagator {
         override fun fields(): Collection<String> = listOf("x-marker")
 
-        override fun <C : Any?> inject(context: Context, carrier: C?, setter: TextMapSetter<C>) {
+        override fun <C : Any?> inject(
+            context: Context,
+            carrier: C?,
+            setter: TextMapSetter<C>,
+        ) {
             setter.set(carrier, "x-marker", Span.fromContext(context).spanContext.spanId)
         }
 
-        override fun <C : Any?> extract(context: Context, carrier: C?, getter: TextMapGetter<C>): Context = context
+        override fun <C : Any?> extract(
+            context: Context,
+            carrier: C?,
+            getter: TextMapGetter<C>,
+        ): Context = context
     }
 
     @Test
@@ -400,7 +477,14 @@ class OpenTelemetryCallHookTest {
         val spans = telemetry.spans()
         assertEquals(1, spans.size)
         assertTrue(spans.single().hasEnded())
-        assertEquals(1L, telemetry.metric("http.client.request.count").longSumData.points.single().value)
+        assertEquals(
+            1L,
+            telemetry
+                .metric("http.client.request.count")
+                .longSumData.points
+                .single()
+                .value,
+        )
     }
 
     @Test

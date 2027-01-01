@@ -29,5 +29,5 @@ open class GatewayTimeoutException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null
+    requestPath: String? = null,
 ) : ServerException(504, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

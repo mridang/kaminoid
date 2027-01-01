@@ -23,11 +23,9 @@ defmodule PetstoreClient.Models.PetKennelUpdate do
   @enforce_keys [
     :kind
   ]
-  defstruct [
-    address: PetstoreClient.PatchValue.absent(),
-    doors: PetstoreClient.PatchValue.absent(),
-    kind: "kennel"
-  ]
+  defstruct address: PetstoreClient.PatchValue.absent(),
+            doors: PetstoreClient.PatchValue.absent(),
+            kind: "kennel"
 
   @doc "Attribute mapping from Elixir field name to JSON key."
   @spec attribute_map() :: %{atom() => String.t()}
@@ -110,5 +108,4 @@ defmodule PetstoreClient.Models.PetKennelUpdate do
       kind: "String.t()"
     }
   end
-
 end

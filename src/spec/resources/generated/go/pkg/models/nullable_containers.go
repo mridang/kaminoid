@@ -17,10 +17,10 @@ import (
 
 // NullableContainers is a model class generated from the OpenAPI schema.
 type NullableContainers struct {
-	Labels *map[string]string `json:"labels"`
-	Tags *[]string `json:"tags,omitempty"`
-	Aliases *map[string]string `json:"aliases,omitempty"`
-	Counters map[string]int64 `json:"counters"`
+	Labels   *map[string]string `json:"labels"`
+	Tags     *[]string          `json:"tags,omitempty"`
+	Aliases  *map[string]string `json:"aliases,omitempty"`
+	Counters map[string]int64   `json:"counters"`
 }
 
 // Equal reports whether this NullableContainers is value-equal to other.
@@ -87,7 +87,7 @@ func (o NullableContainers) WithCounters(value map[string]int64) NullableContain
 // NewNullableContainers creates a new NullableContainers instance.
 func NewNullableContainers(labels *map[string]string, counters map[string]int64) *NullableContainers {
 	return &NullableContainers{
-		Labels: labels,
+		Labels:   labels,
 		Counters: counters,
 	}
 }

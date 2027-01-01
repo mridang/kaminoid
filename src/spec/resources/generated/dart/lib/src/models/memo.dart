@@ -22,12 +22,7 @@ class Memo {
 
   final Quota? quota;
 
-  const Memo({
-    required this.memoId,
-    this.text,
-    this.roots,
-    this.quota,
-  });
+  const Memo({required this.memoId, this.text, this.roots, this.quota});
 
   /// Creates a [Memo] from a JSON map.
   factory Memo.fromJson(Map<String, dynamic> json) {
@@ -40,12 +35,22 @@ class Memo {
       throw missingField(json, 'memoId', 'Memo');
     }
     try {
-    return Memo(
-      memoId: decodeAt('memoId', () => json['memoId'] as String),
-      text: decodeAt('text', () => json['text'] as String?),
-      roots: decodeAt('roots', () => json['roots'] != null ? PackageRoots.fromJson(json['roots'] as Map<String, dynamic>) : null),
-      quota: decodeAt('quota', () => json['quota'] != null ? Quota.fromJson(json['quota'] as Map<String, dynamic>) : null),
-    );
+      return Memo(
+        memoId: decodeAt('memoId', () => json['memoId'] as String),
+        text: decodeAt('text', () => json['text'] as String?),
+        roots: decodeAt(
+          'roots',
+          () => json['roots'] != null
+              ? PackageRoots.fromJson(json['roots'] as Map<String, dynamic>)
+              : null,
+        ),
+        quota: decodeAt(
+          'quota',
+          () => json['quota'] != null
+              ? Quota.fromJson(json['quota'] as Map<String, dynamic>)
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Memo', e);
     }
@@ -113,5 +118,6 @@ class Memo {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Memo(memoId: $memoId, text: $text, roots: $roots, quota: $quota)';
+  String toString() =>
+      'Memo(memoId: $memoId, text: $text, roots: $roots, quota: $quota)';
 }

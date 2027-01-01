@@ -12,7 +12,10 @@ import 'dart:async';
 /// Selects `Accept` and `Content-Type` headers for API requests based on the
 /// MIME types declared in the OpenAPI specification.
 class HeaderSelector {
-  static final _jsonMIMEPattern = RegExp(r'^application/(json|[\w!#$&.+\-^_]+\+json)\s*(;|$)', caseSensitive: false);
+  static final _jsonMIMEPattern = RegExp(
+    r'^application/(json|[\w!#$&.+\-^_]+\+json)\s*(;|$)',
+    caseSensitive: false,
+  );
 
   /// Select headers for an API request.
   ///
@@ -35,8 +38,9 @@ class HeaderSelector {
     }
 
     if (!isMultipart) {
-      headers['Content-Type'] =
-          contentType == null || contentType.isEmpty ? 'application/json' : contentType;
+      headers['Content-Type'] = contentType == null || contentType.isEmpty
+          ? 'application/json'
+          : contentType;
     }
 
     return headers;
@@ -78,7 +82,9 @@ bool hasHeader(Map<String, String> headers, String name) =>
 
 /// The [headers] without those that [names] lists, in any case.
 Map<String, String> withoutHeaders(
-    Map<String, String> headers, List<String> names) {
+  Map<String, String> headers,
+  List<String> names,
+) {
   final left = names.map((name) => name.toLowerCase()).toSet();
   return {
     for (final MapEntry(key: name, :value) in headers.entries)
@@ -95,8 +101,8 @@ const Symbol _omitted = #omittedDefaultHeaders;
 /// compiles, and one that wraps the client of the SDK hands them on (D961).
 T omittingHeaders<T>(List<String> names, T Function() body) =>
     names.isEmpty && omittedHeaders.isEmpty
-        ? body()
-        : runZoned(body, zoneValues: {_omitted: names});
+    ? body()
+    : runZoned(body, zoneValues: {_omitted: names});
 
 /// The names of the default headers that the running call leaves out.
 List<String> get omittedHeaders =>

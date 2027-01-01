@@ -12,16 +12,14 @@ class GetMemo404ResponseHeaders {
   final int? retryAfter;
 
   /// Creates the headers from values already parsed.
-  const GetMemo404ResponseHeaders({
-    this.xRequestId,
-    this.retryAfter,
-  });
+  const GetMemo404ResponseHeaders({this.xRequestId, this.retryAfter});
 
   /// Reads each declared header from [headers] by name, in any case. An absent
   /// header leaves its field null; a value that does not parse as the declared
   /// type raises [SerializationException]. A `Set-Cookie` field is the list of
   /// every line the response carried, never a joined string.
-  factory GetMemo404ResponseHeaders.from(ResponseHeaders headers) => GetMemo404ResponseHeaders(
+  factory GetMemo404ResponseHeaders.from(ResponseHeaders headers) =>
+      GetMemo404ResponseHeaders(
         xRequestId: _read(headers, 'X-Request-Id', (value) => value),
         retryAfter: _read(
           headers,
@@ -51,7 +49,8 @@ class GetMemo404ResponseHeaders {
     if (parsed == null ||
         (kind == 'integer' && (parsed < -2147483648 || parsed > 2147483647))) {
       throw SerializationException(
-          "Response header '$name' is not a valid $kind: '$value'");
+        "Response header '$name' is not a valid $kind: '$value'",
+      );
     }
     return parsed;
   }

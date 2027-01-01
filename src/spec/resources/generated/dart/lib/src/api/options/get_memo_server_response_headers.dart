@@ -9,15 +9,14 @@ class GetMemoServerResponseHeaders {
   final String? xTraceId;
 
   /// Creates the headers from values already parsed.
-  const GetMemoServerResponseHeaders({
-    this.xTraceId,
-  });
+  const GetMemoServerResponseHeaders({this.xTraceId});
 
   /// Reads each declared header from [headers] by name, in any case. An absent
   /// header leaves its field null; a value that does not parse as the declared
   /// type raises [SerializationException]. A `Set-Cookie` field is the list of
   /// every line the response carried, never a joined string.
-  factory GetMemoServerResponseHeaders.from(ResponseHeaders headers) => GetMemoServerResponseHeaders(
+  factory GetMemoServerResponseHeaders.from(ResponseHeaders headers) =>
+      GetMemoServerResponseHeaders(
         xTraceId: _read(headers, 'X-Trace-Id', (value) => value),
       );
 

@@ -12,6 +12,11 @@
 
 package com.example.petstore.models
 
+import com.example.petstore.Base64ByteArraySerializer
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
 import java.math.BigDecimal
 import java.net.URI
 import java.time.Duration
@@ -19,156 +24,150 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import kotlin.uuid.Uuid
-import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
-import kotlinx.serialization.Serializable
-import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class FormatDefaults(
-  /**
-   * The `identifier` property.
-   */
-  @SerialName("identifier")
-  @Contextual
-  val identifier: Uuid? = kotlin.uuid.Uuid.parse("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f"),
-  /**
-   * The `homepage` property.
-   */
-  @SerialName("homepage")
-  @Contextual
-  val homepage: URI? = java.net.URI.create("https://example.com/start"),
-  /**
-   * The `alarm` property.
-   */
-  @SerialName("alarm")
-  @Contextual
-  val alarm: LocalTime? = java.time.LocalTime.parse("08:30:15"),
-  /**
-   * The `interval` property.
-   */
-  @SerialName("interval")
-  @Contextual
-  val interval: Duration? = java.time.Duration.parse("PT1H30M"),
-  /**
-   * The `token` property.
-   */
-  @SerialName("token")
-  val token: ByteArray? = java.util.Base64.getDecoder().decode("aGVsbG8="),
-  /**
-   * The `gateway` property.
-   */
-  @SerialName("gateway")
-  @Serializable(with = com.example.petstore.Ipv4StringSerializer::class)
-  val gateway: String? = "192.0.2.1",
-  /**
-   * The `relay` property.
-   */
-  @SerialName("relay")
-  @Serializable(with = com.example.petstore.Ipv6StringSerializer::class)
-  val relay: String? = "2001:db8::1",
-  /**
-   * The `fee` property.
-   */
-  @SerialName("fee")
-  @Contextual
-  val fee: BigDecimal? = java.math.BigDecimal("12.5"),
-  /**
-   * The `total` property.
-   */
-  @SerialName("total")
-  @Serializable(with = com.example.petstore.StringDecimalSerializer::class)
-  val total: BigDecimal? = java.math.BigDecimal("7.25"),
-  /**
-   * The `createdOn` property.
-   */
-  @SerialName("createdOn")
-  @Contextual
-  val createdOn: LocalDate? = java.time.LocalDate.parse("2024-01-02"),
-  /**
-   * The `createdAt` property.
-   */
-  @SerialName("createdAt")
-  @Contextual
-  val createdAt: OffsetDateTime? = java.time.OffsetDateTime.parse("2024-01-02T03:04:05Z"),
+    /**
+     * The `identifier` property.
+     */
+    @SerialName("identifier")
+    @Contextual
+    val identifier: Uuid? = kotlin.uuid.Uuid.parse("3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f"),
+    /**
+     * The `homepage` property.
+     */
+    @SerialName("homepage")
+    @Contextual
+    val homepage: URI? = java.net.URI.create("https://example.com/start"),
+    /**
+     * The `alarm` property.
+     */
+    @SerialName("alarm")
+    @Contextual
+    val alarm: LocalTime? = java.time.LocalTime.parse("08:30:15"),
+    /**
+     * The `interval` property.
+     */
+    @SerialName("interval")
+    @Contextual
+    val interval: Duration? = java.time.Duration.parse("PT1H30M"),
+    /**
+     * The `token` property.
+     */
+    @SerialName("token")
+    val token: ByteArray? =
+        java.util.Base64
+            .getDecoder()
+            .decode("aGVsbG8="),
+    /**
+     * The `gateway` property.
+     */
+    @SerialName("gateway")
+    @Serializable(with = com.example.petstore.Ipv4StringSerializer::class)
+    val gateway: String? = "192.0.2.1",
+    /**
+     * The `relay` property.
+     */
+    @SerialName("relay")
+    @Serializable(with = com.example.petstore.Ipv6StringSerializer::class)
+    val relay: String? = "2001:db8::1",
+    /**
+     * The `fee` property.
+     */
+    @SerialName("fee")
+    @Contextual
+    val fee: BigDecimal? = java.math.BigDecimal("12.5"),
+    /**
+     * The `total` property.
+     */
+    @SerialName("total")
+    @Serializable(with = com.example.petstore.StringDecimalSerializer::class)
+    val total: BigDecimal? = java.math.BigDecimal("7.25"),
+    /**
+     * The `createdOn` property.
+     */
+    @SerialName("createdOn")
+    @Contextual
+    val createdOn: LocalDate? = java.time.LocalDate.parse("2024-01-02"),
+    /**
+     * The `createdAt` property.
+     */
+    @SerialName("createdAt")
+    @Contextual
+    val createdAt: OffsetDateTime? = java.time.OffsetDateTime.parse("2024-01-02T03:04:05Z"),
 ) {
+    /* Kotlin's synthesized data-class equals/hashCode compare Array and
+     * ByteArray by reference identity (and List<ByteArray> bottoms out in
+     * reference-equal elements), so two instances decoded from identical JSON
+     * would not be equal and would hash differently. The overrides below route
+     * those fields through contentEquals/contentHashCode (element-wise for
+     * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
+     * class would treat 1.5 and 1.50 as different) while every other field keeps
+     * ordinary == semantics. */
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+        other as FormatDefaults
+        if (identifier != other.identifier) return false
+        if (homepage != other.homepage) return false
+        if (alarm == null) {
+            if (other.alarm != null) return false
+        } else if (!alarm.equals(other.alarm)) {
+            return false
+        }
+        if (interval == null) {
+            if (other.interval != null) return false
+        } else if (!interval.equals(other.interval)) {
+            return false
+        }
+        if (token != null) {
+            if (other.token == null) return false
+            if (!token.contentEquals(other.token)) return false
+        } else if (other.token != null) {
+            return false
+        }
+        if (gateway != other.gateway) return false
+        if (relay != other.relay) return false
+        if (fee != null) {
+            if (other.fee == null) return false
+            if (fee.compareTo(other.fee) != 0) return false
+        } else if (other.fee != null) {
+            return false
+        }
+        if (total != null) {
+            if (other.total == null) return false
+            if (total.compareTo(other.total) != 0) return false
+        } else if (other.total != null) {
+            return false
+        }
+        if (createdOn == null) {
+            if (other.createdOn != null) return false
+        } else if (!createdOn.equals(other.createdOn)) {
+            return false
+        }
+        if (createdAt == null) {
+            if (other.createdAt != null) return false
+        } else if (!createdAt.equals(other.createdAt)) {
+            return false
+        }
+        return true
+    }
 
-  /* Kotlin's synthesized data-class equals/hashCode compare Array and
-   * ByteArray by reference identity (and List<ByteArray> bottoms out in
-   * reference-equal elements), so two instances decoded from identical JSON
-   * would not be equal and would hash differently. The overrides below route
-   * those fields through contentEquals/contentHashCode (element-wise for
-   * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
-   * class would treat 1.5 and 1.50 as different) while every other field keeps
-   * ordinary == semantics. */
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (other == null || this::class != other::class) return false
-    other as FormatDefaults
-    if (identifier != other.identifier) return false
-    if (homepage != other.homepage) return false
-    if (alarm == null) {
-      if (other.alarm != null) return false
-    } else if (!alarm.equals(other.alarm)) {
-      return false
+    override fun hashCode(): Int {
+        var result = 0
+        result = 31 * result + (identifier?.hashCode() ?: 0)
+        result = 31 * result + (homepage?.hashCode() ?: 0)
+        result = 31 * result + (alarm?.hashCode() ?: 0)
+        result = 31 * result + (interval?.hashCode() ?: 0)
+        result = 31 * result + (token?.contentHashCode() ?: 0)
+        result = 31 * result + (gateway?.hashCode() ?: 0)
+        result = 31 * result + (relay?.hashCode() ?: 0)
+        result = 31 * result + (fee?.stripTrailingZeros()?.hashCode() ?: 0)
+        result = 31 * result + (total?.stripTrailingZeros()?.hashCode() ?: 0)
+        result = 31 * result + (createdOn?.hashCode() ?: 0)
+        result = 31 * result + (createdAt?.hashCode() ?: 0)
+        return result
     }
-    if (interval == null) {
-      if (other.interval != null) return false
-    } else if (!interval.equals(other.interval)) {
-      return false
-    }
-    if (token != null) {
-      if (other.token == null) return false
-      if (!token.contentEquals(other.token)) return false
-    } else if (other.token != null) {
-      return false
-    }
-    if (gateway != other.gateway) return false
-    if (relay != other.relay) return false
-    if (fee != null) {
-      if (other.fee == null) return false
-      if (fee.compareTo(other.fee) != 0) return false
-    } else if (other.fee != null) {
-      return false
-    }
-    if (total != null) {
-      if (other.total == null) return false
-      if (total.compareTo(other.total) != 0) return false
-    } else if (other.total != null) {
-      return false
-    }
-    if (createdOn == null) {
-      if (other.createdOn != null) return false
-    } else if (!createdOn.equals(other.createdOn)) {
-      return false
-    }
-    if (createdAt == null) {
-      if (other.createdAt != null) return false
-    } else if (!createdAt.equals(other.createdAt)) {
-      return false
-    }
-    return true
-  }
-
-  override fun hashCode(): Int {
-    var result = 0
-    result = 31 * result + (identifier?.hashCode() ?: 0)
-    result = 31 * result + (homepage?.hashCode() ?: 0)
-    result = 31 * result + (alarm?.hashCode() ?: 0)
-    result = 31 * result + (interval?.hashCode() ?: 0)
-    result = 31 * result + (token?.contentHashCode() ?: 0)
-    result = 31 * result + (gateway?.hashCode() ?: 0)
-    result = 31 * result + (relay?.hashCode() ?: 0)
-    result = 31 * result + (fee?.stripTrailingZeros()?.hashCode() ?: 0)
-    result = 31 * result + (total?.stripTrailingZeros()?.hashCode() ?: 0)
-    result = 31 * result + (createdOn?.hashCode() ?: 0)
-    result = 31 * result + (createdAt?.hashCode() ?: 0)
-    return result
-  }
 
   /* The synthesized data-class toString prints ByteArray fields as an
    * identity hash (`[B@1b6d3586`), omits the @Transient additionalProperties
@@ -176,26 +175,26 @@ data class FormatDefaults(
    * data-class shape but renders byte data by content, containers
    * element-wise and appends additionalProperties. A `format: password`
    * property prints as `***`. */
-  override fun toString(): String =
-    listOf(
-      "identifier=" + renderForToString(identifier),
-      "homepage=" + renderForToString(homepage),
-      "alarm=" + renderForToString(alarm),
-      "interval=" + renderForToString(interval),
-      "token=" + renderForToString(token),
-      "gateway=" + renderForToString(gateway),
-      "relay=" + renderForToString(relay),
-      "fee=" + renderForToString(fee),
-      "total=" + renderForToString(total),
-      "createdOn=" + renderForToString(createdOn),
-      "createdAt=" + renderForToString(createdAt),
-    ).joinToString(", ", "FormatDefaults(", ")")
+    override fun toString(): String =
+        listOf(
+            "identifier=" + renderForToString(identifier),
+            "homepage=" + renderForToString(homepage),
+            "alarm=" + renderForToString(alarm),
+            "interval=" + renderForToString(interval),
+            "token=" + renderForToString(token),
+            "gateway=" + renderForToString(gateway),
+            "relay=" + renderForToString(relay),
+            "fee=" + renderForToString(fee),
+            "total=" + renderForToString(total),
+            "createdOn=" + renderForToString(createdOn),
+            "createdAt=" + renderForToString(createdAt),
+        ).joinToString(", ", "FormatDefaults(", ")")
 
-  private fun renderForToString(value: Any?): String =
-    when (value) {
-      is ByteArray -> value.contentToString()
-      is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
-      is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> value.toString()
-    }
+    private fun renderForToString(value: Any?): String =
+        when (value) {
+            is ByteArray -> value.contentToString()
+            is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
+            is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> value.toString()
+        }
 }

@@ -9,43 +9,39 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from typing import Dict, List, Optional
+
+from pydantic import ConfigDict, Field, StrictBool, StrictStr
+
 from petstore_client._duration import ProtobufDuration
-from petstore_client._types import CalendarDate
-from petstore_client._types import Int32
-from petstore_client._types import LaxFloat
-from petstore_client._types import OffsetDateTime
-from pydantic import StrictBool
-from pydantic import StrictStr
-from typing import Dict
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from petstore_client._types import (
+    ApiModel,
+    CalendarDate,
+    Int32,
+    LaxFloat,
+    OffsetDateTime,
+    hash_model,
+)
+
 
 class SetPetPreferencesRequest(ApiModel):
     """
     SetPetPreferencesRequest
     """
 
-    nickname: StrictStr = Field(alias='nickname')
-    tags: Optional[List[StrictStr]] = Field(default=None, alias='tags')
-    note: Optional[StrictStr] = Field(default=None, alias='note')
-    renewal_date: Optional[CalendarDate] = Field(default=None, alias='renewalDate')
-    reminder: Optional[OffsetDateTime] = Field(default=None, alias='reminder')
-    interval_days: Optional[Int32] = Field(default=None, alias='intervalDays')
-    ratio: Optional[LaxFloat] = Field(default=None, alias='ratio')
-    urgent: Optional[StrictBool] = Field(default=None, alias='urgent')
-    snooze: Optional[ProtobufDuration] = Field(default=None, alias='snooze')
-    route: Optional[StrictStr] = Field(default=None, alias='route')
-    aliases: Optional[List[StrictStr]] = Field(default=None, alias='aliases')
-    limits: Optional[Dict[str, Int32]] = Field(default=None, alias='limits')
-    labels: Optional[List[StrictStr]] = Field(default=None, alias='labels')
+    nickname: StrictStr = Field(alias="nickname")
+    tags: Optional[List[StrictStr]] = Field(default=None, alias="tags")
+    note: Optional[StrictStr] = Field(default=None, alias="note")
+    renewal_date: Optional[CalendarDate] = Field(default=None, alias="renewalDate")
+    reminder: Optional[OffsetDateTime] = Field(default=None, alias="reminder")
+    interval_days: Optional[Int32] = Field(default=None, alias="intervalDays")
+    ratio: Optional[LaxFloat] = Field(default=None, alias="ratio")
+    urgent: Optional[StrictBool] = Field(default=None, alias="urgent")
+    snooze: Optional[ProtobufDuration] = Field(default=None, alias="snooze")
+    route: Optional[StrictStr] = Field(default=None, alias="route")
+    aliases: Optional[List[StrictStr]] = Field(default=None, alias="aliases")
+    limits: Optional[Dict[str, Int32]] = Field(default=None, alias="limits")
+    labels: Optional[List[StrictStr]] = Field(default=None, alias="labels")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -60,35 +56,40 @@ class SetPetPreferencesRequest(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _SetPetPreferencesRequestDictRequired = typing.TypedDict(
-    '_SetPetPreferencesRequestDictRequired',
+    "_SetPetPreferencesRequestDictRequired",
     {
-        'nickname': 'StrictStr',
+        "nickname": "StrictStr",
     },
 )
 
 _SetPetPreferencesRequestDictOptional = typing.TypedDict(
-    '_SetPetPreferencesRequestDictOptional',
+    "_SetPetPreferencesRequestDictOptional",
     {
-        'tags': 'Optional[List[StrictStr]]',
-        'note': 'Optional[StrictStr]',
-        'renewalDate': 'Optional[CalendarDate]',
-        'reminder': 'Optional[OffsetDateTime]',
-        'intervalDays': 'Optional[Int32]',
-        'ratio': 'Optional[LaxFloat]',
-        'urgent': 'Optional[StrictBool]',
-        'snooze': 'Optional[ProtobufDuration]',
-        'route': 'Optional[StrictStr]',
-        'aliases': 'Optional[List[StrictStr]]',
-        'limits': 'Optional[Dict[str, Int32]]',
-        'labels': 'Optional[List[StrictStr]]',
+        "tags": "Optional[List[StrictStr]]",
+        "note": "Optional[StrictStr]",
+        "renewalDate": "Optional[CalendarDate]",
+        "reminder": "Optional[OffsetDateTime]",
+        "intervalDays": "Optional[Int32]",
+        "ratio": "Optional[LaxFloat]",
+        "urgent": "Optional[StrictBool]",
+        "snooze": "Optional[ProtobufDuration]",
+        "route": "Optional[StrictStr]",
+        "aliases": "Optional[List[StrictStr]]",
+        "limits": "Optional[Dict[str, Int32]]",
+        "labels": "Optional[List[StrictStr]]",
     },
     total=False,
 )
 
-class SetPetPreferencesRequestDict(_SetPetPreferencesRequestDictRequired, _SetPetPreferencesRequestDictOptional):
+
+class SetPetPreferencesRequestDict(
+    _SetPetPreferencesRequestDictRequired, _SetPetPreferencesRequestDictOptional
+):
     """The dict form of :class:`SetPetPreferencesRequest`."""
+
 
 SetPetPreferencesRequest.model_rebuild(raise_errors=False)

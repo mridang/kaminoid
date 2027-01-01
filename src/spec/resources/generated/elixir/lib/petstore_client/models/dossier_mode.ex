@@ -17,12 +17,12 @@ defmodule PetstoreClient.Models.DossierMode do
   """
 
   @typedoc "One of the allowed enum atoms for DossierMode."
-  @type t :: :"default" | :"strict"
+  @type t :: :default | :strict
   @doc "Represents the value \"default\"."
-  def default, do: :"default"
+  def default, do: :default
 
   @doc "Represents the value \"strict\"."
-  def strict, do: :"strict"
+  def strict, do: :strict
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -32,8 +32,8 @@ defmodule PetstoreClient.Models.DossierMode do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:"default"), do: "default"
-  def value(:"strict"), do: "strict"
+  def value(:default), do: "default"
+  def value(:strict), do: "strict"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.DossierMode do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("default"), do: :"default"
-  def from_value("strict"), do: :"strict"
+  def from_value("default"), do: :default
+  def from_value("strict"), do: :strict
   def from_value(value), do: {:error, value}
 end

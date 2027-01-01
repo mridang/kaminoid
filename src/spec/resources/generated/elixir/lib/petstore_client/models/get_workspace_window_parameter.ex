@@ -96,5 +96,4 @@ defmodule PetstoreClient.Models.GetWorkspaceWindowParameter do
       from: "String.t()"
     }
   end
-
 end

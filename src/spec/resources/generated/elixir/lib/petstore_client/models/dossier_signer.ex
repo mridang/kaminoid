@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.DossierSigner do
       initials: "String.t()"
     }
   end
-
 end

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Square. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Square.Builder.class)
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
@@ -23,9 +23,7 @@ import javax.annotation.Nullable;
     defaultImpl = Square.class)
 public class Square extends Shape {
 
-  /**
-   * The {@code side} property.
-   */
+  /** The {@code side} property. */
   @JsonProperty("side")
   public final Double side;
 
@@ -42,10 +40,11 @@ public class Square extends Shape {
    * constructor, the builder and deserialization alike. A collection is copied into an
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Square(Builder builder) {
-    super(java.util.Objects.requireNonNull(builder.shapeType, "shapeType is required"), builder.label);
+    super(
+        java.util.Objects.requireNonNull(builder.shapeType, "shapeType is required"),
+        builder.label);
     builder.requireNullableProperties();
-    this.side =
-        java.util.Objects.requireNonNull(builder.side, "side is required");
+    this.side = java.util.Objects.requireNonNull(builder.side, "side is required");
   }
 
   /**
@@ -58,8 +57,8 @@ public class Square extends Shape {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -93,7 +92,8 @@ public class Square extends Shape {
      * @return this builder
      */
     @JsonProperty("shapeType")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder shapeType(String shapeType) {
       this.shapeType = shapeType;
       return this;
@@ -118,15 +118,15 @@ public class Square extends Shape {
      * @return this builder
      */
     @JsonProperty("side")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder side(Double side) {
       this.side = side;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -153,7 +153,9 @@ public class Square extends Shape {
     if (!(o instanceof Square other)) {
       return false;
     }
-    return java.util.Objects.equals(this.shapeType, other.shapeType) && java.util.Objects.equals(this.label, other.label) && java.util.Objects.equals(this.side, other.side);
+    return java.util.Objects.equals(this.shapeType, other.shapeType)
+        && java.util.Objects.equals(this.label, other.label)
+        && java.util.Objects.equals(this.side, other.side);
   }
 
   @Override

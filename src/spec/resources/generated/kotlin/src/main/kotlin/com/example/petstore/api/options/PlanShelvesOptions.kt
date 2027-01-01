@@ -1,7 +1,7 @@
 package com.example.petstore.api.options
 
-import com.example.petstore.models.ShelfSlot
 import com.example.petstore.models.ShelfLabel
+import com.example.petstore.models.ShelfSlot
 
 /**
  * Options for the planShelves operation.

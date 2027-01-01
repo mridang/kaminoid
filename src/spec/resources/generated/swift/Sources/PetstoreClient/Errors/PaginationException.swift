@@ -17,21 +17,21 @@ import Foundation
 /// complete and correct. A failed page request raises the SDK error of that
 /// failure instead.
 public struct PaginationException: OpenAPIException, LocalizedError {
-    /// The detail message. It says what made the list impossible to follow and
-    /// never holds a query string.
-    public let message: String
+  /// The detail message. It says what made the list impossible to follow and
+  /// never holds a query string.
+  public let message: String
 
-    /// The path of the request whose response could not be followed, without
-    /// its query, or nil when it is not known.
-    public let requestPath: String?
+  /// The path of the request whose response could not be followed, without
+  /// its query, or nil when it is not known.
+  public let requestPath: String?
 
-    /// Creates an error.
-    public init(message: String, requestPath: String? = nil) {
-        self.message = message
-        self.requestPath = requestPath
-    }
+  /// Creates an error.
+  public init(message: String, requestPath: String? = nil) {
+    self.message = message
+    self.requestPath = requestPath
+  }
 
-    public var errorDescription: String? {
-        return message
-    }
+  public var errorDescription: String? {
+    return message
+  }
 }

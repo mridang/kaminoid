@@ -9,20 +9,15 @@
 
 package com.example.petstore.auth.oauth
 
-import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiClient
 import com.example.petstore.Clock
 import com.example.petstore.ResponseHeaders
 import com.example.petstore.SystemClock
-import com.example.petstore.errors.OAuth2TokenException
-import com.example.petstore.errors.SerializationException
 import com.example.petstore.auth.BaseAuthenticator
 import com.example.petstore.auth.HttpAwareAuthenticator
-import java.security.SecureRandom
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
-import java.util.Base64
-import java.util.concurrent.atomic.AtomicReference
+import com.example.petstore.errors.ApiException
+import com.example.petstore.errors.OAuth2TokenException
+import com.example.petstore.errors.SerializationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
@@ -32,6 +27,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.jsonObject
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /** Longest discovery cache lifetime honoured (one year). */
 private const val MAX_DISCOVERY_MAX_AGE_SECONDS: Long = 31_536_000L
@@ -81,9 +81,9 @@ open class OpenIdConnectAuthenticator(
     private val clientId: String,
     private val clientSecret: String,
     private val redirectUri: String,
-    scopes: List<String>
-) : BaseAuthenticator(), HttpAwareAuthenticator {
-
+    scopes: List<String>,
+) : BaseAuthenticator(),
+    HttpAwareAuthenticator {
     init {
         for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret)) {
             require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
@@ -228,11 +228,12 @@ open class OpenIdConnectAuthenticator(
             return cached
         }
 
-        val client = apiClient ?: throw IllegalStateException(
-            "ApiClient has not been injected. " +
-                "Ensure the Client constructor calls setApiClient() " +
-                "on HttpAwareAuthenticator before making API requests."
-        )
+        val client =
+            apiClient ?: throw IllegalStateException(
+                "ApiClient has not been injected. " +
+                    "Ensure the Client constructor calls setApiClient() " +
+                    "on HttpAwareAuthenticator before making API requests.",
+            )
 
         /* Discovery is an HTTP call like any other: a transport failure
          * propagates unchanged as NetworkException / NetworkTimeoutException. */
@@ -256,15 +257,16 @@ open class OpenIdConnectAuthenticator(
             )
         }
 
-        val discovery = try {
-            json.parseToJsonElement(response.body).jsonObject
-        } catch (_: IllegalArgumentException) {
+        val discovery =
+            try {
+                json.parseToJsonElement(response.body).jsonObject
+            } catch (_: IllegalArgumentException) {
             /* kotlinx.serialization.SerializationException extends
              * IllegalArgumentException, as does .jsonObject on a non-object.
              * Neither the message nor the cause is kept: the parser quotes a
              * "JSON input" excerpt of the body. */
-            throw SerializationException("OIDC discovery document is not a JSON object")
-        }
+                throw SerializationException("OIDC discovery document is not a JSON object")
+            }
         val authorizationEndpoint = requireEndpoint(discovery, "authorization_endpoint")
         val tokenEndpoint = requireEndpoint(discovery, "token_endpoint")
 
@@ -274,9 +276,10 @@ open class OpenIdConnectAuthenticator(
          * cleartext (client secret, code and refresh token travel to them, so clear text is
          * allowed only to a loopback host). */
         val wellKnown = "/.well-known/openid-configuration"
-        val issuer = (discovery["issuer"] as? kotlinx.serialization.json.JsonPrimitive)
-            ?.takeIf { it.isString }
-            ?.content
+        val issuer =
+            (discovery["issuer"] as? kotlinx.serialization.json.JsonPrimitive)
+                ?.takeIf { it.isString }
+                ?.content
         val comparable = openIdConnectUrl.endsWith(wellKnown)
         if (issuer == null ||
             (comparable && issuer.trimEnd('/') != openIdConnectUrl.removeSuffix(wellKnown).trimEnd('/'))
@@ -293,17 +296,18 @@ open class OpenIdConnectAuthenticator(
          * around the token manager of this authenticator, so the exchanged
          * session (tokens and the exchanged flag) survives it, as does a token
          * restored before the first discovery. */
-        val resolved = OAuth2AuthorizationCodeAuthenticator(
-            host = host,
-            clientId = clientId,
-            clientSecret = clientSecret,
-            authorizationUrl = authorizationEndpoint,
-            tokenUrl = tokenEndpoint,
-            redirectUri = redirectUri,
-            scopes = scopes,
-            refreshUrl = null,
-            tokenManager = tokenManager,
-        )
+        val resolved =
+            OAuth2AuthorizationCodeAuthenticator(
+                host = host,
+                clientId = clientId,
+                clientSecret = clientSecret,
+                authorizationUrl = authorizationEndpoint,
+                tokenUrl = tokenEndpoint,
+                redirectUri = redirectUri,
+                scopes = scopes,
+                refreshUrl = null,
+                tokenManager = tokenManager,
+            )
         /* The PKCE verifier of an authorization URL already handed out must survive rediscovery,
          * or the code that comes back could not be exchanged. */
         resolved.pkceVerifier = cached?.pkceVerifier
@@ -316,7 +320,10 @@ open class OpenIdConnectAuthenticator(
     /** The path of the discovery URL, the path a failed discovery request is reported with. */
     private fun discoveryPath(): String =
         try {
-            java.net.URI(openIdConnectUrl).rawPath?.takeIf { it.isNotEmpty() } ?: "/"
+            java.net
+                .URI(openIdConnectUrl)
+                .rawPath
+                ?.takeIf { it.isNotEmpty() } ?: "/"
         } catch (_: java.net.URISyntaxException) {
             "/"
         }
@@ -353,11 +360,14 @@ open class OpenIdConnectAuthenticator(
         if (!url.startsWith("http://", ignoreCase = true)) {
             return false
         }
-        val host = try {
-            java.net.URI.create(url).host
-        } catch (_: IllegalArgumentException) {
-            null
-        }
+        val host =
+            try {
+                java.net.URI
+                    .create(url)
+                    .host
+            } catch (_: IllegalArgumentException) {
+                null
+            }
         return host != null && LOOPBACK_HOST.matches(host)
     }
 
@@ -371,9 +381,13 @@ open class OpenIdConnectAuthenticator(
      */
     private fun parseMaxAge(headers: ResponseHeaders): Long {
         val cacheControl = headers["Cache-Control"] ?: return 86400L
-        val match = Regex("max-age=(\\d+)", RegexOption.IGNORE_CASE).find(cacheControl)
-            ?: return 86400L
-        return match.groupValues[1].toBigInteger().min(MAX_DISCOVERY_MAX_AGE_SECONDS.toBigInteger()).toLong()
+        val match =
+            Regex("max-age=(\\d+)", RegexOption.IGNORE_CASE).find(cacheControl)
+                ?: return 86400L
+        return match.groupValues[1]
+            .toBigInteger()
+            .min(MAX_DISCOVERY_MAX_AGE_SECONDS.toBigInteger())
+            .toLong()
     }
 
     /**
@@ -412,7 +426,11 @@ open class OpenIdConnectAuthenticator(
      *
      * @throws OAuth2TokenException when a claim does not hold
      */
-    private fun validateIdToken(idToken: String?, nonce: String?, issuer: String?) {
+    private fun validateIdToken(
+        idToken: String?,
+        nonce: String?,
+        issuer: String?,
+    ) {
         if (idToken == null) {
             return
         }
@@ -427,8 +445,9 @@ open class OpenIdConnectAuthenticator(
         if (!audienceContains(claims["aud"])) {
             throw OAuth2TokenException("The id_token audience does not contain the client id")
         }
-        val exp = (claims["exp"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
-            ?: throw OAuth2TokenException("The id_token is malformed")
+        val exp =
+            (claims["exp"] as? JsonPrimitive)?.takeIf { !it.isString }?.doubleOrNull
+                ?: throw OAuth2TokenException("The id_token is malformed")
         if (clock.now().epochSeconds >= exp + ID_TOKEN_CLOCK_SKEW_SECONDS) {
             throw OAuth2TokenException("The id_token has expired")
         }
@@ -443,13 +462,12 @@ open class OpenIdConnectAuthenticator(
         return try {
             json.parseToJsonElement(String(Base64.getUrlDecoder().decode(parts[1]), Charsets.UTF_8)).jsonObject
         } catch (_: IllegalArgumentException) {
-            /* Bad base64url, bad JSON and a payload that is not an object all land here. */
+            // Bad base64url, bad JSON and a payload that is not an object all land here.
             throw OAuth2TokenException("The id_token is malformed")
         }
     }
 
-    private fun stringClaim(claim: JsonElement?): String? =
-        (claim as? JsonPrimitive)?.takeIf { it.isString }?.content
+    private fun stringClaim(claim: JsonElement?): String? = (claim as? JsonPrimitive)?.takeIf { it.isString }?.content
 
     private fun audienceContains(aud: JsonElement?): Boolean =
         when (aud) {
@@ -466,9 +484,7 @@ open class OpenIdConnectAuthenticator(
 
     override fun getHost(): String = host
 
-    override suspend fun getAuthHeaders(): Map<String, String> {
-        return resolveDelegate().getAuthHeaders()
-    }
+    override suspend fun getAuthHeaders(): Map<String, String> = resolveDelegate().getAuthHeaders()
 
     /**
      * Returns a string representation that redacts the client secret so

@@ -105,10 +105,10 @@ func NewDigestAuthenticator(host, username, password string) (*DigestAuthenticat
 	}
 	return &DigestAuthenticator{
 		BaseAuthenticator: NewBaseAuthenticator(),
-		host:     host,
-		username: username,
-		password: password,
-		state:    &digestState{},
+		host:              host,
+		username:          username,
+		password:          password,
+		state:             &digestState{},
 	}, nil
 }
 

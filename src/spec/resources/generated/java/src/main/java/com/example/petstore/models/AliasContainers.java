@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,79 +18,59 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 /** AliasContainers. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = AliasContainers.Builder.class)
 public class AliasContainers {
 
-  /**
-   * The {@code ids} property.
-   */
+  /** The {@code ids} property. */
   @JsonProperty("ids")
   @Nullable
   public final List<String> ids;
 
-  /**
-   * The {@code uniqueIds} property.
-   */
+  /** The {@code uniqueIds} property. */
   @JsonProperty("uniqueIds")
   @Nullable
   public final Set<String> uniqueIds;
 
-  /**
-   * The {@code idsByName} property.
-   */
+  /** The {@code idsByName} property. */
   @JsonProperty("idsByName")
   @Nullable
   public final Map<String, String> idsByName;
 
-  /**
-   * The {@code sessions} property.
-   */
+  /** The {@code sessions} property. */
   @JsonProperty("sessions")
   @Nullable
   public final List<UUID> sessions;
 
-  /**
-   * The {@code bags} property.
-   */
+  /** The {@code bags} property. */
   @JsonProperty("bags")
   @Nullable
   public final List<Object> bags;
 
-  /**
-   * The {@code bagsByName} property.
-   */
+  /** The {@code bagsByName} property. */
   @JsonProperty("bagsByName")
   @Nullable
   public final Map<String, Object> bagsByName;
 
-  /**
-   * A described alias of a free-form object.
-   */
+  /** A described alias of a free-form object. */
   @JsonProperty("describedBag")
   @Nullable
   public final Object describedBag;
 
-  /**
-   * The {@code describedBags} property.
-   */
+  /** The {@code describedBags} property. */
   @JsonProperty("describedBags")
   @Nullable
   public final List<Object> describedBags;
 
-  /**
-   * The {@code wrappedNotes} property.
-   */
+  /** The {@code wrappedNotes} property. */
   @JsonProperty("wrappedNotes")
   @Nullable
   public final List<Note> wrappedNotes;
 
-  /**
-   * The {@code bagsOrNone} property.
-   */
+  /** The {@code bagsOrNone} property. */
   @JsonProperty("bagsOrNone")
   @Nullable
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
   public final List<Object> bagsOrNone;
 
   /**
@@ -107,25 +88,47 @@ public class AliasContainers {
   private AliasContainers(Builder builder) {
     builder.requireNullableProperties();
     this.ids =
-        builder.ids == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.ids));
+        builder.ids == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.ids));
     this.uniqueIds =
-        builder.uniqueIds == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.uniqueIds));
+        builder.uniqueIds == null
+            ? null
+            : java.util.Collections.unmodifiableSet(
+                new java.util.LinkedHashSet<>(builder.uniqueIds));
     this.idsByName =
-        builder.idsByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.idsByName));
+        builder.idsByName == null
+            ? null
+            : java.util.Collections.unmodifiableMap(
+                new java.util.LinkedHashMap<>(builder.idsByName));
     this.sessions =
-        builder.sessions == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.sessions));
+        builder.sessions == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.sessions));
     this.bags =
-        builder.bags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.bags));
+        builder.bags == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.bags));
     this.bagsByName =
-        builder.bagsByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.bagsByName));
-    this.describedBag =
-        builder.describedBag;
+        builder.bagsByName == null
+            ? null
+            : java.util.Collections.unmodifiableMap(
+                new java.util.LinkedHashMap<>(builder.bagsByName));
+    this.describedBag = builder.describedBag;
     this.describedBags =
-        builder.describedBags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.describedBags));
+        builder.describedBags == null
+            ? null
+            : java.util.Collections.unmodifiableList(
+                new java.util.ArrayList<>(builder.describedBags));
     this.wrappedNotes =
-        builder.wrappedNotes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.wrappedNotes));
+        builder.wrappedNotes == null
+            ? null
+            : java.util.Collections.unmodifiableList(
+                new java.util.ArrayList<>(builder.wrappedNotes));
     this.bagsOrNone =
-        builder.bagsOrNone == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.bagsOrNone));
+        builder.bagsOrNone == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.bagsOrNone));
   }
 
   /**
@@ -138,8 +141,8 @@ public class AliasContainers {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -190,7 +193,10 @@ public class AliasContainers {
      */
     @JsonProperty("ids")
     public Builder ids(@Nullable List<String> ids) {
-      this.ids = ids == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(ids));
+      this.ids =
+          ids == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(ids));
       return this;
     }
 
@@ -202,7 +208,10 @@ public class AliasContainers {
      */
     @JsonProperty("uniqueIds")
     public Builder uniqueIds(@Nullable Set<String> uniqueIds) {
-      this.uniqueIds = uniqueIds == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(uniqueIds));
+      this.uniqueIds =
+          uniqueIds == null
+              ? null
+              : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(uniqueIds));
       return this;
     }
 
@@ -214,7 +223,10 @@ public class AliasContainers {
      */
     @JsonProperty("idsByName")
     public Builder idsByName(@Nullable Map<String, String> idsByName) {
-      this.idsByName = idsByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(idsByName));
+      this.idsByName =
+          idsByName == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(idsByName));
       return this;
     }
 
@@ -226,7 +238,10 @@ public class AliasContainers {
      */
     @JsonProperty("sessions")
     public Builder sessions(@Nullable List<UUID> sessions) {
-      this.sessions = sessions == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(sessions));
+      this.sessions =
+          sessions == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(sessions));
       return this;
     }
 
@@ -238,7 +253,10 @@ public class AliasContainers {
      */
     @JsonProperty("bags")
     public Builder bags(@Nullable List<Object> bags) {
-      this.bags = bags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(bags));
+      this.bags =
+          bags == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(bags));
       return this;
     }
 
@@ -250,7 +268,10 @@ public class AliasContainers {
      */
     @JsonProperty("bagsByName")
     public Builder bagsByName(@Nullable Map<String, Object> bagsByName) {
-      this.bagsByName = bagsByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(bagsByName));
+      this.bagsByName =
+          bagsByName == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(bagsByName));
       return this;
     }
 
@@ -274,7 +295,10 @@ public class AliasContainers {
      */
     @JsonProperty("describedBags")
     public Builder describedBags(@Nullable List<Object> describedBags) {
-      this.describedBags = describedBags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(describedBags));
+      this.describedBags =
+          describedBags == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(describedBags));
       return this;
     }
 
@@ -286,7 +310,10 @@ public class AliasContainers {
      */
     @JsonProperty("wrappedNotes")
     public Builder wrappedNotes(@Nullable List<Note> wrappedNotes) {
-      this.wrappedNotes = wrappedNotes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(wrappedNotes));
+      this.wrappedNotes =
+          wrappedNotes == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(wrappedNotes));
       return this;
     }
 
@@ -298,7 +325,10 @@ public class AliasContainers {
      */
     @JsonProperty("bagsOrNone")
     public Builder bagsOrNone(@Nullable List<Object> bagsOrNone) {
-      this.bagsOrNone = bagsOrNone == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(bagsOrNone));
+      this.bagsOrNone =
+          bagsOrNone == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(bagsOrNone));
       this.bagsOrNoneIsSet = true;
       return this;
     }
@@ -335,12 +365,34 @@ public class AliasContainers {
     if (!(o instanceof AliasContainers other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.ids, other.ids) && com.example.petstore.ObjectSerializer.structuralEquals(this.uniqueIds, other.uniqueIds) && com.example.petstore.ObjectSerializer.structuralEquals(this.idsByName, other.idsByName) && com.example.petstore.ObjectSerializer.structuralEquals(this.sessions, other.sessions) && com.example.petstore.ObjectSerializer.structuralEquals(this.bags, other.bags) && com.example.petstore.ObjectSerializer.structuralEquals(this.bagsByName, other.bagsByName) && java.util.Objects.equals(this.describedBag, other.describedBag) && com.example.petstore.ObjectSerializer.structuralEquals(this.describedBags, other.describedBags) && com.example.petstore.ObjectSerializer.structuralEquals(this.wrappedNotes, other.wrappedNotes) && com.example.petstore.ObjectSerializer.structuralEquals(this.bagsOrNone, other.bagsOrNone);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.ids, other.ids)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.uniqueIds, other.uniqueIds)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.idsByName, other.idsByName)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.sessions, other.sessions)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.bags, other.bags)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.bagsByName, other.bagsByName)
+        && java.util.Objects.equals(this.describedBag, other.describedBag)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.describedBags, other.describedBags)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.wrappedNotes, other.wrappedNotes)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.bagsOrNone, other.bagsOrNone);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(ids), com.example.petstore.ObjectSerializer.structuralHashCode(uniqueIds), com.example.petstore.ObjectSerializer.structuralHashCode(idsByName), com.example.petstore.ObjectSerializer.structuralHashCode(sessions), com.example.petstore.ObjectSerializer.structuralHashCode(bags), com.example.petstore.ObjectSerializer.structuralHashCode(bagsByName), describedBag, com.example.petstore.ObjectSerializer.structuralHashCode(describedBags), com.example.petstore.ObjectSerializer.structuralHashCode(wrappedNotes), com.example.petstore.ObjectSerializer.structuralHashCode(bagsOrNone));
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(ids),
+        com.example.petstore.ObjectSerializer.structuralHashCode(uniqueIds),
+        com.example.petstore.ObjectSerializer.structuralHashCode(idsByName),
+        com.example.petstore.ObjectSerializer.structuralHashCode(sessions),
+        com.example.petstore.ObjectSerializer.structuralHashCode(bags),
+        com.example.petstore.ObjectSerializer.structuralHashCode(bagsByName),
+        describedBag,
+        com.example.petstore.ObjectSerializer.structuralHashCode(describedBags),
+        com.example.petstore.ObjectSerializer.structuralHashCode(wrappedNotes),
+        com.example.petstore.ObjectSerializer.structuralHashCode(bagsOrNone));
   }
 
   @Override
@@ -348,15 +400,22 @@ public class AliasContainers {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("ids=").append(com.example.petstore.ObjectSerializer.structuralToString(ids));
-    sb.append(", uniqueIds=").append(com.example.petstore.ObjectSerializer.structuralToString(uniqueIds));
-    sb.append(", idsByName=").append(com.example.petstore.ObjectSerializer.structuralToString(idsByName));
-    sb.append(", sessions=").append(com.example.petstore.ObjectSerializer.structuralToString(sessions));
+    sb.append(", uniqueIds=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(uniqueIds));
+    sb.append(", idsByName=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(idsByName));
+    sb.append(", sessions=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(sessions));
     sb.append(", bags=").append(com.example.petstore.ObjectSerializer.structuralToString(bags));
-    sb.append(", bagsByName=").append(com.example.petstore.ObjectSerializer.structuralToString(bagsByName));
+    sb.append(", bagsByName=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(bagsByName));
     sb.append(", describedBag=").append(describedBag);
-    sb.append(", describedBags=").append(com.example.petstore.ObjectSerializer.structuralToString(describedBags));
-    sb.append(", wrappedNotes=").append(com.example.petstore.ObjectSerializer.structuralToString(wrappedNotes));
-    sb.append(", bagsOrNone=").append(com.example.petstore.ObjectSerializer.structuralToString(bagsOrNone));
+    sb.append(", describedBags=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(describedBags));
+    sb.append(", wrappedNotes=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(wrappedNotes));
+    sb.append(", bagsOrNone=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(bagsOrNone));
     sb.append("}");
     return sb.toString();
   }

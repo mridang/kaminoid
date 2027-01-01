@@ -13,9 +13,9 @@ package models
 
 // Quota is a model class generated from the OpenAPI schema.
 type Quota struct {
-	Rate *float64 `json:"rate,omitempty"`
-	History *[]Quota `json:"history,omitempty"`
-	Roles *map[string]QuotaRolesValue `json:"roles,omitempty"`
+	Rate    *float64                    `json:"rate,omitempty"`
+	History *[]Quota                    `json:"history,omitempty"`
+	Roles   *map[string]QuotaRolesValue `json:"roles,omitempty"`
 }
 
 // Equal reports whether this Quota is value-equal to other.

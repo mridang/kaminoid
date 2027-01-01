@@ -13,7 +13,7 @@ package models
 
 // UnexpectedFailure is a model class generated from the OpenAPI schema.
 type UnexpectedFailure struct {
-	Code *int32 `json:"code,omitempty"`
+	Code    *int32  `json:"code,omitempty"`
 	Message *string `json:"message,omitempty"`
 }
 
@@ -62,8 +62,7 @@ func (o UnexpectedFailure) WithoutMessage() UnexpectedFailure {
 
 // NewUnexpectedFailure creates a new UnexpectedFailure instance.
 func NewUnexpectedFailure() *UnexpectedFailure {
-	return &UnexpectedFailure{
-	}
+	return &UnexpectedFailure{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

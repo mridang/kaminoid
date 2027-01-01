@@ -13,26 +13,21 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class ParcelList(
-  /**
-   * The `pageSize` property.
-   */
-  @SerialName("page_size")
-  @Serializable(with = com.example.petstore.StrictLongSerializer::class)
-  val pageSize: Long? = null,
-  /**
-   * The `parcels` property.
-   */
-  @SerialName("parcels")
-  val parcels: List<ParcelListParcelsItem>? = null,
-) {
-}
+    /**
+     * The `pageSize` property.
+     */
+    @SerialName("page_size")
+    @Serializable(with = com.example.petstore.StrictLongSerializer::class)
+    val pageSize: Long? = null,
+    /**
+     * The `parcels` property.
+     */
+    @SerialName("parcels")
+    val parcels: List<ParcelListParcelsItem>? = null,
+)

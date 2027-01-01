@@ -39,7 +39,9 @@ impl<'de> serde::Deserialize<'de> for PetFoodType {
         match value.as_str() {
             "dry" => Ok(PetFoodType::Dry),
             "wet" => Ok(PetFoodType::Wet),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum PetFoodType"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum PetFoodType"
+            ))),
         }
     }
 }
@@ -47,9 +49,6 @@ impl<'de> serde::Deserialize<'de> for PetFoodType {
 impl PetFoodType {
     /// Returns all allowed values of PetFoodType.
     pub fn all_values() -> Vec<PetFoodType> {
-        vec![
-            PetFoodType::Dry,
-            PetFoodType::Wet,
-        ]
+        vec![PetFoodType::Dry, PetFoodType::Wet]
     }
 }

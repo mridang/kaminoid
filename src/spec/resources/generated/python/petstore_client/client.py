@@ -30,19 +30,23 @@ from petstore_client.api.problems_api import ProblemsApi, ProblemsApiProtocol
 from petstore_client.api.store_api import StoreApi, StoreApiProtocol
 from petstore_client.api.tasks_api import TasksApi, TasksApiProtocol
 
+
 def _from_environment(variable: str) -> Optional[str]:
     """The value of the environment variable ``variable``, or ``None`` when it is unset or empty."""
     return os.environ.get(variable) or None
 
+
 def _new_api_client(
-    transport_options: TransportOptions, pool_manager: Optional[Any], clock: Optional[Clock]
+    transport_options: TransportOptions,
+    pool_manager: Optional[Any],
+    clock: Optional[Clock],
 ) -> DefaultApiClient:
     """The transport the options ask for: urllib3, or httpx2 when ``async_transport`` is on."""
     if not transport_options.async_transport:
         return DefaultApiClient(transport_options, pool_manager, clock)
     if pool_manager is not None or transport_options.pool_manager is not None:
         raise ValueError(
-            'A caller-supplied pool_manager sends with urllib3; remove it or turn async_transport off'
+            "A caller-supplied pool_manager sends with urllib3; remove it or turn async_transport off"
         )
     try:
         from petstore_client._httpx_api_client import HttpxApiClient
@@ -51,6 +55,7 @@ def _new_api_client(
             'async_transport needs httpx2: install it with pip install "petstore-client[httpx2]"'
         ) from error
     return HttpxApiClient(transport_options, clock)
+
 
 class ClientProtocol(Protocol):
     """The contract of :class:`Client`: every API group typed as its group protocol,
@@ -141,11 +146,10 @@ class ClientProtocol(Protocol):
         """
         ...
 
-    def __enter__(self) -> 'ClientProtocol':
-        ...
+    def __enter__(self) -> "ClientProtocol": ...
 
-    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
-        ...
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None: ...
+
 
 class Client:
     """Unified entry point for all API services.
@@ -309,9 +313,11 @@ class Client:
             schemes["ssoAuth"] = sso_auth
         if partner_auth is not None:
             schemes["partnerAuth"] = partner_auth
-        credentials = ([authenticator] if authenticator is not None else []) + list(schemes.values())
+        credentials = ([authenticator] if authenticator is not None else []) + list(
+            schemes.values()
+        )
         if not credentials:
-            raise ValueError('At least one credential is required')
+            raise ValueError("At least one credential is required")
 
         if transport_options is None:
             transport_options = TransportOptions.builder().build()
@@ -339,29 +345,21 @@ class Client:
             api_client, config, authenticator, schemes
         )
         # API operations for the HealthApi group.
-        self.health: HealthApi = HealthApi(
-            api_client, config, authenticator, schemes
-        )
+        self.health: HealthApi = HealthApi(api_client, config, authenticator, schemes)
         # API operations for the NoticesApi group.
         self.notices: NoticesApi = NoticesApi(
             api_client, config, authenticator, schemes
         )
         # API operations for the PetApi group.
-        self.pet: PetApi = PetApi(
-            api_client, config, authenticator, schemes
-        )
+        self.pet: PetApi = PetApi(api_client, config, authenticator, schemes)
         # API operations for the ProblemsApi group.
         self.problems: ProblemsApi = ProblemsApi(
             api_client, config, authenticator, schemes
         )
         # API operations for the StoreApi group.
-        self.store: StoreApi = StoreApi(
-            api_client, config, authenticator, schemes
-        )
+        self.store: StoreApi = StoreApi(api_client, config, authenticator, schemes)
         # API operations for the TasksApi group.
-        self.tasks: TasksApi = TasksApi(
-            api_client, config, authenticator, schemes
-        )
+        self.tasks: TasksApi = TasksApi(api_client, config, authenticator, schemes)
         # The generic call of ``request``: the first credential is the client's authenticator.
         self._requests: BaseApi = BaseApi(api_client, config, credentials[0], schemes)
 
@@ -401,7 +399,9 @@ class Client:
             ValueError: If the method or the path is not accepted.
             ApiException: The typed error of the status of a non-2xx answer.
         """
-        return await self._requests._request(method, path, query, headers, body, options)
+        return await self._requests._request(
+            method, path, query, headers, body, options
+        )
 
     @classmethod
     def with_token(
@@ -414,7 +414,7 @@ class Client:
         call_hook: Optional[CallHook] = None,
         clock: Optional[Clock] = None,
         default_query_params: Optional[Mapping[str, Any]] = None,
-    ) -> 'Client':
+    ) -> "Client":
         """Creates a client authenticated with a Bearer token.
 
         Each credential is resolved once, here, in this order: the argument
@@ -443,26 +443,41 @@ class Client:
             ValueError: If the host or the token cannot be resolved, or both
                 ``access_token`` and ``token_provider`` are given.
         """
-        resolved_host = host if host is not None else _from_environment('SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL')
+        resolved_host = (
+            host
+            if host is not None
+            else _from_environment("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL")
+        )
         if resolved_host is None:
             raise ValueError(
-                'The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL'
+                "The API host is required: pass host or set SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"
             )
         if token_provider is not None:
             if access_token is not None:
-                raise ValueError('Pass either token or token_provider, not both')
-            authenticator = BearerAuthenticator(resolved_host, token_provider=token_provider)
+                raise ValueError("Pass either token or token_provider, not both")
+            authenticator = BearerAuthenticator(
+                resolved_host, token_provider=token_provider
+            )
         else:
             resolved_token = (
-                access_token if access_token is not None else _from_environment('SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN')
+                access_token
+                if access_token is not None
+                else _from_environment("SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN")
             )
             if resolved_token is None:
                 raise ValueError(
-                    'The access token is required: pass access_token or token_provider, '
-                    'or set SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN'
+                    "The access token is required: pass access_token or token_provider, "
+                    "or set SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN"
                 )
             authenticator = BearerAuthenticator(resolved_host, resolved_token)
-        return cls(authenticator, transport_options, pool_manager, call_hook, clock, default_query_params)
+        return cls(
+            authenticator,
+            transport_options,
+            pool_manager,
+            call_hook,
+            clock,
+            default_query_params,
+        )
 
     @classmethod
     def with_authenticator(
@@ -473,7 +488,7 @@ class Client:
         call_hook: Optional[CallHook] = None,
         clock: Optional[Clock] = None,
         default_query_params: Optional[Mapping[str, Any]] = None,
-    ) -> 'Client':
+    ) -> "Client":
         """Creates a client from a ready-made authenticator.
 
         This is the generic entry point for bespoke authentication strategies
@@ -495,7 +510,14 @@ class Client:
         Returns:
             Configured client instance.
         """
-        return cls(authenticator, transport_options, pool_manager, call_hook, clock, default_query_params)
+        return cls(
+            authenticator,
+            transport_options,
+            pool_manager,
+            call_hook,
+            clock,
+            default_query_params,
+        )
 
     def close(self) -> None:
         """Closes the client gracefully; calling it again does nothing.
@@ -507,7 +529,7 @@ class Client:
         """
         self._api_client.close()
 
-    def __enter__(self) -> 'Client':
+    def __enter__(self) -> "Client":
         return self
 
     def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:

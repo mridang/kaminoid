@@ -12,12 +12,12 @@
 package petstore
 
 import (
+	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"net/url"
 	"reflect"
-	"errors"
-	"math"
 	"strings"
 	"testing"
 	"time"

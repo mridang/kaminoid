@@ -98,5 +98,4 @@ defmodule PetstoreClient.Models.Error do
       message: "String.t()"
     }
   end
-
 end

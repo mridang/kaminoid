@@ -9,15 +9,16 @@
 
 from enum import Enum
 
+
 class Separator(str, Enum):
     """
     String enum whose values sanitise to an empty or colliding identifier
     """
 
-    SPACE_1 = ' '
-    VALUE_0040_0040 = '@@'
-    A_B = 'a-b'
-    A_B_2 = 'a_b'
+    SPACE_1 = " "
+    VALUE_0040_0040 = "@@"
+    A_B = "a-b"
+    A_B_2 = "a_b"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

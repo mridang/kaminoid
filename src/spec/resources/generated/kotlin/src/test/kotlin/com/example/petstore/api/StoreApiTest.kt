@@ -11,22 +11,22 @@
 
 package com.example.petstore.api
 
-import com.example.petstore.errors.ApiException
-import com.example.petstore.errors.SerializationException
 import com.example.petstore.*
-import com.example.petstore.models.*
+import com.example.petstore.FakeEngine
 import com.example.petstore.api.options.CreateAccountOptions
 import com.example.petstore.api.options.GetBySwatchOptions
 import com.example.petstore.api.options.GetInventoryOptions
-import com.example.petstore.api.options.GetOrderByTrackingIdOptions
 import com.example.petstore.api.options.GetMemo404ResponseHeaders
 import com.example.petstore.api.options.GetMemoResponseHeaders
 import com.example.petstore.api.options.GetMemoServerResponseHeaders
+import com.example.petstore.api.options.GetOrderByTrackingIdOptions
 import com.example.petstore.api.options.SearchStoreOptions
-import io.ktor.client.HttpClient
-import com.example.petstore.FakeEngine
+import com.example.petstore.errors.ApiException
+import com.example.petstore.errors.SerializationException
+import com.example.petstore.models.*
 import com.example.petstore.respond
 import com.example.petstore.toByteArray
+import io.ktor.client.HttpClient
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.runBlocking
@@ -39,17 +39,18 @@ import java.time.OffsetDateTime
 import java.time.ZoneOffset
 
 class StoreApiTest {
-
     companion object {
         private fun getBaseUrl(): String = ChasmContainer.getBaseUrl()
 
         // Share one ktor HttpClient across the suite — see PetApiTest for
         // why per-test client creation exhausts Chasm's connection limits.
         private val sharedApi: StoreApi by lazy {
-            val config = Configuration.builder()
-                .baseUrl(getBaseUrl())
-                .defaultHeader("Authorization", "Bearer test-token")
-                .build()
+            val config =
+                Configuration
+                    .builder()
+                    .baseUrl(getBaseUrl())
+                    .defaultHeader("Authorization", "Bearer test-token")
+                    .build()
             StoreApi(DefaultApiClient(), config)
         }
     }
@@ -73,21 +74,21 @@ class StoreApiTest {
     @Nested
     @DisplayName("Integration tests")
     inner class IntegrationTests {
-
         private val api: StoreApi get() = sharedApi
 
         @Test
         @Tag("operations117")
         @DisplayName("placing an order returns the placed order")
         fun testPlaceOrder() {
-            val order = Order(
-                id = 1L,
-                petId = 12345L,
-                quantity = 1,
-                shipDate = OffsetDateTime.now(ZoneOffset.UTC),
-                status = Order.StatusEnum.PLACED,
-                complete = false
-            )
+            val order =
+                Order(
+                    id = 1L,
+                    petId = 12345L,
+                    quantity = 1,
+                    shipDate = OffsetDateTime.now(ZoneOffset.UTC),
+                    status = Order.StatusEnum.PLACED,
+                    complete = false,
+                )
 
             val result = runBlocking { api.placeOrder(order) }
 
@@ -99,14 +100,15 @@ class StoreApiTest {
         @Tag("operations119")
         @DisplayName("place order with http info returns the full result with its status code")
         fun testPlaceOrderWithHttpInfo() {
-            val order = Order(
-                id = 1L,
-                petId = 12345L,
-                quantity = 1,
-                shipDate = OffsetDateTime.now(ZoneOffset.UTC),
-                status = Order.StatusEnum.PLACED,
-                complete = false
-            )
+            val order =
+                Order(
+                    id = 1L,
+                    petId = 12345L,
+                    quantity = 1,
+                    shipDate = OffsetDateTime.now(ZoneOffset.UTC),
+                    status = Order.StatusEnum.PLACED,
+                    complete = false,
+                )
 
             val result = runBlocking { api.placeOrderWithHttpInfo(order) }
 
@@ -147,15 +149,16 @@ class StoreApiTest {
         @Tag("operations110")
         @DisplayName("get Order By Id picks the status specific error class for each typed status route")
         fun testGetOrderByIdPicksTheStatusSpecificErrorClass() {
-            val cases = listOf(
-                400 to "BadRequestException",
-                401 to "UnauthorizedException",
-                403 to "ForbiddenException",
-                409 to "ConflictException",
-                418 to "ClientException",
-                422 to "UnprocessableEntityException",
-                502 to "BadGatewayException",
-            )
+            val cases =
+                listOf(
+                    400 to "BadRequestException",
+                    401 to "UnauthorizedException",
+                    403 to "ForbiddenException",
+                    409 to "ConflictException",
+                    418 to "ClientException",
+                    422 to "UnprocessableEntityException",
+                    502 to "BadGatewayException",
+                )
             for ((status, expected) in cases) {
                 val config = Configuration.builder().baseUrl("${getBaseUrl()}/test/status/$status").build()
                 val typedApi = StoreApi(DefaultApiClient(TransportOptions.builder().maxRetries(0).build()), config)
@@ -189,27 +192,33 @@ class StoreApiTest {
     @Nested
     @DisplayName("Mock tests")
     inner class MockTests {
-
         @Test
         @Tag("misc011")
         @DisplayName("an options object for an operation with no parameters accepts timeout headers and retries")
         fun anOptionsObjectForAnOperationWithNoParametersAcceptsTimeoutHeadersAndRetries() {
-            val built = com.example.petstore.api.options.GetInventoryOptions(timeout = 5L, headers = mapOf("X-A" to "1"), maxRetries = 0)
+            val built =
+                com.example.petstore.api.options
+                    .GetInventoryOptions(timeout = 5L, headers = mapOf("X-A" to "1"), maxRetries = 0)
 
             assertEquals(5L, built.timeout)
             assertEquals(0, built.maxRetries)
             assertEquals("1", built.headers?.get("X-A"))
-            assertNull(com.example.petstore.api.options.GetInventoryOptions().timeout)
+            assertNull(
+                com.example.petstore.api.options
+                    .GetInventoryOptions()
+                    .timeout,
+            )
         }
 
         @Test
         @Tag("misc013")
         @DisplayName("an operation with no parameters can be called with no argument and returns its result")
-        fun anOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() = runBlocking<Unit> {
-            val api = capturingStoreApi("""{"available":3}""") { _, _ -> }
+        fun anOperationWithNoParametersCanBeCalledWithNoArgumentAndReturnsItsResult() =
+            runBlocking<Unit> {
+                val api = capturingStoreApi("""{"available":3}""") { _, _ -> }
 
-            assertEquals(mapOf("available" to 3), api.getInventory())
-        }
+                assertEquals(mapOf("available" to 3), api.getInventory())
+            }
 
         @Test
         @Tag("operations106")
@@ -979,7 +988,11 @@ class StoreApiTest {
             val api = StoreApi(DefaultApiClient(HttpClient(engine)), config)
 
             runBlocking {
-                api.patchMemo("m1", com.example.petstore.models.Memo(memoId = "m1"))
+                api.patchMemo(
+                    "m1",
+                    com.example.petstore.models
+                        .Memo(memoId = "m1"),
+                )
                 api.headMemo("m1")
                 api.optionsMemo("m1")
                 api.traceMemo("m1")
@@ -992,7 +1005,11 @@ class StoreApiTest {
         @Tag("headers501")
         @DisplayName("typed response headers read each declared header in its type leaving absent ones empty")
         fun typedResponseHeadersReadEachDeclaredHeaderInItsTypeLeavingAbsentOnesEmpty() {
-            val headers = GetMemoResponseHeaders.from(com.example.petstore.ResponseHeaders.of(mapOf("x-revision" to listOf("7"), "X-LABELS" to listOf("a, b"))))
+            val headers =
+                GetMemoResponseHeaders.from(
+                    com.example.petstore.ResponseHeaders
+                        .of(mapOf("x-revision" to listOf("7"), "X-LABELS" to listOf("a, b"))),
+                )
 
             assertEquals(7, headers.xRevision)
             assertEquals(listOf("a", "b"), headers.xLabels)
@@ -1005,7 +1022,10 @@ class StoreApiTest {
         fun aResponseHeaderThatDoesNotParseAsItsDeclaredTypeRaisesASerializationError() {
             val error =
                 assertThrows(SerializationException::class.java) {
-                    GetMemoResponseHeaders.from(com.example.petstore.ResponseHeaders.of(mapOf("x-revision" to listOf("seven"))))
+                    GetMemoResponseHeaders.from(
+                        com.example.petstore.ResponseHeaders
+                            .of(mapOf("x-revision" to listOf("seven"))),
+                    )
                 }
 
             assertEquals("Response header 'X-Revision' is not a valid integer: 'seven'", error.message)
@@ -1015,7 +1035,11 @@ class StoreApiTest {
         @Tag("headers800")
         @DisplayName("a date-time response header is read into the date-time type")
         fun aDateTimeResponseHeaderIsReadIntoTheDateTimeType() {
-            val headers = GetMemoResponseHeaders.from(com.example.petstore.ResponseHeaders.of(mapOf("x-expires-at" to listOf("2024-05-06T07:08:09.123+02:00"))))
+            val headers =
+                GetMemoResponseHeaders.from(
+                    com.example.petstore.ResponseHeaders
+                        .of(mapOf("x-expires-at" to listOf("2024-05-06T07:08:09.123+02:00"))),
+                )
 
             assertEquals(java.time.Instant.parse("2024-05-06T05:08:09.123Z"), headers.xExpiresAt?.toInstant())
         }
@@ -1026,7 +1050,10 @@ class StoreApiTest {
         fun aDateTimeResponseHeaderThatIsNotRfc3339RaisesASerializationError() {
             val error =
                 assertThrows(SerializationException::class.java) {
-                    GetMemoResponseHeaders.from(com.example.petstore.ResponseHeaders.of(mapOf("x-expires-at" to listOf("soon"))))
+                    GetMemoResponseHeaders.from(
+                        com.example.petstore.ResponseHeaders
+                            .of(mapOf("x-expires-at" to listOf("soon"))),
+                    )
                 }
 
             assertEquals("Response header 'X-Expires-At' is not a valid date-time: 'soon'", error.message)
@@ -1036,8 +1063,16 @@ class StoreApiTest {
         @Tag("headers802")
         @DisplayName("a header declared on a 404 response is read in its declared type whatever the case of its name, and an absent one stays empty")
         fun aClientErrorResponsesTypedHeadersReadEachDeclaredHeaderInItsTypeLeavingAbsentOnesEmpty() {
-            val headers = GetMemo404ResponseHeaders.from(com.example.petstore.ResponseHeaders.of(mapOf("x-request-id" to listOf("r1"), "RETRY-AFTER" to listOf("7"))))
-            val absent = GetMemo404ResponseHeaders.from(com.example.petstore.ResponseHeaders.of(emptyMap()))
+            val headers =
+                GetMemo404ResponseHeaders.from(
+                    com.example.petstore.ResponseHeaders
+                        .of(mapOf("x-request-id" to listOf("r1"), "RETRY-AFTER" to listOf("7"))),
+                )
+            val absent =
+                GetMemo404ResponseHeaders.from(
+                    com.example.petstore.ResponseHeaders
+                        .of(emptyMap()),
+                )
 
             assertEquals("r1", headers.xRequestId)
             assertEquals(7L, headers.retryAfter)
@@ -1049,8 +1084,16 @@ class StoreApiTest {
         @Tag("headers803")
         @DisplayName("a header declared on a 5XX response is read in its declared type, and an absent one stays empty")
         fun aServerErrorResponsesTypedHeadersReadEachDeclaredHeaderInItsTypeLeavingAbsentOnesEmpty() {
-            val headers = GetMemoServerResponseHeaders.from(com.example.petstore.ResponseHeaders.of(mapOf("x-trace-id" to listOf("t1"))))
-            val absent = GetMemoServerResponseHeaders.from(com.example.petstore.ResponseHeaders.of(emptyMap()))
+            val headers =
+                GetMemoServerResponseHeaders.from(
+                    com.example.petstore.ResponseHeaders
+                        .of(mapOf("x-trace-id" to listOf("t1"))),
+                )
+            val absent =
+                GetMemoServerResponseHeaders.from(
+                    com.example.petstore.ResponseHeaders
+                        .of(emptyMap()),
+                )
 
             assertEquals("t1", headers.xTraceId)
             assertNull(absent.xTraceId)

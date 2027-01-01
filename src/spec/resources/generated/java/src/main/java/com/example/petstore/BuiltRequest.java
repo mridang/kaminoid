@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -19,8 +20,8 @@ import javax.annotation.Nullable;
  * The finished request of an operation that was not sent. The {@code AsRequest} method of an
  * operation returns one, for a batch, a sender of your own or a look at what would go out. Its four
  * values are the arguments of {@link ApiClient#sendRequest(String, String, Map, Object)}: the
- * transport adds its own default headers, {@code User-Agent}, {@code Accept-Encoding} and request id
- * when it sends them.
+ * transport adds its own default headers, {@code User-Agent}, {@code Accept-Encoding} and request
+ * id when it sends them.
  *
  * <p>The headers hold the credential of the call. {@link #toString()} shows the method and the URL
  * without its query, never a header or the body.
@@ -33,43 +34,42 @@ import javax.annotation.Nullable;
  *     {@code null} for none
  */
 public record BuiltRequest(
-        String method, String url, Map<String, String> headers, @Nullable Object body) {
+    String method, String url, Map<String, String> headers, @Nullable Object body) {
 
-    /**
-     * Creates a built request from finished values; the headers are copied.
-     */
-    public BuiltRequest {
-        headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
-    }
+  /** Creates a built request from finished values; the headers are copied. */
+  public BuiltRequest {
+    headers = Collections.unmodifiableMap(new LinkedHashMap<>(headers));
+  }
 
-    /**
-     * Creates a built request from the parts of a multipart body. They are encoded into one
-     * {@link BodySource}, and the {@code Content-Type} header gets their boundary.
-     *
-     * @param method the HTTP method
-     * @param url the full URL
-     * @param headers the headers; their {@code Content-Type} names the multipart subtype
-     * @param parts a map of the form fields, or an {@link ObjectSerializer.OrderedParts}
-     * @return the finished request
-     */
-    public static BuiltRequest ofParts(
-            String method, String url, Map<String, String> headers, Object parts) {
-        String boundary = UUID.randomUUID().toString();
-        Map<String, String> finished = new LinkedHashMap<>(headers);
-        finished.keySet().removeIf("Content-Type"::equalsIgnoreCase);
-        finished.put(
-                "Content-Type",
-                "multipart/" + AbstractApiClient.multipartSubtype(headers) + "; boundary=" + boundary);
-        return new BuiltRequest(method, url, finished, AbstractApiClient.multipartSource(parts, boundary));
-    }
+  /**
+   * Creates a built request from the parts of a multipart body. They are encoded into one {@link
+   * BodySource}, and the {@code Content-Type} header gets their boundary.
+   *
+   * @param method the HTTP method
+   * @param url the full URL
+   * @param headers the headers; their {@code Content-Type} names the multipart subtype
+   * @param parts a map of the form fields, or an {@link ObjectSerializer.OrderedParts}
+   * @return the finished request
+   */
+  public static BuiltRequest ofParts(
+      String method, String url, Map<String, String> headers, Object parts) {
+    String boundary = UUID.randomUUID().toString();
+    Map<String, String> finished = new LinkedHashMap<>(headers);
+    finished.keySet().removeIf("Content-Type"::equalsIgnoreCase);
+    finished.put(
+        "Content-Type",
+        "multipart/" + AbstractApiClient.multipartSubtype(headers) + "; boundary=" + boundary);
+    return new BuiltRequest(
+        method, url, finished, AbstractApiClient.multipartSource(parts, boundary));
+  }
 
-    /**
-     * Describes the request by its method and its URL without the query.
-     *
-     * @return the redacted description
-     */
-    @Override
-    public String toString() {
-        return "BuiltRequest{method=" + method + ", url=" + AbstractApiClient.redactUrl(url) + "}";
-    }
+  /**
+   * Describes the request by its method and its URL without the query.
+   *
+   * @return the redacted description
+   */
+  @Override
+  public String toString() {
+    return "BuiltRequest{method=" + method + ", url=" + AbstractApiClient.redactUrl(url) + "}";
+  }
 }

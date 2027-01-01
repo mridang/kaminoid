@@ -9,25 +9,23 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
 from enum import Enum
+from typing import Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class StampedRecordObjectEnum(str, Enum):
     """StampedRecord - object"""
 
-    STAMP = 'stamp'
+    STAMP = "stamp"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
+
 
 class StampedRecord(ApiModel):
     """
@@ -35,8 +33,10 @@ class StampedRecord(ApiModel):
     """
 
     # Example: 'stamp-1'
-    id: Optional[StrictStr] = Field(default=None, alias='id')
-    object_: StampedRecordObjectEnum = Field(default=StampedRecordObjectEnum.STAMP, alias='object')
+    id: Optional[StrictStr] = Field(default=None, alias="id")
+    object_: StampedRecordObjectEnum = Field(
+        default=StampedRecordObjectEnum.STAMP, alias="object"
+    )
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -51,24 +51,27 @@ class StampedRecord(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _StampedRecordDictRequired = typing.TypedDict(
-    '_StampedRecordDictRequired',
+    "_StampedRecordDictRequired",
     {
-        'object': 'StampedRecordObjectEnum',
+        "object": "StampedRecordObjectEnum",
     },
 )
 
 _StampedRecordDictOptional = typing.TypedDict(
-    '_StampedRecordDictOptional',
+    "_StampedRecordDictOptional",
     {
-        'id': 'Optional[StrictStr]',
+        "id": "Optional[StrictStr]",
     },
     total=False,
 )
 
+
 class StampedRecordDict(_StampedRecordDictRequired, _StampedRecordDictOptional):
     """The dict form of :class:`StampedRecord`."""
+
 
 StampedRecord.model_rebuild(raise_errors=False)

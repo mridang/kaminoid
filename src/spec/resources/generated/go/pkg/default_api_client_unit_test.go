@@ -13,32 +13,11 @@ package petstore
 
 import (
 	"bufio"
-	"context"
-	"strconv"
-	"errors"
-	"fmt"
-	"io"
-	"mime/multipart"
-	"net/http"
-	"net/http/httptest"
-	"net/url"
-	"strings"
-	"sync"
-	"sync/atomic"
-	"syscall"
-	"testing"
-	"time"
-	"petstore/pkg/auth"
-	pkgerrors "petstore/pkg/errors"
-	"petstore/pkg/models"
-	"petstore/pkg/secret"
-	"math"
-	"github.com/shopspring/decimal"
 	"bytes"
-	"compress/gzip"
-	"iter"
 	"compress/flate"
+	"compress/gzip"
 	"compress/zlib"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -47,10 +26,32 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/pem"
+	"errors"
+	"fmt"
+	"io"
+	"iter"
+	"math"
 	"math/big"
+	"mime/multipart"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
+	"petstore/pkg/auth"
+	pkgerrors "petstore/pkg/errors"
+	"petstore/pkg/models"
+	"petstore/pkg/secret"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/shopspring/decimal"
 )
 
 // bhv: transport041
@@ -1506,7 +1507,7 @@ func TestDefaultApiClientUnit_ApiKeyHeaderStrippedOnCrossOriginRedirect(t *testi
 	t.Parallel()
 	// Use the first spec-declared API-key header for the assertion.
 	apiKeyHeader := []string{
-		"X-API-Key", "X-Internal-Key", "X-Legacy'n&Key", 
+		"X-API-Key", "X-Internal-Key", "X-Legacy'n&Key",
 	}[0]
 
 	var receivedKey string
@@ -2611,12 +2612,12 @@ func TestDefaultApiClientUnit_MultipartPrimitivePartsArePlainTextAndOnlyModelsAr
 func TestDefaultApiClientUnit_MultipartFilePartContentTypeFollowsTheFilenameExtension(t *testing.T) {
 	t.Parallel()
 	cases := map[string]string{
-		"avatar.png":    "image/png",
-		"AVATAR.PNG":    "image/png",
-		"photo.jpg":     "image/jpeg",
-		"doc.pdf":       "application/pdf",
-		"data.bin":      "application/octet-stream",
-		"noextension":   "application/octet-stream",
+		"avatar.png":  "image/png",
+		"AVATAR.PNG":  "image/png",
+		"photo.jpg":   "image/jpeg",
+		"doc.pdf":     "application/pdf",
+		"data.bin":    "application/octet-stream",
+		"noextension": "application/octet-stream",
 	}
 	for filename, want := range cases {
 		if got := mimeTypeForFilename(filename); got != want {
@@ -3538,14 +3539,14 @@ func TestDefaultApiClientUnit_TheRetryAfterHeaderIsReadByOneGrammarAndAnyOtherVa
 		return NewResponseHeaders(map[string][]string{"Retry-After": {value}})
 	}
 	for value, want := range map[string]time.Duration{
-		"0": 0,
-		"7": 7 * time.Second,
-		"1.5": 1500 * time.Millisecond,
-		"99999999999999999999": 60 * time.Second,
-		"Sun, 06 Nov 1994 08:49:47 GMT": 10 * time.Second,
+		"0":                              0,
+		"7":                              7 * time.Second,
+		"1.5":                            1500 * time.Millisecond,
+		"99999999999999999999":           60 * time.Second,
+		"Sun, 06 Nov 1994 08:49:47 GMT":  10 * time.Second,
 		"Sunday, 06-Nov-94 08:49:47 GMT": 10 * time.Second,
-		"Sun Nov  6 08:49:47 1994": 10 * time.Second,
-		"Sun, 06 Nov 1994 08:49:00 GMT": 0,
+		"Sun Nov  6 08:49:47 1994":       10 * time.Second,
+		"Sun, 06 Nov 1994 08:49:00 GMT":  0,
 		"Sunday, 06-Nov-01 08:49:47 GMT": 60 * time.Second,
 	} {
 		if got, ok := retryAfterDelay(header(value), now); !ok || got != want {
@@ -3754,8 +3755,10 @@ func (c *retryScriptClient) Close() error { return nil }
 // retryScriptAuth is an authenticator that sends the same header on every request.
 type retryScriptAuth struct{}
 
-func (retryScriptAuth) Host() string                    { return "" }
-func (retryScriptAuth) AuthHeaders() map[string]string  { return map[string]string{"Authorization": "Bearer token"} }
+func (retryScriptAuth) Host() string { return "" }
+func (retryScriptAuth) AuthHeaders() map[string]string {
+	return map[string]string{"Authorization": "Bearer token"}
+}
 func (retryScriptAuth) QueryParams() map[string]string  { return map[string]string{} }
 func (retryScriptAuth) CookieParams() map[string]string { return map[string]string{} }
 
@@ -3949,7 +3952,7 @@ func TestDefaultApiClientUnit_TheLastNetworkErrorIsReportedOnceTheRetriesAreSpen
 // bhv: errors071
 func TestDefaultApiClientUnit_A401ResponseSurfacesAsAnUnauthorizedError(t *testing.T) {
 	t.Parallel()
-	client := &retryScriptClient{maxRetries: 0, replies: []retryScriptReply{ {status: 401}}}
+	client := &retryScriptClient{maxRetries: 0, replies: []retryScriptReply{{status: 401}}}
 
 	err := retryScriptCall(client, nil, retryScriptParams())
 

@@ -26,7 +26,7 @@ pub struct ReservationReceipt {
 
 impl ReservationReceipt {
     /// Creates a new ReservationReceipt instance with required parameters.
-    pub fn new(receipt_code: String, expires_at: crate::date_time::DateTime, ) -> Self {
+    pub fn new(receipt_code: String, expires_at: crate::date_time::DateTime) -> Self {
         Self {
             receipt_code,
             expires_at,

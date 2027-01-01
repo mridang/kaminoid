@@ -104,5 +104,4 @@ defmodule PetstoreClient.Models.Reservation do
       quantity: "integer()"
     }
   end
-
 end

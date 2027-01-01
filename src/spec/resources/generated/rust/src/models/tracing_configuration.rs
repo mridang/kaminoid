@@ -29,7 +29,9 @@ impl<'de> serde::Deserialize<'de> for TracingConfiguration {
         if let Some(value) = crate::object_serializer::matching_json_text::<String>(&text) {
             return Ok(TracingConfiguration::String(value));
         }
-        if let Some(value) = crate::object_serializer::matching_json_text::<TracingConfiguration2>(&text) {
+        if let Some(value) =
+            crate::object_serializer::matching_json_text::<TracingConfiguration2>(&text)
+        {
             return Ok(TracingConfiguration::TracingConfiguration2(value));
         }
         Err(D::Error::custom(

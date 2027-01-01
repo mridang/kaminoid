@@ -41,12 +41,14 @@ class OAuth2ImplicitAuthenticator extends BaseAuthenticator
     String clientId,
     String authorizationUrl,
     List<String> scopes,
-  )  : _host = host,
-        _clientId = clientId,
-        _authorizationUrl = authorizationUrl,
-        _scopes = scopes {
+  ) : _host = host,
+      _clientId = clientId,
+      _authorizationUrl = authorizationUrl,
+      _scopes = scopes {
     if (clientId.contains(RegExp(r'[\r\n\x00]'))) {
-      throw ArgumentError('OAuth2 client id must not contain CR, LF, or NUL characters');
+      throw ArgumentError(
+        'OAuth2 client id must not contain CR, LF, or NUL characters',
+      );
     }
   }
 
@@ -92,8 +94,10 @@ class OAuth2ImplicitAuthenticator extends BaseAuthenticator
     /* Uri.encodeQueryComponent encodes a space as '+'; RFC 3986 requires %20
      * in a query component (a strict server reads '+' as a literal plus). */
     final query = params.entries
-        .map((e) =>
-            '${encodeRfc3986QueryComponent(e.key)}=${encodeRfc3986QueryComponent(e.value)}')
+        .map(
+          (e) =>
+              '${encodeRfc3986QueryComponent(e.key)}=${encodeRfc3986QueryComponent(e.value)}',
+        )
         .join('&');
     /* RFC 6749 §3.1: the authorization endpoint URI MAY already include
      * a query component. Use '&' as the separator when one is already

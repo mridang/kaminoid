@@ -78,8 +78,7 @@ func (o BinaryVault) WithoutLabels() BinaryVault {
 
 // NewBinaryVault creates a new BinaryVault instance.
 func NewBinaryVault() *BinaryVault {
-	return &BinaryVault{
-	}
+	return &BinaryVault{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

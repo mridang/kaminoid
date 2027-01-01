@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.ShelfSlot do
       aisle: "String.t()"
     }
   end
-
 end

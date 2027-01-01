@@ -9,32 +9,25 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
-from petstore_client._types import JsonNumber
-from petstore_client._types import UrlStr
-from pydantic import StrictStr
-from typing import List
-from typing import Optional
-from typing import Set
-from decimal import Decimal
 from enum import Enum
+from typing import List, Optional, Set, Union
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, Int64, JsonNumber, UrlStr, hash_model
+
 
 class PetWithOwnerStatusEnum(str, Enum):
     """PetWithOwner - status"""
 
-    AVAILABLE = 'available'
-    PENDING = 'pending'
-    SOLD = 'sold'
+    AVAILABLE = "available"
+    PENDING = "pending"
+    SOLD = "sold"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
+
 
 class PetWithOwner(ApiModel):
     """
@@ -42,29 +35,57 @@ class PetWithOwner(ApiModel):
     """
 
     # Example: 10
-    id: Optional[Int64] = Field(default=None, alias='id')
+    id: Optional[Int64] = Field(default=None, alias="id")
     # Example: 9007199254740993
-    microchip_id: Optional[Int64] = Field(default=None, alias='microchipId', description="Factory serial number, beyond the exact range of a JavaScript number")
+    microchip_id: Optional[Int64] = Field(
+        default=None,
+        alias="microchipId",
+        description="Factory serial number, beyond the exact range of a JavaScript number",
+    )
     # Example: 'doggie'
-    name: StrictStr = Field(alias='name', description="The pet's name. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds \"\"\" triple quotes.")
-    category: Optional[Category] = Field(default=None, alias='category')
-    photo_urls: Set[StrictStr] = Field(alias='photoUrls')
-    tags: Optional[List[Tag]] = Field(default=None, alias='tags')
+    name: StrictStr = Field(
+        alias="name",
+        description='The pet\'s name. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.',
+    )
+    category: Optional[Category] = Field(default=None, alias="category")
+    photo_urls: Set[StrictStr] = Field(alias="photoUrls")
+    tags: Optional[List[Tag]] = Field(default=None, alias="tags")
     # .. deprecated:: This property is deprecated.
-    status: Optional[PetWithOwnerStatusEnum] = Field(default=None, alias='status', description="pet status in the store", deprecated="field 'status' on PetWithOwner is deprecated")
-    location: Optional[GeoPoint] = Field(default=None, alias='location')
+    status: Optional[PetWithOwnerStatusEnum] = Field(
+        default=None,
+        alias="status",
+        description="pet status in the store",
+        deprecated="field 'status' on PetWithOwner is deprecated",
+    )
+    location: Optional[GeoPoint] = Field(default=None, alias="location")
     # Example: 'https://example.com/pets/fido'
-    homepage_url: Optional[UrlStr] = Field(default=None, alias='homepageUrl', description="Absolute URL to the pet's public profile page")
+    homepage_url: Optional[UrlStr] = Field(
+        default=None,
+        alias="homepageUrl",
+        description="Absolute URL to the pet's public profile page",
+    )
     # Example: '/assets/thumb-fido.png'
-    thumbnail_ref: Optional[StrictStr] = Field(default=None, alias='thumbnailRef', description="Optionally-relative thumbnail location")
+    thumbnail_ref: Optional[StrictStr] = Field(
+        default=None,
+        alias="thumbnailRef",
+        description="Optionally-relative thumbnail location",
+    )
     # Example: 'https://example.com/pets/{id}/photos{?size}'
-    link_template: Optional[StrictStr] = Field(default=None, alias='linkTemplate', description="RFC 6570 template for related-resource links")
-    owner_email: Optional[StrictStr] = Field(default=None, alias='ownerEmail')
+    link_template: Optional[StrictStr] = Field(
+        default=None,
+        alias="linkTemplate",
+        description="RFC 6570 template for related-resource links",
+    )
+    owner_email: Optional[StrictStr] = Field(default=None, alias="ownerEmail")
     # Example: 12.345
-    weight_kg: Optional[JsonNumber] = Field(default=None, alias='weightKg', description="Pet weight in kilograms (decimal precision)")
+    weight_kg: Optional[JsonNumber] = Field(
+        default=None,
+        alias="weightKg",
+        description="Pet weight in kilograms (decimal precision)",
+    )
     # Example: 'rex'
-    nickname: Optional[StrictStr] = Field(default=None, alias='nickname')
-    owner_name: StrictStr = Field(alias='ownerName')
+    nickname: Optional[StrictStr] = Field(default=None, alias="nickname")
+    owner_name: StrictStr = Field(alias="ownerName")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -79,6 +100,7 @@ class PetWithOwner(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
@@ -86,35 +108,37 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.tag import TagDict
 
 _PetWithOwnerDictRequired = typing.TypedDict(
-    '_PetWithOwnerDictRequired',
+    "_PetWithOwnerDictRequired",
     {
-        'name': 'StrictStr',
-        'photoUrls': 'Union[Set[StrictStr], List[StrictStr]]',
-        'ownerName': 'StrictStr',
+        "name": "StrictStr",
+        "photoUrls": "Union[Set[StrictStr], List[StrictStr]]",
+        "ownerName": "StrictStr",
     },
 )
 
 _PetWithOwnerDictOptional = typing.TypedDict(
-    '_PetWithOwnerDictOptional',
+    "_PetWithOwnerDictOptional",
     {
-        'id': 'Optional[Int64]',
-        'microchipId': 'Optional[Int64]',
-        'category': 'Optional[Union[Category, CategoryDict]]',
-        'tags': 'Optional[typing.Sequence[Union[Tag, TagDict]]]',
-        'status': 'Optional[PetWithOwnerStatusEnum]',
-        'location': 'Optional[GeoPoint]',
-        'homepageUrl': 'Optional[UrlStr]',
-        'thumbnailRef': 'Optional[StrictStr]',
-        'linkTemplate': 'Optional[StrictStr]',
-        'ownerEmail': 'Optional[StrictStr]',
-        'weightKg': 'Optional[JsonNumber]',
-        'nickname': 'Optional[StrictStr]',
+        "id": "Optional[Int64]",
+        "microchipId": "Optional[Int64]",
+        "category": "Optional[Union[Category, CategoryDict]]",
+        "tags": "Optional[typing.Sequence[Union[Tag, TagDict]]]",
+        "status": "Optional[PetWithOwnerStatusEnum]",
+        "location": "Optional[GeoPoint]",
+        "homepageUrl": "Optional[UrlStr]",
+        "thumbnailRef": "Optional[StrictStr]",
+        "linkTemplate": "Optional[StrictStr]",
+        "ownerEmail": "Optional[StrictStr]",
+        "weightKg": "Optional[JsonNumber]",
+        "nickname": "Optional[StrictStr]",
     },
     total=False,
 )
 
+
 class PetWithOwnerDict(_PetWithOwnerDictRequired, _PetWithOwnerDictOptional):
     """The dict form of :class:`PetWithOwner`."""
+
 
 from petstore_client.models.category import Category
 from petstore_client.models.geo_point import GeoPoint

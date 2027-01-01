@@ -24,8 +24,8 @@ import (
 type EdgeCasesPhaseEnum string
 
 const (
-	EdgeCasesPhaseEnumInStock EdgeCasesPhaseEnum = "In-Stock"
-	EdgeCasesPhaseEnumOnHold EdgeCasesPhaseEnum = "on-hold"
+	EdgeCasesPhaseEnumInStock    EdgeCasesPhaseEnum = "In-Stock"
+	EdgeCasesPhaseEnumOnHold     EdgeCasesPhaseEnum = "on-hold"
 	EdgeCasesPhaseEnumOUTOFSTOCK EdgeCasesPhaseEnum = "OUT_OF_STOCK"
 )
 
@@ -83,29 +83,29 @@ func (v EdgeCasesPhaseEnum) MarshalJSON() ([]byte, error) {
 }
 
 type EdgeCases struct {
-	FreeFormAny *any `json:"freeFormAny,omitempty"`
+	FreeFormAny   *any   `json:"freeFormAny,omitempty"`
 	FavoriteColor *Color `json:"favoriteColor,omitempty"`
 	/* PermissionsNote Required permission is "user.grant.write" for <admin> & owner roles (don't skip it) */
 	PermissionsNote *string `json:"permissionsNote,omitempty"`
-	And *bool `json:"and,omitempty"`
-	Or *bool `json:"or,omitempty"`
-	Not *bool `json:"not,omitempty"`
-	Class *string `json:"class,omitempty"`
-	Return *string `json:"return,omitempty"`
+	And             *bool   `json:"and,omitempty"`
+	Or              *bool   `json:"or,omitempty"`
+	Not             *bool   `json:"not,omitempty"`
+	Class           *string `json:"class,omitempty"`
+	Return          *string `json:"return,omitempty"`
 	/* RetryAfter Back-off interval before retrying (protobuf-JSON duration, e.g. "3600s") */
 	RetryAfter *time.Duration `json:"retryAfter,omitempty"`
 	/* ExpiresAt Absolute expiry instant */
-	ExpiresAt *DateTime `json:"expiresAt,omitempty"`
-	N2fa *bool `json:"2fa,omitempty"`
-	Separator *Separator `json:"separator,omitempty"`
-	Null *string `json:"null,omitempty"`
-	True *bool `json:"true,omitempty"`
-	False *bool `json:"false,omitempty"`
-	LastError *Error `json:"lastError,omitempty"`
-	Outcome *Result `json:"outcome,omitempty"`
-	Cutoff *string `json:"cutoff,omitempty"`
-	Phase *EdgeCasesPhaseEnum `json:"phase,omitempty"`
-	Slug *string `json:"slug,omitempty"`
+	ExpiresAt *DateTime           `json:"expiresAt,omitempty"`
+	N2fa      *bool               `json:"2fa,omitempty"`
+	Separator *Separator          `json:"separator,omitempty"`
+	Null      *string             `json:"null,omitempty"`
+	True      *bool               `json:"true,omitempty"`
+	False     *bool               `json:"false,omitempty"`
+	LastError *Error              `json:"lastError,omitempty"`
+	Outcome   *Result             `json:"outcome,omitempty"`
+	Cutoff    *string             `json:"cutoff,omitempty"`
+	Phase     *EdgeCasesPhaseEnum `json:"phase,omitempty"`
+	Slug      *string             `json:"slug,omitempty"`
 }
 
 // Equal reports whether this EdgeCases is value-equal to other.
@@ -369,8 +369,7 @@ func (o EdgeCases) WithoutSlug() EdgeCases {
 
 // NewEdgeCases creates a new EdgeCases instance.
 func NewEdgeCases() *EdgeCases {
-	return &EdgeCases{
-	}
+	return &EdgeCases{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

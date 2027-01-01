@@ -188,9 +188,9 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   # bhv: misc198
   it 'a new client credentials grant without expires in clears the expiry of the previous token' do
     grant_client = ConfigurableClientCredentialsClient.new([
-      { status: 200, body: { 'access_token' => 'expiring-cc-token', 'expires_in' => 0 } },
-      { status: 200, body: { 'access_token' => 'open-cc-token' } }
-    ])
+                                                             { status: 200, body: { 'access_token' => 'expiring-cc-token', 'expires_in' => 0 } },
+                                                             { status: 200, body: { 'access_token' => 'open-cc-token' } }
+                                                           ])
     grant_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token', %w[read write]
     )
@@ -207,8 +207,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     # swallowed into an empty header map that would send the API request
     # unauthenticated and produce a confusing downstream 401.
     error_client = ConfigurableClientCredentialsClient.new([
-      { status: 401, body: { 'error' => 'invalid_client' } }
-    ])
+                                                             { status: 401, body: { 'error' => 'invalid_client' } }
+                                                           ])
     error_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com',
       'my_client_id',
@@ -231,8 +231,8 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
     # consecutive header requests reuse the same token and issue only a
     # single token request to the endpoint.
     caching_client = ConfigurableClientCredentialsClient.new([
-      { status: 200, body: { 'access_token' => 'cached_cc_token', 'expires_in' => 3600 } }
-    ])
+                                                               { status: 200, body: { 'access_token' => 'cached_cc_token', 'expires_in' => 3600 } }
+                                                             ])
     caching_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com',
       'my_client_id',
@@ -387,9 +387,9 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   # bhv: authoauthtwoclientcred005
   it 'invalidateAccessToken drops the cached token so the next call fetches a new one' do
     client = ConfigurableClientCredentialsClient.new([
-      { status: 200, body: { 'access_token' => 'first_cc_token', 'expires_in' => 3600 } },
-      { status: 200, body: { 'access_token' => 'second_cc_token', 'expires_in' => 3600 } }
-    ])
+                                                       { status: 200, body: { 'access_token' => 'first_cc_token', 'expires_in' => 3600 } },
+                                                       { status: 200, body: { 'access_token' => 'second_cc_token', 'expires_in' => 3600 } }
+                                                     ])
     auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token', %w[read write]
     )
@@ -404,10 +404,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   # bhv: auth057
   it 'a rejected unreachable or malformed refresh falls back to the original grant' do
     fallback_client = ConfigurableClientCredentialsClient.new([
-      { status: 200, body: { 'access_token' => 'tok_a', 'refresh_token' => 'ref_a', 'expires_in' => -1 } },
-      { status: 400, body: { 'error' => 'invalid_grant' } },
-      { status: 401, body: { 'error' => 'invalid_client' } }
-    ])
+                                                                { status: 200, body: { 'access_token' => 'tok_a', 'refresh_token' => 'ref_a', 'expires_in' => -1 } },
+                                                                { status: 400, body: { 'error' => 'invalid_grant' } },
+                                                                { status: 401, body: { 'error' => 'invalid_client' } }
+                                                              ])
     fallback_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token', %w[read]
     )
@@ -423,10 +423,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   # bhv: auth026
   it 'when refresh and the fallback grant both fail the caller gets the fallback grants error' do
     fallback_client = ConfigurableClientCredentialsClient.new([
-      { status: 200, body: { 'access_token' => 'tok_a', 'refresh_token' => 'ref_a', 'expires_in' => -1 } },
-      { status: 400, body: { 'error' => 'invalid_grant' } },
-      { status: 401, body: { 'error' => 'invalid_client' } }
-    ])
+                                                                { status: 200, body: { 'access_token' => 'tok_a', 'refresh_token' => 'ref_a', 'expires_in' => -1 } },
+                                                                { status: 400, body: { 'error' => 'invalid_grant' } },
+                                                                { status: 401, body: { 'error' => 'invalid_client' } }
+                                                              ])
     fallback_auth = Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator.new(
       'https://api.example.com', 'my_client_id', 'my_client_secret', 'https://auth.example.com/token', %w[read]
     )
@@ -480,10 +480,10 @@ describe Petstore::Client::Auth::OAuth::OAuth2ClientCredentialsAuthenticator do
   # bhv: authintegration950
   it 'an error of the token listener on the renewal after a 401 reaches the caller and is not reported as the 401' do
     replies = ConfigurableClientCredentialsClient.new([
-      { status: 200, body: { 'access_token' => 'tok1' } },
-      { status: 401, body: {} },
-      { status: 200, body: { 'access_token' => 'tok2' } }
-    ])
+                                                        { status: 200, body: { 'access_token' => 'tok1' } },
+                                                        { status: 401, body: {} },
+                                                        { status: 200, body: { 'access_token' => 'tok2' } }
+                                                      ])
     auth.api_client = replies
     failure = IOError.new('the disk is full')
     auth.token_listener = lambda do |token|

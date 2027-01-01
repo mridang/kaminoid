@@ -17,15 +17,15 @@ defmodule PetstoreClient.Models.Color do
   """
 
   @typedoc "One of the allowed enum atoms for Color."
-  @type t :: :"red" | :"green" | :"blue"
+  @type t :: :red | :green | :blue
   @doc "Represents the value \"red\"."
-  def red, do: :"red"
+  def red, do: :red
 
   @doc "Represents the value \"green\"."
-  def green, do: :"green"
+  def green, do: :green
 
   @doc "Represents the value \"blue\"."
-  def blue, do: :"blue"
+  def blue, do: :blue
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -35,9 +35,9 @@ defmodule PetstoreClient.Models.Color do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:"red"), do: "red"
-  def value(:"green"), do: "green"
-  def value(:"blue"), do: "blue"
+  def value(:red), do: "red"
+  def value(:green), do: "green"
+  def value(:blue), do: "blue"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -49,8 +49,8 @@ defmodule PetstoreClient.Models.Color do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("red"), do: :"red"
-  def from_value("green"), do: :"green"
-  def from_value("blue"), do: :"blue"
+  def from_value("red"), do: :red
+  def from_value("green"), do: :green
+  def from_value("blue"), do: :blue
   def from_value(value), do: {:error, value}
 end

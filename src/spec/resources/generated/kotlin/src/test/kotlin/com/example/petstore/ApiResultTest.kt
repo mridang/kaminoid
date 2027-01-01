@@ -16,17 +16,17 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ApiResultTest {
-
     @Test
     @Tag("results003")
     @DisplayName("exposes status Code data raw Body and headers")
     fun exposesAllFields() {
-        val result = ApiResult(
-            statusCode = 200,
-            data = "payload",
-            rawBody = "{\"value\":\"payload\"}",
-            headers = ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json")))
-        )
+        val result =
+            ApiResult(
+                statusCode = 200,
+                data = "payload",
+                rawBody = "{\"value\":\"payload\"}",
+                headers = ResponseHeaders.of(mapOf("Content-Type" to listOf("application/json"))),
+            )
         assertEquals(200, result.statusCode)
         assertEquals("payload", result.data)
         assertEquals("{\"value\":\"payload\"}", result.rawBody)
@@ -37,12 +37,13 @@ class ApiResultTest {
     @Tag("results001")
     @DisplayName("an API result allows null data for an empty response")
     fun allowsNullData() {
-        val result = ApiResult<String>(
-            statusCode = 204,
-            data = null,
-            rawBody = "",
-            headers = ResponseHeaders.of(emptyMap())
-        )
+        val result =
+            ApiResult<String>(
+                statusCode = 204,
+                data = null,
+                rawBody = "",
+                headers = ResponseHeaders.of(emptyMap()),
+            )
         assertEquals(204, result.statusCode)
         assertNull(result.data)
         assertTrue(result.rawBody.isEmpty())
@@ -98,15 +99,17 @@ class ApiResultTest {
     @Test
     @Tag("results007")
     @DisplayName("a result returns the payload raw body and response headers together exactly as supplied")
-    fun aResultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied() = runBlocking<Unit> {
-        val result = ApiResult(
-            statusCode = 201,
-            data = "payload",
-            rawBody = "{\"value\":\"payload\"}",
-            headers = ResponseHeaders.of(mapOf("X-Id" to listOf("42"))),
-        )
-        assertEquals("payload", result.data)
-        assertEquals("{\"value\":\"payload\"}", result.rawBody)
-        assertEquals("42", result.headers["X-Id"])
-    }
+    fun aResultReturnsThePayloadRawBodyAndResponseHeadersTogetherExactlyAsSupplied() =
+        runBlocking<Unit> {
+            val result =
+                ApiResult(
+                    statusCode = 201,
+                    data = "payload",
+                    rawBody = "{\"value\":\"payload\"}",
+                    headers = ResponseHeaders.of(mapOf("X-Id" to listOf("42"))),
+                )
+            assertEquals("payload", result.data)
+            assertEquals("{\"value\":\"payload\"}", result.rawBody)
+            assertEquals("42", result.headers["X-Id"])
+        }
 }

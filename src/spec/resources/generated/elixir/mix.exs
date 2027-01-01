@@ -43,10 +43,16 @@ defmodule PetstoreClient.MixProject do
 
   defp package do
     [
-      description: "A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, \"quoted\" text, it's $USD and \#{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds \"\"\" triple quotes.",
+      description:
+        "A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, \"quoted\" text, it's $USD and \#{x}. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds \"\"\" triple quotes.",
       licenses: ["Apache-2.0"],
       maintainers: ["Ada Lovelace", "Grace Hopper"],
-      links: %{"Repository" => "https://example.com/acme/petstore-client", "Homepage" => "https://example.com/petstore", "Documentation" => "https://example.com/petstore/docs", "Issues" => "https://example.com/acme/petstore-client/issues"}
+      links: %{
+        "Repository" => "https://example.com/acme/petstore-client",
+        "Homepage" => "https://example.com/petstore",
+        "Documentation" => "https://example.com/petstore/docs",
+        "Issues" => "https://example.com/acme/petstore-client/issues"
+      }
     ]
   end
 

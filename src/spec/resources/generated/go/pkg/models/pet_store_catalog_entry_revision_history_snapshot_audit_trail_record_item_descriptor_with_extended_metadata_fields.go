@@ -14,7 +14,7 @@ package models
 // PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields is a model class generated from the OpenAPI schema.
 type PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields struct {
 	Label *string `json:"label,omitempty"`
-	Note *string `json:"note,omitempty"`
+	Note  *string `json:"note,omitempty"`
 }
 
 // Equal reports whether this PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields is value-equal to other.
@@ -62,8 +62,7 @@ func (o PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescripto
 
 // NewPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields creates a new PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields instance.
 func NewPetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields() *PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields {
-	return &PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields{
-	}
+	return &PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -13,25 +13,20 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class ShelfCounts(
-  /**
-   * The `counts` property.
-   */
-  @SerialName("counts")
-  val counts: List<Long>? = null,
-  /**
-   * The `byBin` property.
-   */
-  @SerialName("byBin")
-  val byBin: Map<String, Long>? = null,
-) {
-}
+    /**
+     * The `counts` property.
+     */
+    @SerialName("counts")
+    val counts: List<Long>? = null,
+    /**
+     * The `byBin` property.
+     */
+    @SerialName("byBin")
+    val byBin: Map<String, Long>? = null,
+)

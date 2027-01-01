@@ -105,11 +105,7 @@ pub fn server_2() -> ServerConfiguration {
 
 /// All server configurations in declaration order.
 pub fn all_servers() -> Vec<ServerConfiguration> {
-    vec![
-        server_0(),
-        server_1(),
-        server_2(),
-    ]
+    vec![server_0(), server_1(), server_2()]
 }
 
 /// The server the specification gives the name `name` (OpenAPI 3.2 `name`).

@@ -14,14 +14,14 @@ package petstore_test
 import (
 	"context"
 	"errors"
-	"testing"
 	"fmt"
-	"strings"
+	"net/http"
 	"os"
 	"path/filepath"
-	"net/http"
+	"strings"
+	"testing"
 
-	"petstore/pkg"
+	petstore "petstore/pkg"
 	apierrors "petstore/pkg/errors"
 )
 

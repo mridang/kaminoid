@@ -48,7 +48,9 @@ impl<'de> serde::Deserialize<'de> for PetStatusEnum {
             "available" => Ok(PetStatusEnum::Available),
             "pending" => Ok(PetStatusEnum::Pending),
             "sold" => Ok(PetStatusEnum::Sold),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum PetStatusEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum PetStatusEnum"
+            ))),
         }
     }
 }
@@ -70,7 +72,10 @@ pub struct Pet {
     pub name: String,
     #[serde(rename = "category", skip_serializing_if = "Option::is_none")]
     pub category: Option<Category>,
-    #[serde(rename = "photoUrls", serialize_with = "crate::object_serializer::sorted_set::serialize")]
+    #[serde(
+        rename = "photoUrls",
+        serialize_with = "crate::object_serializer::sorted_set::serialize"
+    )]
     pub photo_urls: std::collections::HashSet<String>,
     #[serde(rename = "tags", skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<Tag>>,
@@ -82,7 +87,12 @@ pub struct Pet {
     pub location: Option<GeoPoint>,
     /// Absolute URL to the pet's public profile page
     /// Example: `https://example.com/pets/fido`
-    #[serde(rename = "homepageUrl", skip_serializing_if = "Option::is_none", default, deserialize_with = "crate::object_serializer::absolute_uri::option")]
+    #[serde(
+        rename = "homepageUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::object_serializer::absolute_uri::option"
+    )]
     pub homepage_url: Option<String>,
     /// Optionally-relative thumbnail location
     /// Example: `/assets/thumb-fido.png`
@@ -107,7 +117,7 @@ pub struct Pet {
 
 impl Pet {
     /// Creates a new Pet instance with required parameters.
-    pub fn new(name: String, photo_urls: std::collections::HashSet<String>, ) -> Self {
+    pub fn new(name: String, photo_urls: std::collections::HashSet<String>) -> Self {
         Self {
             name,
             photo_urls,

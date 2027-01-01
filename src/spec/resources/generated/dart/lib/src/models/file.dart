@@ -13,16 +13,12 @@ import '../object_serializer.dart';
 class File {
   final int? size;
 
-  const File({
-    this.size,
-  });
+  const File({this.size});
 
   /// Creates a [File] from a JSON map.
   factory File.fromJson(Map<String, dynamic> json) {
     try {
-    return File(
-      size: decodeAt('size', () => readInt64OrNull(json['size'])),
-    );
+      return File(size: decodeAt('size', () => readInt64OrNull(json['size'])));
     } on TypeError catch (e) {
       throw invalidValue('File', e);
     }
@@ -42,12 +38,8 @@ class File {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  File copyWith({
-    Object? size = copyUnset,
-  }) {
-    return File(
-      size: copyField<int>(size, this.size),
-    );
+  File copyWith({Object? size = copyUnset}) {
+    return File(size: copyField<int>(size, this.size));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +49,7 @@ class File {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is File &&
-        size == other.size;
+    return other is File && size == other.size;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

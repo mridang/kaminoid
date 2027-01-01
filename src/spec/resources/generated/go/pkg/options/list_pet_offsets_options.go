@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // ListPetOffsetsOptions carries the parameters for the ListPetOffsets operation.
 type ListPetOffsetsOptions struct {
 	/* Offset The offset of the first pet on the page */

@@ -1,4 +1,4 @@
-import type { Bucket } from '../../models/index.js';
+import type { Bucket } from "../../models/index.js";
 
 /**
  * Options for the listPetCatalog operation.

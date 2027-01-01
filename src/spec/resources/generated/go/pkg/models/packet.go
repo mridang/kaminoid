@@ -17,7 +17,7 @@ import (
 
 // Packet is a model class generated from the OpenAPI schema.
 type Packet struct {
-	Kind string `json:"kind"`
+	Kind     string   `json:"kind"`
 	WeightKg *float64 `json:"weightKg,omitempty"`
 }
 

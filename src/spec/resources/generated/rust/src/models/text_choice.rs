@@ -19,9 +19,7 @@ pub struct TextChoice {
 impl TextChoice {
     /// Creates a new TextChoice instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            text: None,
-        }
+        Self { text: None }
     }
 
     /// Returns this value with `text` replaced, every other field kept.

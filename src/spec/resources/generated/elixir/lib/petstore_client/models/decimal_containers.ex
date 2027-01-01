@@ -102,5 +102,4 @@ defmodule PetstoreClient.Models.DecimalContainers do
       amounts_by_name: "%{String.t() => Decimal.t()}"
     }
   end
-
 end

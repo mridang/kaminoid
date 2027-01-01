@@ -13,31 +13,26 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Surgery(
-  /**
-   * The `procedureName` property.
-   */
-  @SerialName("procedureName")
-  val procedureName: String,
-  /**
-   * The `durationMinutes` property.
-   */
-  @SerialName("durationMinutes")
-  @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-  val durationMinutes: Int? = null,
-  /**
-   * The `notes` property.
-   */
-  @SerialName("notes")
-  val notes: String? = null,
-) {
-}
+    /**
+     * The `procedureName` property.
+     */
+    @SerialName("procedureName")
+    val procedureName: String,
+    /**
+     * The `durationMinutes` property.
+     */
+    @SerialName("durationMinutes")
+    @Serializable(with = com.example.petstore.StrictIntSerializer::class)
+    val durationMinutes: Int? = null,
+    /**
+     * The `notes` property.
+     */
+    @SerialName("notes")
+    val notes: String? = null,
+)

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,30 +11,19 @@
 package com.example.petstore.api;
 
 import com.example.petstore.ApiClient;
-import com.example.petstore.errors.ApiException;
 import com.example.petstore.ApiResult;
-import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.JsonLinesStream;
-import com.example.petstore.Paginator;
-import com.example.petstore.SseStream;
-import com.example.petstore.StreamOptions;
 import com.example.petstore.Configuration;
-import com.example.petstore.auth.Authenticator;
-import com.example.petstore.models.MemberNotFound;
-import com.example.petstore.models.ProjectNotFound;
-import com.example.petstore.models.RejectedRequest;
-import com.example.petstore.models.Result;
-import com.example.petstore.models.StateConflict;
-import com.example.petstore.models.UnexpectedFailure;
-import com.example.petstore.models.UpstreamFailure;
 import com.example.petstore.api.options.GetFallbackOptions;
 import com.example.petstore.api.options.GetMemberOptions;
 import com.example.petstore.api.options.GetProjectOptions;
 import com.example.petstore.api.options.GetRangeOptions;
 import com.example.petstore.api.options.GetUpstreamOptions;
 import com.example.petstore.api.options.TakeLockOptions;
+import com.example.petstore.auth.Authenticator;
+import com.example.petstore.errors.ApiException;
+import com.example.petstore.models.Result;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -42,1274 +32,1351 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /**
- * ProblemsApi provides methods for the Problems API group.
- * Operations that declare typed error responses
+ * ProblemsApi provides methods for the Problems API group. Operations that declare typed error
+ * responses
  */
 public class ProblemsApi extends BaseApi implements ProblemsApiInterface {
 
-    private static final java.lang.reflect.Type getFallbackTypeRef =
-            new TypeReference<Result>() {}.getType();
+  private static final java.lang.reflect.Type getFallbackTypeRef =
+      new TypeReference<Result>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata GET_FALLBACK_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "getFallback",
-                    "GET",
-                    "/fallbacks/{fallbackId}",
-                    List.of("problems"),
-                    "Read a fallback, declaring a default response",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata GET_FALLBACK_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "getFallback",
+          "GET",
+          "/fallbacks/{fallbackId}",
+          List.of("problems"),
+          "Read a fallback, declaring a default response",
+          false,
+          List.of(),
+          orderedEntries());
 
-    private static final java.lang.reflect.Type getMemberTypeRef =
-            new TypeReference<Result>() {}.getType();
+  private static final java.lang.reflect.Type getMemberTypeRef =
+      new TypeReference<Result>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata GET_MEMBER_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "getMember",
-                    "GET",
-                    "/members/{memberId}",
-                    List.of("problems"),
-                    "Read a member, declaring a 404 with a different schema",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata GET_MEMBER_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "getMember",
+          "GET",
+          "/members/{memberId}",
+          List.of("problems"),
+          "Read a member, declaring a 404 with a different schema",
+          false,
+          List.of(),
+          orderedEntries());
 
-    private static final java.lang.reflect.Type getProjectTypeRef =
-            new TypeReference<Result>() {}.getType();
+  private static final java.lang.reflect.Type getProjectTypeRef =
+      new TypeReference<Result>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata GET_PROJECT_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "getProject",
-                    "GET",
-                    "/projects/{projectId}",
-                    List.of("problems"),
-                    "Read a project, declaring a 404 with its own schema",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata GET_PROJECT_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "getProject",
+          "GET",
+          "/projects/{projectId}",
+          List.of("problems"),
+          "Read a project, declaring a 404 with its own schema",
+          false,
+          List.of(),
+          orderedEntries());
 
-    private static final java.lang.reflect.Type getRangeTypeRef =
-            new TypeReference<Result>() {}.getType();
+  private static final java.lang.reflect.Type getRangeTypeRef =
+      new TypeReference<Result>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata GET_RANGE_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "getRange",
-                    "GET",
-                    "/ranges/{rangeId}",
-                    List.of("problems"),
-                    "Read a range, declaring one schema for every 4XX status",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata GET_RANGE_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "getRange",
+          "GET",
+          "/ranges/{rangeId}",
+          List.of("problems"),
+          "Read a range, declaring one schema for every 4XX status",
+          false,
+          List.of(),
+          orderedEntries());
 
-    private static final java.lang.reflect.Type getUpstreamTypeRef =
-            new TypeReference<Result>() {}.getType();
+  private static final java.lang.reflect.Type getUpstreamTypeRef =
+      new TypeReference<Result>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata GET_UPSTREAM_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "getUpstream",
-                    "GET",
-                    "/upstreams/{upstreamId}",
-                    List.of("problems"),
-                    "Read an upstream, declaring one schema for every 5XX status",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata GET_UPSTREAM_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "getUpstream",
+          "GET",
+          "/upstreams/{upstreamId}",
+          List.of("problems"),
+          "Read an upstream, declaring one schema for every 5XX status",
+          false,
+          List.of(),
+          orderedEntries());
 
-    private static final java.lang.reflect.Type takeLockTypeRef =
-            new TypeReference<Result>() {}.getType();
+  private static final java.lang.reflect.Type takeLockTypeRef =
+      new TypeReference<Result>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata TAKE_LOCK_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "takeLock",
-                    "PUT",
-                    "/locks/{lockId}",
-                    List.of("problems"),
-                    "Take a lock, declaring one schema under two statuses",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata TAKE_LOCK_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "takeLock",
+          "PUT",
+          "/locks/{lockId}",
+          List.of("problems"),
+          "Take a lock, declaring one schema under two statuses",
+          false,
+          List.of(),
+          orderedEntries());
 
-    /** Creates an instance with the default client and configuration. */
-    public ProblemsApi() {
-        super();
+  /** Creates an instance with the default client and configuration. */
+  public ProblemsApi() {
+    super();
+  }
+
+  /**
+   * Creates an instance with the given client and configuration.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   */
+  public ProblemsApi(ApiClient apiClient, Configuration config) {
+    super(apiClient, config);
+  }
+
+  /**
+   * Creates an instance with the given client, configuration, and authenticator.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   * @param authenticator the default authenticator, or {@code null} for none
+   */
+  public ProblemsApi(
+      ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
+    super(apiClient, config, authenticator);
+  }
+
+  /**
+   * Creates an instance with the given client, configuration, default authenticator and one
+   * credential per security scheme. Each operation uses the credential of the first scheme its spec
+   * lists that is held here, and falls back to {@code authenticator} when it holds none.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   * @param authenticator the default authenticator, or {@code null} for none
+   * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
+   */
+  public ProblemsApi(
+      ApiClient apiClient,
+      Configuration config,
+      @Nullable Authenticator authenticator,
+      Map<String, Authenticator> schemeAuthenticators) {
+    super(apiClient, config, authenticator, schemeAuthenticators);
+  }
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param fallbackId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getFallback",
+      method = "GET",
+      urlTemplate = "/fallbacks/{fallbackId}",
+      tags = {"problems"},
+      summary = "Read a fallback, declaring a default response",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getFallback(String fallbackId) {
+    return getFallback(fallbackId, null);
+  }
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param fallbackId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getFallback",
+      method = "GET",
+      urlTemplate = "/fallbacks/{fallbackId}",
+      tags = {"problems"},
+      summary = "Read a fallback, declaring a default response",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getFallbackWithHttpInfo(String fallbackId) {
+    return getFallbackWithHttpInfo(fallbackId, null);
+  }
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * @param fallbackId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getFallback",
+      method = "GET",
+      urlTemplate = "/fallbacks/{fallbackId}",
+      tags = {"problems"},
+      summary = "Read a fallback, declaring a default response",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getFallback(String fallbackId, @Nullable GetFallbackOptions options) {
+    return requireBody(getFallbackWithHttpInfo(fallbackId, options), "getFallback");
+  }
+
+  /**
+   * Read a fallback, declaring a default response, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param fallbackId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getFallback",
+      method = "GET",
+      urlTemplate = "/fallbacks/{fallbackId}",
+      tags = {"problems"},
+      summary = "Read a fallback, declaring a default response",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getFallbackWithHttpInfo(
+      String fallbackId, @Nullable GetFallbackOptions options) {
+    DescribedCall call = getFallbackDescribed(fallbackId, options);
+    return invokeForResult(call, getFallbackTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "getFallback",
+      method = "GET",
+      urlTemplate = "/fallbacks/{fallbackId}",
+      tags = {"problems"},
+      summary = "Read a fallback, declaring a default response",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest getFallbackAsRequest(
+      String fallbackId, @Nullable GetFallbackOptions options) {
+    return buildRequest(getFallbackDescribed(fallbackId, options), null);
+  }
+
+  /* Checks the arguments of getFallback and describes its call, for every method that sends or builds it. */
+  private DescribedCall getFallbackDescribed(
+      String fallbackId, @Nullable GetFallbackOptions options) {
+    if (fallbackId == null || fallbackId.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'fallbackId' when calling ProblemsApi.getFallback");
     }
-
-    /**
-     * Creates an instance with the given client and configuration.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     */
-    public ProblemsApi(ApiClient apiClient, Configuration config) {
-        super(apiClient, config);
+    String path =
+        "/fallbacks/{fallbackId}"
+            .replace(
+                "{" + "fallbackId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "fallbackId", fallbackId, "path", "string", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "getFallback",
+        "GET",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "default",
+                com.example.petstore.errors.UnexpectedFailureException.schemaFactory(
+                    "Any other failure"))),
+        GET_FALLBACK_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    /**
-     * Creates an instance with the given client, configuration, and authenticator.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     * @param authenticator the default authenticator, or {@code null} for none
-     */
-    public ProblemsApi(ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
-        super(apiClient, config, authenticator);
+  @com.example.petstore.OperationDetails(
+      operationId = "getFallback",
+      method = "GET",
+      urlTemplate = "/fallbacks/{fallbackId}",
+      tags = {"problems"},
+      summary = "Read a fallback, declaring a default response",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ByteStream getFallbackWithStreamingResponse(
+      String fallbackId, @Nullable GetFallbackOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(getFallbackDescribed(fallbackId, options)).data());
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param memberId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getMember",
+      method = "GET",
+      urlTemplate = "/members/{memberId}",
+      tags = {"problems"},
+      summary = "Read a member, declaring a 404 with a different schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getMember(String memberId) {
+    return getMember(memberId, null);
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param memberId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getMember",
+      method = "GET",
+      urlTemplate = "/members/{memberId}",
+      tags = {"problems"},
+      summary = "Read a member, declaring a 404 with a different schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getMemberWithHttpInfo(String memberId) {
+    return getMemberWithHttpInfo(memberId, null);
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * @param memberId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getMember",
+      method = "GET",
+      urlTemplate = "/members/{memberId}",
+      tags = {"problems"},
+      summary = "Read a member, declaring a 404 with a different schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getMember(String memberId, @Nullable GetMemberOptions options) {
+    return requireBody(getMemberWithHttpInfo(memberId, options), "getMember");
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param memberId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getMember",
+      method = "GET",
+      urlTemplate = "/members/{memberId}",
+      tags = {"problems"},
+      summary = "Read a member, declaring a 404 with a different schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getMemberWithHttpInfo(
+      String memberId, @Nullable GetMemberOptions options) {
+    DescribedCall call = getMemberDescribed(memberId, options);
+    return invokeForResult(call, getMemberTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "getMember",
+      method = "GET",
+      urlTemplate = "/members/{memberId}",
+      tags = {"problems"},
+      summary = "Read a member, declaring a 404 with a different schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest getMemberAsRequest(String memberId, @Nullable GetMemberOptions options) {
+    return buildRequest(getMemberDescribed(memberId, options), null);
+  }
+
+  /* Checks the arguments of getMember and describes its call, for every method that sends or builds it. */
+  private DescribedCall getMemberDescribed(String memberId, @Nullable GetMemberOptions options) {
+    if (memberId == null || memberId.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'memberId' when calling ProblemsApi.getMember");
     }
-
-    /**
-     * Creates an instance with the given client, configuration, default authenticator and one
-     * credential per security scheme. Each operation uses the credential of the first scheme its
-     * spec lists that is held here, and falls back to {@code authenticator} when it holds none.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     * @param authenticator the default authenticator, or {@code null} for none
-     * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
-     */
-    public ProblemsApi(
-            ApiClient apiClient,
-            Configuration config,
-            @Nullable Authenticator authenticator,
-            Map<String, Authenticator> schemeAuthenticators) {
-        super(apiClient, config, authenticator, schemeAuthenticators);
+    String path =
+        "/members/{memberId}"
+            .replace(
+                "{" + "memberId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "memberId", memberId, "path", "string", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "getMember",
+        "GET",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "404",
+                com.example.petstore.errors.MemberNotFoundException.schemaFactory(
+                    "The member does not exist"))),
+        GET_MEMBER_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param fallbackId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getFallback",
-            method = "GET",
-            urlTemplate = "/fallbacks/{fallbackId}",
-            tags = { "problems" },
-            summary = "Read a fallback, declaring a default response",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getFallback(String fallbackId) {
-        return getFallback(fallbackId, null);
+  @com.example.petstore.OperationDetails(
+      operationId = "getMember",
+      method = "GET",
+      urlTemplate = "/members/{memberId}",
+      tags = {"problems"},
+      summary = "Read a member, declaring a 404 with a different schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ByteStream getMemberWithStreamingResponse(
+      String memberId, @Nullable GetMemberOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(getMemberDescribed(memberId, options)).data());
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param projectId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getProject",
+      method = "GET",
+      urlTemplate = "/projects/{projectId}",
+      tags = {"problems"},
+      summary = "Read a project, declaring a 404 with its own schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getProject(String projectId) {
+    return getProject(projectId, null);
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param projectId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getProject",
+      method = "GET",
+      urlTemplate = "/projects/{projectId}",
+      tags = {"problems"},
+      summary = "Read a project, declaring a 404 with its own schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getProjectWithHttpInfo(String projectId) {
+    return getProjectWithHttpInfo(projectId, null);
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * @param projectId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getProject",
+      method = "GET",
+      urlTemplate = "/projects/{projectId}",
+      tags = {"problems"},
+      summary = "Read a project, declaring a 404 with its own schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getProject(String projectId, @Nullable GetProjectOptions options) {
+    return requireBody(getProjectWithHttpInfo(projectId, options), "getProject");
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param projectId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getProject",
+      method = "GET",
+      urlTemplate = "/projects/{projectId}",
+      tags = {"problems"},
+      summary = "Read a project, declaring a 404 with its own schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getProjectWithHttpInfo(
+      String projectId, @Nullable GetProjectOptions options) {
+    DescribedCall call = getProjectDescribed(projectId, options);
+    return invokeForResult(call, getProjectTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "getProject",
+      method = "GET",
+      urlTemplate = "/projects/{projectId}",
+      tags = {"problems"},
+      summary = "Read a project, declaring a 404 with its own schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest getProjectAsRequest(String projectId, @Nullable GetProjectOptions options) {
+    return buildRequest(getProjectDescribed(projectId, options), null);
+  }
+
+  /* Checks the arguments of getProject and describes its call, for every method that sends or builds it. */
+  private DescribedCall getProjectDescribed(String projectId, @Nullable GetProjectOptions options) {
+    if (projectId == null || projectId.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'projectId' when calling ProblemsApi.getProject");
     }
-
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param fallbackId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getFallback",
-            method = "GET",
-            urlTemplate = "/fallbacks/{fallbackId}",
-            tags = { "problems" },
-            summary = "Read a fallback, declaring a default response",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getFallbackWithHttpInfo(String fallbackId) {
-        return getFallbackWithHttpInfo(fallbackId, null);
+    String path =
+        "/projects/{projectId}"
+            .replace(
+                "{" + "projectId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "projectId", projectId, "path", "string", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     * @param fallbackId  (required)
+    return new DescribedCall(
+        "getProject",
+        "GET",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "404",
+                com.example.petstore.errors.ProjectNotFoundException.schemaFactory(
+                    "The project does not exist"))),
+        GET_PROJECT_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  @com.example.petstore.OperationDetails(
+      operationId = "getProject",
+      method = "GET",
+      urlTemplate = "/projects/{projectId}",
+      tags = {"problems"},
+      summary = "Read a project, declaring a 404 with its own schema",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ByteStream getProjectWithStreamingResponse(
+      String projectId, @Nullable GetProjectOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(getProjectDescribed(projectId, options)).data());
+  }
 
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getFallback",
-            method = "GET",
-            urlTemplate = "/fallbacks/{fallbackId}",
-            tags = { "problems" },
-            summary = "Read a fallback, declaring a default response",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getFallback(String fallbackId, @Nullable GetFallbackOptions options) {
-        return requireBody(getFallbackWithHttpInfo(fallbackId, options), "getFallback");
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param rangeId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getRange",
+      method = "GET",
+      urlTemplate = "/ranges/{rangeId}",
+      tags = {"problems"},
+      summary = "Read a range, declaring one schema for every 4XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getRange(String rangeId) {
+    return getRange(rangeId, null);
+  }
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param rangeId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getRange",
+      method = "GET",
+      urlTemplate = "/ranges/{rangeId}",
+      tags = {"problems"},
+      summary = "Read a range, declaring one schema for every 4XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getRangeWithHttpInfo(String rangeId) {
+    return getRangeWithHttpInfo(rangeId, null);
+  }
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * @param rangeId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getRange",
+      method = "GET",
+      urlTemplate = "/ranges/{rangeId}",
+      tags = {"problems"},
+      summary = "Read a range, declaring one schema for every 4XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getRange(String rangeId, @Nullable GetRangeOptions options) {
+    return requireBody(getRangeWithHttpInfo(rangeId, options), "getRange");
+  }
+
+  /**
+   * Read a range, declaring one schema for every 4XX status, with its status code, headers and
+   * body.
+   *
+   * <p>Tags: problems
+   *
+   * @param rangeId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getRange",
+      method = "GET",
+      urlTemplate = "/ranges/{rangeId}",
+      tags = {"problems"},
+      summary = "Read a range, declaring one schema for every 4XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getRangeWithHttpInfo(String rangeId, @Nullable GetRangeOptions options) {
+    DescribedCall call = getRangeDescribed(rangeId, options);
+    return invokeForResult(call, getRangeTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "getRange",
+      method = "GET",
+      urlTemplate = "/ranges/{rangeId}",
+      tags = {"problems"},
+      summary = "Read a range, declaring one schema for every 4XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest getRangeAsRequest(String rangeId, @Nullable GetRangeOptions options) {
+    return buildRequest(getRangeDescribed(rangeId, options), null);
+  }
+
+  /* Checks the arguments of getRange and describes its call, for every method that sends or builds it. */
+  private DescribedCall getRangeDescribed(String rangeId, @Nullable GetRangeOptions options) {
+    if (rangeId == null || rangeId.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'rangeId' when calling ProblemsApi.getRange");
     }
-
-    /**
-     * Read a fallback, declaring a default response, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param fallbackId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getFallback",
-            method = "GET",
-            urlTemplate = "/fallbacks/{fallbackId}",
-            tags = { "problems" },
-            summary = "Read a fallback, declaring a default response",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getFallbackWithHttpInfo(String fallbackId, @Nullable GetFallbackOptions options) {
-        DescribedCall call = getFallbackDescribed(fallbackId, options);
-        return invokeForResult(
-                call,
-                getFallbackTypeRef,
-                null);
+    String path =
+        "/ranges/{rangeId}"
+            .replace(
+                "{" + "rangeId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "rangeId", rangeId, "path", "string", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "getRange",
+        "GET",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "4XX",
+                com.example.petstore.errors.RejectedRequestException.schemaFactory(
+                    "The request was rejected"))),
+        GET_RANGE_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    @com.example.petstore.OperationDetails(
-            operationId = "getFallback",
-            method = "GET",
-            urlTemplate = "/fallbacks/{fallbackId}",
-            tags = { "problems" },
-            summary = "Read a fallback, declaring a default response",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest getFallbackAsRequest(String fallbackId, @Nullable GetFallbackOptions options) {
-        return buildRequest(getFallbackDescribed(fallbackId, options), null);
+  @com.example.petstore.OperationDetails(
+      operationId = "getRange",
+      method = "GET",
+      urlTemplate = "/ranges/{rangeId}",
+      tags = {"problems"},
+      summary = "Read a range, declaring one schema for every 4XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ByteStream getRangeWithStreamingResponse(
+      String rangeId, @Nullable GetRangeOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(getRangeDescribed(rangeId, options)).data());
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param upstreamId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getUpstream",
+      method = "GET",
+      urlTemplate = "/upstreams/{upstreamId}",
+      tags = {"problems"},
+      summary = "Read an upstream, declaring one schema for every 5XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getUpstream(String upstreamId) {
+    return getUpstream(upstreamId, null);
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param upstreamId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getUpstream",
+      method = "GET",
+      urlTemplate = "/upstreams/{upstreamId}",
+      tags = {"problems"},
+      summary = "Read an upstream, declaring one schema for every 5XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getUpstreamWithHttpInfo(String upstreamId) {
+    return getUpstreamWithHttpInfo(upstreamId, null);
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * @param upstreamId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getUpstream",
+      method = "GET",
+      urlTemplate = "/upstreams/{upstreamId}",
+      tags = {"problems"},
+      summary = "Read an upstream, declaring one schema for every 5XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result getUpstream(String upstreamId, @Nullable GetUpstreamOptions options) {
+    return requireBody(getUpstreamWithHttpInfo(upstreamId, options), "getUpstream");
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status, with its status code, headers and
+   * body.
+   *
+   * <p>Tags: problems
+   *
+   * @param upstreamId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "getUpstream",
+      method = "GET",
+      urlTemplate = "/upstreams/{upstreamId}",
+      tags = {"problems"},
+      summary = "Read an upstream, declaring one schema for every 5XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> getUpstreamWithHttpInfo(
+      String upstreamId, @Nullable GetUpstreamOptions options) {
+    DescribedCall call = getUpstreamDescribed(upstreamId, options);
+    return invokeForResult(call, getUpstreamTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "getUpstream",
+      method = "GET",
+      urlTemplate = "/upstreams/{upstreamId}",
+      tags = {"problems"},
+      summary = "Read an upstream, declaring one schema for every 5XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest getUpstreamAsRequest(
+      String upstreamId, @Nullable GetUpstreamOptions options) {
+    return buildRequest(getUpstreamDescribed(upstreamId, options), null);
+  }
+
+  /* Checks the arguments of getUpstream and describes its call, for every method that sends or builds it. */
+  private DescribedCall getUpstreamDescribed(
+      String upstreamId, @Nullable GetUpstreamOptions options) {
+    if (upstreamId == null || upstreamId.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'upstreamId' when calling ProblemsApi.getUpstream");
     }
-
-    /* Checks the arguments of getFallback and describes its call, for every method that sends or builds it. */
-    private DescribedCall getFallbackDescribed(String fallbackId, @Nullable GetFallbackOptions options) {
-        if (fallbackId == null || fallbackId.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'fallbackId' when calling ProblemsApi.getFallback");
-        }
-        String path =
-                "/fallbacks/{fallbackId}"
-                        .replace(
-                                "{" + "fallbackId" + "}",
-                                (String) ValueSerializer.serializeStyled("fallbackId", fallbackId, "path", "string", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "getFallback",
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("default", com.example.petstore.errors.UnexpectedFailureException.schemaFactory("Any other failure"))
-                ),
-                GET_FALLBACK_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
+    String path =
+        "/upstreams/{upstreamId}"
+            .replace(
+                "{" + "upstreamId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "upstreamId", upstreamId, "path", "string", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "getUpstream",
+        "GET",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "5XX",
+                com.example.petstore.errors.UpstreamFailureException.schemaFactory(
+                    "The upstream failed"))),
+        GET_UPSTREAM_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    @com.example.petstore.OperationDetails(
-            operationId = "getFallback",
-            method = "GET",
-            urlTemplate = "/fallbacks/{fallbackId}",
-            tags = { "problems" },
-            summary = "Read a fallback, declaring a default response",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ByteStream getFallbackWithStreamingResponse(String fallbackId, @Nullable GetFallbackOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(getFallbackDescribed(fallbackId, options)).data());
+  @com.example.petstore.OperationDetails(
+      operationId = "getUpstream",
+      method = "GET",
+      urlTemplate = "/upstreams/{upstreamId}",
+      tags = {"problems"},
+      summary = "Read an upstream, declaring one schema for every 5XX status",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ByteStream getUpstreamWithStreamingResponse(
+      String upstreamId, @Nullable GetUpstreamOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(getUpstreamDescribed(upstreamId, options)).data());
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param lockId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "takeLock",
+      method = "PUT",
+      urlTemplate = "/locks/{lockId}",
+      tags = {"problems"},
+      summary = "Take a lock, declaring one schema under two statuses",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result takeLock(String lockId) {
+    return takeLock(lockId, null);
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param lockId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "takeLock",
+      method = "PUT",
+      urlTemplate = "/locks/{lockId}",
+      tags = {"problems"},
+      summary = "Take a lock, declaring one schema under two statuses",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> takeLockWithHttpInfo(String lockId) {
+    return takeLockWithHttpInfo(lockId, null);
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * @param lockId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "takeLock",
+      method = "PUT",
+      urlTemplate = "/locks/{lockId}",
+      tags = {"problems"},
+      summary = "Take a lock, declaring one schema under two statuses",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public Result takeLock(String lockId, @Nullable TakeLockOptions options) {
+    return requireBody(takeLockWithHttpInfo(lockId, options), "takeLock");
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param lockId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "takeLock",
+      method = "PUT",
+      urlTemplate = "/locks/{lockId}",
+      tags = {"problems"},
+      summary = "Take a lock, declaring one schema under two statuses",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Result> takeLockWithHttpInfo(String lockId, @Nullable TakeLockOptions options) {
+    DescribedCall call = takeLockDescribed(lockId, options);
+    return invokeForResult(call, takeLockTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "takeLock",
+      method = "PUT",
+      urlTemplate = "/locks/{lockId}",
+      tags = {"problems"},
+      summary = "Take a lock, declaring one schema under two statuses",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest takeLockAsRequest(String lockId, @Nullable TakeLockOptions options) {
+    return buildRequest(takeLockDescribed(lockId, options), null);
+  }
+
+  /* Checks the arguments of takeLock and describes its call, for every method that sends or builds it. */
+  private DescribedCall takeLockDescribed(String lockId, @Nullable TakeLockOptions options) {
+    if (lockId == null || lockId.isEmpty()) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'lockId' when calling ProblemsApi.takeLock");
     }
-
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param memberId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getMember",
-            method = "GET",
-            urlTemplate = "/members/{memberId}",
-            tags = { "problems" },
-            summary = "Read a member, declaring a 404 with a different schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getMember(String memberId) {
-        return getMember(memberId, null);
+    String path =
+        "/locks/{lockId}"
+            .replace(
+                "{" + "lockId" + "}",
+                (String)
+                    ValueSerializer.serializeStyled(
+                        "lockId", lockId, "path", "string", null, "simple", false));
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "takeLock",
+        "PUT",
+        path,
+        queryParams,
+        headerParams,
+        null,
+        List.of("application/json"),
+        "application/json",
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        java.util.Map.ofEntries(
+            java.util.Map.entry(
+                "409",
+                com.example.petstore.errors.StateConflictException.schemaFactory(
+                    "The lock is in a conflicting state")),
+            java.util.Map.entry(
+                "423",
+                com.example.petstore.errors.StateConflictException.schemaFactory(
+                    "The lock is held elsewhere"))),
+        TAKE_LOCK_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param memberId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getMember",
-            method = "GET",
-            urlTemplate = "/members/{memberId}",
-            tags = { "problems" },
-            summary = "Read a member, declaring a 404 with a different schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getMemberWithHttpInfo(String memberId) {
-        return getMemberWithHttpInfo(memberId, null);
+  @com.example.petstore.OperationDetails(
+      operationId = "takeLock",
+      method = "PUT",
+      urlTemplate = "/locks/{lockId}",
+      tags = {"problems"},
+      summary = "Take a lock, declaring one schema under two statuses",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ByteStream takeLockWithStreamingResponse(
+      String lockId, @Nullable TakeLockOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(takeLockDescribed(lockId, options)).data());
+  }
+
+  /* The extensions in document order, which Map.of does not keep. */
+  @SafeVarargs
+  private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
+    Map<String, String> ordered = new LinkedHashMap<>();
+    for (Map.Entry<String, String> entry : entries) {
+      ordered.put(entry.getKey(), entry.getValue());
     }
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     * @param memberId  (required)
+    return ordered;
+  }
 
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getMember",
-            method = "GET",
-            urlTemplate = "/members/{memberId}",
-            tags = { "problems" },
-            summary = "Read a member, declaring a 404 with a different schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getMember(String memberId, @Nullable GetMemberOptions options) {
-        return requireBody(getMemberWithHttpInfo(memberId, options), "getMember");
+  /**
+   * Unwrap the body of a body-returning operation, throwing a typed {@link ApiException} when the
+   * server returned no decodable body (for example an empty or 204 response). The plain convenience
+   * accessor must never hand back a silent {@code null} for a declared non-void return type —
+   * callers get a catchable, typed error instead.
+   *
+   * @param result the API result whose data should be present
+   * @param operation the operation id, for the error message
+   * @param <T> the response body type
+   * @return the non-null response body
+   * @throws ApiException if the result carries no body
+   */
+  private static <T> T requireBody(ApiResult<T> result, String operation) {
+    T data = result.data();
+    if (data == null) {
+      throw new ApiException(
+          result.statusCode(),
+          "Expected a response body for " + operation + " but received none",
+          result.headers(),
+          result.rawBody());
     }
-
-    /**
-     * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param memberId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getMember",
-            method = "GET",
-            urlTemplate = "/members/{memberId}",
-            tags = { "problems" },
-            summary = "Read a member, declaring a 404 with a different schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getMemberWithHttpInfo(String memberId, @Nullable GetMemberOptions options) {
-        DescribedCall call = getMemberDescribed(memberId, options);
-        return invokeForResult(
-                call,
-                getMemberTypeRef,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getMember",
-            method = "GET",
-            urlTemplate = "/members/{memberId}",
-            tags = { "problems" },
-            summary = "Read a member, declaring a 404 with a different schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest getMemberAsRequest(String memberId, @Nullable GetMemberOptions options) {
-        return buildRequest(getMemberDescribed(memberId, options), null);
-    }
-
-    /* Checks the arguments of getMember and describes its call, for every method that sends or builds it. */
-    private DescribedCall getMemberDescribed(String memberId, @Nullable GetMemberOptions options) {
-        if (memberId == null || memberId.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'memberId' when calling ProblemsApi.getMember");
-        }
-        String path =
-                "/members/{memberId}"
-                        .replace(
-                                "{" + "memberId" + "}",
-                                (String) ValueSerializer.serializeStyled("memberId", memberId, "path", "string", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "getMember",
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("404", com.example.petstore.errors.MemberNotFoundException.schemaFactory("The member does not exist"))
-                ),
-                GET_MEMBER_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getMember",
-            method = "GET",
-            urlTemplate = "/members/{memberId}",
-            tags = { "problems" },
-            summary = "Read a member, declaring a 404 with a different schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ByteStream getMemberWithStreamingResponse(String memberId, @Nullable GetMemberOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(getMemberDescribed(memberId, options)).data());
-    }
-
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param projectId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getProject",
-            method = "GET",
-            urlTemplate = "/projects/{projectId}",
-            tags = { "problems" },
-            summary = "Read a project, declaring a 404 with its own schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getProject(String projectId) {
-        return getProject(projectId, null);
-    }
-
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param projectId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getProject",
-            method = "GET",
-            urlTemplate = "/projects/{projectId}",
-            tags = { "problems" },
-            summary = "Read a project, declaring a 404 with its own schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getProjectWithHttpInfo(String projectId) {
-        return getProjectWithHttpInfo(projectId, null);
-    }
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     * @param projectId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getProject",
-            method = "GET",
-            urlTemplate = "/projects/{projectId}",
-            tags = { "problems" },
-            summary = "Read a project, declaring a 404 with its own schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getProject(String projectId, @Nullable GetProjectOptions options) {
-        return requireBody(getProjectWithHttpInfo(projectId, options), "getProject");
-    }
-
-    /**
-     * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param projectId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getProject",
-            method = "GET",
-            urlTemplate = "/projects/{projectId}",
-            tags = { "problems" },
-            summary = "Read a project, declaring a 404 with its own schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getProjectWithHttpInfo(String projectId, @Nullable GetProjectOptions options) {
-        DescribedCall call = getProjectDescribed(projectId, options);
-        return invokeForResult(
-                call,
-                getProjectTypeRef,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getProject",
-            method = "GET",
-            urlTemplate = "/projects/{projectId}",
-            tags = { "problems" },
-            summary = "Read a project, declaring a 404 with its own schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest getProjectAsRequest(String projectId, @Nullable GetProjectOptions options) {
-        return buildRequest(getProjectDescribed(projectId, options), null);
-    }
-
-    /* Checks the arguments of getProject and describes its call, for every method that sends or builds it. */
-    private DescribedCall getProjectDescribed(String projectId, @Nullable GetProjectOptions options) {
-        if (projectId == null || projectId.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'projectId' when calling ProblemsApi.getProject");
-        }
-        String path =
-                "/projects/{projectId}"
-                        .replace(
-                                "{" + "projectId" + "}",
-                                (String) ValueSerializer.serializeStyled("projectId", projectId, "path", "string", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "getProject",
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("404", com.example.petstore.errors.ProjectNotFoundException.schemaFactory("The project does not exist"))
-                ),
-                GET_PROJECT_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getProject",
-            method = "GET",
-            urlTemplate = "/projects/{projectId}",
-            tags = { "problems" },
-            summary = "Read a project, declaring a 404 with its own schema",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ByteStream getProjectWithStreamingResponse(String projectId, @Nullable GetProjectOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(getProjectDescribed(projectId, options)).data());
-    }
-
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param rangeId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getRange",
-            method = "GET",
-            urlTemplate = "/ranges/{rangeId}",
-            tags = { "problems" },
-            summary = "Read a range, declaring one schema for every 4XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getRange(String rangeId) {
-        return getRange(rangeId, null);
-    }
-
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param rangeId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getRange",
-            method = "GET",
-            urlTemplate = "/ranges/{rangeId}",
-            tags = { "problems" },
-            summary = "Read a range, declaring one schema for every 4XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getRangeWithHttpInfo(String rangeId) {
-        return getRangeWithHttpInfo(rangeId, null);
-    }
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     * @param rangeId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getRange",
-            method = "GET",
-            urlTemplate = "/ranges/{rangeId}",
-            tags = { "problems" },
-            summary = "Read a range, declaring one schema for every 4XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getRange(String rangeId, @Nullable GetRangeOptions options) {
-        return requireBody(getRangeWithHttpInfo(rangeId, options), "getRange");
-    }
-
-    /**
-     * Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param rangeId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getRange",
-            method = "GET",
-            urlTemplate = "/ranges/{rangeId}",
-            tags = { "problems" },
-            summary = "Read a range, declaring one schema for every 4XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getRangeWithHttpInfo(String rangeId, @Nullable GetRangeOptions options) {
-        DescribedCall call = getRangeDescribed(rangeId, options);
-        return invokeForResult(
-                call,
-                getRangeTypeRef,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getRange",
-            method = "GET",
-            urlTemplate = "/ranges/{rangeId}",
-            tags = { "problems" },
-            summary = "Read a range, declaring one schema for every 4XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest getRangeAsRequest(String rangeId, @Nullable GetRangeOptions options) {
-        return buildRequest(getRangeDescribed(rangeId, options), null);
-    }
-
-    /* Checks the arguments of getRange and describes its call, for every method that sends or builds it. */
-    private DescribedCall getRangeDescribed(String rangeId, @Nullable GetRangeOptions options) {
-        if (rangeId == null || rangeId.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'rangeId' when calling ProblemsApi.getRange");
-        }
-        String path =
-                "/ranges/{rangeId}"
-                        .replace(
-                                "{" + "rangeId" + "}",
-                                (String) ValueSerializer.serializeStyled("rangeId", rangeId, "path", "string", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "getRange",
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("4XX", com.example.petstore.errors.RejectedRequestException.schemaFactory("The request was rejected"))
-                ),
-                GET_RANGE_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getRange",
-            method = "GET",
-            urlTemplate = "/ranges/{rangeId}",
-            tags = { "problems" },
-            summary = "Read a range, declaring one schema for every 4XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ByteStream getRangeWithStreamingResponse(String rangeId, @Nullable GetRangeOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(getRangeDescribed(rangeId, options)).data());
-    }
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param upstreamId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getUpstream",
-            method = "GET",
-            urlTemplate = "/upstreams/{upstreamId}",
-            tags = { "problems" },
-            summary = "Read an upstream, declaring one schema for every 5XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getUpstream(String upstreamId) {
-        return getUpstream(upstreamId, null);
-    }
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param upstreamId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getUpstream",
-            method = "GET",
-            urlTemplate = "/upstreams/{upstreamId}",
-            tags = { "problems" },
-            summary = "Read an upstream, declaring one schema for every 5XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getUpstreamWithHttpInfo(String upstreamId) {
-        return getUpstreamWithHttpInfo(upstreamId, null);
-    }
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     * @param upstreamId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getUpstream",
-            method = "GET",
-            urlTemplate = "/upstreams/{upstreamId}",
-            tags = { "problems" },
-            summary = "Read an upstream, declaring one schema for every 5XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result getUpstream(String upstreamId, @Nullable GetUpstreamOptions options) {
-        return requireBody(getUpstreamWithHttpInfo(upstreamId, options), "getUpstream");
-    }
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param upstreamId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "getUpstream",
-            method = "GET",
-            urlTemplate = "/upstreams/{upstreamId}",
-            tags = { "problems" },
-            summary = "Read an upstream, declaring one schema for every 5XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> getUpstreamWithHttpInfo(String upstreamId, @Nullable GetUpstreamOptions options) {
-        DescribedCall call = getUpstreamDescribed(upstreamId, options);
-        return invokeForResult(
-                call,
-                getUpstreamTypeRef,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getUpstream",
-            method = "GET",
-            urlTemplate = "/upstreams/{upstreamId}",
-            tags = { "problems" },
-            summary = "Read an upstream, declaring one schema for every 5XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest getUpstreamAsRequest(String upstreamId, @Nullable GetUpstreamOptions options) {
-        return buildRequest(getUpstreamDescribed(upstreamId, options), null);
-    }
-
-    /* Checks the arguments of getUpstream and describes its call, for every method that sends or builds it. */
-    private DescribedCall getUpstreamDescribed(String upstreamId, @Nullable GetUpstreamOptions options) {
-        if (upstreamId == null || upstreamId.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'upstreamId' when calling ProblemsApi.getUpstream");
-        }
-        String path =
-                "/upstreams/{upstreamId}"
-                        .replace(
-                                "{" + "upstreamId" + "}",
-                                (String) ValueSerializer.serializeStyled("upstreamId", upstreamId, "path", "string", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "getUpstream",
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("5XX", com.example.petstore.errors.UpstreamFailureException.schemaFactory("The upstream failed"))
-                ),
-                GET_UPSTREAM_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "getUpstream",
-            method = "GET",
-            urlTemplate = "/upstreams/{upstreamId}",
-            tags = { "problems" },
-            summary = "Read an upstream, declaring one schema for every 5XX status",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ByteStream getUpstreamWithStreamingResponse(String upstreamId, @Nullable GetUpstreamOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(getUpstreamDescribed(upstreamId, options)).data());
-    }
-
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param lockId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "takeLock",
-            method = "PUT",
-            urlTemplate = "/locks/{lockId}",
-            tags = { "problems" },
-            summary = "Take a lock, declaring one schema under two statuses",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result takeLock(String lockId) {
-        return takeLock(lockId, null);
-    }
-
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param lockId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "takeLock",
-            method = "PUT",
-            urlTemplate = "/locks/{lockId}",
-            tags = { "problems" },
-            summary = "Take a lock, declaring one schema under two statuses",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> takeLockWithHttpInfo(String lockId) {
-        return takeLockWithHttpInfo(lockId, null);
-    }
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     * @param lockId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "takeLock",
-            method = "PUT",
-            urlTemplate = "/locks/{lockId}",
-            tags = { "problems" },
-            summary = "Take a lock, declaring one schema under two statuses",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public Result takeLock(String lockId, @Nullable TakeLockOptions options) {
-        return requireBody(takeLockWithHttpInfo(lockId, options), "takeLock");
-    }
-
-    /**
-     * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param lockId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "takeLock",
-            method = "PUT",
-            urlTemplate = "/locks/{lockId}",
-            tags = { "problems" },
-            summary = "Take a lock, declaring one schema under two statuses",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Result> takeLockWithHttpInfo(String lockId, @Nullable TakeLockOptions options) {
-        DescribedCall call = takeLockDescribed(lockId, options);
-        return invokeForResult(
-                call,
-                takeLockTypeRef,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "takeLock",
-            method = "PUT",
-            urlTemplate = "/locks/{lockId}",
-            tags = { "problems" },
-            summary = "Take a lock, declaring one schema under two statuses",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest takeLockAsRequest(String lockId, @Nullable TakeLockOptions options) {
-        return buildRequest(takeLockDescribed(lockId, options), null);
-    }
-
-    /* Checks the arguments of takeLock and describes its call, for every method that sends or builds it. */
-    private DescribedCall takeLockDescribed(String lockId, @Nullable TakeLockOptions options) {
-        if (lockId == null || lockId.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'lockId' when calling ProblemsApi.takeLock");
-        }
-        String path =
-                "/locks/{lockId}"
-                        .replace(
-                                "{" + "lockId" + "}",
-                                (String) ValueSerializer.serializeStyled("lockId", lockId, "path", "string", null, "simple", false));
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "takeLock",
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                List.of("application/json"),
-                "application/json",
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                java.util.Map.ofEntries(
-                        java.util.Map.entry("409", com.example.petstore.errors.StateConflictException.schemaFactory("The lock is in a conflicting state")),
-                        java.util.Map.entry("423", com.example.petstore.errors.StateConflictException.schemaFactory("The lock is held elsewhere"))
-                ),
-                TAKE_LOCK_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "takeLock",
-            method = "PUT",
-            urlTemplate = "/locks/{lockId}",
-            tags = { "problems" },
-            summary = "Take a lock, declaring one schema under two statuses",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ByteStream takeLockWithStreamingResponse(String lockId, @Nullable TakeLockOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(takeLockDescribed(lockId, options)).data());
-    }
-
-    /* The extensions in document order, which Map.of does not keep. */
-    @SafeVarargs
-    private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
-        Map<String, String> ordered = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : entries) {
-            ordered.put(entry.getKey(), entry.getValue());
-        }
-        return ordered;
-    }
-
-    /**
-     * Unwrap the body of a body-returning operation, throwing a typed
-     * {@link ApiException} when the server returned no decodable body
-     * (for example an empty or 204 response). The plain convenience
-     * accessor must never hand back a silent {@code null} for a declared
-     * non-void return type — callers get a catchable, typed error instead.
-     *
-     * @param result    the API result whose data should be present
-     * @param operation the operation id, for the error message
-     * @param <T>       the response body type
-     * @return the non-null response body
-     * @throws ApiException if the result carries no body
-     */
-    private static <T> T requireBody(ApiResult<T> result, String operation) {
-        T data = result.data();
-        if (data == null) {
-            throw new ApiException(
-                    result.statusCode(),
-                    "Expected a response body for " + operation + " but received none",
-                    result.headers(),
-                    result.rawBody());
-        }
-        return data;
-    }
+    return data;
+  }
 }

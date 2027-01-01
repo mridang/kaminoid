@@ -33,7 +33,10 @@ fun interface CallHook {
      * @param headers the request headers that will be sent; edits are kept for every send of the call
      * @return the observer to tell how the call ended, or `null` to observe nothing
      */
-    fun start(info: CallInfo, headers: MutableMap<String, String>): CallObserver?
+    fun start(
+        info: CallInfo,
+        headers: MutableMap<String, String>,
+    ): CallObserver?
 
     companion object {
         /**
@@ -88,19 +91,21 @@ fun interface CallObserver {
  * @property security the security alternatives, each the schemes that are needed together
  * @property extensions the vendor extensions of the operation, each value as JSON text
  */
-data class CallInfo @JvmOverloads constructor(
-    val operationId: String,
-    val method: String,
-    val urlTemplate: String,
-    val url: String,
-    val serverAddress: String,
-    val clock: Clock = SystemClock,
-    val tags: List<String> = emptyList(),
-    val summary: String = "",
-    val deprecated: Boolean = false,
-    val security: List<List<SecurityRequirement>> = emptyList(),
-    val extensions: Map<String, String> = emptyMap(),
-)
+data class CallInfo
+    @JvmOverloads
+    constructor(
+        val operationId: String,
+        val method: String,
+        val urlTemplate: String,
+        val url: String,
+        val serverAddress: String,
+        val clock: Clock = SystemClock,
+        val tags: List<String> = emptyList(),
+        val summary: String = "",
+        val deprecated: Boolean = false,
+        val security: List<List<SecurityRequirement>> = emptyList(),
+        val extensions: Map<String, String> = emptyMap(),
+    )
 
 /**
  * How a call ended.
@@ -114,13 +119,15 @@ data class CallInfo @JvmOverloads constructor(
  * @property requestBodySize the size of the encoded request body in bytes before any compression, or
  *   `null` when the call has no body or streams it (a source or a multipart body)
  */
-data class CallOutcome @JvmOverloads constructor(
-    val statusCode: Int,
-    val headers: ResponseHeaders?,
-    val error: Throwable?,
-    val duration: java.time.Duration,
-    val requestBodySize: Long? = null,
-)
+data class CallOutcome
+    @JvmOverloads
+    constructor(
+        val statusCode: Int,
+        val headers: ResponseHeaders?,
+        val error: Throwable?,
+        val duration: java.time.Duration,
+        val requestBodySize: Long? = null,
+    )
 
 /**
  * One retry of a call, told to [CallObserver.retry] before the wait starts.
@@ -137,8 +144,13 @@ data class RetryInfo(
     val error: Throwable?,
 )
 
-private class ChainedCallHook(private val hooks: List<CallHook>) : CallHook {
-    override fun start(info: CallInfo, headers: MutableMap<String, String>): CallObserver? {
+private class ChainedCallHook(
+    private val hooks: List<CallHook>,
+) : CallHook {
+    override fun start(
+        info: CallInfo,
+        headers: MutableMap<String, String>,
+    ): CallObserver? {
         val observers = ArrayList<CallObserver>(hooks.size)
         for (hook in hooks) {
             val observer =
@@ -164,7 +176,10 @@ private class ChainedCallHook(private val hooks: List<CallHook>) : CallHook {
         }
     }
 
-    private fun finishAll(observers: List<CallObserver>, outcome: CallOutcome) {
+    private fun finishAll(
+        observers: List<CallObserver>,
+        outcome: CallOutcome,
+    ) {
         for (observer in observers.asReversed()) {
             try {
                 observer.finish(outcome)
@@ -176,7 +191,10 @@ private class ChainedCallHook(private val hooks: List<CallHook>) : CallHook {
 }
 
 /** Tells [observer] of a retry; an error it throws never stops the call or the other observers. */
-private fun tellRetry(observer: CallObserver, info: RetryInfo) {
+private fun tellRetry(
+    observer: CallObserver,
+    info: RetryInfo,
+) {
     try {
         observer.retry(info)
     } catch (_: Exception) {
@@ -189,16 +207,22 @@ private fun tellRetry(observer: CallObserver, info: RetryInfo) {
  * the public API; the base API class uses it on every exit path.
  */
 @PublishedApi
-internal class CallTracker(private val hook: CallHook?, private val clock: Clock) {
+internal class CallTracker(
+    private val hook: CallHook?,
+    private val clock: Clock,
+) {
     private var observer: CallObserver? = null
 
-    /* Read right after the hook's start returns, so the hook's own time is not part of the duration. */
+    // Read right after the hook's start returns, so the hook's own time is not part of the duration.
     private lateinit var startedAt: TimeMark
 
     private var requestBodySize: Long? = null
 
     /** Starts the hook; an error it throws propagates and leaves nothing to finish. */
-    fun start(info: () -> CallInfo, headers: MutableMap<String, String>) {
+    fun start(
+        info: () -> CallInfo,
+        headers: MutableMap<String, String>,
+    ) {
         val active = hook ?: return
         observer = active.start(info(), headers)
         startedAt = clock.markNow()
@@ -220,7 +244,10 @@ internal class CallTracker(private val hook: CallHook?, private val clock: Clock
         get() = observer?.let { active -> { info -> tellRetry(active, info) } }
 
     /** Finishes with the response that arrived and no error. */
-    fun finishOk(statusCode: Int, headers: ResponseHeaders) {
+    fun finishOk(
+        statusCode: Int,
+        headers: ResponseHeaders,
+    ) {
         finish(statusCode, headers, null)
     }
 
@@ -249,7 +276,11 @@ internal class CallTracker(private val hook: CallHook?, private val clock: Clock
         }
     }
 
-    private fun finish(statusCode: Int, headers: ResponseHeaders?, error: Throwable?) {
+    private fun finish(
+        statusCode: Int,
+        headers: ResponseHeaders?,
+        error: Throwable?,
+    ) {
         val active = observer ?: return
         observer = null
         val duration = java.time.Duration.ofNanos(startedAt.elapsedNow().inWholeNanoseconds)

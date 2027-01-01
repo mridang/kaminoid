@@ -17,10 +17,7 @@ class Employee {
 
   final Department? department;
 
-  const Employee({
-    required this.name,
-    this.department,
-  });
+  const Employee({required this.name, this.department});
 
   /// Creates a [Employee] from a JSON map.
   factory Employee.fromJson(Map<String, dynamic> json) {
@@ -33,10 +30,15 @@ class Employee {
       throw missingField(json, 'name', 'Employee');
     }
     try {
-    return Employee(
-      name: decodeAt('name', () => json['name'] as String),
-      department: decodeAt('department', () => json['department'] != null ? Department.fromJson(json['department'] as Map<String, dynamic>) : null),
-    );
+      return Employee(
+        name: decodeAt('name', () => json['name'] as String),
+        department: decodeAt(
+          'department',
+          () => json['department'] != null
+              ? Department.fromJson(json['department'] as Map<String, dynamic>)
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Employee', e);
     }
@@ -57,10 +59,7 @@ class Employee {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Employee copyWith({
-    String? name,
-    Object? department = copyUnset,
-  }) {
+  Employee copyWith({String? name, Object? department = copyUnset}) {
     return Employee(
       name: name ?? this.name,
       department: copyField<Department>(department, this.department),

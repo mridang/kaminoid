@@ -15,8 +15,7 @@ import '../object_serializer.dart';
 /// Typed enum for LinesEntry.type.
 enum LinesEntryTypeEnum {
   /// Represents the value 'entry'.
-  entry('entry'),
-  ;
+  entry('entry');
 
   final String value;
   const LinesEntryTypeEnum(this.value);
@@ -25,7 +24,9 @@ enum LinesEntryTypeEnum {
   static LinesEntryTypeEnum fromJson(String value) {
     return LinesEntryTypeEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum LinesEntryTypeEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum LinesEntryTypeEnum",
+      ),
     );
   }
 
@@ -40,10 +41,7 @@ class LinesEntry {
 
   final List<String> lines;
 
-  const LinesEntry({
-    this.type = LinesEntryTypeEnum.entry,
-    required this.lines,
-  });
+  const LinesEntry({this.type = LinesEntryTypeEnum.entry, required this.lines});
 
   /// Creates a [LinesEntry] from a JSON map.
   factory LinesEntry.fromJson(Map<String, dynamic> json) {
@@ -64,10 +62,19 @@ class LinesEntry {
       throw missingField(json, 'lines', 'LinesEntry');
     }
     try {
-    return LinesEntry(
-      type: decodeAt('type', () => LinesEntryTypeEnum.fromJson(json['type'] as String)),
-      lines: decodeAt('lines', () => deserializeArray(json['lines'] as List, (Object? e) => e as String)),
-    );
+      return LinesEntry(
+        type: decodeAt(
+          'type',
+          () => LinesEntryTypeEnum.fromJson(json['type'] as String),
+        ),
+        lines: decodeAt(
+          'lines',
+          () => deserializeArray(
+            json['lines'] as List,
+            (Object? e) => e as String,
+          ),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('LinesEntry', e);
     }
@@ -86,14 +93,8 @@ class LinesEntry {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  LinesEntry copyWith({
-    LinesEntryTypeEnum? type,
-    List<String>? lines,
-  }) {
-    return LinesEntry(
-      type: type ?? this.type,
-      lines: lines ?? this.lines,
-    );
+  LinesEntry copyWith({LinesEntryTypeEnum? type, List<String>? lines}) {
+    return LinesEntry(type: type ?? this.type, lines: lines ?? this.lines);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -114,7 +115,8 @@ class LinesEntry {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([type, const DeepCollectionEquality().hash(lines)]);
+  int get hashCode =>
+      Object.hashAll([type, const DeepCollectionEquality().hash(lines)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

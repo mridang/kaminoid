@@ -48,7 +48,9 @@ struct TestContainers {
 static CONTAINERS: OnceLock<Result<TestContainers, String>> = OnceLock::new();
 
 fn fixtures_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("fixtures")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("fixtures")
 }
 
 fn init_containers() -> &'static TestContainers {
@@ -70,7 +72,11 @@ pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     payload
         .downcast_ref::<String>()
         .cloned()
-        .or_else(|| payload.downcast_ref::<&str>().map(|text| (*text).to_string()))
+        .or_else(|| {
+            payload
+                .downcast_ref::<&str>()
+                .map(|text| (*text).to_string())
+        })
         .unwrap_or_else(|| "container initialization panicked".to_string())
 }
 
@@ -80,7 +86,12 @@ pub fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 fn resolve_host(container: &testcontainers::Container<GenericImage>) -> String {
     std::env::var("TESTCONTAINERS_HOST_OVERRIDE")
         .or_else(|_| std::env::var("TC_HOST"))
-        .unwrap_or_else(|_| container.get_host().expect("failed to get host").to_string())
+        .unwrap_or_else(|_| {
+            container
+                .get_host()
+                .expect("failed to get host")
+                .to_string()
+        })
 }
 
 /// Returns a mapped host port, retrying until Docker reports it.
@@ -297,17 +308,23 @@ fn init_containers_inner() -> TestContainers {
             .with_cmd(vec![
                 "mock".to_string(),
                 "/tmp/openapi.yaml".to_string(),
-                "--host".to_string(), "0.0.0.0".to_string(),
-                "--tls-cert".to_string(), "/certs/cert.pem".to_string(),
-                "--tls-key".to_string(), "/certs/key.pem".to_string(),
-                "--tls-port".to_string(), "8443".to_string(),
+                "--host".to_string(),
+                "0.0.0.0".to_string(),
+                "--tls-cert".to_string(),
+                "/certs/cert.pem".to_string(),
+                "--tls-key".to_string(),
+                "/certs/key.pem".to_string(),
+                "--tls-port".to_string(),
+                "8443".to_string(),
             ])
             .with_startup_timeout(std::time::Duration::from_secs(120))
             .start()
             .expect("Failed to start Chasm container");
 
         let chasm_host = resolve_host(&chasm);
-        let chasm_bridge_ip = chasm.get_bridge_ip_address().expect("failed to get Chasm bridge IP");
+        let chasm_bridge_ip = chasm
+            .get_bridge_ip_address()
+            .expect("failed to get Chasm bridge IP");
         let chasm_port = port_when_mapped(&chasm, 4010, "Chasm");
         let chasm_https_port = port_when_mapped(&chasm, 8443, "Chasm HTTPS");
 
@@ -323,15 +340,23 @@ fn init_containers_inner() -> TestContainers {
             .with_label("io.openapi-generator.upstream", chasm_bridge_ip.to_string())
             .with_reuse(ReuseDirective::Always)
             .with_host("chasm", Host::Addr(chasm_bridge_ip))
-            .with_copy_to("/etc/nginx/conf.d/default.conf", fixtures.join("http2").join("nginx.conf"))
+            .with_copy_to(
+                "/etc/nginx/conf.d/default.conf",
+                fixtures.join("http2").join("nginx.conf"),
+            )
             .with_copy_to("/certs/cert.pem", fixtures.join("certs").join("server.pem"))
-            .with_copy_to("/certs/key.pem", fixtures.join("certs").join("server-key.pem"))
+            .with_copy_to(
+                "/certs/key.pem",
+                fixtures.join("certs").join("server-key.pem"),
+            )
             .with_startup_timeout(std::time::Duration::from_secs(120))
             .start()
             .expect("Failed to start the HTTP/2 front");
 
         let front_host = resolve_host(&front);
-        let front_bridge_ip = front.get_bridge_ip_address().expect("failed to get the front bridge IP");
+        let front_bridge_ip = front
+            .get_bridge_ip_address()
+            .expect("failed to get the front bridge IP");
         let http2_port = port_when_mapped(&front, 8443, "HTTP/2 front");
         let http1_tls_port = port_when_mapped(&front, 8444, "HTTP/1.1 front");
         let http2_plain_port = port_when_mapped(&front, 8080, "plain front");
@@ -360,10 +385,12 @@ fn init_containers_inner() -> TestContainers {
             .expect("Failed to start Squid container");
 
         let squid_host = resolve_host(&squid);
-        let squid_address = when_proxy_answers(&squid_host, port_when_mapped(&squid, 3128, "Squid"));
+        let squid_address =
+            when_proxy_answers(&squid_host, port_when_mapped(&squid, 3128, "Squid"));
         // 3129 is the same proxy but answers 407 unless the request carries
         // Proxy-Authorization credentials.
-        let squid_auth_address = when_proxy_answers(&squid_host, port_when_mapped(&squid, 3129, "Squid (auth)"));
+        let squid_auth_address =
+            when_proxy_answers(&squid_host, port_when_mapped(&squid, 3129, "Squid (auth)"));
 
         // Keep the containers alive for the lifetime of this test binary: the
         // handles are locals, and dropping them would remove the very

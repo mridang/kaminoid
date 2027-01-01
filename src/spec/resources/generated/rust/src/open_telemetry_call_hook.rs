@@ -59,7 +59,10 @@ impl OpenTelemetryCallHook {
     /// Creates a hook on the global tracer and meter providers. Without a
     /// provider installed it records nothing and leaves the call unchanged.
     pub fn new() -> Self {
-        Self::build(global::tracer_with_scope(scope()), global::meter_with_scope(scope()))
+        Self::build(
+            global::tracer_with_scope(scope()),
+            global::meter_with_scope(scope()),
+        )
     }
 
     /// Creates a hook on the given providers instead of the global ones.
@@ -173,7 +176,8 @@ fn inject_trace_headers(
         propagator.inject_context(cx, &mut HeaderInjector(headers));
         return;
     }
-    let installed = global::get_text_map_propagator(|propagator| propagator.fields().next().is_some());
+    let installed =
+        global::get_text_map_propagator(|propagator| propagator.fields().next().is_some());
     if installed {
         global::get_text_map_propagator(|propagator| {
             propagator.inject_context(cx, &mut HeaderInjector(headers));
@@ -211,7 +215,8 @@ struct Observer {
 impl CallObserver for Observer {
     fn finish(self: Box<Self>, outcome: &CallOutcome<'_>) {
         /* The duration is the one the call reports, measured on the client's clock. */
-        let elapsed = outcome.duration.num_seconds() as f64 + f64::from(outcome.duration.subsec_nanos()) / 1e9;
+        let elapsed = outcome.duration.num_seconds() as f64
+            + f64::from(outcome.duration.subsec_nanos()) / 1e9;
         let mut attributes = self.attributes.clone();
         if outcome.status_code != 0 {
             attributes.push(KeyValue::new(
@@ -292,13 +297,21 @@ mod tests {
 
     fn harness() -> Harness {
         let spans = InMemorySpanExporter::default();
-        let traces = SdkTracerProvider::builder().with_simple_exporter(spans.clone()).build();
+        let traces = SdkTracerProvider::builder()
+            .with_simple_exporter(spans.clone())
+            .build();
         let metrics = InMemoryMetricExporter::default();
         let meters = SdkMeterProvider::builder()
             .with_reader(PeriodicReader::builder(metrics.clone()).build())
             .build();
         let hook = Arc::new(OpenTelemetryCallHook::with_providers(&traces, &meters));
-        Harness { spans, metrics, traces, meters, hook }
+        Harness {
+            spans,
+            metrics,
+            traces,
+            meters,
+            hook,
+        }
     }
 
     fn info() -> CallInfo {
@@ -318,13 +331,21 @@ mod tests {
     }
 
     /// Starts and finishes one call by hand and returns the request headers.
-    fn run(h: &Harness, status_code: u16, error: Option<&(dyn std::error::Error + 'static)>) -> HashMap<String, String> {
+    fn run(
+        h: &Harness,
+        status_code: u16,
+        error: Option<&(dyn std::error::Error + 'static)>,
+    ) -> HashMap<String, String> {
         let mut headers = HashMap::new();
         let observer = h.hook.start(&info(), &mut headers).expect("an observer");
         let response_headers = ResponseHeaders::default();
         observer.finish(&CallOutcome {
             status_code,
-            headers: if status_code == 0 { None } else { Some(&response_headers) },
+            headers: if status_code == 0 {
+                None
+            } else {
+                Some(&response_headers)
+            },
             error,
             duration: chrono::TimeDelta::zero(),
             request_body_size: None,
@@ -337,7 +358,10 @@ mod tests {
     }
 
     fn attributes(span: &SpanData) -> HashMap<String, String> {
-        span.attributes.iter().map(|kv| (kv.key.to_string(), kv.value.to_string())).collect()
+        span.attributes
+            .iter()
+            .map(|kv| (kv.key.to_string(), kv.value.to_string()))
+            .collect()
     }
 
     struct Point {
@@ -367,9 +391,12 @@ mod tests {
                         count,
                         sum,
                     };
-                    let map = |attrs: &mut dyn Iterator<Item = &KeyValue>| -> HashMap<String, String> {
-                        attrs.map(|kv| (kv.key.to_string(), kv.value.to_string())).collect()
-                    };
+                    let map =
+                        |attrs: &mut dyn Iterator<Item = &KeyValue>| -> HashMap<String, String> {
+                            attrs
+                                .map(|kv| (kv.key.to_string(), kv.value.to_string()))
+                                .collect()
+                        };
                     match metric.data() {
                         AggregatedMetrics::U64(MetricData::Sum(sum)) => {
                             for point in sum.data_points() {
@@ -378,7 +405,11 @@ mod tests {
                         }
                         AggregatedMetrics::F64(MetricData::Histogram(histogram)) => {
                             for point in histogram.data_points() {
-                                out.push(named(map(&mut point.attributes()), point.count(), point.sum()));
+                                out.push(named(
+                                    map(&mut point.attributes()),
+                                    point.count(),
+                                    point.sum(),
+                                ));
                             }
                         }
                         _ => {}
@@ -390,7 +421,10 @@ mod tests {
     }
 
     fn network_error() -> Box<dyn std::error::Error + Send + Sync> {
-        Box::new(NetworkException::try_from(ApiException::new(0, "refused".to_string(), None, None)).expect("status 0"))
+        Box::new(
+            NetworkException::try_from(ApiException::new(0, "refused".to_string(), None, None))
+                .expect("status 0"),
+        )
     }
 
     /* A transport that answers the statuses in order. */
@@ -420,7 +454,11 @@ mod tests {
                 let status = self.statuses.lock().unwrap().remove(0);
                 let mut headers = HashMap::new();
                 headers.insert("Retry-After".to_string(), "0".to_string());
-                Ok(ApiHttpResponse::new(status, "{}".to_string(), ResponseHeaders::from(headers)))
+                Ok(ApiHttpResponse::new(
+                    status,
+                    "{}".to_string(),
+                    ResponseHeaders::from(headers),
+                ))
             };
             Box::pin(async move { outcome })
         }
@@ -459,7 +497,14 @@ mod tests {
             .default_header("Authorization", "Bearer topsecret")
             .call_hook(h.hook.clone())
             .build();
-        BaseApi::new(Arc::new(Scripted { statuses: Mutex::new(statuses), fail }), config, None)
+        BaseApi::new(
+            Arc::new(Scripted {
+                statuses: Mutex::new(statuses),
+                fail,
+            }),
+            config,
+            None,
+        )
     }
 
     #[test]
@@ -476,7 +521,8 @@ mod tests {
 
     #[test]
     /* bhv: telemetry002 */
-    fn a_2xx_response_sets_the_method_url_template_server_address_and_status_code_on_the_span_and_leaves_the_span_status_unset() {
+    fn a_2xx_response_sets_the_method_url_template_server_address_and_status_code_on_the_span_and_leaves_the_span_status_unset(
+    ) {
         let h = harness();
         run(&h, 200, None);
 
@@ -492,15 +538,23 @@ mod tests {
 
     #[test]
     /* bhv: telemetry003 */
-    fn a_4xx_or_5xx_response_sets_the_error_type_to_the_status_code_and_marks_the_span_as_an_error() {
+    fn a_4xx_or_5xx_response_sets_the_error_type_to_the_status_code_and_marks_the_span_as_an_error()
+    {
         for status in [404u16, 503] {
             let h = harness();
             let failure = ApiException::new(status, "failed".to_string(), None, None);
             run(&h, status, Some(&failure));
 
             let span = &finished(&h)[0];
-            assert_eq!(Some(&status.to_string()), attributes(span).get("error.type"));
-            assert_eq!(opentelemetry::trace::Status::error(""), span.status, "{status}: no description");
+            assert_eq!(
+                Some(&status.to_string()),
+                attributes(span).get("error.type")
+            );
+            assert_eq!(
+                opentelemetry::trace::Status::error(""),
+                span.status,
+                "{status}: no description"
+            );
         }
     }
 
@@ -508,9 +562,12 @@ mod tests {
     /* bhv: telemetry004 */
     fn the_error_type_is_timeout_network_error_serialization_error_cancelled_or_other_as_matched() {
         let timeout = NetworkTimeoutException::from(
-            NetworkException::try_from(ApiException::new(0, "timed out".to_string(), None, None)).expect("status 0"),
+            NetworkException::try_from(ApiException::new(0, "timed out".to_string(), None, None))
+                .expect("status 0"),
         );
-        let network = NetworkException::try_from(ApiException::new(0, "refused".to_string(), None, None)).expect("status 0");
+        let network =
+            NetworkException::try_from(ApiException::new(0, "refused".to_string(), None, None))
+                .expect("status 0");
         let decode = SerializationException::new("bad body".to_string(), None);
         let other = std::io::Error::other("something else");
         let cases: Vec<(&str, &(dyn std::error::Error + 'static))> = vec![
@@ -525,8 +582,15 @@ mod tests {
             run(&h, 0, Some(error));
 
             let span = &finished(&h)[0];
-            assert_eq!(Some(&token.to_string()), attributes(span).get("error.type"), "{token}");
-            assert!(matches!(span.status, opentelemetry::trace::Status::Error { .. }), "{token}");
+            assert_eq!(
+                Some(&token.to_string()),
+                attributes(span).get("error.type"),
+                "{token}"
+            );
+            assert!(
+                matches!(span.status, opentelemetry::trace::Status::Error { .. }),
+                "{token}"
+            );
         }
     }
 
@@ -547,7 +611,9 @@ mod tests {
         let _serial = crate::trace_context_util::PROPAGATOR_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        global::set_text_map_propagator(opentelemetry_sdk::propagation::TraceContextPropagator::new());
+        global::set_text_map_propagator(
+            opentelemetry_sdk::propagation::TraceContextPropagator::new(),
+        );
         let parent = h.traces.tracer("parent").start("caller");
         let parent_context = parent.span_context().clone();
         let cx = opentelemetry::Context::new().with_span(parent);
@@ -568,7 +634,10 @@ mod tests {
         let child = &finished(&h)[0];
         assert_eq!(parent_context.span_id(), child.parent_span_id);
         assert_eq!(parent_context.trace_id(), child.span_context.trace_id());
-        let names: Vec<_> = headers.keys().filter(|k| k.eq_ignore_ascii_case("traceparent")).collect();
+        let names: Vec<_> = headers
+            .keys()
+            .filter(|k| k.eq_ignore_ascii_case("traceparent"))
+            .collect();
         assert_eq!(1, names.len());
         assert_eq!(
             format!(
@@ -630,10 +699,14 @@ mod tests {
             headers.get("x-marker").cloned()
         );
         assert!(
-            !headers.keys().any(|k| k.eq_ignore_ascii_case("traceparent")),
+            !headers
+                .keys()
+                .any(|k| k.eq_ignore_ascii_case("traceparent")),
             "the adapter must not write a W3C header beside the installed propagator: {headers:?}"
         );
-        global::set_text_map_propagator(opentelemetry_sdk::propagation::TraceContextPropagator::new());
+        global::set_text_map_propagator(
+            opentelemetry_sdk::propagation::TraceContextPropagator::new(),
+        );
     }
 
     #[test]
@@ -642,11 +715,15 @@ mod tests {
         let _serial = crate::trace_context_util::PROPAGATOR_LOCK
             .lock()
             .unwrap_or_else(|e| e.into_inner());
-        global::set_text_map_propagator(opentelemetry_sdk::propagation::TraceContextPropagator::new());
+        global::set_text_map_propagator(
+            opentelemetry_sdk::propagation::TraceContextPropagator::new(),
+        );
         let h = harness();
-        let hook = OpenTelemetryCallHook::with_providers(&h.traces, &h.meters).with_propagator(MarkerPropagator {
-            fields: vec!["x-marker".to_string()],
-        });
+        let hook = OpenTelemetryCallHook::with_providers(&h.traces, &h.meters).with_propagator(
+            MarkerPropagator {
+                fields: vec!["x-marker".to_string()],
+            },
+        );
         let mut headers = HashMap::new();
         let observer = hook.start(&info(), &mut headers).expect("an observer");
         observer.finish(&CallOutcome {
@@ -659,7 +736,10 @@ mod tests {
 
         let child = &finished(&h)[0];
         let mut expected = HashMap::new();
-        expected.insert("x-marker".to_string(), child.span_context.span_id().to_string());
+        expected.insert(
+            "x-marker".to_string(),
+            child.span_context.span_id().to_string(),
+        );
         assert_eq!(expected, headers);
     }
 
@@ -674,7 +754,10 @@ mod tests {
             .expect("the retry succeeds");
 
         assert_eq!(1, finished(&h).len());
-        let counts: Vec<_> = points(&h).into_iter().filter(|p| p.name == "http.client.request.count").collect();
+        let counts: Vec<_> = points(&h)
+            .into_iter()
+            .filter(|p| p.name == "http.client.request.count")
+            .collect();
         assert_eq!(1, counts.len());
         assert_eq!(1, counts[0].count);
     }
@@ -685,7 +768,10 @@ mod tests {
         let h = harness();
         run(&h, 200, None);
 
-        let counts: Vec<_> = points(&h).into_iter().filter(|p| p.name == "http.client.request.count").collect();
+        let counts: Vec<_> = points(&h)
+            .into_iter()
+            .filter(|p| p.name == "http.client.request.count")
+            .collect();
         assert_eq!(1, counts.len());
         assert_eq!(1, counts[0].count);
         assert_eq!("{request}", counts[0].unit);
@@ -699,13 +785,19 @@ mod tests {
         let h = harness();
         run(&h, 200, None);
 
-        let durations: Vec<_> =
-            points(&h).into_iter().filter(|p| p.name == "http.client.request.duration").collect();
+        let durations: Vec<_> = points(&h)
+            .into_iter()
+            .filter(|p| p.name == "http.client.request.duration")
+            .collect();
         assert_eq!(1, durations.len());
         assert_eq!(1, durations[0].count);
         assert_eq!("s", durations[0].unit);
         assert_eq!("", durations[0].description);
-        assert!(durations[0].sum >= 0.0 && durations[0].sum < 60.0, "{}", durations[0].sum);
+        assert!(
+            durations[0].sum >= 0.0 && durations[0].sum < 60.0,
+            "{}",
+            durations[0].sum
+        );
         assert_eq!(attributes(&finished(&h)[0]), durations[0].attributes);
 
         let h2 = harness();
@@ -718,21 +810,30 @@ mod tests {
             duration: chrono::TimeDelta::milliseconds(250),
             request_body_size: None,
         });
-        let clock_durations: Vec<_> =
-            points(&h2).into_iter().filter(|p| p.name == "http.client.request.duration").collect();
+        let clock_durations: Vec<_> = points(&h2)
+            .into_iter()
+            .filter(|p| p.name == "http.client.request.duration")
+            .collect();
         assert_eq!(1, clock_durations.len());
-        assert_eq!(0.25, clock_durations[0].sum, "the duration is the time the call reports");
+        assert_eq!(
+            0.25, clock_durations[0].sum,
+            "the duration is the time the call reports"
+        );
     }
 
     #[test]
     /* bhv: telemetry010 */
-    fn the_instrumentation_scope_is_named_after_the_published_package_and_carries_the_sdk_version() {
+    fn the_instrumentation_scope_is_named_after_the_published_package_and_carries_the_sdk_version()
+    {
         let h = harness();
         run(&h, 200, None);
 
         let span = &finished(&h)[0];
         assert_eq!(env!("CARGO_PKG_NAME"), span.instrumentation_scope.name());
-        assert_eq!(Some(env!("CARGO_PKG_VERSION")), span.instrumentation_scope.version());
+        assert_eq!(
+            Some(env!("CARGO_PKG_VERSION")),
+            span.instrumentation_scope.version()
+        );
         for point in points(&h) {
             assert_eq!(env!("CARGO_PKG_NAME"), point.scope_name);
             assert_eq!(env!("CARGO_PKG_VERSION"), point.scope_version);
@@ -756,7 +857,10 @@ mod tests {
                 duration: chrono::TimeDelta::zero(),
                 request_body_size: None,
             });
-        assert!(finished(&h).is_empty(), "the global hook never reaches this provider");
+        assert!(
+            finished(&h).is_empty(),
+            "the global hook never reaches this provider"
+        );
         assert!(headers.is_empty());
 
         run(&h, 200, None);
@@ -772,7 +876,10 @@ mod tests {
             .base_url("http://localhost")
             .call_hook(Arc::new(OpenTelemetryCallHook::new()))
             .build();
-        let client = Arc::new(Scripted { statuses: Mutex::new(vec![200]), fail: false });
+        let client = Arc::new(Scripted {
+            statuses: Mutex::new(vec![200]),
+            fail: false,
+        });
         let base = BaseApi::new(client, config, None);
 
         let response = base.invoke_api(params()).await.expect("the call succeeds");
@@ -785,13 +892,22 @@ mod tests {
     /* bhv: telemetry013 */
     async fn the_span_ends_exactly_once_also_when_the_call_fails() {
         let h = harness();
-        api(&h, vec![200], false).invoke_api(params()).await.expect("success");
+        api(&h, vec![200], false)
+            .invoke_api(params())
+            .await
+            .expect("success");
         assert_eq!(1, finished(&h).len());
 
         let failed = harness();
-        api(&failed, Vec::new(), true).invoke_api(params()).await.expect_err("network failure");
+        api(&failed, Vec::new(), true)
+            .invoke_api(params())
+            .await
+            .expect_err("network failure");
         assert_eq!(1, finished(&failed).len());
-        assert_eq!(Some(&"network_error".to_string()), attributes(&finished(&failed)[0]).get("error.type"));
+        assert_eq!(
+            Some(&"network_error".to_string()),
+            attributes(&finished(&failed)[0]).get("error.type")
+        );
 
         let dropped = harness();
         let hook: Arc<dyn CallHook> = dropped.hook.clone();
@@ -800,14 +916,20 @@ mod tests {
         scope.begin(Some(&hook), &mut HashMap::new(), &clock, info);
         drop(scope);
         assert_eq!(1, finished(&dropped).len());
-        assert_eq!(Some(&"cancelled".to_string()), attributes(&finished(&dropped)[0]).get("error.type"));
+        assert_eq!(
+            Some(&"cancelled".to_string()),
+            attributes(&finished(&dropped)[0]).get("error.type")
+        );
     }
 
     #[tokio::test]
     /* bhv: telemetry014 */
     async fn no_attribute_carries_a_query_string_a_header_value_or_a_credential() {
         let h = harness();
-        api(&h, vec![200], false).invoke_api(params()).await.expect("success");
+        api(&h, vec![200], false)
+            .invoke_api(params())
+            .await
+            .expect("success");
 
         let mut values: Vec<String> = attributes(&finished(&h)[0]).into_values().collect();
         for point in points(&h) {
@@ -815,7 +937,10 @@ mod tests {
         }
         assert!(!values.is_empty());
         for value in values {
-            assert!(!value.contains("secret") && !value.contains("Bearer") && !value.contains('?'), "{value}");
+            assert!(
+                !value.contains("secret") && !value.contains("Bearer") && !value.contains('?'),
+                "{value}"
+            );
         }
     }
 }

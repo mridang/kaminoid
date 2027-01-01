@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -123,7 +124,8 @@ public final class PatchValue<T> {
   }
 
   /** Writes the value or null; an absent property counts as empty, so its key is left out. */
-  static final class Serializer extends JsonSerializer<PatchValue<?>> implements ContextualSerializer {
+  static final class Serializer extends JsonSerializer<PatchValue<?>>
+      implements ContextualSerializer {
 
     @Nullable private final JsonSerializer<Object> valueSerializer;
 
@@ -137,13 +139,16 @@ public final class PatchValue<T> {
     }
 
     @Override
-    public JsonSerializer<?> createContextual(SerializerProvider provider, @Nullable BeanProperty property)
-        throws JsonMappingException {
+    public JsonSerializer<?> createContextual(
+        SerializerProvider provider, @Nullable BeanProperty property) throws JsonMappingException {
       if (property == null || property.getMember() == null) {
         return this;
       }
-      Object declared = provider.getAnnotationIntrospector().findContentSerializer(property.getMember());
-      return declared == null ? this : new Serializer(provider.serializerInstance(property.getMember(), declared));
+      Object declared =
+          provider.getAnnotationIntrospector().findContentSerializer(property.getMember());
+      return declared == null
+          ? this
+          : new Serializer(provider.serializerInstance(property.getMember(), declared));
     }
 
     @Override

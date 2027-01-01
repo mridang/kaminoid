@@ -20,7 +20,11 @@ pub struct DossierRecord {
     #[serde(rename = "window")]
     pub window: f64,
     /// Free-form annotations of the dossier
-    #[serde(rename = "annotations", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    #[serde(
+        rename = "annotations",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_map::option"
+    )]
     pub annotations: Option<std::collections::HashMap<String, String>>,
     #[serde(rename = "steps", skip_serializing_if = "Option::is_none")]
     pub steps: Option<Vec<DossierStep>>,
@@ -28,7 +32,7 @@ pub struct DossierRecord {
 
 impl DossierRecord {
     /// Creates a new DossierRecord instance with required parameters.
-    pub fn new(window: f64, ) -> Self {
+    pub fn new(window: f64) -> Self {
         Self {
             window,
             value: None,
@@ -56,7 +60,10 @@ impl DossierRecord {
     /// Returns this value with `annotations` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_annotations(mut self, annotations: std::collections::HashMap<String, String>) -> Self {
+    pub fn with_annotations(
+        mut self,
+        annotations: std::collections::HashMap<String, String>,
+    ) -> Self {
         self.annotations = Some(annotations);
         self
     }

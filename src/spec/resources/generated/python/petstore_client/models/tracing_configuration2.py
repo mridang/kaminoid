@@ -9,24 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class TracingConfiguration2(ApiModel):
     """
     TracingConfiguration2
     """
 
-    workflow_name: Optional[StrictStr] = Field(default=None, alias='workflowName')
-    team_key: Optional[StrictStr] = Field(default=None, alias='teamKey')
+    workflow_name: Optional[StrictStr] = Field(default=None, alias="workflowName")
+    team_key: Optional[StrictStr] = Field(default=None, alias="teamKey")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -41,13 +37,14 @@ class TracingConfiguration2(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 TracingConfiguration2Dict = typing.TypedDict(
-    'TracingConfiguration2Dict',
+    "TracingConfiguration2Dict",
     {
-        'workflowName': 'Optional[StrictStr]',
-        'teamKey': 'Optional[StrictStr]',
+        "workflowName": "Optional[StrictStr]",
+        "teamKey": "Optional[StrictStr]",
     },
     total=False,
 )

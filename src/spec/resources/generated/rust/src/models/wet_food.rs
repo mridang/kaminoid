@@ -30,7 +30,7 @@ pub struct WetFood {
 
 impl WetFood {
     /// Creates a new WetFood instance with required parameters.
-    pub fn new(volume_ml: i32, ) -> Self {
+    pub fn new(volume_ml: i32) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             food_type: "wet".to_string(),

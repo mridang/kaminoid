@@ -21,8 +21,7 @@ defmodule PetstoreClient.Models.DossierRecord do
           window: float()
         }
 
-  @enforce_keys [
-  ]
+  @enforce_keys []
   defstruct [
     :value,
     :annotations,
@@ -109,5 +108,4 @@ defmodule PetstoreClient.Models.DossierRecord do
       window: "float()"
     }
   end
-
 end

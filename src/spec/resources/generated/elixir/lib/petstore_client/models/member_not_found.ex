@@ -98,5 +98,4 @@ defmodule PetstoreClient.Models.MemberNotFound do
       detail: "String.t()"
     }
   end
-
 end

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,26 +14,19 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Medication. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Medication.Builder.class)
 public class Medication {
 
-  /**
-   * The {@code drugName} property.
-   */
+  /** The {@code drugName} property. */
   @JsonProperty("drugName")
   public final String drugName;
 
-  /**
-   * The {@code dosage} property.
-   */
+  /** The {@code dosage} property. */
   @JsonProperty("dosage")
   @Nullable
   public final String dosage;
 
-  /**
-   * The {@code notes} property.
-   */
+  /** The {@code notes} property. */
   @JsonProperty("notes")
   @Nullable
   public final String notes;
@@ -51,12 +45,9 @@ public class Medication {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Medication(Builder builder) {
     builder.requireNullableProperties();
-    this.drugName =
-        java.util.Objects.requireNonNull(builder.drugName, "drugName is required");
-    this.dosage =
-        builder.dosage;
-    this.notes =
-        builder.notes;
+    this.drugName = java.util.Objects.requireNonNull(builder.drugName, "drugName is required");
+    this.dosage = builder.dosage;
+    this.notes = builder.notes;
   }
 
   /**
@@ -69,8 +60,8 @@ public class Medication {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -104,7 +95,8 @@ public class Medication {
      * @return this builder
      */
     @JsonProperty("drugName")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder drugName(String drugName) {
       this.drugName = drugName;
       return this;
@@ -135,8 +127,7 @@ public class Medication {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -163,7 +154,9 @@ public class Medication {
     if (!(o instanceof Medication other)) {
       return false;
     }
-    return java.util.Objects.equals(this.drugName, other.drugName) && java.util.Objects.equals(this.dosage, other.dosage) && java.util.Objects.equals(this.notes, other.notes);
+    return java.util.Objects.equals(this.drugName, other.drugName)
+        && java.util.Objects.equals(this.dosage, other.dosage)
+        && java.util.Objects.equals(this.notes, other.notes);
   }
 
   @Override

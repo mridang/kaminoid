@@ -61,7 +61,7 @@ func buildUpstreamFailureException(method, path string, statusCode int, headers 
 	}
 	base := newApiErrorBase(statusCode, headers, body, messageField, description)
 	base.errorBody = &decoded
-	typed := &UpstreamFailureException{ ServerException: newServerExceptionFromBase(base), body: &decoded}
+	typed := &UpstreamFailureException{ServerException: newServerExceptionFromBase(base), body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

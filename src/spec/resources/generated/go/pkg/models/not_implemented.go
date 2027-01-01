@@ -49,8 +49,7 @@ func (o NotImplemented) WithoutReason() NotImplemented {
 
 // NewNotImplemented creates a new NotImplemented instance.
 func NewNotImplemented() *NotImplemented {
-	return &NotImplemented{
-	}
+	return &NotImplemented{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

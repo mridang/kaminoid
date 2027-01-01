@@ -126,7 +126,7 @@ defmodule PetstoreClient.Models.Vehicle do
   @spec build(map() | list() | nil) :: term()
   def build(data) when not is_map(data) do
     raise PetstoreClient.Errors.SerializationException,
-          message: "Expected a JSON object for Vehicle, got #{inspect(data)}"
+      message: "Expected a JSON object for Vehicle, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -144,5 +144,4 @@ defmodule PetstoreClient.Models.Vehicle do
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))
   end
-
 end

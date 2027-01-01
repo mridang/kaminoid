@@ -14,11 +14,12 @@ import '../object_serializer.dart';
 enum PackageRootsKindEnum {
   /// Represents the value 'alpha'.
   alpha('alpha'),
+
   /// Represents the value 'beta'.
   beta('beta'),
+
   /// Represents the value 'node'.
-  node('node'),
-  ;
+  node('node');
 
   final String value;
   const PackageRootsKindEnum(this.value);
@@ -27,7 +28,9 @@ enum PackageRootsKindEnum {
   static PackageRootsKindEnum fromJson(String value) {
     return PackageRootsKindEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum PackageRootsKindEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum PackageRootsKindEnum",
+      ),
     );
   }
 
@@ -40,8 +43,7 @@ enum PackageRootsKindEnum {
 /// Typed enum for PackageRoots.uiControl.
 enum PackageRootsUiControlEnum {
   /// Represents the value 'input'.
-  input('input'),
-  ;
+  input('input');
 
   final String value;
   const PackageRootsUiControlEnum(this.value);
@@ -50,7 +52,9 @@ enum PackageRootsUiControlEnum {
   static PackageRootsUiControlEnum fromJson(String value) {
     return PackageRootsUiControlEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum PackageRootsUiControlEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum PackageRootsUiControlEnum",
+      ),
     );
   }
 
@@ -95,14 +99,28 @@ class PackageRoots {
       throw missingField(json, 'system', 'PackageRoots');
     }
     try {
-    return PackageRoots(
-      java: decodeAt('java', () => json['java'] as String),
-      system: decodeAt('system', () => json['system'] as String),
-      kind: decodeAt('kind', () => json['kind'] != null ? PackageRootsKindEnum.fromJson(json['kind'] as String) : null),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+      return PackageRoots(
+        java: decodeAt('java', () => json['java'] as String),
+        system: decodeAt('system', () => json['system'] as String),
+        kind: decodeAt(
+          'kind',
+          () => json['kind'] != null
+              ? PackageRootsKindEnum.fromJson(json['kind'] as String)
+              : null,
+        ),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      uiControl: json.containsKey('ui:control') ? decodeAt('ui:control', () => json['ui:control'] != null ? PackageRootsUiControlEnum.fromJson(json['ui:control'] as String) : null) : PackageRootsUiControlEnum.input,
-    );
+        uiControl: json.containsKey('ui:control')
+            ? decodeAt(
+                'ui:control',
+                () => json['ui:control'] != null
+                    ? PackageRootsUiControlEnum.fromJson(
+                        json['ui:control'] as String,
+                      )
+                    : null,
+              )
+            : PackageRootsUiControlEnum.input,
+      );
     } on TypeError catch (e) {
       throw invalidValue('PackageRoots', e);
     }
@@ -137,7 +155,10 @@ class PackageRoots {
       java: java ?? this.java,
       system: system ?? this.system,
       kind: copyField<PackageRootsKindEnum>(kind, this.kind),
-      uiControl: copyField<PackageRootsUiControlEnum>(uiControl, this.uiControl),
+      uiControl: copyField<PackageRootsUiControlEnum>(
+        uiControl,
+        this.uiControl,
+      ),
     );
   }
 
@@ -168,5 +189,6 @@ class PackageRoots {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'PackageRoots(java: $java, system: $system, kind: $kind, uiControl: $uiControl)';
+  String toString() =>
+      'PackageRoots(java: $java, system: $system, kind: $kind, uiControl: $uiControl)';
 }

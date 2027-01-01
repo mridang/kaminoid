@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.NumberChoice do
       number: "integer()"
     }
   end
-
 end

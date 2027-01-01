@@ -12,11 +12,11 @@
 package petstore_test
 
 import (
-	"reflect"
 	"errors"
+	"reflect"
 	"testing"
 
-	"petstore/pkg"
+	petstore "petstore/pkg"
 	apierrors "petstore/pkg/errors"
 )
 

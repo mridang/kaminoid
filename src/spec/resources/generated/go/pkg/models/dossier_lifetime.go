@@ -21,8 +21,8 @@ import (
 type DossierLifetimeChannelsEnum string
 
 const (
-	DossierLifetimeChannelsEnumPortal DossierLifetimeChannelsEnum = "portal"
-	DossierLifetimeChannelsEnumEvent DossierLifetimeChannelsEnum = "event"
+	DossierLifetimeChannelsEnumPortal  DossierLifetimeChannelsEnum = "portal"
+	DossierLifetimeChannelsEnumEvent   DossierLifetimeChannelsEnum = "event"
 	DossierLifetimeChannelsEnumCourier DossierLifetimeChannelsEnum = "courier"
 )
 
@@ -80,7 +80,7 @@ func (v DossierLifetimeChannelsEnum) MarshalJSON() ([]byte, error) {
 }
 
 type DossierLifetime struct {
-	Seconds *DossierSeconds `json:"seconds,omitempty"`
+	Seconds  *DossierSeconds                `json:"seconds,omitempty"`
 	Channels *[]DossierLifetimeChannelsEnum `json:"channels,omitempty"`
 }
 

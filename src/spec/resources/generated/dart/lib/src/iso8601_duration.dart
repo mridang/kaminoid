@@ -33,9 +33,7 @@ const int _kProtobufDurationMaxSeconds = 315576000000;
 /// Regex matching the `google.protobuf.Duration` JSON grammar.
 ///
 /// Groups: 1=sign, 2=whole seconds, 3=fractional digits.
-final RegExp _protobufDurationPattern = RegExp(
-  r'^(-)?(\d+)(?:\.(\d{1,9}))?s$',
-);
+final RegExp _protobufDurationPattern = RegExp(r'^(-)?(\d+)(?:\.(\d{1,9}))?s$');
 
 /// Parses a protobuf-JSON duration string into a [Duration].
 ///
@@ -73,10 +71,7 @@ Duration parseProtobufDuration(String input) {
     microseconds = nanos ~/ 1000;
   }
 
-  var duration = Duration(
-    seconds: wholeSeconds,
-    microseconds: microseconds,
-  );
+  var duration = Duration(seconds: wholeSeconds, microseconds: microseconds);
   if (negative) {
     duration = -duration;
   }
@@ -115,7 +110,9 @@ String formatProtobufDuration(Duration duration) {
     } else {
       len = 9;
     }
-    buf..write('.')..write(frac.substring(0, len));
+    buf
+      ..write('.')
+      ..write(frac.substring(0, len));
   }
   buf.write('s');
   return buf.toString();

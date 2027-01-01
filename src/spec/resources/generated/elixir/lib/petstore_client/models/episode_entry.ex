@@ -20,10 +20,10 @@ defmodule PetstoreClient.Models.EpisodeEntry do
     @moduledoc "Allowed values of EpisodeEntry.type"
 
     @typedoc "One of the allowed enum atoms for EpisodeEntry.type."
-    @type t :: :"episode"
+    @type t :: :episode
 
     @doc "Represents the value \"episode\"."
-    def episode, do: :"episode"
+    def episode, do: :episode
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -33,7 +33,7 @@ defmodule PetstoreClient.Models.EpisodeEntry do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"episode"), do: "episode"
+    def value(:episode), do: "episode"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -41,7 +41,7 @@ defmodule PetstoreClient.Models.EpisodeEntry do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("episode"), do: :"episode"
+    def from_value("episode"), do: :episode
     def from_value(value), do: {:error, value}
   end
 
@@ -133,5 +133,4 @@ defmodule PetstoreClient.Models.EpisodeEntry do
       type: "Enum<episode=episode>"
     }
   end
-
 end

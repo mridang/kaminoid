@@ -61,7 +61,7 @@ func buildStateConflictException(method, path string, statusCode int, headers Re
 	}
 	base := newApiErrorBase(statusCode, headers, body, messageField, description)
 	base.errorBody = &decoded
-	typed := &StateConflictException{ ClientException: newClientExceptionFromBase(base), body: &decoded}
+	typed := &StateConflictException{ClientException: newClientExceptionFromBase(base), body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

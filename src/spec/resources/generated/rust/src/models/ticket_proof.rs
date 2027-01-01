@@ -42,22 +42,19 @@ impl<'de> serde::Deserialize<'de> for TicketProof {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
-        let found = value
-            .get("method")
-            .and_then(|v| v.as_str());
+        let found = value.get("method").and_then(|v| v.as_str());
         let discriminator = found.ok_or_else(|| {
-            D::Error::custom(
-                "Missing discriminator property 'method' in TicketProof"
-                    .to_string(),
-            )
+            D::Error::custom("Missing discriminator property 'method' in TicketProof".to_string())
         })?;
         match discriminator {
             "key" => crate::object_serializer::from_json_text::<TicketKeyProof>(&text)
                 .map(TicketProof::TicketKeyProof)
                 .map_err(D::Error::custom),
-            "none" => crate::object_serializer::from_json_text::<crate::json_value::JsonValue>(&text)
-                .map(TicketProof::CrateJsonValueJsonValue)
-                .map_err(D::Error::custom),
+            "none" => {
+                crate::object_serializer::from_json_text::<crate::json_value::JsonValue>(&text)
+                    .map(TicketProof::CrateJsonValueJsonValue)
+                    .map_err(D::Error::custom)
+            }
             other => Err(D::Error::custom(format!(
                 "Unknown discriminator value '{}' for TicketProof",
                 other

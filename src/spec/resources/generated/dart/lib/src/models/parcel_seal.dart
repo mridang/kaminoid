@@ -82,12 +82,15 @@ class ParcelSeal {
   /// Creates a [ParcelSeal] from a JSON value.
   factory ParcelSeal.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException('Data does not match any oneOf schemas for ParcelSeal');
+      throw SerializationException(
+        'Data does not match any oneOf schemas for ParcelSeal',
+      );
     }
     final disc = json['kind'];
     if (disc == null) {
       throw SerializationException(
-          "Missing discriminator property 'kind' in ParcelSeal");
+        "Missing discriminator property 'kind' in ParcelSeal",
+      );
     }
     switch (disc) {
       case 'bare':
@@ -100,7 +103,8 @@ class ParcelSeal {
            callers can distinguish wire-shape failures from generic
            argument errors. */
         throw SerializationException(
-            "Unknown discriminator value '$disc' for ParcelSeal");
+          "Unknown discriminator value '$disc' for ParcelSeal",
+        );
     }
   }
 

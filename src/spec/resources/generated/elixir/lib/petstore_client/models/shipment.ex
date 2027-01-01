@@ -106,5 +106,4 @@ defmodule PetstoreClient.Models.Shipment do
       postcode: "String.t()"
     }
   end
-
 end

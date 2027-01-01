@@ -22,12 +22,10 @@ defmodule PetstoreClient.Api.ResponseHeaders.GetMemoServerResponseHeaders do
   * `x_trace_id` - The `X-Trace-Id` header. The trace of the failed request
   """
   @type t :: %__MODULE__{
-          x_trace_id: String.t() | nil,
+          x_trace_id: String.t() | nil
         }
 
-  defstruct [
-    x_trace_id: nil,
-  ]
+  defstruct x_trace_id: nil
 
   @doc """
   Reads the declared headers from the `ResponseHeaders` of a response, matching each name in any
@@ -37,7 +35,7 @@ defmodule PetstoreClient.Api.ResponseHeaders.GetMemoServerResponseHeaders do
   @spec from_headers(PetstoreClient.ResponseHeaders.t() | nil) :: t()
   def from_headers(headers) do
     %__MODULE__{
-      x_trace_id: header(headers, "x-trace-id"),
+      x_trace_id: header(headers, "x-trace-id")
     }
   end
 

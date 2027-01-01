@@ -18,7 +18,12 @@ pub struct SetPetPreferencesRequest {
     pub tags: Option<Vec<String>>,
     #[serde(rename = "note", skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
-    #[serde(rename = "renewalDate", skip_serializing_if = "Option::is_none", default, deserialize_with = "crate::object_serializer::naive_date::deserialize")]
+    #[serde(
+        rename = "renewalDate",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::object_serializer::naive_date::deserialize"
+    )]
     pub renewal_date: Option<chrono::NaiveDate>,
     #[serde(rename = "reminder", skip_serializing_if = "Option::is_none")]
     pub reminder: Option<crate::date_time::DateTime>,
@@ -28,13 +33,22 @@ pub struct SetPetPreferencesRequest {
     pub ratio: Option<f64>,
     #[serde(rename = "urgent", skip_serializing_if = "Option::is_none")]
     pub urgent: Option<bool>,
-    #[serde(rename = "snooze", skip_serializing_if = "Option::is_none", default, with = "crate::proto_duration::option")]
+    #[serde(
+        rename = "snooze",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "crate::proto_duration::option"
+    )]
     pub snooze: Option<chrono::TimeDelta>,
     #[serde(rename = "route", skip_serializing_if = "Option::is_none")]
     pub route: Option<String>,
     #[serde(rename = "aliases", skip_serializing_if = "Option::is_none")]
     pub aliases: Option<Vec<String>>,
-    #[serde(rename = "limits", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    #[serde(
+        rename = "limits",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_map::option"
+    )]
     pub limits: Option<std::collections::HashMap<String, i32>>,
     #[serde(rename = "labels", skip_serializing_if = "Option::is_none")]
     pub labels: Option<Vec<String>>,
@@ -42,7 +56,7 @@ pub struct SetPetPreferencesRequest {
 
 impl SetPetPreferencesRequest {
     /// Creates a new SetPetPreferencesRequest instance with required parameters.
-    pub fn new(nickname: String, ) -> Self {
+    pub fn new(nickname: String) -> Self {
         Self {
             nickname,
             tags: None,

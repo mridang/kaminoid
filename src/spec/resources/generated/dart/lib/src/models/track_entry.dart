@@ -13,8 +13,7 @@ import '../object_serializer.dart';
 /// Typed enum for TrackEntry.type.
 enum TrackEntryTypeEnum {
   /// Represents the value 'track'.
-  track('track'),
-  ;
+  track('track');
 
   final String value;
   const TrackEntryTypeEnum(this.value);
@@ -23,7 +22,9 @@ enum TrackEntryTypeEnum {
   static TrackEntryTypeEnum fromJson(String value) {
     return TrackEntryTypeEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum TrackEntryTypeEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum TrackEntryTypeEnum",
+      ),
     );
   }
 
@@ -36,8 +37,7 @@ enum TrackEntryTypeEnum {
 /// Typed enum for TrackEntry.medium.
 enum TrackEntryMediumEnum {
   /// Represents the value 'audio'.
-  audio('audio'),
-  ;
+  audio('audio');
 
   final String value;
   const TrackEntryMediumEnum(this.value);
@@ -46,7 +46,9 @@ enum TrackEntryMediumEnum {
   static TrackEntryMediumEnum fromJson(String value) {
     return TrackEntryMediumEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum TrackEntryMediumEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum TrackEntryMediumEnum",
+      ),
     );
   }
 
@@ -90,13 +92,23 @@ class TrackEntry {
       throw missingField(json, 'type', 'TrackEntry');
     }
     try {
-    return TrackEntry(
-      legacyCode: decodeAt('legacyCode', () => json['legacyCode'] as String),
-      type: decodeAt('type', () => TrackEntryTypeEnum.fromJson(json['type'] as String)),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+      return TrackEntry(
+        legacyCode: decodeAt('legacyCode', () => json['legacyCode'] as String),
+        type: decodeAt(
+          'type',
+          () => TrackEntryTypeEnum.fromJson(json['type'] as String),
+        ),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      medium: json.containsKey('medium') ? decodeAt('medium', () => json['medium'] != null ? TrackEntryMediumEnum.fromJson(json['medium'] as String) : null) : TrackEntryMediumEnum.audio,
-    );
+        medium: json.containsKey('medium')
+            ? decodeAt(
+                'medium',
+                () => json['medium'] != null
+                    ? TrackEntryMediumEnum.fromJson(json['medium'] as String)
+                    : null,
+              )
+            : TrackEntryMediumEnum.audio,
+      );
     } on TypeError catch (e) {
       throw invalidValue('TrackEntry', e);
     }
@@ -156,5 +168,6 @@ class TrackEntry {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'TrackEntry(legacyCode: $legacyCode, type: $type, medium: $medium)';
+  String toString() =>
+      'TrackEntry(legacyCode: $legacyCode, type: $type, medium: $medium)';
 }

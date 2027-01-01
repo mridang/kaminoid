@@ -12,13 +12,15 @@
 package petstore_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"reflect"
 	"strings"
 	"testing"
-	"reflect"
 
-	"petstore/pkg"
+	petstore "petstore/pkg"
 	apierrors "petstore/pkg/errors"
 	"petstore/pkg/models"
 )
@@ -28,9 +30,9 @@ import (
 func TestApiException_ResponseHeadersRenderInTheErrorTextAsCompactSortedJSON(t *testing.T) {
 	t.Parallel()
 	err := apierrors.NewApiException(302, "moved", "", petstore.NewResponseHeaders(map[string][]string{
-		"x-b": {"2"},
+		"x-b":      {"2"},
 		"location": {"https://example.com/a"},
-		"x-a": {"1"},
+		"x-a":      {"1"},
 	}), nil, nil)
 	want := "\nResponse headers: {\"location\":\"https://example.com/a\",\"x-a\":\"1\",\"x-b\":\"2\"}"
 	if !strings.Contains(err.Error(), want) {
@@ -455,6 +457,7 @@ func TestApiException_GetTypedErrorBodyIgnoresExtraneousFieldsNotOnTheModel(t *t
 //
 //	err := apierrors.NewApiException(404, "x", "", petstore.NewResponseHeaders(nil), nil, nil)
 //	err.statusCode = 500 // cannot refer to unexported field 'statusCode'
+//
 // bhv: langgo010
 func TestApiException_ErrorFieldsAreImmutable(t *testing.T) {
 	t.Parallel()
@@ -877,27 +880,27 @@ func TestApiException_EveryStatusSpecificErrorAcceptsAnOptionalCause(t *testing.
 	cause := errors.New("connection reset by peer")
 	base := *apierrors.NewApiException(500, "boom", "", petstore.NewResponseHeaders(nil), nil, cause)
 	typed := map[string]error{
-		"ClientException":              &apierrors.ClientException{ApiException: base},
-		"BadRequestException":          &apierrors.BadRequestException{ClientException: apierrors.ClientException{ApiException: base}},
-		"UnauthorizedException":        &apierrors.UnauthorizedException{ClientException: apierrors.ClientException{ApiException: base}},
-		"ForbiddenException":           &apierrors.ForbiddenException{ClientException: apierrors.ClientException{ApiException: base}},
-		"NotFoundException":            &apierrors.NotFoundException{ClientException: apierrors.ClientException{ApiException: base}},
-		"ConflictException":            &apierrors.ConflictException{ClientException: apierrors.ClientException{ApiException: base}},
-		"UnprocessableEntityException": &apierrors.UnprocessableEntityException{ClientException: apierrors.ClientException{ApiException: base}},
-		"TooManyRequestsException":     &apierrors.TooManyRequestsException{ClientException: apierrors.ClientException{ApiException: base}},
-		"PaymentRequiredException":     &apierrors.PaymentRequiredException{ClientException: apierrors.ClientException{ApiException: base}},
+		"ClientException":               &apierrors.ClientException{ApiException: base},
+		"BadRequestException":           &apierrors.BadRequestException{ClientException: apierrors.ClientException{ApiException: base}},
+		"UnauthorizedException":         &apierrors.UnauthorizedException{ClientException: apierrors.ClientException{ApiException: base}},
+		"ForbiddenException":            &apierrors.ForbiddenException{ClientException: apierrors.ClientException{ApiException: base}},
+		"NotFoundException":             &apierrors.NotFoundException{ClientException: apierrors.ClientException{ApiException: base}},
+		"ConflictException":             &apierrors.ConflictException{ClientException: apierrors.ClientException{ApiException: base}},
+		"UnprocessableEntityException":  &apierrors.UnprocessableEntityException{ClientException: apierrors.ClientException{ApiException: base}},
+		"TooManyRequestsException":      &apierrors.TooManyRequestsException{ClientException: apierrors.ClientException{ApiException: base}},
+		"PaymentRequiredException":      &apierrors.PaymentRequiredException{ClientException: apierrors.ClientException{ApiException: base}},
 		"MethodNotAllowedException":     &apierrors.MethodNotAllowedException{ClientException: apierrors.ClientException{ApiException: base}},
-		"RequestTimeoutException":     &apierrors.RequestTimeoutException{ClientException: apierrors.ClientException{ApiException: base}},
-		"GoneException":     &apierrors.GoneException{ClientException: apierrors.ClientException{ApiException: base}},
-		"PayloadTooLargeException":     &apierrors.PayloadTooLargeException{ClientException: apierrors.ClientException{ApiException: base}},
-		"UnsupportedMediaTypeException":     &apierrors.UnsupportedMediaTypeException{ClientException: apierrors.ClientException{ApiException: base}},
-		"LockedException":     &apierrors.LockedException{ClientException: apierrors.ClientException{ApiException: base}},
-		"ServerException":              &apierrors.ServerException{ApiException: base},
-		"InternalServerErrorException":      &apierrors.InternalServerErrorException{ServerException: apierrors.ServerException{ApiException: base}},
-		"NotImplementedException":      &apierrors.NotImplementedException{ServerException: apierrors.ServerException{ApiException: base}},
-		"BadGatewayException":      &apierrors.BadGatewayException{ServerException: apierrors.ServerException{ApiException: base}},
-		"ServiceUnavailableException":      &apierrors.ServiceUnavailableException{ServerException: apierrors.ServerException{ApiException: base}},
-		"GatewayTimeoutException":      &apierrors.GatewayTimeoutException{ServerException: apierrors.ServerException{ApiException: base}},
+		"RequestTimeoutException":       &apierrors.RequestTimeoutException{ClientException: apierrors.ClientException{ApiException: base}},
+		"GoneException":                 &apierrors.GoneException{ClientException: apierrors.ClientException{ApiException: base}},
+		"PayloadTooLargeException":      &apierrors.PayloadTooLargeException{ClientException: apierrors.ClientException{ApiException: base}},
+		"UnsupportedMediaTypeException": &apierrors.UnsupportedMediaTypeException{ClientException: apierrors.ClientException{ApiException: base}},
+		"LockedException":               &apierrors.LockedException{ClientException: apierrors.ClientException{ApiException: base}},
+		"ServerException":               &apierrors.ServerException{ApiException: base},
+		"InternalServerErrorException":  &apierrors.InternalServerErrorException{ServerException: apierrors.ServerException{ApiException: base}},
+		"NotImplementedException":       &apierrors.NotImplementedException{ServerException: apierrors.ServerException{ApiException: base}},
+		"BadGatewayException":           &apierrors.BadGatewayException{ServerException: apierrors.ServerException{ApiException: base}},
+		"ServiceUnavailableException":   &apierrors.ServiceUnavailableException{ServerException: apierrors.ServerException{ApiException: base}},
+		"GatewayTimeoutException":       &apierrors.GatewayTimeoutException{ServerException: apierrors.ServerException{ApiException: base}},
 	}
 	for name, err := range typed {
 		c, ok := err.(causer)
@@ -988,16 +991,16 @@ func TestApiException_EscapesControlCharactersInTheRenderedBody(t *testing.T) {
 	}
 
 	headers := petstore.NewResponseHeaders(map[string][]string{
-		"Authorization": {"Bearer a"},
+		"Authorization":       {"Bearer a"},
 		"Proxy-Authorization": {"Basic b"},
-		"Cookie": {"sid=c"},
-		"set-cookie": {"sid=d"},
-		"www-authenticate": {"Bearer realm=x"},
-		"proxy-authenticate": {"Basic realm=y"},
-		"x-api-key": {"k"},
-		"x-auth-token": {"t"},
-		"x-client-secret": {"s"},
-		"x-request-id": {"abc"},
+		"Cookie":              {"sid=c"},
+		"set-cookie":          {"sid=d"},
+		"www-authenticate":    {"Bearer realm=x"},
+		"proxy-authenticate":  {"Basic realm=y"},
+		"x-api-key":           {"k"},
+		"x-auth-token":        {"t"},
+		"x-client-secret":     {"s"},
+		"x-request-id":        {"abc"},
 	})
 	masked := apierrors.NewApiException(401, "denied", "", headers, nil, nil)
 	want := "denied\nHTTP status code: 401\nResponse headers: " +
@@ -1194,7 +1197,7 @@ func TestApiException_RenderedFormMasksCredentialHeaders(t *testing.T) {
 	t.Parallel()
 	err := apierrors.NewApiException(401, "denied", "", petstore.NewResponseHeaders(map[string][]string{
 		"Authorization": {"Bearer zz-masked"},
-		"Cookie": {"sid=zz-masked"},
+		"Cookie":        {"sid=zz-masked"},
 	}), nil, nil)
 
 	if rendered := err.Error(); strings.Contains(rendered, "zz-masked") {
@@ -1478,9 +1481,9 @@ func TestApiException_AShortLineOfPlainTextIsTheMessageOfItsErrorAndMarkupIsNot(
 func TestApiException_AMessageTakenFromAResponseIsOneLineAndIsCutAtAFixedSize(t *testing.T) {
 	t.Parallel()
 	for words, want := range map[string]string{
-		`a\n\t b`:                         "a b",
-		strings.Repeat("a", 512):          strings.Repeat("a", 512),
-		strings.Repeat("a", 600):          strings.Repeat("a", 512) + "...",
+		`a\n\t b`:                           "a b",
+		strings.Repeat("a", 512):            strings.Repeat("a", 512),
+		strings.Repeat("a", 600):            strings.Repeat("a", 512) + "...",
 		strings.Repeat("a", 511) + "\u00e9": strings.Repeat("a", 511) + "...",
 	} {
 		if got := messageOfResponse(400, `{"message":"`+words+`"}`, nil); got != want {
@@ -1834,9 +1837,9 @@ func TestApiException_AMessageTruncatesABodyOnlyAbove1KiBAndTheFullBodyStaysOnTh
 func TestApiException_AuthorizationCookieAndChallengeHeadersAreMaskedInTheRenderedMessage(t *testing.T) {
 	t.Parallel()
 	err := apierrors.NewApiException(401, "denied", "", petstore.NewResponseHeaders(map[string][]string{
-		"Authorization": {"Bearer s3cret-token"},
-		"Cookie": {"sid=abc123"},
-		"WWW-Authenticate": {"Basic realm=hidden-realm"},
+		"Authorization":      {"Bearer s3cret-token"},
+		"Cookie":             {"sid=abc123"},
+		"WWW-Authenticate":   {"Basic realm=hidden-realm"},
 		"Proxy-Authenticate": {"Basic realm=hidden-proxy"},
 	}), nil, nil)
 	for _, secret := range []string{"s3cret-token", "sid=abc123", "hidden-realm", "hidden-proxy"} {

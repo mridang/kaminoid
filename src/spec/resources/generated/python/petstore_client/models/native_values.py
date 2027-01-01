@@ -9,24 +9,22 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
+from typing import List, Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
 from petstore_client._duration import ProtobufDuration
-from petstore_client._types import CalendarDate
-from petstore_client._types import DecimalStr
-from petstore_client._types import Ipv4Address
-from petstore_client._types import Ipv6Address
-from petstore_client._types import JsonNumber
-from petstore_client._types import UrlStr
-from pydantic import StrictStr
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from petstore_client._types import (
+    ApiModel,
+    CalendarDate,
+    DecimalStr,
+    Ipv4Address,
+    Ipv6Address,
+    JsonNumber,
+    UrlStr,
+    hash_model,
+)
+
 
 class NativeValues(ApiModel):
     """
@@ -34,25 +32,25 @@ class NativeValues(ApiModel):
     """
 
     # Example: '192.0.2.1'
-    address4: Optional[Ipv4Address] = Field(default=None, alias='address4')
+    address4: Optional[Ipv4Address] = Field(default=None, alias="address4")
     # Example: '2001:db8::1'
-    address6: Optional[Ipv6Address] = Field(default=None, alias='address6')
-    addresses: Optional[List[Ipv6Address]] = Field(default=None, alias='addresses')
+    address6: Optional[Ipv6Address] = Field(default=None, alias="address6")
+    addresses: Optional[List[Ipv6Address]] = Field(default=None, alias="addresses")
     # Example: 'https://example.com/a'
-    homepage: Optional[UrlStr] = Field(default=None, alias='homepage')
+    homepage: Optional[UrlStr] = Field(default=None, alias="homepage")
     # Example: 12.345678901234567
-    amount: Optional[JsonNumber] = Field(default=None, alias='amount')
-    amounts: Optional[List[JsonNumber]] = Field(default=None, alias='amounts')
+    amount: Optional[JsonNumber] = Field(default=None, alias="amount")
+    amounts: Optional[List[JsonNumber]] = Field(default=None, alias="amounts")
     # Example: '12.50'
-    ledger: Optional[DecimalStr] = Field(default=None, alias='ledger')
+    ledger: Optional[DecimalStr] = Field(default=None, alias="ledger")
     # Example: '3600s'
-    wait: Optional[ProtobufDuration] = Field(default=None, alias='wait')
+    wait: Optional[ProtobufDuration] = Field(default=None, alias="wait")
     # Example: 2024-02-29
-    since: Optional[CalendarDate] = Field(default=None, alias='since')
+    since: Optional[CalendarDate] = Field(default=None, alias="since")
     # Example: 'example.com'
-    host: Optional[StrictStr] = Field(default=None, alias='host')
+    host: Optional[StrictStr] = Field(default=None, alias="host")
     # Example: 'a@example.com'
-    contact: Optional[StrictStr] = Field(default=None, alias='contact')
+    contact: Optional[StrictStr] = Field(default=None, alias="contact")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -67,22 +65,23 @@ class NativeValues(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 NativeValuesDict = typing.TypedDict(
-    'NativeValuesDict',
+    "NativeValuesDict",
     {
-        'address4': 'Optional[Ipv4Address]',
-        'address6': 'Optional[Ipv6Address]',
-        'addresses': 'Optional[List[Ipv6Address]]',
-        'homepage': 'Optional[UrlStr]',
-        'amount': 'Optional[JsonNumber]',
-        'amounts': 'Optional[List[JsonNumber]]',
-        'ledger': 'Optional[DecimalStr]',
-        'wait': 'Optional[ProtobufDuration]',
-        'since': 'Optional[CalendarDate]',
-        'host': 'Optional[StrictStr]',
-        'contact': 'Optional[StrictStr]',
+        "address4": "Optional[Ipv4Address]",
+        "address6": "Optional[Ipv6Address]",
+        "addresses": "Optional[List[Ipv6Address]]",
+        "homepage": "Optional[UrlStr]",
+        "amount": "Optional[JsonNumber]",
+        "amounts": "Optional[List[JsonNumber]]",
+        "ledger": "Optional[DecimalStr]",
+        "wait": "Optional[ProtobufDuration]",
+        "since": "Optional[CalendarDate]",
+        "host": "Optional[StrictStr]",
+        "contact": "Optional[StrictStr]",
     },
     total=False,
 )

@@ -49,8 +49,7 @@ func (o Label) WithoutText() Label {
 
 // NewLabel creates a new Label instance.
 func NewLabel() *Label {
-	return &Label{
-	}
+	return &Label{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,21 +11,16 @@
 package com.example.petstore.api;
 
 import com.example.petstore.ApiClient;
-import com.example.petstore.errors.ApiException;
 import com.example.petstore.ApiResult;
 import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.JsonLinesStream;
-import com.example.petstore.Paginator;
-import com.example.petstore.SseStream;
-import com.example.petstore.StreamOptions;
 import com.example.petstore.Configuration;
-import com.example.petstore.auth.Authenticator;
-import com.example.petstore.models.NoticeAcknowledgement;
-import com.example.petstore.BodySource;
 import com.example.petstore.api.options.AcknowledgeNoticeOptions;
 import com.example.petstore.api.options.AttachNoticeImageOptions;
+import com.example.petstore.auth.Authenticator;
+import com.example.petstore.errors.ApiException;
+import com.example.petstore.models.NoticeAcknowledgement;
 import com.fasterxml.jackson.core.type.TypeReference;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -32,540 +28,559 @@ import java.util.List;
 import java.util.Map;
 import javax.annotation.Nullable;
 
-/**
- * NoticesApi provides methods for the Notices API group.
- */
+/** NoticesApi provides methods for the Notices API group. */
 public class NoticesApi extends BaseApi implements NoticesApiInterface {
 
-    private static final java.lang.reflect.Type acknowledgeNoticeTypeRef =
-            new TypeReference<NoticeAcknowledgement>() {}.getType();
+  private static final java.lang.reflect.Type acknowledgeNoticeTypeRef =
+      new TypeReference<NoticeAcknowledgement>() {}.getType();
 
-    private static final com.example.petstore.OperationMetadata ACKNOWLEDGE_NOTICE_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "acknowledgeNotice",
-                    "POST",
-                    "/notices/acknowledgement",
-                    List.of("notices"),
-                    "Acknowledge a notice",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata ACKNOWLEDGE_NOTICE_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "acknowledgeNotice",
+          "POST",
+          "/notices/acknowledgement",
+          List.of("notices"),
+          "Acknowledge a notice",
+          false,
+          List.of(),
+          orderedEntries());
 
-    private static final com.example.petstore.OperationMetadata ATTACH_NOTICE_IMAGE_METADATA =
-            new com.example.petstore.OperationMetadata(
-                    "attachNoticeImage",
-                    "PUT",
-                    "/notices/attachment",
-                    List.of("notices"),
-                    "Attach an image to the notice board",
-                    false,
-                    List.of(),
-                    orderedEntries());
+  private static final com.example.petstore.OperationMetadata ATTACH_NOTICE_IMAGE_METADATA =
+      new com.example.petstore.OperationMetadata(
+          "attachNoticeImage",
+          "PUT",
+          "/notices/attachment",
+          List.of("notices"),
+          "Attach an image to the notice board",
+          false,
+          List.of(),
+          orderedEntries());
 
-    /** Creates an instance with the default client and configuration. */
-    public NoticesApi() {
-        super();
+  /** Creates an instance with the default client and configuration. */
+  public NoticesApi() {
+    super();
+  }
+
+  /**
+   * Creates an instance with the given client and configuration.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   */
+  public NoticesApi(ApiClient apiClient, Configuration config) {
+    super(apiClient, config);
+  }
+
+  /**
+   * Creates an instance with the given client, configuration, and authenticator.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   * @param authenticator the default authenticator, or {@code null} for none
+   */
+  public NoticesApi(
+      ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
+    super(apiClient, config, authenticator);
+  }
+
+  /**
+   * Creates an instance with the given client, configuration, default authenticator and one
+   * credential per security scheme. Each operation uses the credential of the first scheme its spec
+   * lists that is held here, and falls back to {@code authenticator} when it holds none.
+   *
+   * @param apiClient the API client used to execute requests
+   * @param config the client configuration
+   * @param authenticator the default authenticator, or {@code null} for none
+   * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
+   */
+  public NoticesApi(
+      ApiClient apiClient,
+      Configuration config,
+      @Nullable Authenticator authenticator,
+      Map<String, Authenticator> schemeAuthenticators) {
+    super(apiClient, config, authenticator, schemeAuthenticators);
+  }
+
+  /**
+   * Acknowledge a notice
+   *
+   * <p>Tags: notices
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return {@code NoticeAcknowledgement}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "acknowledgeNotice",
+      method = "POST",
+      urlTemplate = "/notices/acknowledgement",
+      tags = {"notices"},
+      summary = "Acknowledge a notice",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public NoticeAcknowledgement acknowledgeNotice() {
+    return acknowledgeNotice(null);
+  }
+
+  /**
+   * Acknowledge a notice
+   *
+   * <p>Tags: notices
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return the API result wrapping {@code NoticeAcknowledgement}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "acknowledgeNotice",
+      method = "POST",
+      urlTemplate = "/notices/acknowledgement",
+      tags = {"notices"},
+      summary = "Acknowledge a notice",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo() {
+    return acknowledgeNoticeWithHttpInfo(null);
+  }
+
+  /**
+   * Acknowledge a notice
+   *
+   * <p>Tags: notices
+   *
+   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
+   * enforcement ladder][Mozilla CoC]"}}
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return {@code NoticeAcknowledgement}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "acknowledgeNotice",
+      method = "POST",
+      urlTemplate = "/notices/acknowledgement",
+      tags = {"notices"},
+      summary = "Acknowledge a notice",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public NoticeAcknowledgement acknowledgeNotice(@Nullable AcknowledgeNoticeOptions options) {
+    return requireBody(acknowledgeNoticeWithHttpInfo(options), "acknowledgeNotice");
+  }
+
+  /**
+   * Acknowledge a notice, with its status code, headers and body.
+   *
+   * <p>Tags: notices
+   *
+   * <p>Response 200 example: Example {@code {"ok":true,"hosts":"see [Mozilla's code of conduct
+   * enforcement ladder][Mozilla CoC]"}}
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the API result wrapping {@code NoticeAcknowledgement}
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "acknowledgeNotice",
+      method = "POST",
+      urlTemplate = "/notices/acknowledgement",
+      tags = {"notices"},
+      summary = "Acknowledge a notice",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo(
+      @Nullable AcknowledgeNoticeOptions options) {
+    DescribedCall call = acknowledgeNoticeDescribed(options);
+    return invokeForResult(call, acknowledgeNoticeTypeRef, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "acknowledgeNotice",
+      method = "POST",
+      urlTemplate = "/notices/acknowledgement",
+      tags = {"notices"},
+      summary = "Acknowledge a notice",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest acknowledgeNoticeAsRequest(@Nullable AcknowledgeNoticeOptions options) {
+    return buildRequest(acknowledgeNoticeDescribed(options), null);
+  }
+
+  /* Checks the arguments of acknowledgeNotice and describes its call, for every method that sends or builds it. */
+  private DescribedCall acknowledgeNoticeDescribed(@Nullable AcknowledgeNoticeOptions options) {
+    String path = "/notices/acknowledgement";
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    Map<String, Object> formBody = new LinkedHashMap<>();
+    if (options != null && options.reference() != null) {
+      formBody.put("reference", options.reference());
     }
 
-    /**
-     * Creates an instance with the given client and configuration.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     */
-    public NoticesApi(ApiClient apiClient, Configuration config) {
-        super(apiClient, config);
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "acknowledgeNotice",
+        "POST",
+        path,
+        queryParams,
+        headerParams,
+        formBody,
+        List.of("application/json"),
+        "application/x-www-form-urlencoded",
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        null,
+        ACKNOWLEDGE_NOTICE_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    /**
-     * Creates an instance with the given client, configuration, and authenticator.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     * @param authenticator the default authenticator, or {@code null} for none
-     */
-    public NoticesApi(ApiClient apiClient, Configuration config, @Nullable Authenticator authenticator) {
-        super(apiClient, config, authenticator);
+  @com.example.petstore.OperationDetails(
+      operationId = "acknowledgeNotice",
+      method = "POST",
+      urlTemplate = "/notices/acknowledgement",
+      tags = {"notices"},
+      summary = "Acknowledge a notice",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ByteStream acknowledgeNoticeWithStreamingResponse(
+      @Nullable AcknowledgeNoticeOptions options) {
+    return java.util.Objects.requireNonNull(
+        invokeForStream(acknowledgeNoticeDescribed(options)).data());
+  }
+
+  /**
+   * Attach an image to the notice board
+   *
+   * <p>Tags: notices
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param body (required)
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "attachNoticeImage",
+      method = "PUT",
+      urlTemplate = "/notices/attachment",
+      tags = {"notices"},
+      summary = "Attach an image to the notice board",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public void attachNoticeImage(BodySource body) {
+    attachNoticeImage(body, null);
+  }
+
+  /**
+   * Attach an image to the notice board
+   *
+   * <p>Tags: notices
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param body (required)
+   * @return the API result wrapping no body
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "attachNoticeImage",
+      method = "PUT",
+      urlTemplate = "/notices/attachment",
+      tags = {"notices"},
+      summary = "Attach an image to the notice board",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body) {
+    return attachNoticeImageWithHttpInfo(body, null);
+  }
+
+  /**
+   * Attach an image to the notice board
+   *
+   * <p>Tags: notices
+   *
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "attachNoticeImage",
+      method = "PUT",
+      urlTemplate = "/notices/attachment",
+      tags = {"notices"},
+      summary = "Attach an image to the notice board",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public void attachNoticeImage(BodySource body, @Nullable AttachNoticeImageOptions options) {
+    attachNoticeImageWithHttpInfo(body, options);
+  }
+
+  /**
+   * Attach an image to the notice board
+   *
+   * <p>Tags: notices
+   *
+   * <p>Overload that selects the request content-type among the types this operation declares
+   * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
+   * Passing {@code null} defaults to the first declared type, matching the overload without a
+   * selector.
+   *
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @param requestContentType the request content-type to send, or {@code null} for the default
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "attachNoticeImage",
+      method = "PUT",
+      urlTemplate = "/notices/attachment",
+      tags = {"notices"},
+      summary = "Attach an image to the notice board",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public void attachNoticeImage(
+      BodySource body,
+      @Nullable AttachNoticeImageOptions options,
+      @Nullable String requestContentType) {
+    attachNoticeImageWithHttpInfo(body, options, requestContentType);
+  }
+
+  /**
+   * Attach an image to the notice board
+   *
+   * <p>Tags: notices
+   *
+   * <p>Overload that selects the request content-type among the types this operation declares
+   * ({@code image/*}). The selected value is sent as the {@code Content-Type} request header.
+   * Passing {@code null} defaults to the first declared type.
+   *
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @param requestContentType the request content-type to send, or {@code null} for the default
+   * @return the API result wrapping no body
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "attachNoticeImage",
+      method = "PUT",
+      urlTemplate = "/notices/attachment",
+      tags = {"notices"},
+      summary = "Attach an image to the notice board",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Void> attachNoticeImageWithHttpInfo(
+      BodySource body,
+      @Nullable AttachNoticeImageOptions options,
+      @Nullable String requestContentType) {
+    return attachNoticeImageInternal(body, options, requestContentType);
+  }
+
+  /**
+   * Attach an image to the notice board, with its status code, headers and body.
+   *
+   * <p>Tags: notices
+   *
+   * @param body (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping no body
+   * @throws ApiException if fails to make API call
+   */
+  @com.example.petstore.OperationDetails(
+      operationId = "attachNoticeImage",
+      method = "PUT",
+      urlTemplate = "/notices/attachment",
+      tags = {"notices"},
+      summary = "Attach an image to the notice board",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public ApiResult<Void> attachNoticeImageWithHttpInfo(
+      BodySource body, @Nullable AttachNoticeImageOptions options) {
+    return attachNoticeImageInternal(body, options, null);
+  }
+
+  private ApiResult<Void> attachNoticeImageInternal(
+      BodySource body,
+      @Nullable AttachNoticeImageOptions options,
+      @Nullable String requestContentType) {
+    DescribedCall call = attachNoticeImageDescribed(body, options, requestContentType);
+    return invokeForResult(call, null, null);
+  }
+
+  @com.example.petstore.OperationDetails(
+      operationId = "attachNoticeImage",
+      method = "PUT",
+      urlTemplate = "/notices/attachment",
+      tags = {"notices"},
+      summary = "Attach an image to the notice board",
+      deprecated = false,
+      security = {},
+      extensions = {})
+  @Override
+  public BuiltRequest attachNoticeImageAsRequest(
+      BodySource body,
+      @Nullable AttachNoticeImageOptions options,
+      @Nullable String requestContentType) {
+    return buildRequest(attachNoticeImageDescribed(body, options, requestContentType), null);
+  }
+
+  /* Checks the arguments of attachNoticeImage and describes its call, for every method that sends or builds it. */
+  private DescribedCall attachNoticeImageDescribed(
+      BodySource body,
+      @Nullable AttachNoticeImageOptions options,
+      @Nullable String requestContentType) {
+    if (body == null) {
+      throw new IllegalArgumentException(
+          "Missing the required parameter 'body' when calling NoticesApi.attachNoticeImage");
     }
-
-    /**
-     * Creates an instance with the given client, configuration, default authenticator and one
-     * credential per security scheme. Each operation uses the credential of the first scheme its
-     * spec lists that is held here, and falls back to {@code authenticator} when it holds none.
-     *
-     * @param apiClient the API client used to execute requests
-     * @param config the client configuration
-     * @param authenticator the default authenticator, or {@code null} for none
-     * @param schemeAuthenticators the credential for each security scheme, keyed by scheme name
-     */
-    public NoticesApi(
-            ApiClient apiClient,
-            Configuration config,
-            @Nullable Authenticator authenticator,
-            Map<String, Authenticator> schemeAuthenticators) {
-        super(apiClient, config, authenticator, schemeAuthenticators);
+    String path = "/notices/attachment";
+    Map<String, Object> queryParams = new LinkedHashMap<>();
+    Map<String, String> headerParams = new HashMap<>();
+    /* This operation declares more than one request content-type. The
+     * optional {@code requestContentType} selector lets the caller pick
+     * among the declared types; when unset (null) it defaults to the first
+     * declared type, preserving the historical single-type behaviour. An
+     * unrecognised selector is rejected client-side so a typo never rides
+     * the wire as an undeclared Content-Type. */
+    String effectiveRequestContentType = "application/octet-stream";
+    if (requestContentType != null) {
+      java.util.List<String> declaredContentTypes = java.util.List.of("image/*");
+      /* D216: a concrete type inside a declared media range is accepted;
+       * a range itself is never sent as a Content-Type. */
+      String chosenEssence =
+          requestContentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
+      int chosenSlash = chosenEssence.indexOf('/');
+      boolean chosenConcrete =
+          chosenSlash > 0
+              && chosenSlash == chosenEssence.lastIndexOf('/')
+              && chosenSlash < chosenEssence.length() - 1
+              && chosenEssence.indexOf('*') < 0
+              && chosenEssence.indexOf(' ') < 0;
+      boolean inDeclaredRange =
+          chosenConcrete
+              && java.util.stream.Stream.of("image/").anyMatch(chosenEssence::startsWith);
+      if (requestContentType.indexOf('*') >= 0
+          || !(declaredContentTypes.contains(requestContentType) || inDeclaredRange)) {
+        throw new IllegalArgumentException(
+            "Unsupported request content-type '"
+                + requestContentType
+                + "' for attachNoticeImage; declared types are "
+                + declaredContentTypes);
+      }
+      effectiveRequestContentType = requestContentType;
     }
-
-    /**
-     * Acknowledge a notice
-     * <p>Tags: notices
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return {@code NoticeAcknowledgement}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "acknowledgeNotice",
-            method = "POST",
-            urlTemplate = "/notices/acknowledgement",
-            tags = { "notices" },
-            summary = "Acknowledge a notice",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public NoticeAcknowledgement acknowledgeNotice() {
-        return acknowledgeNotice(null);
+    Integer callTimeout = options != null ? options.timeout() : null;
+    Integer callMaxRetries = options != null ? options.maxRetries() : null;
+    java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
+        options != null ? options.shouldRetry() : null;
+    Map<String, String> callHeaders = options != null ? options.headers() : null;
+    String callRawQuery = options != null ? options.rawQuery() : null;
+    Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
+    List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
+    String callRequestUrl = options != null ? options.requestUrl() : null;
+    if (callHeaders != null) {
+      headerParams.putAll(callHeaders);
     }
+    return new DescribedCall(
+        "attachNoticeImage",
+        "PUT",
+        path,
+        queryParams,
+        headerParams,
+        body,
+        List.of(),
+        effectiveRequestContentType,
+        NO_AUTH,
+        callTimeout,
+        callMaxRetries,
+        null,
+        ATTACH_NOTICE_IMAGE_METADATA,
+        callRawQuery,
+        callRawBody,
+        callOmitHeaders,
+        callRequestUrl,
+        callShouldRetry);
+  }
 
-    /**
-     * Acknowledge a notice
-     * <p>Tags: notices
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return the API result wrapping {@code NoticeAcknowledgement}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "acknowledgeNotice",
-            method = "POST",
-            urlTemplate = "/notices/acknowledgement",
-            tags = { "notices" },
-            summary = "Acknowledge a notice",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo() {
-        return acknowledgeNoticeWithHttpInfo(null);
+  /* The extensions in document order, which Map.of does not keep. */
+  @SafeVarargs
+  private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
+    Map<String, String> ordered = new LinkedHashMap<>();
+    for (Map.Entry<String, String> entry : entries) {
+      ordered.put(entry.getKey(), entry.getValue());
     }
-    /**
-     * Acknowledge a notice
-     * <p>Tags: notices
-     *
-     * <p>Response 200 example: Example
-     * {@code {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}}
+    return ordered;
+  }
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code NoticeAcknowledgement}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "acknowledgeNotice",
-            method = "POST",
-            urlTemplate = "/notices/acknowledgement",
-            tags = { "notices" },
-            summary = "Acknowledge a notice",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public NoticeAcknowledgement acknowledgeNotice(@Nullable AcknowledgeNoticeOptions options) {
-        return requireBody(acknowledgeNoticeWithHttpInfo(options), "acknowledgeNotice");
+  /**
+   * Unwrap the body of a body-returning operation, throwing a typed {@link ApiException} when the
+   * server returned no decodable body (for example an empty or 204 response). The plain convenience
+   * accessor must never hand back a silent {@code null} for a declared non-void return type —
+   * callers get a catchable, typed error instead.
+   *
+   * @param result the API result whose data should be present
+   * @param operation the operation id, for the error message
+   * @param <T> the response body type
+   * @return the non-null response body
+   * @throws ApiException if the result carries no body
+   */
+  private static <T> T requireBody(ApiResult<T> result, String operation) {
+    T data = result.data();
+    if (data == null) {
+      throw new ApiException(
+          result.statusCode(),
+          "Expected a response body for " + operation + " but received none",
+          result.headers(),
+          result.rawBody());
     }
-
-    /**
-     * Acknowledge a notice, with its status code, headers and body.
-     * <p>Tags: notices
-     *
-     * <p>Response 200 example: Example
-     * {@code {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}}
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code NoticeAcknowledgement}
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "acknowledgeNotice",
-            method = "POST",
-            urlTemplate = "/notices/acknowledgement",
-            tags = { "notices" },
-            summary = "Acknowledge a notice",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<NoticeAcknowledgement> acknowledgeNoticeWithHttpInfo(@Nullable AcknowledgeNoticeOptions options) {
-        DescribedCall call = acknowledgeNoticeDescribed(options);
-        return invokeForResult(
-                call,
-                acknowledgeNoticeTypeRef,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "acknowledgeNotice",
-            method = "POST",
-            urlTemplate = "/notices/acknowledgement",
-            tags = { "notices" },
-            summary = "Acknowledge a notice",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest acknowledgeNoticeAsRequest(@Nullable AcknowledgeNoticeOptions options) {
-        return buildRequest(acknowledgeNoticeDescribed(options), null);
-    }
-
-    /* Checks the arguments of acknowledgeNotice and describes its call, for every method that sends or builds it. */
-    private DescribedCall acknowledgeNoticeDescribed(@Nullable AcknowledgeNoticeOptions options) {
-        String path = "/notices/acknowledgement";
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        Map<String, Object> formBody = new LinkedHashMap<>();
-        if (options != null && options.reference() != null) {
-            formBody.put("reference", options.reference());
-        }
-
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "acknowledgeNotice",
-                "POST",
-                path,
-                queryParams,
-                headerParams,
-                formBody,
-                List.of("application/json"),
-                "application/x-www-form-urlencoded",
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                null,
-                ACKNOWLEDGE_NOTICE_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "acknowledgeNotice",
-            method = "POST",
-            urlTemplate = "/notices/acknowledgement",
-            tags = { "notices" },
-            summary = "Acknowledge a notice",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ByteStream acknowledgeNoticeWithStreamingResponse(@Nullable AcknowledgeNoticeOptions options) {
-        return java.util.Objects.requireNonNull(invokeForStream(acknowledgeNoticeDescribed(options)).data());
-    }
-
-    /**
-     * Attach an image to the notice board
-     * <p>Tags: notices
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param body  (required)
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "attachNoticeImage",
-            method = "PUT",
-            urlTemplate = "/notices/attachment",
-            tags = { "notices" },
-            summary = "Attach an image to the notice board",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public void attachNoticeImage(BodySource body) {
-        attachNoticeImage(body, null);
-    }
-
-    /**
-     * Attach an image to the notice board
-     * <p>Tags: notices
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param body  (required)
-     * @return the API result wrapping no body
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "attachNoticeImage",
-            method = "PUT",
-            urlTemplate = "/notices/attachment",
-            tags = { "notices" },
-            summary = "Attach an image to the notice board",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body) {
-        return attachNoticeImageWithHttpInfo(body, null);
-    }
-    /**
-     * Attach an image to the notice board
-     * <p>Tags: notices
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "attachNoticeImage",
-            method = "PUT",
-            urlTemplate = "/notices/attachment",
-            tags = { "notices" },
-            summary = "Attach an image to the notice board",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public void attachNoticeImage(BodySource body, @Nullable AttachNoticeImageOptions options) {
-        attachNoticeImageWithHttpInfo(body, options);
-    }
-
-    /**
-     * Attach an image to the notice board
-     * <p>Tags: notices
-     *
-     * <p>Overload that selects the request content-type among the types this
-     * operation declares ({@code image/*}).
-     * The selected value is sent as the {@code Content-Type} request header.
-     * Passing {@code null} defaults to the first declared type, matching the
-     * overload without a selector.
-     *
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @param requestContentType the request content-type to send, or {@code null} for the default
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "attachNoticeImage",
-            method = "PUT",
-            urlTemplate = "/notices/attachment",
-            tags = { "notices" },
-            summary = "Attach an image to the notice board",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public void attachNoticeImage(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType) {
-        attachNoticeImageWithHttpInfo(body, options, requestContentType);
-    }
-
-    /**
-     * Attach an image to the notice board
-     * <p>Tags: notices
-     *
-     * <p>Overload that selects the request content-type among the types this
-     * operation declares ({@code image/*}).
-     * The selected value is sent as the {@code Content-Type} request header.
-     * Passing {@code null} defaults to the first declared type.
-     *
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @param requestContentType the request content-type to send, or {@code null} for the default
-     * @return the API result wrapping no body
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "attachNoticeImage",
-            method = "PUT",
-            urlTemplate = "/notices/attachment",
-            tags = { "notices" },
-            summary = "Attach an image to the notice board",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType) {
-        return attachNoticeImageInternal(body, options, requestContentType);
-    }
-
-    /**
-     * Attach an image to the notice board, with its status code, headers and body.
-     * <p>Tags: notices
-     * @param body  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping no body
-     * @throws ApiException if fails to make API call
-     */
-    @com.example.petstore.OperationDetails(
-            operationId = "attachNoticeImage",
-            method = "PUT",
-            urlTemplate = "/notices/attachment",
-            tags = { "notices" },
-            summary = "Attach an image to the notice board",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public ApiResult<Void> attachNoticeImageWithHttpInfo(BodySource body, @Nullable AttachNoticeImageOptions options) {
-        return attachNoticeImageInternal(body, options, null);
-    }
-
-    private ApiResult<Void> attachNoticeImageInternal(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType) {
-        DescribedCall call = attachNoticeImageDescribed(body, options, requestContentType);
-        return invokeForResult(
-                call,
-                null,
-                null);
-    }
-
-    @com.example.petstore.OperationDetails(
-            operationId = "attachNoticeImage",
-            method = "PUT",
-            urlTemplate = "/notices/attachment",
-            tags = { "notices" },
-            summary = "Attach an image to the notice board",
-            deprecated = false,
-            security = {  },
-            extensions = {  })
-    @Override
-    public BuiltRequest attachNoticeImageAsRequest(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType) {
-        return buildRequest(attachNoticeImageDescribed(body, options, requestContentType), null);
-    }
-
-    /* Checks the arguments of attachNoticeImage and describes its call, for every method that sends or builds it. */
-    private DescribedCall attachNoticeImageDescribed(BodySource body, @Nullable AttachNoticeImageOptions options, @Nullable String requestContentType) {
-        if (body == null) {
-            throw new IllegalArgumentException(
-                    "Missing the required parameter 'body' when calling NoticesApi.attachNoticeImage");
-        }
-        String path = "/notices/attachment";
-        Map<String, Object> queryParams = new LinkedHashMap<>();
-        Map<String, String> headerParams = new HashMap<>();
-        /* This operation declares more than one request content-type. The
-         * optional {@code requestContentType} selector lets the caller pick
-         * among the declared types; when unset (null) it defaults to the first
-         * declared type, preserving the historical single-type behaviour. An
-         * unrecognised selector is rejected client-side so a typo never rides
-         * the wire as an undeclared Content-Type. */
-        String effectiveRequestContentType = "application/octet-stream";
-        if (requestContentType != null) {
-            java.util.List<String> declaredContentTypes =
-                    java.util.List.of("image/*");
-            /* D216: a concrete type inside a declared media range is accepted;
-             * a range itself is never sent as a Content-Type. */
-            String chosenEssence = requestContentType.split(";", 2)[0].trim().toLowerCase(java.util.Locale.ROOT);
-            int chosenSlash = chosenEssence.indexOf('/');
-            boolean chosenConcrete = chosenSlash > 0 && chosenSlash == chosenEssence.lastIndexOf('/')
-                    && chosenSlash < chosenEssence.length() - 1
-                    && chosenEssence.indexOf('*') < 0 && chosenEssence.indexOf(' ') < 0;
-            boolean inDeclaredRange = chosenConcrete
-                    && java.util.stream.Stream.of("image/").anyMatch(chosenEssence::startsWith);
-            if (requestContentType.indexOf('*') >= 0
-                    || !(declaredContentTypes.contains(requestContentType) || inDeclaredRange)) {
-                throw new IllegalArgumentException(
-                        "Unsupported request content-type '"
-                                + requestContentType
-                                + "' for attachNoticeImage; declared types are "
-                                + declaredContentTypes);
-            }
-            effectiveRequestContentType = requestContentType;
-        }
-        Integer callTimeout = options != null ? options.timeout() : null;
-        Integer callMaxRetries = options != null ? options.maxRetries() : null;
-        java.util.function.BiPredicate<com.example.petstore.RetryInfo, Boolean> callShouldRetry =
-                options != null ? options.shouldRetry() : null;
-        Map<String, String> callHeaders = options != null ? options.headers() : null;
-        String callRawQuery = options != null ? options.rawQuery() : null;
-        Map<String, Object> callRawBody = options != null ? options.rawBody() : null;
-        List<String> callOmitHeaders = options != null ? options.omitHeaders() : null;
-        String callRequestUrl = options != null ? options.requestUrl() : null;
-        if (callHeaders != null) {
-            headerParams.putAll(callHeaders);
-        }
-        return new DescribedCall(
-                "attachNoticeImage",
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                body,
-                List.of(),
-                effectiveRequestContentType,
-                NO_AUTH,
-                callTimeout,
-                callMaxRetries,
-                null,
-                ATTACH_NOTICE_IMAGE_METADATA,
-                callRawQuery,
-                callRawBody,
-                callOmitHeaders,
-                callRequestUrl,
-                callShouldRetry);
-    }
-
-    /* The extensions in document order, which Map.of does not keep. */
-    @SafeVarargs
-    private static Map<String, String> orderedEntries(Map.Entry<String, String>... entries) {
-        Map<String, String> ordered = new LinkedHashMap<>();
-        for (Map.Entry<String, String> entry : entries) {
-            ordered.put(entry.getKey(), entry.getValue());
-        }
-        return ordered;
-    }
-
-    /**
-     * Unwrap the body of a body-returning operation, throwing a typed
-     * {@link ApiException} when the server returned no decodable body
-     * (for example an empty or 204 response). The plain convenience
-     * accessor must never hand back a silent {@code null} for a declared
-     * non-void return type — callers get a catchable, typed error instead.
-     *
-     * @param result    the API result whose data should be present
-     * @param operation the operation id, for the error message
-     * @param <T>       the response body type
-     * @return the non-null response body
-     * @throws ApiException if the result carries no body
-     */
-    private static <T> T requireBody(ApiResult<T> result, String operation) {
-        T data = result.data();
-        if (data == null) {
-            throw new ApiException(
-                    result.statusCode(),
-                    "Expected a response body for " + operation + " but received none",
-                    result.headers(),
-                    result.rawBody());
-        }
-        return data;
-    }
+    return data;
+  }
 }

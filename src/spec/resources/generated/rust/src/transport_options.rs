@@ -208,15 +208,23 @@ pub(crate) fn is_sensitive_header(name: &str) -> bool {
         || lower == "proxy-authorization"
         || lower == "set-cookie"
         || lower == "www-authenticate"
-        || lower.contains("key") || lower.contains("secret") || lower.contains("token")
+        || lower.contains("key")
+        || lower.contains("secret")
+        || lower.contains("token")
 }
 
 /// Copies a header map for printing with every credential value masked as `***`.
-pub(crate) fn redact_headers(headers: &HashMap<String, String>) -> std::collections::BTreeMap<String, String> {
+pub(crate) fn redact_headers(
+    headers: &HashMap<String, String>,
+) -> std::collections::BTreeMap<String, String> {
     headers
         .iter()
         .map(|(name, value)| {
-            let shown = if is_sensitive_header(name) { "***".to_string() } else { value.clone() };
+            let shown = if is_sensitive_header(name) {
+                "***".to_string()
+            } else {
+                value.clone()
+            };
             (name.clone(), shown)
         })
         .collect()
@@ -230,7 +238,11 @@ pub(crate) fn redact_query_params(
     params
         .iter()
         .map(|(name, value)| {
-            let shown = if is_sensitive_header(name) { serde_json::Value::from("***").into() } else { value.clone() };
+            let shown = if is_sensitive_header(name) {
+                serde_json::Value::from("***").into()
+            } else {
+                value.clone()
+            };
             (name.clone(), shown)
         })
         .collect()
@@ -297,7 +309,11 @@ impl std::fmt::Debug for TransportOptions {
             .field("max_response_bytes", &self.max_response_bytes)
             .field(
                 "content_decoders",
-                &self.content_decoders.iter().map(|(name, _)| name.as_str()).collect::<Vec<_>>(),
+                &self
+                    .content_decoders
+                    .iter()
+                    .map(|(name, _)| name.as_str())
+                    .collect::<Vec<_>>(),
             )
             .finish()
     }
@@ -561,8 +577,10 @@ impl TransportOptionsBuilder {
                 )));
             }
             Err(_) => {
-                self.proxy_error =
-                    Some(ConfigurationException::InvalidProxy(format!("Invalid proxy URL: {}", shown)));
+                self.proxy_error = Some(ConfigurationException::InvalidProxy(format!(
+                    "Invalid proxy URL: {}",
+                    shown
+                )));
             }
             Ok(parsed) if parsed.scheme() != "http" && parsed.scheme() != "https" => {
                 self.proxy_error = Some(ConfigurationException::InvalidProxy(format!(
@@ -618,7 +636,8 @@ impl TransportOptionsBuilder {
 
     /// Adds a single transport-level default header.
     pub fn default_header(mut self, name: &str, value: &str) -> Self {
-        self.default_headers.insert(name.to_string(), value.to_string());
+        self.default_headers
+            .insert(name.to_string(), value.to_string());
         self
     }
 
@@ -712,13 +731,19 @@ impl TransportOptionsBuilder {
     {
         if !is_content_decoder_name(encoding) {
             if self.content_decoder_error.is_none() {
-                self.content_decoder_error = Some(ConfigurationException::InvalidContentDecoderName(encoding.to_string()));
+                self.content_decoder_error = Some(
+                    ConfigurationException::InvalidContentDecoderName(encoding.to_string()),
+                );
             }
             return self;
         }
         let name = encoding.to_ascii_lowercase();
         let decoder: ContentDecoder = Arc::new(decoder);
-        match self.content_decoders.iter_mut().find(|(registered, _)| *registered == name) {
+        match self
+            .content_decoders
+            .iter_mut()
+            .find(|(registered, _)| *registered == name)
+        {
             Some(entry) => entry.1 = decoder,
             None => self.content_decoders.push((name, decoder)),
         }
@@ -778,7 +803,7 @@ impl TransportOptionsBuilder {
     /// [`ConfigurationException::InvalidArgument`] when the idle timeout is negative
     /// or when a supplied HTTP client is combined with a proxy, a CA certificate
     /// or `verify_ssl(false)`.
-        pub fn build(self) -> Result<TransportOptions, ConfigurationException> {
+    pub fn build(self) -> Result<TransportOptions, ConfigurationException> {
         if let Some(reason) = crate::platform::unsupported_setting(
             self.proxy.is_some() || self.proxy_error.is_some(),
             self.ca_cert_path.is_some(),
@@ -810,11 +835,23 @@ impl TransportOptionsBuilder {
         if let Some(e) = self.content_decoder_error {
             return Err(e);
         }
-        if let Some(name) = self.idempotency_header.as_deref().filter(|name| !is_http_token(name)) {
-            return Err(ConfigurationException::InvalidIdempotencyHeader(name.to_string()));
+        if let Some(name) = self
+            .idempotency_header
+            .as_deref()
+            .filter(|name| !is_http_token(name))
+        {
+            return Err(ConfigurationException::InvalidIdempotencyHeader(
+                name.to_string(),
+            ));
         }
-        if let Some(name) = self.attempt_header.as_deref().filter(|name| !is_http_token(name)) {
-            return Err(ConfigurationException::InvalidAttemptHeader(name.to_string()));
+        if let Some(name) = self
+            .attempt_header
+            .as_deref()
+            .filter(|name| !is_http_token(name))
+        {
+            return Err(ConfigurationException::InvalidAttemptHeader(
+                name.to_string(),
+            ));
         }
         if let Some(ms) = self.idle_timeout {
             if ms < 0 {
@@ -825,22 +862,28 @@ impl TransportOptionsBuilder {
             None => None,
             Some(path) => {
                 let pem = std::fs::read(path).map_err(|e| {
-                    ConfigurationException::InvalidCaCertificate(format!("failed to read CA certificate from {:?}: {}", path, e))
+                    ConfigurationException::InvalidCaCertificate(format!(
+                        "failed to read CA certificate from {:?}: {}",
+                        path, e
+                    ))
                 })?;
                 /* reqwest's rustls build only stores the PEM bytes and never
                  * rejects them, so check the file here: a file with no
                  * certificate would be silently ignored and a corrupt one would
                  * panic when the client is built. */
                 validate_ca_pem(&pem).map_err(|reason| {
-                    ConfigurationException::InvalidCaCertificate(format!("failed to parse CA certificate from {:?}: {}", path, reason))
-                })?;
-                                crate::platform::check_ca_bundle(&pem).map_err(|reason| {
                     ConfigurationException::InvalidCaCertificate(format!(
                         "failed to parse CA certificate from {:?}: {}",
                         path, reason
                     ))
                 })?;
-Some(pem)
+                crate::platform::check_ca_bundle(&pem).map_err(|reason| {
+                    ConfigurationException::InvalidCaCertificate(format!(
+                        "failed to parse CA certificate from {:?}: {}",
+                        path, reason
+                    ))
+                })?;
+                Some(pem)
             }
         };
         Ok(self.assemble(ca_cert_pem))
@@ -882,7 +925,10 @@ fn is_content_decoder_name(encoding: &str) -> bool {
 
 /// Whether `text` is an RFC 9110 token, the form of a header name.
 fn is_http_token(text: &str) -> bool {
-    !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c))
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "!#$%&'*+-.^_`|~".contains(c))
 }
 
 const PEM_CERTIFICATE_BEGIN: &str = "-----BEGIN CERTIFICATE-----";
@@ -901,7 +947,10 @@ fn validate_ca_pem(pem: &[u8]) -> Result<(), String> {
         let end = after
             .find(PEM_CERTIFICATE_END)
             .ok_or_else(|| "a CERTIFICATE block has no END line".to_string())?;
-        let body: String = after[..end].chars().filter(|c| !c.is_whitespace()).collect();
+        let body: String = after[..end]
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
         let der = base64::engine::general_purpose::STANDARD
             .decode(body.as_bytes())
             .map_err(|e| format!("a CERTIFICATE block is not valid base64: {}", e))?;

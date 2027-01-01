@@ -8,6 +8,6 @@ import (
 
 // PlanShelvesOptions carries the parameters for the PlanShelves operation.
 type PlanShelvesOptions struct {
-	Slots map[string]ShelfSlot
+	Slots  map[string]ShelfSlot
 	Labels *map[string][]ShelfLabel
 }

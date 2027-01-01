@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.ClientErrorModel do
       reason: "String.t()"
     }
   end
-
 end

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,19 +15,15 @@ import java.io.InputStream;
 import javax.annotation.Nullable;
 
 /** AttachPetFilesRequest. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = AttachPetFilesRequest.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = AttachPetFilesRequest.Builder.class)
 public class AttachPetFilesRequest {
 
-  /**
-   * The {@code file} property.
-   */
+  /** The {@code file} property. */
   @JsonProperty("file")
   public final InputStream file;
 
-  /**
-   * The {@code caption} property.
-   */
+  /** The {@code caption} property. */
   @JsonProperty("caption")
   @Nullable
   public final String caption;
@@ -45,10 +42,8 @@ public class AttachPetFilesRequest {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private AttachPetFilesRequest(Builder builder) {
     builder.requireNullableProperties();
-    this.file =
-        java.util.Objects.requireNonNull(builder.file, "file is required");
-    this.caption =
-        builder.caption;
+    this.file = java.util.Objects.requireNonNull(builder.file, "file is required");
+    this.caption = builder.caption;
   }
 
   /**
@@ -61,8 +56,8 @@ public class AttachPetFilesRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -94,7 +89,8 @@ public class AttachPetFilesRequest {
      * @return this builder
      */
     @JsonProperty("file")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder file(InputStream file) {
       this.file = file;
       return this;
@@ -113,8 +109,7 @@ public class AttachPetFilesRequest {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -141,7 +136,8 @@ public class AttachPetFilesRequest {
     if (!(o instanceof AttachPetFilesRequest other)) {
       return false;
     }
-    return java.util.Objects.equals(this.file, other.file) && java.util.Objects.equals(this.caption, other.caption);
+    return java.util.Objects.equals(this.file, other.file)
+        && java.util.Objects.equals(this.caption, other.caption);
   }
 
   @Override

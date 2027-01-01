@@ -11,59 +11,61 @@ import Foundation
 
 /// DossierOrigin is a model class generated from the OpenAPI schema.
 /// Typed enum for DossierOrigin.system.
-public enum DossierOriginSystemEnum: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-    case portal = "portal"
-    case courier = "courier"
+public enum DossierOriginSystemEnum: String, Codable, Sendable, CaseIterable,
+  CustomStringConvertible
+{
+  case portal = "portal"
+  case courier = "courier"
 
-    /// The wire value (`"active"`, `2`), not the case name, so interpolating
-    /// the enum prints what the server sees.
-    public var description: String {
-        return "\(rawValue)"
-    }
+  /// The wire value (`"active"`, `2`), not the case name, so interpolating
+  /// the enum prints what the server sees.
+  public var description: String {
+    return "\(rawValue)"
+  }
 }
 
 public struct DossierOrigin: Codable, Sendable, Equatable, Hashable {
-    public let system: DossierOriginSystemEnum
+  public let system: DossierOriginSystemEnum
 
-    enum CodingKeys: String, CodingKey, CaseIterable {
-        case system = "system"
-    }
+  enum CodingKeys: String, CodingKey, CaseIterable {
+    case system = "system"
+  }
 
-    /// Creates a new DossierOrigin instance.
-    public init(system: DossierOriginSystemEnum) {
-        self.system = system
-    }
+  /// Creates a new DossierOrigin instance.
+  public init(system: DossierOriginSystemEnum) {
+    self.system = system
+  }
 
-    /// Returns a copy of this instance with the given properties replaced. A
-    /// property left out keeps its value; to clear an optional property pass
-    /// `.some(nil)`, since a bare `nil` also means "keep".
-    public func copy(system: DossierOriginSystemEnum? = nil) -> DossierOrigin {
-        return DossierOrigin(system: system ?? self.system)
-    }
+  /// Returns a copy of this instance with the given properties replaced. A
+  /// property left out keeps its value; to clear an optional property pass
+  /// `.some(nil)`, since a bare `nil` also means "keep".
+  public func copy(system: DossierOriginSystemEnum? = nil) -> DossierOrigin {
+    return DossierOrigin(system: system ?? self.system)
+  }
 
-    /// Decodes this instance from the given decoder.
-    ///
-    /// Required fields use `decode(_:forKey:)`; optional fields use
-    /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
-    /// payload but the schema declares a `default`, that default is applied —
-    /// matching the cross-language "apply schema default on deserialise"
-    /// expectation. An explicit JSON `null` is a provided value and is
-    /// preserved as `nil` rather than replaced by the default.
-    /// Unknown JSON keys are silently ignored — matching the cross-language
-    /// "discard extras on deserialise" expectation.
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.system = try container.decode(DossierOriginSystemEnum.self, forKey: .system)
-    }
+  /// Decodes this instance from the given decoder.
+  ///
+  /// Required fields use `decode(_:forKey:)`; optional fields use
+  /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
+  /// payload but the schema declares a `default`, that default is applied —
+  /// matching the cross-language "apply schema default on deserialise"
+  /// expectation. An explicit JSON `null` is a provided value and is
+  /// preserved as `nil` rather than replaced by the default.
+  /// Unknown JSON keys are silently ignored — matching the cross-language
+  /// "discard extras on deserialise" expectation.
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.system = try container.decode(DossierOriginSystemEnum.self, forKey: .system)
+  }
 
-    /// Encodes this instance, omitting nil optional fields from the JSON output.
-    ///
-    /// Uses `encodeIfPresent` for every optional property so that unset values
-    /// are dropped from the wire payload rather than emitted as `null` — matching
-    /// the cross-language "discard nulls on serialise" expectation. A nullable
-    /// property with a schema default writes its nil as `null` (D222).
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(ObjectSerializer.ordered(self.system), forKey: .system)
-    }
+  /// Encodes this instance, omitting nil optional fields from the JSON output.
+  ///
+  /// Uses `encodeIfPresent` for every optional property so that unset values
+  /// are dropped from the wire payload rather than emitted as `null` — matching
+  /// the cross-language "discard nulls on serialise" expectation. A nullable
+  /// property with a schema default writes its nil as `null` (D222).
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(ObjectSerializer.ordered(self.system), forKey: .system)
+  }
 }

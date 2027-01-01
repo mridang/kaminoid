@@ -18,22 +18,22 @@ import Foundation
 /// ``ConfigurationException`` it conforms to plain `Error` and is deliberately not
 /// part of the SDK error hierarchy rooted at ``OpenAPIException``.
 public enum OAuth2AuthorizationCodeException: Error, Equatable, LocalizedError {
-    /// Auth headers were requested before `exchangeCode(_:)`.
-    case codeNotExchanged
-    /// `exchangeCode(_:)` was called with an empty or whitespace-only code.
-    case emptyCode
-    /// Auth headers were requested before `pollForToken(_:)` obtained a token
-    /// on the device authorization authenticator.
-    case deviceTokenNotPolled
+  /// Auth headers were requested before `exchangeCode(_:)`.
+  case codeNotExchanged
+  /// `exchangeCode(_:)` was called with an empty or whitespace-only code.
+  case emptyCode
+  /// Auth headers were requested before `pollForToken(_:)` obtained a token
+  /// on the device authorization authenticator.
+  case deviceTokenNotPolled
 
-    public var errorDescription: String? {
-        switch self {
-        case .codeNotExchanged:
-            return "Must call exchangeCode() before making API requests"
-        case .emptyCode:
-            return "Authorization code must not be empty"
-        case .deviceTokenNotPolled:
-            return "Must call pollForToken() before making API requests"
-        }
+  public var errorDescription: String? {
+    switch self {
+    case .codeNotExchanged:
+      return "Must call exchangeCode() before making API requests"
+    case .emptyCode:
+      return "Authorization code must not be empty"
+    case .deviceTokenNotPolled:
+      return "Must call pollForToken() before making API requests"
     }
+  }
 }

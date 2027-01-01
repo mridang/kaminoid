@@ -20,7 +20,7 @@ pub struct Ledger {
 
 impl Ledger {
     /// Creates a new Ledger instance with required parameters.
-    pub fn new(entry_id: i64, ) -> Self {
+    pub fn new(entry_id: i64) -> Self {
         Self {
             entry_id,
             entry_ids: None,

@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.PetPageNumberPage do
       has_more: "boolean()"
     }
   end
-
 end

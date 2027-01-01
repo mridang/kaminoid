@@ -17,7 +17,7 @@ import (
 
 // DossierLetter is a model class generated from the OpenAPI schema.
 type DossierLetter struct {
-	Sheets int64 `json:"sheets"`
+	Sheets int64          `json:"sheets"`
 	Signer *DossierSigner `json:"signer,omitempty"`
 }
 

@@ -79,13 +79,13 @@ var _ HealthApiInterface = (*HealthApi)(nil)
 // metadataHealthApiPingHealth is what the specification says about PingHealth.
 var metadataHealthApiPingHealth = operationMetadata{
 	OperationID: "pingHealth",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/health/ping",
-	Tags: []string{ "health" },
-	Summary: "Reports that the service is up, with a body that names no model",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"health"},
+	Summary:     "Reports that the service is up, with a body that names no model",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // PingHealth Reports that the service is up, with a body that names no model
@@ -217,18 +217,18 @@ func (a *HealthApi) pingHealthParams(ctx context.Context, callOptions []RequestO
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataHealthApiPingHealth,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "text/plain" },
+		accepts:      []string{"text/plain"},
 		contentType:  "application/json",
 		returnType:   "string",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 
@@ -268,13 +268,13 @@ func (a *HealthApi) PingHealthWithStreamingResponse(ctx context.Context, callOpt
 // metadataHealthApiProbeHealth is what the specification says about ProbeHealth.
 var metadataHealthApiProbeHealth = operationMetadata{
 	OperationID: "probeHealth",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/health/probe/{probe}",
-	Tags: []string{ "health" },
-	Summary: "Probes one component, whose path parameter is an inline union with no schema name",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"health"},
+	Summary:     "Probes one component, whose path parameter is an inline union with no schema name",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // ProbeHealth Probes one component, whose path parameter is an inline union with no schema name
@@ -420,18 +420,18 @@ func (a *HealthApi) probeHealthParams(ctx context.Context, probe ProbeHealthProb
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataHealthApiProbeHealth,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "text/plain" },
+		accepts:      []string{"text/plain"},
 		contentType:  "application/json",
 		returnType:   "string",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 	}), nil
 }
 

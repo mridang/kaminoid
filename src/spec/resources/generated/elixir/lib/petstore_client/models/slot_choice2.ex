@@ -27,7 +27,8 @@ defmodule PetstoreClient.Models.SlotChoice2 do
   Wraps a `SlotChoice` as a `SlotChoice2`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_slot_choice(PetstoreClient.Models.SlotChoice.t()) :: PetstoreClient.Models.SlotChoice.t()
+  @spec from_slot_choice(PetstoreClient.Models.SlotChoice.t()) ::
+          PetstoreClient.Models.SlotChoice.t()
   def from_slot_choice(%{__struct__: PetstoreClient.Models.SlotChoice} = value), do: value
 
   def from_slot_choice(value) do
@@ -53,7 +54,7 @@ defmodule PetstoreClient.Models.SlotChoice2 do
   def build(data) do
     candidates =
       openapi_any_of()
-      |> Enum.reject(& &1 == "AnyType")
+      |> Enum.reject(&(&1 == "AnyType"))
       |> Enum.map(fn type_name ->
         fn d -> PetstoreClient.ObjectSerializer.convert_to_type(d, type_name) end
       end)

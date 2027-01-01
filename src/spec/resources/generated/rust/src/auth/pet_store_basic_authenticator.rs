@@ -37,9 +37,15 @@ impl PetStoreBasicAuthenticator {
         username: Option<&str>,
         password: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let username = crate::auth::resolve_credential(username, "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME")?;
+        let username = crate::auth::resolve_credential(
+            username,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME",
+        )?;
         let username = username.as_str();
-        let password = crate::auth::resolve_credential(password, "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD")?;
+        let password = crate::auth::resolve_credential(
+            password,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD",
+        )?;
         let password = password.as_str();
         Ok(Self(BasicAuthenticator::new(host, username, password)?))
     }
@@ -49,7 +55,9 @@ impl PetStoreBasicAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for PetStoreBasicAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("PetStoreBasicAuthenticator").field(&self.0).finish()
+        f.debug_tuple("PetStoreBasicAuthenticator")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -70,9 +78,7 @@ impl crate::auth::Authenticator for PetStoreBasicAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
-                + Send
-                + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
         >,
     > {
         self.0.auth_headers()

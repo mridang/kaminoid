@@ -13,7 +13,7 @@ package models
 
 // ProjectNotFound is a model class generated from the OpenAPI schema.
 type ProjectNotFound struct {
-	Code *int32 `json:"code,omitempty"`
+	Code    *int32  `json:"code,omitempty"`
 	Message *string `json:"message,omitempty"`
 }
 
@@ -62,8 +62,7 @@ func (o ProjectNotFound) WithoutMessage() ProjectNotFound {
 
 // NewProjectNotFound creates a new ProjectNotFound instance.
 func NewProjectNotFound() *ProjectNotFound {
-	return &ProjectNotFound{
-	}
+	return &ProjectNotFound{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

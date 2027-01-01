@@ -17,9 +17,7 @@ import '../object_serializer.dart';
 class UploadPetCertificateRequest {
   final Uint8List file;
 
-  const UploadPetCertificateRequest({
-    required this.file,
-  });
+  const UploadPetCertificateRequest({required this.file});
 
   /// Creates a [UploadPetCertificateRequest] from a JSON map.
   factory UploadPetCertificateRequest.fromJson(Map<String, dynamic> json) {
@@ -32,9 +30,9 @@ class UploadPetCertificateRequest {
       throw missingField(json, 'file', 'UploadPetCertificateRequest');
     }
     try {
-    return UploadPetCertificateRequest(
-      file: decodeAt('file', () => json['file'] as Uint8List),
-    );
+      return UploadPetCertificateRequest(
+        file: decodeAt('file', () => json['file'] as Uint8List),
+      );
     } on TypeError catch (e) {
       throw invalidValue('UploadPetCertificateRequest', e);
     }
@@ -52,12 +50,8 @@ class UploadPetCertificateRequest {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  UploadPetCertificateRequest copyWith({
-    Uint8List? file,
-  }) {
-    return UploadPetCertificateRequest(
-      file: file ?? this.file,
-    );
+  UploadPetCertificateRequest copyWith({Uint8List? file}) {
+    return UploadPetCertificateRequest(file: file ?? this.file);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -77,7 +71,8 @@ class UploadPetCertificateRequest {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(file)]);
+  int get hashCode =>
+      Object.hashAll([const DeepCollectionEquality().hash(file)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

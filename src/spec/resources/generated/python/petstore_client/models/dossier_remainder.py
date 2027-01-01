@@ -9,26 +9,21 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Base64Bytes
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, Base64Bytes, hash_model
+
 
 class DossierRemainder(ApiModel):
     """
     DossierRemainder
     """
 
-    other: Optional[StrictStr] = Field(default=None, alias='other')
-    form: Optional[DossierFormType] = Field(default=None, alias='form')
-    seal: Optional[Base64Bytes] = Field(default=None, alias='seal')
+    other: Optional[StrictStr] = Field(default=None, alias="other")
+    form: Optional[DossierFormType] = Field(default=None, alias="form")
+    seal: Optional[Base64Bytes] = Field(default=None, alias="seal")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -43,14 +38,15 @@ class DossierRemainder(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 DossierRemainderDict = typing.TypedDict(
-    'DossierRemainderDict',
+    "DossierRemainderDict",
     {
-        'other': 'Optional[StrictStr]',
-        'form': 'Optional[DossierFormType]',
-        'seal': 'Optional[Base64Bytes]',
+        "other": "Optional[StrictStr]",
+        "form": "Optional[DossierFormType]",
+        "seal": "Optional[Base64Bytes]",
     },
     total=False,
 )

@@ -143,13 +143,13 @@ var _ ProblemsApiInterface = (*ProblemsApi)(nil)
 // metadataProblemsApiGetFallback is what the specification says about GetFallback.
 var metadataProblemsApiGetFallback = operationMetadata{
 	OperationID: "getFallback",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/fallbacks/{fallbackId}",
-	Tags: []string{ "problems" },
-	Summary: "Read a fallback, declaring a default response",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"problems"},
+	Summary:     "Read a fallback, declaring a default response",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetFallback Read a fallback, declaring a default response
@@ -158,6 +158,7 @@ var metadataProblemsApiGetFallback = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP default: *UnexpectedFailureException, whose Body is a UnexpectedFailure
 //
 //   - Tags: problems
@@ -294,18 +295,18 @@ func (a *ProblemsApi) getFallbackParams(ctx context.Context, fallbackId string, 
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataProblemsApiGetFallback,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Result",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"default": describedUnexpectedFailureException("Any other failure"),
 		},
@@ -348,13 +349,13 @@ func (a *ProblemsApi) GetFallbackWithStreamingResponse(ctx context.Context, fall
 // metadataProblemsApiGetMember is what the specification says about GetMember.
 var metadataProblemsApiGetMember = operationMetadata{
 	OperationID: "getMember",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/members/{memberId}",
-	Tags: []string{ "problems" },
-	Summary: "Read a member, declaring a 404 with a different schema",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"problems"},
+	Summary:     "Read a member, declaring a 404 with a different schema",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetMember Read a member, declaring a 404 with a different schema
@@ -363,6 +364,7 @@ var metadataProblemsApiGetMember = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 404: *MemberNotFoundException, whose Body is a MemberNotFound
 //
 //   - Tags: problems
@@ -499,18 +501,18 @@ func (a *ProblemsApi) getMemberParams(ctx context.Context, memberId string, call
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataProblemsApiGetMember,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Result",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"404": describedMemberNotFoundException("The member does not exist"),
 		},
@@ -553,13 +555,13 @@ func (a *ProblemsApi) GetMemberWithStreamingResponse(ctx context.Context, member
 // metadataProblemsApiGetProject is what the specification says about GetProject.
 var metadataProblemsApiGetProject = operationMetadata{
 	OperationID: "getProject",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/projects/{projectId}",
-	Tags: []string{ "problems" },
-	Summary: "Read a project, declaring a 404 with its own schema",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"problems"},
+	Summary:     "Read a project, declaring a 404 with its own schema",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetProject Read a project, declaring a 404 with its own schema
@@ -568,6 +570,7 @@ var metadataProblemsApiGetProject = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 404: *ProjectNotFoundException, whose Body is a ProjectNotFound
 //
 //   - Tags: problems
@@ -704,18 +707,18 @@ func (a *ProblemsApi) getProjectParams(ctx context.Context, projectId string, ca
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataProblemsApiGetProject,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Result",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"404": describedProjectNotFoundException("The project does not exist"),
 		},
@@ -758,13 +761,13 @@ func (a *ProblemsApi) GetProjectWithStreamingResponse(ctx context.Context, proje
 // metadataProblemsApiGetRange is what the specification says about GetRange.
 var metadataProblemsApiGetRange = operationMetadata{
 	OperationID: "getRange",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/ranges/{rangeId}",
-	Tags: []string{ "problems" },
-	Summary: "Read a range, declaring one schema for every 4XX status",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"problems"},
+	Summary:     "Read a range, declaring one schema for every 4XX status",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetRange Read a range, declaring one schema for every 4XX status
@@ -773,6 +776,7 @@ var metadataProblemsApiGetRange = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 4XX: *RejectedRequestException, whose Body is a RejectedRequest
 //
 //   - Tags: problems
@@ -909,18 +913,18 @@ func (a *ProblemsApi) getRangeParams(ctx context.Context, rangeId string, callOp
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataProblemsApiGetRange,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Result",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"4XX": describedRejectedRequestException("The request was rejected"),
 		},
@@ -963,13 +967,13 @@ func (a *ProblemsApi) GetRangeWithStreamingResponse(ctx context.Context, rangeId
 // metadataProblemsApiGetUpstream is what the specification says about GetUpstream.
 var metadataProblemsApiGetUpstream = operationMetadata{
 	OperationID: "getUpstream",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/upstreams/{upstreamId}",
-	Tags: []string{ "problems" },
-	Summary: "Read an upstream, declaring one schema for every 5XX status",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"problems"},
+	Summary:     "Read an upstream, declaring one schema for every 5XX status",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // GetUpstream Read an upstream, declaring one schema for every 5XX status
@@ -978,6 +982,7 @@ var metadataProblemsApiGetUpstream = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 5XX: *UpstreamFailureException, whose Body is a UpstreamFailure
 //
 //   - Tags: problems
@@ -1114,18 +1119,18 @@ func (a *ProblemsApi) getUpstreamParams(ctx context.Context, upstreamId string, 
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataProblemsApiGetUpstream,
-		order:        []string{ },
+		order:        []string{},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Result",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"5XX": describedUpstreamFailureException("The upstream failed"),
 		},
@@ -1168,13 +1173,13 @@ func (a *ProblemsApi) GetUpstreamWithStreamingResponse(ctx context.Context, upst
 // metadataProblemsApiTakeLock is what the specification says about TakeLock.
 var metadataProblemsApiTakeLock = operationMetadata{
 	OperationID: "takeLock",
-	Method: "PUT",
+	Method:      "PUT",
 	URLTemplate: "/locks/{lockId}",
-	Tags: []string{ "problems" },
-	Summary: "Take a lock, declaring one schema under two statuses",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{  },
-	Extensions: extensionValues{  },
+	Tags:        []string{"problems"},
+	Summary:     "Take a lock, declaring one schema under two statuses",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{},
+	Extensions:  extensionValues{},
 }
 
 // TakeLock Take a lock, declaring one schema under two statuses
@@ -1183,7 +1188,9 @@ var metadataProblemsApiTakeLock = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 409: *StateConflictException, whose Body is a StateConflict
+//
 //   - HTTP 423: *StateConflictException, whose Body is a StateConflict
 //
 //   - Tags: problems
@@ -1320,18 +1327,18 @@ func (a *ProblemsApi) takeLockParams(ctx context.Context, lockId string, callOpt
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataProblemsApiTakeLock,
-		order:        []string{ },
+		order:        []string{},
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Result",
 		auth:         noAuth,
-		schemes:      []string{  },
-		schemeGroups: [][]string{  },
+		schemes:      []string{},
+		schemeGroups: [][]string{},
 		errorFactories: map[string]errorFactory{
 			"409": describedStateConflictException("The lock is in a conflicting state"),
 			"423": describedStateConflictException("The lock is held elsewhere"),

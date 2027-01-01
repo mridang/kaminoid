@@ -9,6 +9,7 @@
 
 from petstore_client.errors.network_exception import NetworkException
 
+
 class NetworkTimeoutException(NetworkException):
     """Exception for a request that timed out.
 

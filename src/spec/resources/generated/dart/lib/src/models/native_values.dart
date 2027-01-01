@@ -61,19 +61,62 @@ class NativeValues {
   /// Creates a [NativeValues] from a JSON map.
   factory NativeValues.fromJson(Map<String, dynamic> json) {
     try {
-    return NativeValues(
-      address4: decodeAt('address4', () => json['address4'] != null ? parseIpv4Address(json['address4'] as String) : null),
-      address6: decodeAt('address6', () => json['address6'] != null ? parseIpv6Address(json['address6'] as String) : null),
-      addresses: decodeAt('addresses', () => json['addresses'] != null ? deserializeArray(json['addresses'] as List, (Object? e) => parseIpv6Address(e as String)) : null),
-      homepage: decodeAt('homepage', () => json['homepage'] != null ? parseUri(json['homepage'] as String) : null),
-      amount: decodeAt('amount', () => readDecimalOrNull(json, 'amount')),
-      amounts: decodeAt('amounts', () => json['amounts'] != null ? deserializeArray(json['amounts'] as List, (Object? e) => readDecimalValue(e)) : null),
-      ledger: decodeAt('ledger', () => parseDecimalStringOrNull(json['ledger'])),
-      wait: decodeAt('wait', () => json['wait'] != null ? parseProtobufDuration(json['wait'] as String) : null),
-      since: decodeAt('since', () => json['since'] != null ? parseDate(json['since'] as String) : null),
-      host: decodeAt('host', () => json['host'] as String?),
-      contact: decodeAt('contact', () => json['contact'] as String?),
-    );
+      return NativeValues(
+        address4: decodeAt(
+          'address4',
+          () => json['address4'] != null
+              ? parseIpv4Address(json['address4'] as String)
+              : null,
+        ),
+        address6: decodeAt(
+          'address6',
+          () => json['address6'] != null
+              ? parseIpv6Address(json['address6'] as String)
+              : null,
+        ),
+        addresses: decodeAt(
+          'addresses',
+          () => json['addresses'] != null
+              ? deserializeArray(
+                  json['addresses'] as List,
+                  (Object? e) => parseIpv6Address(e as String),
+                )
+              : null,
+        ),
+        homepage: decodeAt(
+          'homepage',
+          () => json['homepage'] != null
+              ? parseUri(json['homepage'] as String)
+              : null,
+        ),
+        amount: decodeAt('amount', () => readDecimalOrNull(json, 'amount')),
+        amounts: decodeAt(
+          'amounts',
+          () => json['amounts'] != null
+              ? deserializeArray(
+                  json['amounts'] as List,
+                  (Object? e) => readDecimalValue(e),
+                )
+              : null,
+        ),
+        ledger: decodeAt(
+          'ledger',
+          () => parseDecimalStringOrNull(json['ledger']),
+        ),
+        wait: decodeAt(
+          'wait',
+          () => json['wait'] != null
+              ? parseProtobufDuration(json['wait'] as String)
+              : null,
+        ),
+        since: decodeAt(
+          'since',
+          () =>
+              json['since'] != null ? parseDate(json['since'] as String) : null,
+        ),
+        host: decodeAt('host', () => json['host'] as String?),
+        contact: decodeAt('contact', () => json['contact'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('NativeValues', e);
     }
@@ -178,12 +221,25 @@ class NativeValues {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([address4, address6, const DeepCollectionEquality().hash(addresses), homepage, amount, const DeepCollectionEquality().hash(amounts), ledger, wait, since, host, contact]);
+  int get hashCode => Object.hashAll([
+    address4,
+    address6,
+    const DeepCollectionEquality().hash(addresses),
+    homepage,
+    amount,
+    const DeepCollectionEquality().hash(amounts),
+    ledger,
+    wait,
+    since,
+    host,
+    contact,
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'NativeValues(address4: $address4, address6: $address6, addresses: $addresses, homepage: $homepage, amount: $amount, amounts: $amounts, ledger: $ledger, wait: $wait, since: $since, host: $host, contact: $contact)';
+  String toString() =>
+      'NativeValues(address4: $address4, address6: $address6, addresses: $addresses, homepage: $homepage, amount: $amount, amounts: $amounts, ledger: $ledger, wait: $wait, since: $since, host: $host, contact: $contact)';
 }

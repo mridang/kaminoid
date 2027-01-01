@@ -44,7 +44,9 @@ impl<'de> serde::Deserialize<'de> for SubscriptionIntervalEnum {
         match value.as_str() {
             "month" => Ok(SubscriptionIntervalEnum::MONTHLY),
             "year" => Ok(SubscriptionIntervalEnum::YEARLY),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum SubscriptionIntervalEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum SubscriptionIntervalEnum"
+            ))),
         }
     }
 }
@@ -61,7 +63,11 @@ fn default_tier() -> Option<Tier> {
 /// Subscription is a model class generated from the OpenAPI schema.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Subscription {
-    #[serde(rename = "tier", default = "default_tier", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "tier",
+        default = "default_tier",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub tier: Option<Tier>,
     #[serde(rename = "rank")]
     pub rank: Rank,
@@ -75,7 +81,7 @@ pub struct Subscription {
 
 impl Subscription {
     /// Creates a new Subscription instance with required parameters.
-    pub fn new(rank: Rank, ) -> Self {
+    pub fn new(rank: Rank) -> Self {
         Self {
             rank,
             /* Optional enum field with a schema default: seed it with the

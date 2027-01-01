@@ -49,8 +49,7 @@ func (o DefaultedUnionHolder) WithoutMode() DefaultedUnionHolder {
 
 // NewDefaultedUnionHolder creates a new DefaultedUnionHolder instance.
 func NewDefaultedUnionHolder() *DefaultedUnionHolder {
-	return &DefaultedUnionHolder{
-	}
+	return &DefaultedUnionHolder{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -17,12 +17,12 @@ defmodule PetstoreClient.Models.TicketTempo do
   """
 
   @typedoc "One of the allowed enum atoms for TicketTempo."
-  @type t :: :"number_1" | :"number_2"
+  @type t :: :number_1 | :number_2
   @doc "Represents the value 1."
-  def number_1, do: :"number_1"
+  def number_1, do: :number_1
 
   @doc "Represents the value 2."
-  def number_2, do: :"number_2"
+  def number_2, do: :number_2
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -32,8 +32,8 @@ defmodule PetstoreClient.Models.TicketTempo do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: 1 | 2
-  def value(:"number_1"), do: 1
-  def value(:"number_2"), do: 2
+  def value(:number_1), do: 1
+  def value(:number_2), do: 2
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.TicketTempo do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value(1), do: :"number_1"
-  def from_value(2), do: :"number_2"
+  def from_value(1), do: :number_1
+  def from_value(2), do: :number_2
   def from_value(value), do: {:error, value}
 end

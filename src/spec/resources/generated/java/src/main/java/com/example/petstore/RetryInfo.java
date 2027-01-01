@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -21,32 +22,25 @@ import javax.annotation.Nullable;
  * @param statusCode the HTTP status code of the failed attempt, or 0 when no response arrived
  * @param error the error that caused the retry, or {@code null} when a status caused it
  */
-public record RetryInfo(
-        int attempt,
-        Duration delay,
-        int statusCode,
-        @Nullable Throwable error) {
+public record RetryInfo(int attempt, Duration delay, int statusCode, @Nullable Throwable error) {
 
-    /**
-     * Creates the description of a retry.
-     */
-    @SuppressFBWarnings(
-        value = "EI_EXPOSE_REP2",
-        justification = "the retry carries the very error that caused it")
-    public RetryInfo {
-    }
+  /** Creates the description of a retry. */
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP2",
+      justification = "the retry carries the very error that caused it")
+  public RetryInfo {}
 
-    /**
-     * The error that caused the retry.
-     *
-     * @return the error, or {@code null} when a status caused it
-     */
-    @Override
-    @Nullable
-    @SuppressFBWarnings(
-        value = "EI_EXPOSE_REP",
-        justification = "the retry carries the very error that caused it")
-    public Throwable error() {
-        return error;
-    }
+  /**
+   * The error that caused the retry.
+   *
+   * @return the error, or {@code null} when a status caused it
+   */
+  @Override
+  @Nullable
+  @SuppressFBWarnings(
+      value = "EI_EXPOSE_REP",
+      justification = "the retry carries the very error that caused it")
+  public Throwable error() {
+    return error;
+  }
 }

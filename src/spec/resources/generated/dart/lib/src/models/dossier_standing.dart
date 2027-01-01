@@ -13,9 +13,7 @@ import '../object_serializer.dart';
 class DossierStanding {
   final String credit;
 
-  const DossierStanding({
-    required this.credit,
-  });
+  const DossierStanding({required this.credit});
 
   /// Creates a [DossierStanding] from a JSON map.
   factory DossierStanding.fromJson(Map<String, dynamic> json) {
@@ -28,9 +26,9 @@ class DossierStanding {
       throw missingField(json, 'credit', 'DossierStanding');
     }
     try {
-    return DossierStanding(
-      credit: decodeAt('credit', () => json['credit'] as String),
-    );
+      return DossierStanding(
+        credit: decodeAt('credit', () => json['credit'] as String),
+      );
     } on TypeError catch (e) {
       throw invalidValue('DossierStanding', e);
     }
@@ -48,12 +46,8 @@ class DossierStanding {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  DossierStanding copyWith({
-    String? credit,
-  }) {
-    return DossierStanding(
-      credit: credit ?? this.credit,
-    );
+  DossierStanding copyWith({String? credit}) {
+    return DossierStanding(credit: credit ?? this.credit);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -63,8 +57,7 @@ class DossierStanding {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is DossierStanding &&
-        credit == other.credit;
+    return other is DossierStanding && credit == other.credit;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

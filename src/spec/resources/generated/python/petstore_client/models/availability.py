@@ -9,18 +9,19 @@
 
 from enum import Enum
 
+
 class Availability(str, Enum):
     """
     Stock availability, non-lowercase string enum
     """
 
-    AVAILABLE = 'Available'
-    SOLD = 'Sold'
-    ON_HOLD = 'on-hold'
-    OCLOCK = 'o\'clock'
-    A_B = 'a\\b'
-    EQ = '$eq'
-    X = '#{x}'
+    AVAILABLE = "Available"
+    SOLD = "Sold"
+    ON_HOLD = "on-hold"
+    OCLOCK = "o'clock"
+    A_B = "a\\b"
+    EQ = "$eq"
+    X = "#{x}"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

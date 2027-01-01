@@ -9,22 +9,19 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import Optional, Union
+
+from pydantic import ConfigDict, Field
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
 
 class Slot(ApiModel):
     """
     Slot
     """
 
-    choice: Optional[SlotChoice2] = Field(default=None, alias='choice')
+    choice: Optional[SlotChoice2] = Field(default=None, alias="choice")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -39,15 +36,16 @@ class Slot(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.slot_choice2 import SlotChoice2Dict
 
 SlotDict = typing.TypedDict(
-    'SlotDict',
+    "SlotDict",
     {
-        'choice': 'Optional[Union[SlotChoice2, SlotChoice2Dict]]',
+        "choice": "Optional[Union[SlotChoice2, SlotChoice2Dict]]",
     },
     total=False,
 )

@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -11,12 +13,13 @@
  */
 
 declare(strict_types=1);
+
 namespace PetstoreClient\Models;
 
 use PetstoreClient\SecretString;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-class FormatDefaults implements \Ds\Hashable
+class FormatDefaults implements \Ds\Hashable, \Stringable
 {
     /**
      * The `format: byte` properties: they hold raw bytes and the serializer
@@ -93,7 +96,6 @@ class FormatDefaults implements \Ds\Hashable
         \DateTime $createdOn = new \DateTime('2024-01-02T00:00:00+00:00'),
         \DateTime $createdAt = new \DateTime('2024-01-02T03:04:05Z'),
     ) {
-        /** @var \Symfony\Component\Uid\Uuid $identifierDefault */
         $identifierDefault = \Symfony\Component\Uid\Uuid::fromString('3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f');
         $this->identifier = $identifier ?? $identifierDefault;
         $this->homepage = $homepage;
@@ -102,10 +104,8 @@ class FormatDefaults implements \Ds\Hashable
         $this->token = $token;
         $this->gateway = $gateway;
         $this->relay = $relay;
-        /** @var \Brick\Math\BigDecimal $feeDefault */
         $feeDefault = \Brick\Math\BigDecimal::of('12.5');
         $this->fee = $fee ?? $feeDefault;
-        /** @var \Brick\Math\BigDecimal $totalDefault */
         $totalDefault = \Brick\Math\BigDecimal::of('7.25');
         $this->total = $total ?? $totalDefault;
         $this->createdOn = $createdOn;
@@ -203,6 +203,7 @@ class FormatDefaults implements \Ds\Hashable
     /**
      * The constructor arguments of this model by name, which every copy spreads.
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @return array{identifier: ?\Symfony\Component\Uid\Uuid, homepage: string, alarm: \DateTimeImmutable, interval: \DateInterval, token: string, gateway: string, relay: string, fee: ?\Brick\Math\BigDecimal, total: ?\Brick\Math\BigDecimal, createdOn: \DateTime, createdAt: \DateTime}
      */
     private function values(): array
@@ -245,7 +246,7 @@ class FormatDefaults implements \Ds\Hashable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === $this::class
+            && $other::class === static::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -255,7 +256,7 @@ class FormatDefaults implements \Ds\Hashable
      */
     public function hash(): mixed
     {
-        $parts = [$this::class];
+        $parts = [static::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -264,5 +265,4 @@ class FormatDefaults implements \Ds\Hashable
 
         return md5(implode("\0", $parts));
     }
-
 }

@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Network do
       name: "String.t()"
     }
   end
-
 end

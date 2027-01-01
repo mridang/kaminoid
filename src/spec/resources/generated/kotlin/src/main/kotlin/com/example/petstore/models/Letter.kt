@@ -13,31 +13,26 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Letter(
-  /**
-   * The `kind` property.
-   */
-  @SerialName("kind")
-  val kind: String = "letter",
-  /**
-   * The `pages` property.
-   */
-  @SerialName("pages")
-  @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-  val pages: Int? = null,
-  /**
-   * The `route` property.
-   */
-  @SerialName("route")
-  val route: LetterRoute? = null,
-) {
-}
+    /**
+     * The `kind` property.
+     */
+    @SerialName("kind")
+    val kind: String = "letter",
+    /**
+     * The `pages` property.
+     */
+    @SerialName("pages")
+    @Serializable(with = com.example.petstore.StrictIntSerializer::class)
+    val pages: Int? = null,
+    /**
+     * The `route` property.
+     */
+    @SerialName("route")
+    val route: LetterRoute? = null,
+)

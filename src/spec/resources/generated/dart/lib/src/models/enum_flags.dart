@@ -13,8 +13,7 @@ import '../object_serializer.dart';
 /// Typed enum for EnumFlags.flag.
 enum EnumFlagsFlagEnum {
   /// Represents the value true.
-  true_(true),
-  ;
+  true_(true);
 
   final bool value;
   const EnumFlagsFlagEnum(this.value);
@@ -23,7 +22,9 @@ enum EnumFlagsFlagEnum {
   static EnumFlagsFlagEnum fromJson(bool value) {
     return EnumFlagsFlagEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum EnumFlagsFlagEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum EnumFlagsFlagEnum",
+      ),
     );
   }
 
@@ -37,9 +38,9 @@ enum EnumFlagsFlagEnum {
 enum EnumFlagsRatioEnum {
   /// Represents the value 1.5.
   number1_dot_5(1.5),
+
   /// Represents the value 2.5.
-  number2_dot_5(2.5),
-  ;
+  number2_dot_5(2.5);
 
   final double value;
   const EnumFlagsRatioEnum(this.value);
@@ -48,7 +49,9 @@ enum EnumFlagsRatioEnum {
   static EnumFlagsRatioEnum fromJson(double value) {
     return EnumFlagsRatioEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum EnumFlagsRatioEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum EnumFlagsRatioEnum",
+      ),
     );
   }
 
@@ -65,11 +68,7 @@ class EnumFlags {
 
   final String? name;
 
-  const EnumFlags({
-    this.flag = EnumFlagsFlagEnum.true_,
-    this.ratio,
-    this.name,
-  });
+  const EnumFlags({this.flag = EnumFlagsFlagEnum.true_, this.ratio, this.name});
 
   /// Creates a [EnumFlags] from a JSON map.
   factory EnumFlags.fromJson(Map<String, dynamic> json) {
@@ -82,11 +81,19 @@ class EnumFlags {
       throw missingField(json, 'flag', 'EnumFlags');
     }
     try {
-    return EnumFlags(
-      flag: decodeAt('flag', () => EnumFlagsFlagEnum.fromJson(json['flag'] as bool)),
-      ratio: decodeAt('ratio', () => json['ratio'] != null ? EnumFlagsRatioEnum.fromJson((json['ratio'] as num).toDouble()) : null),
-      name: decodeAt('name', () => json['name'] as String?),
-    );
+      return EnumFlags(
+        flag: decodeAt(
+          'flag',
+          () => EnumFlagsFlagEnum.fromJson(json['flag'] as bool),
+        ),
+        ratio: decodeAt(
+          'ratio',
+          () => json['ratio'] != null
+              ? EnumFlagsRatioEnum.fromJson((json['ratio'] as num).toDouble())
+              : null,
+        ),
+        name: decodeAt('name', () => json['name'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('EnumFlags', e);
     }

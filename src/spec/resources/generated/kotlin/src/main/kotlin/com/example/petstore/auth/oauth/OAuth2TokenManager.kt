@@ -9,24 +9,22 @@
 
 package com.example.petstore.auth.oauth
 
-import com.example.petstore.errors.OAuth2ServerException
-import com.example.petstore.errors.OAuth2TokenException
 import com.example.petstore.ApiClient
 import com.example.petstore.Clock
 import com.example.petstore.SecretString
 import com.example.petstore.SystemClock
-import com.example.petstore.errors.OpenAPIException
+import com.example.petstore.errors.OAuth2ServerException
+import com.example.petstore.errors.OAuth2TokenException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlin.math.floor
-import kotlin.time.Duration.Companion.seconds
-import kotlin.time.Instant
-import kotlin.time.TimeMark
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
+import kotlin.math.floor
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
 
 /**
  * Manages OAuth2 token lifecycle including fetching, caching, and refreshing tokens.
@@ -37,7 +35,6 @@ import kotlinx.serialization.json.jsonObject
  */
 @OptIn(kotlin.time.ExperimentalTime::class)
 class OAuth2TokenManager {
-
     private companion object {
         /** The longest safety margin (in seconds) applied to a token's lifetime, when
          *  the expiry is stored, so that we refresh slightly before the token actually
@@ -86,9 +83,14 @@ class OAuth2TokenManager {
      * object behind one reference, so no reader pairs a token with the expiry of another and an
      * invalidate that races a refresh never leaves a token without its expiry.
      */
-    private class CachedToken(val accessToken: String, val expiry: TimeMark?)
+    private class CachedToken(
+        val accessToken: String,
+        val expiry: TimeMark?,
+    )
 
-    private val cachedToken = java.util.concurrent.atomic.AtomicReference<CachedToken?>()
+    private val cachedToken =
+        java.util.concurrent.atomic
+            .AtomicReference<CachedToken?>()
 
     @Volatile
     private var refreshToken: String? = null
@@ -157,14 +159,15 @@ class OAuth2TokenManager {
     @Synchronized
     fun forScopes(scopes: Collection<String>): OAuth2TokenManager {
         val unique = scopes.toSortedSet().toList()
-        val manager = scoped.computeIfAbsent(unique.joinToString(" ")) {
-            OAuth2TokenManager().also {
-                it.scopes = unique
-                it.extraParams = extraParams
-                it.listener = listener
-                it.revocationUrl = revocationUrl
+        val manager =
+            scoped.computeIfAbsent(unique.joinToString(" ")) {
+                OAuth2TokenManager().also {
+                    it.scopes = unique
+                    it.extraParams = extraParams
+                    it.listener = listener
+                    it.revocationUrl = revocationUrl
+                }
             }
-        }
         apiClient?.let { manager.apiClient = it }
         if (stopped) {
             manager.stop()
@@ -251,9 +254,10 @@ class OAuth2TokenManager {
         params: Map<String, String> = emptyMap(),
         extraHeaders: Map<String, String> = emptyMap(),
     ) {
-        val url = requireNotNull(revocationUrl?.ifEmpty { null } ?: this.revocationUrl?.ifEmpty { null }) {
-            "No revocation URL is configured; pass one when revoking the token"
-        }
+        val url =
+            requireNotNull(revocationUrl?.ifEmpty { null } ?: this.revocationUrl?.ifEmpty { null }) {
+                "No revocation URL is configured; pass one when revoking the token"
+            }
         refreshMutex.withLock {
             requireRunning()
             val held = heldSession()
@@ -290,8 +294,7 @@ class OAuth2TokenManager {
         }
     }
 
-    private fun isJsonLiteral(content: String): Boolean =
-        content == "true" || content == "false" || content == "null" || content.toDoubleOrNull() != null
+    private fun isJsonLiteral(content: String): Boolean = content == "true" || content == "false" || content == "null" || content.toDoubleOrNull() != null
 
     /** The cached access token, or null when there is none or it is stale. */
     private fun freshToken(): String? {
@@ -367,12 +370,13 @@ class OAuth2TokenManager {
             return fetchToken(refreshUrl, params + ("refresh_token" to current), extraHeaders)
         }
         if (held.refreshToken.isNotEmpty()) {
-            val refreshParams = buildMap {
-                put("grant_type", "refresh_token")
-                put("refresh_token", held.refreshToken)
-                params["client_id"]?.let { put("client_id", it) }
-                params["client_secret"]?.let { put("client_secret", it) }
-            }
+            val refreshParams =
+                buildMap {
+                    put("grant_type", "refresh_token")
+                    put("refresh_token", held.refreshToken)
+                    params["client_id"]?.let { put("client_id", it) }
+                    params["client_secret"]?.let { put("client_secret", it) }
+                }
             try {
                 return fetchToken(refreshUrl, refreshParams, extraHeaders)
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -513,7 +517,10 @@ class OAuth2TokenManager {
      * @param params the request parameters (client_id, scope)
      * @return the body of the 2xx answer
      */
-    internal suspend fun postDeviceAuthorization(url: String, params: Map<String, String>): String {
+    internal suspend fun postDeviceAuthorization(
+        url: String,
+        params: Map<String, String>,
+    ): String {
         requireRunning()
         return postForm(url, params)
     }
@@ -542,27 +549,29 @@ class OAuth2TokenManager {
         extraHeaders: Map<String, String>,
     ): TokenResponse {
         val responseBody = postForm(tokenUrl, extraParams + params, extraHeaders)
-        val element = try {
-            json.parseToJsonElement(responseBody)
-        } catch (_: IllegalArgumentException) {
+        val element =
+            try {
+                json.parseToJsonElement(responseBody)
+            } catch (_: IllegalArgumentException) {
             /* kotlinx.serialization.SerializationException extends
              * IllegalArgumentException. Neither the message nor the cause is
              * kept: the parser quotes a "JSON input" excerpt of the body,
              * which may hold the token. */
-            throw OAuth2TokenException("Token response is not valid JSON")
-        }
+                throw OAuth2TokenException("Token response is not valid JSON")
+            }
         if (element is JsonPrimitive && !element.isString && !isJsonLiteral(element.content)) {
             /* parseToJsonElement reads a bare top-level word such as a
              * form-encoded body as an unquoted literal instead of rejecting
              * it; only number, boolean and null literals are real JSON. */
             throw OAuth2TokenException("Token response is not valid JSON")
         }
-        val jsonObject = try {
-            element.jsonObject
-        } catch (_: IllegalArgumentException) {
-            /* .jsonObject on a JSON array or primitive. */
-            throw OAuth2TokenException("Token response is not a JSON object")
-        }
+        val jsonObject =
+            try {
+                element.jsonObject
+            } catch (_: IllegalArgumentException) {
+                // .jsonObject on a JSON array or primitive.
+                throw OAuth2TokenException("Token response is not a JSON object")
+            }
         val accessTokenElement = jsonObject["access_token"] as? JsonPrimitive
         if (accessTokenElement == null || !accessTokenElement.isString || accessTokenElement.content.isEmpty()) {
             throw OAuth2TokenException("Token response missing or empty access_token field")
@@ -573,17 +582,19 @@ class OAuth2TokenManager {
          * a fixed message that does not echo the server's value. A missing or
          * null token_type is accepted. */
         val tokenTypeElement = jsonObject["token_type"] as? JsonPrimitive
-        if (tokenTypeElement != null && tokenTypeElement !is JsonNull &&
+        if (tokenTypeElement != null &&
+            tokenTypeElement !is JsonNull &&
             !(tokenTypeElement.isString && tokenTypeElement.content.equals("bearer", ignoreCase = true))
         ) {
             throw OAuth2TokenException("Unsupported token_type in token response")
         }
         val idTokenElement = jsonObject["id_token"]
-        val idToken = when {
-            idTokenElement == null || idTokenElement is JsonNull -> null
-            idTokenElement is JsonPrimitive && idTokenElement.isString -> idTokenElement.content
-            else -> ""
-        }
+        val idToken =
+            when {
+                idTokenElement == null || idTokenElement is JsonNull -> null
+                idTokenElement is JsonPrimitive && idTokenElement.isString -> idTokenElement.content
+                else -> ""
+            }
         // Require a JSON string (like access_token above): contentOrNull would
         // otherwise return the text of a numeric/boolean refresh_token, which
         // the other SDKs reject. Non-string values are ignored.

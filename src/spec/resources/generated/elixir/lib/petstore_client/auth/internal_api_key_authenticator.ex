@@ -25,7 +25,12 @@ defmodule PetstoreClient.Auth.InternalApiKeyAuthenticator do
   Creates an authenticator for the `internalApiKey` security scheme.
   """
   def new(host, api_key \\ nil) do
-    api_key = PetstoreClient.Auth.BaseAuthenticator.credential(api_key, "API_KEY", "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY")
+    api_key =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        api_key,
+        "API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"
+      )
 
     PetstoreClient.Auth.ApiKeyAuthenticator.new(host, "X-Internal-Key", api_key, :header)
   end

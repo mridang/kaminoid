@@ -27,10 +27,34 @@ defmodule PetstoreClient.Auth.OAuth.SsoAuthAuthenticator do
   Creates an authenticator for the `ssoAuth` security scheme.
   """
   def new(host, client_id \\ nil, client_secret \\ nil, redirect_uri \\ nil) do
-    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID")
-    client_secret = PetstoreClient.Auth.BaseAuthenticator.credential(client_secret, "CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET")
-    redirect_uri = PetstoreClient.Auth.BaseAuthenticator.credential(redirect_uri, "REDIRECT_URI", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI")
+    client_id =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_id,
+        "CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID"
+      )
 
-    PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(host, "https://auth.example.com/.well-known/openid-configuration", client_id, client_secret, redirect_uri, [])
+    client_secret =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_secret,
+        "CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET"
+      )
+
+    redirect_uri =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        redirect_uri,
+        "REDIRECT_URI",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI"
+      )
+
+    PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator.new(
+      host,
+      "https://auth.example.com/.well-known/openid-configuration",
+      client_id,
+      client_secret,
+      redirect_uri,
+      []
+    )
   end
 end

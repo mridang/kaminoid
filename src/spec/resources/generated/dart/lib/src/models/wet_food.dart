@@ -15,10 +15,7 @@ class WetFood {
 
   final int volumeMl;
 
-  const WetFood({
-    this.foodType = 'wet',
-    required this.volumeMl,
-  });
+  const WetFood({this.foodType = 'wet', required this.volumeMl});
 
   /// Creates a [WetFood] from a JSON map.
   factory WetFood.fromJson(Map<String, dynamic> json) {
@@ -46,10 +43,10 @@ class WetFood {
       throw missingField(json, 'volumeMl', 'WetFood');
     }
     try {
-    return WetFood(
-      foodType: decodeAt('foodType', () => json['foodType'] as String),
-      volumeMl: decodeAt('volumeMl', () => readInt32(json['volumeMl'])),
-    );
+      return WetFood(
+        foodType: decodeAt('foodType', () => json['foodType'] as String),
+        volumeMl: decodeAt('volumeMl', () => readInt32(json['volumeMl'])),
+      );
     } on TypeError catch (e) {
       throw invalidValue('WetFood', e);
     }
@@ -68,10 +65,7 @@ class WetFood {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  WetFood copyWith({
-    String? foodType,
-    int? volumeMl,
-  }) {
+  WetFood copyWith({String? foodType, int? volumeMl}) {
     return WetFood(
       foodType: foodType ?? this.foodType,
       volumeMl: volumeMl ?? this.volumeMl,

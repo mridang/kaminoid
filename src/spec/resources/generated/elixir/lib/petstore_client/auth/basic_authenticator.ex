@@ -27,7 +27,8 @@ defmodule PetstoreClient.Auth.BasicAuthenticator do
   defstruct [:host, :username, :password, :challenge_responder]
 
   defimpl Inspect do
-    def inspect(auth, opts), do: Inspect.Any.inspect(%{auth | password: mask(auth.password)}, opts)
+    def inspect(auth, opts),
+      do: Inspect.Any.inspect(%{auth | password: mask(auth.password)}, opts)
 
     defp mask(nil), do: nil
     defp mask(_secret), do: "***"
@@ -45,11 +46,15 @@ defmodule PetstoreClient.Auth.BasicAuthenticator do
       `SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD`.
 
   """
-  @spec new(String.t(), String.t() | nil, String.t() | PetstoreClient.SecretString.t() | nil) :: t()
+  @spec new(String.t(), String.t() | nil, String.t() | PetstoreClient.SecretString.t() | nil) ::
+          t()
   def new(host, username, password) do
     # An empty string counts as not passed, so each value is read from its environment variable.
-    username = PetstoreClient.Auth.BaseAuthenticator.credential(blank_to_nil(username), "USERNAME")
-    password = PetstoreClient.Auth.BaseAuthenticator.credential(blank_to_nil(password), "PASSWORD")
+    username =
+      PetstoreClient.Auth.BaseAuthenticator.credential(blank_to_nil(username), "USERNAME")
+
+    password =
+      PetstoreClient.Auth.BaseAuthenticator.credential(blank_to_nil(password), "PASSWORD")
 
     # Validate eagerly at construction so a malformed credential surfaces
     # where it is supplied rather than lazily at first request.

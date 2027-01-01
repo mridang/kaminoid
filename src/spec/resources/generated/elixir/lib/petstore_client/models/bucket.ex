@@ -17,39 +17,46 @@ defmodule PetstoreClient.Models.Bucket do
   """
 
   @typedoc "One of the allowed enum atoms for Bucket."
-  @type t :: :"number_0" | :"number_1" | :"number_2" | :"number_4" | :"number_8" | :"number_12"
+  @type t :: :number_0 | :number_1 | :number_2 | :number_4 | :number_8 | :number_12
   @doc "Represents the value 0."
-  def number_0, do: :"number_0"
+  def number_0, do: :number_0
 
   @doc "Represents the value 1."
-  def number_1, do: :"number_1"
+  def number_1, do: :number_1
 
   @doc "Represents the value 2."
-  def number_2, do: :"number_2"
+  def number_2, do: :number_2
 
   @doc "Represents the value 4."
-  def number_4, do: :"number_4"
+  def number_4, do: :number_4
 
   @doc "Represents the value 8."
-  def number_8, do: :"number_8"
+  def number_8, do: :number_8
 
   @doc "Represents the value 12."
-  def number_12, do: :"number_12"
+  def number_12, do: :number_12
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
   def all_values do
-    [__MODULE__.number_0(), __MODULE__.number_1(), __MODULE__.number_2(), __MODULE__.number_4(), __MODULE__.number_8(), __MODULE__.number_12()]
+    [
+      __MODULE__.number_0(),
+      __MODULE__.number_1(),
+      __MODULE__.number_2(),
+      __MODULE__.number_4(),
+      __MODULE__.number_8(),
+      __MODULE__.number_12()
+    ]
   end
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: 0 | 1 | 2 | 4 | 8 | 12
-  def value(:"number_0"), do: 0
-  def value(:"number_1"), do: 1
-  def value(:"number_2"), do: 2
-  def value(:"number_4"), do: 4
-  def value(:"number_8"), do: 8
-  def value(:"number_12"), do: 12
+  def value(:number_0), do: 0
+  def value(:number_1), do: 1
+  def value(:number_2), do: 2
+  def value(:number_4), do: 4
+  def value(:number_8), do: 8
+  def value(:number_12), do: 12
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -61,11 +68,11 @@ defmodule PetstoreClient.Models.Bucket do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value(0), do: :"number_0"
-  def from_value(1), do: :"number_1"
-  def from_value(2), do: :"number_2"
-  def from_value(4), do: :"number_4"
-  def from_value(8), do: :"number_8"
-  def from_value(12), do: :"number_12"
+  def from_value(0), do: :number_0
+  def from_value(1), do: :number_1
+  def from_value(2), do: :number_2
+  def from_value(4), do: :number_4
+  def from_value(8), do: :number_8
+  def from_value(12), do: :number_12
   def from_value(value), do: {:error, value}
 end

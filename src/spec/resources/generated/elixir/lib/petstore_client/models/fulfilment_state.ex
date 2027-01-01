@@ -17,12 +17,12 @@ defmodule PetstoreClient.Models.FulfilmentState do
   """
 
   @typedoc "One of the allowed enum atoms for FulfilmentState."
-  @type t :: :"pending" | :"shipped"
+  @type t :: :pending | :shipped
   @doc "Represents the value \"pending\"."
-  def pending, do: :"pending"
+  def pending, do: :pending
 
   @doc "Represents the value \"shipped\"."
-  def shipped, do: :"shipped"
+  def shipped, do: :shipped
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -32,8 +32,8 @@ defmodule PetstoreClient.Models.FulfilmentState do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:"pending"), do: "pending"
-  def value(:"shipped"), do: "shipped"
+  def value(:pending), do: "pending"
+  def value(:shipped), do: "shipped"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -45,7 +45,7 @@ defmodule PetstoreClient.Models.FulfilmentState do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("pending"), do: :"pending"
-  def from_value("shipped"), do: :"shipped"
+  def from_value("pending"), do: :pending
+  def from_value("shipped"), do: :shipped
   def from_value(value), do: {:error, value}
 end

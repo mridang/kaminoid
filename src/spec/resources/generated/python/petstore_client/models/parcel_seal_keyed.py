@@ -9,23 +9,18 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from pydantic import ConfigDict, Field, StrictStr
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from decimal import Decimal
-from enum import Enum
+
 
 class ParcelSealKeyed(ApiModel):
     """
     ParcelSealKeyed
     """
 
-    kind: StrictStr = Field(default="keyed", alias='kind')
-    key: StrictStr = Field(alias='key')
+    kind: StrictStr = Field(default="keyed", alias="kind")
+    key: StrictStr = Field(alias="key")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -40,13 +35,14 @@ class ParcelSealKeyed(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 ParcelSealKeyedDict = typing.TypedDict(
-    'ParcelSealKeyedDict',
+    "ParcelSealKeyedDict",
     {
-        'kind': 'StrictStr',
-        'key': 'StrictStr',
+        "kind": "StrictStr",
+        "key": "StrictStr",
     },
 )
 

@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -11,6 +13,7 @@
  */
 
 declare(strict_types=1);
+
 namespace PetstoreClient\Models;
 
 use PetstoreClient\SecretString;
@@ -19,7 +22,7 @@ use Symfony\Component\Serializer\Attribute\SerializedName;
 /**
  * A required property named after a keyword in Go and C#.
  */
-class ReservedWordRequired implements \Ds\Hashable
+class ReservedWordRequired implements \Ds\Hashable, \Stringable
 {
     #[SerializedName('type')]
     public readonly string $type;
@@ -89,7 +92,7 @@ class ReservedWordRequired implements \Ds\Hashable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === $this::class
+            && $other::class === static::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -99,7 +102,7 @@ class ReservedWordRequired implements \Ds\Hashable
      */
     public function hash(): mixed
     {
-        $parts = [$this::class];
+        $parts = [static::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -108,5 +111,4 @@ class ReservedWordRequired implements \Ds\Hashable
 
         return md5(implode("\0", $parts));
     }
-
 }

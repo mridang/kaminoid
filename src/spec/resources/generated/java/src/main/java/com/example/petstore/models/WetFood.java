@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,22 +14,18 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** WetFood. */
-
-@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
+@com.fasterxml.jackson.annotation.JsonTypeInfo(
+    use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = WetFood.Builder.class)
 public class WetFood extends PetFood {
   /* A subtype reads its own discriminator as an ordinary property, so an absent key falls back to the
    * builder default (the mapping value) instead of failing as a missing type id. */
 
-  /**
-   * The {@code foodType} property.
-   */
+  /** The {@code foodType} property. */
   @JsonProperty("foodType")
   public final String foodType;
 
-  /**
-   * The {@code volumeMl} property.
-   */
+  /** The {@code volumeMl} property. */
   @JsonProperty("volumeMl")
   public final Integer volumeMl;
 
@@ -46,10 +43,8 @@ public class WetFood extends PetFood {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private WetFood(Builder builder) {
     builder.requireNullableProperties();
-    this.foodType =
-        java.util.Objects.requireNonNull(builder.foodType, "foodType is required");
-    this.volumeMl =
-        java.util.Objects.requireNonNull(builder.volumeMl, "volumeMl is required");
+    this.foodType = java.util.Objects.requireNonNull(builder.foodType, "foodType is required");
+    this.volumeMl = java.util.Objects.requireNonNull(builder.volumeMl, "volumeMl is required");
   }
 
   /**
@@ -62,8 +57,8 @@ public class WetFood extends PetFood {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -95,7 +90,8 @@ public class WetFood extends PetFood {
      * @return this builder
      */
     @JsonProperty("foodType")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder foodType(String foodType) {
       this.foodType = foodType;
       return this;
@@ -108,15 +104,15 @@ public class WetFood extends PetFood {
      * @return this builder
      */
     @JsonProperty("volumeMl")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder volumeMl(Integer volumeMl) {
       this.volumeMl = volumeMl;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -143,7 +139,8 @@ public class WetFood extends PetFood {
     if (!(o instanceof WetFood other)) {
       return false;
     }
-    return java.util.Objects.equals(this.foodType, other.foodType) && java.util.Objects.equals(this.volumeMl, other.volumeMl);
+    return java.util.Objects.equals(this.foodType, other.foodType)
+        && java.util.Objects.equals(this.volumeMl, other.volumeMl);
   }
 
   @Override

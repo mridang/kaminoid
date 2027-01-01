@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -18,7 +19,6 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 /** An adoption request for a pet. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Adoption.Builder.class)
 public class Adoption {
 
@@ -126,67 +126,47 @@ public class Adoption {
     }
   }
 
-  /**
-   * The {@code id} property.
-   */
+  /** The {@code id} property. */
   @JsonProperty("id")
   public final UUID id;
 
-  /**
-   * The {@code petId} property.
-   */
+  /** The {@code petId} property. */
   @JsonProperty("petId")
   public final Long petId;
 
-  /**
-   * The {@code adoptedAt} property.
-   */
+  /** The {@code adoptedAt} property. */
   @JsonProperty("adoptedAt")
   public final OffsetDateTime adoptedAt;
 
-  /**
-   * The {@code homeVisit} property.
-   */
+  /** The {@code homeVisit} property. */
   @JsonProperty("homeVisit")
   public final Boolean homeVisit;
 
-  /**
-   * The {@code status} property.
-   */
+  /** The {@code status} property. */
   @JsonProperty("status")
   public final StatusEnum status;
 
-  /**
-   * The {@code feeUsd} property.
-   */
+  /** The {@code feeUsd} property. */
   @JsonProperty("feeUsd")
   @Nullable
   public final BigDecimal feeUsd;
 
-  /**
-   * The {@code coverage} property.
-   */
+  /** The {@code coverage} property. */
   @JsonProperty("coverage")
   @Nullable
   public final Coverage coverage;
 
-  /**
-   * The {@code object} property.
-   */
+  /** The {@code object} property. */
   @JsonProperty("object")
   @Nullable
   public final String object;
 
-  /**
-   * The {@code type} property.
-   */
+  /** The {@code type} property. */
   @JsonProperty("type")
   @Nullable
   public final String type;
 
-  /**
-   * The {@code classValue} property.
-   */
+  /** The {@code classValue} property. */
   @JsonProperty("class")
   @Nullable
   public final ClassEnum classValue;
@@ -200,8 +180,10 @@ public class Adoption {
    * @param homeVisit the {@code homeVisit} property
    * @param status the {@code status} property
    */
-  public Adoption(UUID id, Long petId, OffsetDateTime adoptedAt, Boolean homeVisit, StatusEnum status) {
-    this(new Builder().id(id).petId(petId).adoptedAt(adoptedAt).homeVisit(homeVisit).status(status));
+  public Adoption(
+      UUID id, Long petId, OffsetDateTime adoptedAt, Boolean homeVisit, StatusEnum status) {
+    this(
+        new Builder().id(id).petId(petId).adoptedAt(adoptedAt).homeVisit(homeVisit).status(status));
   }
 
   /* The one place an instance is made, so the required properties are checked for the
@@ -209,26 +191,16 @@ public class Adoption {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Adoption(Builder builder) {
     builder.requireNullableProperties();
-    this.id =
-        java.util.Objects.requireNonNull(builder.id, "id is required");
-    this.petId =
-        java.util.Objects.requireNonNull(builder.petId, "petId is required");
-    this.adoptedAt =
-        java.util.Objects.requireNonNull(builder.adoptedAt, "adoptedAt is required");
-    this.homeVisit =
-        java.util.Objects.requireNonNull(builder.homeVisit, "homeVisit is required");
-    this.status =
-        java.util.Objects.requireNonNull(builder.status, "status is required");
-    this.feeUsd =
-        builder.feeUsd;
-    this.coverage =
-        builder.coverage;
-    this.object =
-        builder.object;
-    this.type =
-        builder.type;
-    this.classValue =
-        builder.classValue;
+    this.id = java.util.Objects.requireNonNull(builder.id, "id is required");
+    this.petId = java.util.Objects.requireNonNull(builder.petId, "petId is required");
+    this.adoptedAt = java.util.Objects.requireNonNull(builder.adoptedAt, "adoptedAt is required");
+    this.homeVisit = java.util.Objects.requireNonNull(builder.homeVisit, "homeVisit is required");
+    this.status = java.util.Objects.requireNonNull(builder.status, "status is required");
+    this.feeUsd = builder.feeUsd;
+    this.coverage = builder.coverage;
+    this.object = builder.object;
+    this.type = builder.type;
+    this.classValue = builder.classValue;
   }
 
   /**
@@ -241,8 +213,8 @@ public class Adoption {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -290,7 +262,8 @@ public class Adoption {
      * @return this builder
      */
     @JsonProperty("id")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder id(UUID id) {
       this.id = id;
       return this;
@@ -303,7 +276,8 @@ public class Adoption {
      * @return this builder
      */
     @JsonProperty("petId")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder petId(Long petId) {
       this.petId = petId;
       return this;
@@ -316,7 +290,8 @@ public class Adoption {
      * @return this builder
      */
     @JsonProperty("adoptedAt")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder adoptedAt(OffsetDateTime adoptedAt) {
       this.adoptedAt = adoptedAt;
       return this;
@@ -329,7 +304,8 @@ public class Adoption {
      * @return this builder
      */
     @JsonProperty("homeVisit")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder homeVisit(Boolean homeVisit) {
       this.homeVisit = homeVisit;
       return this;
@@ -342,7 +318,8 @@ public class Adoption {
      * @return this builder
      */
     @JsonProperty("status")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder status(StatusEnum status) {
       this.status = status;
       return this;
@@ -409,8 +386,7 @@ public class Adoption {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -437,12 +413,31 @@ public class Adoption {
     if (!(o instanceof Adoption other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.petId, other.petId) && java.util.Objects.equals(this.adoptedAt, other.adoptedAt) && java.util.Objects.equals(this.homeVisit, other.homeVisit) && java.util.Objects.equals(this.status, other.status) && com.example.petstore.ObjectSerializer.structuralEquals(this.feeUsd, other.feeUsd) && java.util.Objects.equals(this.coverage, other.coverage) && java.util.Objects.equals(this.object, other.object) && java.util.Objects.equals(this.type, other.type) && java.util.Objects.equals(this.classValue, other.classValue);
+    return java.util.Objects.equals(this.id, other.id)
+        && java.util.Objects.equals(this.petId, other.petId)
+        && java.util.Objects.equals(this.adoptedAt, other.adoptedAt)
+        && java.util.Objects.equals(this.homeVisit, other.homeVisit)
+        && java.util.Objects.equals(this.status, other.status)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.feeUsd, other.feeUsd)
+        && java.util.Objects.equals(this.coverage, other.coverage)
+        && java.util.Objects.equals(this.object, other.object)
+        && java.util.Objects.equals(this.type, other.type)
+        && java.util.Objects.equals(this.classValue, other.classValue);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(id, petId, adoptedAt, homeVisit, status, com.example.petstore.ObjectSerializer.structuralHashCode(feeUsd), coverage, object, type, classValue);
+    return java.util.Objects.hash(
+        id,
+        petId,
+        adoptedAt,
+        homeVisit,
+        status,
+        com.example.petstore.ObjectSerializer.structuralHashCode(feeUsd),
+        coverage,
+        object,
+        type,
+        classValue);
   }
 
   @Override

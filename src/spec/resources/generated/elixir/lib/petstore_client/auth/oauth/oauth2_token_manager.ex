@@ -99,6 +99,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
     else
       :ok
     end
+
     :ok
   catch
     :exit, _ -> :ok
@@ -120,6 +121,7 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
           case Map.get(state.scoped, key) do
             nil ->
               {:ok, started} = start_link()
+
               shared = %{
                 scopes: unique,
                 token_params: state.token_params,
@@ -248,7 +250,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   end
 
   defp revoke(state, revocation_url, params, request) do
-    url = present(revocation_url) || state.revocation_url || raise(ArgumentError, @no_revocation_url)
+    url =
+      present(revocation_url) || state.revocation_url || raise(ArgumentError, @no_revocation_url)
 
     _answer =
       case held_token(state) do
@@ -256,7 +259,15 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
         held -> AuthServerClient.post(state.api_client, url, Map.merge(held, params), request)
       end
 
-    {{:ok, :ok}, %{state | access_token: nil, refresh_token: nil, token_expiry: nil, token_exchanged: false, revoked: true}}
+    {{:ok, :ok},
+     %{
+       state
+       | access_token: nil,
+         refresh_token: nil,
+         token_expiry: nil,
+         token_exchanged: false,
+         revoked: true
+     }}
   rescue
     e -> {{:raise, :error, e, __STACKTRACE__}, state}
   end
@@ -327,7 +338,8 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   defp fresh?(%{access_token: nil}), do: false
   defp fresh?(%{token_expiry: nil}), do: true
 
-  defp fresh?(state), do: PetstoreClient.Clock.for_client(state.api_client).monotonic_ms() < state.token_expiry
+  defp fresh?(state),
+    do: PetstoreClient.Clock.for_client(state.api_client).monotonic_ms() < state.token_expiry
 
   @doc """
   Record that the authorization code has been exchanged.
@@ -488,7 +500,10 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
 
   # The params of a refresh grant with the refresh token held now. The caller read its own
   # before it waited for the Agent, and a refresh, a restore or a revocation may have ended it.
-  defp with_held_refresh_token(%{"grant_type" => "refresh_token"} = params, %{refresh_token: held, revoked: revoked})
+  defp with_held_refresh_token(%{"grant_type" => "refresh_token"} = params, %{
+         refresh_token: held,
+         revoked: revoked
+       })
        when is_binary(held) or revoked,
        do: Map.put(params, "refresh_token", held || "")
 
@@ -624,7 +639,14 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
   end
 
   defp fetch_token(state, token_url, params, request) do
-    body = AuthServerClient.post(state.api_client, token_url, Map.merge(state.token_params, params), request)
+    body =
+      AuthServerClient.post(
+        state.api_client,
+        token_url,
+        Map.merge(state.token_params, params),
+        request
+      )
+
     apply_token_response(state, body)
   end
 
@@ -638,18 +660,18 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
 
         {:ok, _} ->
           raise PetstoreClient.Errors.OAuth2TokenException,
-                message: "Token response is not a JSON object"
+            message: "Token response is not a JSON object"
 
         _ ->
           raise PetstoreClient.Errors.OAuth2TokenException,
-                message: "Token response is not valid JSON"
+            message: "Token response is not valid JSON"
       end
 
     access_token = parsed["access_token"]
 
     unless is_binary(access_token) and access_token != "" do
       raise PetstoreClient.Errors.OAuth2TokenException,
-            message: "Token response missing or empty access_token field"
+        message: "Token response missing or empty access_token field"
     end
 
     # RFC 6749 section 7.1: a client must not use an access token whose type it
@@ -709,10 +731,20 @@ defmodule PetstoreClient.Auth.OAuth.OAuth2TokenManager do
             expires_in when is_integer(expires_in) and expires_in > 0 ->
               lifetime_ms = min(expires_in, @max_expires_in_seconds) * 1000
               margin_ms = min(@max_expiry_margin_ms, div(div(lifetime_ms, 1000) + 1, 2) * 1000)
-              %{new_state | token_expiry: PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms() + lifetime_ms - margin_ms}
+
+              %{
+                new_state
+                | token_expiry:
+                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms() +
+                      lifetime_ms - margin_ms
+              }
 
             _ ->
-              %{new_state | token_expiry: PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms()}
+              %{
+                new_state
+                | token_expiry:
+                    PetstoreClient.Clock.for_client(new_state.api_client).monotonic_ms()
+              }
           end
       end
 

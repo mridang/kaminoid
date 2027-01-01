@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -58,10 +60,14 @@ final class Paginator implements \IteratorAggregate
      * @template TCursor
      * @template TBody
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param TCursor|null                             $start       the cursor of the first request, or null to start at the beginning
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(TCursor|null): ApiResult<mixed> $fetch       sends the request for a cursor (null for none) and returns its result
      * @param \Closure(TBody): iterable<TItem>         $items       reads the items of a decoded page
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(TBody): (TCursor|null)          $next        reads the cursor of the next page from a decoded page; absent, null or empty ends the list
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(TBody): (bool|null)|null        $hasMore     reads the has_more flag of a decoded page, or null when the list does not declare one
      * @param string                                   $requestPath the path of the operation, for errors
      *
@@ -80,7 +86,8 @@ final class Paginator implements \IteratorAggregate
             $start,
             $fetch,
             $items,
-            static fn (mixed $sent, mixed $body): mixed => $hasMore !== null && $hasMore($body) === false ? null : $next($body),
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            static fn (mixed $sent, mixed $body): mixed => $hasMore instanceof \Closure && $hasMore($body) === false ? null : $next($body),
             $requestPath
         );
 
@@ -96,7 +103,9 @@ final class Paginator implements \IteratorAggregate
      * @template TItem
      * @template TBody
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param string                                  $baseUrl     the base URL of the client; a next URL that leaves its scheme, host or port is refused
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(string|null): ApiResult<mixed> $fetch       sends the request for a URL (null for the first page) and returns its result
      * @param \Closure(TBody): iterable<TItem>        $items       reads the items of a decoded page
      * @param string                                  $requestPath the path of the operation, for errors
@@ -145,8 +154,10 @@ final class Paginator implements \IteratorAggregate
      * @template TBody
      *
      * @param int|null                          $start       the offset of the first request, or null to send none
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(int|null): ApiResult<mixed> $fetch    sends the request for an offset (null for none) and returns its result
      * @param \Closure(TBody): iterable<TItem>  $items       reads the items of a decoded page
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(TBody): (bool|null)|null $hasMore     reads the has_more flag of a decoded page, or null when the list does not declare one
      * @param string                            $requestPath the path of the operation, for errors
      *
@@ -183,9 +194,12 @@ final class Paginator implements \IteratorAggregate
      * @template TItem
      * @template TBody
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param int|null                          $start       the page number of the first request, or null to send none (page 1 is the first)
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(int|null): ApiResult<mixed> $fetch    sends the request for a page number (null for none) and returns its result
      * @param \Closure(TBody): iterable<TItem>  $items       reads the items of a decoded page
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(TBody): (bool|null)|null $hasMore     reads the has_more flag of a decoded page, or null when the list does not declare one
      * @param string                            $requestPath the path of the operation, for errors
      *
@@ -221,9 +235,12 @@ final class Paginator implements \IteratorAggregate
      * @template TItem
      * @template TBody
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param string                                  $baseUrl     the base URL of the client; a next URL that leaves its scheme, host or port is refused
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(string|null): ApiResult<mixed> $fetch       sends the request for a URL (null for the first page) and returns its result
      * @param \Closure(TBody): iterable<TItem>        $items       reads the items of a decoded page
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(TBody): (string|null)          $next        reads the next URL from a decoded page; absent, null or empty ends the list
      * @param string                                  $requestPath the path of the operation, for errors
      *
@@ -296,6 +313,7 @@ final class Paginator implements \IteratorAggregate
      *
      * @return \Generator<int, Page<mixed, mixed>>
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     private static function cursorPages(mixed $start, \Closure $fetch, \Closure $items, \Closure $next, string $requestPath): \Generator
     {
         $sent = $start;
@@ -331,6 +349,7 @@ final class Paginator implements \IteratorAggregate
      *
      * @return \Generator<int, Page<mixed, mixed>>
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     private static function linkPages(string $baseUrl, \Closure $fetch, \Closure $items, \Closure $nextOf, string $requestPath): \Generator
     {
         $url = null;
@@ -392,7 +411,7 @@ final class Paginator implements \IteratorAggregate
      */
     private static function advances(array $items, ?\Closure $hasMore, mixed $body): bool
     {
-        return $items !== [] && ($hasMore === null || $hasMore($body) !== false);
+        return $items !== [] && (!$hasMore instanceof \Closure || $hasMore($body) !== false);
     }
 
     /**

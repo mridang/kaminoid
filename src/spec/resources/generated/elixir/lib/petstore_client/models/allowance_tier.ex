@@ -123,5 +123,4 @@ defmodule PetstoreClient.Models.AllowanceTier do
       extras: "%{String.t() => String.t()}"
     }
   end
-
 end

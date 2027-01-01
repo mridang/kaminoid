@@ -13,44 +13,44 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class DossierLifetime(
-  /**
-   * The `seconds` property.
-   */
-  @SerialName("seconds")
-  val seconds: DossierSeconds? = null,
-  /**
-   * The `channels` property.
-   */
-  @SerialName("channels")
-  val channels: List<ChannelsEnum>? = listOf(ChannelsEnum.PORTAL, ChannelsEnum.EVENT, ChannelsEnum.COURIER),
+    /**
+     * The `seconds` property.
+     */
+    @SerialName("seconds")
+    val seconds: DossierSeconds? = null,
+    /**
+     * The `channels` property.
+     */
+    @SerialName("channels")
+    val channels: List<ChannelsEnum>? = listOf(ChannelsEnum.PORTAL, ChannelsEnum.EVENT, ChannelsEnum.COURIER),
 ) {
+    @Serializable
+    enum class ChannelsEnum(
+        val value: String,
+    ) {
+        @SerialName("portal")
+        PORTAL("portal"),
 
-  @Serializable
-  enum class ChannelsEnum(val value: String) {
-    @SerialName("portal")
-    PORTAL("portal"),
-    @SerialName("event")
-    EVENT("event"),
-    @SerialName("courier")
-    COURIER("courier");
+        @SerialName("event")
+        EVENT("event"),
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        @SerialName("courier")
+        COURIER("courier"),
+        ;
 
-    companion object {
-      fun fromValue(value: String): ChannelsEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum ChannelsEnum")
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
+
+        companion object {
+            fun fromValue(value: String): ChannelsEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum ChannelsEnum")
+        }
     }
-  }
 }

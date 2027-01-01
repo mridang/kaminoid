@@ -45,7 +45,9 @@ impl serde::Serialize for TreatmentRecord {
             }
         }
         if !self.matches_any() {
-            return Err(S::Error::custom("TreatmentRecord has no instance to serialize"));
+            return Err(S::Error::custom(
+                "TreatmentRecord has no instance to serialize",
+            ));
         }
         serde_json::Value::Object(merged).serialize(serializer)
     }

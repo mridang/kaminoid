@@ -31,11 +31,12 @@ import 'base_authenticator.dart';
 /// a future, which the call waits for. An error it throws ends the call and
 /// reaches the caller. It must not use the client it answers for: the challenge
 /// of such a call is not answered.
-typedef ChallengeCallback = FutureOr<Authenticator?> Function(
-  AuthenticationChallenge challenge,
-  CallInfo call,
-  AuthServerClient authServer,
-);
+typedef ChallengeCallback =
+    FutureOr<Authenticator?> Function(
+      AuthenticationChallenge challenge,
+      CallInfo call,
+      AuthServerClient authServer,
+    );
 
 /* What makes two challenges the same one: the server asks for the same thing.
  * The description and any other parameter may differ from one response to the
@@ -156,11 +157,15 @@ final class ChallengeResponder {
     }
     final ended = Completer<_Answer>();
     _running = ended.future;
-    unawaited(runZoned(
-      () => _run(() => callback(challenge, call, authServer), asked)
-          .then(ended.complete),
-      zoneValues: {this: ended.future},
-    ));
+    unawaited(
+      runZoned(
+        () => _run(
+          () => callback(challenge, call, authServer),
+          asked,
+        ).then(ended.complete),
+        zoneValues: {this: ended.future},
+      ),
+    );
     final answer = await raceCancellation(ended.future, tokens);
     return answer.outcome();
   }
@@ -179,8 +184,11 @@ final class ChallengeResponder {
     }
     _running = null;
     final current = version == _version;
-    final answer =
-        _Answer(_runs + 1, given: given != null && current, failure: failure);
+    final answer = _Answer(
+      _runs + 1,
+      given: given != null && current,
+      failure: failure,
+    );
     /* A cancelled run answers nothing for the other calls: the next one that
      * waits runs the callback itself. A callback that was replaced meanwhile
      * answers nothing for them either. */

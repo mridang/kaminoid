@@ -31,7 +31,7 @@ defmodule PetstoreClient.Models.Account do
     :username
   ]
   # format: password fields stay out of inspect/1 and log lines.
-  @derive {Inspect, except: [:password, ]}
+  @derive {Inspect, except: [:password]}
 
   defstruct [
     :id,
@@ -116,5 +116,4 @@ defmodule PetstoreClient.Models.Account do
       password: "SecretString"
     }
   end
-
 end

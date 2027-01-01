@@ -28,19 +28,23 @@ defmodule PetstoreClient.Models.FormatDefaults do
           created_at: DateTime.t() | nil
         }
 
-  defstruct [
-    identifier: "3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f",
-    homepage: "https://example.com/start",
-    alarm: ~T[08:30:15],
-    interval: %Duration{second: div(5400000000, 1_000_000), microsecond: {rem(5400000000, 1_000_000), 6}},
-    token: <<104, 101, 108, 108, 111>>,
-    gateway: {192, 0, 2, 1},
-    relay: {8193, 3512, 0, 0, 0, 0, 0, 1},
-    fee: Decimal.new("12.5"),
-    total: Decimal.new("7.25"),
-    created_on: ~D[2024-01-02],
-    created_at: DateTime.from_iso8601("2024-01-02T03:04:05Z") |> elem(1) |> Map.put(:microsecond, {div(0, 1_000_000) * 1000, 3})
-  ]
+  defstruct identifier: "3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f",
+            homepage: "https://example.com/start",
+            alarm: ~T[08:30:15],
+            interval: %Duration{
+              second: div(5_400_000_000, 1_000_000),
+              microsecond: {rem(5_400_000_000, 1_000_000), 6}
+            },
+            token: <<104, 101, 108, 108, 111>>,
+            gateway: {192, 0, 2, 1},
+            relay: {8193, 3512, 0, 0, 0, 0, 0, 1},
+            fee: Decimal.new("12.5"),
+            total: Decimal.new("7.25"),
+            created_on: ~D[2024-01-02],
+            created_at:
+              DateTime.from_iso8601("2024-01-02T03:04:05Z")
+              |> elem(1)
+              |> Map.put(:microsecond, {div(0, 1_000_000) * 1000, 3})
 
   @doc "Attribute mapping from Elixir field name to JSON key."
   @spec attribute_map() :: %{atom() => String.t()}
@@ -142,5 +146,4 @@ defmodule PetstoreClient.Models.FormatDefaults do
       created_at: "DateTime.t()"
     }
   end
-
 end

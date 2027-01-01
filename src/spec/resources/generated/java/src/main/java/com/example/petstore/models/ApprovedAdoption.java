@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,28 +16,22 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 /** ApprovedAdoption. */
-
-@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
+@com.fasterxml.jackson.annotation.JsonTypeInfo(
+    use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ApprovedAdoption.Builder.class)
 public class ApprovedAdoption extends AdoptionResult {
   /* A subtype reads its own discriminator as an ordinary property, so an absent key falls back to the
    * builder default (the mapping value) instead of failing as a missing type id. */
 
-  /**
-   * The {@code outcome} property.
-   */
+  /** The {@code outcome} property. */
   @JsonProperty("outcome")
   public final String outcome;
 
-  /**
-   * The {@code adoptionId} property.
-   */
+  /** The {@code adoptionId} property. */
   @JsonProperty("adoptionId")
   public final UUID adoptionId;
 
-  /**
-   * The {@code approvedAt} property.
-   */
+  /** The {@code approvedAt} property. */
   @JsonProperty("approvedAt")
   public final OffsetDateTime approvedAt;
 
@@ -55,8 +50,7 @@ public class ApprovedAdoption extends AdoptionResult {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private ApprovedAdoption(Builder builder) {
     builder.requireNullableProperties();
-    this.outcome =
-        java.util.Objects.requireNonNull(builder.outcome, "outcome is required");
+    this.outcome = java.util.Objects.requireNonNull(builder.outcome, "outcome is required");
     this.adoptionId =
         java.util.Objects.requireNonNull(builder.adoptionId, "adoptionId is required");
     this.approvedAt =
@@ -73,8 +67,8 @@ public class ApprovedAdoption extends AdoptionResult {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -108,7 +102,8 @@ public class ApprovedAdoption extends AdoptionResult {
      * @return this builder
      */
     @JsonProperty("outcome")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder outcome(String outcome) {
       this.outcome = outcome;
       return this;
@@ -121,7 +116,8 @@ public class ApprovedAdoption extends AdoptionResult {
      * @return this builder
      */
     @JsonProperty("adoptionId")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder adoptionId(UUID adoptionId) {
       this.adoptionId = adoptionId;
       return this;
@@ -134,15 +130,15 @@ public class ApprovedAdoption extends AdoptionResult {
      * @return this builder
      */
     @JsonProperty("approvedAt")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder approvedAt(OffsetDateTime approvedAt) {
       this.approvedAt = approvedAt;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -169,7 +165,9 @@ public class ApprovedAdoption extends AdoptionResult {
     if (!(o instanceof ApprovedAdoption other)) {
       return false;
     }
-    return java.util.Objects.equals(this.outcome, other.outcome) && java.util.Objects.equals(this.adoptionId, other.adoptionId) && java.util.Objects.equals(this.approvedAt, other.approvedAt);
+    return java.util.Objects.equals(this.outcome, other.outcome)
+        && java.util.Objects.equals(this.adoptionId, other.adoptionId)
+        && java.util.Objects.equals(this.approvedAt, other.approvedAt);
   }
 
   @Override

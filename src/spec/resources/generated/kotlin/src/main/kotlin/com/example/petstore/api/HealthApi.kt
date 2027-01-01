@@ -12,25 +12,25 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
-import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiResult
 import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
 import com.example.petstore.Configuration
-import com.example.petstore.ObjectSerializer
 import com.example.petstore.ValueSerializer
-import com.example.petstore.auth.Authenticator
-import com.example.petstore.auth.NoAuth
-import com.example.petstore.models.ProbeHealthProbeParameter
 import com.example.petstore.api.options.PingHealthOptions
 import com.example.petstore.api.options.ProbeHealthOptions
+import com.example.petstore.auth.Authenticator
+import com.example.petstore.auth.NoAuth
+import com.example.petstore.errors.ApiException
+import com.example.petstore.models.ProbeHealthProbeParameter
 
 /**
  * HealthApi provides methods for the Health API group.
  * Liveness of the service, with no model in its operations
  */
-class HealthApi : BaseApi, HealthApiInterface {
-
+class HealthApi :
+    BaseApi,
+    HealthApiInterface {
     constructor() : super()
 
     constructor(apiClient: ApiClient, config: Configuration) : super(apiClient, config)
@@ -64,8 +64,8 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun pingHealth(options: PingHealthOptions?): String {
-        return pingHealthWithHttpInfo(
+    override suspend fun pingHealth(options: PingHealthOptions?): String =
+        pingHealthWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -75,7 +75,6 @@ class HealthApi : BaseApi, HealthApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Reports that the service is up, with a body that names no model, with its status code, headers and body.
@@ -92,11 +91,10 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun pingHealthWithHttpInfo(options: PingHealthOptions?): ApiResult<String> {
-        return invokeForResult<String>(
-                pingHealthDescribed(options),
+    override suspend fun pingHealthWithHttpInfo(options: PingHealthOptions?): ApiResult<String> =
+        invokeForResult<String>(
+            pingHealthDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [pingHealth] without sending it: the method, the URL, the headers with the credential and the body.
@@ -113,33 +111,32 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun pingHealthAsRequest(options: PingHealthOptions?): BuiltRequest =
-        buildRequest(pingHealthDescribed(options))
+    override suspend fun pingHealthAsRequest(options: PingHealthOptions?): BuiltRequest = buildRequest(pingHealthDescribed(options))
 
-    /* Checks the arguments of pingHealth and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of pingHealth and describes its call, for every method that sends or builds it.
     private fun pingHealthDescribed(options: PingHealthOptions?): DescribedCall {
         var path = "/health/ping"
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("text/plain"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "HealthApi.pingHealth",
-                metadata = PING_HEALTH_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("text/plain"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "HealthApi.pingHealth",
+            metadata = PING_HEALTH_METADATA,
         )
     }
 
@@ -158,8 +155,7 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun pingHealthWithStreamingResponse(options: PingHealthOptions?): ByteStream =
-        openStream(pingHealthDescribed(options))
+    override suspend fun pingHealthWithStreamingResponse(options: PingHealthOptions?): ByteStream = openStream(pingHealthDescribed(options))
 
     /**
      * Probes one component, whose path parameter is an inline union with no schema name
@@ -182,8 +178,11 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun probeHealth(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions?): String {
-        return probeHealthWithHttpInfo(
+    override suspend fun probeHealth(
+        probe: ProbeHealthProbeParameter,
+        options: ProbeHealthOptions?,
+    ): String =
+        probeHealthWithHttpInfo(
             probe,
             options,
         ).let { result ->
@@ -194,7 +193,6 @@ class HealthApi : BaseApi, HealthApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Probes one component, whose path parameter is an inline union with no schema name, with its status code, headers and body.
@@ -211,11 +209,13 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun probeHealthWithHttpInfo(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions?): ApiResult<String> {
-        return invokeForResult<String>(
-                probeHealthDescribed(probe, options),
+    override suspend fun probeHealthWithHttpInfo(
+        probe: ProbeHealthProbeParameter,
+        options: ProbeHealthOptions?,
+    ): ApiResult<String> =
+        invokeForResult<String>(
+            probeHealthDescribed(probe, options),
         )
-    }
 
     /**
      * Builds the request of [probeHealth] without sending it: the method, the URL, the headers with the credential and the body.
@@ -232,40 +232,46 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun probeHealthAsRequest(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions?): BuiltRequest =
-        buildRequest(probeHealthDescribed(probe, options))
+    override suspend fun probeHealthAsRequest(
+        probe: ProbeHealthProbeParameter,
+        options: ProbeHealthOptions?,
+    ): BuiltRequest = buildRequest(probeHealthDescribed(probe, options))
 
-    /* Checks the arguments of probeHealth and describes its call, for every method that sends or builds it. */
-    private fun probeHealthDescribed(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions?): DescribedCall {
+    // Checks the arguments of probeHealth and describes its call, for every method that sends or builds it.
+    private fun probeHealthDescribed(
+        probe: ProbeHealthProbeParameter,
+        options: ProbeHealthOptions?,
+    ): DescribedCall {
         requireNotNull(probe) {
             "Missing the required parameter 'probe' when calling HealthApi.probeHealth"
         }
         var path =
-                "/health/probe/{probe}"
-                        .replace(
-                                "{" + "probe" + "}",
-                                ValueSerializer.serializeStyled("probe", probe, "path", "object", null, "simple", false) as String)
+            "/health/probe/{probe}"
+                .replace(
+                    "{" + "probe" + "}",
+                    ValueSerializer.serializeStyled("probe", probe, "path", "object", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("text/plain"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "HealthApi.probeHealth",
-                metadata = PROBE_HEALTH_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("text/plain"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "HealthApi.probeHealth",
+            metadata = PROBE_HEALTH_METADATA,
         )
     }
 
@@ -284,8 +290,10 @@ class HealthApi : BaseApi, HealthApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun probeHealthWithStreamingResponse(probe: ProbeHealthProbeParameter, options: ProbeHealthOptions?): ByteStream =
-        openStream(probeHealthDescribed(probe, options))
+    override suspend fun probeHealthWithStreamingResponse(
+        probe: ProbeHealthProbeParameter,
+        options: ProbeHealthOptions?,
+    ): ByteStream = openStream(probeHealthDescribed(probe, options))
 
     private companion object {
         private val PING_HEALTH_METADATA =

@@ -15,18 +15,15 @@ class RejectedRequest {
 
   final String? message;
 
-  const RejectedRequest({
-    this.code,
-    this.message,
-  });
+  const RejectedRequest({this.code, this.message});
 
   /// Creates a [RejectedRequest] from a JSON map.
   factory RejectedRequest.fromJson(Map<String, dynamic> json) {
     try {
-    return RejectedRequest(
-      code: decodeAt('code', () => readInt32OrNull(json['code'])),
-      message: decodeAt('message', () => json['message'] as String?),
-    );
+      return RejectedRequest(
+        code: decodeAt('code', () => readInt32OrNull(json['code'])),
+        message: decodeAt('message', () => json['message'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('RejectedRequest', e);
     }

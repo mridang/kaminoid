@@ -27,7 +27,8 @@ defmodule PetstoreClient.Models.JournalEntry do
   Wraps a `TextEntry` as a `JournalEntry`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_text_entry(PetstoreClient.Models.TextEntry.t()) :: PetstoreClient.Models.TextEntry.t()
+  @spec from_text_entry(PetstoreClient.Models.TextEntry.t()) ::
+          PetstoreClient.Models.TextEntry.t()
   def from_text_entry(%{__struct__: PetstoreClient.Models.TextEntry} = value), do: value
 
   def from_text_entry(value) do
@@ -52,7 +53,8 @@ defmodule PetstoreClient.Models.JournalEntry do
   Wraps a `LinesEntry` as a `JournalEntry`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_lines_entry(PetstoreClient.Models.LinesEntry.t()) :: PetstoreClient.Models.LinesEntry.t()
+  @spec from_lines_entry(PetstoreClient.Models.LinesEntry.t()) ::
+          PetstoreClient.Models.LinesEntry.t()
   def from_lines_entry(%{__struct__: PetstoreClient.Models.LinesEntry} = value), do: value
 
   def from_lines_entry(value) do
@@ -78,7 +80,7 @@ defmodule PetstoreClient.Models.JournalEntry do
   def build(data) do
     candidates =
       openapi_any_of()
-      |> Enum.reject(& &1 == "AnyType")
+      |> Enum.reject(&(&1 == "AnyType"))
       |> Enum.map(fn type_name ->
         fn d -> PetstoreClient.ObjectSerializer.convert_to_type(d, type_name) end
       end)

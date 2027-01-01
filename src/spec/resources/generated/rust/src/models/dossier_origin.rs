@@ -39,7 +39,9 @@ impl<'de> serde::Deserialize<'de> for DossierOriginSystemEnum {
         match value.as_str() {
             "portal" => Ok(DossierOriginSystemEnum::Portal),
             "courier" => Ok(DossierOriginSystemEnum::Courier),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DossierOriginSystemEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum DossierOriginSystemEnum"
+            ))),
         }
     }
 }
@@ -53,10 +55,8 @@ pub struct DossierOrigin {
 
 impl DossierOrigin {
     /// Creates a new DossierOrigin instance with required parameters.
-    pub fn new(system: DossierOriginSystemEnum, ) -> Self {
-        Self {
-            system,
-        }
+    pub fn new(system: DossierOriginSystemEnum) -> Self {
+        Self { system }
     }
 
     /// Returns this value with `system` replaced, every other field kept.

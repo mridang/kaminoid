@@ -96,13 +96,15 @@ impl AuthenticationChallenge {
                     end_of_bare_value(bytes, value_start)
                 };
                 if let Some((_, parameters)) = &mut current {
-                    parameters.entry(name.to_ascii_lowercase()).or_insert_with(|| {
-                        if quoted {
-                            unquoted(&header[value_start + 1..])
-                        } else {
-                            header[value_start..value_end].to_string()
-                        }
-                    });
+                    parameters
+                        .entry(name.to_ascii_lowercase())
+                        .or_insert_with(|| {
+                            if quoted {
+                                unquoted(&header[value_start + 1..])
+                            } else {
+                                header[value_start..value_end].to_string()
+                            }
+                        });
                 }
                 scheme_may_start = false;
                 at = value_end;
@@ -110,7 +112,9 @@ impl AuthenticationChallenge {
             }
             at = name_end;
             if scheme_may_start {
-                if let Some((scheme, parameters)) = current.replace((name.to_string(), HashMap::new())) {
+                if let Some((scheme, parameters)) =
+                    current.replace((name.to_string(), HashMap::new()))
+                {
                     challenges.push(Self::of(scheme, parameters, header));
                 }
                 scheme_may_start = false;
@@ -137,13 +141,21 @@ impl std::fmt::Debug for AuthenticationChallenge {
 
 /// One to nine decimal digits, or `None`.
 fn seconds_of(text: &str) -> Option<u32> {
-    let is_seconds = (1..=9).contains(&text.len()) && text.bytes().all(|digit| digit.is_ascii_digit());
-    if is_seconds { text.parse().ok() } else { None }
+    let is_seconds =
+        (1..=9).contains(&text.len()) && text.bytes().all(|digit| digit.is_ascii_digit());
+    if is_seconds {
+        text.parse().ok()
+    } else {
+        None
+    }
 }
 
 /// The first place from `from` on whose byte is not one of `part`.
 fn end_of(text: &[u8], from: usize, part: impl Fn(u8) -> bool) -> usize {
-    text[from..].iter().position(|byte| !part(*byte)).map_or(text.len(), |length| from + length)
+    text[from..]
+        .iter()
+        .position(|byte| !part(*byte))
+        .map_or(text.len(), |length| from + length)
 }
 
 fn skip_spaces(text: &[u8], from: usize) -> usize {
@@ -151,7 +163,9 @@ fn skip_spaces(text: &[u8], from: usize) -> usize {
 }
 
 fn end_of_token(text: &[u8], from: usize) -> usize {
-    end_of(text, from, |byte| byte.is_ascii_alphanumeric() || TOKEN_SYMBOLS.contains(&byte))
+    end_of(text, from, |byte| {
+        byte.is_ascii_alphanumeric() || TOKEN_SYMBOLS.contains(&byte)
+    })
 }
 
 fn end_of_bare_value(text: &[u8], from: usize) -> usize {
@@ -183,10 +197,16 @@ fn unquoted(text: &str) -> String {
 /// The place after the token68 of a scheme such as Negotiate, which only a comma or the
 /// end of the header may follow; the start when there is none.
 fn end_of_token68(text: &[u8], from: usize) -> usize {
-    let mut at = end_of(text, from, |byte| byte.is_ascii_alphanumeric() || TOKEN68_SYMBOLS.contains(&byte));
+    let mut at = end_of(text, from, |byte| {
+        byte.is_ascii_alphanumeric() || TOKEN68_SYMBOLS.contains(&byte)
+    });
     if at == from {
         return from;
     }
     at = skip_spaces(text, end_of(text, at, |byte| byte == b'='));
-    if at == text.len() || text[at] == b',' { at } else { from }
+    if at == text.len() || text[at] == b',' {
+        at
+    } else {
+        from
+    }
 }

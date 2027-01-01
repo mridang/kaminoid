@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -78,11 +80,11 @@ final class CallHookChain implements CallHook
      */
     private function observing(array $observers): CallObserver
     {
-        return new class ($observers) implements RetryObserver {
+        return new readonly class ($observers) implements RetryObserver {
             /**
              * @param list<CallObserver> $observers the observers, in the order they started
              */
-            public function __construct(private readonly array $observers)
+            public function __construct(private array $observers)
             {
             }
 

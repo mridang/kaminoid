@@ -14,8 +14,40 @@ import 'oauth2_password_authenticator.dart';
 class LegacyAuthPasswordAuthenticator extends OAuth2PasswordAuthenticator {
   /// Creates an authenticator for the `legacyAuth` security scheme.
   LegacyAuthPasswordAuthenticator({
-    required String host, String? clientId, String? clientSecret, String? username, String? password, Map<String, String>? environment,
+    required String host,
+    String? clientId,
+    String? clientSecret,
+    String? username,
+    String? password,
+    Map<String, String>? environment,
   }) : super(
-         host, requireCredential(clientId, 'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID', 'clientId', environment), requireCredential(clientSecret, 'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET', 'clientSecret', environment), 'https://auth.example.com/oauth/token', requireCredential(username, 'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME', 'username', environment), requireCredential(password, 'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD', 'password', environment), ['read'], refreshUrl: 'https://auth.example.com/oauth/refresh',
+         host,
+         requireCredential(
+           clientId,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID',
+           'clientId',
+           environment,
+         ),
+         requireCredential(
+           clientSecret,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET',
+           'clientSecret',
+           environment,
+         ),
+         'https://auth.example.com/oauth/token',
+         requireCredential(
+           username,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME',
+           'username',
+           environment,
+         ),
+         requireCredential(
+           password,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD',
+           'password',
+           environment,
+         ),
+         ['read'],
+         refreshUrl: 'https://auth.example.com/oauth/refresh',
        );
 }

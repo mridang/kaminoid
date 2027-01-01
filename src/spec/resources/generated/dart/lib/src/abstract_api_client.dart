@@ -59,7 +59,10 @@ import 'value_serializer.dart';
 /// also number the attempts ([TransportOptions.attemptHeader]) and compress the
 /// bodies they serialize ([TransportOptions.compressRequests]).
 abstract class AbstractApiClient
-    implements RetryingApiClient, AdmittingStreamingApiClient, ClockedApiClient {
+    implements
+        RetryingApiClient,
+        AdmittingStreamingApiClient,
+        ClockedApiClient {
   final TransportOptions _transportOptions;
   final http.Client _httpClient;
   /* dart:io's HttpClient has no API for proxy basic-auth credentials, so
@@ -156,12 +159,7 @@ abstract class AbstractApiClient
 
   /* The methods that never get an idempotency key, because they are safe to
    * repeat (D450). */
-  static const _safeMethods = <String>{
-    'GET',
-    'HEAD',
-    'OPTIONS',
-    'TRACE',
-  };
+  static const _safeMethods = <String>{'GET', 'HEAD', 'OPTIONS', 'TRACE'};
 
   /// Returns the Proxy-Authorization header value extracted from the proxy
   /// URL's userinfo, or null when no credentials are configured. Exposed
@@ -211,8 +209,7 @@ abstract class AbstractApiClient
   Stream<List<int>> decompressStream(
     Stream<List<int>> body,
     String contentEncoding,
-  ) =>
-      body;
+  ) => body;
 
   /// Platform seam: whether [error], raised while sending the request or
   /// reading the response body, means no HTTP response arrived (connection
@@ -296,11 +293,16 @@ abstract class AbstractApiClient
   }) async {
     final finish = beginRequest();
     try {
-      return await sendAdmittedRequest(method, url, headers, body,
-          noRedirect: noRedirect,
-          timeout: timeout,
-          noDefaultHeaders: noDefaultHeaders,
-          cancellationToken: cancellationToken);
+      return await sendAdmittedRequest(
+        method,
+        url,
+        headers,
+        body,
+        noRedirect: noRedirect,
+        timeout: timeout,
+        noDefaultHeaders: noDefaultHeaders,
+        cancellationToken: cancellationToken,
+      );
     } finally {
       finish();
     }
@@ -312,7 +314,8 @@ abstract class AbstractApiClient
      * built-in StateError, not an SDK exception. */
     if (_closed) {
       throw StateError(
-          'ApiClient has been closed and can no longer send requests');
+        'ApiClient has been closed and can no longer send requests',
+      );
     }
     /* A request admitted before close() finishes: the transport is released
      * only when the last admitted request is done. */
@@ -341,8 +344,16 @@ abstract class AbstractApiClient
     bool noDefaultHeaders = false,
     CancellationToken? cancellationToken,
   }) {
-    return _send(method, url, headers, body, noRedirect, timeout,
-        noDefaultHeaders, cancellationToken);
+    return _send(
+      method,
+      url,
+      headers,
+      body,
+      noRedirect,
+      timeout,
+      noDefaultHeaders,
+      cancellationToken,
+    );
   }
 
   @override
@@ -359,12 +370,17 @@ abstract class AbstractApiClient
   }) async {
     final finish = beginRequest();
     try {
-      return await sendAdmittedStreaming(method, url, headers, body,
-          noRedirect: noRedirect,
-          timeout: timeout,
-          noDefaultHeaders: noDefaultHeaders,
-          idleTimeout: idleTimeout,
-          cancellationToken: cancellationToken);
+      return await sendAdmittedStreaming(
+        method,
+        url,
+        headers,
+        body,
+        noRedirect: noRedirect,
+        timeout: timeout,
+        noDefaultHeaders: noDefaultHeaders,
+        idleTimeout: idleTimeout,
+        cancellationToken: cancellationToken,
+      );
     } finally {
       finish();
     }
@@ -389,37 +405,55 @@ abstract class AbstractApiClient
   }) async {
     /* One token for this request, linked to the client's and the caller's;
      * it is released when the body ends, or here when no body is handed out. */
-    final link = linkCancellation(
-        [_transportOptions.cancellationToken, cancellationToken]);
+    final link = linkCancellation([
+      _transportOptions.cancellationToken,
+      cancellationToken,
+    ]);
     final cancel = link?.token;
     var handedOut = false;
     try {
       throwIfCancelled([cancel]);
       final clock = _Deadline(timeout ?? _transportOptions.timeout, this.clock);
-      final opened = await _mapped<http.StreamedResponse>(clock.limit, () => _open(method,
-          url, headers, body, noRedirect, noDefaultHeaders, clock, cancel,
-          streamed: true));
+      final opened = await _mapped<http.StreamedResponse>(
+        clock.limit,
+        () => _open(
+          method,
+          url,
+          headers,
+          body,
+          noRedirect,
+          noDefaultHeaders,
+          clock,
+          cancel,
+          streamed: true,
+        ),
+      );
       final status = opened.statusCode;
       if (_closed) {
         /* The client was closed while the headers were on their way: the
          * response is refused and its connection dropped. */
         unawaited(opened.stream.listen(null).cancel());
         throw StateError(
-            'ApiClient has been closed and can no longer send requests');
+          'ApiClient has been closed and can no longer send requests',
+        );
       }
       if (cancel != null && cancel.isCancelled) {
         unawaited(opened.stream.listen(null).cancel());
         throw const CancelledException();
       }
       final responseLines = _lowerResponseLines(opened);
-      final contentEncoding =
-          (opened.headers['content-encoding'] ?? '').toLowerCase().trim();
-      final hasBody = method.toUpperCase() != 'HEAD' &&
+      final contentEncoding = (opened.headers['content-encoding'] ?? '')
+          .toLowerCase()
+          .trim();
+      final hasBody =
+          method.toUpperCase() != 'HEAD' &&
           status != 204 &&
           status != 304 &&
           opened.headers['content-length'] != '0';
       final decoded =
-          hasBody && contentEncoding.isNotEmpty && contentEncoding != 'identity';
+          hasBody &&
+          contentEncoding.isNotEmpty &&
+          contentEncoding != 'identity';
       Stream<List<int>> source = opened.stream;
       if (decoded) {
         try {
@@ -446,7 +480,13 @@ abstract class AbstractApiClient
         this.clock,
         idle == null || idle == 0 ? null : idle,
         (Object error) => _bodyFailure(
-            error, method, requestPath, status, contentEncoding, decoded),
+          error,
+          method,
+          requestPath,
+          status,
+          contentEncoding,
+          decoded,
+        ),
         (_OpenBody ended) {
           _openBodies.remove(ended);
           link?.dispose();
@@ -502,8 +542,8 @@ abstract class AbstractApiClient
     final message = error is http.ClientException
         ? error.message
         : error is TimeoutException
-            ? (error.message ?? 'Response body timed out')
-            : error.toString();
+        ? (error.message ?? 'Response body timed out')
+        : error.toString();
     if (error is TimeoutException || isTimeoutMessage(message)) {
       return NetworkTimeoutException(
         message: message,
@@ -533,11 +573,21 @@ abstract class AbstractApiClient
     /* One token for this request, linked to the client's and the caller's and
      * released when the request is done, so a token that lives as long as the
      * client does not hold on to every finished request. */
-    final link = linkCancellation(
-        [_transportOptions.cancellationToken, cancellationToken]);
+    final link = linkCancellation([
+      _transportOptions.cancellationToken,
+      cancellationToken,
+    ]);
     try {
-      return await _sendLinked(method, url, headers, body, noRedirect,
-          timeout, noDefaultHeaders, link?.token);
+      return await _sendLinked(
+        method,
+        url,
+        headers,
+        body,
+        noRedirect,
+        timeout,
+        noDefaultHeaders,
+        link?.token,
+      );
     } finally {
       link?.dispose();
     }
@@ -561,38 +611,59 @@ abstract class AbstractApiClient
      * reset, read timeout, or truncated-chunked failure that occurs AFTER the
      * response headers arrive is wrapped in the same error type a send-phase
      * failure produces (status code 0, underlying error preserved). */
-    final fetched = await _mapped<(http.StreamedResponse, Uint8List)>(clock.limit, () async {
-      final opened = await _open(method, url, headers, body, noRedirect,
-          noDefaultHeaders, clock, cancel, streamed: false);
-      if (maxBytes == null) {
-        return (opened, await _readWithin(opened.stream, clock, cancel: cancel));
-      }
-      /* D138: a declared length over the limit fails before any byte is
+    final fetched = await _mapped<(http.StreamedResponse, Uint8List)>(
+      clock.limit,
+      () async {
+        final opened = await _open(
+          method,
+          url,
+          headers,
+          body,
+          noRedirect,
+          noDefaultHeaders,
+          clock,
+          cancel,
+          streamed: false,
+        );
+        if (maxBytes == null) {
+          return (
+            opened,
+            await _readWithin(opened.stream, clock, cancel: cancel),
+          );
+        }
+        /* D138: a declared length over the limit fails before any byte is
        * read; otherwise the read stops as soon as the running count of the
        * bytes received passes it. Either way the body is cancelled, which
        * drops the connection instead of draining it. */
-      final declared = opened.contentLength;
-      if (declared != null &&
-          declared > maxBytes &&
-          method.toUpperCase() != 'HEAD' &&
-          opened.statusCode != 204 &&
-          opened.statusCode != 304) {
-        unawaited(opened.stream.listen(null).cancel());
-        throw _tooLarge(opened, maxBytes);
-      }
-      try {
-        return (
-          opened,
-          await _readWithin(opened.stream, clock,
-              maxBytes: maxBytes, cancel: cancel)
-        );
-      } on _BodyLimitExceeded {
-        throw _tooLarge(opened, maxBytes);
-      }
-    });
+        final declared = opened.contentLength;
+        if (declared != null &&
+            declared > maxBytes &&
+            method.toUpperCase() != 'HEAD' &&
+            opened.statusCode != 204 &&
+            opened.statusCode != 304) {
+          unawaited(opened.stream.listen(null).cancel());
+          throw _tooLarge(opened, maxBytes);
+        }
+        try {
+          return (
+            opened,
+            await _readWithin(
+              opened.stream,
+              clock,
+              maxBytes: maxBytes,
+              cancel: cancel,
+            ),
+          );
+        } on _BodyLimitExceeded {
+          throw _tooLarge(opened, maxBytes);
+        }
+      },
+    );
     final streamedResponse = fetched.$1;
     final rawBytes = fetched.$2;
-    final contentEncoding = (streamedResponse.headers['content-encoding'] ?? '').toLowerCase().trim();
+    final contentEncoding = (streamedResponse.headers['content-encoding'] ?? '')
+        .toLowerCase()
+        .trim();
     /* A body that arrived but cannot be decompressed is a response that
      * could not be used: an ApiException carrying the response's real
      * status, never a NetworkException. */
@@ -606,8 +677,8 @@ abstract class AbstractApiClient
       responseBytes = registered != null
           ? _decodeRegistered(registered, rawBytes, contentEncoding, maxBytes)
           : maxBytes == null
-              ? decompressBytes(rawBytes, contentEncoding)
-              : decompressBytesWithin(rawBytes, contentEncoding, maxBytes);
+          ? decompressBytes(rawBytes, contentEncoding)
+          : decompressBytesWithin(rawBytes, contentEncoding, maxBytes);
     } on ResponseTooLargeException catch (e) {
       throw _tooLarge(streamedResponse, e.limit);
     } on ApiException catch (e) {
@@ -672,12 +743,13 @@ abstract class AbstractApiClient
   /// The error for a buffered body of [response] that passed [limit] bytes,
   /// with the response's real status and lower-cased headers.
   static ResponseTooLargeException _tooLarge(
-          http.StreamedResponse response, int limit) =>
-      ResponseTooLargeException(
-        limit: limit,
-        statusCode: response.statusCode,
-        responseHeaders: _responseHeaders(response),
-      );
+    http.StreamedResponse response,
+    int limit,
+  ) => ResponseTooLargeException(
+    limit: limit,
+    statusCode: response.statusCode,
+    responseHeaders: _responseHeaders(response),
+  );
 
   /// The response headers of [streamedResponse] as the container the caller
   /// sees.
@@ -687,7 +759,8 @@ abstract class AbstractApiClient
   /// The response header lines of [streamedResponse], each name lower-cased and
   /// mapped to every line received, in order.
   static Map<String, List<String>> _lowerResponseLines(
-      http.BaseResponse streamedResponse) {
+    http.BaseResponse streamedResponse,
+  ) {
     /* Response header keys are normalised to lowercase so callers
        can look them up consistently regardless of the casing the server used
        (HTTP header names are case-insensitive per RFC 7230 section 3.2, and
@@ -722,8 +795,9 @@ abstract class AbstractApiClient
   Future<T> _mapped<T>(int? limit, Future<T> Function() run) async {
     /* One text whichever timer fired: the end-to-end deadline or the connect
      * deadline of the engine, whose own text names the host. */
-    final expired =
-        limit == null ? 'Request timed out' : 'Request timed out after $limit ms';
+    final expired = limit == null
+        ? 'Request timed out'
+        : 'Request timed out after $limit ms';
     try {
       return await run();
     } on ApiException {
@@ -763,10 +837,7 @@ abstract class AbstractApiClient
       /* The deadlines throw dart:async's TimeoutException, which is
        * why the SDK type is NetworkTimeoutException and not a name that
        * would clash with it. */
-      throw NetworkTimeoutException(
-        message: expired,
-        cause: e,
-      );
+      throw NetworkTimeoutException(message: expired, cause: e);
     } catch (e) {
       /* A raw dart:io SocketException / HandshakeException that surfaces
        * from the body-read stream on the native transport is a
@@ -775,10 +846,7 @@ abstract class AbstractApiClient
        * type escapes the SDK surface. */
       if (isNetworkError(e)) {
         if (isTimeoutMessage(e.toString())) {
-          throw NetworkTimeoutException(
-            message: expired,
-            cause: e,
-          );
+          throw NetworkTimeoutException(message: expired, cause: e);
         }
         throw NetworkException(message: e.toString(), cause: e);
       }
@@ -826,15 +894,17 @@ abstract class AbstractApiClient
       merged['User-Agent'] = userAgent;
     }
 
-    if (!hasHeader(merged, 'X-Request-ID') && _transportOptions.injectRequestId) {
+    if (!hasHeader(merged, 'X-Request-ID') &&
+        _transportOptions.injectRequestId) {
       merged['X-Request-ID'] = _generateUuid();
     }
 
     if (!hasHeader(merged, 'Accept-Encoding')) {
       /* D205: a registered decoder decodes a whole buffered body, so a
        * streamed call advertises only the built-in codecs. */
-      merged['Accept-Encoding'] =
-          streamed ? _builtInEncodings() : _supportedEncodings();
+      merged['Accept-Encoding'] = streamed
+          ? _builtInEncodings()
+          : _supportedEncodings();
     }
 
     final proxyAuth = _proxyAuthHeader;
@@ -864,7 +934,8 @@ abstract class AbstractApiClient
       merged['Proxy-Authorization'] = proxyAuth;
     }
     merged.forEach((name, value) {
-      if (name.isEmpty || RegExp(r"[^!#$%&'*+\-.^_`|~0-9A-Za-z]").hasMatch(name)) {
+      if (name.isEmpty ||
+          RegExp(r"[^!#$%&'*+\-.^_`|~0-9A-Za-z]").hasMatch(name)) {
         throw ArgumentError('Invalid header name');
       }
       /* Only a tab is allowed among the control characters: CR, LF and NUL
@@ -876,7 +947,9 @@ abstract class AbstractApiClient
       /* A header value must be visible ASCII, spaces or tabs, as in every
        * SDK. */
       if (value.codeUnits.any((c) => c > 0x7F)) {
-        throw ArgumentError("Header '$name' contains a character outside visible ASCII; the value is not shown");
+        throw ArgumentError(
+          "Header '$name' contains a character outside visible ASCII; the value is not shown",
+        );
       }
     });
     http.BaseRequest request;
@@ -890,11 +963,19 @@ abstract class AbstractApiClient
     if (body is BodySource) {
       request = _sourceRequest(method, uri, merged, body, trigger);
     } else if (body is Map<String, Object?>) {
-      request = _buildMultipartRequest(method, uri, merged, body,
-          abortTrigger: trigger);
+      request = _buildMultipartRequest(
+        method,
+        uri,
+        merged,
+        body,
+        abortTrigger: trigger,
+      );
     } else {
-      final standardRequest =
-          http.AbortableRequest(method, uri, abortTrigger: trigger);
+      final standardRequest = http.AbortableRequest(
+        method,
+        uri,
+        abortTrigger: trigger,
+      );
       if (body == null) {
         merged.remove('Content-Type');
         merged.remove('content-type');
@@ -949,7 +1030,8 @@ abstract class AbstractApiClient
       var currentMethod = method;
       Object? currentBody = body;
       var currentHeaders = Map<String, String>.from(merged);
-      while (hops < maxRedirects && _isRedirectStatus(streamedResponse.statusCode)) {
+      while (hops < maxRedirects &&
+          _isRedirectStatus(streamedResponse.statusCode)) {
         /* A missing, empty or unparseable Location is not a usable
          * redirect: stop and return the 3xx untouched (status, headers and
          * body), exactly like a missing Location. The Location is resolved
@@ -987,8 +1069,9 @@ abstract class AbstractApiClient
          * body would be replayed), not the original request (uri): an
          * http->https->http chain downgrades on the final hop even though
          * the first request was already http, which a uri anchor would miss. */
-        final downgrade = currentUri.scheme.toLowerCase() == 'https'
-            && nextUri.scheme.toLowerCase() == 'http';
+        final downgrade =
+            currentUri.scheme.toLowerCase() == 'https' &&
+            nextUri.scheme.toLowerCase() == 'http';
         final crossOrigin = !sameOrigin(uri, nextUri);
 
         /* Pick follow-up method+body per RFC 9110 section 15.4.
@@ -1041,8 +1124,11 @@ abstract class AbstractApiClient
         currentHeaders.forEach((k, v) {
           if (crossOrigin && _isCredentialHeader(k, sensitive)) return;
           if (nextBody == null &&
-              const {'content-type', 'content-length', 'content-encoding'}
-                  .contains(k.toLowerCase())) {
+              const {
+                'content-type',
+                'content-length',
+                'content-encoding',
+              }.contains(k.toLowerCase())) {
             return;
           }
           redirectHeaders[k] = v;
@@ -1054,7 +1140,8 @@ abstract class AbstractApiClient
          * inside the tunnel to the origin. */
         if (proxyAuth != null && nextUri.scheme.toLowerCase() != 'https') {
           redirectHeaders.removeWhere(
-              (k, _) => k.toLowerCase() == 'proxy-authorization');
+            (k, _) => k.toLowerCase() == 'proxy-authorization',
+          );
           redirectHeaders['Proxy-Authorization'] = proxyAuth;
         }
         if (nextBody is BodySource && !nextBody.isReplayable) {
@@ -1071,35 +1158,52 @@ abstract class AbstractApiClient
         if (nextBody is BodySource) {
           /* A replayable source is opened again for the hop. */
           next = _sourceRequest(
-              nextMethod, nextUri, redirectHeaders, nextBody, trigger);
+            nextMethod,
+            nextUri,
+            redirectHeaders,
+            nextBody,
+            trigger,
+          );
         } else {
-        final plain =
-            http.AbortableRequest(nextMethod, nextUri, abortTrigger: trigger);
-        plain.headers.addAll(redirectHeaders);
-        plain.followRedirects = false;
-        next = plain;
-        if (nextBody is Uint8List) {
-          plain.bodyBytes = nextBody;
-        } else if (nextBody is String) {
-          /* RFC 7231 §6.4.7 / RFC 7538: 307/308 must replay the
+          final plain = http.AbortableRequest(
+            nextMethod,
+            nextUri,
+            abortTrigger: trigger,
+          );
+          plain.headers.addAll(redirectHeaders);
+          plain.followRedirects = false;
+          next = plain;
+          if (nextBody is Uint8List) {
+            plain.bodyBytes = nextBody;
+          } else if (nextBody is String) {
+            /* RFC 7231 §6.4.7 / RFC 7538: 307/308 must replay the
            * original method and body. A String body (e.g. a
            * pre-built multipart envelope) is re-encoded as UTF-8
            * bytes on each hop so the form parts arrive intact. */
-          plain.bodyBytes = Uint8List.fromList(utf8.encode(nextBody));
-        } else if (nextBody is Map<String, Object?>) {
-          /* A multipart form body can be finalized only once, so the
+            plain.bodyBytes = Uint8List.fromList(utf8.encode(nextBody));
+          } else if (nextBody is Map<String, Object?>) {
+            /* A multipart form body can be finalized only once, so the
            * parts are rebuilt and serialized to bytes for the replay. The
            * rebuilt request owns the boundary, so its Content-Type
            * replaces the one carried from the previous hop. */
-          final replay = _buildMultipartRequest(nextMethod, nextUri, {}, nextBody);
-          plain.bodyBytes = await replay.finalize().toBytes();
-          plain.headers['content-type'] = replay.headers['content-type']!;
-        } else if (const {'POST', 'PUT', 'PATCH'}.contains(nextMethod.toUpperCase())) {
-          /* A bodyless POST/PUT/PATCH replays with an explicit empty body, as the
+            final replay = _buildMultipartRequest(
+              nextMethod,
+              nextUri,
+              {},
+              nextBody,
+            );
+            plain.bodyBytes = await replay.finalize().toBytes();
+            plain.headers['content-type'] = replay.headers['content-type']!;
+          } else if (const {
+            'POST',
+            'PUT',
+            'PATCH',
+          }.contains(nextMethod.toUpperCase())) {
+            /* A bodyless POST/PUT/PATCH replays with an explicit empty body, as the
            * first send does, so the hop carries Content-Length: 0. */
-          plain.bodyBytes = Uint8List(0);
-          plain.headers['content-length'] = '0';
-        }
+            plain.bodyBytes = Uint8List(0);
+            plain.headers['content-length'] = '0';
+          }
         }
         currentUri = nextUri;
         currentMethod = nextMethod;
@@ -1234,7 +1338,8 @@ abstract class AbstractApiClient
             subscription.cancel();
             if (!done.isCompleted) {
               done.completeError(
-                  TimeoutException('Request timed out after $limit ms'));
+                TimeoutException('Request timed out after $limit ms'),
+              );
             }
           });
     final stopWaiting = cancel == null
@@ -1255,8 +1360,10 @@ abstract class AbstractApiClient
   /// end-to-end timeout, without buffering it. Used for the body of a 3xx
   /// response that is not followed to a result.
   Future<void> _drainWithin(
-          http.ByteStream stream, _Deadline clock, CancellationToken? cancel) =>
-      _readWithin(stream, clock, discard: true, cancel: cancel);
+    http.ByteStream stream,
+    _Deadline clock,
+    CancellationToken? cancel,
+  ) => _readWithin(stream, clock, discard: true, cancel: cancel);
 
   /// Builds a [http.MultipartRequest] for [method] and [uri] from the form
   /// [fields], carrying [headers] and with automatic redirects disabled.
@@ -1270,8 +1377,11 @@ abstract class AbstractApiClient
     Map<String, Object?> fields, {
     Future<void>? abortTrigger,
   }) {
-    final multipartRequest =
-        http.AbortableMultipartRequest(method, uri, abortTrigger: abortTrigger);
+    final multipartRequest = http.AbortableMultipartRequest(
+      method,
+      uri,
+      abortTrigger: abortTrigger,
+    );
     multipartRequest.headers.addAll(headers);
     for (final entry in fields.entries) {
       final name = entry.key;
@@ -1291,8 +1401,12 @@ abstract class AbstractApiClient
          * part instead. */
         for (final item in value) {
           if (item == null) continue;
-          _addMultipartField(multipartRequest, name, item as Object,
-              repeated: true);
+          _addMultipartField(
+            multipartRequest,
+            name,
+            item as Object,
+            repeated: true,
+          );
         }
       } else {
         _addMultipartField(multipartRequest, name, value);
@@ -1326,12 +1440,14 @@ abstract class AbstractApiClient
       final contentType = parts.length == 2
           ? MediaType(parts[0], parts[1])
           : MediaType('application', 'octet-stream');
-      request.files.add(http.MultipartFile.fromBytes(
-        name,
-        value,
-        filename: name,
-        contentType: contentType,
-      ));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          name,
+          value,
+          filename: name,
+          contentType: contentType,
+        ),
+      );
     } else if (value is String ||
         value is num ||
         value is bool ||
@@ -1355,11 +1471,13 @@ abstract class AbstractApiClient
       /* fromString would add a charset parameter to the part's content type;
        * JSON is always UTF-8, so the bytes go out under the bare media type
        * like the other SDKs. */
-      request.files.add(http.MultipartFile.fromBytes(
-        name,
-        utf8.encode(json),
-        contentType: MediaType('application', 'json'),
-      ));
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          name,
+          utf8.encode(json),
+          contentType: MediaType('application', 'json'),
+        ),
+      );
     }
   }
 
@@ -1375,8 +1493,9 @@ abstract class AbstractApiClient
     /* Open streams are cancelled, not waited for: an endless body would hold a
      * graceful close open forever. Their next read raises the closed-client
      * error; requests in flight that are not streams still finish. */
-    final closedError =
-        StateError('ApiClient has been closed and can no longer send requests');
+    final closedError = StateError(
+      'ApiClient has been closed and can no longer send requests',
+    );
     for (final body in List<_OpenBody>.of(_openBodies)) {
       body.abort(closedError);
     }
@@ -1398,10 +1517,38 @@ abstract class AbstractApiClient
   /// Code points of windows-1252 bytes 0x80..0x9F. The five bytes it leaves
   /// undefined map to the C1 control of the same value, like the WHATWG table.
   static const List<int> _windows1252High = [
-    0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
-    0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
-    0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
-    0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+    0x20AC,
+    0x0081,
+    0x201A,
+    0x0192,
+    0x201E,
+    0x2026,
+    0x2020,
+    0x2021,
+    0x02C6,
+    0x2030,
+    0x0160,
+    0x2039,
+    0x0152,
+    0x008D,
+    0x017D,
+    0x008F,
+    0x0090,
+    0x2018,
+    0x2019,
+    0x201C,
+    0x201D,
+    0x2022,
+    0x2013,
+    0x2014,
+    0x02DC,
+    0x2122,
+    0x0161,
+    0x203A,
+    0x0153,
+    0x009D,
+    0x017E,
+    0x0178,
   ];
 
   /// Decodes response [bytes] into a string honouring the `charset=`
@@ -1427,7 +1574,9 @@ abstract class AbstractApiClient
       case 'cp1252':
       case 'x-cp1252':
         return String.fromCharCodes(
-          bytes.map((b) => b >= 0x80 && b <= 0x9F ? _windows1252High[b - 0x80] : b),
+          bytes.map(
+            (b) => b >= 0x80 && b <= 0x9F ? _windows1252High[b - 0x80] : b,
+          ),
         );
       case 'us-ascii':
       case 'ascii':
@@ -1445,7 +1594,8 @@ abstract class AbstractApiClient
         /* A leading byte order mark stays in the text, as in every other SDK;
          * utf8.decode would drop it. */
         final text = utf8.decode(bytes, allowMalformed: true);
-        final hasMark = bytes.length >= 3 &&
+        final hasMark =
+            bytes.length >= 3 &&
             bytes[0] == 0xEF &&
             bytes[1] == 0xBB &&
             bytes[2] == 0xBF;
@@ -1457,9 +1607,10 @@ abstract class AbstractApiClient
   /// or returns the empty string when absent.
   static String _charsetOf(String contentType) {
     if (contentType.isEmpty) return '';
-    final match =
-        RegExp(r'(?:^|;)\s*charset\s*=\s*"?([^";\s]+)"?', caseSensitive: false)
-            .firstMatch(contentType);
+    final match = RegExp(
+      r'(?:^|;)\s*charset\s*=\s*"?([^";\s]+)"?',
+      caseSensitive: false,
+    ).firstMatch(contentType);
     var value = match?.group(1)?.trim().toLowerCase() ?? '';
     if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
       value = value.substring(1, value.length - 1).trim();
@@ -1501,8 +1652,7 @@ abstract class AbstractApiClient
       if (unit >= 0xD800 && unit <= 0xDBFF && i + 1 < units.length) {
         final low = units[i + 1];
         if (low >= 0xDC00 && low <= 0xDFFF) {
-          codePoints.add(
-              0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00));
+          codePoints.add(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00));
           i++;
           continue;
         }
@@ -1540,7 +1690,11 @@ abstract class AbstractApiClient
 
   /// Returns true for HTTP 3xx redirect status codes that carry a Location header.
   static bool _isRedirectStatus(int code) {
-    return code == 301 || code == 302 || code == 303 || code == 307 || code == 308;
+    return code == 301 ||
+        code == 302 ||
+        code == 303 ||
+        code == 307 ||
+        code == 308;
   }
 
   /// Returns the `Accept-Encoding` value of a buffered call: the built-in
@@ -1568,15 +1722,19 @@ abstract class AbstractApiClient
    * list, or its name says so: it contains key, token or secret (the S15
    * redaction rule), which catches bespoke headers a custom authenticator or
    * a default header attaches. */
-  static final RegExp _credentialName =
-      RegExp(r'key|secret|token', caseSensitive: false);
+  static final RegExp _credentialName = RegExp(
+    r'key|secret|token',
+    caseSensitive: false,
+  );
 
   /* The idempotency key and the attempt number belong to the call and every hop
    * sends them, so their headers are not judged by the words in the name. */
   bool _isCredentialHeader(String name, Set<String> sensitive) =>
       sensitive.contains(name.toLowerCase()) ||
-      (name.toLowerCase() != _transportOptions.idempotencyHeader?.toLowerCase() &&
-          name.toLowerCase() != _transportOptions.attemptHeader?.toLowerCase() &&
+      (name.toLowerCase() !=
+              _transportOptions.idempotencyHeader?.toLowerCase() &&
+          name.toLowerCase() !=
+              _transportOptions.attemptHeader?.toLowerCase() &&
           _credentialName.hasMatch(name));
 
   static String _generateUuid() {
@@ -1599,7 +1757,8 @@ void validateMultipartFilename(String? filename) {
   for (final c in filename.codeUnits) {
     if (c == 0x0D || c == 0x0A || c == 0x00) {
       throw ArgumentError(
-          'multipart filename must not contain CR, LF, or NUL characters');
+        'multipart filename must not contain CR, LF, or NUL characters',
+      );
     }
   }
 }
@@ -1609,7 +1768,8 @@ void validateMultipartFilename(String? filename) {
 void validateMultipartContentType(String contentType) {
   if (contentType.contains(RegExp(r'[\r\n\x00]'))) {
     throw ArgumentError(
-        'multipart part Content-Type must not contain CR, LF, or NUL characters');
+      'multipart part Content-Type must not contain CR, LF, or NUL characters',
+    );
   }
 }
 
@@ -1624,7 +1784,8 @@ void validateMultipartFieldName(String? name) {
   for (final c in name.codeUnits) {
     if (c == 0x0D || c == 0x0A || c == 0x00) {
       throw ArgumentError(
-          'multipart field name must not contain CR, LF, or NUL characters');
+        'multipart field name must not contain CR, LF, or NUL characters',
+      );
     }
   }
 }
@@ -1643,8 +1804,9 @@ String escapeMultipartFieldName(String name) {
 /// extension is `application/octet-stream`.
 String mediaTypeForFilename(String filename) {
   final dot = filename.lastIndexOf('.');
-  return _fileMediaTypes[
-          dot < 0 ? '' : filename.substring(dot + 1).toLowerCase()] ??
+  return _fileMediaTypes[dot < 0
+          ? ''
+          : filename.substring(dot + 1).toLowerCase()] ??
       'application/octet-stream';
 }
 
@@ -1690,11 +1852,13 @@ const _fileMediaTypes = <String, String>{
   'mov': 'video/quicktime',
   'avi': 'video/x-msvideo',
   'doc': 'application/msword',
-  'docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'docx':
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   'xls': 'application/vnd.ms-excel',
   'xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   'ppt': 'application/vnd.ms-powerpoint',
-  'pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'pptx':
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
 };
 
 /// Builds the `filename=...` directive for a multipart Content-Disposition
@@ -1716,8 +1880,10 @@ String buildFilenameDirective(String filename) {
       fallbackBuf.writeCharCode(c);
     }
   }
-  final fallbackEscaped =
-      fallbackBuf.toString().replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  final fallbackEscaped = fallbackBuf
+      .toString()
+      .replaceAll('\\', '\\\\')
+      .replaceAll('"', '\\"');
   final encoded = rfc5987EncodeValue(filename);
   return 'filename="$fallbackEscaped"; filename*=UTF-8\'\'$encoded';
 }
@@ -1729,7 +1895,8 @@ String rfc5987EncodeValue(String s) {
   final bytes = utf8.encode(s);
   final out = StringBuffer();
   for (final b in bytes) {
-    final isUnreserved = (b >= 0x41 && b <= 0x5A) ||
+    final isUnreserved =
+        (b >= 0x41 && b <= 0x5A) ||
         (b >= 0x61 && b <= 0x7A) ||
         (b >= 0x30 && b <= 0x39) ||
         b == 0x2D ||
@@ -1850,8 +2017,11 @@ class _OpenBody {
       _cancelTimer = null;
       if (_ended) return;
       unawaited(_subscription.cancel());
-      _controller.addError(_failure(TimeoutException(
-          'The response body was silent for $millis ms')));
+      _controller.addError(
+        _failure(
+          TimeoutException('The response body was silent for $millis ms'),
+        ),
+      );
       unawaited(_controller.close());
       _end();
     });
@@ -1936,7 +2106,8 @@ final class _ExactQueryUri implements Uri {
   @override
   Map<String, String> get queryParameters => _parsed.queryParameters;
   @override
-  Map<String, List<String>> get queryParametersAll => _parsed.queryParametersAll;
+  Map<String, List<String>> get queryParametersAll =>
+      _parsed.queryParametersAll;
   @override
   bool get isAbsolute => _parsed.isAbsolute;
   @override
@@ -1962,8 +2133,9 @@ final class _ExactQueryUri implements Uri {
   @override
   UriData? get data => _parsed.data;
   @override
-  Uri removeFragment() =>
-      _parsed.hasFragment ? _ExactQueryUri._(_parsed.removeFragment(), _query) : this;
+  Uri removeFragment() => _parsed.hasFragment
+      ? _ExactQueryUri._(_parsed.removeFragment(), _query)
+      : this;
   @override
   Uri resolve(String reference) => _parsed.resolve(reference);
   @override
@@ -1981,18 +2153,17 @@ final class _ExactQueryUri implements Uri {
     String? query,
     Map<String, dynamic>? queryParameters,
     String? fragment,
-  }) =>
-      _parsed.replace(
-        scheme: scheme,
-        userInfo: userInfo,
-        host: host,
-        port: port,
-        path: path,
-        pathSegments: pathSegments,
-        query: query ?? (queryParameters == null ? _query : null),
-        queryParameters: queryParameters,
-        fragment: fragment,
-      );
+  }) => _parsed.replace(
+    scheme: scheme,
+    userInfo: userInfo,
+    host: host,
+    port: port,
+    path: path,
+    pathSegments: pathSegments,
+    query: query ?? (queryParameters == null ? _query : null),
+    queryParameters: queryParameters,
+    fragment: fragment,
+  );
 
   @override
   String toString() {
@@ -2003,7 +2174,8 @@ final class _ExactQueryUri implements Uri {
   }
 
   @override
-  bool operator ==(Object other) => other is Uri && other.toString() == toString();
+  bool operator ==(Object other) =>
+      other is Uri && other.toString() == toString();
 
   @override
   int get hashCode => toString().hashCode;

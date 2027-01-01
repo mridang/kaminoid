@@ -12,39 +12,35 @@
 
 package com.example.petstore.models
 
-import java.time.OffsetDateTime
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import java.time.OffsetDateTime
 
 @Serializable
 data class PhotoMetadata(
-  /**
-   * The `caption` property.
-   */
-  @SerialName("caption")
-  val caption: String? = null,
-  /**
-   * The `isPrimary` property.
-   */
-  @SerialName("isPrimary")
-  @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
-  val isPrimary: Boolean? = null,
-  /**
-   * The `takenAt` property.
-   */
-  @SerialName("takenAt")
-  @Contextual
-  val takenAt: OffsetDateTime? = null,
-  /**
-   * The `location` property.
-   */
-  @SerialName("location")
-  val location: PhotoMetadataLocation? = null,
-) {
-}
+    /**
+     * The `caption` property.
+     */
+    @SerialName("caption")
+    val caption: String? = null,
+    /**
+     * The `isPrimary` property.
+     */
+    @SerialName("isPrimary")
+    @Serializable(with = com.example.petstore.StrictBooleanSerializer::class)
+    val isPrimary: Boolean? = null,
+    /**
+     * The `takenAt` property.
+     */
+    @SerialName("takenAt")
+    @Contextual
+    val takenAt: OffsetDateTime? = null,
+    /**
+     * The `location` property.
+     */
+    @SerialName("location")
+    val location: PhotoMetadataLocation? = null,
+)

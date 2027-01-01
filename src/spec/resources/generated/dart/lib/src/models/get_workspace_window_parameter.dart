@@ -13,9 +13,7 @@ import '../object_serializer.dart';
 class GetWorkspaceWindowParameter {
   final String from;
 
-  const GetWorkspaceWindowParameter({
-    required this.from,
-  });
+  const GetWorkspaceWindowParameter({required this.from});
 
   /// Creates a [GetWorkspaceWindowParameter] from a JSON map.
   factory GetWorkspaceWindowParameter.fromJson(Map<String, dynamic> json) {
@@ -28,9 +26,9 @@ class GetWorkspaceWindowParameter {
       throw missingField(json, 'from', 'GetWorkspaceWindowParameter');
     }
     try {
-    return GetWorkspaceWindowParameter(
-      from: decodeAt('from', () => json['from'] as String),
-    );
+      return GetWorkspaceWindowParameter(
+        from: decodeAt('from', () => json['from'] as String),
+      );
     } on TypeError catch (e) {
       throw invalidValue('GetWorkspaceWindowParameter', e);
     }
@@ -48,12 +46,8 @@ class GetWorkspaceWindowParameter {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  GetWorkspaceWindowParameter copyWith({
-    String? from,
-  }) {
-    return GetWorkspaceWindowParameter(
-      from: from ?? this.from,
-    );
+  GetWorkspaceWindowParameter copyWith({String? from}) {
+    return GetWorkspaceWindowParameter(from: from ?? this.from);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -63,8 +57,7 @@ class GetWorkspaceWindowParameter {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is GetWorkspaceWindowParameter &&
-        from == other.from;
+    return other is GetWorkspaceWindowParameter && from == other.from;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

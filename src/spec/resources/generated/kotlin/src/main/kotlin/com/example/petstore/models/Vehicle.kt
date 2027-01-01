@@ -13,12 +13,8 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /**
@@ -29,57 +25,72 @@ import kotlinx.serialization.serializer
  */
 @Serializable(with = Vehicle.Serializer::class)
 sealed interface Vehicle {
+    /** The `vehicleType` property. */
+    val vehicleType: String
 
-  /** The `vehicleType` property. */
-  val vehicleType: String
+    /** The `plate` property. */
+    val plate: String
 
-  /** The `plate` property. */
-  val plate: String
+    object Serializer : kotlinx.serialization.KSerializer<Vehicle> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("Vehicle") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
 
-  object Serializer : kotlinx.serialization.KSerializer<Vehicle> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("Vehicle") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: Vehicle,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Vehicle can only be serialized to JSON",
+                    )
+            when (value) {
+                is Car ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, Car.serializer(), value),
+                    )
+                is Truck ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, Truck.serializer(), value),
+                    )
+            }
+        }
 
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: Vehicle,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "Vehicle can only be serialized to JSON")
-      when (value) {
-        is Car ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, Car.serializer(), value))
-        is Truck ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, Truck.serializer(), value))
-      }
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Vehicle {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Vehicle can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            val obj =
+                element as? kotlinx.serialization.json.JsonObject
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Expected a JSON object for Vehicle but found ${element::class.simpleName}",
+                    )
+            val discriminator =
+                (
+                    obj["vehicleType"]
+                        as? kotlinx.serialization.json.JsonPrimitive
+                )?.content
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Missing discriminator property 'vehicleType' in Vehicle",
+                    )
+            return when (discriminator) {
+                "car" ->
+                    com.example.petstore.ObjectSerializer
+                        .decodeVariant(jsonDecoder, Car.serializer(), obj)
+                "truck" ->
+                    com.example.petstore.ObjectSerializer
+                        .decodeVariant(jsonDecoder, Truck.serializer(), obj)
+                else -> throw kotlinx.serialization.SerializationException(
+                    "Unknown discriminator value '$discriminator' for Vehicle",
+                )
+            }
+        }
     }
-
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Vehicle {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "Vehicle can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      val obj = element as? kotlinx.serialization.json.JsonObject
-        ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for Vehicle but found ${element::class.simpleName}")
-      val discriminator =
-        (obj["vehicleType"]
-          as? kotlinx.serialization.json.JsonPrimitive)?.content
-          ?: throw kotlinx.serialization.SerializationException(
-            "Missing discriminator property 'vehicleType' in Vehicle")
-      return when (discriminator) {
-        "car" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, Car.serializer(), obj)
-        "truck" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, Truck.serializer(), obj)
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unknown discriminator value '$discriminator' for Vehicle")
-      }
-    }
-  }
 }

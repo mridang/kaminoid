@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // ListPetPageNumbersOptions carries the parameters for the ListPetPageNumbers operation.
 type ListPetPageNumbersOptions struct {
 	/* Page The number of the page, from 1 */

@@ -63,8 +63,7 @@ func (o PetNextUrlPage) WithoutNextUrl() PetNextUrlPage {
 
 // NewPetNextUrlPage creates a new PetNextUrlPage instance.
 func NewPetNextUrlPage() *PetNextUrlPage {
-	return &PetNextUrlPage{
-	}
+	return &PetNextUrlPage{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -9,18 +9,13 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
-from petstore_client.secret_string import SecretString
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, Int64, hash_model
+from petstore_client.secret_string import SecretString
+
 
 class Account(ApiModel):
     """
@@ -30,9 +25,19 @@ class Account(ApiModel):
         `Account <docs> & "notes" it's here <https://example.com/docs/account>`_
     """
 
-    id: Optional[Int64] = Field(default=None, alias='id', description="Read-only: set by the server, and still sent and received like any other property.", json_schema_extra={"readOnly": True})
-    username: StrictStr = Field(alias='username')
-    password: Optional[SecretString] = Field(default=None, alias='password', description="Write-only: never returned by the server, and still sent and received like any other property.", json_schema_extra={"writeOnly": True})
+    id: Optional[Int64] = Field(
+        default=None,
+        alias="id",
+        description="Read-only: set by the server, and still sent and received like any other property.",
+        json_schema_extra={"readOnly": True},
+    )
+    username: StrictStr = Field(alias="username")
+    password: Optional[SecretString] = Field(
+        default=None,
+        alias="password",
+        description="Write-only: never returned by the server, and still sent and received like any other property.",
+        json_schema_extra={"writeOnly": True},
+    )
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -47,25 +52,28 @@ class Account(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _AccountDictRequired = typing.TypedDict(
-    '_AccountDictRequired',
+    "_AccountDictRequired",
     {
-        'username': 'StrictStr',
+        "username": "StrictStr",
     },
 )
 
 _AccountDictOptional = typing.TypedDict(
-    '_AccountDictOptional',
+    "_AccountDictOptional",
     {
-        'id': 'Optional[Int64]',
-        'password': 'Optional[SecretString]',
+        "id": "Optional[Int64]",
+        "password": "Optional[SecretString]",
     },
     total=False,
 )
 
+
 class AccountDict(_AccountDictRequired, _AccountDictOptional):
     """The dict form of :class:`Account`."""
+
 
 Account.model_rebuild(raise_errors=False)

@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -142,7 +144,7 @@ class BaseApi
                 }
             }
         }
-        if ($this->authenticator === null || count($scopes) !== 1) {
+        if (!$this->authenticator instanceof \PetstoreClient\Auth\Authenticator || count($scopes) !== 1) {
             return $this->authenticator;
         }
 
@@ -208,7 +210,7 @@ class BaseApi
      * }|null the authenticator of the call, the state of the callback of its first part that has one,
      *     the credentials it gave before the call and the number of its runs until then
      */
-    private static function challengedOf(?Authenticator $configured): ?array
+    private function challengedOf(?Authenticator $configured): ?array
     {
         if (!$configured instanceof Authenticator) {
             return null;
@@ -265,8 +267,8 @@ class BaseApi
     ): bool {
         /* A server may send several lines, so every line is read, joined as one value. */
         $challenge = ChallengeResponder::toAnswer(implode(', ', $headers->getHeader('www-authenticate')));
-        $given = $challenge !== null
-            && self::isReplayableBody($sentBody)
+        $given = $challenge instanceof \PetstoreClient\Auth\AuthenticationChallenge
+            && $this->isReplayableBody($sentBody)
             && $challenged['responder']->answer(
                 $challenge,
                 $callInfo,
@@ -289,8 +291,8 @@ class BaseApi
             $described->operationId,
             $method,
             $described->urlTemplate,
-            self::urlWithoutQuery($url),
-            self::serverAddress($url),
+            $this->urlWithoutQuery($url),
+            $this->serverAddress($url),
             SystemClock::of($this->apiClient),
             $described->tags,
             $described->summary,
@@ -377,6 +379,7 @@ class BaseApi
      *                                            alternatives of scheme ids that must all be
      *                                            configured. Read only when per-scheme credentials
      *                                            are configured.
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param array<int|string, \Closure(int, ResponseHeaders|null, string|null, string|null, string|null): ApiException> $errorSchemas
      *                                            Factory of the error type of each error schema
      *                                            the operation declares, by declared status (404,
@@ -504,6 +507,7 @@ class BaseApi
      *                                            alternatives of scheme ids that must all be
      *                                            configured. Read only when per-scheme credentials
      *                                            are configured.
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param array<int|string, \Closure(int, ResponseHeaders|null, string|null, string|null, string|null): ApiException> $errorSchemas
      *                                            Factory of the error type of each error schema
      *                                            the operation declares, by declared status (404,
@@ -629,6 +633,7 @@ class BaseApi
      *                                            alternatives of scheme ids that must all be
      *                                            configured. Read only when per-scheme credentials
      *                                            are configured.
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param array<int|string, \Closure(int, ResponseHeaders|null, string|null, string|null, string|null): ApiException> $errorSchemas
      *                                            Factory of the error type of each error schema
      *                                            the operation declares, by declared status (404,
@@ -719,7 +724,7 @@ class BaseApi
             $decoder,
             $options->maxEventBytes ?? 1048576,
             $method,
-            $requestUrl === null ? $path : self::urlWithoutQuery($requestUrl),
+            $requestUrl === null ? $path : $this->urlWithoutQuery($requestUrl),
             $recordSeparated
         );
     }
@@ -775,6 +780,7 @@ class BaseApi
      *                                            alternatives of scheme ids that must all be
      *                                            configured. Read only when per-scheme credentials
      *                                            are configured.
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param array<int|string, \Closure(int, ResponseHeaders|null, string|null, string|null, string|null): ApiException> $errorSchemas
      *                                            Factory of the error type of each error schema
      *                                            the operation declares, by declared status (404,
@@ -901,8 +907,8 @@ class BaseApi
             $options,
             $body !== null,
             $method,
-            self::urlWithoutQuery($requestUrl ?? $path),
-            singleUseBody: !self::isReplayableBody($body),
+            $this->urlWithoutQuery($requestUrl ?? $path),
+            singleUseBody: !$this->isReplayableBody($body),
             clock: $this->apiClient instanceof AbstractApiClient ? $this->apiClient->clock() : null,
             sleeper: $this->apiClient instanceof AbstractApiClient ? $this->apiClient->sleeper() : null,
             jitter: !$this->apiClient instanceof AbstractApiClient || $this->apiClient->usesJitter(),
@@ -1007,6 +1013,7 @@ class BaseApi
      * The request that a call would send first, without sending it and without calling the call hook (D964).
      *
      * @param array<string, mixed> $call        the call as its operation describes it
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param bool                 $eventStream true when the operation opens an event stream, which sends headers of its own
      * @param StreamOptions|null   $streamOptions the settings of the stream, whose last event id the request carries
      *
@@ -1019,6 +1026,7 @@ class BaseApi
     ): BuiltRequest {
         $call = self::invokeApiArguments($call);
         if ($eventStream) {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             $call['headerParams'] = $this->eventStreamHeaders($call['headerParams'], $call['headers'], $call['omitHeaders']);
             $lastEventId = $streamOptions->lastEventId ?? '';
             if ($lastEventId !== '') {
@@ -1043,10 +1051,10 @@ class BaseApi
      * @param string[]              $accepts
      * @param array<string, bool>   $allowReservedKeys
      * @param array<string, string>|null $headers
-     * @param string|null           $rawQuery
      * @param array<string, mixed>|null $extraBody
      * @param array<int|string, string> $successTypes
      * @param array<array-key, mixed> $securityRequirements
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param array<int|string, \Closure(int, ResponseHeaders|null, string|null, string|null, string|null): ApiException> $errorSchemas
      * @param CancellationToken|null $cancellationToken the token of this call, or null for none
      * @param list<string>          $omitHeaders the default headers that the call leaves out
@@ -1129,6 +1137,7 @@ class BaseApi
     }
 
     /**
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * The call path behind {@see invokeCall()}, for {@see invokeApiForResult()} and {@see invokeApiForStream()}: it builds
      * the URL and the headers, runs the call hook and the authentication, and then sends the request
      * either buffered or as a stream.
@@ -1187,6 +1196,7 @@ class BaseApi
      *                                            alternatives of scheme ids that must all be
      *                                            configured. Read only when per-scheme credentials
      *                                            are configured.
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param array<int|string, \Closure(int, ResponseHeaders|null, string|null, string|null, string|null): ApiException> $errorSchemas
      *                                            Factory of the error type of each error schema
      *                                            the operation declares, by declared status (404,
@@ -1246,6 +1256,7 @@ class BaseApi
                 "Invalid maxRetries: must be a non-negative integer (got $maxRetries)"
             );
         }
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         if ($rawQuery !== null && preg_match('/\A(?:[A-Za-z0-9\-._~!$&\'()*+,;=:@\/?]|%[0-9A-Fa-f]{2})*\z/', $rawQuery) !== 1) {
             throw new \InvalidArgumentException(
                 'Invalid raw query: must hold only URL query characters and complete percent-encodings'
@@ -1298,7 +1309,7 @@ class BaseApi
         if ($auth === NoAuth::instance()) {
             $effectiveAuth = null;
         } else {
-            if ($auth !== null) {
+            if ($auth instanceof \PetstoreClient\Auth\Authenticator) {
                 $effectiveAuth = $auth;
             } elseif ($this->schemeAuthenticators !== []) {
                 $effectiveAuth = $this->schemeAuthenticatorFor($securityRequirements);
@@ -1306,13 +1317,13 @@ class BaseApi
                 $effectiveAuth = $this->scopedFallback($securityRequirements);
             }
         }
-        if ($auth !== null && $effectiveAuth instanceof HttpAwareAuthenticator) {
+        if ($auth instanceof \PetstoreClient\Auth\Authenticator && $effectiveAuth instanceof HttpAwareAuthenticator) {
             /* A per-call authenticator never went through the Client
              * constructor, so it has no transport for its token requests yet. */
             $effectiveAuth->setApiClient($this->apiClient);
         }
         /* Read before the credentials are, so that a run of the callback in between is not missed. */
-        $challenged = self::challengedOf($effectiveAuth);
+        $challenged = $this->challengedOf($effectiveAuth);
         if ($effectiveAuth instanceof Authenticator) {
             /* The credentials a challenge callback gave are sent in place of their authenticator, and
              * everything below looks at those. */
@@ -1329,7 +1340,7 @@ class BaseApi
         }
         $url = $this->withDefaultQuery($url, $rawQuery ?? '');
         /* D208: the raw query goes after the encoded query exactly as written. */
-        $url = self::appendRawQuery($url, $rawQuery ?? '');
+        $url = $this->appendRawQuery($url, $rawQuery ?? '');
 
         $isMultipart = $contentType === 'multipart/form-data';
         /* The clock the client was built with: the call hook gets it in CallInfo, and the duration of
@@ -1362,15 +1373,13 @@ class BaseApi
             $url,
         ): array {
             $headers = $this->headerSelector->selectHeaders($accepts, $contentType ?? '', $isMultipart);
-            $headers = self::mergeHeaders(
-                $headers,
-                AbstractApiClient::withoutHeaders($this->config->defaultHeaders, $omitHeaders)
-            );
-            $headers = self::mergeHeaders($headers, $headerParams);
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            $headers = $this->mergeHeaders($headers, AbstractApiClient::withoutHeaders($this->config->defaultHeaders, $omitHeaders));
+            $headers = $this->mergeHeaders($headers, $headerParams);
             if ($effectiveAuth instanceof Authenticator && $headerAuth instanceof Authenticator) {
                 $credential = $newCredential ?? $headerAuth->getAuthHeaders(CancellationScope::current());
                 $newCredential = null;
-                $headers = self::mergeHeaders($headers, $credential);
+                $headers = $this->mergeHeaders($headers, $credential);
                 $cookies = $effectiveAuth->getCookieParams();
                 if ($cookies !== []) {
                     /* RFC 6265 — don't URL-encode cookie name/value; most cookie
@@ -1386,6 +1395,7 @@ class BaseApi
                         }
                         if (preg_match('/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/', $v) !== 1) {
                             throw new \InvalidArgumentException(
+                                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                                 "Cookie value for '$k' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
                             );
                         }
@@ -1397,9 +1407,9 @@ class BaseApi
                 }
                 /* A digest authenticator answers the challenge it remembers (D192). */
                 if ($headerAuth instanceof DigestAuthenticator) {
-                    $answer = $headerAuth->authorization(strtoupper($method), self::requestTarget($url));
+                    $answer = $headerAuth->authorization(strtoupper($method), $this->requestTarget($url));
                     if ($answer !== null) {
-                        $headers = self::mergeHeaders($headers, ['Authorization' => $answer]);
+                        $headers = $this->mergeHeaders($headers, ['Authorization' => $answer]);
                     }
                 }
             }
@@ -1435,11 +1445,12 @@ class BaseApi
             $attemptHeader = $this->apiClient->attemptHeader($omitHeaders);
             $compress = $this->apiClient->compressesRequests($omitHeaders);
         }
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $headersForAttempt = function (int $attempt = 1) use ($buildHeaders, $noBody, $idempotencyHeaders, $attemptHeader): array {
             $ofTheCall = $attemptHeader === null
                 ? $idempotencyHeaders
-                : self::mergeHeaders([$attemptHeader => (string) $attempt], $idempotencyHeaders);
-            $built = self::mergeHeaders($ofTheCall, $buildHeaders());
+                : $this->mergeHeaders([$attemptHeader => (string) $attempt], $idempotencyHeaders);
+            $built = $this->mergeHeaders($ofTheCall, $buildHeaders());
             if ($noBody) {
                 /* No body means no entity: never announce a Content-Type for it. */
                 foreach (array_keys($built) as $name) {
@@ -1465,7 +1476,11 @@ class BaseApi
         /* Asks the challenge callback about a refused call and puts the new credentials on the next send.
          * It returns whether to send the call once more, and the seconds the callback took, which are no
          * part of the call. */
-        $answerChallenge = function (int $status, ResponseHeaders $headers, mixed $sentBody) use (
+        $answerChallenge = function (
+            int $status,
+            ResponseHeaders $headers,
+            mixed $sentBody
+        ) use (
             $challenged,
             $callInfo,
             $clock,
@@ -1475,9 +1490,9 @@ class BaseApi
             if ($challenged === null || ($status !== 401 && $status !== 403)) {
                 return [false, 0.0];
             }
-            $askedAt = self::microseconds($clock);
+            $askedAt = $this->microseconds($clock);
             $answered = $this->answeredByCallback($challenged, $callInfo, $status, $headers, $sentBody);
-            $leftOut = (self::microseconds($clock) - $askedAt) / 1_000_000;
+            $leftOut = ($this->microseconds($clock) - $askedAt) / 1_000_000;
             if (!$answered) {
                 return [false, $leftOut];
             }
@@ -1492,19 +1507,20 @@ class BaseApi
 
             return [true, $leftOut];
         };
-        if ($callHook !== null) {
+        if ($callHook instanceof \PetstoreClient\CallHook) {
             $initialHeaders = $headersForAttempt();
             $headersBeforeHook = $initialHeaders;
             $observer = $callHook->start($callInfo, $initialHeaders);
-            $startedAt = self::microseconds($clock);
+            $startedAt = $this->microseconds($clock);
             $rebuildHeaders = $headersForAttempt;
             $attempts = 0;
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             $headersForAttempt = function (int $attempt = 1) use ($rebuildHeaders, $headersBeforeHook, $initialHeaders, &$attempts): array {
                 if ($attempts++ === 0) {
                     return $initialHeaders;
                 }
 
-                return self::applyHeaderEdits($rebuildHeaders($attempt), $headersBeforeHook, $initialHeaders);
+                return $this->applyHeaderEdits($rebuildHeaders($attempt), $headersBeforeHook, $initialHeaders);
             };
         }
 
@@ -1526,7 +1542,7 @@ class BaseApi
             $requestBodySize = is_string($serializedBody) ? strlen($serializedBody) : null;
 
             if ($build) {
-                $built = self::builtRequest($method, $url, $headersForAttempt(), $serializedBody, $compress);
+                $built = $this->builtRequest($method, $url, $headersForAttempt(), $serializedBody, $compress);
 
                 return new ApiResult(0, $built, '', new ResponseHeaders([]));
             }
@@ -1576,7 +1592,8 @@ class BaseApi
                 /* A challenge callback is asked first (D1124), and a call is sent again once at most. */
                 [$answered, $leftOut] = $answerChallenge($statusCode, $responseHeaders, $serializedBody);
                 if ($answered) {
-                    [$replayTimeout, $replayRetries] = $budget === null ? [null, 0] : $budget($method, $url, $leftOut);
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                    [$replayTimeout, $replayRetries] = $budget instanceof \Closure ? $budget($method, $url, $leftOut) : [null, 0];
                     $response = $this->apiClient instanceof AbstractApiClient
                         ? $this->apiClient->sendWithRetries(
                             $method,
@@ -1595,11 +1612,12 @@ class BaseApi
                     $responseHeaders = $response->headers;
                 }
 
-                if (!$answered
+                if (
+                    !$answered
                     && $response->statusCode === 401
                     && $renewableAuth instanceof Authenticator
                     && $this->renewableAuthenticators($renewableAuth) !== []
-                    && self::isReplayableBody($serializedBody)
+                    && $this->isReplayableBody($serializedBody)
                 ) {
                     /* A revoked or rotated token keeps failing while it is cached.
                      * Drop it, obtain a new one (a refresh grant first) and replay the
@@ -1614,7 +1632,8 @@ class BaseApi
                     if ($retryAuthHeaders !== null) {
                         /* The replay is part of the same call: it runs in the time and with the
                          * retries that the first send left. */
-                        [$replayTimeout, $replayRetries] = $budget === null ? [null, 0] : $budget($method, $url, $leftOut);
+                        /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                        [$replayTimeout, $replayRetries] = $budget instanceof \Closure ? $budget($method, $url, $leftOut) : [null, 0];
                         $replayHeaders = static fn (int $attempt = 1): array => array_merge(
                             $headersForAttempt($attempt),
                             $retryAuthHeaders
@@ -1638,15 +1657,17 @@ class BaseApi
                     }
                 }
 
-                if (!$answered
+                if (
+                    !$answered
                     && $response->statusCode === 401
                     && $renewableAuth instanceof DigestAuthenticator
-                    && self::isReplayableBody($serializedBody)
-                    && self::acceptsChallenge($renewableAuth, $response->headers)
+                    && $this->isReplayableBody($serializedBody)
+                    && $this->acceptsChallenge($renewableAuth, $response->headers)
                 ) {
                     /* HTTP Digest (D192): the challenge is answered and the request
                      * replayed once; a second 401 stands. */
-                    [$replayTimeout, $replayRetries] = $budget === null ? [null, 0] : $budget($method, $url, $leftOut);
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                    [$replayTimeout, $replayRetries] = $budget instanceof \Closure ? $budget($method, $url, $leftOut) : [null, 0];
                     $response = $this->apiClient instanceof AbstractApiClient
                         ? $this->apiClient->sendWithRetries(
                             $method,
@@ -1691,10 +1712,10 @@ class BaseApi
                 $result = new ApiResult($response->statusCode, $data, $response->body, $response->headers);
             }
         } catch (\Throwable $error) {
-            self::finishCall($observer, $statusCode, $responseHeaders, $error, $clock, $startedAt, $requestBodySize);
+            $this->finishCall($observer, $statusCode, $responseHeaders, $error, $clock, $startedAt, $requestBodySize);
             throw $error;
         }
-        self::finishCall($observer, $statusCode, $responseHeaders, null, $clock, $startedAt, $requestBodySize);
+        $this->finishCall($observer, $statusCode, $responseHeaders, null, $clock, $startedAt, $requestBodySize);
 
         return $result;
     }
@@ -1705,7 +1726,8 @@ class BaseApi
      *
      * @param array<string, string> $headers
      */
-    private static function builtRequest(string $method, string $url, array $headers, mixed $body, bool $compress): BuiltRequest
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
+    private function builtRequest(string $method, string $url, array $headers, mixed $body, bool $compress): BuiltRequest
     {
         if (is_array($body) || $body instanceof OrderedParts) {
             [$headers, $body] = AbstractApiClient::encodeMultipart($headers, $body);
@@ -1755,10 +1777,13 @@ class BaseApi
      * Send the request for a stream result: a success hands back the open stream, any other status
      * reads a bounded part of its body, closes it and raises the typed error of a buffered call.
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param \Closure(int=): array<string, string> $headersForAttempt builds the request headers for one attempt, from its number
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param array<int|string, \Closure(int, ResponseHeaders|null, string|null, string|null, string|null): ApiException> $errorSchemas
      * @param array<string, string> $credential the headers the authenticator gave the last attempt
      * @param list<string>          $omitHeaders the default headers of the transport that the call leaves out
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param bool                  $compress    whether the body goes out gzipped; set to false when the server refuses it
      * @param (\Closure(RetryInfo, bool): bool)|null $shouldRetry decides whether a failed attempt is sent again
      * @param \Closure(int, ResponseHeaders, mixed): array{bool, float} $answerChallenge asks the challenge callback
@@ -1816,7 +1841,8 @@ class BaseApi
         }
         if ($answered) {
             $stream->close();
-            [$replayTimeout, $replayRetries] = $budget === null ? [$timeout, $maxRetries] : $budget($method, $url, $leftOut);
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            [$replayTimeout, $replayRetries] = $budget instanceof \Closure ? $budget($method, $url, $leftOut) : [$timeout, $maxRetries];
             $stream = $this->callStreaming(
                 $method,
                 $url,
@@ -1834,11 +1860,12 @@ class BaseApi
             $responseHeaders = $stream->headers;
         }
 
-        if (!$answered
+        if (
+            !$answered
             && $stream->statusCode === 401
             && $effectiveAuth instanceof Authenticator
             && $this->renewableAuthenticators($effectiveAuth) !== []
-            && self::isReplayableBody($serializedBody)
+            && $this->isReplayableBody($serializedBody)
         ) {
             /* The same replay as a buffered call: drop the cached token, obtain a new one and send
              * the request once more. The refused response is closed unread. */
@@ -1850,7 +1877,8 @@ class BaseApi
             }
             if ($retryAuthHeaders !== null) {
                 $stream->close();
-                [$replayTimeout, $replayRetries] = $budget === null ? [$timeout, $maxRetries] : $budget($method, $url, $leftOut);
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
+                [$replayTimeout, $replayRetries] = $budget instanceof \Closure ? $budget($method, $url, $leftOut) : [$timeout, $maxRetries];
                 $stream = $this->callStreaming(
                     $method,
                     $url,
@@ -1869,14 +1897,16 @@ class BaseApi
             }
         }
 
-        if (!$answered
+        if (
+            !$answered
             && $stream->statusCode === 401
             && $effectiveAuth instanceof DigestAuthenticator
-            && self::isReplayableBody($serializedBody)
-            && self::acceptsChallenge($effectiveAuth, $stream->headers)
+            && $this->isReplayableBody($serializedBody)
+            && $this->acceptsChallenge($effectiveAuth, $stream->headers)
         ) {
             $stream->close();
-            [$replayTimeout, $replayRetries] = $budget === null ? [$timeout, $maxRetries] : $budget($method, $url, $leftOut);
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
+            [$replayTimeout, $replayRetries] = $budget instanceof \Closure ? $budget($method, $url, $leftOut) : [$timeout, $maxRetries];
             $stream = $this->callStreaming(
                 $method,
                 $url,
@@ -1952,6 +1982,7 @@ class BaseApi
             );
         }
         if ($this->apiClient instanceof StreamingApiClient) {
+            /* phpcs:ignore Generic.Files.LineLength.TooLong */
             return $this->apiClient->sendStreaming($method, $url, $headers(), $body, $timeout, $maxRetries, $idleTimeoutMs);
         }
 
@@ -1974,7 +2005,7 @@ class BaseApi
      * @param int|null                   $requestBodySize
      *                                               the size of the encoded body in bytes, or null
      */
-    private static function finishCall(
+    private function finishCall(
         ?CallObserver $observer,
         int $statusCode,
         ?ResponseHeaders $headers,
@@ -1983,7 +2014,7 @@ class BaseApi
         int $startedAt,
         ?int $requestBodySize
     ): void {
-        if ($observer === null) {
+        if (!$observer instanceof \PetstoreClient\CallObserver) {
             return;
         }
         try {
@@ -1992,7 +2023,7 @@ class BaseApi
                     $statusCode,
                     $headers,
                     $error,
-                    PreciseDuration::ofMicroseconds(self::microseconds($clock) - $startedAt),
+                    PreciseDuration::ofMicroseconds($this->microseconds($clock) - $startedAt),
                     $requestBodySize
                 )
             );
@@ -2001,7 +2032,7 @@ class BaseApi
     }
 
     /** The instant of a clock in whole microseconds since the epoch. */
-    private static function microseconds(ClockInterface $clock): int
+    private function microseconds(ClockInterface $clock): int
     {
         return (int) $clock->now()->format('Uu');
     }
@@ -2016,7 +2047,7 @@ class BaseApi
      *
      * @return array<string, string> the headers of this attempt with the edits of the hook
      */
-    private static function applyHeaderEdits(array $fresh, array $before, array $after): array
+    private function applyHeaderEdits(array $fresh, array $before, array $after): array
     {
         $fresh = AbstractApiClient::withoutHeaders(
             $fresh,
@@ -2040,7 +2071,7 @@ class BaseApi
     /**
      * The request URL without its query string and fragment.
      */
-    private static function urlWithoutQuery(string $url): string
+    private function urlWithoutQuery(string $url): string
     {
         $end = strcspn($url, '?#');
 
@@ -2051,9 +2082,9 @@ class BaseApi
      * The host of the request URL, lower-case, without port and without the brackets of
      * an IPv6 literal.
      */
-    private static function serverAddress(string $url): string
+    private function serverAddress(string $url): string
     {
-        $host = parse_url(self::urlWithoutQuery($url), PHP_URL_HOST);
+        $host = parse_url($this->urlWithoutQuery($url), PHP_URL_HOST);
 
         return is_string($host) ? strtolower(trim($host, '[]')) : '';
     }
@@ -2070,6 +2101,7 @@ class BaseApi
      * @return mixed the decoded body, or null for an empty body
      * @throws SerializationException when the body cannot be decoded as the return type
      */
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     private function decodeSuccessBody(ApiHttpResponse $response, ?string $returnType, array $successTypes, ?string $operationId = null): mixed
     {
         $data = null;
@@ -2238,7 +2270,7 @@ class BaseApi
      * @param array<string, string> $overrides
      * @return array<string, string>
      */
-    private static function mergeHeaders(array $base, array $overrides): array
+    private function mergeHeaders(array $base, array $overrides): array
     {
         foreach ($overrides as $name => $value) {
             foreach (array_keys($base) as $existing) {
@@ -2256,7 +2288,7 @@ class BaseApi
      * Append a raw query to a URL exactly as written: after `&` when the URL already has a non-empty
      * query, after `?` otherwise; nothing for an empty one.
      */
-    private static function appendRawQuery(string $url, string $rawQuery): string
+    private function appendRawQuery(string $url, string $rawQuery): string
     {
         if ($rawQuery === '') {
             return $url;
@@ -2282,7 +2314,7 @@ class BaseApi
             ARRAY_FILTER_USE_KEY
         );
 
-        return self::appendRawQuery($url, $this->buildQuery($missing));
+        return $this->appendRawQuery($url, $this->buildQuery($missing));
     }
 
     /**
@@ -2331,7 +2363,7 @@ class BaseApi
              * encoded normally. When the key is absent from the set the value
              * encoder is the default one, so encoding is byte-identical. */
             $encodeValue = isset($allowReservedKeys[$k])
-                ? static fn (string $s): string => ValueSerializer::encodeQueryAllowingReserved($s)
+                ? ValueSerializer::encodeQueryAllowingReserved(...)
                 : $encode;
             if (is_array($v)) {
                 foreach ($v as $vv) {
@@ -2339,7 +2371,7 @@ class BaseApi
                         continue;
                     }
                     $qs .= $key;
-                    $qs .= '=' . $encodeValue(self::queryValueText($vv));
+                    $qs .= '=' . $encodeValue($this->queryValueText($vv));
                     $qs .= '&';
                 }
             } else {
@@ -2354,7 +2386,7 @@ class BaseApi
                     continue;
                 }
                 $qs .= $key;
-                $qs .= '=' . $encodeValue(self::queryValueText($v));
+                $qs .= '=' . $encodeValue($this->queryValueText($v));
                 $qs .= '&';
             }
         }
@@ -2368,7 +2400,7 @@ class BaseApi
      * form (so a date-time is RFC 3339 and an enum is its bare value, never a
      * JSON-encoded object or a quoted string); anything else is JSON-encoded.
      */
-    private static function queryValueText(mixed $value): string
+    private function queryValueText(mixed $value): string
     {
         if (self::isFormScalar($value)) {
             return ObjectSerializer::stringify($value);
@@ -2408,8 +2440,7 @@ class BaseApi
         bool $isMultipart,
         bool $rawBody = false,
         array $allowReservedKeys = []
-    ): mixed
-    {
+    ): mixed {
         if ($body === null) {
             return null;
         }
@@ -2556,19 +2587,19 @@ class BaseApi
             $fields[(string) $name] = self::untypedJson($value);
         }
         if ($body === null) {
-            return self::joinObject([], $fields);
+            return $this->joinObject([], $fields);
         }
         $mediaType = strtolower(trim(explode(';', $contentType ?? '')[0]));
         $members = !$notJson
             && is_string($serialized)
             && ($mediaType === '' || $this->headerSelector->isJsonMime($mediaType))
-                ? self::objectMembers($serialized)
+                ? $this->objectMembers($serialized)
                 : null;
         if ($members === null) {
             throw new \InvalidArgumentException('rawBody can only be added to a JSON object body');
         }
 
-        return self::joinObject($members, $fields);
+        return $this->joinObject($members, $fields);
     }
 
     /**
@@ -2607,7 +2638,7 @@ class BaseApi
      * @param list<array{0: string, 1: string, 2: string}> $members the members as written: name, name text, value text
      * @param array<string, string>                        $fields  the field names and their JSON texts
      */
-    private static function joinObject(array $members, array $fields): string
+    private function joinObject(array $members, array $fields): string
     {
         $parts = [];
         $used = [];
@@ -2636,7 +2667,7 @@ class BaseApi
      *                                                           value as written of each member, or null
      *                                                           when the text is not a JSON object
      */
-    private static function objectMembers(string $json): ?array
+    private function objectMembers(string $json): ?array
     {
         $length = strlen($json);
         if ($length < 2 || $json[0] !== '{' || $json[$length - 1] !== '}') {
@@ -2652,13 +2683,13 @@ class BaseApi
             if ($json[$at] !== '"') {
                 return null;
             }
-            $nameEnd = self::jsonStringEnd($json, $at);
+            $nameEnd = $this->jsonStringEnd($json, $at);
             $nameText = substr($json, $at, $nameEnd - $at);
             $name = json_decode($nameText);
             if (!is_string($name) || ($json[$nameEnd] ?? '') !== ':') {
                 return null;
             }
-            $valueEnd = self::jsonValueEnd($json, $nameEnd + 1);
+            $valueEnd = $this->jsonValueEnd($json, $nameEnd + 1);
             $members[] = [$name, $nameText, substr($json, $nameEnd + 1, $valueEnd - $nameEnd - 1)];
             $at = $valueEnd;
         }
@@ -2667,7 +2698,7 @@ class BaseApi
     }
 
     /** The position after the JSON string that starts at the given quote. */
-    private static function jsonStringEnd(string $json, int $from): int
+    private function jsonStringEnd(string $json, int $from): int
     {
         $length = strlen($json);
         for ($at = $from + 1; $at < $length; $at++) {
@@ -2682,14 +2713,14 @@ class BaseApi
     }
 
     /** The position after the JSON value that starts at the given position: a comma or the closing brace. */
-    private static function jsonValueEnd(string $json, int $from): int
+    private function jsonValueEnd(string $json, int $from): int
     {
         $length = strlen($json);
         $depth = 0;
         for ($at = $from; $at < $length; $at++) {
             $char = $json[$at];
             if ($char === '"') {
-                $at = self::jsonStringEnd($json, $at) - 1;
+                $at = $this->jsonStringEnd($json, $at) - 1;
             } elseif ($char === '{' || $char === '[') {
                 $depth++;
             } elseif ($char === '}' || $char === ']') {
@@ -2706,7 +2737,7 @@ class BaseApi
     }
 
     /** The request target of a URL: its path and query, without the scheme and host. */
-    private static function requestTarget(string $url): string
+    private function requestTarget(string $url): string
     {
         $path = parse_url($url, PHP_URL_PATH);
         $query = parse_url($url, PHP_URL_QUERY);
@@ -2719,7 +2750,7 @@ class BaseApi
      *
      * @param ResponseHeaders $headers the response headers
      */
-    private static function acceptsChallenge(DigestAuthenticator $auth, ResponseHeaders $headers): bool
+    private function acceptsChallenge(DigestAuthenticator $auth, ResponseHeaders $headers): bool
     {
         /* A server may send one line per scheme, so every line is read, joined as one value. */
         return $auth->acceptChallenge(implode(', ', $headers->getHeader('www-authenticate')));
@@ -2730,7 +2761,7 @@ class BaseApi
      * bytes, a replayable {@see BodySource}, or a multipart body whose file parts are all replayable.
      * A single-use body source or stream cannot.
      */
-    private static function isReplayableBody(mixed $body): bool
+    private function isReplayableBody(mixed $body): bool
     {
         if ($body instanceof OrderedParts) {
             $body = $body->parts;

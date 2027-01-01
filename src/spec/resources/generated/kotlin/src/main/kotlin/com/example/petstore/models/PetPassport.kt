@@ -12,97 +12,93 @@
 
 package com.example.petstore.models
 
-import java.time.OffsetDateTime
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import java.time.OffsetDateTime
 
 @Serializable
 data class PetPassport(
-  /**
-   * The `pet` property.
-   */
-  @SerialName("pet")
-  val pet: Pet? = null,
-  /**
-   * Base64-encoded primary thumbnail
-   *
-   * Example: `dGVzdC10aHVtYm5haWw=`
-   */
-  @SerialName("thumbnail")
-  val thumbnail: ByteArray? = null,
-  /**
-   * Base64-encoded scans of each passport page
-   */
-  @SerialName("scans")
-  val scans: List<ByteArray>? = null,
-  /**
-   * The `issuedAt` property.
-   */
-  @SerialName("issuedAt")
-  @Contextual
-  val issuedAt: OffsetDateTime? = null,
-  /**
-   * Embedded chip data (OAS 3.1 contentEncoding form) Content media type: application/octet-stream
-   */
-  @SerialName("biometricChip")
-  val biometricChip: ByteArray? = null,
+    /**
+     * The `pet` property.
+     */
+    @SerialName("pet")
+    val pet: Pet? = null,
+    /**
+     * Base64-encoded primary thumbnail
+     *
+     * Example: `dGVzdC10aHVtYm5haWw=`
+     */
+    @SerialName("thumbnail")
+    val thumbnail: ByteArray? = null,
+    /**
+     * Base64-encoded scans of each passport page
+     */
+    @SerialName("scans")
+    val scans: List<ByteArray>? = null,
+    /**
+     * The `issuedAt` property.
+     */
+    @SerialName("issuedAt")
+    @Contextual
+    val issuedAt: OffsetDateTime? = null,
+    /**
+     * Embedded chip data (OAS 3.1 contentEncoding form) Content media type: application/octet-stream
+     */
+    @SerialName("biometricChip")
+    val biometricChip: ByteArray? = null,
 ) {
+    /* Kotlin's synthesized data-class equals/hashCode compare Array and
+     * ByteArray by reference identity (and List<ByteArray> bottoms out in
+     * reference-equal elements), so two instances decoded from identical JSON
+     * would not be equal and would hash differently. The overrides below route
+     * those fields through contentEquals/contentHashCode (element-wise for
+     * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
+     * class would treat 1.5 and 1.50 as different) while every other field keeps
+     * ordinary == semantics. */
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+        other as PetPassport
+        if (pet != other.pet) return false
+        if (thumbnail != null) {
+            if (other.thumbnail == null) return false
+            if (!thumbnail.contentEquals(other.thumbnail)) return false
+        } else if (other.thumbnail != null) {
+            return false
+        }
+        if (scans != null) {
+            if (other.scans == null) return false
+            if (scans.size != other.scans.size) return false
+            if (!scans.zip(other.scans).all { (a, b) -> a.contentEquals(b) }) return false
+        } else if (other.scans != null) {
+            return false
+        }
+        if (issuedAt == null) {
+            if (other.issuedAt != null) return false
+        } else if (!issuedAt.equals(other.issuedAt)) {
+            return false
+        }
+        if (biometricChip != null) {
+            if (other.biometricChip == null) return false
+            if (!biometricChip.contentEquals(other.biometricChip)) return false
+        } else if (other.biometricChip != null) {
+            return false
+        }
+        return true
+    }
 
-  /* Kotlin's synthesized data-class equals/hashCode compare Array and
-   * ByteArray by reference identity (and List<ByteArray> bottoms out in
-   * reference-equal elements), so two instances decoded from identical JSON
-   * would not be equal and would hash differently. The overrides below route
-   * those fields through contentEquals/contentHashCode (element-wise for
-   * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
-   * class would treat 1.5 and 1.50 as different) while every other field keeps
-   * ordinary == semantics. */
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (other == null || this::class != other::class) return false
-    other as PetPassport
-    if (pet != other.pet) return false
-    if (thumbnail != null) {
-      if (other.thumbnail == null) return false
-      if (!thumbnail.contentEquals(other.thumbnail)) return false
-    } else if (other.thumbnail != null) {
-      return false
+    override fun hashCode(): Int {
+        var result = 0
+        result = 31 * result + (pet?.hashCode() ?: 0)
+        result = 31 * result + (thumbnail?.contentHashCode() ?: 0)
+        result = 31 * result + (scans?.fold(0) { acc, e -> 31 * acc + e.contentHashCode() } ?: 0)
+        result = 31 * result + (issuedAt?.hashCode() ?: 0)
+        result = 31 * result + (biometricChip?.contentHashCode() ?: 0)
+        return result
     }
-    if (scans != null) {
-      if (other.scans == null) return false
-      if (scans.size != other.scans.size) return false
-      if (!scans.zip(other.scans).all { (a, b) -> a.contentEquals(b) }) return false
-    } else if (other.scans != null) {
-      return false
-    }
-    if (issuedAt == null) {
-      if (other.issuedAt != null) return false
-    } else if (!issuedAt.equals(other.issuedAt)) {
-      return false
-    }
-    if (biometricChip != null) {
-      if (other.biometricChip == null) return false
-      if (!biometricChip.contentEquals(other.biometricChip)) return false
-    } else if (other.biometricChip != null) {
-      return false
-    }
-    return true
-  }
-
-  override fun hashCode(): Int {
-    var result = 0
-    result = 31 * result + (pet?.hashCode() ?: 0)
-    result = 31 * result + (thumbnail?.contentHashCode() ?: 0)
-    result = 31 * result + (scans?.fold(0) { acc, e -> 31 * acc + e.contentHashCode() } ?: 0)
-    result = 31 * result + (issuedAt?.hashCode() ?: 0)
-    result = 31 * result + (biometricChip?.contentHashCode() ?: 0)
-    return result
-  }
 
   /* The synthesized data-class toString prints ByteArray fields as an
    * identity hash (`[B@1b6d3586`), omits the @Transient additionalProperties
@@ -110,20 +106,20 @@ data class PetPassport(
    * data-class shape but renders byte data by content, containers
    * element-wise and appends additionalProperties. A `format: password`
    * property prints as `***`. */
-  override fun toString(): String =
-    listOf(
-      "pet=" + renderForToString(pet),
-      "thumbnail=" + renderForToString(thumbnail),
-      "scans=" + renderForToString(scans),
-      "issuedAt=" + renderForToString(issuedAt),
-      "biometricChip=" + renderForToString(biometricChip),
-    ).joinToString(", ", "PetPassport(", ")")
+    override fun toString(): String =
+        listOf(
+            "pet=" + renderForToString(pet),
+            "thumbnail=" + renderForToString(thumbnail),
+            "scans=" + renderForToString(scans),
+            "issuedAt=" + renderForToString(issuedAt),
+            "biometricChip=" + renderForToString(biometricChip),
+        ).joinToString(", ", "PetPassport(", ")")
 
-  private fun renderForToString(value: Any?): String =
-    when (value) {
-      is ByteArray -> value.contentToString()
-      is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
-      is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> value.toString()
-    }
+    private fun renderForToString(value: Any?): String =
+        when (value) {
+            is ByteArray -> value.contentToString()
+            is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
+            is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> value.toString()
+        }
 }

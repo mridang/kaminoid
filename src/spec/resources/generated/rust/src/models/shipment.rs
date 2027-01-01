@@ -22,7 +22,7 @@ pub struct Shipment {
 
 impl Shipment {
     /// Creates a new Shipment instance with required parameters.
-    pub fn new(kind: String, ) -> Self {
+    pub fn new(kind: String) -> Self {
         Self {
             kind,
             customs_code: None,

@@ -32,7 +32,7 @@ pub struct Circle {
 
 impl Circle {
     /// Creates a new Circle instance with required parameters.
-    pub fn new(radius: f64, ) -> Self {
+    pub fn new(radius: f64) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             shape_type: "Circle".to_string(),

@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,7 +17,6 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** DossierLifetime. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DossierLifetime.Builder.class)
 public class DossierLifetime {
 
@@ -73,16 +73,12 @@ public class DossierLifetime {
     }
   }
 
-  /**
-   * The {@code seconds} property.
-   */
+  /** The {@code seconds} property. */
   @JsonProperty("seconds")
   @Nullable
   public final DossierSeconds seconds;
 
-  /**
-   * The {@code channels} property.
-   */
+  /** The {@code channels} property. */
   @JsonProperty("channels")
   @Nullable
   public final List<ChannelsEnum> channels;
@@ -97,10 +93,11 @@ public class DossierLifetime {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DossierLifetime(Builder builder) {
     builder.requireNullableProperties();
-    this.seconds =
-        builder.seconds;
+    this.seconds = builder.seconds;
     this.channels =
-        builder.channels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.channels));
+        builder.channels == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.channels));
   }
 
   /**
@@ -113,8 +110,8 @@ public class DossierLifetime {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -135,7 +132,11 @@ public class DossierLifetime {
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
     @Nullable private DossierSeconds seconds;
-    @Nullable private List<ChannelsEnum> channels = new java.util.ArrayList<>(java.util.List.of(ChannelsEnum.PORTAL, ChannelsEnum.EVENT, ChannelsEnum.COURIER));
+
+    @Nullable
+    private List<ChannelsEnum> channels =
+        new java.util.ArrayList<>(
+            java.util.List.of(ChannelsEnum.PORTAL, ChannelsEnum.EVENT, ChannelsEnum.COURIER));
 
     private Builder() {}
 
@@ -159,13 +160,15 @@ public class DossierLifetime {
      */
     @JsonProperty("channels")
     public Builder channels(@Nullable List<ChannelsEnum> channels) {
-      this.channels = channels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(channels));
+      this.channels =
+          channels == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(channels));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -192,12 +195,14 @@ public class DossierLifetime {
     if (!(o instanceof DossierLifetime other)) {
       return false;
     }
-    return java.util.Objects.equals(this.seconds, other.seconds) && com.example.petstore.ObjectSerializer.structuralEquals(this.channels, other.channels);
+    return java.util.Objects.equals(this.seconds, other.seconds)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.channels, other.channels);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(seconds, com.example.petstore.ObjectSerializer.structuralHashCode(channels));
+    return java.util.Objects.hash(
+        seconds, com.example.petstore.ObjectSerializer.structuralHashCode(channels));
   }
 
   @Override
@@ -205,7 +210,8 @@ public class DossierLifetime {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("seconds=").append(seconds);
-    sb.append(", channels=").append(com.example.petstore.ObjectSerializer.structuralToString(channels));
+    sb.append(", channels=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(channels));
     sb.append("}");
     return sb.toString();
   }

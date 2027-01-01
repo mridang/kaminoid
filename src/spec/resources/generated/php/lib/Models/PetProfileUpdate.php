@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -11,12 +13,13 @@
  */
 
 declare(strict_types=1);
+
 namespace PetstoreClient\Models;
 
 use PetstoreClient\SecretString;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-class PetProfileUpdate implements \Ds\Hashable
+class PetProfileUpdate implements \Ds\Hashable, \Stringable
 {
     /**
      * The `format: byte` properties: they hold raw bytes and the serializer
@@ -129,6 +132,7 @@ class PetProfileUpdate implements \Ds\Hashable
         float|\PetstoreClient\PatchValue|null $weight = \PetstoreClient\PatchValue::Absent,
         \DateTime|\PetstoreClient\PatchValue|null $birthday = \PetstoreClient\PatchValue::Absent,
         \DateTime|\PetstoreClient\PatchValue|null $checkedAt = \PetstoreClient\PatchValue::Absent,
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         PetProfileUpdateTemperamentEnum|\PetstoreClient\PatchValue|null $temperament = \PetstoreClient\PatchValue::Absent,
         \Ds\Vector|\PetstoreClient\PatchValue|null $aliases = \PetstoreClient\PatchValue::Absent,
         SecretString|\PetstoreClient\PatchValue|null $accessCode = \PetstoreClient\PatchValue::Absent,
@@ -137,8 +141,10 @@ class PetProfileUpdate implements \Ds\Hashable
         \DateInterval|\PetstoreClient\PatchValue|null $walkTime = \PetstoreClient\PatchValue::Absent,
         string|\PetstoreClient\PatchValue|null $pawPrint = \PetstoreClient\PatchValue::Absent,
         string|\PetstoreClient\PatchValue|null $motto = \PetstoreClient\PatchValue::Absent,
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         \PetstoreClient\Models\PetKeeperUpdate|\PetstoreClient\PatchValue|null $keeper = \PetstoreClient\PatchValue::Absent,
         ?bool $listed = null,
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         \PetstoreClient\Models\PetTreatUpdate|\PetstoreClient\PatchValue|null $treat = \PetstoreClient\PatchValue::Absent,
         ?object $notes = \PetstoreClient\PatchValue::Absent,
         ?\PetstoreClient\Models\PetKennelUpdate $kennel = null,
@@ -331,6 +337,7 @@ class PetProfileUpdate implements \Ds\Hashable
     /**
      * The constructor arguments of this model by name, which every copy spreads.
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @return array{nickname: string|\PetstoreClient\PatchValue|null, weight: float|\PetstoreClient\PatchValue|null, birthday: \DateTime|\PetstoreClient\PatchValue|null, checkedAt: \DateTime|\PetstoreClient\PatchValue|null, temperament: PetProfileUpdateTemperamentEnum|\PetstoreClient\PatchValue|null, aliases: \Ds\Vector<string>|null|\PetstoreClient\PatchValue, accessCode: SecretString|\PetstoreClient\PatchValue|null, trackerId: \Symfony\Component\Uid\Uuid|\PetstoreClient\PatchValue|null, insuredFor: \Brick\Math\BigDecimal|\PetstoreClient\PatchValue|null, walkTime: \DateInterval|\PetstoreClient\PatchValue|null, pawPrint: string|\PetstoreClient\PatchValue|null, motto: string|\PetstoreClient\PatchValue|null, keeper: \PetstoreClient\Models\PetKeeperUpdate|\PetstoreClient\PatchValue|null, listed: ?bool, treat: \PetstoreClient\Models\PetTreatUpdate|\PetstoreClient\PatchValue|null, notes: ?object, kennel: ?\PetstoreClient\Models\PetKennelUpdate}
      */
     private function values(): array
@@ -413,7 +420,7 @@ class PetProfileUpdate implements \Ds\Hashable
     {
         $parts = [];
         foreach (get_object_vars($this) as $name => $value) {
-            $masked = in_array($name, ['accessCode', ], true);
+            $masked = $name === 'accessCode';
             $parts[] = $name . '=' . ($masked && $value !== null
                 ? '***'
                 : \PetstoreClient\ObjectSerializer::describeValue($value));
@@ -430,7 +437,7 @@ class PetProfileUpdate implements \Ds\Hashable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === $this::class
+            && $other::class === static::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -440,7 +447,7 @@ class PetProfileUpdate implements \Ds\Hashable
      */
     public function hash(): mixed
     {
-        $parts = [$this::class];
+        $parts = [static::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -449,5 +456,4 @@ class PetProfileUpdate implements \Ds\Hashable
 
         return md5(implode("\0", $parts));
     }
-
 }

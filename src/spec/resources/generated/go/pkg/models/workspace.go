@@ -21,7 +21,7 @@ import (
 type WorkspaceOutcomeEnum string
 
 const (
-	WorkspaceOutcomeEnumReservedName WorkspaceOutcomeEnum = "reserved_name"
+	WorkspaceOutcomeEnumReservedName   WorkspaceOutcomeEnum = "reserved_name"
 	WorkspaceOutcomeEnumInvalidProfile WorkspaceOutcomeEnum = "invalid_profile"
 )
 
@@ -78,20 +78,20 @@ func (v WorkspaceOutcomeEnum) MarshalJSON() ([]byte, error) {
 }
 
 type Workspace struct {
-	Accept *string `json:"accept,omitempty"`
-	Attachment *File `json:"attachment,omitempty"`
-	Worker *Thread `json:"worker,omitempty"`
-	Stage *Environment `json:"stage,omitempty"`
-	Fallback *ModelDefault `json:"fallback,omitempty"`
-	Channels *WorkspaceChannels `json:"channels,omitempty"`
-	Span *ModelRange `json:"span,omitempty"`
-	Route *Network `json:"route,omitempty"`
-	Parcels *ParcelList `json:"parcels,omitempty"`
-	Seal *ParcelSeal `json:"seal,omitempty"`
-	Engine *Runtime `json:"engine,omitempty"`
-	Host *Platform `json:"host,omitempty"`
-	IPAM *IPAM `json:"IPAM,omitempty"`
-	Outcome *WorkspaceOutcomeEnum `json:"outcome,omitempty"`
+	Accept     *string               `json:"accept,omitempty"`
+	Attachment *File                 `json:"attachment,omitempty"`
+	Worker     *Thread               `json:"worker,omitempty"`
+	Stage      *Environment          `json:"stage,omitempty"`
+	Fallback   *ModelDefault         `json:"fallback,omitempty"`
+	Channels   *WorkspaceChannels    `json:"channels,omitempty"`
+	Span       *ModelRange           `json:"span,omitempty"`
+	Route      *Network              `json:"route,omitempty"`
+	Parcels    *ParcelList           `json:"parcels,omitempty"`
+	Seal       *ParcelSeal           `json:"seal,omitempty"`
+	Engine     *Runtime              `json:"engine,omitempty"`
+	Host       *Platform             `json:"host,omitempty"`
+	IPAM       *IPAM                 `json:"IPAM,omitempty"`
+	Outcome    *WorkspaceOutcomeEnum `json:"outcome,omitempty"`
 }
 
 // Equal reports whether this Workspace is value-equal to other.
@@ -283,8 +283,7 @@ func (o Workspace) WithoutOutcome() Workspace {
 
 // NewWorkspace creates a new Workspace instance.
 func NewWorkspace() *Workspace {
-	return &Workspace{
-	}
+	return &Workspace{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

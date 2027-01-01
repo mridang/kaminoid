@@ -28,7 +28,9 @@ defmodule PetstoreClient.HeaderSelector do
 
     A map of header names to values.
   """
-  @spec select_headers([String.t()] | nil, String.t(), boolean()) :: %{optional(String.t()) => String.t()}
+  @spec select_headers([String.t()] | nil, String.t(), boolean()) :: %{
+          optional(String.t()) => String.t()
+        }
   def select_headers(accept, content_type, is_multipart) do
     headers = %{}
 
@@ -42,7 +44,11 @@ defmodule PetstoreClient.HeaderSelector do
       if is_multipart do
         headers
       else
-        ct = if is_nil(content_type) or content_type == "", do: "application/json", else: content_type
+        ct =
+          if is_nil(content_type) or content_type == "",
+            do: "application/json",
+            else: content_type
+
         Map.put(headers, "Content-Type", ct)
       end
 

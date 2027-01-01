@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Result do
       ok: "boolean()"
     }
   end
-
 end

@@ -24,7 +24,10 @@ pub struct ApprovedAdoption {
      * can read it without unwrapping. */
     #[serde(rename = "outcome", default = "default_outcome")]
     pub outcome: String,
-    #[serde(rename = "adoptionId", deserialize_with = "crate::object_serializer::canonical_uuid::deserialize")]
+    #[serde(
+        rename = "adoptionId",
+        deserialize_with = "crate::object_serializer::canonical_uuid::deserialize"
+    )]
     pub adoption_id: uuid::Uuid,
     #[serde(rename = "approvedAt")]
     pub approved_at: crate::date_time::DateTime,
@@ -32,7 +35,7 @@ pub struct ApprovedAdoption {
 
 impl ApprovedAdoption {
     /// Creates a new ApprovedAdoption instance with required parameters.
-    pub fn new(adoption_id: uuid::Uuid, approved_at: crate::date_time::DateTime, ) -> Self {
+    pub fn new(adoption_id: uuid::Uuid, approved_at: crate::date_time::DateTime) -> Self {
         Self {
             /* Auto-set discriminator from oneOf mapping. */
             outcome: "approved".to_string(),

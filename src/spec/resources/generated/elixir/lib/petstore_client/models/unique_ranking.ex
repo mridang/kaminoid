@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.UniqueRanking do
       labels: "MapSet.t(Label)"
     }
   end
-
 end

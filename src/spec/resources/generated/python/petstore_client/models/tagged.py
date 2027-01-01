@@ -9,33 +9,31 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from typing import List
-from typing import Optional
-from decimal import Decimal
 from enum import Enum
+from typing import List, Optional
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class TaggedModesEnum(str, Enum):
     """Tagged - modes"""
 
-    LOW = 'low'
-    HIGH = 'high'
+    LOW = "low"
+    HIGH = "high"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
+
 
 class Tagged(ApiModel):
     """
     Tagged
     """
 
-    modes: Optional[List[TaggedModesEnum]] = Field(default=None, alias='modes')
+    modes: Optional[List[TaggedModesEnum]] = Field(default=None, alias="modes")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -50,12 +48,13 @@ class Tagged(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 TaggedDict = typing.TypedDict(
-    'TaggedDict',
+    "TaggedDict",
     {
-        'modes': 'Optional[List[TaggedModesEnum]]',
+        "modes": "Optional[List[TaggedModesEnum]]",
     },
     total=False,
 )

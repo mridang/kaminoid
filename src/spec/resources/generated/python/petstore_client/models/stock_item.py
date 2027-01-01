@@ -9,26 +9,27 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int32
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import List, Optional
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, Int32, hash_model
+
 
 class StockItem(ApiModel):
     """
     StockItem
     """
 
-    priority: Priority = Field(alias='priority')
-    availability: Optional[Availability] = Field(default_factory=lambda: Availability.ON_HOLD, alias='availability')
-    matrix: Optional[List[List[Int32]]] = Field(default=None, alias='matrix', description="Quantity grid as an array of integer arrays")
+    priority: Priority = Field(alias="priority")
+    availability: Optional[Availability] = Field(
+        default_factory=lambda: Availability.ON_HOLD, alias="availability"
+    )
+    matrix: Optional[List[List[Int32]]] = Field(
+        default=None,
+        alias="matrix",
+        description="Quantity grid as an array of integer arrays",
+    )
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -43,26 +44,29 @@ class StockItem(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _StockItemDictRequired = typing.TypedDict(
-    '_StockItemDictRequired',
+    "_StockItemDictRequired",
     {
-        'priority': 'Priority',
+        "priority": "Priority",
     },
 )
 
 _StockItemDictOptional = typing.TypedDict(
-    '_StockItemDictOptional',
+    "_StockItemDictOptional",
     {
-        'availability': 'Optional[Availability]',
-        'matrix': 'Optional[List[List[Int32]]]',
+        "availability": "Optional[Availability]",
+        "matrix": "Optional[List[List[Int32]]]",
     },
     total=False,
 )
 
+
 class StockItemDict(_StockItemDictRequired, _StockItemDictOptional):
     """The dict form of :class:`StockItem`."""
+
 
 from petstore_client.models.availability import Availability
 from petstore_client.models.priority import Priority

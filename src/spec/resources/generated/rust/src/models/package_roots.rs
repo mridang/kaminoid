@@ -44,7 +44,9 @@ impl<'de> serde::Deserialize<'de> for PackageRootsKindEnum {
             "alpha" => Ok(PackageRootsKindEnum::Alpha),
             "beta" => Ok(PackageRootsKindEnum::Beta),
             "node" => Ok(PackageRootsKindEnum::Node),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum PackageRootsKindEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum PackageRootsKindEnum"
+            ))),
         }
     }
 }
@@ -74,7 +76,9 @@ impl<'de> serde::Deserialize<'de> for PackageRootsUiControlEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "input" => Ok(PackageRootsUiControlEnum::Input),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum PackageRootsUiControlEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum PackageRootsUiControlEnum"
+            ))),
         }
     }
 }
@@ -97,13 +101,17 @@ pub struct PackageRoots {
     pub system: String,
     #[serde(rename = "kind", skip_serializing_if = "Option::is_none")]
     pub kind: Option<PackageRootsKindEnum>,
-    #[serde(rename = "ui:control", default = "default_ui_control", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "ui:control",
+        default = "default_ui_control",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub ui_control: Option<PackageRootsUiControlEnum>,
 }
 
 impl PackageRoots {
     /// Creates a new PackageRoots instance with required parameters.
-    pub fn new(java: String, system: String, ) -> Self {
+    pub fn new(java: String, system: String) -> Self {
         Self {
             java,
             system,

@@ -12,7 +12,6 @@
 # :nodoc:
 module Petstore::Client
   module Api
-
     # Server type for the get_external_pet_info operation.
     class GetExternalPetInfoServer
       # @return [String] the server URL
@@ -69,9 +68,7 @@ module Petstore::Client
       def initialize(region:)
         super()
         allowed = [GetMultiServerPetInfoServerRegionalRegion::US, GetMultiServerPetInfoServerRegionalRegion::EU, GetMultiServerPetInfoServerRegionalRegion::AP]
-        unless allowed.include?(region)
-          raise ArgumentError, format("Invalid value '%<value>s' for server variable 'region'. Allowed values: [%<allowed>s]", value: region, allowed: allowed.join(', '))
-        end
+        raise ArgumentError, format("Invalid value '%<value>s' for server variable 'region'. Allowed values: [%<allowed>s]", value: region, allowed: allowed.join(', ')) unless allowed.include?(region)
 
         @region = region
       end
@@ -92,15 +89,11 @@ module Petstore::Client
       def initialize(region:, channel:)
         super()
         allowed = [GetMultiServerPetInfoServerMirrorRegion::US, GetMultiServerPetInfoServerMirrorRegion::EU]
-        unless allowed.include?(region)
-          raise ArgumentError, format("Invalid value '%<value>s' for server variable 'region'. Allowed values: [%<allowed>s]", value: region, allowed: allowed.join(', '))
-        end
+        raise ArgumentError, format("Invalid value '%<value>s' for server variable 'region'. Allowed values: [%<allowed>s]", value: region, allowed: allowed.join(', ')) unless allowed.include?(region)
 
         @region = region
         allowed = [GetMultiServerPetInfoServerChannel::A_B, GetMultiServerPetInfoServerChannel::IT_S]
-        unless allowed.include?(channel)
-          raise ArgumentError, format("Invalid value '%<value>s' for server variable 'channel'. Allowed values: [%<allowed>s]", value: channel, allowed: allowed.join(', '))
-        end
+        raise ArgumentError, format("Invalid value '%<value>s' for server variable 'channel'. Allowed values: [%<allowed>s]", value: channel, allowed: allowed.join(', ')) unless allowed.include?(channel)
 
         @channel = channel
       end
@@ -157,15 +150,11 @@ module Petstore::Client
       def initialize(environment:, version:)
         super()
         allowed = [GetStagingPetInfoServerEnvironment::STAGING, GetStagingPetInfoServerEnvironment::SANDBOX]
-        unless allowed.include?(environment)
-          raise ArgumentError, format("Invalid value '%<value>s' for server variable 'environment'. Allowed values: [%<allowed>s]", value: environment, allowed: allowed.join(', '))
-        end
+        raise ArgumentError, format("Invalid value '%<value>s' for server variable 'environment'. Allowed values: [%<allowed>s]", value: environment, allowed: allowed.join(', ')) unless allowed.include?(environment)
 
         @environment = environment
         allowed = [GetStagingPetInfoServerVersion::V2, GetStagingPetInfoServerVersion::V3]
-        unless allowed.include?(version)
-          raise ArgumentError, format("Invalid value '%<value>s' for server variable 'version'. Allowed values: [%<allowed>s]", value: version, allowed: allowed.join(', '))
-        end
+        raise ArgumentError, format("Invalid value '%<value>s' for server variable 'version'. Allowed values: [%<allowed>s]", value: version, allowed: allowed.join(', ')) unless allowed.include?(version)
 
         @version = version
       end
@@ -198,7 +187,7 @@ module Petstore::Client
         summary: 'Add a new pet to the store',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'apiKeyHeader', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :ADD_PET_METADATA
 
@@ -326,7 +315,7 @@ module Petstore::Client
         summary: 'Add a label to a pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :ADD_PET_LABEL_METADATA
 
@@ -432,7 +421,7 @@ module Petstore::Client
         summary: 'Add a label to a pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :ADD_PET_LABEL_FORM_METADATA
 
@@ -537,7 +526,7 @@ module Petstore::Client
         summary: 'Add photos to the pet\'s gallery',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :ADD_PET_PHOTOS_METADATA
 
@@ -674,7 +663,7 @@ module Petstore::Client
         summary: 'Record a treatment for a pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petstore_auth', scopes: ['write:pets'])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :ADD_PET_TREATMENT_METADATA
 
@@ -805,7 +794,7 @@ module Petstore::Client
         summary: 'Appends a note to a pet, where every option is optional and the body is a form',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :APPEND_PET_NOTE_METADATA
 
@@ -895,7 +884,7 @@ module Petstore::Client
         summary: 'Attach files in a multipart/mixed request',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :ATTACH_PET_FILES_METADATA
 
@@ -1021,7 +1010,7 @@ module Petstore::Client
         summary: 'Upload an image whose content type the caller chooses',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :ATTACH_PET_IMAGE_METADATA
 
@@ -1147,7 +1136,7 @@ module Petstore::Client
         summary: 'Create an adoption request',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'adoptionAuth', scopes: ['adoptions:write'])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :CREATE_ADOPTION_METADATA
 
@@ -1270,7 +1259,7 @@ module Petstore::Client
         summary: 'Deletes a pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'adminBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'machineAuth', scopes: ['pets:write'])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :DELETE_PET_METADATA
 
@@ -1338,9 +1327,8 @@ module Petstore::Client
           # Cookie request header. Pass the raw value through without
           # URL-encoding, mirroring the auth path.
           cookie_value = ::Petstore::Client::ValueSerializer.serialize_styled('api_key', options.api_key, :cookie, 'string', nil, 'form', true).to_s
-          unless cookie_value.match?(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
-            raise ArgumentError, "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
-          end
+          raise ArgumentError, "Cookie value for 'api_key' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it" unless cookie_value.match?(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
+
           cookie_parts << "api_key=#{cookie_value}"
         end
         header_params['Cookie'] = cookie_parts.join('; ') unless cookie_parts.empty?
@@ -1377,7 +1365,7 @@ module Petstore::Client
         summary: 'Download a vet document',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :DOWNLOAD_PET_DOCUMENT_METADATA
 
@@ -1492,7 +1480,7 @@ module Petstore::Client
         summary: 'List pets born on a given date',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :FIND_PETS_BORN_ON_METADATA
 
@@ -1763,7 +1751,7 @@ module Petstore::Client
         summary: 'Get external pet info',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_EXTERNAL_PET_INFO_METADATA
 
@@ -1887,7 +1875,7 @@ module Petstore::Client
         summary: 'Get multi-server pet info',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_MULTI_SERVER_PET_INFO_METADATA
 
@@ -2011,7 +1999,7 @@ module Petstore::Client
         summary: 'Get the pet\'s profile photo',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_AVATAR_METADATA
 
@@ -2118,7 +2106,7 @@ module Petstore::Client
         summary: 'Get the pet\'s avatar thumbnail as base64',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_AVATAR_THUMBNAIL_METADATA
 
@@ -2242,7 +2230,7 @@ module Petstore::Client
         summary: 'Find pet by ID',
         deprecated: true,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_BY_ID_METADATA
 
@@ -2394,7 +2382,7 @@ module Petstore::Client
         summary: 'Look up a pet by name (simple string path param + required query)',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_BY_NAME_METADATA
 
@@ -2545,7 +2533,7 @@ module Petstore::Client
         summary: 'Look up a pet by note (required query parameters whose value may be null)',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_BY_NOTE_METADATA
 
@@ -2816,7 +2804,7 @@ module Petstore::Client
         summary: 'Get a photo or its metadata',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_PHOTO_METADATA
 
@@ -2931,7 +2919,7 @@ module Petstore::Client
         summary: 'Get a photo or its metadata',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_PHOTO_JPEG_METADATA
 
@@ -3046,7 +3034,7 @@ module Petstore::Client
         summary: 'Get a photo or its metadata',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_PHOTO_PNG_METADATA
 
@@ -3161,7 +3149,7 @@ module Petstore::Client
         summary: 'Get a <plain> "text" summary & it\'s short',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_SUMMARY_METADATA
 
@@ -3290,9 +3278,8 @@ module Petstore::Client
           # Cookie request header. Pass the raw value through without
           # URL-encoding, mirroring the auth path.
           cookie_value = ::Petstore::Client::ValueSerializer.serialize_styled('session', options.session, :cookie, 'string', nil, 'form', true).to_s
-          unless cookie_value.match?(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
-            raise ArgumentError, "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
-          end
+          raise ArgumentError, "Cookie value for 'session' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it" unless cookie_value.match?(/\A[!\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]*\z/)
+
           cookie_parts << "session=#{cookie_value}"
         end
         header_params['Cookie'] = cookie_parts.join('; ') unless cookie_parts.empty?
@@ -3329,7 +3316,7 @@ module Petstore::Client
         summary: 'Get a tag for a pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_PET_TAG_METADATA
 
@@ -3519,7 +3506,7 @@ module Petstore::Client
         summary: 'Get staging pet info',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :GET_STAGING_PET_INFO_METADATA
 
@@ -3643,7 +3630,7 @@ module Petstore::Client
         summary: 'Lists archived pets; it looks paged, and the generator option says it is not',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_ARCHIVE_METADATA
 
@@ -3759,7 +3746,7 @@ module Petstore::Client
         summary: 'Lists the pet catalog one page at a time with a next-cursor token',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_CATALOG_METADATA
 
@@ -3914,7 +3901,7 @@ module Petstore::Client
         summary: 'Lists pet events; only the generator option says it is paged',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_EVENTS_METADATA
 
@@ -4053,7 +4040,7 @@ module Petstore::Client
         summary: 'Lists the pet feed one page at a time with a Link header',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_FEED_METADATA
 
@@ -4200,7 +4187,7 @@ module Petstore::Client
         summary: 'Finds pets and their owners; two lists make it ambiguous, so it is not paged',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_MATCHES_METADATA
 
@@ -4316,7 +4303,7 @@ module Petstore::Client
         summary: 'Lists pets with the URL of the next page in the body',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_NEXT_URL_METADATA
 
@@ -4608,7 +4595,7 @@ module Petstore::Client
         summary: 'Lists pets by offset and limit; the list ends on an empty page',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_OFFSETS_METADATA
 
@@ -4755,7 +4742,7 @@ module Petstore::Client
         summary: 'Lists pets one numbered page at a time; the list ends on an empty page',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PET_PAGE_NUMBERS_METADATA
 
@@ -4902,7 +4889,7 @@ module Petstore::Client
         summary: 'Lists pets after the id of the last one; the has_more flag says when the list ends',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :LIST_PETS_AFTER_METADATA
 
@@ -5050,7 +5037,7 @@ module Petstore::Client
         summary: 'Post a note in either JSON or XML',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :POST_NOTE_METADATA
 
@@ -5139,7 +5126,7 @@ module Petstore::Client
         summary: 'Post a note in either JSON or XML',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :POST_NOTE_XML_METADATA
 
@@ -5228,7 +5215,7 @@ module Petstore::Client
         summary: 'Reads a pet as a machine client',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'machineAuth', scopes: ['pets:read'])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :READ_PET_AS_MACHINE_METADATA
 
@@ -5353,7 +5340,7 @@ module Petstore::Client
         summary: 'Records a catalog entry whose model name is long enough to exceed 140 columns when fully qualified',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :RECORD_PET_CATALOG_ENTRY_METADATA
 
@@ -5453,7 +5440,7 @@ module Petstore::Client
         summary: 'Registers a callback for a pet, with a uri query parameter and a required uri form field',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :REGISTER_PET_WEBHOOK_METADATA
 
@@ -5578,7 +5565,7 @@ module Petstore::Client
         summary: 'Schedule a reminder for a pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :SCHEDULE_PET_REMINDER_METADATA
 
@@ -5890,7 +5877,7 @@ module Petstore::Client
         summary: 'Set the pet\'s profile photo',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :SET_PET_AVATAR_METADATA
 
@@ -5996,7 +5983,7 @@ module Petstore::Client
         summary: 'Set the pet\'s profile photo',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :SET_PET_AVATAR_JPEG_METADATA
 
@@ -6103,7 +6090,7 @@ module Petstore::Client
         summary: 'Set the pet\'s profile photo',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :SET_PET_AVATAR_PNG_METADATA
 
@@ -6210,7 +6197,7 @@ module Petstore::Client
         summary: 'Set the pet\'s avatar thumbnail as base64',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :SET_PET_AVATAR_THUMBNAIL_METADATA
 
@@ -6316,7 +6303,7 @@ module Petstore::Client
         summary: 'Update a pet\'s notification preferences',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :SET_PET_PREFERENCES_METADATA
 
@@ -6473,7 +6460,7 @@ module Petstore::Client
         summary: 'Update an existing pet',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :UPDATE_PET_METADATA
 
@@ -6614,7 +6601,7 @@ module Petstore::Client
         summary: 'Update a part of a pet\'s profile',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :UPDATE_PET_PROFILE_METADATA
 
@@ -6715,7 +6702,7 @@ module Petstore::Client
         summary: 'Upload the pet\'s adoption certificate',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :UPLOAD_PET_CERTIFICATE_METADATA
 
@@ -6846,7 +6833,7 @@ module Petstore::Client
         summary: 'Attach a vet document or health record',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :UPLOAD_PET_DOCUMENT_METADATA
 
@@ -6983,7 +6970,7 @@ module Petstore::Client
         summary: 'Attach a vet document or health record',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :UPLOAD_PET_DOCUMENT_OCTET_METADATA
 
@@ -7122,7 +7109,7 @@ module Petstore::Client
         summary: 'Upload a scan of the pet\'s paperwork',
         deprecated: false,
         security: [[::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBasic', scopes: [])], [::Petstore::Client::SecurityRequirement.new(scheme: 'petStoreBearer', scopes: [])]],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :UPLOAD_PET_SCAN_METADATA
 

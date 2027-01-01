@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,7 +17,6 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** SubmitTicket. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = SubmitTicket.Builder.class)
 public class SubmitTicket {
 
@@ -67,7 +67,8 @@ public class SubmitTicket {
           return b;
         }
       }
-      throw new IllegalArgumentException("Unexpected value '" + value + "' for enum ReplyChannelsEnum");
+      throw new IllegalArgumentException(
+          "Unexpected value '" + value + "' for enum ReplyChannelsEnum");
     }
   }
 
@@ -79,9 +80,7 @@ public class SubmitTicket {
   @JsonProperty("subject")
   public final String subject;
 
-  /**
-   * The {@code replyChannels} property.
-   */
+  /** The {@code replyChannels} property. */
   @JsonProperty("reply_channels")
   @Nullable
   public final List<ReplyChannelsEnum> replyChannels;
@@ -100,10 +99,12 @@ public class SubmitTicket {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private SubmitTicket(Builder builder) {
     builder.requireNullableProperties();
-    this.subject =
-        java.util.Objects.requireNonNull(builder.subject, "subject is required");
+    this.subject = java.util.Objects.requireNonNull(builder.subject, "subject is required");
     this.replyChannels =
-        builder.replyChannels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.replyChannels));
+        builder.replyChannels == null
+            ? null
+            : java.util.Collections.unmodifiableList(
+                new java.util.ArrayList<>(builder.replyChannels));
   }
 
   /**
@@ -116,8 +117,8 @@ public class SubmitTicket {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -138,7 +139,10 @@ public class SubmitTicket {
       creatorVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE)
   public static final class Builder {
     @Nullable private String subject;
-    @Nullable private List<ReplyChannelsEnum> replyChannels = new java.util.ArrayList<>(java.util.List.of(ReplyChannelsEnum.AUDIO));
+
+    @Nullable
+    private List<ReplyChannelsEnum> replyChannels =
+        new java.util.ArrayList<>(java.util.List.of(ReplyChannelsEnum.AUDIO));
 
     private Builder() {}
 
@@ -149,7 +153,8 @@ public class SubmitTicket {
      * @return this builder
      */
     @JsonProperty("subject")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder subject(String subject) {
       this.subject = subject;
       return this;
@@ -163,13 +168,15 @@ public class SubmitTicket {
      */
     @JsonProperty("reply_channels")
     public Builder replyChannels(@Nullable List<ReplyChannelsEnum> replyChannels) {
-      this.replyChannels = replyChannels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(replyChannels));
+      this.replyChannels =
+          replyChannels == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(replyChannels));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -196,12 +203,15 @@ public class SubmitTicket {
     if (!(o instanceof SubmitTicket other)) {
       return false;
     }
-    return java.util.Objects.equals(this.subject, other.subject) && com.example.petstore.ObjectSerializer.structuralEquals(this.replyChannels, other.replyChannels);
+    return java.util.Objects.equals(this.subject, other.subject)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.replyChannels, other.replyChannels);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(subject, com.example.petstore.ObjectSerializer.structuralHashCode(replyChannels));
+    return java.util.Objects.hash(
+        subject, com.example.petstore.ObjectSerializer.structuralHashCode(replyChannels));
   }
 
   @Override
@@ -209,7 +219,8 @@ public class SubmitTicket {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("subject=").append(subject);
-    sb.append(", replyChannels=").append(com.example.petstore.ObjectSerializer.structuralToString(replyChannels));
+    sb.append(", replyChannels=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(replyChannels));
     sb.append("}");
     return sb.toString();
   }

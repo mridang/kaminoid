@@ -96,5 +96,4 @@ defmodule PetstoreClient.Models.RegisterPetWebhookRequest do
       url: "URI"
     }
   end
-
 end

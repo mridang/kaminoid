@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -18,96 +19,70 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** SetPetPreferencesRequest. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = SetPetPreferencesRequest.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = SetPetPreferencesRequest.Builder.class)
 public class SetPetPreferencesRequest {
 
-  /**
-   * The {@code nickname} property.
-   */
+  /** The {@code nickname} property. */
   @JsonProperty("nickname")
   public final String nickname;
 
-  /**
-   * The {@code tags} property.
-   */
+  /** The {@code tags} property. */
   @JsonProperty("tags")
   @Nullable
   public final List<String> tags;
 
-  /**
-   * The {@code note} property.
-   */
+  /** The {@code note} property. */
   @JsonProperty("note")
   @Nullable
   public final String note;
 
-  /**
-   * The {@code renewalDate} property.
-   */
+  /** The {@code renewalDate} property. */
   @JsonProperty("renewalDate")
   @Nullable
   public final LocalDate renewalDate;
 
-  /**
-   * The {@code reminder} property.
-   */
+  /** The {@code reminder} property. */
   @JsonProperty("reminder")
   @Nullable
   public final OffsetDateTime reminder;
 
-  /**
-   * The {@code intervalDays} property.
-   */
+  /** The {@code intervalDays} property. */
   @JsonProperty("intervalDays")
   @Nullable
   public final Integer intervalDays;
 
-  /**
-   * The {@code ratio} property.
-   */
+  /** The {@code ratio} property. */
   @JsonProperty("ratio")
   @Nullable
   public final Double ratio;
 
-  /**
-   * The {@code urgent} property.
-   */
+  /** The {@code urgent} property. */
   @JsonProperty("urgent")
   @Nullable
   public final Boolean urgent;
 
-  /**
-   * The {@code snooze} property.
-   */
+  /** The {@code snooze} property. */
   @JsonProperty("snooze")
   @Nullable
   public final Duration snooze;
 
-  /**
-   * The {@code route} property.
-   */
+  /** The {@code route} property. */
   @JsonProperty("route")
   @Nullable
   public final String route;
 
-  /**
-   * The {@code aliases} property.
-   */
+  /** The {@code aliases} property. */
   @JsonProperty("aliases")
   @Nullable
   public final List<String> aliases;
 
-  /**
-   * The {@code limits} property.
-   */
+  /** The {@code limits} property. */
   @JsonProperty("limits")
   @Nullable
   public final Map<String, Integer> limits;
 
-  /**
-   * The {@code labels} property.
-   */
+  /** The {@code labels} property. */
   @JsonProperty("labels")
   @Nullable
   public final List<String> labels;
@@ -126,32 +101,31 @@ public class SetPetPreferencesRequest {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private SetPetPreferencesRequest(Builder builder) {
     builder.requireNullableProperties();
-    this.nickname =
-        java.util.Objects.requireNonNull(builder.nickname, "nickname is required");
+    this.nickname = java.util.Objects.requireNonNull(builder.nickname, "nickname is required");
     this.tags =
-        builder.tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
-    this.note =
-        builder.note;
-    this.renewalDate =
-        builder.renewalDate;
-    this.reminder =
-        builder.reminder;
-    this.intervalDays =
-        builder.intervalDays;
-    this.ratio =
-        builder.ratio;
-    this.urgent =
-        builder.urgent;
-    this.snooze =
-        builder.snooze;
-    this.route =
-        builder.route;
+        builder.tags == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
+    this.note = builder.note;
+    this.renewalDate = builder.renewalDate;
+    this.reminder = builder.reminder;
+    this.intervalDays = builder.intervalDays;
+    this.ratio = builder.ratio;
+    this.urgent = builder.urgent;
+    this.snooze = builder.snooze;
+    this.route = builder.route;
     this.aliases =
-        builder.aliases == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.aliases));
+        builder.aliases == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.aliases));
     this.limits =
-        builder.limits == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.limits));
+        builder.limits == null
+            ? null
+            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.limits));
     this.labels =
-        builder.labels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.labels));
+        builder.labels == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.labels));
   }
 
   /**
@@ -164,8 +138,8 @@ public class SetPetPreferencesRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -219,7 +193,8 @@ public class SetPetPreferencesRequest {
      * @return this builder
      */
     @JsonProperty("nickname")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder nickname(String nickname) {
       this.nickname = nickname;
       return this;
@@ -233,7 +208,10 @@ public class SetPetPreferencesRequest {
      */
     @JsonProperty("tags")
     public Builder tags(@Nullable List<String> tags) {
-      this.tags = tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
+      this.tags =
+          tags == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
       return this;
     }
 
@@ -341,7 +319,10 @@ public class SetPetPreferencesRequest {
      */
     @JsonProperty("aliases")
     public Builder aliases(@Nullable List<String> aliases) {
-      this.aliases = aliases == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(aliases));
+      this.aliases =
+          aliases == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(aliases));
       return this;
     }
 
@@ -353,7 +334,10 @@ public class SetPetPreferencesRequest {
      */
     @JsonProperty("limits")
     public Builder limits(@Nullable Map<String, Integer> limits) {
-      this.limits = limits == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(limits));
+      this.limits =
+          limits == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(limits));
       return this;
     }
 
@@ -365,13 +349,15 @@ public class SetPetPreferencesRequest {
      */
     @JsonProperty("labels")
     public Builder labels(@Nullable List<String> labels) {
-      this.labels = labels == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(labels));
+      this.labels =
+          labels == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(labels));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -398,12 +384,37 @@ public class SetPetPreferencesRequest {
     if (!(o instanceof SetPetPreferencesRequest other)) {
       return false;
     }
-    return java.util.Objects.equals(this.nickname, other.nickname) && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags) && java.util.Objects.equals(this.note, other.note) && java.util.Objects.equals(this.renewalDate, other.renewalDate) && java.util.Objects.equals(this.reminder, other.reminder) && java.util.Objects.equals(this.intervalDays, other.intervalDays) && java.util.Objects.equals(this.ratio, other.ratio) && java.util.Objects.equals(this.urgent, other.urgent) && java.util.Objects.equals(this.snooze, other.snooze) && java.util.Objects.equals(this.route, other.route) && com.example.petstore.ObjectSerializer.structuralEquals(this.aliases, other.aliases) && com.example.petstore.ObjectSerializer.structuralEquals(this.limits, other.limits) && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels);
+    return java.util.Objects.equals(this.nickname, other.nickname)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags)
+        && java.util.Objects.equals(this.note, other.note)
+        && java.util.Objects.equals(this.renewalDate, other.renewalDate)
+        && java.util.Objects.equals(this.reminder, other.reminder)
+        && java.util.Objects.equals(this.intervalDays, other.intervalDays)
+        && java.util.Objects.equals(this.ratio, other.ratio)
+        && java.util.Objects.equals(this.urgent, other.urgent)
+        && java.util.Objects.equals(this.snooze, other.snooze)
+        && java.util.Objects.equals(this.route, other.route)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.aliases, other.aliases)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.limits, other.limits)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(nickname, com.example.petstore.ObjectSerializer.structuralHashCode(tags), note, renewalDate, reminder, intervalDays, ratio, urgent, snooze, route, com.example.petstore.ObjectSerializer.structuralHashCode(aliases), com.example.petstore.ObjectSerializer.structuralHashCode(limits), com.example.petstore.ObjectSerializer.structuralHashCode(labels));
+    return java.util.Objects.hash(
+        nickname,
+        com.example.petstore.ObjectSerializer.structuralHashCode(tags),
+        note,
+        renewalDate,
+        reminder,
+        intervalDays,
+        ratio,
+        urgent,
+        snooze,
+        route,
+        com.example.petstore.ObjectSerializer.structuralHashCode(aliases),
+        com.example.petstore.ObjectSerializer.structuralHashCode(limits),
+        com.example.petstore.ObjectSerializer.structuralHashCode(labels));
   }
 
   @Override
@@ -420,7 +431,8 @@ public class SetPetPreferencesRequest {
     sb.append(", urgent=").append(urgent);
     sb.append(", snooze=").append(snooze);
     sb.append(", route=").append(route);
-    sb.append(", aliases=").append(com.example.petstore.ObjectSerializer.structuralToString(aliases));
+    sb.append(", aliases=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(aliases));
     sb.append(", limits=").append(com.example.petstore.ObjectSerializer.structuralToString(limits));
     sb.append(", labels=").append(com.example.petstore.ObjectSerializer.structuralToString(labels));
     sb.append("}");

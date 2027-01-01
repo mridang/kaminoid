@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,7 +14,6 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Shape. */
-
 @com.fasterxml.jackson.annotation.JsonTypeInfo(
     use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NAME,
     include = com.fasterxml.jackson.annotation.JsonTypeInfo.As.EXISTING_PROPERTY,
@@ -25,15 +25,11 @@ import javax.annotation.Nullable;
 })
 public abstract class Shape {
 
-  /**
-   * The {@code shapeType} property.
-   */
+  /** The {@code shapeType} property. */
   @JsonProperty("shapeType")
   public final String shapeType;
 
-  /**
-   * The {@code label} property.
-   */
+  /** The {@code label} property. */
   @JsonProperty("label")
   @Nullable
   public final String label;
@@ -48,9 +44,7 @@ public abstract class Shape {
    * @param label the label property
    */
   protected Shape(String shapeType, @Nullable String label) {
-    this.shapeType =
-        shapeType;
-    this.label =
-        label;
+    this.shapeType = shapeType;
+    this.label = label;
   }
 }

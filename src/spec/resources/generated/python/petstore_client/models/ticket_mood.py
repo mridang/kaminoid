@@ -9,13 +9,14 @@
 
 from enum import Enum
 
+
 class TicketMood(str, Enum):
     """
     TicketMood
     """
 
-    CALM = 'calm'
-    URGENT = 'urgent'
+    CALM = "calm"
+    URGENT = "urgent"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

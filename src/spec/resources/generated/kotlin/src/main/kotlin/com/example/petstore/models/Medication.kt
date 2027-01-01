@@ -13,30 +13,25 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Medication(
-  /**
-   * The `drugName` property.
-   */
-  @SerialName("drugName")
-  val drugName: String,
-  /**
-   * The `dosage` property.
-   */
-  @SerialName("dosage")
-  val dosage: String? = null,
-  /**
-   * The `notes` property.
-   */
-  @SerialName("notes")
-  val notes: String? = null,
-) {
-}
+    /**
+     * The `drugName` property.
+     */
+    @SerialName("drugName")
+    val drugName: String,
+    /**
+     * The `dosage` property.
+     */
+    @SerialName("dosage")
+    val dosage: String? = null,
+    /**
+     * The `notes` property.
+     */
+    @SerialName("notes")
+    val notes: String? = null,
+)

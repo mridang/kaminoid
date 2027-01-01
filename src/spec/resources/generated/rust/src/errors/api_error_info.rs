@@ -12,7 +12,7 @@
 //! The error facts of the standard errors. They are here, next to the trait, because only the crate that
 //! defines a trait or a type can implement the trait for the type.
 
-use crate::errors::api_exception::{ApiException, ApiErrorInfo};
+use crate::errors::api_exception::{ApiErrorInfo, ApiException};
 use crate::errors::bad_gateway_exception::BadGatewayException;
 use crate::errors::bad_request_exception::BadRequestException;
 use crate::errors::client_exception::ClientException;

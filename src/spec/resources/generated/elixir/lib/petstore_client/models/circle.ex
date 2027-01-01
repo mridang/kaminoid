@@ -107,5 +107,4 @@ defmodule PetstoreClient.Models.Circle do
       shape_type: "String.t()"
     }
   end
-
 end

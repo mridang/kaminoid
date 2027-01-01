@@ -49,8 +49,7 @@ func (o LooseListing) WithoutMembers() LooseListing {
 
 // NewLooseListing creates a new LooseListing instance.
 func NewLooseListing() *LooseListing {
-	return &LooseListing{
-	}
+	return &LooseListing{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -13,16 +13,12 @@ import '../object_serializer.dart';
 class Runtime {
   final String? path;
 
-  const Runtime({
-    this.path,
-  });
+  const Runtime({this.path});
 
   /// Creates a [Runtime] from a JSON map.
   factory Runtime.fromJson(Map<String, dynamic> json) {
     try {
-    return Runtime(
-      path: decodeAt('path', () => json['path'] as String?),
-    );
+      return Runtime(path: decodeAt('path', () => json['path'] as String?));
     } on TypeError catch (e) {
       throw invalidValue('Runtime', e);
     }
@@ -42,12 +38,8 @@ class Runtime {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Runtime copyWith({
-    Object? path = copyUnset,
-  }) {
-    return Runtime(
-      path: copyField<String>(path, this.path),
-    );
+  Runtime copyWith({Object? path = copyUnset}) {
+    return Runtime(path: copyField<String>(path, this.path));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +49,7 @@ class Runtime {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Runtime &&
-        path == other.path;
+    return other is Runtime && path == other.path;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

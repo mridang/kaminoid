@@ -16,7 +16,9 @@ defmodule PetstoreClient.ApiResultTest do
       assert result.status_code == 200
       assert result.data == %{"id" => 1}
       assert result.raw_body == ~s({"id":1})
-      assert PetstoreClient.ResponseHeaders.get(result.headers, "content-type") == "application/json"
+
+      assert PetstoreClient.ResponseHeaders.get(result.headers, "content-type") ==
+               "application/json"
     end
 
     @tag bhv: "results007"
@@ -48,9 +50,13 @@ defmodule PetstoreClient.ApiResultTest do
 
     @tag bhv: "results002"
     test "an API result exposes the response headers it was built with" do
-      result = %ApiResult{status_code: 200, headers: PetstoreClient.ResponseHeaders.new(%{"content-type" => "application/json"})}
+      result = %ApiResult{
+        status_code: 200,
+        headers: PetstoreClient.ResponseHeaders.new(%{"content-type" => "application/json"})
+      }
 
-      assert PetstoreClient.ResponseHeaders.get(result.headers, "content-type") == "application/json"
+      assert PetstoreClient.ResponseHeaders.get(result.headers, "content-type") ==
+               "application/json"
     end
 
     @tag bhv: "results001"
@@ -81,5 +87,4 @@ defmodule PetstoreClient.ApiResultTest do
       assert PetstoreClient.ResponseHeaders.get(result.headers, "x-request-id") == "1"
     end
   end
-
 end

@@ -31,372 +31,375 @@ import Foundation
 /// ``description`` shows the status code, the events delivered and the last
 /// event id, never the data.
 public final class SseStream<T: Sendable>: AsyncSequence, @unchecked Sendable {
-    public typealias Element = ServerSentEvent<T>
+  public typealias Element = ServerSentEvent<T>
 
-    /// Sends one request with the given last event id (empty for none) and
-    /// returns its open body, or throws the typed error of a failed status.
-    typealias Opener = @Sendable (String) async throws -> ByteStream
+  /// Sends one request with the given last event id (empty for none) and
+  /// returns its open body, or throws the typed error of a failed status.
+  typealias Opener = @Sendable (String) async throws -> ByteStream
 
-    private static var maxReconnectDelayMillis: Int { 30_000 }
+  private static var maxReconnectDelayMillis: Int { 30_000 }
 
-    private let opener: Opener
-    private let decode: (@Sendable (String) throws -> T)?
-    private let terminator: String?
-    private let maxReconnects: Int
-    private let reconnectDelay: Int
-    private let maxEventBytes: Int
-    private let method: String
-    private let path: String
-    private let clock: any SDKClock
-    private let jitter: Bool
+  private let opener: Opener
+  private let decode: (@Sendable (String) throws -> T)?
+  private let terminator: String?
+  private let maxReconnects: Int
+  private let reconnectDelay: Int
+  private let maxEventBytes: Int
+  private let method: String
+  private let path: String
+  private let clock: any SDKClock
+  private let jitter: Bool
 
-    private let lock = NSLock()
-    private var current: ByteStream
-    private var parser: SseParser
-    private var lastId: String
-    private var serverRetry: Int?
-    private var consecutive = 0
-    private var delivered = 0
-    private var closed = false
-    private var finished = false
-    private var waiter: CheckedContinuation<Void, Never>?
-    private var timer: _Concurrency.Task<Void, Never>?
+  private let lock = NSLock()
+  private var current: ByteStream
+  private var parser: SseParser
+  private var lastId: String
+  private var serverRetry: Int?
+  private var consecutive = 0
+  private var delivered = 0
+  private var closed = false
+  private var finished = false
+  private var waiter: CheckedContinuation<Void, Never>?
+  private var timer: _Concurrency.Task<Void, Never>?
 
-    private init(
-        opener: @escaping Opener, decode: (@Sendable (String) throws -> T)?, terminator: String?,
-        options: StreamOptions?, hasBody: Bool, singleUseBody: Bool, method: String, path: String,
-        first: ByteStream, lastEventId: String, clock: any SDKClock, jitter: Bool
-    ) {
-        self.opener = opener
-        self.decode = decode
-        self.terminator = terminator
-        self.maxReconnects = singleUseBody ? 0 : options?.maxReconnects ?? (hasBody ? 0 : 5)
-        self.reconnectDelay = options?.reconnectDelay ?? 1000
-        self.maxEventBytes = options?.maxEventBytes ?? 1_048_576
-        self.method = method
-        self.path = path
-        self.clock = clock
-        self.jitter = jitter
-        self.current = first
-        self.lastId = lastEventId
-        self.parser = SseParser(source: first, maxEventBytes: maxEventBytes, lastEventId: lastEventId)
+  private init(
+    opener: @escaping Opener, decode: (@Sendable (String) throws -> T)?, terminator: String?,
+    options: StreamOptions?, hasBody: Bool, singleUseBody: Bool, method: String, path: String,
+    first: ByteStream, lastEventId: String, clock: any SDKClock, jitter: Bool
+  ) {
+    self.opener = opener
+    self.decode = decode
+    self.terminator = terminator
+    self.maxReconnects = singleUseBody ? 0 : options?.maxReconnects ?? (hasBody ? 0 : 5)
+    self.reconnectDelay = options?.reconnectDelay ?? 1000
+    self.maxEventBytes = options?.maxEventBytes ?? 1_048_576
+    self.method = method
+    self.path = path
+    self.clock = clock
+    self.jitter = jitter
+    self.current = first
+    self.lastId = lastEventId
+    self.parser = SseParser(source: first, maxEventBytes: maxEventBytes, lastEventId: lastEventId)
+  }
+
+  /// Opens the first connection of an event stream; a failure of that request
+  /// is thrown here.
+  ///
+  /// - Parameters:
+  ///   - opener: Sends one request with the given last event id (empty for none).
+  ///   - decode: Decodes the `data` field, or nil to hand it over as a string.
+  ///   - terminator: A `data` value that ends the stream and is not delivered.
+  ///   - options: The stream settings, or nil for the defaults.
+  ///   - hasBody: Whether the request has a body, which turns reconnecting off by default.
+  ///   - singleUseBody: Whether the body is a single-use ``BodySource``, which is read once and
+  ///     so never sent again: the stream never reconnects, whatever the options say.
+  ///   - method: The method of the request, named in errors.
+  ///   - path: The path of the request, named in errors.
+  static func open(
+    opener: @escaping Opener, decode: (@Sendable (String) throws -> T)? = nil,
+    terminator: String? = nil, options: StreamOptions? = nil, hasBody: Bool = false,
+    singleUseBody: Bool = false, method: String, path: String,
+    clock: any SDKClock = SystemClock(), jitter: Bool = true
+  ) async throws -> SseStream<T> {
+    try options?.validate()
+    let lastEventId = options?.lastEventId ?? ""
+    let first = try await connect(opener, lastEventId, method, path)
+    return SseStream<T>(
+      opener: opener, decode: decode, terminator: terminator, options: options,
+      hasBody: hasBody, singleUseBody: singleUseBody, method: method, path: path, first: first,
+      lastEventId: lastEventId, clock: clock, jitter: jitter)
+  }
+
+  /// The HTTP status code of the current connection.
+  public var statusCode: Int { lock.withLock { current.statusCode } }
+
+  /// The lower-cased headers of the current connection.
+  public var headers: ResponseHeaders { lock.withLock { current.headers } }
+
+  /// The last event id seen, which a reconnect sends; empty when none.
+  public var lastEventId: String { lock.withLock { lastId } }
+
+  /// Sends the request and checks that the answer is an event stream.
+  private static func connect(
+    _ opener: Opener, _ lastEventId: String, _ method: String, _ path: String
+  ) async throws -> ByteStream {
+    let stream = try await opener(lastEventId)
+    if stream.statusCode == 204 {
+      return stream
     }
-
-    /// Opens the first connection of an event stream; a failure of that request
-    /// is thrown here.
-    ///
-    /// - Parameters:
-    ///   - opener: Sends one request with the given last event id (empty for none).
-    ///   - decode: Decodes the `data` field, or nil to hand it over as a string.
-    ///   - terminator: A `data` value that ends the stream and is not delivered.
-    ///   - options: The stream settings, or nil for the defaults.
-    ///   - hasBody: Whether the request has a body, which turns reconnecting off by default.
-    ///   - singleUseBody: Whether the body is a single-use ``BodySource``, which is read once and
-    ///     so never sent again: the stream never reconnects, whatever the options say.
-    ///   - method: The method of the request, named in errors.
-    ///   - path: The path of the request, named in errors.
-    static func open(
-        opener: @escaping Opener, decode: (@Sendable (String) throws -> T)? = nil,
-        terminator: String? = nil, options: StreamOptions? = nil, hasBody: Bool = false,
-        singleUseBody: Bool = false, method: String, path: String,
-        clock: any SDKClock = SystemClock(), jitter: Bool = true
-    ) async throws -> SseStream<T> {
-        try options?.validate()
-        let lastEventId = options?.lastEventId ?? ""
-        let first = try await connect(opener, lastEventId, method, path)
-        return SseStream<T>(
-            opener: opener, decode: decode, terminator: terminator, options: options,
-            hasBody: hasBody, singleUseBody: singleUseBody, method: method, path: path, first: first,
-            lastEventId: lastEventId, clock: clock, jitter: jitter)
+    let type = stream.headers.value(forName: "content-type") ?? ""
+    if !type.lowercased().hasPrefix("text/event-stream") {
+      stream.close()
+      let bare = (type.split(separator: ";").first.map(String.init) ?? type)
+        .trimmingCharacters(in: .whitespaces)
+      throw SerializationException(
+        message:
+          "Unexpected response Content-Type '\(bare)' for \(path): expected text/event-stream",
+        statusCode: stream.statusCode, responseHeaders: stream.headers, responseBody: "",
+        requestMethod: method, requestPath: path)
     }
+    return stream
+  }
 
-    /// The HTTP status code of the current connection.
-    public var statusCode: Int { lock.withLock { current.statusCode } }
+  public struct AsyncIterator: AsyncIteratorProtocol {
+    fileprivate let owner: SseStream<T>
 
-    /// The lower-cased headers of the current connection.
-    public var headers: ResponseHeaders { lock.withLock { current.headers } }
-
-    /// The last event id seen, which a reconnect sends; empty when none.
-    public var lastEventId: String { lock.withLock { lastId } }
-
-    /// Sends the request and checks that the answer is an event stream.
-    private static func connect(
-        _ opener: Opener, _ lastEventId: String, _ method: String, _ path: String
-    ) async throws -> ByteStream {
-        let stream = try await opener(lastEventId)
-        if stream.statusCode == 204 {
-            return stream
-        }
-        let type = stream.headers.value(forName: "content-type") ?? ""
-        if !type.lowercased().hasPrefix("text/event-stream") {
-            stream.close()
-            let bare = (type.split(separator: ";").first.map(String.init) ?? type)
-                .trimmingCharacters(in: .whitespaces)
-            throw SerializationException(
-                message: "Unexpected response Content-Type '\(bare)' for \(path): expected text/event-stream",
-                statusCode: stream.statusCode, responseHeaders: stream.headers, responseBody: "",
-                requestMethod: method, requestPath: path)
-        }
-        return stream
+    public mutating func next() async throws -> ServerSentEvent<T>? {
+      return try await owner.nextEvent()
     }
+  }
 
-    public struct AsyncIterator: AsyncIteratorProtocol {
-        fileprivate let owner: SseStream<T>
+  public func makeAsyncIterator() -> AsyncIterator {
+    return AsyncIterator(owner: self)
+  }
 
-        public mutating func next() async throws -> ServerSentEvent<T>? {
-            return try await owner.nextEvent()
-        }
+  private var isClosed: Bool { lock.withLock { closed } }
+
+  private func finish() {
+    let (last, wake) = lock.withLock { () -> (ByteStream, CheckedContinuation<Void, Never>?) in
+      finished = true
+      closed = true
+      let pending = waiter
+      waiter = nil
+      timer?.cancel()
+      timer = nil
+      return (current, pending)
     }
+    wake?.resume()
+    last.close()
+  }
 
-    public func makeAsyncIterator() -> AsyncIterator {
-        return AsyncIterator(owner: self)
+  fileprivate func nextEvent() async throws -> ServerSentEvent<T>? {
+    if lock.withLock({ finished }) {
+      return nil
     }
-
-    private var isClosed: Bool { lock.withLock { closed } }
-
-    private func finish() {
-        let (last, wake) = lock.withLock { () -> (ByteStream, CheckedContinuation<Void, Never>?) in
-            finished = true
-            closed = true
-            let pending = waiter
-            waiter = nil
-            timer?.cancel()
-            timer = nil
-            return (current, pending)
-        }
-        wake?.resume()
-        last.close()
+    do {
+      if let event = try await advance() {
+        return event
+      }
+      finish()
+      return nil
+    } catch {
+      finish()
+      throw error
     }
+  }
 
-    fileprivate func nextEvent() async throws -> ServerSentEvent<T>? {
-        if lock.withLock({ finished }) {
-            return nil
-        }
-        do {
-            if let event = try await advance() {
-                return event
-            }
-            finish()
-            return nil
-        } catch {
-            finish()
-            throw error
-        }
+  private func failure(_ message: String, cause: Error?) -> SerializationException {
+    let (status, headers) = lock.withLock { (current.statusCode, current.headers) }
+    return SerializationException(
+      message: message, cause: cause, statusCode: status, responseHeaders: headers,
+      responseBody: "", requestMethod: method, requestPath: path)
+  }
+
+  private func advance() async throws -> ServerSentEvent<T>? {
+    if lock.withLock({ current.statusCode == 204 }) {
+      return nil
     }
-
-    private func failure(_ message: String, cause: Error?) -> SerializationException {
-        let (status, headers) = lock.withLock { (current.statusCode, current.headers) }
-        return SerializationException(
-            message: message, cause: cause, statusCode: status, responseHeaders: headers,
-            responseBody: "", requestMethod: method, requestPath: path)
-    }
-
-    private func advance() async throws -> ServerSentEvent<T>? {
-        if lock.withLock({ current.statusCode == 204 }) {
-            return nil
-        }
-        while !isClosed {
-            var raw: RawEvent?
-            var lost: ApiException?
-            let reading = lock.withLock { parser }
-            do {
-                raw = try await reading.next()
-            } catch let tooLong as OverLimit {
-                throw failure("An event of the stream is too long: \(tooLong.message)", cause: nil)
-            } catch let network as NetworkException {
-                lost = network
-            }
-            lock.withLock {
-                lastId = reading.lastEventId
-                serverRetry = reading.retry
-            }
-            if let raw = raw {
-                lock.withLock { consecutive = 0 }
-                return try deliver(raw)
-            }
-            if isClosed {
-                return nil
-            }
-            if !(try await reconnect(lost)) {
-                return nil
-            }
-        }
+    while !isClosed {
+      var raw: RawEvent?
+      var lost: ApiException?
+      let reading = lock.withLock { parser }
+      do {
+        raw = try await reading.next()
+      } catch let tooLong as OverLimit {
+        throw failure("An event of the stream is too long: \(tooLong.message)", cause: nil)
+      } catch let network as NetworkException {
+        lost = network
+      }
+      lock.withLock {
+        lastId = reading.lastEventId
+        serverRetry = reading.retry
+      }
+      if let raw = raw {
+        lock.withLock { consecutive = 0 }
+        return try deliver(raw)
+      }
+      if isClosed {
         return nil
+      }
+      if !(try await reconnect(lost)) {
+        return nil
+      }
     }
+    return nil
+  }
 
-    private func deliver(_ raw: RawEvent) throws -> ServerSentEvent<T>? {
-        let (status, headers) = lock.withLock { (current.statusCode, current.headers) }
-        if raw.event == "error" {
-            throw ApiException(
-                statusCode: status, message: "The server sent an error event", responseBody: raw.data,
-                responseHeaders: headers, requestMethod: method, requestPath: path)
-        }
-        if let end = terminator, end == raw.data {
-            return nil
-        }
-        let value: T
-        if let decode = decode {
-            do {
-                value = try decode(raw.data)
-            } catch let broken as SerializationException {
-                throw failure("The data of an event does not decode: \(broken.message)", cause: broken)
-            } catch {
-                throw failure(
-                    "The data of an event does not decode: \(error.localizedDescription)", cause: error)
-            }
-        } else if let text = raw.data as? T {
-            value = text
-        } else {
-            throw failure("An event without a decoder needs a String payload", cause: nil)
-        }
-        lock.withLock { delivered += 1 }
-        return ServerSentEvent<T>(
-            id: raw.id, event: raw.event, data: value, retry: raw.retry, raw: raw.data)
+  private func deliver(_ raw: RawEvent) throws -> ServerSentEvent<T>? {
+    let (status, headers) = lock.withLock { (current.statusCode, current.headers) }
+    if raw.event == "error" {
+      throw ApiException(
+        statusCode: status, message: "The server sent an error event", responseBody: raw.data,
+        responseHeaders: headers, requestMethod: method, requestPath: path)
     }
+    if let end = terminator, end == raw.data {
+      return nil
+    }
+    let value: T
+    if let decode = decode {
+      do {
+        value = try decode(raw.data)
+      } catch let broken as SerializationException {
+        throw failure("The data of an event does not decode: \(broken.message)", cause: broken)
+      } catch {
+        throw failure(
+          "The data of an event does not decode: \(error.localizedDescription)", cause: error)
+      }
+    } else if let text = raw.data as? T {
+      value = text
+    } else {
+      throw failure("An event without a decoder needs a String payload", cause: nil)
+    }
+    lock.withLock { delivered += 1 }
+    return ServerSentEvent<T>(
+      id: raw.id, event: raw.event, data: value, retry: raw.retry, raw: raw.data)
+  }
 
-    /// Re-establishes the connection after it was lost. `failure` is why it
-    /// was lost, or nil when it ended cleanly. Returns true when a new
-    /// connection is open and false when the stream ends.
-    private func reconnect(_ failure: ApiException?) async throws -> Bool {
-        var cause = failure
-        while true {
-            lock.withLock { current }.close()
-            if maxReconnects == 0 {
-                if let cause = cause {
-                    throw cause
-                }
-                return false
-            }
-            let attempt = lock.withLock { consecutive }
-            if maxReconnects > 0 && attempt >= maxReconnects {
-                if let cause = cause {
-                    throw cause
-                }
-                throw StreamException(
-                    statusCode: 0,
-                    message: "The event stream ended and was not re-established after \(maxReconnects) reconnects",
-                    requestMethod: method, requestPath: path)
-            }
-            let (number, retry, id) = lock.withLock { () -> (Int, Int?, String) in
-                consecutive += 1
-                return (consecutive, serverRetry, lastId)
-            }
-            await pause(
-                SseStream.reconnectWaitMillis(
-                    attempt: number, base: reconnectDelay, serverRetry: retry,
-                    retryAfter: SseStream.retryAfterMillis(of: cause, now: clock.now()),
-                    jitter: jitter ? Double.random(in: 0..<1) : 0))
-            try _Concurrency.Task.checkCancellation()
-            if isClosed {
-                return false
-            }
-            do {
-                let next = try await SseStream.connect(opener, id, method, path)
-                let replaced: Bool = lock.withLock {
-                    if closed { return false }
-                    current = next
-                    parser = SseParser(source: next, maxEventBytes: maxEventBytes, lastEventId: id)
-                    return true
-                }
-                if !replaced {
-                    next.close()
-                    return false
-                }
-                return next.statusCode != 204
-            } catch let network as NetworkException {
-                cause = network
-            } catch let status as ApiException
-                where status.statusCode == 408 || status.statusCode == 429
-                || (500...599).contains(status.statusCode)
-            {
-                cause = status
-            }
+  /// Re-establishes the connection after it was lost. `failure` is why it
+  /// was lost, or nil when it ended cleanly. Returns true when a new
+  /// connection is open and false when the stream ends.
+  private func reconnect(_ failure: ApiException?) async throws -> Bool {
+    var cause = failure
+    while true {
+      lock.withLock { current }.close()
+      if maxReconnects == 0 {
+        if let cause = cause {
+          throw cause
         }
+        return false
+      }
+      let attempt = lock.withLock { consecutive }
+      if maxReconnects > 0 && attempt >= maxReconnects {
+        if let cause = cause {
+          throw cause
+        }
+        throw StreamException(
+          statusCode: 0,
+          message:
+            "The event stream ended and was not re-established after \(maxReconnects) reconnects",
+          requestMethod: method, requestPath: path)
+      }
+      let (number, retry, id) = lock.withLock { () -> (Int, Int?, String) in
+        consecutive += 1
+        return (consecutive, serverRetry, lastId)
+      }
+      await pause(
+        SseStream.reconnectWaitMillis(
+          attempt: number, base: reconnectDelay, serverRetry: retry,
+          retryAfter: SseStream.retryAfterMillis(of: cause, now: clock.now()),
+          jitter: jitter ? Double.random(in: 0..<1) : 0))
+      try _Concurrency.Task.checkCancellation()
+      if isClosed {
+        return false
+      }
+      do {
+        let next = try await SseStream.connect(opener, id, method, path)
+        let replaced: Bool = lock.withLock {
+          if closed { return false }
+          current = next
+          parser = SseParser(source: next, maxEventBytes: maxEventBytes, lastEventId: id)
+          return true
+        }
+        if !replaced {
+          next.close()
+          return false
+        }
+        return next.statusCode != 204
+      } catch let network as NetworkException {
+        cause = network
+      } catch let status as ApiException
+        where status.statusCode == 408 || status.statusCode == 429
+        || (500...599).contains(status.statusCode)
+      {
+        cause = status
+      }
     }
+  }
 
-    private static func retryAfterMillis(of failure: ApiException?, now: Date) -> Int? {
-        guard let failure = failure, !(failure is NetworkException),
-            [429, 502, 503, 504].contains(failure.statusCode),
-            let headers = failure.responseHeaders,
-            let value = headers.value(forName: "retry-after")
-        else {
-            return nil
-        }
-        return DefaultApiClient.parseRetryAfter(value, now: now).map { Int($0 * 1000) }
+  private static func retryAfterMillis(of failure: ApiException?, now: Date) -> Int? {
+    guard let failure = failure, !(failure is NetworkException),
+      [429, 502, 503, 504].contains(failure.statusCode),
+      let headers = failure.responseHeaders,
+      let value = headers.value(forName: "retry-after")
+    else {
+      return nil
     }
+    return DefaultApiClient.parseRetryAfter(value, now: now).map { Int($0 * 1000) }
+  }
 
-    /// How long to wait before reconnect number `attempt` (1 for the first),
-    /// in milliseconds: the server's `retry` value, else `Retry-After`, else
-    /// `base` doubling to 30 seconds, reduced by up to 25% of jitter.
-    ///
-    /// - Parameter jitter: A uniform random value in [0, 1).
-    static func reconnectWaitMillis(
-        attempt: Int, base: Int, serverRetry: Int?, retryAfter: Int?, jitter: Double
-    ) -> Int {
-        if let serverRetry = serverRetry {
-            return serverRetry
-        }
-        if let retryAfter = retryAfter {
-            return retryAfter
-        }
-        let doubled = Swift.min(maxReconnectDelayMillis, base << Swift.min(Swift.max(attempt - 1, 0), 20))
-        return Int(Double(doubled) * (1.0 - 0.25 * jitter))
+  /// How long to wait before reconnect number `attempt` (1 for the first),
+  /// in milliseconds: the server's `retry` value, else `Retry-After`, else
+  /// `base` doubling to 30 seconds, reduced by up to 25% of jitter.
+  ///
+  /// - Parameter jitter: A uniform random value in [0, 1).
+  static func reconnectWaitMillis(
+    attempt: Int, base: Int, serverRetry: Int?, retryAfter: Int?, jitter: Double
+  ) -> Int {
+    if let serverRetry = serverRetry {
+      return serverRetry
     }
+    if let retryAfter = retryAfter {
+      return retryAfter
+    }
+    let doubled = Swift.min(
+      maxReconnectDelayMillis, base << Swift.min(Swift.max(attempt - 1, 0), 20))
+    return Int(Double(doubled) * (1.0 - 0.25 * jitter))
+  }
 
-    /// Waits `millis`; closing the stream or cancelling the task ends the wait.
-    private func pause(_ millis: Int) async {
-        if millis <= 0 || isClosed {
-            return
-        }
-        let clock = self.clock
-        await withTaskCancellationHandler {
-            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-                let immediate: Bool = lock.withLock {
-                    if closed || _Concurrency.Task.isCancelled { return true }
-                    waiter = continuation
-                    timer = _Concurrency.Task { [weak self] in
-                        try? await clock.sleep(for: .milliseconds(millis))
-                        self?.wake()
-                    }
-                    return false
-                }
-                if immediate {
-                    continuation.resume()
-                }
-            }
-        } onCancel: {
-            self.wake()
-        }
+  /// Waits `millis`; closing the stream or cancelling the task ends the wait.
+  private func pause(_ millis: Int) async {
+    if millis <= 0 || isClosed {
+      return
     }
+    let clock = self.clock
+    await withTaskCancellationHandler {
+      await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        let immediate: Bool = lock.withLock {
+          if closed || _Concurrency.Task.isCancelled { return true }
+          waiter = continuation
+          timer = _Concurrency.Task { [weak self] in
+            try? await clock.sleep(for: .milliseconds(millis))
+            self?.wake()
+          }
+          return false
+        }
+        if immediate {
+          continuation.resume()
+        }
+      }
+    } onCancel: {
+      self.wake()
+    }
+  }
 
-    private func wake() {
-        let pending: CheckedContinuation<Void, Never>? = lock.withLock {
-            let held = waiter
-            waiter = nil
-            timer?.cancel()
-            timer = nil
-            return held
-        }
-        pending?.resume()
+  private func wake() {
+    let pending: CheckedContinuation<Void, Never>? = lock.withLock {
+      let held = waiter
+      waiter = nil
+      timer?.cancel()
+      timer = nil
+      return held
     }
+    pending?.resume()
+  }
 
-    /// Closes the stream and aborts the connection; later calls do nothing. A
-    /// read or a wait that is in progress ends.
-    public func close() {
-        finish()
-    }
+  /// Closes the stream and aborts the connection; later calls do nothing. A
+  /// read or a wait that is in progress ends.
+  public func close() {
+    finish()
+  }
 }
 
 extension SseStream: CustomStringConvertible, CustomDebugStringConvertible {
-    /// The stream by its status code, the events delivered and the last event
-    /// id; the headers and the data are never shown.
-    public var description: String {
-        let (status, count, id) = lock.withLock { (current.statusCode, delivered, lastId) }
-        return "SseStream(statusCode: \(status), eventsDelivered: \(count), lastEventId: \(id))"
-    }
+  /// The stream by its status code, the events delivered and the last event
+  /// id; the headers and the data are never shown.
+  public var description: String {
+    let (status, count, id) = lock.withLock { (current.statusCode, delivered, lastId) }
+    return "SseStream(statusCode: \(status), eventsDelivered: \(count), lastEventId: \(id))"
+  }
 
-    /// The same text as ``description``.
-    public var debugDescription: String {
-        description
-    }
+  /// The same text as ``description``.
+  public var debugDescription: String {
+    description
+  }
 }

@@ -11,223 +11,249 @@ import Foundation
 
 /// NoticesApi provides methods for the Notices API group.
 public final class NoticesApi: BaseApi, NoticesApiProtocol, @unchecked Sendable {
-    /// Creates a new `NoticesApi`.
-    public override init(
-        apiClient: ApiClient? = nil, config: Configuration? = nil, authenticator: Authenticator? = nil,
-        schemeAuthenticators: [String: Authenticator] = [:]
-    ) {
-        super.init(
-            apiClient: apiClient, config: config, authenticator: authenticator,
-            schemeAuthenticators: schemeAuthenticators)
+  /// Creates a new `NoticesApi`.
+  public override init(
+    apiClient: ApiClient? = nil, config: Configuration? = nil, authenticator: Authenticator? = nil,
+    schemeAuthenticators: [String: Authenticator] = [:]
+  ) {
+    super.init(
+      apiClient: apiClient, config: config, authenticator: authenticator,
+      schemeAuthenticators: schemeAuthenticators)
+  }
+
+  /* What the specification says about acknowledgeNotice. */
+  private static let acknowledgeNoticeMetadata = OperationMetadata(
+    operationId: "acknowledgeNotice",
+    method: "POST",
+    urlTemplate: "/notices/acknowledgement",
+    tags: ["notices"],
+    summary: "Acknowledge a notice",
+    deprecated: false,
+    security: [],
+    extensions: [:])
+
+  /// Acknowledge a notice
+  ///
+  /// - Parameters:
+  ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///
+  /// Response 200 example: Example
+  /// ```json
+  /// {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}
+  /// ```
+  ///
+  /// - Tags: notices
+  public func acknowledgeNotice(options: AcknowledgeNoticeOptions? = nil) async throws
+    -> NoticeAcknowledgement
+  {
+    let result = try await acknowledgeNoticeWithHTTPInfo(options: options)
+    guard let data = result.data else {
+      throw ApiException(
+        statusCode: result.statusCode,
+        message: "Expected a response body for acknowledgeNotice but received none",
+        responseBody: result.rawBody,
+        responseHeaders: result.headers
+      )
+    }
+    return data
+  }
+
+  /// Acknowledge a notice, with its status code, headers and body.
+  ///
+  /// - Tags: notices
+  public func acknowledgeNoticeWithHTTPInfo(options: AcknowledgeNoticeOptions? = nil) async throws
+    -> ApiResult<NoticeAcknowledgement>
+  {
+    let params = try acknowledgeNoticeParams(options: options)
+
+    return try await invokeAPIForResult(params, as: NoticeAcknowledgement.self)
+  }
+
+  /* Checks the arguments of acknowledgeNotice and describes its call. */
+  private func acknowledgeNoticeParams(options: AcknowledgeNoticeOptions?) throws -> InvokeAPIParams
+  {
+
+    let path = "/notices/acknowledgement"
+
+    let queryParams: OrderedParams<Any?> = [:]
+
+    let headerParams: [String: String] = [:]
+
+    /* Form fields are stored as `Any` so array values survive as arrays
+     * (rather than being stringified to a Swift "[a, b]" description) and
+     * can be emitted as repeated keys by the form/multipart encoder.
+     * Optional nil fields are omitted entirely — never sent as an empty
+     * `name=` pair. */
+    var formBody: OrderedParams<Any> = [:]
+    if let options = options, let val = options.reference {
+      formBody["reference"] = val
     }
 
-    /* What the specification says about acknowledgeNotice. */
-    private static let acknowledgeNoticeMetadata = OperationMetadata(
-        operationId: "acknowledgeNotice",
-        method: "POST",
-        urlTemplate: "/notices/acknowledgement",
-        tags: ["notices"],
-        summary: "Acknowledge a notice",
-        deprecated: false,
-        security: [],
-        extensions: [:])
+    let requestBody: Any? = formBody
+    return try atRequestUrl(
+      InvokeAPIParams(
+        method: Self.acknowledgeNoticeMetadata.method,
+        path: path,
+        queryParams: queryParams,
+        headerParams: headerParams,
+        body: requestBody,
+        accepts: ["application/json"],
+        contentType: "application/x-www-form-urlencoded",
+        returnType: "NoticeAcknowledgement",
+        auth: BaseApi.noAuthSentinel,
+        operation: "NoticesApi.acknowledgeNotice",
+        operationId: Self.acknowledgeNoticeMetadata.operationId,
+        urlTemplate: Self.acknowledgeNoticeMetadata.urlTemplate,
+        metadata: Self.acknowledgeNoticeMetadata,
+        timeout: options?.timeout,
+        requestHeaders: options?.headers,
+        omitHeaders: options?.omitHeaders,
+        maxRetries: options?.maxRetries,
+        shouldRetry: options?.shouldRetry,
+        rawQuery: options?.rawQuery,
+        rawBodyFields: options?.rawBody,
+        requestUrl: options?.requestUrl
+      ))
+  }
 
-    /// Acknowledge a notice
-    ///
-    /// - Parameters:
-    ///   - options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-    ///
-    /// Response 200 example: Example
-    /// ```json
-    /// {"ok":true,"hosts":"see [Mozilla's code of conduct enforcement ladder][Mozilla CoC]"}
-    /// ```
-    ///
-    /// - Tags: notices
-    public func acknowledgeNotice(options: AcknowledgeNoticeOptions? = nil) async throws -> NoticeAcknowledgement {
-        let result = try await acknowledgeNoticeWithHTTPInfo(options: options)
-        guard let data = result.data else {
-            throw ApiException(
-                statusCode: result.statusCode,
-                message: "Expected a response body for acknowledgeNotice but received none",
-                responseBody: result.rawBody,
-                responseHeaders: result.headers
-            )
-        }
-        return data
+  /// Builds the request of acknowledgeNotice and returns it without sending it: the method, the URL,
+  /// the headers with the credential, and the body. The arguments are those of the operation, and the
+  /// call hook is not called.
+  ///
+  /// - Tags: notices
+  public func acknowledgeNoticeAsRequest(options: AcknowledgeNoticeOptions? = nil) async throws
+    -> BuiltRequest
+  {
+    return try await buildRequest(acknowledgeNoticeParams(options: options))
+  }
+
+  /// Performs the acknowledgeNotice operation and returns once the response headers arrive, with the body
+  /// unread and undecoded, so a very large response can be read as a stream. Read the ``ByteStream`` and
+  /// close it.
+  ///
+  /// - Tags: notices
+  public func acknowledgeNoticeWithStreamingResponse(options: AcknowledgeNoticeOptions? = nil)
+    async throws -> ByteStream
+  {
+    return try await openedStream(acknowledgeNoticeParams(options: options))
+  }
+
+  /* What the specification says about attachNoticeImage. */
+  private static let attachNoticeImageMetadata = OperationMetadata(
+    operationId: "attachNoticeImage",
+    method: "PUT",
+    urlTemplate: "/notices/attachment",
+    tags: ["notices"],
+    summary: "Attach an image to the notice board",
+    deprecated: false,
+    security: [],
+    extensions: [:])
+
+  /// Attach an image to the notice board
+  ///
+  /// - Parameters:
+  ///   - body: The request body.
+  ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  ///   - requestContentType: Optional request Content-Type, chosen from the declared types (image/*). Defaults to the first declared type (application/octet-stream) when nil; an unrecognized value throws `ConfigurationException.invalidArgument`.
+  ///
+  /// - Tags: notices
+  public func attachNoticeImage(
+    body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil
+  ) async throws {
+    let result = try await attachNoticeImageWithHTTPInfo(
+      body: body, options: options, requestContentType: requestContentType)
+    _ = result
+  }
+
+  /// Attach an image to the notice board, with its status code, headers and body.
+  ///
+  /// - Tags: notices
+  public func attachNoticeImageWithHTTPInfo(
+    body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil
+  ) async throws -> ApiResult<Void> {
+    let params = try attachNoticeImageParams(
+      body: body, options: options, requestContentType: requestContentType)
+
+    return try await invokeAPIForEmptyResult(params)
+  }
+
+  /* Checks the arguments of attachNoticeImage and describes its call. */
+  private func attachNoticeImageParams(
+    body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?
+  ) throws -> InvokeAPIParams {
+
+    let path = "/notices/attachment"
+
+    let queryParams: OrderedParams<Any?> = [:]
+
+    let headerParams: [String: String] = [:]
+
+    /* This operation declares more than one request content-type. The
+     * optional `requestContentType` selector lets the caller pick one of
+     * the declared types; a nil value defaults to the first declared type.
+     * An unrecognized value is rejected client-side so a typo never rides
+     * the wire as an undeclared Content-Type (matching java/elixir and the
+     * other SDKs), rather than being silently dropped. */
+    let declaredRequestContentTypes = ["image/*"]
+    let effectiveRequestContentType: String
+    if let requestContentType {
+      /* D216: a concrete type inside a declared media range is accepted; a
+       * range itself is never sent as a Content-Type. */
+      let chosen =
+        (requestContentType.split(separator: ";", maxSplits: 1).first.map(String.init) ?? "")
+        .trimmingCharacters(in: .whitespaces).lowercased()
+      let chosenConcrete =
+        chosen.filter { $0 == "/" }.count == 1 && !chosen.hasPrefix("/")
+        && !chosen.hasSuffix("/") && !chosen.contains("*") && !chosen.contains(" ")
+      let inDeclaredRange = chosenConcrete && ["image/"].contains { chosen.hasPrefix($0) }
+      guard !requestContentType.contains("*"),
+        declaredRequestContentTypes.contains(requestContentType) || inDeclaredRange
+      else {
+        throw ConfigurationException.invalidArgument(
+          "Unsupported request content-type '\(requestContentType)' for attachNoticeImage; declared types are [\(declaredRequestContentTypes.joined(separator: ", "))]"
+        )
+      }
+      effectiveRequestContentType = requestContentType
+    } else {
+      effectiveRequestContentType = "application/octet-stream"
     }
+    let requestBody: Any? = body
+    return try atRequestUrl(
+      InvokeAPIParams(
+        method: Self.attachNoticeImageMetadata.method,
+        path: path,
+        queryParams: queryParams,
+        headerParams: headerParams,
+        body: requestBody,
+        accepts: [],
+        contentType: effectiveRequestContentType,
+        returnType: "",
+        auth: BaseApi.noAuthSentinel,
+        operation: "NoticesApi.attachNoticeImage",
+        operationId: Self.attachNoticeImageMetadata.operationId,
+        urlTemplate: Self.attachNoticeImageMetadata.urlTemplate,
+        metadata: Self.attachNoticeImageMetadata,
+        rawBody: true,
+        timeout: options?.timeout,
+        requestHeaders: options?.headers,
+        omitHeaders: options?.omitHeaders,
+        maxRetries: options?.maxRetries,
+        shouldRetry: options?.shouldRetry,
+        rawQuery: options?.rawQuery,
+        rawBodyFields: options?.rawBody,
+        requestUrl: options?.requestUrl
+      ))
+  }
 
-    /// Acknowledge a notice, with its status code, headers and body.
-    ///
-    /// - Tags: notices
-    public func acknowledgeNoticeWithHTTPInfo(options: AcknowledgeNoticeOptions? = nil) async throws -> ApiResult<NoticeAcknowledgement> {
-        let params = try acknowledgeNoticeParams(options: options)
-
-        return try await invokeAPIForResult(params, as: NoticeAcknowledgement.self)
-    }
-
-    /* Checks the arguments of acknowledgeNotice and describes its call. */
-    private func acknowledgeNoticeParams(options: AcknowledgeNoticeOptions?) throws -> InvokeAPIParams {
-
-        let path = "/notices/acknowledgement"
-
-        let queryParams: OrderedParams<Any?> = [:]
-
-        let headerParams: [String: String] = [:]
-
-        /* Form fields are stored as `Any` so array values survive as arrays
-         * (rather than being stringified to a Swift "[a, b]" description) and
-         * can be emitted as repeated keys by the form/multipart encoder.
-         * Optional nil fields are omitted entirely — never sent as an empty
-         * `name=` pair. */
-        var formBody: OrderedParams<Any> = [:]
-        if let options = options, let val = options.reference {
-            formBody["reference"] = val
-        }
-
-        let requestBody: Any? = formBody
-        return try atRequestUrl(InvokeAPIParams(
-            method: Self.acknowledgeNoticeMetadata.method,
-            path: path,
-            queryParams: queryParams,
-            headerParams: headerParams,
-            body: requestBody,
-            accepts: ["application/json"],
-            contentType: "application/x-www-form-urlencoded",
-            returnType: "NoticeAcknowledgement",
-            auth: BaseApi.noAuthSentinel,
-            operation: "NoticesApi.acknowledgeNotice",
-            operationId: Self.acknowledgeNoticeMetadata.operationId,
-            urlTemplate: Self.acknowledgeNoticeMetadata.urlTemplate,
-            metadata: Self.acknowledgeNoticeMetadata,
-            timeout: options?.timeout,
-            requestHeaders: options?.headers,
-            omitHeaders: options?.omitHeaders,
-            maxRetries: options?.maxRetries,
-            shouldRetry: options?.shouldRetry,
-            rawQuery: options?.rawQuery,
-            rawBodyFields: options?.rawBody,
-            requestUrl: options?.requestUrl
-        ))
-    }
-
-    /// Builds the request of acknowledgeNotice and returns it without sending it: the method, the URL,
-    /// the headers with the credential, and the body. The arguments are those of the operation, and the
-    /// call hook is not called.
-    ///
-    /// - Tags: notices
-    public func acknowledgeNoticeAsRequest(options: AcknowledgeNoticeOptions? = nil) async throws -> BuiltRequest {
-        return try await buildRequest(acknowledgeNoticeParams(options: options))
-    }
-
-    /// Performs the acknowledgeNotice operation and returns once the response headers arrive, with the body
-    /// unread and undecoded, so a very large response can be read as a stream. Read the ``ByteStream`` and
-    /// close it.
-    ///
-    /// - Tags: notices
-    public func acknowledgeNoticeWithStreamingResponse(options: AcknowledgeNoticeOptions? = nil) async throws -> ByteStream {
-        return try await openedStream(acknowledgeNoticeParams(options: options))
-    }
-
-    /* What the specification says about attachNoticeImage. */
-    private static let attachNoticeImageMetadata = OperationMetadata(
-        operationId: "attachNoticeImage",
-        method: "PUT",
-        urlTemplate: "/notices/attachment",
-        tags: ["notices"],
-        summary: "Attach an image to the notice board",
-        deprecated: false,
-        security: [],
-        extensions: [:])
-
-    /// Attach an image to the notice board
-    ///
-    /// - Parameters:
-    ///   - body: The request body.
-    ///   - options: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-    ///   - requestContentType: Optional request Content-Type, chosen from the declared types (image/*). Defaults to the first declared type (application/octet-stream) when nil; an unrecognized value throws `ConfigurationException.invalidArgument`.
-    ///
-    /// - Tags: notices
-    public func attachNoticeImage(body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil) async throws {
-        let result = try await attachNoticeImageWithHTTPInfo(body: body, options: options, requestContentType: requestContentType)
-        _ = result
-    }
-
-    /// Attach an image to the notice board, with its status code, headers and body.
-    ///
-    /// - Tags: notices
-    public func attachNoticeImageWithHTTPInfo(body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil) async throws -> ApiResult<Void> {
-        let params = try attachNoticeImageParams(body: body, options: options, requestContentType: requestContentType)
-
-        return try await invokeAPIForEmptyResult(params)
-    }
-
-    /* Checks the arguments of attachNoticeImage and describes its call. */
-    private func attachNoticeImageParams(body: BodySource, options: AttachNoticeImageOptions?, requestContentType: String?) throws -> InvokeAPIParams {
-
-        let path = "/notices/attachment"
-
-        let queryParams: OrderedParams<Any?> = [:]
-
-        let headerParams: [String: String] = [:]
-
-        /* This operation declares more than one request content-type. The
-         * optional `requestContentType` selector lets the caller pick one of
-         * the declared types; a nil value defaults to the first declared type.
-         * An unrecognized value is rejected client-side so a typo never rides
-         * the wire as an undeclared Content-Type (matching java/elixir and the
-         * other SDKs), rather than being silently dropped. */
-        let declaredRequestContentTypes = ["image/*"]
-        let effectiveRequestContentType: String
-        if let requestContentType {
-            /* D216: a concrete type inside a declared media range is accepted; a
-             * range itself is never sent as a Content-Type. */
-            let chosen = (requestContentType.split(separator: ";", maxSplits: 1).first.map(String.init) ?? "")
-                .trimmingCharacters(in: .whitespaces).lowercased()
-            let chosenConcrete = chosen.filter { $0 == "/" }.count == 1 && !chosen.hasPrefix("/")
-                && !chosen.hasSuffix("/") && !chosen.contains("*") && !chosen.contains(" ")
-            let inDeclaredRange = chosenConcrete && ["image/"].contains { chosen.hasPrefix($0) }
-            guard !requestContentType.contains("*"),
-                  declaredRequestContentTypes.contains(requestContentType) || inDeclaredRange else {
-                throw ConfigurationException.invalidArgument(
-                    "Unsupported request content-type '\(requestContentType)' for attachNoticeImage; declared types are [\(declaredRequestContentTypes.joined(separator: ", "))]")
-            }
-            effectiveRequestContentType = requestContentType
-        } else {
-            effectiveRequestContentType = "application/octet-stream"
-        }
-        let requestBody: Any? = body
-        return try atRequestUrl(InvokeAPIParams(
-            method: Self.attachNoticeImageMetadata.method,
-            path: path,
-            queryParams: queryParams,
-            headerParams: headerParams,
-            body: requestBody,
-            accepts: [],
-            contentType: effectiveRequestContentType,
-            returnType: "",
-            auth: BaseApi.noAuthSentinel,
-            operation: "NoticesApi.attachNoticeImage",
-            operationId: Self.attachNoticeImageMetadata.operationId,
-            urlTemplate: Self.attachNoticeImageMetadata.urlTemplate,
-            metadata: Self.attachNoticeImageMetadata,
-            rawBody: true,
-            timeout: options?.timeout,
-            requestHeaders: options?.headers,
-            omitHeaders: options?.omitHeaders,
-            maxRetries: options?.maxRetries,
-            shouldRetry: options?.shouldRetry,
-            rawQuery: options?.rawQuery,
-            rawBodyFields: options?.rawBody,
-            requestUrl: options?.requestUrl
-        ))
-    }
-
-    /// Builds the request of attachNoticeImage and returns it without sending it: the method, the URL,
-    /// the headers with the credential, and the body. The arguments are those of the operation, and the
-    /// call hook is not called.
-    ///
-    /// - Tags: notices
-    public func attachNoticeImageAsRequest(body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil) async throws -> BuiltRequest {
-        return try await buildRequest(attachNoticeImageParams(body: body, options: options, requestContentType: requestContentType))
-    }
+  /// Builds the request of attachNoticeImage and returns it without sending it: the method, the URL,
+  /// the headers with the credential, and the body. The arguments are those of the operation, and the
+  /// call hook is not called.
+  ///
+  /// - Tags: notices
+  public func attachNoticeImageAsRequest(
+    body: BodySource, options: AttachNoticeImageOptions? = nil, requestContentType: String? = nil
+  ) async throws -> BuiltRequest {
+    return try await buildRequest(
+      attachNoticeImageParams(body: body, options: options, requestContentType: requestContentType))
+  }
 }

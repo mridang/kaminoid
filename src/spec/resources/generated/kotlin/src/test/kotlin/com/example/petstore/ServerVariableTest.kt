@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class ServerVariableTest {
-
     @Test
     @Tag("servers017")
     @DisplayName("exposes the default value description and enum values")
@@ -32,11 +31,12 @@ class ServerVariableTest {
     fun emptyEnumValuesMeansAnyValueAllowed() {
         val variable = ServerVariable("prod")
         assertTrue(variable.enumValues.isEmpty())
-        val server = ServerConfiguration(
-            "https://{tenant}.example.com",
-            null,
-            mapOf("tenant" to variable)
-        )
+        val server =
+            ServerConfiguration(
+                "https://{tenant}.example.com",
+                null,
+                mapOf("tenant" to variable),
+            )
         assertEquals("https://anything.example.com", server.getUrl(mapOf("tenant" to "anything")))
     }
 
@@ -63,11 +63,12 @@ class ServerVariableTest {
     @Tag("langkotlin047")
     @DisplayName("a variable default value drives the substituted server URL")
     fun aVariableDefaultValueDrivesTheSubstitutedServerURL() {
-        val server = ServerConfiguration(
-            "https://example.com/{version}",
-            null,
-            mapOf("version" to ServerVariable("v3", null, listOf("v2", "v3")))
-        )
+        val server =
+            ServerConfiguration(
+                "https://example.com/{version}",
+                null,
+                mapOf("version" to ServerVariable("v3", null, listOf("v2", "v3"))),
+            )
         assertEquals("https://example.com/v3", server.getUrl())
     }
 

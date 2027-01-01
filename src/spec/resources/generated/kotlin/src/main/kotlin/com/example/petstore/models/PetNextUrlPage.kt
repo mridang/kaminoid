@@ -12,28 +12,24 @@
 
 package com.example.petstore.models
 
-import java.net.URI
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import java.net.URI
 
 @Serializable
 data class PetNextUrlPage(
-  /**
-   * The `items` property.
-   */
-  @SerialName("items")
-  val items: List<Pet>? = null,
-  /**
-   * The URL of the next page, absent on the last page
-   */
-  @SerialName("next_url")
-  @Contextual
-  val nextUrl: URI? = null,
-) {
-}
+    /**
+     * The `items` property.
+     */
+    @SerialName("items")
+    val items: List<Pet>? = null,
+    /**
+     * The URL of the next page, absent on the last page
+     */
+    @SerialName("next_url")
+    @Contextual
+    val nextUrl: URI? = null,
+)

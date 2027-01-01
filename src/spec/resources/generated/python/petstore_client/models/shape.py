@@ -9,28 +9,23 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import TYPE_CHECKING, Any, ClassVar, Dict, Optional, Union
+
+from pydantic import ConfigDict, Field, StrictStr, ValidationInfo, model_validator
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
-from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
-    from petstore_client.models.circle import Circle
-    from petstore_client.models.square import Square
+    pass
+
 
 class Shape(ApiModel):
     """
     Shape
     """
 
-    shape_type: StrictStr = Field(alias='shapeType')
-    label: Optional[StrictStr] = Field(default=None, alias='label')
+    shape_type: StrictStr = Field(alias="shapeType")
+    label: Optional[StrictStr] = Field(default=None, alias="label")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -45,10 +40,11 @@ class Shape(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
-    __discriminator_property_name: ClassVar[str] = 'shapeType'
+    __discriminator_property_name: ClassVar[str] = "shapeType"
 
     __discriminator_value_class_map: ClassVar[Dict[str, str]] = {
-        'Circle': 'Circle','Square': 'Square',
+        "Circle": "Circle",
+        "Square": "Square",
     }
 
     @classmethod
@@ -76,8 +72,7 @@ class Shape(ApiModel):
             )
             if mapped is None:
                 raise ValueError(
-                    f"Unknown discriminator value '{discriminator_value}' "
-                    f"for Shape"
+                    f"Unknown discriminator value '{discriminator_value}' for Shape"
                 )
             return mapped
         else:
@@ -86,7 +81,7 @@ class Shape(ApiModel):
                 f"in Shape payload"
             )
 
-    @model_validator(mode='wrap')
+    @model_validator(mode="wrap")
     @classmethod
     def _route_to_subtype(cls, data: Any, handler: Any, info: ValidationInfo) -> Any:
         """Decode the base type into the subtype its discriminator names.
@@ -98,14 +93,16 @@ class Shape(ApiModel):
         if cls is not Shape or not isinstance(data, dict):
             return handler(data)
         import petstore_client.models as _models
+
         subtype = getattr(_models, cls.get_discriminator_value(data))
-        wire = bool(info.context and info.context.get('wire_decode'))
+        wire = bool(info.context and info.context.get("wire_decode"))
         return subtype.model_validate(
             data,
             by_alias=True if wire else None,
             by_name=False if wire else None,
             context=info.context,
         )
+
 
 import typing
 
@@ -114,23 +111,25 @@ if typing.TYPE_CHECKING:
     from petstore_client.models.square import SquareDict
 
 _ShapeDictRequired = typing.TypedDict(
-    '_ShapeDictRequired',
+    "_ShapeDictRequired",
     {
-        'shapeType': 'StrictStr',
+        "shapeType": "StrictStr",
     },
 )
 
 _ShapeDictOptional = typing.TypedDict(
-    '_ShapeDictOptional',
+    "_ShapeDictOptional",
     {
-        'label': 'Optional[StrictStr]',
+        "label": "Optional[StrictStr]",
     },
     total=False,
 )
 
+
 class _ShapeDictFields(_ShapeDictRequired, _ShapeDictOptional):
     """The dict form of :class:`Shape`."""
 
-ShapeDict: typing.TypeAlias = Union['_ShapeDictFields', 'CircleDict', 'SquareDict']
+
+ShapeDict: typing.TypeAlias = Union["_ShapeDictFields", "CircleDict", "SquareDict"]
 
 Shape.model_rebuild(raise_errors=False)

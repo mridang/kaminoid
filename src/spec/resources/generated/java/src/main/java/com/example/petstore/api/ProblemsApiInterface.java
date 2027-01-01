@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,746 +11,811 @@
 package com.example.petstore.api;
 
 import com.example.petstore.ApiResult;
-import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.JsonLinesStream;
-import com.example.petstore.Paginator;
-import com.example.petstore.SseStream;
-import com.example.petstore.StreamOptions;
-import com.example.petstore.errors.ApiException;
-import com.example.petstore.models.MemberNotFound;
-import com.example.petstore.models.ProjectNotFound;
-import com.example.petstore.models.RejectedRequest;
-import com.example.petstore.models.Result;
-import com.example.petstore.models.StateConflict;
-import com.example.petstore.models.UnexpectedFailure;
-import com.example.petstore.models.UpstreamFailure;
 import com.example.petstore.api.options.GetFallbackOptions;
 import com.example.petstore.api.options.GetMemberOptions;
 import com.example.petstore.api.options.GetProjectOptions;
 import com.example.petstore.api.options.GetRangeOptions;
 import com.example.petstore.api.options.GetUpstreamOptions;
 import com.example.petstore.api.options.TakeLockOptions;
+import com.example.petstore.errors.ApiException;
+import com.example.petstore.models.Result;
 import javax.annotation.Nullable;
 
 /**
- * ProblemsApiInterface is the contract of {@link ProblemsApi}: every operation of the
- * Problems API group and its {@code WithHttpInfo} variant. Depend on it instead of the
- * class to substitute a hand-written fake in your own tests. A fake implements the full form of
- * each operation; the convenience overloads are default methods that delegate to it.
+ * ProblemsApiInterface is the contract of {@link ProblemsApi}: every operation of the Problems API
+ * group and its {@code WithHttpInfo} variant. Depend on it instead of the class to substitute a
+ * hand-written fake in your own tests. A fake implements the full form of each operation; the
+ * convenience overloads are default methods that delegate to it.
  */
 public interface ProblemsApiInterface {
 
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param fallbackId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    default Result getFallback(String fallbackId) {
-        return getFallback(fallbackId, null);
-    }
-
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param fallbackId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    default ApiResult<Result> getFallbackWithHttpInfo(String fallbackId) {
-        return getFallbackWithHttpInfo(fallbackId, null);
-    }
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     * @param fallbackId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    Result getFallback(String fallbackId, @Nullable GetFallbackOptions options);
-
-    /**
-     * Read a fallback, declaring a default response, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param fallbackId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code UnexpectedFailure} body
-     */
-    ApiResult<Result> getFallbackWithHttpInfo(String fallbackId, @Nullable GetFallbackOptions options);
-
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param fallbackId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest getFallbackAsRequest(String fallbackId, @Nullable GetFallbackOptions options);
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param fallbackId  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest getFallbackAsRequest(String fallbackId) {
-        return getFallbackAsRequest(fallbackId, null);
-    }
-
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param fallbackId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream getFallbackWithStreamingResponse(String fallbackId, @Nullable GetFallbackOptions options);
-    /**
-     * Read a fallback, declaring a default response
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param fallbackId  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream getFallbackWithStreamingResponse(String fallbackId) {
-        return getFallbackWithStreamingResponse(fallbackId, null);
-    }
-
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param memberId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    default Result getMember(String memberId) {
-        return getMember(memberId, null);
-    }
-
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param memberId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    default ApiResult<Result> getMemberWithHttpInfo(String memberId) {
-        return getMemberWithHttpInfo(memberId, null);
-    }
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     * @param memberId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    Result getMember(String memberId, @Nullable GetMemberOptions options);
-
-    /**
-     * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param memberId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code MemberNotFound} body
-     */
-    ApiResult<Result> getMemberWithHttpInfo(String memberId, @Nullable GetMemberOptions options);
-
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param memberId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest getMemberAsRequest(String memberId, @Nullable GetMemberOptions options);
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param memberId  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest getMemberAsRequest(String memberId) {
-        return getMemberAsRequest(memberId, null);
-    }
-
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param memberId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream getMemberWithStreamingResponse(String memberId, @Nullable GetMemberOptions options);
-    /**
-     * Read a member, declaring a 404 with a different schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param memberId  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream getMemberWithStreamingResponse(String memberId) {
-        return getMemberWithStreamingResponse(memberId, null);
-    }
-
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param projectId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    default Result getProject(String projectId) {
-        return getProject(projectId, null);
-    }
-
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param projectId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    default ApiResult<Result> getProjectWithHttpInfo(String projectId) {
-        return getProjectWithHttpInfo(projectId, null);
-    }
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     * @param projectId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    Result getProject(String projectId, @Nullable GetProjectOptions options);
-
-    /**
-     * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param projectId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code ProjectNotFound} body
-     */
-    ApiResult<Result> getProjectWithHttpInfo(String projectId, @Nullable GetProjectOptions options);
-
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param projectId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest getProjectAsRequest(String projectId, @Nullable GetProjectOptions options);
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param projectId  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest getProjectAsRequest(String projectId) {
-        return getProjectAsRequest(projectId, null);
-    }
-
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param projectId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream getProjectWithStreamingResponse(String projectId, @Nullable GetProjectOptions options);
-    /**
-     * Read a project, declaring a 404 with its own schema
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param projectId  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream getProjectWithStreamingResponse(String projectId) {
-        return getProjectWithStreamingResponse(projectId, null);
-    }
-
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param rangeId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    default Result getRange(String rangeId) {
-        return getRange(rangeId, null);
-    }
-
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param rangeId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    default ApiResult<Result> getRangeWithHttpInfo(String rangeId) {
-        return getRangeWithHttpInfo(rangeId, null);
-    }
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     * @param rangeId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    Result getRange(String rangeId, @Nullable GetRangeOptions options);
-
-    /**
-     * Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param rangeId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code RejectedRequest} body
-     */
-    ApiResult<Result> getRangeWithHttpInfo(String rangeId, @Nullable GetRangeOptions options);
-
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param rangeId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest getRangeAsRequest(String rangeId, @Nullable GetRangeOptions options);
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param rangeId  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest getRangeAsRequest(String rangeId) {
-        return getRangeAsRequest(rangeId, null);
-    }
-
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param rangeId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream getRangeWithStreamingResponse(String rangeId, @Nullable GetRangeOptions options);
-    /**
-     * Read a range, declaring one schema for every 4XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param rangeId  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream getRangeWithStreamingResponse(String rangeId) {
-        return getRangeWithStreamingResponse(rangeId, null);
-    }
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param upstreamId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    default Result getUpstream(String upstreamId) {
-        return getUpstream(upstreamId, null);
-    }
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param upstreamId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    default ApiResult<Result> getUpstreamWithHttpInfo(String upstreamId) {
-        return getUpstreamWithHttpInfo(upstreamId, null);
-    }
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     * @param upstreamId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    Result getUpstream(String upstreamId, @Nullable GetUpstreamOptions options);
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param upstreamId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code UpstreamFailure} body
-     */
-    ApiResult<Result> getUpstreamWithHttpInfo(String upstreamId, @Nullable GetUpstreamOptions options);
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param upstreamId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest getUpstreamAsRequest(String upstreamId, @Nullable GetUpstreamOptions options);
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param upstreamId  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest getUpstreamAsRequest(String upstreamId) {
-        return getUpstreamAsRequest(upstreamId, null);
-    }
-
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param upstreamId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream getUpstreamWithStreamingResponse(String upstreamId, @Nullable GetUpstreamOptions options);
-    /**
-     * Read an upstream, declaring one schema for every 5XX status
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param upstreamId  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream getUpstreamWithStreamingResponse(String upstreamId) {
-        return getUpstreamWithStreamingResponse(upstreamId, null);
-    }
-
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param lockId  (required)
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    default Result takeLock(String lockId) {
-        return takeLock(lockId, null);
-    }
-
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @param lockId  (required)
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    default ApiResult<Result> takeLockWithHttpInfo(String lockId) {
-        return takeLockWithHttpInfo(lockId, null);
-    }
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     * @param lockId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    Result takeLock(String lockId, @Nullable TakeLockOptions options);
-
-    /**
-     * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
-     * <p>Tags: problems
-     * @param lockId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the API result wrapping {@code Result}
-     * @throws ApiException if fails to make API call
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code StateConflict} body
-     * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code StateConflict} body
-     */
-    ApiResult<Result> takeLockWithHttpInfo(String lockId, @Nullable TakeLockOptions options);
-
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-     * @param lockId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest takeLockAsRequest(String lockId, @Nullable TakeLockOptions options);
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param lockId  (required)
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest takeLockAsRequest(String lockId) {
-        return takeLockAsRequest(lockId, null);
-    }
-
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-     * @param lockId  (required)
-
-     * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream takeLockWithStreamingResponse(String lockId, @Nullable TakeLockOptions options);
-    /**
-     * Take a lock, declaring one schema under two statuses
-     * <p>Tags: problems
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @param lockId  (required)
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream takeLockWithStreamingResponse(String lockId) {
-        return takeLockWithStreamingResponse(lockId, null);
-    }
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param fallbackId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  default Result getFallback(String fallbackId) {
+    return getFallback(fallbackId, null);
+  }
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param fallbackId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  default ApiResult<Result> getFallbackWithHttpInfo(String fallbackId) {
+    return getFallbackWithHttpInfo(fallbackId, null);
+  }
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * @param fallbackId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  Result getFallback(String fallbackId, @Nullable GetFallbackOptions options);
+
+  /**
+   * Read a fallback, declaring a default response, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param fallbackId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UnexpectedFailureException on HTTP default with a {@code
+   *     UnexpectedFailure} body
+   */
+  ApiResult<Result> getFallbackWithHttpInfo(
+      String fallbackId, @Nullable GetFallbackOptions options);
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param fallbackId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest getFallbackAsRequest(String fallbackId, @Nullable GetFallbackOptions options);
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param fallbackId (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest getFallbackAsRequest(String fallbackId) {
+    return getFallbackAsRequest(fallbackId, null);
+  }
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param fallbackId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream getFallbackWithStreamingResponse(
+      String fallbackId, @Nullable GetFallbackOptions options);
+
+  /**
+   * Read a fallback, declaring a default response
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param fallbackId (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream getFallbackWithStreamingResponse(String fallbackId) {
+    return getFallbackWithStreamingResponse(fallbackId, null);
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param memberId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  default Result getMember(String memberId) {
+    return getMember(memberId, null);
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param memberId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  default ApiResult<Result> getMemberWithHttpInfo(String memberId) {
+    return getMemberWithHttpInfo(memberId, null);
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * @param memberId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  Result getMember(String memberId, @Nullable GetMemberOptions options);
+
+  /**
+   * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param memberId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.MemberNotFoundException on HTTP 404 with a {@code
+   *     MemberNotFound} body
+   */
+  ApiResult<Result> getMemberWithHttpInfo(String memberId, @Nullable GetMemberOptions options);
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param memberId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest getMemberAsRequest(String memberId, @Nullable GetMemberOptions options);
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param memberId (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest getMemberAsRequest(String memberId) {
+    return getMemberAsRequest(memberId, null);
+  }
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param memberId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream getMemberWithStreamingResponse(String memberId, @Nullable GetMemberOptions options);
+
+  /**
+   * Read a member, declaring a 404 with a different schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param memberId (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream getMemberWithStreamingResponse(String memberId) {
+    return getMemberWithStreamingResponse(memberId, null);
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param projectId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  default Result getProject(String projectId) {
+    return getProject(projectId, null);
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param projectId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  default ApiResult<Result> getProjectWithHttpInfo(String projectId) {
+    return getProjectWithHttpInfo(projectId, null);
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * @param projectId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  Result getProject(String projectId, @Nullable GetProjectOptions options);
+
+  /**
+   * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param projectId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.ProjectNotFoundException on HTTP 404 with a {@code
+   *     ProjectNotFound} body
+   */
+  ApiResult<Result> getProjectWithHttpInfo(String projectId, @Nullable GetProjectOptions options);
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param projectId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest getProjectAsRequest(String projectId, @Nullable GetProjectOptions options);
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param projectId (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest getProjectAsRequest(String projectId) {
+    return getProjectAsRequest(projectId, null);
+  }
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param projectId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream getProjectWithStreamingResponse(String projectId, @Nullable GetProjectOptions options);
+
+  /**
+   * Read a project, declaring a 404 with its own schema
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param projectId (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream getProjectWithStreamingResponse(String projectId) {
+    return getProjectWithStreamingResponse(projectId, null);
+  }
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param rangeId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  default Result getRange(String rangeId) {
+    return getRange(rangeId, null);
+  }
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param rangeId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  default ApiResult<Result> getRangeWithHttpInfo(String rangeId) {
+    return getRangeWithHttpInfo(rangeId, null);
+  }
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * @param rangeId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  Result getRange(String rangeId, @Nullable GetRangeOptions options);
+
+  /**
+   * Read a range, declaring one schema for every 4XX status, with its status code, headers and
+   * body.
+   *
+   * <p>Tags: problems
+   *
+   * @param rangeId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.RejectedRequestException on HTTP 4XX with a {@code
+   *     RejectedRequest} body
+   */
+  ApiResult<Result> getRangeWithHttpInfo(String rangeId, @Nullable GetRangeOptions options);
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param rangeId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest getRangeAsRequest(String rangeId, @Nullable GetRangeOptions options);
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param rangeId (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest getRangeAsRequest(String rangeId) {
+    return getRangeAsRequest(rangeId, null);
+  }
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param rangeId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream getRangeWithStreamingResponse(String rangeId, @Nullable GetRangeOptions options);
+
+  /**
+   * Read a range, declaring one schema for every 4XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param rangeId (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream getRangeWithStreamingResponse(String rangeId) {
+    return getRangeWithStreamingResponse(rangeId, null);
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param upstreamId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  default Result getUpstream(String upstreamId) {
+    return getUpstream(upstreamId, null);
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param upstreamId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  default ApiResult<Result> getUpstreamWithHttpInfo(String upstreamId) {
+    return getUpstreamWithHttpInfo(upstreamId, null);
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * @param upstreamId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  Result getUpstream(String upstreamId, @Nullable GetUpstreamOptions options);
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status, with its status code, headers and
+   * body.
+   *
+   * <p>Tags: problems
+   *
+   * @param upstreamId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.UpstreamFailureException on HTTP 5XX with a {@code
+   *     UpstreamFailure} body
+   */
+  ApiResult<Result> getUpstreamWithHttpInfo(
+      String upstreamId, @Nullable GetUpstreamOptions options);
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param upstreamId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest getUpstreamAsRequest(String upstreamId, @Nullable GetUpstreamOptions options);
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param upstreamId (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest getUpstreamAsRequest(String upstreamId) {
+    return getUpstreamAsRequest(upstreamId, null);
+  }
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param upstreamId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream getUpstreamWithStreamingResponse(
+      String upstreamId, @Nullable GetUpstreamOptions options);
+
+  /**
+   * Read an upstream, declaring one schema for every 5XX status
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param upstreamId (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream getUpstreamWithStreamingResponse(String upstreamId) {
+    return getUpstreamWithStreamingResponse(upstreamId, null);
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param lockId (required)
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  default Result takeLock(String lockId) {
+    return takeLock(lockId, null);
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @param lockId (required)
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  default ApiResult<Result> takeLockWithHttpInfo(String lockId) {
+    return takeLockWithHttpInfo(lockId, null);
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * @param lockId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  Result takeLock(String lockId, @Nullable TakeLockOptions options);
+
+  /**
+   * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
+   *
+   * <p>Tags: problems
+   *
+   * @param lockId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the API result wrapping {@code Result}
+   * @throws ApiException if fails to make API call
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 409 with a {@code
+   *     StateConflict} body
+   * @throws com.example.petstore.errors.StateConflictException on HTTP 423 with a {@code
+   *     StateConflict} body
+   */
+  ApiResult<Result> takeLockWithHttpInfo(String lockId, @Nullable TakeLockOptions options);
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param lockId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest takeLockAsRequest(String lockId, @Nullable TakeLockOptions options);
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param lockId (required)
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest takeLockAsRequest(String lockId) {
+    return takeLockAsRequest(lockId, null);
+  }
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param lockId (required)
+   * @param options The per-call timeout, retry count, headers, raw query, raw body, omitted
+   *     headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream takeLockWithStreamingResponse(String lockId, @Nullable TakeLockOptions options);
+
+  /**
+   * Take a lock, declaring one schema under two statuses
+   *
+   * <p>Tags: problems
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @param lockId (required)
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream takeLockWithStreamingResponse(String lockId) {
+    return takeLockWithStreamingResponse(lockId, null);
+  }
 }

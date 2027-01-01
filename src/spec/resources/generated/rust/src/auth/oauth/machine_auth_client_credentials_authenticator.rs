@@ -18,7 +18,8 @@ pub struct MachineAuthClientCredentialsAuthenticator(OAuth2ClientCredentialsAuth
 
 impl MachineAuthClientCredentialsAuthenticator {
     /// The OAuth 2.0 authorization server metadata URL (RFC 8414) the API declares for this scheme.
-    pub const METADATA_URL: &'static str = "https://auth.example.com/.well-known/oauth-authorization-server";
+    pub const METADATA_URL: &'static str =
+        "https://auth.example.com/.well-known/oauth-authorization-server";
 
     /// Creates an authenticator for the machineAuth security scheme.
     ///
@@ -40,11 +41,23 @@ impl MachineAuthClientCredentialsAuthenticator {
         client_id: Option<&str>,
         client_secret: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let client_id = crate::auth::resolve_credential(client_id, "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID")?;
+        let client_id = crate::auth::resolve_credential(
+            client_id,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID",
+        )?;
         let client_id = client_id.as_str();
-        let client_secret = crate::auth::resolve_credential(client_secret, "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET")?;
+        let client_secret = crate::auth::resolve_credential(
+            client_secret,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET",
+        )?;
         let client_secret = client_secret.as_str();
-        let authenticator = OAuth2ClientCredentialsAuthenticator::new(host, client_id, client_secret, "https://auth.example.com/oauth/token", vec!["pets:read".to_string(), "pets:write".to_string()])?;
+        let authenticator = OAuth2ClientCredentialsAuthenticator::new(
+            host,
+            client_id,
+            client_secret,
+            "https://auth.example.com/oauth/token",
+            vec!["pets:read".to_string(), "pets:write".to_string()],
+        )?;
         authenticator.set_revocation_url("https://auth.example.com/oauth/revoke");
         Ok(Self(authenticator))
     }
@@ -54,7 +67,9 @@ impl MachineAuthClientCredentialsAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for MachineAuthClientCredentialsAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("MachineAuthClientCredentialsAuthenticator").field(&self.0).finish()
+        f.debug_tuple("MachineAuthClientCredentialsAuthenticator")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -75,9 +90,7 @@ impl crate::auth::Authenticator for MachineAuthClientCredentialsAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
-                + Send
-                + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
         >,
     > {
         self.0.auth_headers()

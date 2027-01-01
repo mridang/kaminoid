@@ -193,7 +193,9 @@ static PATTERNS: LazyLock<Mutex<HashMap<&'static str, Option<Regex>>>> =
 
 fn pattern_matches(pattern: &'static str, text: &str) -> bool {
     let compiled = {
-        let mut patterns = PATTERNS.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        let mut patterns = PATTERNS
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         patterns
             .entry(pattern)
             .or_insert_with(|| Regex::new(pattern).ok())
@@ -249,7 +251,11 @@ fn holds(view: &View<'_>, check: &Check) -> bool {
 }
 
 /// Runs the checks of one property and returns the first violation.
-fn check<T: Constrained>(value: &T, path: &str, checks: &[Check]) -> Result<(), ConfigurationException> {
+fn check<T: Constrained>(
+    value: &T,
+    path: &str,
+    checks: &[Check],
+) -> Result<(), ConfigurationException> {
     let Some(view) = value.view() else {
         return Ok(());
     };
@@ -331,15 +337,13 @@ const CHECKS_2: &[Check] = &[
     },
 ];
 
-const CHECKS_3: &[Check] = &[
-    Check {
-        kind: Kind::MultipleOf,
-        limit: 5.0,
-        integer_limit: None,
-        pattern: "",
-        rule: "must be a multiple of 5",
-    },
-];
+const CHECKS_3: &[Check] = &[Check {
+    kind: Kind::MultipleOf,
+    limit: 5.0,
+    integer_limit: None,
+    pattern: "",
+    rule: "must be a multiple of 5",
+}];
 
 const CHECKS_4: &[Check] = &[
     Check {
@@ -392,45 +396,37 @@ const CHECKS_6: &[Check] = &[
     },
 ];
 
-const CHECKS_7: &[Check] = &[
-    Check {
-        kind: Kind::Pattern,
-        limit: 0.0,
-        integer_limit: None,
-        pattern: "^[A-Z]+$",
-        rule: "must match the pattern ^[A-Z]+$",
-    },
-];
+const CHECKS_7: &[Check] = &[Check {
+    kind: Kind::Pattern,
+    limit: 0.0,
+    integer_limit: None,
+    pattern: "^[A-Z]+$",
+    rule: "must match the pattern ^[A-Z]+$",
+}];
 
-const CHECKS_8: &[Check] = &[
-    Check {
-        kind: Kind::Minimum,
-        limit: 0.0,
-        integer_limit: None,
-        pattern: "",
-        rule: "must be greater than or equal to 0",
-    },
-];
+const CHECKS_8: &[Check] = &[Check {
+    kind: Kind::Minimum,
+    limit: 0.0,
+    integer_limit: None,
+    pattern: "",
+    rule: "must be greater than or equal to 0",
+}];
 
-const CHECKS_9: &[Check] = &[
-    Check {
-        kind: Kind::MaxLength,
-        limit: 3.0,
-        integer_limit: None,
-        pattern: "",
-        rule: "must be at most 3 characters long",
-    },
-];
+const CHECKS_9: &[Check] = &[Check {
+    kind: Kind::MaxLength,
+    limit: 3.0,
+    integer_limit: None,
+    pattern: "",
+    rule: "must be at most 3 characters long",
+}];
 
-const CHECKS_10: &[Check] = &[
-    Check {
-        kind: Kind::Maximum,
-        limit: 1.8014398509481984E16,
-        integer_limit: Some(18014398509481983),
-        pattern: "",
-        rule: "must be less than or equal to 18014398509481983",
-    },
-];
+const CHECKS_10: &[Check] = &[Check {
+    kind: Kind::Maximum,
+    limit: 1.8014398509481984E16,
+    integer_limit: Some(18014398509481983),
+    pattern: "",
+    rule: "must be less than or equal to 18014398509481983",
+}];
 
 const CHECKS_11: &[Check] = &[
     Check {
@@ -473,35 +469,29 @@ const CHECKS_12: &[Check] = &[
     },
 ];
 
-const CHECKS_13: &[Check] = &[
-    Check {
-        kind: Kind::MaxLength,
-        limit: 40.0,
-        integer_limit: None,
-        pattern: "",
-        rule: "must be at most 40 characters long",
-    },
-];
+const CHECKS_13: &[Check] = &[Check {
+    kind: Kind::MaxLength,
+    limit: 40.0,
+    integer_limit: None,
+    pattern: "",
+    rule: "must be at most 40 characters long",
+}];
 
-const CHECKS_14: &[Check] = &[
-    Check {
-        kind: Kind::MaxLength,
-        limit: 120.0,
-        integer_limit: None,
-        pattern: "",
-        rule: "must be at most 120 characters long",
-    },
-];
+const CHECKS_14: &[Check] = &[Check {
+    kind: Kind::MaxLength,
+    limit: 120.0,
+    integer_limit: None,
+    pattern: "",
+    rule: "must be at most 120 characters long",
+}];
 
-const CHECKS_15: &[Check] = &[
-    Check {
-        kind: Kind::MultipleOf,
-        limit: 0.01,
-        integer_limit: None,
-        pattern: "",
-        rule: "must be a multiple of 0.01",
-    },
-];
+const CHECKS_15: &[Check] = &[Check {
+    kind: Kind::MultipleOf,
+    limit: 0.01,
+    integer_limit: None,
+    pattern: "",
+    rule: "must be a multiple of 0.01",
+}];
 
 impl Validated for crate::models::Allowance {
     fn validate(&self, path: &str) -> Result<(), ConfigurationException> {

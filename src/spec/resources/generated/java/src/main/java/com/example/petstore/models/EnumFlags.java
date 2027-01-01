@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,7 +16,6 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import javax.annotation.Nullable;
 
 /** EnumFlags. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = EnumFlags.Builder.class)
 public class EnumFlags {
 
@@ -119,22 +119,16 @@ public class EnumFlags {
     }
   }
 
-  /**
-   * The {@code flag} property.
-   */
+  /** The {@code flag} property. */
   @JsonProperty("flag")
   public final FlagEnum flag;
 
-  /**
-   * The {@code ratio} property.
-   */
+  /** The {@code ratio} property. */
   @JsonProperty("ratio")
   @Nullable
   public final RatioEnum ratio;
 
-  /**
-   * The {@code name} property.
-   */
+  /** The {@code name} property. */
   @JsonProperty("name")
   @Nullable
   public final String name;
@@ -153,12 +147,9 @@ public class EnumFlags {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private EnumFlags(Builder builder) {
     builder.requireNullableProperties();
-    this.flag =
-        java.util.Objects.requireNonNull(builder.flag, "flag is required");
-    this.ratio =
-        builder.ratio;
-    this.name =
-        builder.name;
+    this.flag = java.util.Objects.requireNonNull(builder.flag, "flag is required");
+    this.ratio = builder.ratio;
+    this.name = builder.name;
   }
 
   /**
@@ -171,8 +162,8 @@ public class EnumFlags {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -206,7 +197,8 @@ public class EnumFlags {
      * @return this builder
      */
     @JsonProperty("flag")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder flag(FlagEnum flag) {
       this.flag = flag;
       return this;
@@ -237,8 +229,7 @@ public class EnumFlags {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -265,7 +256,9 @@ public class EnumFlags {
     if (!(o instanceof EnumFlags other)) {
       return false;
     }
-    return java.util.Objects.equals(this.flag, other.flag) && java.util.Objects.equals(this.ratio, other.ratio) && java.util.Objects.equals(this.name, other.name);
+    return java.util.Objects.equals(this.flag, other.flag)
+        && java.util.Objects.equals(this.ratio, other.ratio)
+        && java.util.Objects.equals(this.name, other.name);
   }
 
   @Override

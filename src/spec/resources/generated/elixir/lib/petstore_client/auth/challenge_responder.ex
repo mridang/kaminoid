@@ -30,7 +30,14 @@ defmodule PetstoreClient.Auth.ChallengeResponder do
   # `answers` holds how the last run for each challenge ended and its number, and `running` is the
   # run under way. `started` holds the given credentials that own processes, for `stop/1`, and
   # `origin` is the authenticator as it was before its first callback, which a callback can return.
-  defstruct origin: nil, callback: nil, given: nil, runs: 0, answers: %{}, running: nil, waiting: [], started: []
+  defstruct origin: nil,
+            callback: nil,
+            given: nil,
+            runs: 0,
+            answers: %{},
+            running: nil,
+            waiting: [],
+            started: []
 
   @doc false
   # The authenticator with its callback set, or taken away by `nil`. It goes back to its own
@@ -98,13 +105,26 @@ defmodule PetstoreClient.Auth.ChallengeResponder do
   # token is cancelled stops waiting. `runs_when_sent` is what `current/1` gave before the call was
   # sent. Returns whether there are new credentials to send the call with, and raises what the
   # callback raised.
-  @spec answer(struct(), {AuthenticationChallenge.t(), struct(), struct()}, non_neg_integer(), [CancellationToken.t()]) ::
+  @spec answer(struct(), {AuthenticationChallenge.t(), struct(), struct()}, non_neg_integer(), [
+          CancellationToken.t()
+        ]) ::
           boolean()
-  def answer(%{challenge_responder: responder} = owner, {challenge, _call, _auth_server} = arguments, runs_when_sent, tokens) do
+  def answer(
+        %{challenge_responder: responder} = owner,
+        {challenge, _call, _auth_server} = arguments,
+        runs_when_sent,
+        tokens
+      ) do
     case request(responder, {:claim, asked(challenge), runs_when_sent}) do
       {:run, run, callback, origin} ->
         result = run_callback(callback, arguments, [owner, origin])
-        outcome(with(:stopped <- request(responder, {:ended, run, asked(challenge), result}), do: result))
+
+        outcome(
+          with(
+            :stopped <- request(responder, {:ended, run, asked(challenge), result}),
+            do: result
+          )
+        )
 
       {:wait, run} ->
         wait(responder, run, tokens)
@@ -118,16 +138,21 @@ defmodule PetstoreClient.Auth.ChallengeResponder do
   # A challenge is the same one when the server asks for the same thing. The description and any
   # other parameter may differ from one response to the next.
   defp asked(challenge) do
-    {String.downcase(challenge.scheme, :ascii), challenge.realm, challenge.error, challenge.scope, challenge.acr_values,
-     challenge.max_age}
+    {String.downcase(challenge.scheme, :ascii), challenge.realm, challenge.error, challenge.scope,
+     challenge.acr_values, challenge.max_age}
   end
 
   # `own` is the authenticator the callback is set on, in the forms the callback may know it by.
   defp run_callback(callback, {challenge, call, auth_server}, own) do
     case callback.(challenge, call, auth_server) do
-      nil -> {:ok, nil}
-      given when is_map(given) -> {:ok, if(Enum.any?(own, &view_of?(given, &1)), do: :own, else: given)}
-      _other -> raise ArgumentError, "The challenge callback must return an authenticator or nil"
+      nil ->
+        {:ok, nil}
+
+      given when is_map(given) ->
+        {:ok, if(Enum.any?(own, &view_of?(given, &1)), do: :own, else: given)}
+
+      _other ->
+        raise ArgumentError, "The challenge callback must return an authenticator or nil"
     end
   catch
     kind, reason -> {:raise, kind, reason, __STACKTRACE__}
@@ -140,12 +165,17 @@ defmodule PetstoreClient.Auth.ChallengeResponder do
   defp view_of?(given, own) do
     plain = Map.put(given, :challenge_responder, nil)
     own = Map.put(own, :challenge_responder, nil)
-    plain == own or (is_struct(own) and scoped_like?(plain, own) and own.__struct__.with_scopes(own, plain.scopes) == plain)
+
+    plain == own or
+      (is_struct(own) and scoped_like?(plain, own) and
+         own.__struct__.with_scopes(own, plain.scopes) == plain)
   end
 
   defp scoped_like?(given, own) do
     changed = [:scopes, :token_manager]
-    function_exported?(own.__struct__, :with_scopes, 2) and Map.drop(given, changed) == Map.drop(own, changed)
+
+    function_exported?(own.__struct__, :with_scopes, 2) and
+      Map.drop(given, changed) == Map.drop(own, changed)
   end
 
   defp outcome({:raise, kind, reason, stacktrace}), do: :erlang.raise(kind, reason, stacktrace)
@@ -218,7 +248,9 @@ defmodule PetstoreClient.Auth.ChallengeResponder do
       {_answers, nil, callback} ->
         # A caller that dies while it runs the callback frees the others.
         run = Process.monitor(caller)
-        {:reply, {:run, run, callback, state.origin}, %{state | running: %{run: run, caller: caller, replaced: false}}}
+
+        {:reply, {:run, run, callback, state.origin},
+         %{state | running: %{run: run, caller: caller, replaced: false}}}
     end
   end
 
@@ -228,7 +260,11 @@ defmodule PetstoreClient.Auth.ChallengeResponder do
 
   def handle_call({:await, _over}, _from, state), do: {:reply, :over, state}
 
-  def handle_call({:ended, run, asked, result}, _from, %{running: %{run: run, replaced: replaced}} = state) do
+  def handle_call(
+        {:ended, run, asked, result},
+        _from,
+        %{running: %{run: run, replaced: replaced}} = state
+      ) do
     Process.demonitor(run, [:flush])
     answer = answer_of(result, replaced)
     state = state |> with_started(result) |> run_over()
@@ -241,7 +277,9 @@ defmodule PetstoreClient.Auth.ChallengeResponder do
   end
 
   @impl GenServer
-  def handle_info({:DOWN, run, :process, _caller, _reason}, %{running: %{run: run}} = state), do: {:noreply, run_over(state)}
+  def handle_info({:DOWN, run, :process, _caller, _reason}, %{running: %{run: run}} = state),
+    do: {:noreply, run_over(state)}
+
   def handle_info(_message, state), do: {:noreply, state}
 
   defp answer_of({:ok, nil}, _replaced), do: :nothing

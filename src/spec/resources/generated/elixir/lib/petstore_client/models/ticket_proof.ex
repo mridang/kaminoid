@@ -15,11 +15,11 @@ defmodule PetstoreClient.Models.TicketProof do
   @type t :: term()
 
   @doc "List of types defined in oneOf (OpenAPI v3)."
-  @spec openapi_one_of() :: [:"map()" | :"TicketKeyProof", ...]
+  @spec openapi_one_of() :: [:"map()" | :TicketKeyProof, ...]
   def openapi_one_of do
     [
       :"map()",
-      :"TicketKeyProof"
+      :TicketKeyProof
     ]
   end
 
@@ -38,8 +38,10 @@ defmodule PetstoreClient.Models.TicketProof do
   Wraps a `TicketKeyProof` as a `TicketProof`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_ticket_key_proof(PetstoreClient.Models.TicketKeyProof.t()) :: PetstoreClient.Models.TicketKeyProof.t()
-  def from_ticket_key_proof(%{__struct__: PetstoreClient.Models.TicketKeyProof} = value), do: value
+  @spec from_ticket_key_proof(PetstoreClient.Models.TicketKeyProof.t()) ::
+          PetstoreClient.Models.TicketKeyProof.t()
+  def from_ticket_key_proof(%{__struct__: PetstoreClient.Models.TicketKeyProof} = value),
+    do: value
 
   def from_ticket_key_proof(value) do
     raise ArgumentError,
@@ -65,7 +67,7 @@ defmodule PetstoreClient.Models.TicketProof do
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
     raise PetstoreClient.Errors.SerializationException,
-          message: "Expected a JSON object for TicketProof, got #{inspect(data)}"
+      message: "Expected a JSON object for TicketProof, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -94,9 +96,9 @@ defmodule PetstoreClient.Models.TicketProof do
     # instead of silently building an off-union type.
     unless klass_name in openapi_one_of() do
       raise PetstoreClient.Errors.SerializationException,
-            message:
-              "Discriminator '#{discriminator_value}' for TicketProof resolves to " <>
-                "'#{klass_name}', which is not listed in oneOf"
+        message:
+          "Discriminator '#{discriminator_value}' for TicketProof resolves to " <>
+            "'#{klass_name}', which is not listed in oneOf"
     end
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))

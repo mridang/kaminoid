@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.ParcelListParcelsItem do
       weight: "integer()"
     }
   end
-
 end

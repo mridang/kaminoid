@@ -8,7 +8,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(verify_ssl: false)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     # chasm /test/echo returns a JSON envelope; assert the method field is present
@@ -25,7 +33,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
           PetstoreClient.TransportOptions.new(timeout: 5_000)
         ] do
       client = PetstoreClient.DefaultApiClient.new(transport)
-      response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+      response =
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :get,
+          "#{chasm_url}/test/echo",
+          %{},
+          nil
+        )
 
       assert response.status_code == 200
       assert Jason.decode!(response.body)["method"] == "GET"
@@ -37,13 +53,22 @@ defmodule PetstoreClient.DefaultApiClientTest do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
     ca_cert_path = System.fetch_env!("CA_CERT_PATH")
 
-    transport = PetstoreClient.TransportOptions.new(
-      verify_ssl: true,
-      ca_cert_path: ca_cert_path
-    )
+    transport =
+      PetstoreClient.TransportOptions.new(
+        verify_ssl: true,
+        ca_cert_path: ca_cert_path
+      )
 
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
@@ -59,7 +84,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(verify_ssl: true, ca_cert_path: ca_cert_path)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
   end
@@ -70,7 +103,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(verify_ssl: false)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
   end
@@ -82,7 +123,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(proxy: auth_proxy_url)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 407
   end
@@ -96,15 +145,27 @@ defmodule PetstoreClient.DefaultApiClientTest do
     ca_cert_path = System.fetch_env!("CA_CERT_PATH")
 
     %{cert: unrelated_der} = :public_key.pkix_test_root_cert(~c"CN=unrelated-bundle-ca", [])
-    unrelated_pem = IO.iodata_to_binary(:public_key.pem_encode([{:Certificate, unrelated_der, :not_encrypted}]))
 
-    bundle_path = Path.join(System.tmp_dir!(), "ca-bundle-#{System.unique_integer([:positive])}.pem")
+    unrelated_pem =
+      IO.iodata_to_binary(:public_key.pem_encode([{:Certificate, unrelated_der, :not_encrypted}]))
+
+    bundle_path =
+      Path.join(System.tmp_dir!(), "ca-bundle-#{System.unique_integer([:positive])}.pem")
+
     File.write!(bundle_path, unrelated_pem <> File.read!(ca_cert_path))
     on_exit(fn -> File.rm(bundle_path) end)
 
     transport = PetstoreClient.TransportOptions.new(ca_cert_path: bundle_path)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
   end
@@ -122,7 +183,13 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     err =
       assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :get,
+          "#{chasm_url}/test/echo",
+          %{},
+          nil
+        )
       end
 
     assert err.status_code == 0
@@ -135,7 +202,13 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     err =
       assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :get,
+          "#{chasm_url}/test/echo",
+          %{},
+          nil
+        )
       end
 
     assert err.status_code == 0
@@ -146,7 +219,13 @@ defmodule PetstoreClient.DefaultApiClientTest do
     uri = URI.parse(System.fetch_env!("CHASM_HTTPS_URL"))
     {:ok, address} = :inet.getaddr(String.to_charlist(uri.host), :inet)
     ip_url = "https://#{:inet.ntoa(address)}:#{uri.port}"
-    transport = PetstoreClient.TransportOptions.new(verify_ssl: true, ca_cert_path: System.fetch_env!("CA_CERT_PATH"))
+
+    transport =
+      PetstoreClient.TransportOptions.new(
+        verify_ssl: true,
+        ca_cert_path: System.fetch_env!("CA_CERT_PATH")
+      )
+
     client = PetstoreClient.DefaultApiClient.new(transport)
 
     assert_raise PetstoreClient.Errors.NetworkException, fn ->
@@ -158,10 +237,19 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "a self signed endpoint is reached when certificate verification is off and rejected when on" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
 
-    off = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(verify_ssl: false))
-    assert PetstoreClient.DefaultApiClient.send_request(off, :get, "#{chasm_url}/test/echo", %{}, nil).status_code == 200
+    off =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(verify_ssl: false))
 
-    on = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(verify_ssl: true))
+    assert PetstoreClient.DefaultApiClient.send_request(
+             off,
+             :get,
+             "#{chasm_url}/test/echo",
+             %{},
+             nil
+           ).status_code == 200
+
+    on =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(verify_ssl: true))
 
     assert_raise PetstoreClient.Errors.NetworkException, fn ->
       PetstoreClient.DefaultApiClient.send_request(on, :get, "#{chasm_url}/test/echo", %{}, nil)
@@ -175,7 +263,13 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     err =
       assert_raise PetstoreClient.Errors.NetworkException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :get,
+          "#{chasm_url}/test/echo",
+          %{},
+          nil
+        )
       end
 
     assert err.status_code == 0
@@ -188,7 +282,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(proxy: proxy_url)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
@@ -201,9 +303,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
   @tag bhv: "transport021"
   test "proxy with credentials injects basic authorization" do
     transport =
-      PetstoreClient.TransportOptions.new(
-        proxy: "http://alice:s3cret@127.0.0.1:3128"
-      )
+      PetstoreClient.TransportOptions.new(proxy: "http://alice:s3cret@127.0.0.1:3128")
 
     client = PetstoreClient.DefaultApiClient.new(transport)
     assert client.proxy_auth_header == "Basic YWxpY2U6czNjcmV0"
@@ -220,9 +320,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
   @tag bhv: "transport020"
   test "a proxy URL with user and password in its userinfo carries proxy credentials" do
     transport =
-      PetstoreClient.TransportOptions.new(
-        proxy: "http://user:pass@127.0.0.1:3128"
-      )
+      PetstoreClient.TransportOptions.new(proxy: "http://user:pass@127.0.0.1:3128")
 
     client = PetstoreClient.DefaultApiClient.new(transport)
     assert client.proxy_auth_header == "Basic dXNlcjpwYXNz"
@@ -235,8 +333,18 @@ defmodule PetstoreClient.DefaultApiClientTest do
     proxy_url = System.fetch_env!("PROXY_AUTH_URL")
     authed_proxy = "http://user:pass@" <> String.replace_prefix(proxy_url, "http://", "")
 
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(proxy: authed_proxy))
-    assert PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil).status_code == 200
+    client =
+      PetstoreClient.DefaultApiClient.new(
+        PetstoreClient.TransportOptions.new(proxy: authed_proxy)
+      )
+
+    assert PetstoreClient.DefaultApiClient.send_request(
+             client,
+             :get,
+             "#{chasm_url}/test/echo",
+             %{},
+             nil
+           ).status_code == 200
   end
 
   @tag bhv: "transport016"
@@ -246,7 +354,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(proxy: proxy_url, verify_ssl: false)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
@@ -258,7 +374,9 @@ defmodule PetstoreClient.DefaultApiClientTest do
   # does.
   @tag bhv: "redirects009"
   test "the timeout is one budget for every redirect hop" do
-    {:ok, listener} = :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true, ip: {127, 0, 0, 1}])
+    {:ok, listener} =
+      :gen_tcp.listen(0, [:binary, active: false, reuseaddr: true, ip: {127, 0, 0, 1}])
+
     {:ok, port} = :inet.port(listener)
     server = spawn_link(fn -> slow_redirect_loop(listener, port) end)
 
@@ -267,7 +385,13 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     try do
       assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(client, :get, "http://127.0.0.1:#{port}/first", %{}, nil)
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :get,
+          "http://127.0.0.1:#{port}/first",
+          %{},
+          nil
+        )
       end
     after
       Process.unlink(server)
@@ -306,7 +430,13 @@ defmodule PetstoreClient.DefaultApiClientTest do
     client = PetstoreClient.DefaultApiClient.new(transport)
 
     assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-      PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/slow", %{}, nil)
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/slow",
+        %{},
+        nil
+      )
     end
   end
 
@@ -315,33 +445,48 @@ defmodule PetstoreClient.DefaultApiClientTest do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     chain = "#{chasm_url}/test/redirect/chain/1"
 
-    tight = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(timeout: 1200))
+    tight =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(timeout: 1200))
 
     assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
       PetstoreClient.DefaultApiClient.send_request(tight, :get, chain, %{}, nil)
     end
 
-    roomy = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(timeout: 5000))
-    assert PetstoreClient.DefaultApiClient.send_request(roomy, :get, chain, %{}, nil).status_code == 200
+    roomy =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(timeout: 5000))
+
+    assert PetstoreClient.DefaultApiClient.send_request(roomy, :get, chain, %{}, nil).status_code ==
+             200
   end
 
   @tag bhv: "retries019"
   test "the timeout budget starts afresh for every call" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     chain = "#{chasm_url}/test/redirect/chain/1"
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(timeout: 2500, max_retries: 0))
 
-    assert PetstoreClient.DefaultApiClient.send_request(client, :get, chain, %{}, nil).status_code == 200
-    assert PetstoreClient.DefaultApiClient.send_request(client, :get, chain, %{}, nil).status_code == 200
+    client =
+      PetstoreClient.DefaultApiClient.new(
+        PetstoreClient.TransportOptions.new(timeout: 2500, max_retries: 0)
+      )
+
+    assert PetstoreClient.DefaultApiClient.send_request(client, :get, chain, %{}, nil).status_code ==
+             200
+
+    assert PetstoreClient.DefaultApiClient.send_request(client, :get, chain, %{}, nil).status_code ==
+             200
   end
 
   @tag bhv: "misc263"
   test "a per call timeout longer than the client timeout lets a slow response complete" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     chain = "#{chasm_url}/test/redirect/chain/1"
-    client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(timeout: 1200))
 
-    assert PetstoreClient.DefaultApiClient.send_request(client, :get, chain, %{}, nil, timeout: 5000).status_code == 200
+    client =
+      PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new(timeout: 1200))
+
+    assert PetstoreClient.DefaultApiClient.send_request(client, :get, chain, %{}, nil,
+             timeout: 5000
+           ).status_code == 200
   end
 
   @tag bhv: "retries015"
@@ -349,13 +494,35 @@ defmodule PetstoreClient.DefaultApiClientTest do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
 
-    first = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/response-headers", %{}, nil)
+    first =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/response-headers",
+        %{},
+        nil
+      )
+
     assert first.status_code == 200
 
-    second = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+    second =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
+
     assert second.status_code == 200
 
-    sent = second.body |> Jason.decode!() |> Map.fetch!("headers") |> Map.keys() |> Enum.map(&String.downcase/1)
+    sent =
+      second.body
+      |> Jason.decode!()
+      |> Map.fetch!("headers")
+      |> Map.keys()
+      |> Enum.map(&String.downcase/1)
+
     refute "cookie" in sent
   end
 
@@ -364,14 +531,22 @@ defmodule PetstoreClient.DefaultApiClientTest do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
 
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/response-headers", %{}, nil)
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/response-headers",
+        %{},
+        nil
+      )
 
     assert PetstoreClient.ResponseHeaders.get_all(response.headers, "set-cookie") == [
              "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/",
              "b=2; Expires=Thu, 22 Oct 2026 07:28:00 GMT; Path=/"
            ]
 
-    assert PetstoreClient.ResponseHeaders.get(response.headers, "set-cookie") == "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/"
+    assert PetstoreClient.ResponseHeaders.get(response.headers, "set-cookie") ==
+             "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/"
   end
 
   @tag bhv: "transport067"
@@ -379,7 +554,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
 
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/empty", %{}, nil)
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/empty",
+        %{},
+        nil
+      )
+
     assert response.status_code == 200
     assert response.body in ["", nil]
   end
@@ -396,7 +579,16 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     try do
       client = PetstoreClient.DefaultApiClient.new()
-      response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+      response =
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :get,
+          "#{chasm_url}/test/echo",
+          %{},
+          nil
+        )
+
       assert response.status_code == 200
     after
       Enum.each(saved, fn
@@ -414,7 +606,14 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     try do
       client = PetstoreClient.DefaultApiClient.new()
-      assert PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil).status_code == 200
+
+      assert PetstoreClient.DefaultApiClient.send_request(
+               client,
+               :get,
+               "#{chasm_url}/test/echo",
+               %{},
+               nil
+             ).status_code == 200
     after
       if saved, do: System.put_env("HTTP_PROXY", saved), else: System.delete_env("HTTP_PROXY")
     end
@@ -426,7 +625,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(user_agent: "MyApp/1.0")
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
@@ -440,13 +647,25 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(inject_request_id: true)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
     request_id = json["headers"]["x-request-id"]
     assert request_id != nil
-    assert Regex.match?(~r/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/, request_id)
+
+    assert Regex.match?(
+             ~r/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+             request_id
+           )
   end
 
   @tag bhv: "misc275"
@@ -454,7 +673,14 @@ defmodule PetstoreClient.DefaultApiClientTest do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
 
-    response = PetstoreClient.DefaultApiClient.send_request(client, :post, "#{chasm_url}/test/echo", %{}, nil)
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :post,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     assert Jason.decode!(response.body)["method"] == "POST"
@@ -467,10 +693,26 @@ defmodule PetstoreClient.DefaultApiClientTest do
     transport = PetstoreClient.TransportOptions.new(inject_request_id: true)
     client = PetstoreClient.DefaultApiClient.new(transport)
 
-    response1 = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+    response1 =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
+
     request_id1 = Jason.decode!(response1.body)["headers"]["x-request-id"]
 
-    response2 = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+    response2 =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
+
     request_id2 = Jason.decode!(response2.body)["headers"]["x-request-id"]
 
     assert request_id1 != request_id2
@@ -480,14 +722,23 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "a caller header in any letter case suppresses the injected User-Agent and X Request ID" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
-    transport = PetstoreClient.TransportOptions.new(
-      user_agent: "sdk-default-agent",
-      inject_request_id: true,
-      default_headers: %{"user-agent" => "MyApp", "x-request-id" => "abc"}
-    )
+    transport =
+      PetstoreClient.TransportOptions.new(
+        user_agent: "sdk-default-agent",
+        inject_request_id: true,
+        default_headers: %{"user-agent" => "MyApp", "x-request-id" => "abc"}
+      )
 
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
@@ -500,12 +751,19 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "includes transport default headers" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
-    transport = PetstoreClient.TransportOptions.new(
-      default_headers: %{"X-Custom" => "custom-value"}
-    )
+    transport =
+      PetstoreClient.TransportOptions.new(default_headers: %{"X-Custom" => "custom-value"})
 
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
@@ -516,9 +774,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "caller headers override transport defaults" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
-    transport = PetstoreClient.TransportOptions.new(
-      default_headers: %{"Accept" => "text/plain"}
-    )
+    transport = PetstoreClient.TransportOptions.new(default_headers: %{"Accept" => "text/plain"})
 
     client = PetstoreClient.DefaultApiClient.new(transport)
 
@@ -542,7 +798,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(follow_redirects: true)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/redirect/302", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/redirect/302",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
     json = Jason.decode!(response.body)
@@ -555,7 +819,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(follow_redirects: false)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/redirect/302", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/redirect/302",
+        %{},
+        nil
+      )
 
     assert response.status_code == 302
   end
@@ -564,11 +836,14 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "a 303 redirect switches the method to GET and drops the body" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
-    transport = PetstoreClient.TransportOptions.new(
-      follow_redirects: true,
-      max_redirects: 5
-    )
+    transport =
+      PetstoreClient.TransportOptions.new(
+        follow_redirects: true,
+        max_redirects: 5
+      )
+
     client = PetstoreClient.DefaultApiClient.new(transport)
+
     response =
       PetstoreClient.DefaultApiClient.send_request(
         client,
@@ -602,25 +877,50 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
       response =
         if request.url.scheme == "https",
-          do: Req.Response.new(status: 307, headers: [{"location", "http://api.example.invalid/plain"}], body: ""),
+          do:
+            Req.Response.new(
+              status: 307,
+              headers: [{"location", "http://api.example.invalid/plain"}],
+              body: ""
+            ),
           else: Req.Response.new(status: 200, body: "")
 
       {request, response}
     end
 
-    transport = PetstoreClient.TransportOptions.new(follow_redirects: true, req_options: [adapter: adapter])
+    transport =
+      PetstoreClient.TransportOptions.new(follow_redirects: true, req_options: [adapter: adapter])
+
     client = PetstoreClient.DefaultApiClient.new(transport)
 
-    response = PetstoreClient.DefaultApiClient.send_request(client, :post, "https://api.example.invalid/start", %{}, "")
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :post,
+        "https://api.example.invalid/start",
+        %{},
+        ""
+      )
+
     assert response.status_code == 200
     assert length(received_hops()) == 2
 
     error =
       assert_raise PetstoreClient.Errors.ApiException, fn ->
-        PetstoreClient.DefaultApiClient.send_request(client, :post, "https://api.example.invalid/start", %{}, "payload")
+        PetstoreClient.DefaultApiClient.send_request(
+          client,
+          :post,
+          "https://api.example.invalid/start",
+          %{},
+          "payload"
+        )
       end
 
-    assert String.starts_with?(error.message, "Refusing to replay request body across HTTPS->HTTP redirect")
+    assert String.starts_with?(
+             error.message,
+             "Refusing to replay request body across HTTPS->HTTP redirect"
+           )
+
     assert length(received_hops()) == 1
   end
 
@@ -630,7 +930,15 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
     transport = PetstoreClient.TransportOptions.new(follow_redirects: true)
     client = PetstoreClient.DefaultApiClient.new(transport)
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/redirect/302", %{}, nil)
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/redirect/302",
+        %{},
+        nil
+      )
 
     assert response.status_code == 200
   end
@@ -659,7 +967,10 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
   @tag bhv: "misc237"
   test "an ISO 8859 1 error response body decodes to UTF-8 text in the error" do
-    assert PetstoreClient.DefaultApiClient.decode_text_body(<<0xE9>>, "text/plain; charset=ISO-8859-1") == "é"
+    assert PetstoreClient.DefaultApiClient.decode_text_body(
+             <<0xE9>>,
+             "text/plain; charset=ISO-8859-1"
+           ) == "é"
   end
 
   # Gap N1 (canonical 302 case): a 302 carrying a body over an https->http hop
@@ -743,18 +1054,24 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "a multipart body is replayed on a 307 redirect" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
-    transport = PetstoreClient.TransportOptions.new(
-      follow_redirects: true,
-      max_redirects: 5
-    )
+    transport =
+      PetstoreClient.TransportOptions.new(
+        follow_redirects: true,
+        max_redirects: 5
+      )
+
     client = PetstoreClient.DefaultApiClient.new(transport)
     boundary = "test-boundary"
 
     multipart_body =
-      "--" <> boundary <> "\r\n" <>
+      "--" <>
+        boundary <>
+        "\r\n" <>
         ~s(Content-Disposition: form-data; name="description"\r\n\r\n) <>
         "hello\r\n" <>
-        "--" <> boundary <> "\r\n" <>
+        "--" <>
+        boundary <>
+        "\r\n" <>
         ~s(Content-Disposition: form-data; name="file"; filename="file"\r\n) <>
         "Content-Type: application/octet-stream\r\n\r\n" <>
         "file-content-bytes\r\n" <>
@@ -784,10 +1101,11 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
   @tag bhv: "redirects006"
   test "respects max Redirects limit" do
-    transport = PetstoreClient.TransportOptions.new(
-      follow_redirects: true,
-      max_redirects: 5
-    )
+    transport =
+      PetstoreClient.TransportOptions.new(
+        follow_redirects: true,
+        max_redirects: 5
+      )
 
     client = PetstoreClient.DefaultApiClient.new(transport)
     assert %PetstoreClient.DefaultApiClient{} = client
@@ -809,7 +1127,11 @@ defmodule PetstoreClient.DefaultApiClientTest do
         fn call_id ->
           response =
             PetstoreClient.DefaultApiClient.send_request(
-              client, :get, "#{chasm_url}/test/echo", %{"X-Call-Id" => call_id}, nil
+              client,
+              :get,
+              "#{chasm_url}/test/echo",
+              %{"X-Call-Id" => call_id},
+              nil
             )
 
           assert response.status_code == 200
@@ -851,7 +1173,11 @@ defmodule PetstoreClient.DefaultApiClientTest do
     # Task A: follows the single 302 hop to /test/echo and must succeed.
     redirecting = fn ->
       PetstoreClient.DefaultApiClient.send_request(
-        shared, :get, "#{chasm_url}/test/redirect/302", %{}, nil
+        shared,
+        :get,
+        "#{chasm_url}/test/redirect/302",
+        %{},
+        nil
       )
     end
 
@@ -859,7 +1185,11 @@ defmodule PetstoreClient.DefaultApiClientTest do
     # independently and must NOT be charged for task A's hop.
     direct = fn ->
       PetstoreClient.DefaultApiClient.send_request(
-        shared, :get, "#{chasm_url}/test/echo", %{}, nil
+        shared,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
       )
     end
 
@@ -876,7 +1206,11 @@ defmodule PetstoreClient.DefaultApiClientTest do
       try do
         {:ok,
          PetstoreClient.DefaultApiClient.send_request(
-           refusing_client, :get, "#{chasm_url}/test/redirect/302", %{}, nil
+           refusing_client,
+           :get,
+           "#{chasm_url}/test/redirect/302",
+           %{},
+           nil
          )}
       rescue
         e in PetstoreClient.Errors.ApiException -> {:error, e}
@@ -917,7 +1251,9 @@ defmodule PetstoreClient.DefaultApiClientTest do
     # Every refusing request — and ONLY those — got its own "too many
     # redirects" error. The refusal did not leak onto A or B above.
     Enum.each(refuse_results, fn result ->
-      assert {:error, %PetstoreClient.Errors.ApiException{message: message, status_code: status}} = result
+      assert {:error, %PetstoreClient.Errors.ApiException{message: message, status_code: status}} =
+               result
+
       assert message == "Too many redirects (exceeded 0)"
       # A refused redirect is a response that arrived but cannot be used: it
       # carries the redirect's real status, never 0.
@@ -937,11 +1273,28 @@ defmodule PetstoreClient.DefaultApiClientTest do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
 
     client = PetstoreClient.DefaultApiClient.new()
-    form_data = %{"description" => "A test file", "file" => PetstoreClient.BodySource.of("file content")}
-    response = PetstoreClient.DefaultApiClient.send_request(client, :post, "#{chasm_url}/test/echo", %{}, form_data)
+
+    form_data = %{
+      "description" => "A test file",
+      "file" => PetstoreClient.BodySource.of("file content")
+    }
+
+    response =
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :post,
+        "#{chasm_url}/test/echo",
+        %{},
+        form_data
+      )
 
     echoed = Jason.decode!(response.body)
-    assert String.starts_with?(echoed["headers"]["content-type"], "multipart/form-data; boundary=")
+
+    assert String.starts_with?(
+             echoed["headers"]["content-type"],
+             "multipart/form-data; boundary="
+           )
+
     assert echoed["body"] =~ ~s(Content-Disposition: form-data; name="description")
     assert echoed["body"] =~ "A test file"
     assert echoed["body"] =~ ~s(Content-Disposition: form-data; name="file")
@@ -1028,7 +1381,11 @@ defmodule PetstoreClient.DefaultApiClientTest do
     err =
       assert_raise RuntimeError, fn ->
         PetstoreClient.DefaultApiClient.send_request(
-          client, :get, "http://api.invalid/never", %{}, nil
+          client,
+          :get,
+          "http://api.invalid/never",
+          %{},
+          nil
         )
       end
 
@@ -1060,6 +1417,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
           %{},
           nil
         )
+
         :no_raise
       rescue
         e in PetstoreClient.Errors.NetworkTimeoutException ->
@@ -1085,36 +1443,55 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "post with null body sends content length zero" do
     chasm_url = System.fetch_env!("CHASM_HTTP_URL")
     client = PetstoreClient.DefaultApiClient.new()
+
     response =
       PetstoreClient.DefaultApiClient.send_request(
-        client, :post, "#{chasm_url}/test/echo", %{}, nil
+        client,
+        :post,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
       )
+
     assert response.status_code == 200
     parsed = Jason.decode!(response.body)
     # chasm envelope exposes contentLength as a camelCase integer
     assert parsed["contentLength"] == 0
   end
+
   @tag bhv: "misc038"
   test "with no CA certificate configured certificates are verified against the platform store" do
     chasm_url = System.fetch_env!("CHASM_HTTPS_URL")
     client = PetstoreClient.DefaultApiClient.new(PetstoreClient.TransportOptions.new())
 
     assert_raise PetstoreClient.Errors.NetworkException, fn ->
-      PetstoreClient.DefaultApiClient.send_request(client, :get, "#{chasm_url}/test/echo", %{}, nil)
+      PetstoreClient.DefaultApiClient.send_request(
+        client,
+        :get,
+        "#{chasm_url}/test/echo",
+        %{},
+        nil
+      )
     end
   end
 
   # The nginx front of the mock server (test/fixtures/http2/nginx.conf) names the protocol of a
   # request in X-Protocol. The test CA is pinned, so TLS runs the normal verification path.
   defp alpn_client(options \\ []) do
-    transport = PetstoreClient.TransportOptions.new([ca_cert_path: System.fetch_env!("CA_CERT_PATH")] ++ options)
+    transport =
+      PetstoreClient.TransportOptions.new(
+        [ca_cert_path: System.fetch_env!("CA_CERT_PATH")] ++ options
+      )
+
     PetstoreClient.DefaultApiClient.new(transport)
   end
 
   # Sends a GET and returns the protocol the front saw, after checking that the mock server's
   # echo names the same one.
   defp protocol_of(client, url) do
-    response = PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/echo", %{}, nil)
+    response =
+      PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/echo", %{}, nil)
+
     protocol = PetstoreClient.ResponseHeaders.get(response.headers, "x-protocol")
     assert response.body =~ ~s("x-protocol":"#{protocol}")
     protocol
@@ -1138,7 +1515,8 @@ defmodule PetstoreClient.DefaultApiClientTest do
 
   @tag bhv: "alpn004"
   test "with http1Only set, a call to a server that offers HTTP/2 uses HTTP/1.1" do
-    assert protocol_of(alpn_client(http1_only: true), System.fetch_env!("HTTP2_URL")) == "HTTP/1.1"
+    assert protocol_of(alpn_client(http1_only: true), System.fetch_env!("HTTP2_URL")) ==
+             "HTTP/1.1"
   end
 
   @tag bhv: "alpn005"
@@ -1163,7 +1541,12 @@ defmodule PetstoreClient.DefaultApiClientTest do
     slow =
       Task.async(fn ->
         assert_raise PetstoreClient.Errors.NetworkTimeoutException, fn ->
-          PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/slow", %{}, nil, timeout: 500)
+          PetstoreClient.DefaultApiClient.send_request(
+            client,
+            :get,
+            url <> "/test/slow",
+            %{},
+            nil, timeout: 500)
         end
       end)
 
@@ -1182,7 +1565,12 @@ defmodule PetstoreClient.DefaultApiClientTest do
     slow =
       Task.async(fn ->
         assert_raise PetstoreClient.Errors.CancelledException, fn ->
-          PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/slow", %{}, nil, cancellation_token: token)
+          PetstoreClient.DefaultApiClient.send_request(
+            client,
+            :get,
+            url <> "/test/slow",
+            %{},
+            nil, cancellation_token: token)
         end
       end)
 
@@ -1201,7 +1589,13 @@ defmodule PetstoreClient.DefaultApiClientTest do
     body = PetstoreClient.BodySource.once(Stream.map(1..8, fn _ -> chunk end), byte_size(payload))
 
     response =
-      PetstoreClient.DefaultApiClient.send_request(alpn_client(), :post, url, %{"Content-Type" => "application/octet-stream"}, body)
+      PetstoreClient.DefaultApiClient.send_request(
+        alpn_client(),
+        :post,
+        url,
+        %{"Content-Type" => "application/octet-stream"},
+        body
+      )
 
     assert PetstoreClient.ResponseHeaders.get(response.headers, "x-protocol") == "HTTP/2.0"
     assert Jason.decode!(response.body)["body"] == payload
@@ -1303,7 +1697,8 @@ defmodule PetstoreClient.DefaultApiClientTest do
       PetstoreClient.DefaultApiClient.send_request(client, :get, url <> "/test/slow", %{}, nil).status_code
     end
 
-    statuses = 1..140 |> Task.async_stream(slow, max_concurrency: 140, timeout: 30_000) |> Enum.to_list()
+    statuses =
+      1..140 |> Task.async_stream(slow, max_concurrency: 140, timeout: 30_000) |> Enum.to_list()
 
     assert statuses == List.duplicate({:ok, 200}, 140)
   end
@@ -1318,10 +1713,17 @@ defmodule PetstoreClient.DefaultApiClientTest do
   test "http1Only combined with a caller-supplied HTTP client is refused at construction" do
     adapter = fn request -> {request, Req.Response.new(status: 200)} end
 
-    for supplied <- [[adapter: adapter], [plug: {Req.Test, :alpn}], [finch: [name: MyFinch]], [connect_options: []]] do
-      assert_raise ArgumentError, ~r/owns its protocol settings; do not combine it with http1_only/, fn ->
-        PetstoreClient.TransportOptions.new(req_options: supplied, http1_only: true)
-      end
+    for supplied <- [
+          [adapter: adapter],
+          [plug: {Req.Test, :alpn}],
+          [finch: [name: MyFinch]],
+          [connect_options: []]
+        ] do
+      assert_raise ArgumentError,
+                   ~r/owns its protocol settings; do not combine it with http1_only/,
+                   fn ->
+                     PetstoreClient.TransportOptions.new(req_options: supplied, http1_only: true)
+                   end
     end
   end
 end

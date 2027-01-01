@@ -13,43 +13,41 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 @Serializable(with = Bucket.Serializer::class)
-enum class Bucket(val value: Int) {
-  NUMBER_0(0),
-  NUMBER_1(1),
-  NUMBER_2(2),
-  NUMBER_4(4),
-  NUMBER_8(8),
-  NUMBER_12(12);
+enum class Bucket(
+    val value: Int,
+) {
+    NUMBER_0(0),
+    NUMBER_1(1),
+    NUMBER_2(2),
+    NUMBER_4(4),
+    NUMBER_8(8),
+    NUMBER_12(12),
+    ;
 
-  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-  override fun toString(): String = value.toString()
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
 
-  companion object {
-    fun fromValue(value: Int): Bucket =
-      entries.firstOrNull { it.value == value }
-        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Bucket")
-  }
+    companion object {
+        fun fromValue(value: Int): Bucket =
+            entries.firstOrNull { it.value == value }
+                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Bucket")
+    }
 
-  internal object Serializer : kotlinx.serialization.KSerializer<Bucket> {
-    private val wire = serializer<Int>()
+    internal object Serializer : kotlinx.serialization.KSerializer<Bucket> {
+        private val wire = serializer<Int>()
 
-    override val descriptor = wire.descriptor
+        override val descriptor = wire.descriptor
 
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: Bucket,
-    ) = encoder.encodeSerializableValue(wire, value.value)
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: Bucket,
+        ) = encoder.encodeSerializableValue(wire, value.value)
 
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Bucket =
-      fromValue(decoder.decodeSerializableValue(wire))
-  }
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): Bucket = fromValue(decoder.decodeSerializableValue(wire))
+    }
 }

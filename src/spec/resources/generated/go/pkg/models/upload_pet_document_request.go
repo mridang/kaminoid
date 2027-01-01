@@ -24,7 +24,7 @@ type UploadPetDocumentRequestDocumentTypeEnum string
 const (
 	UploadPetDocumentRequestDocumentTypeEnumHealthCertificate UploadPetDocumentRequestDocumentTypeEnum = "health_certificate"
 	UploadPetDocumentRequestDocumentTypeEnumVaccinationRecord UploadPetDocumentRequestDocumentTypeEnum = "vaccination_record"
-	UploadPetDocumentRequestDocumentTypeEnumMicrochipRecord UploadPetDocumentRequestDocumentTypeEnum = "microchip_record"
+	UploadPetDocumentRequestDocumentTypeEnumMicrochipRecord   UploadPetDocumentRequestDocumentTypeEnum = "microchip_record"
 )
 
 // AllUploadPetDocumentRequestDocumentTypeEnumValues returns all allowed values.
@@ -81,13 +81,13 @@ func (v UploadPetDocumentRequestDocumentTypeEnum) MarshalJSON() ([]byte, error) 
 }
 
 type UploadPetDocumentRequest struct {
-	File io.Reader `json:"file"`
+	File         io.Reader                                 `json:"file"`
 	DocumentType *UploadPetDocumentRequestDocumentTypeEnum `json:"documentType,omitempty"`
-	Notes *string `json:"notes,omitempty"`
-	IsPrimary *bool `json:"isPrimary,omitempty"`
-	PageCount *int64 `json:"pageCount,omitempty"`
-	TakenAt *DateTime `json:"takenAt,omitempty"`
-	Swatch *Swatch `json:"swatch,omitempty"`
+	Notes        *string                                   `json:"notes,omitempty"`
+	IsPrimary    *bool                                     `json:"isPrimary,omitempty"`
+	PageCount    *int64                                    `json:"pageCount,omitempty"`
+	TakenAt      *DateTime                                 `json:"takenAt,omitempty"`
+	Swatch       *Swatch                                   `json:"swatch,omitempty"`
 }
 
 // Equal reports whether this UploadPetDocumentRequest is value-equal to other.
@@ -191,7 +191,7 @@ func (o UploadPetDocumentRequest) WithoutSwatch() UploadPetDocumentRequest {
 func NewUploadPetDocumentRequest(file io.Reader) *UploadPetDocumentRequest {
 	var defaultSwatch Swatch = SwatchGreen
 	return &UploadPetDocumentRequest{
-		File: file,
+		File:   file,
 		Swatch: &defaultSwatch,
 	}
 }

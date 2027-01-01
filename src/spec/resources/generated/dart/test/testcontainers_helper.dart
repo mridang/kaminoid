@@ -83,10 +83,12 @@ Future<void> setUpContainers() async {
       .withNetwork(_network)
       /* The ports are open before Squid serves, so readiness is an answer from
        * the proxy itself: 400 for a request that names no target. */
-      .waitingFor(CompositeWaitStrategy([
-        HttpWaitStrategy(3128).forStatusCode(400),
-        HttpWaitStrategy(3129).forStatusCode(400),
-      ]));
+      .waitingFor(
+        CompositeWaitStrategy([
+          HttpWaitStrategy(3128).forStatusCode(400),
+          HttpWaitStrategy(3129).forStatusCode(400),
+        ]),
+      );
 
   await _squidContainer.start();
 
@@ -121,15 +123,20 @@ Future<void> setUpContainers() async {
         0x1A4,
       )
       .withCommand([
-        'mock', '/tmp/openapi.yaml', '--host', '0.0.0.0',
-        '--tls-cert', '/certs/cert.pem',
-        '--tls-key', '/certs/key.pem',
-        '--tls-port', '8443',
+        'mock',
+        '/tmp/openapi.yaml',
+        '--host',
+        '0.0.0.0',
+        '--tls-cert',
+        '/certs/cert.pem',
+        '--tls-key',
+        '/certs/key.pem',
+        '--tls-port',
+        '8443',
       ])
       .withNetwork(_network)
       .withNetworkAliases(['chasm'])
-      .waitingFor(
-          LogMessageWaitStrategy(RegExp(r'Listening on')));
+      .waitingFor(LogMessageWaitStrategy(RegExp(r'Listening on')));
 
   await _chasmContainer.start();
 
@@ -169,7 +176,8 @@ Future<void> setUpContainers() async {
   final frontHost = await _frontContainer.containerHostIp();
   http2Url = 'https://$frontHost:${await _frontContainer.exposedPort(8443)}';
   http1TlsUrl = 'https://$frontHost:${await _frontContainer.exposedPort(8444)}';
-  http2PlainUrl = 'http://$frontHost:${await _frontContainer.exposedPort(8080)}';
+  http2PlainUrl =
+      'http://$frontHost:${await _frontContainer.exposedPort(8080)}';
   http2InternalUrl = 'https://h2front:8443';
 }
 
@@ -302,12 +310,13 @@ Future<String> unansweredUrl() async {
 
 /// What a [RawServer] does with one connection: [hit] counts the connections
 /// from 1 and [head] is the request line and headers the client sent.
-typedef RawScript = Future<void> Function(
-  RawServer server,
-  Socket socket,
-  int hit,
-  String head,
-);
+typedef RawScript =
+    Future<void> Function(
+      RawServer server,
+      Socket socket,
+      int hit,
+      String head,
+    );
 
 /// A scripted TCP server on the loopback interface, for the behaviours a
 /// stock HTTP server cannot produce: a body that stalls, a connection that is
@@ -402,7 +411,11 @@ class RawServer {
 }
 
 /// Writes a response head with [status] and [headers] and no body yet.
-Future<void> rawHead(Socket socket, int status, [List<String> headers = const []]) {
+Future<void> rawHead(
+  Socket socket,
+  int status, [
+  List<String> headers = const [],
+]) {
   final head = StringBuffer('HTTP/1.1 $status Test\r\n');
   for (final header in headers) {
     head.write('$header\r\n');
@@ -492,7 +505,10 @@ Future<RawUpload> rawUpload(
         while (true) {
           final eol = body.indexOf('\r\n', position);
           if (eol < 0) break;
-          final size = int.parse(body.substring(position, eol).trim(), radix: 16);
+          final size = int.parse(
+            body.substring(position, eol).trim(),
+            radix: 16,
+          );
           if (size == 0) {
             complete = body.length >= eol + 4;
             break;
@@ -520,8 +536,11 @@ Future<RawUpload> rawUpload(
 }
 
 /// An empty response with [status] and the extra [headers].
-Future<void> rawReply(Socket socket, int status, [List<String> headers = const []]) =>
-    rawHead(socket, status, [...headers, 'Content-Length: 0']);
+Future<void> rawReply(
+  Socket socket,
+  int status, [
+  List<String> headers = const [],
+]) => rawHead(socket, status, [...headers, 'Content-Length: 0']);
 
 /// Deterministic bytes of the given [size] that no two neighbours share.
 List<int> patterned(int size) =>

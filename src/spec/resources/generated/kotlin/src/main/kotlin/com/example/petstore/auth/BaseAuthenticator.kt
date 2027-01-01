@@ -29,8 +29,11 @@ abstract class BaseAuthenticator : Authenticator {
     }
 
     abstract override fun getHost(): String
+
     abstract override suspend fun getAuthHeaders(): Map<String, String>
+
     override fun getQueryParams(): Map<String, String> = emptyMap()
+
     override fun getCookieParams(): Map<String, String> = emptyMap()
 }
 
@@ -58,6 +61,6 @@ internal object CredentialEnvironment {
         what: String,
     ): String =
         explicit?.takeIf { it.isNotEmpty() } ?: read(variable) ?: throw IllegalArgumentException(
-            "A value for $what is required: pass one or set $variable"
+            "A value for $what is required: pass one or set $variable",
         )
 }

@@ -13,8 +13,7 @@ import '../object_serializer.dart';
 /// Typed enum for TextEntry.type.
 enum TextEntryTypeEnum {
   /// Represents the value 'entry'.
-  entry('entry'),
-  ;
+  entry('entry');
 
   final String value;
   const TextEntryTypeEnum(this.value);
@@ -23,7 +22,9 @@ enum TextEntryTypeEnum {
   static TextEntryTypeEnum fromJson(String value) {
     return TextEntryTypeEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum TextEntryTypeEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum TextEntryTypeEnum",
+      ),
     );
   }
 
@@ -39,10 +40,7 @@ class TextEntry {
   /// Example: `checked`
   final String text;
 
-  const TextEntry({
-    this.type = TextEntryTypeEnum.entry,
-    required this.text,
-  });
+  const TextEntry({this.type = TextEntryTypeEnum.entry, required this.text});
 
   /// Creates a [TextEntry] from a JSON map.
   factory TextEntry.fromJson(Map<String, dynamic> json) {
@@ -63,10 +61,13 @@ class TextEntry {
       throw missingField(json, 'text', 'TextEntry');
     }
     try {
-    return TextEntry(
-      type: decodeAt('type', () => TextEntryTypeEnum.fromJson(json['type'] as String)),
-      text: decodeAt('text', () => json['text'] as String),
-    );
+      return TextEntry(
+        type: decodeAt(
+          'type',
+          () => TextEntryTypeEnum.fromJson(json['type'] as String),
+        ),
+        text: decodeAt('text', () => json['text'] as String),
+      );
     } on TypeError catch (e) {
       throw invalidValue('TextEntry', e);
     }
@@ -85,14 +86,8 @@ class TextEntry {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  TextEntry copyWith({
-    TextEntryTypeEnum? type,
-    String? text,
-  }) {
-    return TextEntry(
-      type: type ?? this.type,
-      text: text ?? this.text,
-    );
+  TextEntry copyWith({TextEntryTypeEnum? type, String? text}) {
+    return TextEntry(type: type ?? this.type, text: text ?? this.text);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -102,9 +97,7 @@ class TextEntry {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is TextEntry &&
-        type == other.type &&
-        text == other.text;
+    return other is TextEntry && type == other.type && text == other.text;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

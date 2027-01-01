@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -22,26 +23,26 @@ import javax.annotation.Nullable;
  * @param <C> the cursor type, which is the type of the cursor request parameter; {@link Void} for a
  *     list that is followed by {@code Link} header
  * @param items the items of this page, in order (an unmodifiable list)
- * @param nextCursor the cursor of the next page, or {@code null} on the last page; always
- *     {@code null} for a list that is followed by {@code Link} header
+ * @param nextCursor the cursor of the next page, or {@code null} on the last page; always {@code
+ *     null} for a list that is followed by {@code Link} header
  * @param result what the matching {@code ...WithHttpInfo} method returns for this page: the status,
  *     the headers, the raw body and the decoded body
  */
 public record Page<T, C>(List<T> items, @Nullable C nextCursor, ApiResult<?> result) {
 
-    /** Copies the items so the page cannot be changed after it was built. */
-    public Page {
-        items = Collections.unmodifiableList(new ArrayList<>(items));
-    }
+  /** Copies the items so the page cannot be changed after it was built. */
+  public Page {
+    items = Collections.unmodifiableList(new ArrayList<>(items));
+  }
 
-    /**
-     * Shows the number of items and the status code, never the items, the cursor, the headers or
-     * the raw body, which can carry personal data.
-     *
-     * @return a summary of this page
-     */
-    @Override
-    public String toString() {
-        return "Page(items=" + items.size() + ", statusCode=" + result.statusCode() + ")";
-    }
+  /**
+   * Shows the number of items and the status code, never the items, the cursor, the headers or the
+   * raw body, which can carry personal data.
+   *
+   * @return a summary of this page
+   */
+  @Override
+  public String toString() {
+    return "Page(items=" + items.size() + ", statusCode=" + result.statusCode() + ")";
+  }
 }

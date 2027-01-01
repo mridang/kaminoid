@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -23,7 +24,6 @@ import java.util.UUID;
 import javax.annotation.Nullable;
 
 /** PetProfileUpdate. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetProfileUpdate.Builder.class)
 public class PetProfileUpdate {
 
@@ -74,126 +74,109 @@ public class PetProfileUpdate {
           return b;
         }
       }
-      throw new IllegalArgumentException("Unexpected value '" + value + "' for enum TemperamentEnum");
+      throw new IllegalArgumentException(
+          "Unexpected value '" + value + "' for enum TemperamentEnum");
     }
   }
 
-  /**
-   * The {@code nickname} property.
-   */
+  /** The {@code nickname} property. */
   @JsonProperty("nickname")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<String> nickname;
 
-  /**
-   * The {@code weight} property.
-   */
+  /** The {@code weight} property. */
   @JsonProperty("weight")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<Double> weight;
 
-  /**
-   * The {@code birthday} property.
-   */
+  /** The {@code birthday} property. */
   @JsonProperty("birthday")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<LocalDate> birthday;
 
-  /**
-   * The {@code checkedAt} property.
-   */
+  /** The {@code checkedAt} property. */
   @JsonProperty("checkedAt")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<OffsetDateTime> checkedAt;
 
-  /**
-   * The {@code temperament} property.
-   */
+  /** The {@code temperament} property. */
   @JsonProperty("temperament")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<TemperamentEnum> temperament;
 
-  /**
-   * The {@code aliases} property.
-   */
+  /** The {@code aliases} property. */
   @JsonProperty("aliases")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<List<String>> aliases;
 
-  /**
-   * The {@code accessCode} property.
-   */
+  /** The {@code accessCode} property. */
   @JsonProperty("accessCode")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<SecretString> accessCode;
 
-  /**
-   * The {@code trackerId} property.
-   */
+  /** The {@code trackerId} property. */
   @JsonProperty("trackerId")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<UUID> trackerId;
 
-  /**
-   * The {@code insuredFor} property.
-   */
+  /** The {@code insuredFor} property. */
   @JsonProperty("insuredFor")
-  @com.fasterxml.jackson.databind.annotation.JsonSerialize(contentUsing = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
+      contentUsing = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<BigDecimal> insuredFor;
 
-  /**
-   * The {@code walkTime} property.
-   */
+  /** The {@code walkTime} property. */
   @JsonProperty("walkTime")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<Duration> walkTime;
 
-  /**
-   * The {@code pawPrint} property.
-   */
+  /** The {@code pawPrint} property. */
   @JsonProperty("pawPrint")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<byte[]> pawPrint;
 
-  /**
-   * The {@code motto} property.
-   */
+  /** The {@code motto} property. */
   @JsonProperty("motto")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<String> motto;
 
-  /**
-   * The {@code keeper} property.
-   */
+  /** The {@code keeper} property. */
   @JsonProperty("keeper")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<PetKeeperUpdate> keeper;
 
-  /**
-   * The {@code listed} property.
-   */
+  /** The {@code listed} property. */
   @JsonProperty("listed")
   @Nullable
   public final Boolean listed;
 
-  /**
-   * The {@code treat} property.
-   */
+  /** The {@code treat} property. */
   @JsonProperty("treat")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<PetTreatUpdate> treat;
 
-  /**
-   * The {@code notes} property.
-   */
+  /** The {@code notes} property. */
   @JsonProperty("notes")
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.NON_EMPTY)
   public final PatchValue<Object> notes;
 
-  /**
-   * The {@code kennel} property.
-   */
+  /** The {@code kennel} property. */
   @JsonProperty("kennel")
   @Nullable
   public final PetKennelUpdate kennel;
@@ -208,55 +191,73 @@ public class PetProfileUpdate {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private PetProfileUpdate(Builder builder) {
     builder.requireNullableProperties();
-    this.nickname = builder.nicknameIsSet
-        ? com.example.petstore.PatchValue.of(builder.nickname)
-        : com.example.petstore.PatchValue.absent();
-    this.weight = builder.weightIsSet
-        ? com.example.petstore.PatchValue.of(builder.weight)
-        : com.example.petstore.PatchValue.absent();
-    this.birthday = builder.birthdayIsSet
-        ? com.example.petstore.PatchValue.of(builder.birthday)
-        : com.example.petstore.PatchValue.absent();
-    this.checkedAt = builder.checkedAtIsSet
-        ? com.example.petstore.PatchValue.of(builder.checkedAt)
-        : com.example.petstore.PatchValue.absent();
-    this.temperament = builder.temperamentIsSet
-        ? com.example.petstore.PatchValue.of(builder.temperament)
-        : com.example.petstore.PatchValue.absent();
-    this.aliases = builder.aliasesIsSet
-        ? com.example.petstore.PatchValue.of(builder.aliases == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.aliases)))
-        : com.example.petstore.PatchValue.absent();
-    this.accessCode = builder.accessCodeIsSet
-        ? com.example.petstore.PatchValue.of(builder.accessCode)
-        : com.example.petstore.PatchValue.absent();
-    this.trackerId = builder.trackerIdIsSet
-        ? com.example.petstore.PatchValue.of(builder.trackerId)
-        : com.example.petstore.PatchValue.absent();
-    this.insuredFor = builder.insuredForIsSet
-        ? com.example.petstore.PatchValue.of(builder.insuredFor)
-        : com.example.petstore.PatchValue.absent();
-    this.walkTime = builder.walkTimeIsSet
-        ? com.example.petstore.PatchValue.of(builder.walkTime)
-        : com.example.petstore.PatchValue.absent();
-    this.pawPrint = builder.pawPrintIsSet
-        ? com.example.petstore.PatchValue.of(builder.pawPrint == null ? null : builder.pawPrint.clone())
-        : com.example.petstore.PatchValue.absent();
-    this.motto = builder.mottoIsSet
-        ? com.example.petstore.PatchValue.of(builder.motto)
-        : com.example.petstore.PatchValue.absent();
-    this.keeper = builder.keeperIsSet
-        ? com.example.petstore.PatchValue.of(builder.keeper)
-        : com.example.petstore.PatchValue.absent();
-    this.listed =
-        builder.listed;
-    this.treat = builder.treatIsSet
-        ? com.example.petstore.PatchValue.of(builder.treat)
-        : com.example.petstore.PatchValue.absent();
-    this.notes = builder.notesIsSet
-        ? com.example.petstore.PatchValue.of(builder.notes)
-        : com.example.petstore.PatchValue.absent();
-    this.kennel =
-        builder.kennel;
+    this.nickname =
+        builder.nicknameIsSet
+            ? com.example.petstore.PatchValue.of(builder.nickname)
+            : com.example.petstore.PatchValue.absent();
+    this.weight =
+        builder.weightIsSet
+            ? com.example.petstore.PatchValue.of(builder.weight)
+            : com.example.petstore.PatchValue.absent();
+    this.birthday =
+        builder.birthdayIsSet
+            ? com.example.petstore.PatchValue.of(builder.birthday)
+            : com.example.petstore.PatchValue.absent();
+    this.checkedAt =
+        builder.checkedAtIsSet
+            ? com.example.petstore.PatchValue.of(builder.checkedAt)
+            : com.example.petstore.PatchValue.absent();
+    this.temperament =
+        builder.temperamentIsSet
+            ? com.example.petstore.PatchValue.of(builder.temperament)
+            : com.example.petstore.PatchValue.absent();
+    this.aliases =
+        builder.aliasesIsSet
+            ? com.example.petstore.PatchValue.of(
+                builder.aliases == null
+                    ? null
+                    : java.util.Collections.unmodifiableList(
+                        new java.util.ArrayList<>(builder.aliases)))
+            : com.example.petstore.PatchValue.absent();
+    this.accessCode =
+        builder.accessCodeIsSet
+            ? com.example.petstore.PatchValue.of(builder.accessCode)
+            : com.example.petstore.PatchValue.absent();
+    this.trackerId =
+        builder.trackerIdIsSet
+            ? com.example.petstore.PatchValue.of(builder.trackerId)
+            : com.example.petstore.PatchValue.absent();
+    this.insuredFor =
+        builder.insuredForIsSet
+            ? com.example.petstore.PatchValue.of(builder.insuredFor)
+            : com.example.petstore.PatchValue.absent();
+    this.walkTime =
+        builder.walkTimeIsSet
+            ? com.example.petstore.PatchValue.of(builder.walkTime)
+            : com.example.petstore.PatchValue.absent();
+    this.pawPrint =
+        builder.pawPrintIsSet
+            ? com.example.petstore.PatchValue.of(
+                builder.pawPrint == null ? null : builder.pawPrint.clone())
+            : com.example.petstore.PatchValue.absent();
+    this.motto =
+        builder.mottoIsSet
+            ? com.example.petstore.PatchValue.of(builder.motto)
+            : com.example.petstore.PatchValue.absent();
+    this.keeper =
+        builder.keeperIsSet
+            ? com.example.petstore.PatchValue.of(builder.keeper)
+            : com.example.petstore.PatchValue.absent();
+    this.listed = builder.listed;
+    this.treat =
+        builder.treatIsSet
+            ? com.example.petstore.PatchValue.of(builder.treat)
+            : com.example.petstore.PatchValue.absent();
+    this.notes =
+        builder.notesIsSet
+            ? com.example.petstore.PatchValue.of(builder.notes)
+            : com.example.petstore.PatchValue.absent();
+    this.kennel = builder.kennel;
   }
 
   /**
@@ -269,8 +270,8 @@ public class PetProfileUpdate {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -428,7 +429,10 @@ public class PetProfileUpdate {
      */
     @JsonProperty("aliases")
     public Builder aliases(@Nullable List<String> aliases) {
-      this.aliases = aliases == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(aliases));
+      this.aliases =
+          aliases == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(aliases));
       this.aliasesIsSet = true;
       return this;
     }
@@ -466,7 +470,8 @@ public class PetProfileUpdate {
      * @return this builder
      */
     @JsonProperty("insuredFor")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+        using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
     public Builder insuredFor(@Nullable BigDecimal insuredFor) {
       this.insuredFor = insuredFor;
       this.insuredForIsSet = true;
@@ -576,8 +581,7 @@ public class PetProfileUpdate {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -604,12 +608,45 @@ public class PetProfileUpdate {
     if (!(o instanceof PetProfileUpdate other)) {
       return false;
     }
-    return java.util.Objects.equals(this.nickname, other.nickname) && java.util.Objects.equals(this.weight, other.weight) && java.util.Objects.equals(this.birthday, other.birthday) && java.util.Objects.equals(this.checkedAt, other.checkedAt) && java.util.Objects.equals(this.temperament, other.temperament) && java.util.Objects.equals(this.aliases, other.aliases) && java.util.Objects.equals(this.accessCode, other.accessCode) && java.util.Objects.equals(this.trackerId, other.trackerId) && java.util.Objects.equals(this.insuredFor, other.insuredFor) && java.util.Objects.equals(this.walkTime, other.walkTime) && java.util.Objects.equals(this.pawPrint, other.pawPrint) && java.util.Objects.equals(this.motto, other.motto) && java.util.Objects.equals(this.keeper, other.keeper) && java.util.Objects.equals(this.listed, other.listed) && java.util.Objects.equals(this.treat, other.treat) && java.util.Objects.equals(this.notes, other.notes) && java.util.Objects.equals(this.kennel, other.kennel);
+    return java.util.Objects.equals(this.nickname, other.nickname)
+        && java.util.Objects.equals(this.weight, other.weight)
+        && java.util.Objects.equals(this.birthday, other.birthday)
+        && java.util.Objects.equals(this.checkedAt, other.checkedAt)
+        && java.util.Objects.equals(this.temperament, other.temperament)
+        && java.util.Objects.equals(this.aliases, other.aliases)
+        && java.util.Objects.equals(this.accessCode, other.accessCode)
+        && java.util.Objects.equals(this.trackerId, other.trackerId)
+        && java.util.Objects.equals(this.insuredFor, other.insuredFor)
+        && java.util.Objects.equals(this.walkTime, other.walkTime)
+        && java.util.Objects.equals(this.pawPrint, other.pawPrint)
+        && java.util.Objects.equals(this.motto, other.motto)
+        && java.util.Objects.equals(this.keeper, other.keeper)
+        && java.util.Objects.equals(this.listed, other.listed)
+        && java.util.Objects.equals(this.treat, other.treat)
+        && java.util.Objects.equals(this.notes, other.notes)
+        && java.util.Objects.equals(this.kennel, other.kennel);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(nickname, weight, birthday, checkedAt, temperament, aliases, accessCode, trackerId, insuredFor, walkTime, pawPrint, motto, keeper, listed, treat, notes, kennel);
+    return java.util.Objects.hash(
+        nickname,
+        weight,
+        birthday,
+        checkedAt,
+        temperament,
+        aliases,
+        accessCode,
+        trackerId,
+        insuredFor,
+        walkTime,
+        pawPrint,
+        motto,
+        keeper,
+        listed,
+        treat,
+        notes,
+        kennel);
   }
 
   @Override

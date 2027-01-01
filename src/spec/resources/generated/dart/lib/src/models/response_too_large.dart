@@ -13,16 +13,14 @@ import '../object_serializer.dart';
 class ResponseTooLarge {
   final String? reason;
 
-  const ResponseTooLarge({
-    this.reason,
-  });
+  const ResponseTooLarge({this.reason});
 
   /// Creates a [ResponseTooLarge] from a JSON map.
   factory ResponseTooLarge.fromJson(Map<String, dynamic> json) {
     try {
-    return ResponseTooLarge(
-      reason: decodeAt('reason', () => json['reason'] as String?),
-    );
+      return ResponseTooLarge(
+        reason: decodeAt('reason', () => json['reason'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('ResponseTooLarge', e);
     }
@@ -42,12 +40,8 @@ class ResponseTooLarge {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ResponseTooLarge copyWith({
-    Object? reason = copyUnset,
-  }) {
-    return ResponseTooLarge(
-      reason: copyField<String>(reason, this.reason),
-    );
+  ResponseTooLarge copyWith({Object? reason = copyUnset}) {
+    return ResponseTooLarge(reason: copyField<String>(reason, this.reason));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +51,7 @@ class ResponseTooLarge {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ResponseTooLarge &&
-        reason == other.reason;
+    return other is ResponseTooLarge && reason == other.reason;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

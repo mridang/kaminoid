@@ -11,166 +11,169 @@ import Foundation
 
 /// ParcelSeal is a union type (oneOf).
 public struct ParcelSeal: Codable, @unchecked Sendable {
-    private let _value: Any
+  private let _value: Any
 
-    /// Wraps a `ParcelSealKeyed` as this union's value, so a request body can be
-    /// built in code and not only decoded from JSON.
-    public init(_ value: ParcelSealKeyed) {
-        self._value = value
+  /// Wraps a `ParcelSealKeyed` as this union's value, so a request body can be
+  /// built in code and not only decoded from JSON.
+  public init(_ value: ParcelSealKeyed) {
+    self._value = value
+  }
+
+  /// Wraps a `AnyCodable` as this union's value, so a request body can be
+  /// built in code and not only decoded from JSON.
+  public init(_ value: AnyCodable) {
+    self._value = value
+  }
+
+  /// Wraps a `ParcelSealKeyed` as this union's value; the named form of `init(_:)`.
+  public static func fromParcelSealKeyed(_ value: ParcelSealKeyed) -> ParcelSeal {
+    return ParcelSeal(value)
+  }
+
+  /// Whether this union holds a `ParcelSealKeyed`.
+  public var isParcelSealKeyed: Bool {
+    return _value is ParcelSealKeyed
+  }
+
+  /// The held value as a `ParcelSealKeyed`, or nil when this union holds another variant.
+  public var asParcelSealKeyed: ParcelSealKeyed? {
+    return _value as? ParcelSealKeyed
+  }
+
+  /// Wraps a `AnyCodable` as this union's value; the named form of `init(_:)`.
+  public static func fromAnyCodable(_ value: AnyCodable) -> ParcelSeal {
+    return ParcelSeal(value)
+  }
+
+  /// Whether this union holds a `AnyCodable`.
+  public var isAnyCodable: Bool {
+    return _value is AnyCodable
+  }
+
+  /// The held value as a `AnyCodable`, or nil when this union holds another variant.
+  public var asAnyCodable: AnyCodable? {
+    return _value as? AnyCodable
+  }
+
+  /// Calls the function of the variant this union holds and returns its result.
+  /// There is one function per variant, so a variant that the document gains
+  /// later is a compile error here and never a case that is silently missed.
+  /// The first declared variant that holds is the one called.
+  ///
+  /// - Parameters:
+  ///   - onParcelSealKeyed: Called with a `ParcelSealKeyed`.
+  ///   - onAnyCodable: Called with a `AnyCodable`.
+  /// - Returns: What the called function returned.
+  /// - Throws: What the called function threw.
+  public func match<R>(
+    onParcelSealKeyed: (ParcelSealKeyed) throws -> R,
+    onAnyCodable: (AnyCodable) throws -> R
+  ) rethrows -> R {
+    if let value = asParcelSealKeyed {
+      return try onParcelSealKeyed(value)
     }
-
-    /// Wraps a `AnyCodable` as this union's value, so a request body can be
-    /// built in code and not only decoded from JSON.
-    public init(_ value: AnyCodable) {
-        self._value = value
+    if let value = asAnyCodable {
+      return try onAnyCodable(value)
     }
+    preconditionFailure("The ParcelSeal union holds no declared variant")
+  }
 
-    /// Wraps a `ParcelSealKeyed` as this union's value; the named form of `init(_:)`.
-    public static func fromParcelSealKeyed(_ value: ParcelSealKeyed) -> ParcelSeal {
-        return ParcelSeal(value)
+  public init(from decoder: Decoder) throws {
+    /* Use discriminator to determine type */
+    let container = try decoder.singleValueContainer()
+    let data = try container.decode(AnyCodable.self)
+
+    struct DiscriminatorHelper: Decodable {
+      let value: String?
+
+      enum CodingKeys: String, CodingKey {
+        case value = "kind"
+      }
     }
+    let rawData = try ObjectSerializer.encodeToData(data)
+    let disc = try ObjectSerializer.decodeDiscriminator(
+      rawData, as: DiscriminatorHelper.self, at: decoder.codingPath)
 
-    /// Whether this union holds a `ParcelSealKeyed`.
-    public var isParcelSealKeyed: Bool {
-        return _value is ParcelSealKeyed
+    if disc.value == nil {
+      throw DecodingError.dataCorrupted(
+        DecodingError.Context(
+          codingPath: decoder.codingPath,
+          debugDescription: "Missing discriminator property 'kind' in ParcelSeal"
+        )
+      )
     }
-
-    /// The held value as a `ParcelSealKeyed`, or nil when this union holds another variant.
-    public var asParcelSealKeyed: ParcelSealKeyed? {
-        return _value as? ParcelSealKeyed
+    switch disc.value ?? "" {
+    case "bare":
+      let v = try ObjectSerializer.decodeVariant(
+        rawData, as: AnyCodable.self, at: decoder.codingPath)
+      self._value = v
+      return
+    case "keyed":
+      let v = try ObjectSerializer.decodeVariant(
+        rawData, as: ParcelSealKeyed.self, at: decoder.codingPath)
+      self._value = v
+      return
+    default:
+      throw DecodingError.dataCorrupted(
+        DecodingError.Context(
+          codingPath: decoder.codingPath,
+          debugDescription: "Unknown discriminator value '\(disc.value ?? "")' for ParcelSeal"
+        )
+      )
     }
+  }
 
-    /// Wraps a `AnyCodable` as this union's value; the named form of `init(_:)`.
-    public static func fromAnyCodable(_ value: AnyCodable) -> ParcelSeal {
-        return ParcelSeal(value)
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.singleValueContainer()
+    /* A `format: byte` variant is represented as Data (scalar) or [Data]
+       (array). Encoding Data through its own Encodable conformance
+       (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
+       encoder's base64 data strategy. Routing it through the single-value
+       container instead applies the configured .base64 strategy, so a byte
+       variant rides the wire as a base64 string (and an array of byte values
+       as an array of base64 strings), matching the bare format:byte field. */
+    switch _value {
+    case let bytes as Data:
+      try container.encode(bytes)
+    case let byteArrays as [Data]:
+      try container.encode(byteArrays)
+    case let encodable as Encodable:
+      try encodable.encode(to: encoder)
+    default:
+      throw EncodingError.invalidValue(
+        self,
+        EncodingError.Context(
+          codingPath: encoder.codingPath,
+          debugDescription: "ParcelSeal holds no value and cannot be encoded"
+        )
+      )
     }
+  }
 
-    /// Whether this union holds a `AnyCodable`.
-    public var isAnyCodable: Bool {
-        return _value is AnyCodable
-    }
+  /// Returns the matched value of the union type.
+  public func actualInstance() -> Any {
+    return _value
+  }
 
-    /// The held value as a `AnyCodable`, or nil when this union holds another variant.
-    public var asAnyCodable: AnyCodable? {
-        return _value as? AnyCodable
-    }
-
-    /// Calls the function of the variant this union holds and returns its result.
-    /// There is one function per variant, so a variant that the document gains
-    /// later is a compile error here and never a case that is silently missed.
-    /// The first declared variant that holds is the one called.
-    ///
-    /// - Parameters:
-    ///   - onParcelSealKeyed: Called with a `ParcelSealKeyed`.
-    ///   - onAnyCodable: Called with a `AnyCodable`.
-    /// - Returns: What the called function returned.
-    /// - Throws: What the called function threw.
-    public func match<R>(
-        onParcelSealKeyed: (ParcelSealKeyed) throws -> R,
-        onAnyCodable: (AnyCodable) throws -> R
-    ) rethrows -> R {
-        if let value = asParcelSealKeyed {
-            return try onParcelSealKeyed(value)
-        }
-        if let value = asAnyCodable {
-            return try onAnyCodable(value)
-        }
-        preconditionFailure("The ParcelSeal union holds no declared variant")
-    }
-
-    public init(from decoder: Decoder) throws {
-        /* Use discriminator to determine type */
-        let container = try decoder.singleValueContainer()
-        let data = try container.decode(AnyCodable.self)
-
-        struct DiscriminatorHelper: Decodable {
-            let value: String?
-
-            enum CodingKeys: String, CodingKey {
-                case value = "kind"
-            }
-        }
-        let rawData = try ObjectSerializer.encodeToData(data)
-        let disc = try ObjectSerializer.decodeDiscriminator(rawData, as: DiscriminatorHelper.self, at: decoder.codingPath)
-
-        if disc.value == nil {
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "Missing discriminator property 'kind' in ParcelSeal"
-                )
-            )
-        }
-        switch disc.value ?? "" {
-        case "bare":
-            let v = try ObjectSerializer.decodeVariant(rawData, as: AnyCodable.self, at: decoder.codingPath)
-            self._value = v
-            return
-        case "keyed":
-            let v = try ObjectSerializer.decodeVariant(rawData, as: ParcelSealKeyed.self, at: decoder.codingPath)
-            self._value = v
-            return
-        default:
-            throw DecodingError.dataCorrupted(
-                DecodingError.Context(
-                    codingPath: decoder.codingPath,
-                    debugDescription: "Unknown discriminator value '\(disc.value ?? "")' for ParcelSeal"
-                )
-            )
-        }
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.singleValueContainer()
-        /* A `format: byte` variant is represented as Data (scalar) or [Data]
-           (array). Encoding Data through its own Encodable conformance
-           (encodable.encode(to:)) emits a raw [UInt8] JSON array and BYPASSES the
-           encoder's base64 data strategy. Routing it through the single-value
-           container instead applies the configured .base64 strategy, so a byte
-           variant rides the wire as a base64 string (and an array of byte values
-           as an array of base64 strings), matching the bare format:byte field. */
-        switch _value {
-        case let bytes as Data:
-            try container.encode(bytes)
-        case let byteArrays as [Data]:
-            try container.encode(byteArrays)
-        case let encodable as Encodable:
-            try encodable.encode(to: encoder)
-        default:
-            throw EncodingError.invalidValue(
-                self,
-                EncodingError.Context(
-                    codingPath: encoder.codingPath,
-                    debugDescription: "ParcelSeal holds no value and cannot be encoded"
-                )
-            )
-        }
-    }
-
-    /// Returns the matched value of the union type.
-    public func actualInstance() -> Any {
-        return _value
-    }
-
-    /// Returns the matched value cast to the specified type.
-    public func actualInstance<T>(as type: T.Type) -> T? {
-        return _value as? T
-    }
+  /// Returns the matched value cast to the specified type.
+  public func actualInstance<T>(as type: T.Type) -> T? {
+    return _value as? T
+  }
 }
 
 /* Union wrappers compare by value: two wrappers are equal when they encode to
    the same canonical JSON, and hash the same bytes. */
 extension ParcelSeal: Hashable {
-    private var canonicalJson: Data? {
-        return try? ObjectSerializer.encodeToData(self)
-    }
+  private var canonicalJson: Data? {
+    return try? ObjectSerializer.encodeToData(self)
+  }
 
-    public static func == (lhs: ParcelSeal, rhs: ParcelSeal) -> Bool {
-        guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
-        return left == right
-    }
+  public static func == (lhs: ParcelSeal, rhs: ParcelSeal) -> Bool {
+    guard let left = lhs.canonicalJson, let right = rhs.canonicalJson else { return false }
+    return left == right
+  }
 
-    public func hash(into hasher: inout Hasher) {
-        hasher.combine(canonicalJson)
-    }
+  public func hash(into hasher: inout Hasher) {
+    hasher.combine(canonicalJson)
+  }
 }

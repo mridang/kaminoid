@@ -42,7 +42,9 @@ class CountShelvesResponse {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException('Cannot serialize CountShelvesResponse: it holds no variant');
+      throw SerializationException(
+        'Cannot serialize CountShelvesResponse: it holds no variant',
+      );
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is ShelfCounts || v is Map<String, ShelfSlot> || false)) {
@@ -60,19 +62,28 @@ class CountShelvesResponse {
   /// Creates a [CountShelvesResponse] from a JSON value.
   factory CountShelvesResponse.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException('Data does not match any oneOf schemas for CountShelvesResponse');
+      throw SerializationException(
+        'Data does not match any oneOf schemas for CountShelvesResponse',
+      );
     }
     try {
       return CountShelvesResponse(ShelfCounts.fromJson(json));
     } catch (_) {}
     try {
-      return CountShelvesResponse(deserializeMap(json, (Object? e) => ShelfSlot.fromJson(e as Map<String, dynamic>)));
+      return CountShelvesResponse(
+        deserializeMap(
+          json,
+          (Object? e) => ShelfSlot.fromJson(e as Map<String, dynamic>),
+        ),
+      );
     } catch (_) {}
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException (the same family
        as the discriminator no-match above) so the caller sees a wire-shape
        failure instead of a silently-empty union. */
-    throw SerializationException('Data does not match any oneOf schemas for CountShelvesResponse');
+    throw SerializationException(
+      'Data does not match any oneOf schemas for CountShelvesResponse',
+    );
   }
 
   /// Value equality on the held variant, element-wise for lists and bytes, so

@@ -16,39 +16,41 @@ use std::sync::Arc;
 use crate::api::base_api::BaseApi;
 use crate::api::base_api::CallAuth;
 use crate::api::base_api::OperationCall;
+use crate::api::options::*;
 use crate::api_client::ApiClient;
 use crate::api_client::MultipartValue;
-use crate::body_source::BodySource;
-use crate::errors::api_exception::ApiException;
 use crate::api_result::ApiResult;
 use crate::auth::Authenticator;
+use crate::body_source::BodySource;
 use crate::configuration::Configuration;
+use crate::errors::api_exception::ApiException;
 use crate::models::*;
-use crate::api::options::*;
 
 /// What the specification says about the `acknowledge_notice` operation.
-const ACKNOWLEDGE_NOTICE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "acknowledgeNotice",
-    method: "POST",
-    url_template: "/notices/acknowledgement",
-    tags: &["notices"],
-    summary: "Acknowledge a notice",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const ACKNOWLEDGE_NOTICE_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "acknowledgeNotice",
+        method: "POST",
+        url_template: "/notices/acknowledgement",
+        tags: &["notices"],
+        summary: "Acknowledge a notice",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// What the specification says about the `attach_notice_image` operation.
-const ATTACH_NOTICE_IMAGE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "attachNoticeImage",
-    method: "PUT",
-    url_template: "/notices/attachment",
-    tags: &["notices"],
-    summary: "Attach an image to the notice board",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const ATTACH_NOTICE_IMAGE_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "attachNoticeImage",
+        method: "PUT",
+        url_template: "/notices/attachment",
+        tags: &["notices"],
+        summary: "Attach an image to the notice board",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// NoticesApi provides methods for the Notices API group.
 #[derive(Clone)]
@@ -70,7 +72,11 @@ impl std::default::Default for NoticesApi {
 
 impl NoticesApi {
     /// Creates a new NoticesApi instance.
-    pub fn new(api_client: Arc<dyn ApiClient>, config: Configuration, authenticator: Option<Arc<dyn Authenticator>>) -> Self {
+    pub fn new(
+        api_client: Arc<dyn ApiClient>,
+        config: Configuration,
+        authenticator: Option<Arc<dyn Authenticator>>,
+    ) -> Self {
         Self {
             base: BaseApi::new(api_client, config, authenticator),
         }
@@ -93,7 +99,10 @@ impl NoticesApi {
     }
 
     /// Sets the default query parameters of this API.
-    pub(crate) fn with_default_query_params(mut self, params: Vec<(String, crate::json_value::JsonValue)>) -> Self {
+    pub(crate) fn with_default_query_params(
+        mut self,
+        params: Vec<(String, crate::json_value::JsonValue)>,
+    ) -> Self {
         self.base = self.base.with_default_query_params(params);
         self
     }
@@ -110,12 +119,8 @@ impl NoticesApi {
     pub async fn acknowledge_notice(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> Result<NoticeAcknowledgement, crate::Error> {
-        let result = self.acknowledge_notice_with_http_info(
-            options,
-
-        ).await?;
+        let result = self.acknowledge_notice_with_http_info(options).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -139,18 +144,12 @@ impl NoticesApi {
     pub async fn acknowledge_notice_with_http_info(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> Result<ApiResult<NoticeAcknowledgement>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/x-www-form-urlencoded, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.acknowledge_notice_prepared_call(
-            options,
-
-            None,
-        )?;
+        let call = self.acknowledge_notice_prepared_call(options, None)?;
         Ok(self.acknowledge_notice_invoke(call).await?)
     }
 
@@ -162,14 +161,8 @@ self.acknowledge_notice_prepared_call(
     pub async fn acknowledge_notice_as_request(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.acknowledge_notice_prepared_call(
-            options,
-
-            None,
-        )?;
+        let call = self.acknowledge_notice_prepared_call(options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -181,15 +174,12 @@ self.acknowledge_notice_prepared_call(
     pub async fn acknowledge_notice_with_streaming_response(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.acknowledge_notice_prepared_call(
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.acknowledge_notice_prepared_call(options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the acknowledge_notice operation and describes its call,
@@ -202,7 +192,8 @@ self.acknowledge_notice_prepared_call(
 
         request_content_type: Option<&str>,
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
-        let request_content_type = request_content_type.unwrap_or("application/x-www-form-urlencoded");
+        let request_content_type =
+            request_content_type.unwrap_or("application/x-www-form-urlencoded");
 
         let mut path = "/notices/acknowledgement".to_string();
 
@@ -258,7 +249,9 @@ self.acknowledge_notice_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<NoticeAcknowledgement>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<NoticeAcknowledgement>(call.params()).await
+        self.base
+            .invoke_api_for_result::<NoticeAcknowledgement>(call.params())
+            .await
     }
 
     /// Attach an image to the notice board
@@ -275,12 +268,9 @@ self.acknowledge_notice_prepared_call(
 
         request_content_type: Option<&str>,
     ) -> Result<(), crate::Error> {
-        let result = self.attach_notice_image_with_http_info(
-            body,
-            options,
-
-            request_content_type,
-        ).await?;
+        let result = self
+            .attach_notice_image_with_http_info(body, options, request_content_type)
+            .await?;
         let _ = result;
         Ok(())
     }
@@ -299,13 +289,7 @@ self.acknowledge_notice_prepared_call(
          * otherwise sends the default. The default request content-type,
          * application/octet-stream, is the default
          * when the caller passes no `request_content_type`. */
-        let call =
-self.attach_notice_image_prepared_call(
-            body,
-            options,
-
-            request_content_type,
-        )?;
+        let call = self.attach_notice_image_prepared_call(body, options, request_content_type)?;
         Ok(self.attach_notice_image_invoke(call).await?)
     }
 
@@ -321,13 +305,7 @@ self.attach_notice_image_prepared_call(
 
         request_content_type: Option<&str>,
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.attach_notice_image_prepared_call(
-            body,
-            options,
-
-            request_content_type,
-        )?;
+        let call = self.attach_notice_image_prepared_call(body, options, request_content_type)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -347,28 +325,33 @@ self.attach_notice_image_prepared_call(
          * java/elixir and the other SDKs). Only an explicit selection is
          * checked; without one the default below is sent. */
         if let Some(request_content_type) = request_content_type {
-        const DECLARED_CONSUMES: &[&str] = &["image/*"];
-        /* D216: a concrete type inside a declared media range is accepted; a
-         * range itself is never sent as a Content-Type. */
-        let chosen = request_content_type.split(';').next().unwrap_or("").trim().to_lowercase();
-        let chosen_concrete = chosen.matches('/').count() == 1
-            && !chosen.starts_with('/')
-            && !chosen.ends_with('/')
-            && !chosen.contains('*')
-            && !chosen.contains(' ');
-        let in_declared_range =
-            chosen_concrete && ["image/"].iter().any(|prefix| chosen.starts_with(prefix));
-        if request_content_type.contains('*')
-            || (!DECLARED_CONSUMES.contains(&request_content_type) && !in_declared_range)
-        {
-            return Err(Box::new(
+            const DECLARED_CONSUMES: &[&str] = &["image/*"];
+            /* D216: a concrete type inside a declared media range is accepted; a
+             * range itself is never sent as a Content-Type. */
+            let chosen = request_content_type
+                .split(';')
+                .next()
+                .unwrap_or("")
+                .trim()
+                .to_lowercase();
+            let chosen_concrete = chosen.matches('/').count() == 1
+                && !chosen.starts_with('/')
+                && !chosen.ends_with('/')
+                && !chosen.contains('*')
+                && !chosen.contains(' ');
+            let in_declared_range =
+                chosen_concrete && ["image/"].iter().any(|prefix| chosen.starts_with(prefix));
+            if request_content_type.contains('*')
+                || (!DECLARED_CONSUMES.contains(&request_content_type) && !in_declared_range)
+            {
+                return Err(Box::new(
                 crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!(
                     "Unsupported request content-type '{}' for attach_notice_image; declared types are [{}]",
                     request_content_type,
                     DECLARED_CONSUMES.join(", ")
                 )),
             ));
-        }
+            }
         }
         let request_content_type = request_content_type.unwrap_or("application/octet-stream");
 
@@ -424,7 +407,6 @@ self.attach_notice_image_prepared_call(
     ) -> Result<ApiResult<()>, Box<dyn std::error::Error + Send + Sync>> {
         self.base.invoke_api_for_empty_result(call.params()).await
     }
-
 }
 
 /// The contract of [`NoticesApi`]: every operation of the Notices API group and its
@@ -438,7 +420,6 @@ pub trait NoticesApiTrait {
     fn acknowledge_notice(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<NoticeAcknowledgement, crate::Error>>;
     /// The `acknowledge_notice` operation with its status code, headers and body.
     ///
@@ -446,7 +427,6 @@ pub trait NoticesApiTrait {
     fn acknowledge_notice_with_http_info(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<NoticeAcknowledgement>, crate::Error>>;
     /// The request of the `acknowledge_notice` operation, built and not sent.
     ///
@@ -454,7 +434,6 @@ pub trait NoticesApiTrait {
     fn acknowledge_notice_as_request(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `acknowledge_notice` operation with its body unread and undecoded.
     ///
@@ -462,7 +441,6 @@ pub trait NoticesApiTrait {
     fn acknowledge_notice_with_streaming_response(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `attach_notice_image` operation.
     ///
@@ -500,49 +478,29 @@ impl NoticesApiTrait for NoticesApi {
     fn acknowledge_notice(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<NoticeAcknowledgement, crate::Error>> {
-        NoticesApi::acknowledge_notice(
-            self,
-            options,
-
-        )
+        NoticesApi::acknowledge_notice(self, options)
     }
 
     fn acknowledge_notice_with_http_info(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<NoticeAcknowledgement>, crate::Error>> {
-        NoticesApi::acknowledge_notice_with_http_info(
-            self,
-            options,
-
-        )
+        NoticesApi::acknowledge_notice_with_http_info(self, options)
     }
 
     fn acknowledge_notice_as_request(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        NoticesApi::acknowledge_notice_as_request(
-            self,
-            options,
-
-        )
+        NoticesApi::acknowledge_notice_as_request(self, options)
     }
 
     fn acknowledge_notice_with_streaming_response(
         &self,
         options: Option<&AcknowledgeNoticeOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        NoticesApi::acknowledge_notice_with_streaming_response(
-            self,
-            options,
-
-        )
+        NoticesApi::acknowledge_notice_with_streaming_response(self, options)
     }
     fn attach_notice_image(
         &self,
@@ -551,13 +509,7 @@ impl NoticesApiTrait for NoticesApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<(), crate::Error>> {
-        NoticesApi::attach_notice_image(
-            self,
-            body,
-            options,
-
-            request_content_type,
-        )
+        NoticesApi::attach_notice_image(self, body, options, request_content_type)
     }
 
     fn attach_notice_image_with_http_info(
@@ -567,13 +519,7 @@ impl NoticesApiTrait for NoticesApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<ApiResult<()>, crate::Error>> {
-        NoticesApi::attach_notice_image_with_http_info(
-            self,
-            body,
-            options,
-
-            request_content_type,
-        )
+        NoticesApi::attach_notice_image_with_http_info(self, body, options, request_content_type)
     }
 
     fn attach_notice_image_as_request(
@@ -583,12 +529,6 @@ impl NoticesApiTrait for NoticesApi {
 
         request_content_type: Option<&str>,
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        NoticesApi::attach_notice_image_as_request(
-            self,
-            body,
-            options,
-
-            request_content_type,
-        )
+        NoticesApi::attach_notice_image_as_request(self, body, options, request_content_type)
     }
 }

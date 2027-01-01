@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,27 +15,20 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** PetMatchPage. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetMatchPage.Builder.class)
 public class PetMatchPage {
 
-  /**
-   * The {@code pets} property.
-   */
+  /** The {@code pets} property. */
   @JsonProperty("pets")
   @Nullable
   public final List<Pet> pets;
 
-  /**
-   * The {@code owners} property.
-   */
+  /** The {@code owners} property. */
   @JsonProperty("owners")
   @Nullable
   public final List<String> owners;
 
-  /**
-   * The {@code nextCursor} property.
-   */
+  /** The {@code nextCursor} property. */
   @JsonProperty("next_cursor")
   @Nullable
   public final String nextCursor;
@@ -50,11 +44,14 @@ public class PetMatchPage {
   private PetMatchPage(Builder builder) {
     builder.requireNullableProperties();
     this.pets =
-        builder.pets == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.pets));
+        builder.pets == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.pets));
     this.owners =
-        builder.owners == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.owners));
-    this.nextCursor =
-        builder.nextCursor;
+        builder.owners == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.owners));
+    this.nextCursor = builder.nextCursor;
   }
 
   /**
@@ -67,8 +64,8 @@ public class PetMatchPage {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -103,7 +100,10 @@ public class PetMatchPage {
      */
     @JsonProperty("pets")
     public Builder pets(@Nullable List<Pet> pets) {
-      this.pets = pets == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(pets));
+      this.pets =
+          pets == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(pets));
       return this;
     }
 
@@ -115,7 +115,10 @@ public class PetMatchPage {
      */
     @JsonProperty("owners")
     public Builder owners(@Nullable List<String> owners) {
-      this.owners = owners == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(owners));
+      this.owners =
+          owners == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(owners));
       return this;
     }
 
@@ -132,8 +135,7 @@ public class PetMatchPage {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -160,12 +162,17 @@ public class PetMatchPage {
     if (!(o instanceof PetMatchPage other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.pets, other.pets) && com.example.petstore.ObjectSerializer.structuralEquals(this.owners, other.owners) && java.util.Objects.equals(this.nextCursor, other.nextCursor);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.pets, other.pets)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.owners, other.owners)
+        && java.util.Objects.equals(this.nextCursor, other.nextCursor);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(pets), com.example.petstore.ObjectSerializer.structuralHashCode(owners), nextCursor);
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(pets),
+        com.example.petstore.ObjectSerializer.structuralHashCode(owners),
+        nextCursor);
   }
 
   @Override

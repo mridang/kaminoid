@@ -46,7 +46,10 @@ class DefaultApiClient extends AbstractApiClient {
   /// failure to read/load/parse a caller-supplied custom CA certificate
   /// is caught and rethrown as an [ArgumentError] instead of leaking a raw
   /// `dart:io` FileSystemException / TlsException.
-  factory DefaultApiClient({TransportOptions? transportOptions, Clock clock = const SystemClock()}) {
+  factory DefaultApiClient({
+    TransportOptions? transportOptions,
+    Clock clock = const SystemClock(),
+  }) {
     final options = transportOptions ?? TransportOptionsBuilder().build();
     return DefaultApiClient._(
       options,
@@ -212,8 +215,7 @@ class DefaultApiClient extends AbstractApiClient {
     Uint8List bytes,
     String contentEncoding,
     int maxBytes,
-  ) =>
-      _decompress(bytes, contentEncoding, maxBytes);
+  ) => _decompress(bytes, contentEncoding, maxBytes);
 
   Uint8List _decompress(
     Uint8List bytes,
@@ -236,8 +238,7 @@ class DefaultApiClient extends AbstractApiClient {
         } catch (e) {
           throw ApiException(
             statusCode: 0,
-            message:
-                'Failed to decompress gzip response body: $e',
+            message: 'Failed to decompress gzip response body: $e',
             cause: e,
           );
         }
@@ -252,8 +253,7 @@ class DefaultApiClient extends AbstractApiClient {
         } catch (e) {
           throw ApiException(
             statusCode: 0,
-            message:
-                'Failed to decompress deflate response body: $e',
+            message: 'Failed to decompress deflate response body: $e',
             cause: e,
           );
         }
@@ -352,8 +352,9 @@ final class _SplitLinesClient extends http.BaseClient {
       return _SplitLinesStreamedResponse(
         response,
         response.statusCode,
-        contentLength:
-            response.contentLength == -1 ? null : response.contentLength,
+        contentLength: response.contentLength == -1
+            ? null
+            : response.contentLength,
         request: request,
         headers: headers,
         isRedirect: response.isRedirect,
@@ -441,8 +442,10 @@ final class _NegotiatingClient extends http.BaseClient {
         );
         return _exchange(request, body, stream, trigger);
       }
-      await (origin.dialing ??=
-          _dial(url, origin).whenComplete(() => origin.dialing = null));
+      await (origin.dialing ??= _dial(
+        url,
+        origin,
+      ).whenComplete(() => origin.dialing = null));
     }
     return _http1.send(request);
   }
@@ -497,10 +500,12 @@ final class _NegotiatingClient extends http.BaseClient {
        * arrived. */
       await Future.any([
         transport.onInitialPeerSettingsReceived,
-        died.future.then((_) => throw http.ClientException(
-              'The connection closed before the server sent its HTTP/2 settings',
-              url,
-            )),
+        died.future.then(
+          (_) => throw http.ClientException(
+            'The connection closed before the server sent its HTTP/2 settings',
+            url,
+          ),
+        ),
       ]).timeout(_connectTimeout ?? const Duration(seconds: 60));
       if (!transport.isOpen) {
         throw http.ClientException(
@@ -531,9 +536,11 @@ final class _NegotiatingClient extends http.BaseClient {
       final host = url.host.contains(':') ? '[${url.host}]' : url.host;
       final authority = '$host:${url.port}';
       final credential = AbstractApiClient.buildProxyAuthHeader(proxy);
-      socket.write('CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n'
-          '${credential == null ? '' : 'Proxy-Authorization: $credential\r\n'}'
-          '\r\n');
+      socket.write(
+        'CONNECT $authority HTTP/1.1\r\nHost: $authority\r\n'
+        '${credential == null ? '' : 'Proxy-Authorization: $credential\r\n'}'
+        '\r\n',
+      );
       final reply = Completer<String>();
       final received = <int>[];
       final subscription = socket.listen(
@@ -550,10 +557,12 @@ final class _NegotiatingClient extends http.BaseClient {
         },
         onDone: () {
           if (!reply.isCompleted) {
-            reply.completeError(http.ClientException(
-              'The proxy closed the connection before it answered CONNECT',
-              url,
-            ));
+            reply.completeError(
+              http.ClientException(
+                'The proxy closed the connection before it answered CONNECT',
+                url,
+              ),
+            );
           }
         },
       );
@@ -691,14 +700,16 @@ final class _NegotiatingClient extends http.BaseClient {
         if (request.method != 'HEAD' && status != 204 && status != 304) {
           declared = length;
         }
-        response.complete(_SplitLinesStreamedResponse(
-          received.stream,
-          status,
-          contentLength: length,
-          request: request,
-          headers: headers,
-          headersSplitValues: lines,
-        ));
+        response.complete(
+          _SplitLinesStreamedResponse(
+            received.stream,
+            status,
+            contentLength: length,
+            request: request,
+            headers: headers,
+            headersSplitValues: lines,
+          ),
+        );
         /* Nothing more is read, and no flow-control credit granted, until the
          * body is listened to. */
         incoming.pause();
@@ -717,10 +728,7 @@ final class _NegotiatingClient extends http.BaseClient {
         }
         if (declared != null && count < declared!) {
           fail(
-            http.ClientException(
-              'Connection closed while receiving data',
-              url,
-            ),
+            http.ClientException('Connection closed while receiving data', url),
             StackTrace.current,
           );
         }
@@ -733,8 +741,11 @@ final class _NegotiatingClient extends http.BaseClient {
       cancelOnError: true,
     );
 
-    unawaited(trigger?.then((_) =>
-        abandon(http.RequestAbortedException(url), StackTrace.current)));
+    unawaited(
+      trigger?.then(
+        (_) => abandon(http.RequestAbortedException(url), StackTrace.current),
+      ),
+    );
 
     if (request.contentLength != 0) {
       /* addStream waits while the flow-control window is shut, so a streamed
@@ -798,7 +809,9 @@ final class _Connection {
     transport.onActiveStateChanged = (active) {
       busy = active;
       _timer?.cancel();
-      _timer = active ? null : Zone.root.run(() => Timer(_idleTimeout, _finish));
+      _timer = active
+          ? null
+          : Zone.root.run(() => Timer(_idleTimeout, _finish));
     };
   }
 

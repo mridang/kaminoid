@@ -211,7 +211,6 @@ describe 'Metadata', 'with' do
     _(original.additional_properties).must_equal({ 'customField' => 'a' })
     _(changed).wont_be_same_as(original)
   end
-
 end
 
 describe 'Metadata', 'round-trip and constants' do

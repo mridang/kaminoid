@@ -15,7 +15,11 @@
 mod testcontainers_helper;
 
 fn lock_path_for(name: &str) -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("openapi-generator-{}-{}.lock", name, std::process::id()))
+    std::env::temp_dir().join(format!(
+        "openapi-generator-{}-{}.lock",
+        name,
+        std::process::id()
+    ))
 }
 
 #[test]
@@ -29,7 +33,10 @@ fn the_creation_lock_is_released_when_the_guarded_work_panics() {
     });
 
     assert!(outcome.is_err(), "the panic must propagate to the caller");
-    assert!(!path.exists(), "a panicking body must not leave the lock file behind");
+    assert!(
+        !path.exists(),
+        "a panicking body must not leave the lock file behind"
+    );
 }
 
 #[test]
@@ -39,20 +46,32 @@ fn the_creation_lock_is_released_when_the_guarded_work_returns() {
     let _ = std::fs::remove_file(&path);
 
     let value = testcontainers_helper::with_lock_file(&path, || {
-        assert!(path.exists(), "the lock file must exist while the body runs");
+        assert!(
+            path.exists(),
+            "the lock file must exist while the body runs"
+        );
         7
     });
 
     assert_eq!(7, value);
-    assert!(!path.exists(), "the lock file must be removed after the body returns");
+    assert!(
+        !path.exists(),
+        "the lock file must be removed after the body returns"
+    );
 }
 
 #[test]
 /* bhv: langrust054 */
 fn a_panic_payload_is_reported_whether_it_is_a_string_or_an_owned_string() {
     let from_str = std::panic::catch_unwind(|| panic!("static reason")).unwrap_err();
-    assert_eq!("static reason", testcontainers_helper::panic_message(from_str.as_ref()));
+    assert_eq!(
+        "static reason",
+        testcontainers_helper::panic_message(from_str.as_ref())
+    );
 
     let from_string = std::panic::catch_unwind(|| panic!("{} reason", "formatted")).unwrap_err();
-    assert_eq!("formatted reason", testcontainers_helper::panic_message(from_string.as_ref()));
+    assert_eq!(
+        "formatted reason",
+        testcontainers_helper::panic_message(from_string.as_ref())
+    );
 }

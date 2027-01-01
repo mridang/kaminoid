@@ -37,7 +37,6 @@ import java.util.LinkedList
 import kotlin.time.Duration.Companion.seconds
 
 class OpenIdConnectAuthenticatorTest {
-
     private class FakeApiClient : ApiClient {
         private val responses = LinkedList<ApiHttpResponse>()
         var testClock: Clock = SystemClock
@@ -56,7 +55,11 @@ class OpenIdConnectAuthenticatorTest {
         var discoveryWasNoDefaultHeaders: Boolean = false
             private set
 
-        fun enqueue(body: String, statusCode: Int = 200, headers: Map<String, String> = emptyMap()) {
+        fun enqueue(
+            body: String,
+            statusCode: Int = 200,
+            headers: Map<String, String> = emptyMap(),
+        ) {
             responses.add(ApiHttpResponse(statusCode, body, ResponseHeaders.of(headers.mapValues { listOf(it.value) })))
         }
 
@@ -65,7 +68,7 @@ class OpenIdConnectAuthenticatorTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse = sendRequest(method, url, headers, body, noRedirect, noDefaultHeaders = false)
 
         override suspend fun sendRequest(
@@ -90,26 +93,27 @@ class OpenIdConnectAuthenticatorTest {
 
     private fun createAuthenticator(
         discoveryUrl: String = "https://auth.example.com/.well-known/openid-configuration",
-    ): OpenIdConnectAuthenticator {
-        return OpenIdConnectAuthenticator(
+    ): OpenIdConnectAuthenticator =
+        OpenIdConnectAuthenticator(
             host = "https://api.example.com",
             openIdConnectUrl = discoveryUrl,
             clientId = "my-client-id",
             clientSecret = "my-client-secret",
             redirectUri = "https://app.example.com/callback",
-            scopes = listOf("openid", "profile")
+            scopes = listOf("openid", "profile"),
         )
-    }
 
     @Test
     @Tag("authoidc951")
     @DisplayName("a client id or client secret with a control character is refused when the authenticator is built")
     fun aClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
-        for ((id, secret, credential) in
-            listOf(
-                Triple("a\r\nb", "secret", "client id"),
-                Triple("id", "a\nb", "client secret"),
-            )) {
+        for (
+        (id, secret, credential) in
+        listOf(
+            Triple("a\r\nb", "secret", "client id"),
+            Triple("id", "a\nb", "client secret"),
+        )
+        ) {
             val refused =
                 org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
                     OpenIdConnectAuthenticator(
@@ -131,7 +135,7 @@ class OpenIdConnectAuthenticatorTest {
     fun buildsAuthorizationUrlFromDiscovery() {
         val client = FakeApiClient()
         client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
 
         val auth = createAuthenticator()
@@ -151,7 +155,7 @@ class OpenIdConnectAuthenticatorTest {
     fun omitsAnEmptyStateFromTheAuthorizationUrl() {
         val client = FakeApiClient()
         client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
 
         val auth = createAuthenticator()
@@ -171,7 +175,7 @@ class OpenIdConnectAuthenticatorTest {
     fun fetchesDiscoveryDocument() {
         val client = FakeApiClient()
         client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
 
         val auth = createAuthenticator()
@@ -189,7 +193,7 @@ class OpenIdConnectAuthenticatorTest {
     fun doesNotSendTheTransportDefaultHeadersToTheDiscoveryEndpoint() {
         val client = FakeApiClient()
         client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
         val auth = createAuthenticator()
         auth.setApiClient(client)
@@ -204,18 +208,19 @@ class OpenIdConnectAuthenticatorTest {
     @DisplayName("discovery follows a redirect and carries none of the transport default headers")
     fun discoveryFollowsARedirectAndCarriesNoneOfTheTransportDefaultHeaders() {
         val seen = mutableListOf<io.ktor.client.request.HttpRequestData>()
-        val engine = FakeEngine { request ->
-            seen.add(request)
-            if (request.url.encodedPath == "/.well-known/openid-configuration") {
-                respond("", HttpStatusCode.Found, headersOf("Location", "https://auth.example.com/discovery/v2"))
-            } else {
-                respond(
-                    """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
-                    HttpStatusCode.OK,
-                    headersOf("Content-Type", "application/json"),
-                )
+        val engine =
+            FakeEngine { request ->
+                seen.add(request)
+                if (request.url.encodedPath == "/.well-known/openid-configuration") {
+                    respond("", HttpStatusCode.Found, headersOf("Location", "https://auth.example.com/discovery/v2"))
+                } else {
+                    respond(
+                        """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
+                        HttpStatusCode.OK,
+                        headersOf("Content-Type", "application/json"),
+                    )
+                }
             }
-        }
         val transport = TransportOptions.builder().defaultHeader("Authorization", "Bearer api-key").build()
         val auth = createAuthenticator()
         auth.setApiClient(DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport))
@@ -232,18 +237,19 @@ class OpenIdConnectAuthenticatorTest {
     @DisplayName("a discovery request answered with 503 is sent again under the retry settings of the transport")
     fun aDiscoveryRequestAnsweredWith503IsSentAgainUnderTheRetrySettingsOfTheTransport() {
         var sent = 0
-        val engine = FakeEngine {
-            sent++
-            if (sent == 1) {
-                respond("busy", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "0"))
-            } else {
-                respond(
-                    """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
-                    HttpStatusCode.OK,
-                    headersOf("Content-Type", "application/json"),
-                )
+        val engine =
+            FakeEngine {
+                sent++
+                if (sent == 1) {
+                    respond("busy", HttpStatusCode.ServiceUnavailable, headersOf("Retry-After", "0"))
+                } else {
+                    respond(
+                        """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
+                        HttpStatusCode.OK,
+                        headersOf("Content-Type", "application/json"),
+                    )
+                }
             }
-        }
         val auth = createAuthenticator()
         val transport = TransportOptions.builder().maxRetries(1).build()
         auth.setApiClient(DefaultApiClient(HttpClient(engine) { followRedirects = false }, transport))
@@ -276,7 +282,7 @@ class OpenIdConnectAuthenticatorTest {
         val client = FakeApiClient()
         // Discovery document
         client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
         // Token response
         client.enqueue("""{"access_token":"oidc-tok","expires_in":3600}""")
@@ -297,7 +303,7 @@ class OpenIdConnectAuthenticatorTest {
         val client = FakeApiClient()
         // Discovery document
         client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
         // Token response
         client.enqueue("""{"access_token":"oidc-tok","expires_in":3600}""")
@@ -327,9 +333,10 @@ class OpenIdConnectAuthenticatorTest {
 
         // The status maps to its ApiException subclass exactly as an API
         // operation's would.
-        val ex = assertThrowsExactly(com.example.petstore.errors.InternalServerErrorException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.InternalServerErrorException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertEquals(500, ex.statusCode)
         assertInstanceOf(OpenAPIException::class.java, ex)
     }
@@ -344,9 +351,10 @@ class OpenIdConnectAuthenticatorTest {
         val auth = createAuthenticator()
         auth.setApiClient(client)
 
-        val ex = assertThrowsExactly(com.example.petstore.errors.NotFoundException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.NotFoundException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertEquals(404, ex.statusCode)
     }
 
@@ -356,21 +364,26 @@ class OpenIdConnectAuthenticatorTest {
     fun discoveryTransportFailurePropagatesNetworkException() {
         // Discovery is an HTTP call like any other: a transport failure from
         // the ApiClient must reach the caller unchanged, not rewrapped.
-        val failure = com.example.petstore.errors.NetworkException("connection refused", java.io.IOException("refused"))
+        val failure =
+            com.example.petstore.errors
+                .NetworkException("connection refused", java.io.IOException("refused"))
         val auth = createAuthenticator()
-        auth.setApiClient(object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse = throw failure
-        })
+        auth.setApiClient(
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse = throw failure
+            },
+        )
 
-        val ex = assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertSame(failure, ex)
     }
 
@@ -384,9 +397,10 @@ class OpenIdConnectAuthenticatorTest {
         val auth = createAuthenticator()
         auth.setApiClient(client)
 
-        val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertInstanceOf(OpenAPIException::class.java, ex)
     }
 
@@ -400,9 +414,10 @@ class OpenIdConnectAuthenticatorTest {
         val auth = createAuthenticator()
         auth.setApiClient(client)
 
-        val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertEquals("OIDC discovery document is not a JSON object", ex.message)
         assertNull(ex.cause)
         assertFalse(ex.message!!.contains("gho_SECRET123"))
@@ -462,9 +477,10 @@ class OpenIdConnectAuthenticatorTest {
         val auth = createAuthenticator()
         auth.setApiClient(client)
 
-        val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertEquals("OIDC discovery document is not a JSON object", ex.message)
         assertNull(ex.cause)
     }
@@ -481,9 +497,10 @@ class OpenIdConnectAuthenticatorTest {
 
         // Missing authorization_endpoint must throw rather than build a
         // delegate with a null/empty endpoint URL.
-        val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertTrue(ex.message!!.contains("OIDC discovery document is missing 'authorization_endpoint'"))
     }
 
@@ -527,9 +544,10 @@ class OpenIdConnectAuthenticatorTest {
             }
         }
         try {
-            val ex = assertThrows(IllegalArgumentException::class.java) {
-                SsoAuthAuthenticator("https://api.example.com")
-            }
+            val ex =
+                assertThrows(IllegalArgumentException::class.java) {
+                    SsoAuthAuthenticator("https://api.example.com")
+                }
             assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID"), ex.message)
         } finally {
             CredentialEnvironment.lookup = saved
@@ -551,7 +569,7 @@ class OpenIdConnectAuthenticatorTest {
     fun fetchesDiscoveryDocumentOnlyOnce() {
         val client = FakeApiClient()
         client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
 
         val auth = createAuthenticator()
@@ -580,9 +598,10 @@ class OpenIdConnectAuthenticatorTest {
             val auth = createAuthenticator()
             auth.setApiClient(client)
 
-            val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-                runBlocking { auth.buildAuthorizationUrl() }
-            }
+            val ex =
+                assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                    runBlocking { auth.buildAuthorizationUrl() }
+                }
             assertTrue(ex.message!!.contains("OIDC discovery document issuer does not match the discovery URL"), doc)
         }
     }
@@ -593,7 +612,7 @@ class OpenIdConnectAuthenticatorTest {
     fun discoveryAcceptsAMatchingIssuerWithATrailingSlash() {
         val client = FakeApiClient()
         client.enqueue(
-            """{"issuer":"https://auth.example.com/","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+            """{"issuer":"https://auth.example.com/","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
         )
         val auth = createAuthenticator()
         auth.setApiClient(client)
@@ -616,7 +635,7 @@ class OpenIdConnectAuthenticatorTest {
         )) {
             val client = FakeApiClient()
             client.enqueue(
-                """{"issuer":"https://auth.example.com","authorization_endpoint":"http://localhost:8080/authorize","token_endpoint":"$tokenEndpoint"}"""
+                """{"issuer":"https://auth.example.com","authorization_endpoint":"http://localhost:8080/authorize","token_endpoint":"$tokenEndpoint"}""",
             )
             val auth = createAuthenticator()
             auth.setApiClient(client)
@@ -625,9 +644,10 @@ class OpenIdConnectAuthenticatorTest {
                 val url = runBlocking { auth.buildAuthorizationUrl() }
                 assertTrue(url.startsWith("http://localhost:8080/authorize?"), tokenEndpoint)
             } else {
-                val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-                    runBlocking { auth.buildAuthorizationUrl() }
-                }
+                val ex =
+                    assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                        runBlocking { auth.buildAuthorizationUrl() }
+                    }
                 assertEquals("OIDC discovery document 'token_endpoint' must be an https URL", ex.message, tokenEndpoint)
             }
         }
@@ -640,14 +660,15 @@ class OpenIdConnectAuthenticatorTest {
         for (issuer in listOf("", "\"issuer\":null,", "\"issuer\":7,")) {
             val client = FakeApiClient()
             client.enqueue(
-                """{$issuer"authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
+                """{$issuer"authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
             )
             val auth = createAuthenticator()
             auth.setApiClient(client)
 
-            val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-                runBlocking { auth.buildAuthorizationUrl() }
-            }
+            val ex =
+                assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                    runBlocking { auth.buildAuthorizationUrl() }
+                }
             assertEquals("OIDC discovery document issuer does not match the discovery URL", ex.message, issuer)
         }
     }
@@ -661,9 +682,10 @@ class OpenIdConnectAuthenticatorTest {
             val auth = createAuthenticator("http://$host/.well-known/openid-configuration")
             auth.setApiClient(client)
 
-            val ex = assertThrowsExactly(IllegalArgumentException::class.java) {
-                runBlocking { auth.buildAuthorizationUrl() }
-            }
+            val ex =
+                assertThrowsExactly(IllegalArgumentException::class.java) {
+                    runBlocking { auth.buildAuthorizationUrl() }
+                }
             assertEquals("OIDC discovery URL must use https", ex.message, host)
             assertEquals(0, client.getCount, host)
         }
@@ -691,9 +713,10 @@ class OpenIdConnectAuthenticatorTest {
                 val url = runBlocking { auth.buildAuthorizationUrl() }
                 assertTrue(url.startsWith("https://auth.example.com/authorize?"), host)
             } else {
-                val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-                    runBlocking { auth.buildAuthorizationUrl() }
-                }
+                val ex =
+                    assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                        runBlocking { auth.buildAuthorizationUrl() }
+                    }
                 assertEquals("OIDC discovery document 'token_endpoint' must be an https URL", ex.message, host)
             }
         }
@@ -734,22 +757,24 @@ class OpenIdConnectAuthenticatorTest {
         for (scopes in listOf(listOf("profile"), listOf("openid", "profile"), listOf("profile", "openid", "openid"))) {
             val client = FakeApiClient()
             client.enqueue(discovery("https://auth.example.com/authorize"))
-            val auth = OpenIdConnectAuthenticator(
-                host = "https://api.example.com",
-                openIdConnectUrl = "https://auth.example.com/.well-known/openid-configuration",
-                clientId = "my-client-id",
-                clientSecret = "my-client-secret",
-                redirectUri = "https://app.example.com/callback",
-                scopes = scopes
-            )
+            val auth =
+                OpenIdConnectAuthenticator(
+                    host = "https://api.example.com",
+                    openIdConnectUrl = "https://auth.example.com/.well-known/openid-configuration",
+                    clientId = "my-client-id",
+                    clientSecret = "my-client-secret",
+                    redirectUri = "https://app.example.com/callback",
+                    scopes = scopes,
+                )
             auth.setApiClient(client)
 
             val url = runBlocking { auth.buildAuthorizationUrl() }
 
-            val scope = java.net.URLDecoder.decode(
-                Regex("scope=([^&]+)").find(url)!!.groupValues[1],
-                Charsets.UTF_8,
-            )
+            val scope =
+                java.net.URLDecoder.decode(
+                    Regex("scope=([^&]+)").find(url)!!.groupValues[1],
+                    Charsets.UTF_8,
+                )
             assertEquals(1, scope.split(" ").count { it == "openid" }, scope)
             assertTrue(scope.split(" ").contains("profile"), scope)
         }
@@ -767,9 +792,10 @@ class OpenIdConnectAuthenticatorTest {
         val auth = createAuthenticator()
         auth.setApiClient(client)
 
-        val ex = assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
-            runBlocking { auth.buildAuthorizationUrl() }
-        }
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.SerializationException::class.java) {
+                runBlocking { auth.buildAuthorizationUrl() }
+            }
         assertTrue(ex.message!!.contains("OIDC discovery document 'token_endpoint' must be an https URL"))
     }
 
@@ -783,8 +809,7 @@ class OpenIdConnectAuthenticatorTest {
         assertTrue(rendered.contains("***"))
     }
 
-    private fun discovery(authorizeUrl: String) =
-        """{"issuer":"https://auth.example.com","authorization_endpoint":"$authorizeUrl","token_endpoint":"https://auth.example.com/token"}"""
+    private fun discovery(authorizeUrl: String) = """{"issuer":"https://auth.example.com","authorization_endpoint":"$authorizeUrl","token_endpoint":"https://auth.example.com/token"}"""
 
     @Test
     @Tag("authoidc031")
@@ -922,8 +947,13 @@ class OpenIdConnectAuthenticatorTest {
         val client = FakeApiClient()
         client.enqueue(discovery("https://auth.example.com/authorize"))
 
-        val auth = SsoAuthAuthenticator(
-            "https://api.example.com", "cid", "sec", "https://app.example.com/callback")
+        val auth =
+            SsoAuthAuthenticator(
+                "https://api.example.com",
+                "cid",
+                "sec",
+                "https://app.example.com/callback",
+            )
         auth.setApiClient(client)
 
         val url = runBlocking { auth.buildAuthorizationUrl() }
@@ -1015,7 +1045,7 @@ class OpenIdConnectAuthenticatorTest {
                     url: String,
                     headers: Map<String, String>,
                     body: Any?,
-                    noRedirect: Boolean
+                    noRedirect: Boolean,
                 ): ApiHttpResponse {
                     gets++
                     gate.await()
@@ -1050,6 +1080,7 @@ class OpenIdConnectAuthenticatorTest {
         repeat(3) { runBlocking { auth.buildAuthorizationUrl() } }
         assertEquals(3, client.getCount)
     }
+
     @Test
     @Tag("misc199")
     @DisplayName("OIDC discovery runs again when the cached document expires or its max age is zero")
@@ -1081,38 +1112,59 @@ class OpenIdConnectAuthenticatorTest {
     fun aFailedOIDCDiscoveryRequestReportsItsRequestPathWithoutTheQueryString() {
         val client = FakeApiClient()
         client.enqueue("down", statusCode = 500)
-        val auth = OpenIdConnectAuthenticator(
-            host = "https://api.example.com",
-            openIdConnectUrl = "https://auth.example.com/.well-known/openid-configuration?tenant=a",
-            clientId = "my-client-id",
-            clientSecret = "my-client-secret",
-            redirectUri = "https://app.example.com/callback",
-            scopes = listOf("openid")
-        )
+        val auth =
+            OpenIdConnectAuthenticator(
+                host = "https://api.example.com",
+                openIdConnectUrl = "https://auth.example.com/.well-known/openid-configuration?tenant=a",
+                clientId = "my-client-id",
+                clientSecret = "my-client-secret",
+                redirectUri = "https://app.example.com/callback",
+                scopes = listOf("openid"),
+            )
         auth.setApiClient(client)
         val ex = assertThrows(ApiException::class.java) { runBlocking { auth.buildAuthorizationUrl() } }
         assertEquals("/.well-known/openid-configuration", ex.requestPath)
     }
 
     /** The value of a query parameter of a URL. */
-    private fun queryParam(url: String, name: String): String? =
-        url.substringAfter('?').split('&').firstOrNull { it.startsWith("$name=") }?.substringAfter('=')
+    private fun queryParam(
+        url: String,
+        name: String,
+    ): String? =
+        url
+            .substringAfter('?')
+            .split('&')
+            .firstOrNull { it.startsWith("$name=") }
+            ?.substringAfter('=')
 
     /** An unsigned compact JWT whose payload is the given claims. */
     private fun idToken(claims: String): String {
-        val encoder = java.util.Base64.getUrlEncoder().withoutPadding()
+        val encoder =
+            java.util.Base64
+                .getUrlEncoder()
+                .withoutPadding()
         return encoder.encodeToString("""{"alg":"none"}""".toByteArray()) + "." +
             encoder.encodeToString(claims.toByteArray()) + ".sig"
     }
 
     /** Claims that pass every check for the given nonce, with one claim replaced when named. */
-    private fun claims(nonce: String, name: String = "", value: String = ""): String {
-        val claims = linkedMapOf(
-            "iss" to "\"https://auth.example.com\"",
-            "aud" to "\"my-client-id\"",
-            "exp" to (java.time.Instant.now().epochSecond + 3600).toString(),
-            "nonce" to "\"$nonce\"",
-        )
+    private fun claims(
+        nonce: String,
+        name: String = "",
+        value: String = "",
+    ): String {
+        val claims =
+            linkedMapOf(
+                "iss" to "\"https://auth.example.com\"",
+                "aud" to "\"my-client-id\"",
+                "exp" to
+                    (
+                        java.time.Instant
+                            .now()
+                            .epochSecond + 3600
+                    ).toString(),
+                "nonce" to "\"$nonce\"",
+            )
         if (name.isNotEmpty()) {
             claims[name] = value
         }
@@ -1167,9 +1219,10 @@ class OpenIdConnectAuthenticatorTest {
     fun anIdTokenWithADifferentNonceFromTheAuthorizationURLIsRejected() {
         val auth = authenticatorReturning { idToken(claims(it, "nonce", "\"replayed\"")) }
 
-        val thrown = assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
-            runBlocking { auth.exchangeCode("oidc-code") }
-        }
+        val thrown =
+            assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
+                runBlocking { auth.exchangeCode("oidc-code") }
+            }
 
         assertEquals("The id_token nonce does not match the authorization request", thrown.message)
     }
@@ -1180,9 +1233,10 @@ class OpenIdConnectAuthenticatorTest {
     fun anIdTokenWithADifferentIssuerFromTheDiscoveredIssuerIsRejected() {
         val auth = authenticatorReturning { idToken(claims(it, "iss", "\"https://evil.example.com\"")) }
 
-        val thrown = assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
-            runBlocking { auth.exchangeCode("oidc-code") }
-        }
+        val thrown =
+            assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
+                runBlocking { auth.exchangeCode("oidc-code") }
+            }
 
         assertEquals("The id_token issuer does not match the discovered issuer", thrown.message)
     }
@@ -1193,9 +1247,10 @@ class OpenIdConnectAuthenticatorTest {
     fun anIdTokenWhoseAudienceLacksTheClientIdIsRejectedWithTheOAuth2TokenError() {
         val auth = authenticatorReturning { idToken(claims(it, "aud", "\"other-client\"")) }
 
-        val thrown = assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
-            runBlocking { auth.exchangeCode("oidc-code") }
-        }
+        val thrown =
+            assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
+                runBlocking { auth.exchangeCode("oidc-code") }
+            }
 
         assertEquals("The id_token audience does not contain the client id", thrown.message)
     }
@@ -1204,12 +1259,18 @@ class OpenIdConnectAuthenticatorTest {
     @Tag("authoidc039")
     @DisplayName("an id token expired beyond the clock skew is rejected with the OAuth2 token error")
     fun anIdTokenExpiredBeyondTheClockSkewIsRejectedWithTheOAuth2TokenError() {
-        val expired = (java.time.Instant.now().epochSecond - 120).toString()
+        val expired =
+            (
+                java.time.Instant
+                    .now()
+                    .epochSecond - 120
+            ).toString()
         val auth = authenticatorReturning { idToken(claims(it, "exp", expired)) }
 
-        val thrown = assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
-            runBlocking { auth.exchangeCode("oidc-code") }
-        }
+        val thrown =
+            assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
+                runBlocking { auth.exchangeCode("oidc-code") }
+            }
 
         assertEquals("The id_token has expired", thrown.message)
     }
@@ -1220,9 +1281,10 @@ class OpenIdConnectAuthenticatorTest {
     fun anIdTokenThatIsNotADecodableJWTIsRejectedWithTheOAuth2TokenError() {
         val auth = authenticatorReturning { "not-a-jwt" }
 
-        val thrown = assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
-            runBlocking { auth.exchangeCode("oidc-code") }
-        }
+        val thrown =
+            assertThrows(com.example.petstore.errors.OAuth2TokenException::class.java) {
+                runBlocking { auth.exchangeCode("oidc-code") }
+            }
 
         assertEquals("The id_token is malformed", thrown.message)
     }
@@ -1242,23 +1304,24 @@ class OpenIdConnectAuthenticatorTest {
     @Test
     @Tag("authoidc950")
     @DisplayName("a token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange")
-    fun aTokenRestoredBeforeTheFirstDiscoveryNeedsNoCodeExchangeAndARevokedOneNeedsANewOne() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue(
-            """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}"""
-        )
-        client.enqueue("")
-        val auth = createAuthenticator()
-        auth.setApiClient(client)
-        auth.restoreToken(OAuth2Token(SecretString("saved")))
+    fun aTokenRestoredBeforeTheFirstDiscoveryNeedsNoCodeExchangeAndARevokedOneNeedsANewOne() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue(
+                """{"issuer":"https://auth.example.com","authorization_endpoint":"https://auth.example.com/authorize","token_endpoint":"https://auth.example.com/token"}""",
+            )
+            client.enqueue("")
+            val auth = createAuthenticator()
+            auth.setApiClient(client)
+            auth.restoreToken(OAuth2Token(SecretString("saved")))
 
-        assertEquals(mapOf("Authorization" to "Bearer saved"), auth.getAuthHeaders())
-        auth.revokeToken("https://auth.example.com/revoke")
+            assertEquals(mapOf("Authorization" to "Bearer saved"), auth.getAuthHeaders())
+            auth.revokeToken("https://auth.example.com/revoke")
 
-        assertEquals(
-            "client_id=my-client-id&client_secret=my-client-secret&token=saved&token_type_hint=access_token",
-            client.lastBody,
-        )
-        assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
-    }
+            assertEquals(
+                "client_id=my-client-id&client_secret=my-client-secret&token=saved&token_type_hint=access_token",
+                client.lastBody,
+            )
+            assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
+        }
 }

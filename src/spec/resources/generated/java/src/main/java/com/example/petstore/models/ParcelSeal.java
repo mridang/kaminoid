@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,17 +14,20 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import java.util.Map;
 
 /** ParcelSeal. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
     using = ParcelSeal.ParcelSealDeserializer.class)
 public class ParcelSeal {
 
   /* The variant each value of the discriminator selects, and the one a missing or unlisted value selects. */
   private static final java.util.Map<String, com.fasterxml.jackson.core.type.TypeReference<?>>
-      ONE_OF_MAPPING = java.util.Map.ofEntries(
-    java.util.Map.entry("bare", new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}),
-    java.util.Map.entry("keyed", new com.fasterxml.jackson.core.type.TypeReference<ParcelSealKeyed>() {})
-  );
+      ONE_OF_MAPPING =
+          java.util.Map.ofEntries(
+              java.util.Map.entry(
+                  "bare",
+                  new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}),
+              java.util.Map.entry(
+                  "keyed",
+                  new com.fasterxml.jackson.core.type.TypeReference<ParcelSealKeyed>() {}));
 
   @javax.annotation.Nullable
   private static final com.fasterxml.jackson.core.type.TypeReference<?> ONE_OF_DEFAULT = null;

@@ -21,7 +21,7 @@ import (
 type DossierOriginSystemEnum string
 
 const (
-	DossierOriginSystemEnumPortal DossierOriginSystemEnum = "portal"
+	DossierOriginSystemEnumPortal  DossierOriginSystemEnum = "portal"
 	DossierOriginSystemEnumCourier DossierOriginSystemEnum = "courier"
 )
 

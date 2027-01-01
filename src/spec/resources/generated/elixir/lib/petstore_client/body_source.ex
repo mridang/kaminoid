@@ -153,7 +153,8 @@ defmodule PetstoreClient.BodySource do
   with a CR, LF or NUL makes the call fail with an `ArgumentError` before anything is sent.
   """
   @spec with_filename(t(), String.t()) :: t()
-  def with_filename(%__MODULE__{} = source, filename) when is_binary(filename), do: %{source | filename: filename}
+  def with_filename(%__MODULE__{} = source, filename) when is_binary(filename),
+    do: %{source | filename: filename}
 
   @doc """
   A copy of the body that is sent with this media type when it is a file part of a multipart body. It
@@ -172,7 +173,12 @@ defmodule PetstoreClient.BodySource do
   # public surface: a caller sends a multipart body as the list of its fields.
   @spec multipart([binary() | t()]) :: t()
   def multipart(pieces) when is_list(pieces) do
-    %__MODULE__{kind: :multipart, source: pieces, length: nil, replayable: Enum.all?(pieces, &replayable?/1)}
+    %__MODULE__{
+      kind: :multipart,
+      source: pieces,
+      length: nil,
+      replayable: Enum.all?(pieces, &replayable?/1)
+    }
   end
 
   @doc false
@@ -242,7 +248,9 @@ defmodule PetstoreClient.BodySource do
   # The bytes of a multipart body when every part's length is known, else nil (sent chunked).
   defp multipart_length(pieces) do
     Enum.reduce_while(pieces, 0, fn
-      bytes, total when is_binary(bytes) -> {:cont, total + byte_size(bytes)}
+      bytes, total when is_binary(bytes) ->
+        {:cont, total + byte_size(bytes)}
+
       %__MODULE__{} = source, total ->
         case part_length(source) do
           nil -> {:halt, nil}
@@ -284,10 +292,17 @@ defmodule PetstoreClient.BodySource do
   defp device_stream(device) do
     Stream.unfold(device, fn device ->
       case IO.binread(device, @chunk_size) do
-        data when is_binary(data) and data != "" -> {data, device}
-        :eof -> nil
-        "" -> nil
-        {:error, reason} -> raise RuntimeError, "could not read the upload body: #{inspect(reason)}"
+        data when is_binary(data) and data != "" ->
+          {data, device}
+
+        :eof ->
+          nil
+
+        "" ->
+          nil
+
+        {:error, reason} ->
+          raise RuntimeError, "could not read the upload body: #{inspect(reason)}"
       end
     end)
   end

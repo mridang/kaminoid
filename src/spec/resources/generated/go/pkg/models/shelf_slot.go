@@ -49,8 +49,7 @@ func (o ShelfSlot) WithoutAisle() ShelfSlot {
 
 // NewShelfSlot creates a new ShelfSlot instance.
 func NewShelfSlot() *ShelfSlot {
-	return &ShelfSlot{
-	}
+	return &ShelfSlot{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

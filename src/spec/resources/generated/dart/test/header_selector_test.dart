@@ -12,52 +12,68 @@ import 'package:petstore_client/src/header_selector.dart';
 
 void main() {
   group('HeaderSelector', () {
-    test('the JSON media type check recognises JSON content types', tags: ['langdart044'], () {
-      final hs = HeaderSelector();
+    test(
+      'the JSON media type check recognises JSON content types',
+      tags: ['langdart044'],
+      () {
+        final hs = HeaderSelector();
 
-      expect(hs.isJsonMime('application/json'), isTrue);
-      expect(hs.isJsonMime('application/json; charset=utf-8'), isTrue);
-      expect(hs.isJsonMime('application/vnd.api+json'), isTrue);
-      expect(hs.isJsonMime('application/xml'), isFalse);
-      expect(hs.isJsonMime('text/plain'), isFalse);
-      expect(hs.isJsonMime(''), isFalse);
-      expect(hs.isJsonMime('application/octet-stream'), isFalse);
-      expect(hs.isJsonMime('application/hal+json'), isTrue);
-    });
+        expect(hs.isJsonMime('application/json'), isTrue);
+        expect(hs.isJsonMime('application/json; charset=utf-8'), isTrue);
+        expect(hs.isJsonMime('application/vnd.api+json'), isTrue);
+        expect(hs.isJsonMime('application/xml'), isFalse);
+        expect(hs.isJsonMime('text/plain'), isFalse);
+        expect(hs.isJsonMime(''), isFalse);
+        expect(hs.isJsonMime('application/octet-stream'), isFalse);
+        expect(hs.isJsonMime('application/hal+json'), isTrue);
+      },
+    );
 
-    test('returns true for APPLICATION JSON in any case', tags: ['headers021'], () {
-      final hs = HeaderSelector();
+    test(
+      'returns true for APPLICATION JSON in any case',
+      tags: ['headers021'],
+      () {
+        final hs = HeaderSelector();
 
-      expect(hs.isJsonMime('APPLICATION/JSON'), isTrue);
-    });
+        expect(hs.isJsonMime('APPLICATION/JSON'), isTrue);
+      },
+    );
 
-    test('a single accept value is used as the Accept header', tags: ['headers023'], () {
-      final hs = HeaderSelector();
+    test(
+      'a single accept value is used as the Accept header',
+      tags: ['headers023'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(
-        ['application/json'],
-        'application/json',
-        false,
-      );
+        final headers = hs.selectHeaders(
+          ['application/json'],
+          'application/json',
+          false,
+        );
 
-      expect(headers['Accept'], equals('application/json'));
-      expect(headers['Content-Type'], equals('application/json'));
-    });
+        expect(headers['Accept'], equals('application/json'));
+        expect(headers['Content-Type'], equals('application/json'));
+      },
+    );
 
-    test('joins media types in declaration order with a comma', tags: ['headers011'], () {
-      final hs = HeaderSelector();
+    test(
+      'joins media types in declaration order with a comma',
+      tags: ['headers011'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(
-        ['image/jpeg', 'image/png', 'application/json'],
-        'application/json',
-        false,
-      );
+        final headers = hs.selectHeaders(
+          ['image/jpeg', 'image/png', 'application/json'],
+          'application/json',
+          false,
+        );
 
-      expect(
-        headers['Accept'],
-        equals('image/jpeg, image/png, application/json'),
-      );
-    });
+        expect(
+          headers['Accept'],
+          equals('image/jpeg, image/png, application/json'),
+        );
+      },
+    );
 
     test('does not reorder or prioritize JSON types', tags: ['headers003'], () {
       final hs = HeaderSelector();
@@ -74,37 +90,53 @@ void main() {
       );
     });
 
-    test('does not set Accept header for null accepts', tags: ['headers005'], () {
-      final hs = HeaderSelector();
+    test(
+      'does not set Accept header for null accepts',
+      tags: ['headers005'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(null, 'application/json', false);
+        final headers = hs.selectHeaders(null, 'application/json', false);
 
-      expect(headers.containsKey('Accept'), isFalse);
-    });
+        expect(headers.containsKey('Accept'), isFalse);
+      },
+    );
 
-    test('the Content-Type defaults to application/json when none is given', tags: ['headers002'], () {
-      final hs = HeaderSelector();
+    test(
+      'the Content-Type defaults to application/json when none is given',
+      tags: ['headers002'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(['application/json'], null, false);
+        final headers = hs.selectHeaders(['application/json'], null, false);
 
-      expect(headers['Content-Type'], equals('application/json'));
-    });
+        expect(headers['Content-Type'], equals('application/json'));
+      },
+    );
 
-    test('does not set Accept header for empty accepts', tags: ['headers004'], () {
-      final hs = HeaderSelector();
+    test(
+      'does not set Accept header for empty accepts',
+      tags: ['headers004'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders([], 'application/json', false);
+        final headers = hs.selectHeaders([], 'application/json', false);
 
-      expect(headers.containsKey('Accept'), isFalse);
-    });
+        expect(headers.containsKey('Accept'), isFalse);
+      },
+    );
 
-    test('returns empty string for empty accept array', tags: ['headers027'], () {
-      final hs = HeaderSelector();
+    test(
+      'returns empty string for empty accept array',
+      tags: ['headers027'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders([], 'application/json', false);
+        final headers = hs.selectHeaders([], 'application/json', false);
 
-      expect(headers['Accept'] ?? '', isEmpty);
-    });
+        expect(headers['Accept'] ?? '', isEmpty);
+      },
+    );
 
     test('filters out empty entries', tags: ['headers010'], () {
       final hs = HeaderSelector();
@@ -130,65 +162,89 @@ void main() {
       expect(headers['Accept'], equals('application/json'));
     });
 
-    test('the Accept header is empty when every entry is blank', tags: ['headers029'], () {
-      final hs = HeaderSelector();
+    test(
+      'the Accept header is empty when every entry is blank',
+      tags: ['headers029'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(['', '   '], 'application/json', false);
+        final headers = hs.selectHeaders(
+          ['', '   '],
+          'application/json',
+          false,
+        );
 
-      expect(headers['Accept'] ?? '', isEmpty);
-    });
+        expect(headers['Accept'] ?? '', isEmpty);
+      },
+    );
 
-    test('does not set Accept header when all entries are blank', tags: ['headers006'], () {
-      final hs = HeaderSelector();
+    test(
+      'does not set Accept header when all entries are blank',
+      tags: ['headers006'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(['', ''], 'application/json', false);
+        final headers = hs.selectHeaders(['', ''], 'application/json', false);
 
-      expect(headers.containsKey('Accept'), isFalse);
-    });
+        expect(headers.containsKey('Accept'), isFalse);
+      },
+    );
 
-    test('does not set Content-Type header when multipart', tags: ['headers007'], () {
-      final hs = HeaderSelector();
+    test(
+      'does not set Content-Type header when multipart',
+      tags: ['headers007'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(
-        ['application/json'],
-        'multipart/form-data',
-        true,
-      );
+        final headers = hs.selectHeaders(
+          ['application/json'],
+          'multipart/form-data',
+          true,
+        );
 
-      expect(headers.containsKey('Content-Type'), isFalse);
-    });
+        expect(headers.containsKey('Content-Type'), isFalse);
+      },
+    );
 
-    test('defaults Content-Type to application json when empty', tags: ['headers001'], () {
-      final hs = HeaderSelector();
+    test(
+      'defaults Content-Type to application json when empty',
+      tags: ['headers001'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(
-        ['application/json'],
-        '',
-        false,
-      );
+        final headers = hs.selectHeaders(['application/json'], '', false);
 
-      expect(headers['Content-Type'], equals('application/json'));
-    });
+        expect(headers['Content-Type'], equals('application/json'));
+      },
+    );
 
     test('returns single non JSON accept as is', tags: ['headers018'], () {
       final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(['text/html'], 'application/json', false);
-
-      expect(headers['Accept'], equals('text/html'));
-    });
-
-    test('should join non JSON types in declaration order', tags: ['headers026'], () {
-      final hs = HeaderSelector();
-
       final headers = hs.selectHeaders(
-        ['text/html', 'text/plain'],
+        ['text/html'],
         'application/json',
         false,
       );
 
-      expect(headers['Accept'], equals('text/html, text/plain'));
+      expect(headers['Accept'], equals('text/html'));
     });
+
+    test(
+      'should join non JSON types in declaration order',
+      tags: ['headers026'],
+      () {
+        final hs = HeaderSelector();
+
+        final headers = hs.selectHeaders(
+          ['text/html', 'text/plain'],
+          'application/json',
+          false,
+        );
+
+        expect(headers['Accept'], equals('text/html, text/plain'));
+      },
+    );
 
     test('filters out empty and blank entries', tags: ['headers009'], () {
       final hs = HeaderSelector();
@@ -226,23 +282,31 @@ void main() {
       expect(headers.containsKey('Accept'), isTrue);
     });
 
-    test('sets Content-Type header when not multipart', tags: ['headers025'], () {
-      final hs = HeaderSelector();
+    test(
+      'sets Content-Type header when not multipart',
+      tags: ['headers025'],
+      () {
+        final hs = HeaderSelector();
 
-      final headers = hs.selectHeaders(
-        ['application/json'],
-        'application/xml',
-        false,
-      );
+        final headers = hs.selectHeaders(
+          ['application/json'],
+          'application/xml',
+          false,
+        );
 
-      expect(headers['Content-Type'], equals('application/xml'));
-    });
+        expect(headers['Content-Type'], equals('application/xml'));
+      },
+    );
 
-    test('returns false for application octet stream', tags: ['headers012'], () {
-      final hs = HeaderSelector();
+    test(
+      'returns false for application octet stream',
+      tags: ['headers012'],
+      () {
+        final hs = HeaderSelector();
 
-      expect(hs.isJsonMime('application/octet-stream'), isFalse);
-    });
+        expect(hs.isJsonMime('application/octet-stream'), isFalse);
+      },
+    );
 
     test('returns false for application xml', tags: ['headers013'], () {
       final hs = HeaderSelector();
@@ -250,17 +314,25 @@ void main() {
       expect(hs.isJsonMime('application/xml'), isFalse);
     });
 
-    test('a null media type is not a JSON media type', tags: ['headers015'], () {
-      final hs = HeaderSelector();
+    test(
+      'a null media type is not a JSON media type',
+      tags: ['headers015'],
+      () {
+        final hs = HeaderSelector();
 
-      expect(hs.isJsonMime(null), isFalse);
-    });
+        expect(hs.isJsonMime(null), isFalse);
+      },
+    );
 
-    test('an empty media type is not a JSON media type', tags: ['headers014'], () {
-      final hs = HeaderSelector();
+    test(
+      'an empty media type is not a JSON media type',
+      tags: ['headers014'],
+      () {
+        final hs = HeaderSelector();
 
-      expect(hs.isJsonMime(''), isFalse);
-    });
+        expect(hs.isJsonMime(''), isFalse);
+      },
+    );
 
     test('returns false for text html', tags: ['headers016'], () {
       final hs = HeaderSelector();
@@ -274,11 +346,15 @@ void main() {
       expect(hs.isJsonMime('application/json'), isTrue);
     });
 
-    test('returns true for application json with a charset', tags: ['headers020'], () {
-      final hs = HeaderSelector();
+    test(
+      'returns true for application json with a charset',
+      tags: ['headers020'],
+      () {
+        final hs = HeaderSelector();
 
-      expect(hs.isJsonMime('application/json; charset=utf-8'), isTrue);
-    });
+        expect(hs.isJsonMime('application/json; charset=utf-8'), isTrue);
+      },
+    );
 
     test('returns true for vendor JSON types', tags: ['headers022'], () {
       final hs = HeaderSelector();

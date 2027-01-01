@@ -9,58 +9,60 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import CanonicalUuid
-from petstore_client._types import Int64
-from petstore_client._types import JsonNumber
-from petstore_client._types import OffsetDateTime
-from pydantic import StrictBool
-from pydantic import StrictStr
-from typing import Optional
 from decimal import Decimal
 from enum import Enum
+from typing import Optional
+
+from pydantic import ConfigDict, Field, StrictBool, StrictStr
+
+from petstore_client._types import (
+    ApiModel,
+    CanonicalUuid,
+    Int64,
+    JsonNumber,
+    OffsetDateTime,
+    hash_model,
+)
+
 
 class AdoptionStatusEnum(str, Enum):
     """Adoption - status"""
 
-    PENDING = 'pending'
-    APPROVED = 'approved'
-    REJECTED = 'rejected'
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
+
 
 class AdoptionClassEnum(str, Enum):
     """Adoption - class"""
 
-    ECONOMY = 'economy'
-    BUSINESS = 'business'
+    ECONOMY = "economy"
+    BUSINESS = "business"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
+
 
 class Adoption(ApiModel):
     """
     An adoption request for a pet
     """
 
-    id: CanonicalUuid = Field(alias='id')
-    pet_id: Int64 = Field(alias='petId')
-    adopted_at: OffsetDateTime = Field(alias='adoptedAt')
-    home_visit: StrictBool = Field(alias='homeVisit')
-    status: AdoptionStatusEnum = Field(alias='status')
-    fee_usd: Optional[JsonNumber] = Field(default=Decimal("0.5"), alias='feeUsd')
-    coverage: Optional[Coverage] = Field(default=None, alias='coverage')
-    object_: Optional[StrictStr] = Field(default=None, alias='object')
-    type: Optional[StrictStr] = Field(default=None, alias='type')
-    class_: Optional[AdoptionClassEnum] = Field(default=None, alias='class')
+    id: CanonicalUuid = Field(alias="id")
+    pet_id: Int64 = Field(alias="petId")
+    adopted_at: OffsetDateTime = Field(alias="adoptedAt")
+    home_visit: StrictBool = Field(alias="homeVisit")
+    status: AdoptionStatusEnum = Field(alias="status")
+    fee_usd: Optional[JsonNumber] = Field(default=Decimal("0.5"), alias="feeUsd")
+    coverage: Optional[Coverage] = Field(default=None, alias="coverage")
+    object_: Optional[StrictStr] = Field(default=None, alias="object")
+    type: Optional[StrictStr] = Field(default=None, alias="type")
+    class_: Optional[AdoptionClassEnum] = Field(default=None, alias="class")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -75,33 +77,36 @@ class Adoption(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _AdoptionDictRequired = typing.TypedDict(
-    '_AdoptionDictRequired',
+    "_AdoptionDictRequired",
     {
-        'id': 'CanonicalUuid',
-        'petId': 'Int64',
-        'adoptedAt': 'OffsetDateTime',
-        'homeVisit': 'StrictBool',
-        'status': 'AdoptionStatusEnum',
+        "id": "CanonicalUuid",
+        "petId": "Int64",
+        "adoptedAt": "OffsetDateTime",
+        "homeVisit": "StrictBool",
+        "status": "AdoptionStatusEnum",
     },
 )
 
 _AdoptionDictOptional = typing.TypedDict(
-    '_AdoptionDictOptional',
+    "_AdoptionDictOptional",
     {
-        'feeUsd': 'Optional[JsonNumber]',
-        'coverage': 'Optional[Coverage]',
-        'object': 'Optional[StrictStr]',
-        'type': 'Optional[StrictStr]',
-        'class': 'Optional[AdoptionClassEnum]',
+        "feeUsd": "Optional[JsonNumber]",
+        "coverage": "Optional[Coverage]",
+        "object": "Optional[StrictStr]",
+        "type": "Optional[StrictStr]",
+        "class": "Optional[AdoptionClassEnum]",
     },
     total=False,
 )
 
+
 class AdoptionDict(_AdoptionDictRequired, _AdoptionDictOptional):
     """The dict form of :class:`Adoption`."""
+
 
 from petstore_client.models.coverage import Coverage
 

@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.PetOffsetPage do
       has_more: "boolean()"
     }
   end
-
 end

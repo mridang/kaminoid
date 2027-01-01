@@ -9,9 +9,9 @@
 #nullable enable
 
 using System.Text.Json;
-using PetstoreClient.Errors;
 using PetstoreClient.Auth;
 using PetstoreClient.Auth.OAuth;
+using PetstoreClient.Errors;
 
 namespace PetstoreClient.Api;
 
@@ -131,7 +131,8 @@ public abstract class BaseApi
         string scheme
     )
     {
-        return found is IHttpAwareAuthenticator httpAware
+        return
+            found is IHttpAwareAuthenticator httpAware
             && scopes.TryGetValue(scheme, out string[]? wanted)
             ? httpAware.WithScopes(wanted)
             : found;
@@ -279,30 +280,31 @@ public abstract class BaseApi
     {
         return InvokeForResultAsync(
             new ApiOperationCall
-                {
-                    Method = method,
-                    Path = path,
-                    QueryParams = queryParams,
-                    HeaderParams = headerParams,
-                    Body = body,
-                    Accepts = accepts,
-                    ContentType = contentType,
-                    Auth = auth,
-                    RawBody = rawBody,
-                    OperationName = operationName,
-                    OperationId = operationId,
-                    UrlTemplate = urlTemplate,
-                    Timeout = timeout,
-                    ExtraHeaders = extraHeaders,
-                    MaxRetries = maxRetries,
-                    ShouldRetry = shouldRetry,
-                    ExtraBody = extraBody,
-                    RawQuery = rawQuery,
-                    ErrorSchemas = errorSchemas,
-                },
+            {
+                Method = method,
+                Path = path,
+                QueryParams = queryParams,
+                HeaderParams = headerParams,
+                Body = body,
+                Accepts = accepts,
+                ContentType = contentType,
+                Auth = auth,
+                RawBody = rawBody,
+                OperationName = operationName,
+                OperationId = operationId,
+                UrlTemplate = urlTemplate,
+                Timeout = timeout,
+                ExtraHeaders = extraHeaders,
+                MaxRetries = maxRetries,
+                ShouldRetry = shouldRetry,
+                ExtraBody = extraBody,
+                RawQuery = rawQuery,
+                ErrorSchemas = errorSchemas,
+            },
             returnType,
             decodeByStatus,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -363,28 +365,29 @@ public abstract class BaseApi
     {
         return InvokeForStreamAsync(
             new ApiOperationCall
-                {
-                    Method = method,
-                    Path = path,
-                    QueryParams = queryParams,
-                    HeaderParams = headerParams,
-                    Body = body,
-                    Accepts = accepts,
-                    ContentType = contentType,
-                    Auth = auth,
-                    RawBody = rawBody,
-                    OperationName = operationName,
-                    OperationId = operationId,
-                    UrlTemplate = urlTemplate,
-                    Timeout = timeout,
-                    ExtraHeaders = extraHeaders,
-                    MaxRetries = maxRetries,
-                    ShouldRetry = shouldRetry,
-                    ExtraBody = extraBody,
-                    RawQuery = rawQuery,
-                    ErrorSchemas = errorSchemas,
-                },
-            cancellationToken);
+            {
+                Method = method,
+                Path = path,
+                QueryParams = queryParams,
+                HeaderParams = headerParams,
+                Body = body,
+                Accepts = accepts,
+                ContentType = contentType,
+                Auth = auth,
+                RawBody = rawBody,
+                OperationName = operationName,
+                OperationId = operationId,
+                UrlTemplate = urlTemplate,
+                Timeout = timeout,
+                ExtraHeaders = extraHeaders,
+                MaxRetries = maxRetries,
+                ShouldRetry = shouldRetry,
+                ExtraBody = extraBody,
+                RawQuery = rawQuery,
+                ErrorSchemas = errorSchemas,
+            },
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -450,31 +453,32 @@ public abstract class BaseApi
     {
         return InvokeForJsonLinesAsync<T>(
             new ApiOperationCall
-                {
-                    Method = method,
-                    Path = path,
-                    QueryParams = queryParams,
-                    HeaderParams = headerParams,
-                    Body = body,
-                    Accepts = accepts,
-                    ContentType = contentType,
-                    Auth = auth,
-                    RawBody = rawBody,
-                    OperationName = operationName,
-                    OperationId = operationId,
-                    UrlTemplate = urlTemplate,
-                    Timeout = timeout,
-                    ExtraHeaders = extraHeaders,
-                    MaxRetries = maxRetries,
-                    ShouldRetry = shouldRetry,
-                    ExtraBody = extraBody,
-                    RawQuery = rawQuery,
-                    ErrorSchemas = errorSchemas,
-                },
+            {
+                Method = method,
+                Path = path,
+                QueryParams = queryParams,
+                HeaderParams = headerParams,
+                Body = body,
+                Accepts = accepts,
+                ContentType = contentType,
+                Auth = auth,
+                RawBody = rawBody,
+                OperationName = operationName,
+                OperationId = operationId,
+                UrlTemplate = urlTemplate,
+                Timeout = timeout,
+                ExtraHeaders = extraHeaders,
+                MaxRetries = maxRetries,
+                ShouldRetry = shouldRetry,
+                ExtraBody = extraBody,
+                RawQuery = rawQuery,
+                ErrorSchemas = errorSchemas,
+            },
             text,
             streamOptions,
             recordSeparated,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -541,31 +545,32 @@ public abstract class BaseApi
     {
         return InvokeForSseAsync<T>(
             new ApiOperationCall
-                {
-                    Method = method,
-                    Path = path,
-                    QueryParams = queryParams,
-                    HeaderParams = headerParams,
-                    Body = body,
-                    Accepts = accepts,
-                    ContentType = contentType,
-                    Auth = auth,
-                    RawBody = rawBody,
-                    OperationName = operationName,
-                    OperationId = operationId,
-                    UrlTemplate = urlTemplate,
-                    Timeout = timeout,
-                    ExtraHeaders = extraHeaders,
-                    MaxRetries = maxRetries,
-                    ShouldRetry = shouldRetry,
-                    ExtraBody = extraBody,
-                    RawQuery = rawQuery,
-                    ErrorSchemas = errorSchemas,
-                },
+            {
+                Method = method,
+                Path = path,
+                QueryParams = queryParams,
+                HeaderParams = headerParams,
+                Body = body,
+                Accepts = accepts,
+                ContentType = contentType,
+                Auth = auth,
+                RawBody = rawBody,
+                OperationName = operationName,
+                OperationId = operationId,
+                UrlTemplate = urlTemplate,
+                Timeout = timeout,
+                ExtraHeaders = extraHeaders,
+                MaxRetries = maxRetries,
+                ShouldRetry = shouldRetry,
+                ExtraBody = extraBody,
+                RawQuery = rawQuery,
+                ErrorSchemas = errorSchemas,
+            },
             terminator,
             text,
             streamOptions,
-            cancellationToken);
+            cancellationToken
+        );
     }
 
     /// <summary>Sends a described call and decodes its whole response.</summary>
@@ -580,18 +585,31 @@ public abstract class BaseApi
         CancellationToken cancellationToken = default
     )
     {
-        return InvokeCallAsync(CallMode.Buffered, call, returnType, decodeByStatus, null, cancellationToken);
+        return InvokeCallAsync(
+            CallMode.Buffered,
+            call,
+            returnType,
+            decodeByStatus,
+            null,
+            cancellationToken
+        );
     }
 
     /// <summary>Sends a described call and returns its body as a stream, unread and undecoded.</summary>
     /// <param name="call">The call.</param>
     /// <param name="cancellationToken">Token that cancels the request and, later, the open stream.</param>
-    private protected global::System.Threading.Tasks.Task<ApiResult<ByteStream>> InvokeForStreamAsync(
-        ApiOperationCall call,
-        CancellationToken cancellationToken
-    )
+    private protected global::System.Threading.Tasks.Task<
+        ApiResult<ByteStream>
+    > InvokeForStreamAsync(ApiOperationCall call, CancellationToken cancellationToken)
     {
-        return InvokeCallAsync<ByteStream>(CallMode.Streamed, call, null, null, null, cancellationToken);
+        return InvokeCallAsync<ByteStream>(
+            CallMode.Streamed,
+            call,
+            null,
+            null,
+            null,
+            cancellationToken
+        );
     }
 
     /// <summary>Sends a described call and returns the items of its JSON Lines body as they arrive.</summary>
@@ -600,7 +618,9 @@ public abstract class BaseApi
     /// <param name="streamOptions">The stream settings, or null for the defaults.</param>
     /// <param name="recordSeparated">True when the body is a JSON text sequence (RFC 7464), not JSON Lines.</param>
     /// <param name="cancellationToken">Token that cancels the request and, later, the open stream.</param>
-    private protected async global::System.Threading.Tasks.Task<JsonLinesStream<T>> InvokeForJsonLinesAsync<T>(
+    private protected async global::System.Threading.Tasks.Task<
+        JsonLinesStream<T>
+    > InvokeForJsonLinesAsync<T>(
         ApiOperationCall call,
         bool text = false,
         StreamOptions? streamOptions = null,
@@ -610,13 +630,25 @@ public abstract class BaseApi
     {
         StreamOptions options = streamOptions ?? new StreamOptions();
         ApiResult<ByteStream> opened = await InvokeCallAsync<ByteStream>(
-                CallMode.Streamed, call, null, null, options.IdleTimeout, cancellationToken)
+                CallMode.Streamed,
+                call,
+                null,
+                null,
+                options.IdleTimeout,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         Func<string, T?> decoder = text
             ? line => (T)(object)line
             : line => Serializer.Deserialize<T>(line);
         return new JsonLinesStream<T>(
-            opened.Data!, decoder, options.MaxEventBytes ?? 1024 * 1024, call.Method, RequestPathOf(call.Path), recordSeparated);
+            opened.Data!,
+            decoder,
+            options.MaxEventBytes ?? 1024 * 1024,
+            call.Method,
+            RequestPathOf(call.Path),
+            recordSeparated
+        );
     }
 
     /// <summary>
@@ -637,19 +669,36 @@ public abstract class BaseApi
     )
     {
         StreamOptions options = streamOptions ?? new StreamOptions();
-        async global::System.Threading.Tasks.Task<ByteStream> OpenAsync(string lastEventId, CancellationToken token)
+        async global::System.Threading.Tasks.Task<ByteStream> OpenAsync(
+            string lastEventId,
+            CancellationToken token
+        )
         {
             ApiResult<ByteStream> result = await InvokeCallAsync<ByteStream>(
-                    CallMode.Streamed, ToEventStream(call, lastEventId), null, null, options.IdleTimeout, token)
+                    CallMode.Streamed,
+                    ToEventStream(call, lastEventId),
+                    null,
+                    null,
+                    options.IdleTimeout,
+                    token
+                )
                 .ConfigureAwait(false);
             return result.Data!;
         }
         Func<string, T?>? decoder = text ? null : data => Serializer.Deserialize<T>(data);
         return SseStream<T>.OpenAsync(
-            OpenAsync, decoder, terminator, options, call.Body is not null,
-            call.Body is not null && !DefaultApiClient.IsReplayableBody(call.Body), call.Method, RequestPathOf(call.Path),
-            ApiClient.TimeProvider, ApiClient.Jitter,
-            cancellationToken);
+            OpenAsync,
+            decoder,
+            terminator,
+            options,
+            call.Body is not null,
+            call.Body is not null && !DefaultApiClient.IsReplayableBody(call.Body),
+            call.Method,
+            RequestPathOf(call.Path),
+            ApiClient.TimeProvider,
+            ApiClient.Jitter,
+            cancellationToken
+        );
     }
 
     /// <summary>
@@ -670,7 +719,13 @@ public abstract class BaseApi
             call = ToEventStream(call, streamOptions?.LastEventId ?? string.Empty);
         }
         ApiResult<BuiltRequest> built = await InvokeCallAsync<BuiltRequest>(
-                CallMode.Built, call, null, null, null, cancellationToken)
+                CallMode.Built,
+                call,
+                null,
+                null,
+                null,
+                cancellationToken
+            )
             .ConfigureAwait(false);
         return built.Data!;
     }
@@ -681,11 +736,20 @@ public abstract class BaseApi
     /// </summary>
     private ApiOperationCall ToEventStream(ApiOperationCall call, string lastEventId)
     {
-        Dictionary<string, string> headers = new(call.HeaderParams, StringComparer.OrdinalIgnoreCase);
-        Dictionary<string, string> defaults = DefaultApiClient.WithoutHeaders(Config.DefaultHeaders, call.OmitHeaders);
+        Dictionary<string, string> headers = new(
+            call.HeaderParams,
+            StringComparer.OrdinalIgnoreCase
+        );
+        Dictionary<string, string> defaults = DefaultApiClient.WithoutHeaders(
+            Config.DefaultHeaders,
+            call.OmitHeaders
+        );
         foreach (string name in new[] { "Cache-Control", "Accept-Encoding" })
         {
-            if (!headers.ContainsKey(name) && !defaults.Keys.Contains(name, StringComparer.OrdinalIgnoreCase))
+            if (
+                !headers.ContainsKey(name)
+                && !defaults.Keys.Contains(name, StringComparer.OrdinalIgnoreCase)
+            )
             {
                 headers[name] = name == "Cache-Control" ? "no-cache" : "identity";
             }
@@ -740,7 +804,11 @@ public abstract class BaseApi
     /// one of <paramref name="origins"/>. A URL that holds user information or a backslash before its
     /// path is refused, because two URL parsers can read a different host from it.
     /// </summary>
-    internal static bool CredentialAllowed(string path, string baseUrl, IReadOnlyList<string> origins)
+    internal static bool CredentialAllowed(
+        string path,
+        string baseUrl,
+        IReadOnlyList<string> origins
+    )
     {
         int scheme = path.IndexOf("://", StringComparison.Ordinal);
         if (path.StartsWith('/') || scheme < 0)
@@ -753,14 +821,19 @@ public abstract class BaseApi
         {
             authority = authority[..end];
         }
-        if (authority.IndexOfAny(['@', '\\']) >= 0
-            || !Uri.TryCreate(path, UriKind.Absolute, out Uri? target))
+        if (
+            authority.IndexOfAny(['@', '\\']) >= 0
+            || !Uri.TryCreate(path, UriKind.Absolute, out Uri? target)
+        )
         {
             return false;
         }
-        return origins.Prepend(baseUrl).Any(origin =>
-            Uri.TryCreate(origin, UriKind.Absolute, out Uri? allowed)
-            && DefaultApiClient.SameOrigin(allowed, target));
+        return origins
+            .Prepend(baseUrl)
+            .Any(origin =>
+                Uri.TryCreate(origin, UriKind.Absolute, out Uri? allowed)
+                && DefaultApiClient.SameOrigin(allowed, target)
+            );
     }
 
     /// <summary>
@@ -773,12 +846,17 @@ public abstract class BaseApi
         bool web =
             requestUrl.StartsWith("http://", StringComparison.Ordinal)
             || requestUrl.StartsWith("https://", StringComparison.Ordinal);
-        if (!web
+        if (
+            !web
             || requestUrl.Any(char.IsControl)
             || !Uri.TryCreate(requestUrl, UriKind.Absolute, out Uri? parsed)
-            || parsed.Host.Length == 0)
+            || parsed.Host.Length == 0
+        )
         {
-            throw new ArgumentException("requestUrl must be an absolute http or https URL", nameof(requestUrl));
+            throw new ArgumentException(
+                "requestUrl must be an absolute http or https URL",
+                nameof(requestUrl)
+            );
         }
         string url = requestUrl.Any(c => c is ' ' or > '~') ? parsed.AbsoluteUri : requestUrl;
         return url.Split('#', 2)[0];
@@ -795,13 +873,20 @@ public abstract class BaseApi
             char c = rawQuery[i];
             if (c == '%')
             {
-                if (i + 2 >= rawQuery.Length || !char.IsAsciiHexDigit(rawQuery[i + 1]) || !char.IsAsciiHexDigit(rawQuery[i + 2]))
+                if (
+                    i + 2 >= rawQuery.Length
+                    || !char.IsAsciiHexDigit(rawQuery[i + 1])
+                    || !char.IsAsciiHexDigit(rawQuery[i + 2])
+                )
                 {
                     return false;
                 }
                 i += 2;
             }
-            else if (!char.IsAsciiLetterOrDigit(c) && !"-._~!$&'()*+,;=:@/?".Contains(c, StringComparison.Ordinal))
+            else if (
+                !char.IsAsciiLetterOrDigit(c)
+                && !"-._~!$&'()*+,;=:@/?".Contains(c, StringComparison.Ordinal)
+            )
             {
                 return false;
             }
@@ -984,14 +1069,26 @@ public abstract class BaseApi
             {
                 return null;
             }
-            foreach (IAuthenticator part in configured is AllOfAuthenticator all ? all.Parts : [configured])
+            foreach (
+                IAuthenticator part in configured is AllOfAuthenticator all
+                    ? all.Parts
+                    : [configured]
+            )
             {
                 if (
                     part is BaseAuthenticator authenticator
-                    && authenticator.ChallengeResponder.IsActive(out IAuthenticator? given, out long runs)
+                    && authenticator.ChallengeResponder.IsActive(
+                        out IAuthenticator? given,
+                        out long runs
+                    )
                 )
                 {
-                    return new Challenged(configured, authenticator.ChallengeResponder, given, runs);
+                    return new Challenged(
+                        configured,
+                        authenticator.ChallengeResponder,
+                        given,
+                        runs
+                    );
                 }
             }
             return null;
@@ -1055,7 +1152,11 @@ public abstract class BaseApi
         string method = call.Method.ToUpperInvariant();
         OperationMetadata described =
             call.Metadata
-            ?? new(call.OperationId ?? call.OperationName ?? string.Empty, method, call.UrlTemplate ?? call.Path);
+            ?? new(
+                call.OperationId ?? call.OperationName ?? string.Empty,
+                method,
+                call.UrlTemplate ?? call.Path
+            );
         return new CallInfo(
             described.OperationId,
             method,
@@ -1087,30 +1188,40 @@ public abstract class BaseApi
     }
 
     /// <summary>Refuses a per-call setting that is out of its range, before anything is encoded or sent.</summary>
-    private static void CheckSettings(int? timeout, int? maxRetries, int? idleTimeout, string? rawQuery)
+    private static void CheckSettings(
+        int? timeout,
+        int? maxRetries,
+        int? idleTimeout,
+        string? rawQuery
+    )
     {
         if (timeout is <= 0)
         {
             throw new ArgumentOutOfRangeException(
-                nameof(timeout), $"Invalid timeout: must be a positive number of milliseconds (got {timeout})");
+                nameof(timeout),
+                $"Invalid timeout: must be a positive number of milliseconds (got {timeout})"
+            );
         }
         if (maxRetries is < 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(maxRetries),
-                $"Invalid maxRetries: must be a non-negative integer (got {maxRetries})");
+                $"Invalid maxRetries: must be a non-negative integer (got {maxRetries})"
+            );
         }
         if (idleTimeout is < 0)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(idleTimeout),
-                $"Invalid idleTimeout: must be a non-negative number of milliseconds (got {idleTimeout})");
+                $"Invalid idleTimeout: must be a non-negative number of milliseconds (got {idleTimeout})"
+            );
         }
         if (rawQuery is not null && !IsRawQuery(rawQuery))
         {
             throw new ArgumentOutOfRangeException(
                 nameof(rawQuery),
-                "Invalid raw query: must hold only URL query characters and complete percent-encodings");
+                "Invalid raw query: must hold only URL query characters and complete percent-encodings"
+            );
         }
     }
 
@@ -1129,7 +1240,10 @@ public abstract class BaseApi
         {
             return null;
         }
-        if (body is not null && (rawBody || !HeaderSelector.IsJsonMime(contentType) || !MayBeJsonObject(body)))
+        if (
+            body is not null
+            && (rawBody || !HeaderSelector.IsJsonMime(contentType) || !MayBeJsonObject(body))
+        )
         {
             throw new ArgumentException(
                 "rawBody can only be added to a JSON object body",
@@ -1174,7 +1288,12 @@ public abstract class BaseApi
            serialized, and a call with no body sends them as the members of an empty object (the
            serializer sorts the keys of a map, and these keep the order of the map). A body that
            is not a JSON object is refused here, before the hook starts or a request is sent. */
-        IReadOnlyDictionary<string, object?>? mergedFields = BodyFieldsOf(call.ExtraBody, body, rawBody, contentType);
+        IReadOnlyDictionary<string, object?>? mergedFields = BodyFieldsOf(
+            call.ExtraBody,
+            body,
+            rawBody,
+            contentType
+        );
         if (mergedFields is not null && body is null)
         {
             body = new Dictionary<string, object?>();
@@ -1193,7 +1312,9 @@ public abstract class BaseApi
            distinguishes the sentinel from a real authenticator. A RequestUrl on
            another origin goes out without any credential (D966). */
         IAuthenticator? configuredAuth =
-            call.WithoutCredential || ReferenceEquals(call.Auth, NoAuth.Instance) ? null : (call.Auth ?? Authenticator);
+            call.WithoutCredential || ReferenceEquals(call.Auth, NoAuth.Instance)
+                ? null
+                : (call.Auth ?? Authenticator);
         /* Only the client-level authenticator is handed the transport when the
            facade is built. A per-call OAuth2 or OIDC authenticator would
            otherwise fail with "ApiClient has not been injected", so it is given
@@ -1208,12 +1329,17 @@ public abstract class BaseApi
         /* D1124: the credentials a challenge callback gave last take the place of their
            authenticator before anything else reads it. */
         Challenged? challenged = Challenged.Of(configuredAuth);
-        IAuthenticator? effectiveAuth = challenged is null ? configuredAuth : CurrentCredentials(challenged.Configured);
+        IAuthenticator? effectiveAuth = challenged is null
+            ? configuredAuth
+            : CurrentCredentials(challenged.Configured);
         /* The replay with credentials of the callback takes their headers alone, so a cookie stays
            that of the credentials the call started with. */
         IAuthenticator? cookieAuth = effectiveAuth;
         string url;
-        if (path.StartsWith("http://", StringComparison.Ordinal) || path.StartsWith("https://", StringComparison.Ordinal))
+        if (
+            path.StartsWith("http://", StringComparison.Ordinal)
+            || path.StartsWith("https://", StringComparison.Ordinal)
+        )
         {
             url = path;
         }
@@ -1245,7 +1371,11 @@ public abstract class BaseApi
            Content-Type to the transport; another subtype is passed on so the
            transport can name it beside the boundary. */
         bool isMultipart = contentType.StartsWith("multipart/", StringComparison.OrdinalIgnoreCase);
-        bool isFormData = string.Equals(contentType, "multipart/form-data", StringComparison.OrdinalIgnoreCase);
+        bool isFormData = string.Equals(
+            contentType,
+            "multipart/form-data",
+            StringComparison.OrdinalIgnoreCase
+        );
         /* The request headers, rebuilt from scratch on every call so a retry
            or a replay after a 401 carries current authentication headers. */
         /* The edits the call hook made to the headers, kept as a delta and
@@ -1256,8 +1386,12 @@ public abstract class BaseApi
            again, so it may carry a newer token than the first one. */
         Dictionary<string, string> sentHeaders = [];
         /* D450: one key for the whole call, so every rebuild of the headers carries the same one. */
-        string? idempotencyHeader = TakesIdempotencyKey(method) ? ApiClient.IdempotencyHeaderFor(omitHeaders) : null;
-        string idempotencyKey = idempotencyHeader is null ? string.Empty : Guid.NewGuid().ToString();
+        string? idempotencyHeader = TakesIdempotencyKey(method)
+            ? ApiClient.IdempotencyHeaderFor(omitHeaders)
+            : null;
+        string idempotencyKey = idempotencyHeader is null
+            ? string.Empty
+            : Guid.NewGuid().ToString();
         /* D962: the number of the attempt under way. It starts again at 1 in the replay after a 401,
            as the number of the retry notification does. */
         string? attemptHeader = ApiClient.AttemptHeaderFor(omitHeaders);
@@ -1265,7 +1399,9 @@ public abstract class BaseApi
         /* D963: the body before it was compressed, until a server answers 415; null when it is
            not compressed. */
         string? plainBody = null;
-        async global::System.Threading.Tasks.Task<Dictionary<string, string>> BuildHeadersAsync(bool freshAuthWins)
+        async global::System.Threading.Tasks.Task<Dictionary<string, string>> BuildHeadersAsync(
+            bool freshAuthWins
+        )
         {
             HashSet<string> authKeys = new(StringComparer.OrdinalIgnoreCase);
             Dictionary<string, string> built = HeaderSelector.SelectHeaders(
@@ -1274,7 +1410,12 @@ public abstract class BaseApi
                 isFormData
             );
 
-            foreach (KeyValuePair<string, string> header in DefaultApiClient.WithoutHeaders(Config.DefaultHeaders, omitHeaders))
+            foreach (
+                KeyValuePair<string, string> header in DefaultApiClient.WithoutHeaders(
+                    Config.DefaultHeaders,
+                    omitHeaders
+                )
+            )
             {
                 SetHeaderIgnoringCase(built, header.Key, header.Value);
             }
@@ -1296,8 +1437,11 @@ public abstract class BaseApi
                 }
 
                 /* A Digest authenticator answers the challenge it remembers up front (D192). */
-                if (effectiveAuth is IChallengeAuthenticator challenged
-                    && challenged.Authorization(method.ToUpperInvariant(), RequestTargetOf(url)) is string answer)
+                if (
+                    effectiveAuth is IChallengeAuthenticator challenged
+                    && challenged.Authorization(method.ToUpperInvariant(), RequestTargetOf(url))
+                        is string answer
+                )
                 {
                     SetHeaderIgnoringCase(built, "Authorization", answer);
                     _ = authKeys.Add("Authorization");
@@ -1310,20 +1454,25 @@ public abstract class BaseApi
                        parsers don't URL-decode, so `=` (base64 padding) would
                        arrive as literal `%3D` and break JWT/session cookies.
                        Validate and pass through raw instead. */
-                    string cookieStr = string.Join("; ", cookies.Select(c =>
-                    {
-                        if (!IsValidCookieName(c.Key))
+                    string cookieStr = string.Join(
+                        "; ",
+                        cookies.Select(c =>
                         {
-                            throw new ArgumentException(
-                                $"Cookie name '{c.Key}' contains characters forbidden by RFC 6265");
-                        }
-                        if (!IsValidCookieValue(c.Value))
-                        {
-                            throw new ArgumentException(
-                                $"Cookie value for '{c.Key}' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it");
-                        }
-                        return c.Key + "=" + c.Value;
-                    }));
+                            if (!IsValidCookieName(c.Key))
+                            {
+                                throw new ArgumentException(
+                                    $"Cookie name '{c.Key}' contains characters forbidden by RFC 6265"
+                                );
+                            }
+                            if (!IsValidCookieValue(c.Value))
+                            {
+                                throw new ArgumentException(
+                                    $"Cookie value for '{c.Key}' contains characters outside the RFC 6265 cookie-octet set; percent-encode the value before passing it"
+                                );
+                            }
+                            return c.Key + "=" + c.Value;
+                        })
+                    );
                     _ = authKeys.Add("Cookie");
                     built["Cookie"] =
                         built.TryGetValue("Cookie", out string? existing)
@@ -1352,15 +1501,21 @@ public abstract class BaseApi
                 }
             }
 
-            if (idempotencyHeader is not null
-                && !built.Keys.Contains(idempotencyHeader, StringComparer.OrdinalIgnoreCase))
+            if (
+                idempotencyHeader is not null
+                && !built.Keys.Contains(idempotencyHeader, StringComparer.OrdinalIgnoreCase)
+            )
             {
                 built[idempotencyHeader] = idempotencyKey;
             }
-            if (attemptHeader is not null
-                && !built.Keys.Contains(attemptHeader, StringComparer.OrdinalIgnoreCase))
+            if (
+                attemptHeader is not null
+                && !built.Keys.Contains(attemptHeader, StringComparer.OrdinalIgnoreCase)
+            )
             {
-                built[attemptHeader] = attempt.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                built[attemptHeader] = attempt.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture
+                );
             }
 
             if (body == null)
@@ -1392,7 +1547,8 @@ public abstract class BaseApi
         /* The end-to-end budget starts before the credentials are obtained, so their time counts against it. */
         long budgetStart = ApiClient.TimeProvider.GetTimestamp();
         Dictionary<string, string> headers = await BuildHeadersAsync(false).ConfigureAwait(false);
-        long callElapsedMs = (long)ApiClient.TimeProvider.GetElapsedTime(budgetStart).TotalMilliseconds;
+        long callElapsedMs = (long)
+            ApiClient.TimeProvider.GetElapsedTime(budgetStart).TotalMilliseconds;
 
         /* The call hook starts once per call, on the final header set and before
            anything is encoded or sent. An error it throws propagates unchanged and
@@ -1417,327 +1573,227 @@ public abstract class BaseApi
         ApiStreamResponse? openStream = null;
         try
         {
-        object? requestBody = null;
-        if (body != null)
-        {
-            bool isBinary =
-                contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
-                || string.Equals(
-                    contentType,
-                    "application/octet-stream",
-                    StringComparison.OrdinalIgnoreCase
-                );
+            object? requestBody = null;
+            if (body != null)
+            {
+                bool isBinary =
+                    contentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(
+                        contentType,
+                        "application/octet-stream",
+                        StringComparison.OrdinalIgnoreCase
+                    );
 
-            if (isBinary && body is Dictionary<string, object> binaryForm)
-            {
-                /* The operation declares a binary content-type
-                 * (application/octet-stream or image/*) alongside
-                 * multipart/form-data, and the API layer always hands us a
-                 * form-style Dictionary keyed by the declared parts. When the
-                 * caller selects the raw-binary content-type we must NOT wrap
-                 * the payload in a multipart envelope: extract the single
-                 * binary part (Stream / byte[]) and send its raw bytes so the
-                 * wire Content-Type stays the selected binary type. Falling
-                 * through to the plain pass-through below would hand a
-                 * Dictionary to DefaultApiClient, which emits multipart/form-data
-                 * instead. Mirrors the single-binary-body path (an operation
-                 * whose body is a bare type:string format:binary schema) that
-                 * already streams raw bytes. */
-                requestBody = ExtractBinaryPart(binaryForm);
-            }
-            else if (rawBody || isBinary || isMultipart)
-            {
-                /* A format:binary body (rawBody) is the caller's bytes: the
-                 * selected Content-Type only changes the header, so even an
-                 * application/json selection sends them verbatim rather than
-                 * reflecting the Stream through the JSON serializer. */
-                requestBody = body;
-            }
-            else if (string.Equals(contentType, "text/plain", StringComparison.OrdinalIgnoreCase))
-            {
-                requestBody = ObjectSerializer.Stringify(body);
-            }
-            else if (
-                string.Equals(
-                    contentType,
-                    "application/x-www-form-urlencoded",
-                    StringComparison.OrdinalIgnoreCase
-                ) && body is Dictionary<string, object> formParams
-            )
-            {
-                /* Canonical form serialization (identical across every SDK):
-                 *   - array fields emit one repeated key per element
-                 *     (exploded, e.g. tags=a&tags=b — never tags=a,b or
-                 *     tags[]=);
-                 *   - null/absent fields are omitted entirely;
-                 *   - scalars go through ObjectSerializer.Stringify so a
-                 *     format:date value (DateOnly) is YYYY-MM-DD — never a
-                 *     culture-dependent ToString() or a date-time;
-                 *   - FormUrlEncode uses application/x-www-form-urlencoded
-                 *     rules, so a space becomes '+';
-                 *   - a field wrapped in AllowReservedValue (its Encoding
-                 *     Object sets allowReserved: true) keeps RFC 3986 reserved
-                 *     characters literal, like an allowReserved query value;
-                 *   - a field whose Encoding Object sets style or explode
-                 *     arrives already styled (a joined string, a list of
-                 *     items or ExplodedFields) and is form-encoded as is. */
-                List<string> parts = [];
-                foreach (KeyValuePair<string, object> kv in formParams)
+                if (isBinary && body is Dictionary<string, object> binaryForm)
                 {
-                    if (kv.Value == null)
+                    /* The operation declares a binary content-type
+                     * (application/octet-stream or image/*) alongside
+                     * multipart/form-data, and the API layer always hands us a
+                     * form-style Dictionary keyed by the declared parts. When the
+                     * caller selects the raw-binary content-type we must NOT wrap
+                     * the payload in a multipart envelope: extract the single
+                     * binary part (Stream / byte[]) and send its raw bytes so the
+                     * wire Content-Type stays the selected binary type. Falling
+                     * through to the plain pass-through below would hand a
+                     * Dictionary to DefaultApiClient, which emits multipart/form-data
+                     * instead. Mirrors the single-binary-body path (an operation
+                     * whose body is a bare type:string format:binary schema) that
+                     * already streams raw bytes. */
+                    requestBody = ExtractBinaryPart(binaryForm);
+                }
+                else if (rawBody || isBinary || isMultipart)
+                {
+                    /* A format:binary body (rawBody) is the caller's bytes: the
+                     * selected Content-Type only changes the header, so even an
+                     * application/json selection sends them verbatim rather than
+                     * reflecting the Stream through the JSON serializer. */
+                    requestBody = body;
+                }
+                else if (
+                    string.Equals(contentType, "text/plain", StringComparison.OrdinalIgnoreCase)
+                )
+                {
+                    requestBody = ObjectSerializer.Stringify(body);
+                }
+                else if (
+                    string.Equals(
+                        contentType,
+                        "application/x-www-form-urlencoded",
+                        StringComparison.OrdinalIgnoreCase
+                    ) && body is Dictionary<string, object> formParams
+                )
+                {
+                    /* Canonical form serialization (identical across every SDK):
+                     *   - array fields emit one repeated key per element
+                     *     (exploded, e.g. tags=a&tags=b — never tags=a,b or
+                     *     tags[]=);
+                     *   - null/absent fields are omitted entirely;
+                     *   - scalars go through ObjectSerializer.Stringify so a
+                     *     format:date value (DateOnly) is YYYY-MM-DD — never a
+                     *     culture-dependent ToString() or a date-time;
+                     *   - FormUrlEncode uses application/x-www-form-urlencoded
+                     *     rules, so a space becomes '+';
+                     *   - a field wrapped in AllowReservedValue (its Encoding
+                     *     Object sets allowReserved: true) keeps RFC 3986 reserved
+                     *     characters literal, like an allowReserved query value;
+                     *   - a field whose Encoding Object sets style or explode
+                     *     arrives already styled (a joined string, a list of
+                     *     items or ExplodedFields) and is form-encoded as is. */
+                    List<string> parts = [];
+                    foreach (KeyValuePair<string, object> kv in formParams)
                     {
-                        continue;
-                    }
-                    object fieldValue = kv.Value;
-                    if (kv.Value is ValueSerializer.EncodedPart encodedField)
-                    {
-                        /* Of a part encoding only a JSON contentType applies to a form
-                         * field, which is then one JSON text. */
-                        fieldValue =
-                            encodedField.ContentType?.Contains("json", StringComparison.OrdinalIgnoreCase) == true
-                                ? Serializer.Serialize(encodedField.Value)
-                                : encodedField.Value;
-                    }
-                    bool allowReserved = false;
-                    if (fieldValue is ValueSerializer.AllowReservedValue reservedField)
-                    {
-                        fieldValue = reservedField.Value;
-                        allowReserved = true;
-                    }
-                    string key = FormUrlEncode(kv.Key);
-                    if (fieldValue is ValueSerializer.ExplodedFields explodedField)
-                    {
-                        /* An exploded object field styled by its Encoding
-                         * Object: each property is its own form field. */
-                        foreach (KeyValuePair<string, string> field in explodedField.Fields)
+                        if (kv.Value == null)
+                        {
+                            continue;
+                        }
+                        object fieldValue = kv.Value;
+                        if (kv.Value is ValueSerializer.EncodedPart encodedField)
+                        {
+                            /* Of a part encoding only a JSON contentType applies to a form
+                             * field, which is then one JSON text. */
+                            fieldValue =
+                                encodedField.ContentType?.Contains(
+                                    "json",
+                                    StringComparison.OrdinalIgnoreCase
+                                ) == true
+                                    ? Serializer.Serialize(encodedField.Value)
+                                    : encodedField.Value;
+                        }
+                        bool allowReserved = false;
+                        if (fieldValue is ValueSerializer.AllowReservedValue reservedField)
+                        {
+                            fieldValue = reservedField.Value;
+                            allowReserved = true;
+                        }
+                        string key = FormUrlEncode(kv.Key);
+                        if (fieldValue is ValueSerializer.ExplodedFields explodedField)
+                        {
+                            /* An exploded object field styled by its Encoding
+                             * Object: each property is its own form field. */
+                            foreach (KeyValuePair<string, string> field in explodedField.Fields)
+                            {
+                                parts.Add(
+                                    FormUrlEncode(field.Key)
+                                        + "="
+                                        + FormValueEncode(field.Value, allowReserved)
+                                );
+                            }
+                        }
+                        else if (
+                            fieldValue is System.Collections.IEnumerable enumerable
+                            && fieldValue is not System.Collections.IDictionary
+                            && !ObjectSerializer.IsScalar(fieldValue)
+                        )
+                        {
+                            foreach (object? element in enumerable)
+                            {
+                                if (element == null)
+                                {
+                                    continue;
+                                }
+                                parts.Add(
+                                    key
+                                        + "="
+                                        + FormValueEncode(FormFieldText(element), allowReserved)
+                                );
+                            }
+                        }
+                        else
                         {
                             parts.Add(
-                                FormUrlEncode(field.Key) + "=" + FormValueEncode(field.Value, allowReserved)
+                                key
+                                    + "="
+                                    + FormValueEncode(FormFieldText(fieldValue), allowReserved)
                             );
                         }
                     }
-                    else if (
-                        fieldValue is System.Collections.IEnumerable enumerable
-                        && fieldValue is not System.Collections.IDictionary
-                        && !ObjectSerializer.IsScalar(fieldValue)
-                    )
-                    {
-                        foreach (object? element in enumerable)
-                        {
-                            if (element == null)
-                            {
-                                continue;
-                            }
-                            parts.Add(key + "=" + FormValueEncode(FormFieldText(element), allowReserved));
-                        }
-                    }
-                    else
-                    {
-                        parts.Add(key + "=" + FormValueEncode(FormFieldText(fieldValue), allowReserved));
-                    }
+
+                    requestBody = string.Join("&", parts);
                 }
-
-                requestBody = string.Join("&", parts);
-            }
-            else
-            {
-                string json = Serializer.Serialize(body);
-                requestBody = mergedFields is null ? json : MergeBodyFields(json, mergedFields);
-            }
-        }
-
-        if (observer is not null)
-        {
-            requestBodySize = requestBody switch
-            {
-                string text => System.Text.Encoding.UTF8.GetByteCount(text),
-                byte[] bytes => bytes.LongLength,
-                _ => null,
-            };
-        }
-
-        /* D963: only a body the SDK serialized is text here; a source, bytes and the parts of a
-           multipart body are sent as they are. */
-        if (requestBody is string { Length: > 0 } serialized
-            && ApiClient.CompressesRequestsFor(omitHeaders)
-            && !headers.Keys.Contains("Content-Encoding", StringComparer.OrdinalIgnoreCase))
-        {
-            plainBody = serialized;
-            requestBody = GzipBytes(serialized);
-            headers["Content-Encoding"] = "gzip";
-        }
-
-        /* Gives the transport the plain body after a 415, for the rest of the call. */
-        object? TakePlainBody()
-        {
-            requestBody = plainBody;
-            plainBody = null;
-            return requestBody;
-        }
-
-        Uri requestUri = ToRequestUri(url);
-        if (mode == CallMode.Built)
-        {
-            if (requestBody is Dictionary<string, object> or ValueSerializer.OrderedParts)
-            {
-                (requestBody, string multipartType) = DefaultApiClient.AsSingleBody(requestBody, contentType, Serializer);
-                SetHeaderIgnoringCase(headers, "Content-Type", multipartType);
-            }
-            BuiltRequest built = new(method, requestUri, headers, requestBody);
-            return new ApiResult<T>(0, (T)(object)built, string.Empty, ResponseHeaders.From(new Dictionary<string, string>()));
-        }
-        DefaultApiClient? sdkTransport = ApiClient as DefaultApiClient;
-        int? callBudget = timeout ?? sdkTransport?.CallTimeout;
-        if (timeout.HasValue && effectiveAuth is not null)
-        {
-            /* One end-to-end budget: time spent obtaining credentials counts against it, and a
-               call that is already past its deadline never reaches the transport. Only the
-               credential wait is charged, so a call without credentials hands the transport its
-               timeout unchanged. */
-            long remaining = timeout.Value - callElapsedMs;
-            if (remaining <= 0)
-            {
-                throw new NetworkTimeoutException("The call timed out before it was sent");
-            }
-            timeout = (int)remaining;
-        }
-        /* The replay after a 401 is part of the call, so it runs in the time and with the retries
-           that the first send leaves (D137, D1061). */
-        int? retryLimit = maxRetries ?? sdkTransport?.CallMaxRetries;
-        int retriesUsed = 0;
-        void CountRetry(RetryInfo retry)
-        {
-            retriesUsed++;
-            onRetry?.Invoke(retry);
-        }
-        ApiHttpResponse response;
-        if (mode == CallMode.Streamed)
-        {
-            openStream = await SendRecordingStreamAsync(
-                    ApiClient,
-                    method,
-                    requestUri,
-                    headers,
-                    requestBody,
-                    omitHeaders,
-                    BuildRetryHeadersAsync,
-                    timeout,
-                    maxRetries,
-                    idleTimeout,
-                    CountRetry,
-                    plainBody is null ? null : TakePlainBody,
-                    call.ShouldRetry,
-                    cancellationToken)
-                .ConfigureAwait(false);
-            response = new ApiHttpResponse(openStream.StatusCode, string.Empty, openStream.Headers);
-        }
-        else
-        {
-            response = await SendRecordingRequestAsync(
-                    ApiClient,
-                    method,
-                    requestUri,
-                    headers,
-                    requestBody,
-                    omitHeaders,
-                    BuildRetryHeadersAsync,
-                    timeout,
-                    maxRetries,
-                    CountRetry,
-                    plainBody is null ? null : TakePlainBody,
-                    call.ShouldRetry,
-                    cancellationToken)
-                .ConfigureAwait(false);
-        }
-        if (observer is not null)
-        {
-            callStatus = response.StatusCode;
-            callHeaders = response.Headers;
-        }
-
-        bool ownAuthorization = extraHeaders?.Keys.Contains("Authorization", StringComparer.OrdinalIgnoreCase) == true;
-        bool isReplayable = DefaultApiClient.IsReplayableBody(requestBody);
-        Dictionary<string, string>? replayHeaders = null;
-        /* D1124: the challenge callback is asked before the Digest answer and the token renewal. Its
-           time is no part of the call, because a person may have to answer. */
-        if (
-            challenged is not null
-            && response.StatusCode is 401 or 403
-            && !ownAuthorization
-        )
-        {
-            long asked = ApiClient.TimeProvider.GetTimestamp();
-            bool answered = await AnsweredByCallbackAsync(
-                    challenged,
-                    response,
-                    isReplayable,
-                    CallInfoOf(call, url),
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
-            budgetStart += ApiClient.TimeProvider.GetTimestamp() - asked;
-            if (answered)
-            {
-                IAuthenticator? refusedAuth = effectiveAuth;
-                effectiveAuth = CurrentCredentials(challenged.Configured);
-                attempt = 1;
-                try
+                else
                 {
-                    replayHeaders = await BuildHeadersAsync(false).ConfigureAwait(false);
-                }
-                catch (OpenAPIException)
-                {
-                    /* Credentials that cannot be read leave the refused response as the answer. */
-                    effectiveAuth = refusedAuth;
+                    string json = Serializer.Serialize(body);
+                    requestBody = mergedFields is null ? json : MergeBodyFields(json, mergedFields);
                 }
             }
-        }
 
-        /* A 401 on an OAuth2 or OpenID Connect call means the cached access
-           token is no longer accepted: drop it (the refresh token is kept),
-           rebuild the headers and replay the request once. A second 401 is
-           reported below as the usual error. A single-use body source, or a
-           multipart body holding one, was consumed by the first send and is never
-           replayed, and the API key,
-           basic and bearer authenticators never renew anything. A Digest
-           authenticator that accepts the response's challenge answers it in the
-           rebuilt headers and is replayed under the same rules (D192). A 401
-           to the caller's own Authorization says nothing about the authenticator's
-           credential, so nothing is renewed and nothing is sent again. */
-        if (
-            replayHeaders is null
-            && response.StatusCode == 401
-            && !ownAuthorization
-            && (effectiveAuth is IInvalidatableAuthenticator || AcceptsChallenge(effectiveAuth, response.Headers))
-            && isReplayable
-        )
-        {
-            if (effectiveAuth is IInvalidatableAuthenticator invalidatable)
+            if (observer is not null)
             {
-                DropRefusedToken(invalidatable, sentHeaders);
+                requestBodySize = requestBody switch
+                {
+                    string text => System.Text.Encoding.UTF8.GetByteCount(text),
+                    byte[] bytes => bytes.LongLength,
+                    _ => null,
+                };
             }
-            attempt = 1;
-            try
+
+            /* D963: only a body the SDK serialized is text here; a source, bytes and the parts of a
+               multipart body are sent as they are. */
+            if (
+                requestBody is string { Length: > 0 } serialized
+                && ApiClient.CompressesRequestsFor(omitHeaders)
+                && !headers.Keys.Contains("Content-Encoding", StringComparer.OrdinalIgnoreCase)
+            )
             {
-                replayHeaders = await BuildHeadersAsync(true).ConfigureAwait(false);
+                plainBody = serialized;
+                requestBody = GzipBytes(serialized);
+                headers["Content-Encoding"] = "gzip";
             }
-            catch (OpenAPIException)
+
+            /* Gives the transport the plain body after a 415, for the rest of the call. */
+            object? TakePlainBody()
             {
-                /* A failed re-authentication leaves the 401 as it is: the
-                   replay is not sent and the first response is reported below. */
+                requestBody = plainBody;
+                plainBody = null;
+                return requestBody;
             }
-        }
-        if (replayHeaders is not null)
-        {
-            headers = replayHeaders;
-            if (openStream is not null)
+
+            Uri requestUri = ToRequestUri(url);
+            if (mode == CallMode.Built)
             {
-                /* The refused response is closed unread before the replay. */
-                await openStream.DisposeAsync().ConfigureAwait(false);
+                if (requestBody is Dictionary<string, object> or ValueSerializer.OrderedParts)
+                {
+                    (requestBody, string multipartType) = DefaultApiClient.AsSingleBody(
+                        requestBody,
+                        contentType,
+                        Serializer
+                    );
+                    SetHeaderIgnoringCase(headers, "Content-Type", multipartType);
+                }
+                BuiltRequest built = new(method, requestUri, headers, requestBody);
+                return new ApiResult<T>(
+                    0,
+                    (T)(object)built,
+                    string.Empty,
+                    ResponseHeaders.From(new Dictionary<string, string>())
+                );
             }
-            int? replayTimeout = TimeoutLeft(callBudget, budgetStart, method, requestUri);
-            int? replayRetries = retryLimit.HasValue ? Math.Max(retryLimit.Value - retriesUsed, 0) : null;
-            if (openStream is not null)
+            DefaultApiClient? sdkTransport = ApiClient as DefaultApiClient;
+            int? callBudget = timeout ?? sdkTransport?.CallTimeout;
+            if (timeout.HasValue && effectiveAuth is not null)
+            {
+                /* One end-to-end budget: time spent obtaining credentials counts against it, and a
+                   call that is already past its deadline never reaches the transport. Only the
+                   credential wait is charged, so a call without credentials hands the transport its
+                   timeout unchanged. */
+                long remaining = timeout.Value - callElapsedMs;
+                if (remaining <= 0)
+                {
+                    throw new NetworkTimeoutException("The call timed out before it was sent");
+                }
+                timeout = (int)remaining;
+            }
+            /* The replay after a 401 is part of the call, so it runs in the time and with the retries
+               that the first send leaves (D137, D1061). */
+            int? retryLimit = maxRetries ?? sdkTransport?.CallMaxRetries;
+            int retriesUsed = 0;
+            void CountRetry(RetryInfo retry)
+            {
+                retriesUsed++;
+                onRetry?.Invoke(retry);
+            }
+            ApiHttpResponse response;
+            if (mode == CallMode.Streamed)
             {
                 openStream = await SendRecordingStreamAsync(
                         ApiClient,
@@ -1747,15 +1803,20 @@ public abstract class BaseApi
                         requestBody,
                         omitHeaders,
                         BuildRetryHeadersAsync,
-                        replayTimeout,
-                        replayRetries,
+                        timeout,
+                        maxRetries,
                         idleTimeout,
-                        onRetry,
+                        CountRetry,
                         plainBody is null ? null : TakePlainBody,
                         call.ShouldRetry,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
-                response = new ApiHttpResponse(openStream.StatusCode, string.Empty, openStream.Headers);
+                response = new ApiHttpResponse(
+                    openStream.StatusCode,
+                    string.Empty,
+                    openStream.Headers
+                );
             }
             else
             {
@@ -1767,12 +1828,13 @@ public abstract class BaseApi
                         requestBody,
                         omitHeaders,
                         BuildRetryHeadersAsync,
-                        replayTimeout,
-                        replayRetries,
-                        onRetry,
+                        timeout,
+                        maxRetries,
+                        CountRetry,
                         plainBody is null ? null : TakePlainBody,
                         call.ShouldRetry,
-                        cancellationToken)
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
             }
             if (observer is not null)
@@ -1780,145 +1842,293 @@ public abstract class BaseApi
                 callStatus = response.StatusCode;
                 callHeaders = response.Headers;
             }
-        }
 
-        if (response.StatusCode is < 200 or >= 300)
-        {
-            if (openStream is not null)
+            bool ownAuthorization =
+                extraHeaders?.Keys.Contains("Authorization", StringComparer.OrdinalIgnoreCase)
+                == true;
+            bool isReplayable = DefaultApiClient.IsReplayableBody(requestBody);
+            Dictionary<string, string>? replayHeaders = null;
+            /* D1124: the challenge callback is asked before the Digest answer and the token renewal. Its
+               time is no part of the call, because a person may have to answer. */
+            if (challenged is not null && response.StatusCode is 401 or 403 && !ownAuthorization)
             {
-                /* A failed stream call never returns a stream: a bounded part of the
-                   error body is read, the connection is closed, and the typed error
-                   is the one a buffered call raises. */
-                ApiStreamResponse failed = openStream;
-                openStream = null;
-                response = await failed
-                    .ReadBoundedAsync(StreamErrorBodyLimit, cancellationToken)
+                long asked = ApiClient.TimeProvider.GetTimestamp();
+                bool answered = await AnsweredByCallbackAsync(
+                        challenged,
+                        response,
+                        isReplayable,
+                        CallInfoOf(call, url),
+                        cancellationToken
+                    )
                     .ConfigureAwait(false);
-            }
-            throw ApiException.FromResponse(
-                response.StatusCode,
-                response.Headers,
-                response.Body,
-                method,
-                requestUri.AbsolutePath,
-                call.ErrorSchemas
-            );
-        }
-
-        if (openStream is not null)
-        {
-            ByteStream bytes = new(openStream.StatusCode, openStream.Headers, openStream.Body);
-            openStream = null;
-            return new ApiResult<T>(response.StatusCode, (T)(object)bytes, string.Empty, response.Headers);
-        }
-
-        T? data = default;
-        if (returnType != null && !string.IsNullOrEmpty(response.Body))
-        {
-            try
-            {
-            string? responseContentType = ResponseHeaders.FirstOf(response.Headers.GetValues("Content-Type"));
-
-            bool binaryTarget =
-                typeof(T) == typeof(System.IO.Stream) || typeof(T) == typeof(byte[]);
-
-            if (typeof(T) == typeof(byte[])
-                && responseContentType != null
-                && HeaderSelector.IsJsonMime(responseContentType)
-                && response.Body.TrimStart().StartsWith('"'))
-            {
-                /* A top-level `format: byte` response carried as application/json
-                   arrives as a JSON string literal (e.g. "dGVzdC1pbWFnZQ==").
-                   JSON-parse it to the inner string, then base64-decode to the
-                   raw bytes — never the UTF-8 bytes of the quoted literal, and
-                   never the un-decoded base64 string. Matches python/go/java/rust. */
-                data = (T)(object)(Serializer.Deserialize<byte[]>(response.Body) ?? []);
-            }
-            else if (binaryTarget)
-            {
-                /* The caller expects raw bytes (Stream/byte[]). DefaultApiClient
-                   base64-encodes the body for non-text content types and leaves
-                   text bodies decoded, so recover the original bytes instead of
-                   JSON-deserializing. A non-text content type signals a base64
-                   payload; fall back to the literal UTF-8 bytes when the body is
-                   not valid base64 (e.g. a custom IApiClient that returns raw
-                   text). */
-                byte[] bytes = DecodeBinaryBody(
-                    response.Body,
-                    !IsTextResponseContentType(responseContentType)
-                );
-                data =
-                    typeof(T) == typeof(System.IO.Stream)
-                        ? (T)(object)new System.IO.MemoryStream(bytes)
-                        : (T)(object)bytes;
-            }
-            else if (
-                decodeByStatus is null
-                && typeof(T) == typeof(string)
-                && !string.IsNullOrEmpty(responseContentType)
-                && !HeaderSelector.IsJsonMime(responseContentType)
-            )
-            {
-                /* A string return under a content type that is not JSON is the body text itself, and
-                   a JSON or absent content type is decoded like any JSON value (D32). Under a binary
-                   content type the transport carries the bytes as base64, which never reaches the
-                   caller (D107). */
-                data = (T)(object)(
-                    IsTextResponseContentType(responseContentType)
-                        ? response.Body
-                        : DecodeBinaryText(response.Body)
-                );
-            }
-            else if (decodeByStatus is not null && !IsTextResponseContentType(responseContentType))
-            {
-                /* The transport carries a binary body as base64 text: it is handed over as the JSON
-                   string of a format: byte value, which decodes to the bytes. */
-                data = decodeByStatus(response.StatusCode, $"\"{response.Body}\"");
-            }
-            else if (
-                responseContentType != null
-                && !HeaderSelector.IsJsonMime(responseContentType)
-                && !(responseContentType.Length == 0 && typeof(T) == typeof(string))
-            )
-            {
-                /* A non-JSON success body is only usable as text for a string
-                   return; any other return type is a serialization error that
-                   names the Content-Type, never a cast failure. */
-                if (typeof(T) == typeof(string))
+                budgetStart += ApiClient.TimeProvider.GetTimestamp() - asked;
+                if (answered)
                 {
-                    data = (T)(object)response.Body;
+                    IAuthenticator? refusedAuth = effectiveAuth;
+                    effectiveAuth = CurrentCredentials(challenged.Configured);
+                    attempt = 1;
+                    try
+                    {
+                        replayHeaders = await BuildHeadersAsync(false).ConfigureAwait(false);
+                    }
+                    catch (OpenAPIException)
+                    {
+                        /* Credentials that cannot be read leave the refused response as the answer. */
+                        effectiveAuth = refusedAuth;
+                    }
+                }
+            }
+
+            /* A 401 on an OAuth2 or OpenID Connect call means the cached access
+               token is no longer accepted: drop it (the refresh token is kept),
+               rebuild the headers and replay the request once. A second 401 is
+               reported below as the usual error. A single-use body source, or a
+               multipart body holding one, was consumed by the first send and is never
+               replayed, and the API key,
+               basic and bearer authenticators never renew anything. A Digest
+               authenticator that accepts the response's challenge answers it in the
+               rebuilt headers and is replayed under the same rules (D192). A 401
+               to the caller's own Authorization says nothing about the authenticator's
+               credential, so nothing is renewed and nothing is sent again. */
+            if (
+                replayHeaders is null
+                && response.StatusCode == 401
+                && !ownAuthorization
+                && (
+                    effectiveAuth is IInvalidatableAuthenticator
+                    || AcceptsChallenge(effectiveAuth, response.Headers)
+                )
+                && isReplayable
+            )
+            {
+                if (effectiveAuth is IInvalidatableAuthenticator invalidatable)
+                {
+                    DropRefusedToken(invalidatable, sentHeaders);
+                }
+                attempt = 1;
+                try
+                {
+                    replayHeaders = await BuildHeadersAsync(true).ConfigureAwait(false);
+                }
+                catch (OpenAPIException)
+                {
+                    /* A failed re-authentication leaves the 401 as it is: the
+                       replay is not sent and the first response is reported below. */
+                }
+            }
+            if (replayHeaders is not null)
+            {
+                headers = replayHeaders;
+                if (openStream is not null)
+                {
+                    /* The refused response is closed unread before the replay. */
+                    await openStream.DisposeAsync().ConfigureAwait(false);
+                }
+                int? replayTimeout = TimeoutLeft(callBudget, budgetStart, method, requestUri);
+                int? replayRetries = retryLimit.HasValue
+                    ? Math.Max(retryLimit.Value - retriesUsed, 0)
+                    : null;
+                if (openStream is not null)
+                {
+                    openStream = await SendRecordingStreamAsync(
+                            ApiClient,
+                            method,
+                            requestUri,
+                            headers,
+                            requestBody,
+                            omitHeaders,
+                            BuildRetryHeadersAsync,
+                            replayTimeout,
+                            replayRetries,
+                            idleTimeout,
+                            onRetry,
+                            plainBody is null ? null : TakePlainBody,
+                            call.ShouldRetry,
+                            cancellationToken
+                        )
+                        .ConfigureAwait(false);
+                    response = new ApiHttpResponse(
+                        openStream.StatusCode,
+                        string.Empty,
+                        openStream.Headers
+                    );
                 }
                 else
                 {
-                    throw new SerializationException(
-                        $"Unexpected response Content-Type '{responseContentType.Split(';')[0].Trim()}' for {call.OperationName ?? "the request"}: expected a JSON body"
-                    );
+                    response = await SendRecordingRequestAsync(
+                            ApiClient,
+                            method,
+                            requestUri,
+                            headers,
+                            requestBody,
+                            omitHeaders,
+                            BuildRetryHeadersAsync,
+                            replayTimeout,
+                            replayRetries,
+                            onRetry,
+                            plainBody is null ? null : TakePlainBody,
+                            call.ShouldRetry,
+                            cancellationToken
+                        )
+                        .ConfigureAwait(false);
+                }
+                if (observer is not null)
+                {
+                    callStatus = response.StatusCode;
+                    callHeaders = response.Headers;
                 }
             }
-            else if (decodeByStatus is not null)
+
+            if (response.StatusCode is < 200 or >= 300)
             {
-                data = decodeByStatus(response.StatusCode, response.Body);
-            }
-            else
-            {
-                data = Serializer.Deserialize<T>(response.Body);
-            }
-            }
-            catch (SerializationException e)
-            {
-                /* A body that cannot be decoded still says which response it was. */
-                e.AttachResponse(
+                if (openStream is not null)
+                {
+                    /* A failed stream call never returns a stream: a bounded part of the
+                       error body is read, the connection is closed, and the typed error
+                       is the one a buffered call raises. */
+                    ApiStreamResponse failed = openStream;
+                    openStream = null;
+                    response = await failed
+                        .ReadBoundedAsync(StreamErrorBodyLimit, cancellationToken)
+                        .ConfigureAwait(false);
+                }
+                throw ApiException.FromResponse(
                     response.StatusCode,
                     response.Headers,
                     response.Body,
                     method,
-                    requestUri.AbsolutePath
+                    requestUri.AbsolutePath,
+                    call.ErrorSchemas
                 );
-                throw;
             }
-        }
 
-        return new ApiResult<T>(response.StatusCode, data, response.Body, response.Headers);
+            if (openStream is not null)
+            {
+                ByteStream bytes = new(openStream.StatusCode, openStream.Headers, openStream.Body);
+                openStream = null;
+                return new ApiResult<T>(
+                    response.StatusCode,
+                    (T)(object)bytes,
+                    string.Empty,
+                    response.Headers
+                );
+            }
+
+            T? data = default;
+            if (returnType != null && !string.IsNullOrEmpty(response.Body))
+            {
+                try
+                {
+                    string? responseContentType = ResponseHeaders.FirstOf(
+                        response.Headers.GetValues("Content-Type")
+                    );
+
+                    bool binaryTarget =
+                        typeof(T) == typeof(System.IO.Stream) || typeof(T) == typeof(byte[]);
+
+                    if (
+                        typeof(T) == typeof(byte[])
+                        && responseContentType != null
+                        && HeaderSelector.IsJsonMime(responseContentType)
+                        && response.Body.TrimStart().StartsWith('"')
+                    )
+                    {
+                        /* A top-level `format: byte` response carried as application/json
+                           arrives as a JSON string literal (e.g. "dGVzdC1pbWFnZQ==").
+                           JSON-parse it to the inner string, then base64-decode to the
+                           raw bytes — never the UTF-8 bytes of the quoted literal, and
+                           never the un-decoded base64 string. Matches python/go/java/rust. */
+                        data = (T)(object)(Serializer.Deserialize<byte[]>(response.Body) ?? []);
+                    }
+                    else if (binaryTarget)
+                    {
+                        /* The caller expects raw bytes (Stream/byte[]). DefaultApiClient
+                           base64-encodes the body for non-text content types and leaves
+                           text bodies decoded, so recover the original bytes instead of
+                           JSON-deserializing. A non-text content type signals a base64
+                           payload; fall back to the literal UTF-8 bytes when the body is
+                           not valid base64 (e.g. a custom IApiClient that returns raw
+                           text). */
+                        byte[] bytes = DecodeBinaryBody(
+                            response.Body,
+                            !IsTextResponseContentType(responseContentType)
+                        );
+                        data =
+                            typeof(T) == typeof(System.IO.Stream)
+                                ? (T)(object)new System.IO.MemoryStream(bytes)
+                                : (T)(object)bytes;
+                    }
+                    else if (
+                        decodeByStatus is null
+                        && typeof(T) == typeof(string)
+                        && !string.IsNullOrEmpty(responseContentType)
+                        && !HeaderSelector.IsJsonMime(responseContentType)
+                    )
+                    {
+                        /* A string return under a content type that is not JSON is the body text itself, and
+                           a JSON or absent content type is decoded like any JSON value (D32). Under a binary
+                           content type the transport carries the bytes as base64, which never reaches the
+                           caller (D107). */
+                        data = (T)
+                            (object)(
+                                IsTextResponseContentType(responseContentType)
+                                    ? response.Body
+                                    : DecodeBinaryText(response.Body)
+                            );
+                    }
+                    else if (
+                        decodeByStatus is not null
+                        && !IsTextResponseContentType(responseContentType)
+                    )
+                    {
+                        /* The transport carries a binary body as base64 text: it is handed over as the JSON
+                           string of a format: byte value, which decodes to the bytes. */
+                        data = decodeByStatus(response.StatusCode, $"\"{response.Body}\"");
+                    }
+                    else if (
+                        responseContentType != null
+                        && !HeaderSelector.IsJsonMime(responseContentType)
+                        && !(responseContentType.Length == 0 && typeof(T) == typeof(string))
+                    )
+                    {
+                        /* A non-JSON success body is only usable as text for a string
+                           return; any other return type is a serialization error that
+                           names the Content-Type, never a cast failure. */
+                        if (typeof(T) == typeof(string))
+                        {
+                            data = (T)(object)response.Body;
+                        }
+                        else
+                        {
+                            throw new SerializationException(
+                                $"Unexpected response Content-Type '{responseContentType.Split(';')[0].Trim()}' for {call.OperationName ?? "the request"}: expected a JSON body"
+                            );
+                        }
+                    }
+                    else if (decodeByStatus is not null)
+                    {
+                        data = decodeByStatus(response.StatusCode, response.Body);
+                    }
+                    else
+                    {
+                        data = Serializer.Deserialize<T>(response.Body);
+                    }
+                }
+                catch (SerializationException e)
+                {
+                    /* A body that cannot be decoded still says which response it was. */
+                    e.AttachResponse(
+                        response.StatusCode,
+                        response.Headers,
+                        response.Body,
+                        method,
+                        requestUri.AbsolutePath
+                    );
+                    throw;
+                }
+            }
+
+            return new ApiResult<T>(response.StatusCode, data, response.Body, response.Headers);
         }
         catch (Exception e)
         {
@@ -1962,10 +2172,14 @@ public abstract class BaseApi
         }
         try
         {
-            observer.Finish(new CallOutcome(status, headers, error, duration) { RequestBodySize = requestBodySize });
+            observer.Finish(
+                new CallOutcome(status, headers, error, duration)
+                {
+                    RequestBodySize = requestBodySize,
+                }
+            );
         }
-        catch (Exception ex)
-            when (ex is not OutOfMemoryException and not StackOverflowException)
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
             /* An observer must never replace the outcome of the call. */
         }
@@ -1981,8 +2195,7 @@ public abstract class BaseApi
         {
             observer.Retry(info);
         }
-        catch (Exception ex)
-            when (ex is not OutOfMemoryException and not StackOverflowException)
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
         {
             /* An observer must never change the course of the call. */
         }
@@ -1996,17 +2209,29 @@ public abstract class BaseApi
     /// </summary>
     private static Uri ToRequestUri(string path)
     {
-        UriCreationOptions asWritten = new() { DangerousDisablePathAndQueryCanonicalization = true };
+        UriCreationOptions asWritten = new()
+        {
+            DangerousDisablePathAndQueryCanonicalization = true,
+        };
         return Uri.TryCreate(path, asWritten, out Uri? requestUri)
             ? requestUri
-            : throw new ArgumentException("The request URL is not a valid absolute URL", nameof(path));
+            : throw new ArgumentException(
+                "The request URL is not a valid absolute URL",
+                nameof(path)
+            );
     }
 
     /// <summary>Compresses a serialized body. The gzip header holds no time, so the same text always gives the same bytes.</summary>
     private static byte[] GzipBytes(string text)
     {
         using MemoryStream compressed = new();
-        using (System.IO.Compression.GZipStream gzip = new(compressed, System.IO.Compression.CompressionLevel.Optimal, leaveOpen: true))
+        using (
+            System.IO.Compression.GZipStream gzip = new(
+                compressed,
+                System.IO.Compression.CompressionLevel.Optimal,
+                leaveOpen: true
+            )
+        )
         {
             gzip.Write(System.Text.Encoding.UTF8.GetBytes(text));
         }
@@ -2128,7 +2353,8 @@ public abstract class BaseApi
         Action<RetryInfo>? onRetry,
         Func<object?>? plainBody,
         Func<RetryInfo, bool, bool>? shouldRetry,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -2146,7 +2372,8 @@ public abstract class BaseApi
                     onRetry,
                     plainBody,
                     shouldRetry,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
         catch (NetworkException ex)
@@ -2166,7 +2393,9 @@ public abstract class BaseApi
         {
             return null;
         }
-        long left = callBudget.Value - (long)ApiClient.TimeProvider.GetElapsedTime(budgetStart).TotalMilliseconds;
+        long left =
+            callBudget.Value
+            - (long)ApiClient.TimeProvider.GetElapsedTime(budgetStart).TotalMilliseconds;
         if (left <= 0)
         {
             NetworkTimeoutException spent = new($"Request timed out after {callBudget.Value} ms");
@@ -2195,7 +2424,8 @@ public abstract class BaseApi
         Action<RetryInfo>? onRetry,
         Func<object?>? plainBody,
         Func<RetryInfo, bool, bool>? shouldRetry,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken
+    )
     {
         try
         {
@@ -2213,7 +2443,8 @@ public abstract class BaseApi
                     onRetry,
                     plainBody,
                     shouldRetry,
-                    cancellationToken)
+                    cancellationToken
+                )
                 .ConfigureAwait(false);
         }
         catch (NetworkException ex)
@@ -2232,7 +2463,11 @@ public abstract class BaseApi
     /// <param name="paramName">The dotted option path reported as the argument name.</param>
     /// <param name="message">The canonical missing-parameter message.</param>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is null.</exception>
-    protected static void RequireOption([System.Diagnostics.CodeAnalysis.NotNull] object? value, string paramName, string message)
+    protected static void RequireOption(
+        [System.Diagnostics.CodeAnalysis.NotNull] object? value,
+        string paramName,
+        string message
+    )
     {
         if (value is null)
         {
@@ -2412,15 +2647,18 @@ public abstract class BaseApi
     {
         foreach (object wrapped in formBody.Values)
         {
-            if (ValueSerializer.UnwrapFormValue(wrapped) is { } value
-                && (value is System.IO.Stream || value is byte[] || value is BodySource))
+            if (
+                ValueSerializer.UnwrapFormValue(wrapped) is { } value
+                && (value is System.IO.Stream || value is byte[] || value is BodySource)
+            )
             {
                 return value;
             }
         }
         throw new ArgumentException(
             "No binary payload found in request body for raw octet-stream upload",
-            nameof(formBody));
+            nameof(formBody)
+        );
     }
 
     /// <summary>
@@ -2436,7 +2674,10 @@ public abstract class BaseApi
         }
         int mark = url.IndexOf('?', StringComparison.Ordinal);
         string text = (mark < 0 ? "" : url[(mark + 1)..]) + "&" + rawQuery;
-        HashSet<string> sent = new(text.Split('&').Select(pair => pair.Split('=', 2)[0]), StringComparer.Ordinal);
+        HashSet<string> sent = new(
+            text.Split('&').Select(pair => pair.Split('=', 2)[0]),
+            StringComparer.Ordinal
+        );
         Dictionary<string, object?> missing = PresentQuery(
             Config.DefaultQueryParams.Where(p =>
                 !sent.Contains(p.Key) && !sent.Contains(Uri.EscapeDataString(p.Key))
@@ -2456,7 +2697,13 @@ public abstract class BaseApi
             return url;
         }
         int mark = url.IndexOf('?', StringComparison.Ordinal);
-        return url + (mark < 0 ? "?" : mark == url.Length - 1 ? "" : "&") + query;
+        return url
+            + (
+                mark < 0 ? "?"
+                : mark == url.Length - 1 ? ""
+                : "&"
+            )
+            + query;
     }
 
     /// <summary>
@@ -2539,13 +2786,9 @@ public abstract class BaseApi
                 }
                 else
                 {
-                    string str = value is bool b
-                        ? (b ? "true" : "false")
-                        : value.ToString()!;
+                    string str = value is bool b ? (b ? "true" : "false") : value.ToString()!;
                     parts.Add(
-                        Uri.EscapeDataString(entry.Key)
-                            + "="
-                            + EncodeQueryValue(str, allowReserved)
+                        Uri.EscapeDataString(entry.Key) + "=" + EncodeQueryValue(str, allowReserved)
                     );
                 }
             }
@@ -2572,7 +2815,8 @@ public abstract class BaseApi
     private static void SetHeaderIgnoringCase(
         Dictionary<string, string> headers,
         string name,
-        string value)
+        string value
+    )
     {
         foreach (string existing in headers.Keys.ToList())
         {
@@ -2598,7 +2842,8 @@ public abstract class BaseApi
         }
         foreach (char c in name)
         {
-            bool ok = c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9'
+            bool ok =
+                c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9'
                 || "!#$%&'*+-.^_`|~".Contains(c, StringComparison.Ordinal);
             if (!ok)
             {
@@ -2623,11 +2868,17 @@ public abstract class BaseApi
         }
         foreach (char c in value)
         {
-            bool ok = c is (char)0x21
-                or >= (char)0x23 and <= (char)0x2B
-                or >= (char)0x2D and <= (char)0x3A
-                or >= (char)0x3C and <= (char)0x5B
-                or >= (char)0x5D and <= (char)0x7E;
+            bool ok =
+                c
+                is (char)0x21
+                    or >= (char)0x23
+                    and <= (char)0x2B
+                    or >= (char)0x2D
+                    and <= (char)0x3A
+                    or >= (char)0x3C
+                    and <= (char)0x5B
+                    or >= (char)0x5D
+                    and <= (char)0x7E;
             if (!ok)
             {
                 return false;
@@ -2717,7 +2968,10 @@ internal sealed class ApiOperationCall
     /// <param name="queryParams">The query parameters of the copy.</param>
     /// <param name="headerParams">The header parameters of the copy.</param>
     /// <returns>The copy.</returns>
-    public ApiOperationCall Copy(Dictionary<string, object?> queryParams, Dictionary<string, string> headerParams)
+    public ApiOperationCall Copy(
+        Dictionary<string, object?> queryParams,
+        Dictionary<string, string> headerParams
+    )
     {
         ApiOperationCall copy = (ApiOperationCall)MemberwiseClone();
         copy.QueryParams = queryParams;
@@ -2764,12 +3018,16 @@ internal class AllOfAuthenticator : IAuthenticator
         return merged;
     }
 
-    public async global::System.Threading.Tasks.Task<Dictionary<string, string>> GetAuthHeadersAsync()
+    public async global::System.Threading.Tasks.Task<
+        Dictionary<string, string>
+    > GetAuthHeadersAsync()
     {
         return await GetAuthHeadersAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
-    public async global::System.Threading.Tasks.Task<Dictionary<string, string>> GetAuthHeadersAsync(CancellationToken cancellationToken)
+    public async global::System.Threading.Tasks.Task<
+        Dictionary<string, string>
+    > GetAuthHeadersAsync(CancellationToken cancellationToken)
     {
         var merged = new Dictionary<string, string>();
         foreach (IAuthenticator part in Parts)
@@ -2828,7 +3086,9 @@ internal class AllOfHttpAwareAuthenticator : AllOfAuthenticator, IHttpAwareAuthe
     }
 }
 
-internal sealed class AllOfInvalidatingAuthenticator : AllOfHttpAwareAuthenticator, IInvalidatableAuthenticator
+internal sealed class AllOfInvalidatingAuthenticator
+    : AllOfHttpAwareAuthenticator,
+        IInvalidatableAuthenticator
 {
     public AllOfInvalidatingAuthenticator(IReadOnlyList<IAuthenticator> parts)
         : base(parts) { }

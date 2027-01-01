@@ -10,5 +10,5 @@
 export type GeoPoint = [number, number, string];
 /* What ObjectSerializer.deserialize takes to decode the tuple: a tuple has no class. */
 export const GeoPoint = {
-  TUPLE_ITEMS: ['number', 'number', 'string'],
+  TUPLE_ITEMS: ["number", "number", "string"],
 } as unknown as new () => GeoPoint;

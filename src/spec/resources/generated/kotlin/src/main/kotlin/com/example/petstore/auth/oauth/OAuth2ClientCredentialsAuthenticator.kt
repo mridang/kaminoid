@@ -34,9 +34,9 @@ open class OAuth2ClientCredentialsAuthenticator(
     private val clientSecret: String,
     private val tokenUrl: String,
     private val scopes: List<String>,
-    private val clientAuthMethod: ClientAuthMethod = ClientAuthMethod.BODY
-) : BaseAuthenticator(), HttpAwareAuthenticator {
-
+    private val clientAuthMethod: ClientAuthMethod = ClientAuthMethod.BODY,
+) : BaseAuthenticator(),
+    HttpAwareAuthenticator {
     init {
         require(clientId.isNotEmpty() && clientSecret.isNotEmpty()) {
             "OAuth2 client credentials need both a client id and a client secret"
@@ -57,9 +57,15 @@ open class OAuth2ClientCredentialsAuthenticator(
         if (scopes.isEmpty() || scopes.toSet() == this.scopes.toSet()) {
             return this
         }
-        val scoped = OAuth2ClientCredentialsAuthenticator(
-            host, clientId, clientSecret, tokenUrl, scopes, clientAuthMethod,
-        )
+        val scoped =
+            OAuth2ClientCredentialsAuthenticator(
+                host,
+                clientId,
+                clientSecret,
+                tokenUrl,
+                scopes,
+                clientAuthMethod,
+            )
         scoped.tokenManager = tokenManager.forScopes(scopes)
         scoped.challengeResponder = challengeResponder
         return scoped

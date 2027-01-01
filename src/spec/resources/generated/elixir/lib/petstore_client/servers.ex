@@ -50,11 +50,13 @@ defmodule PetstoreClient.Servers do
   def server_1 do
     %PetstoreClient.ServerConfiguration{
       url_template: "https://{environment}.example.com/api/{version}",
-      description: "Main API server with variables\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
+      description:
+        "Main API server with variables\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
       variables: %{
         "environment" => %PetstoreClient.ServerVariable{
           default_value: "api",
-          description: "API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
+          description:
+            "API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
           enum_values: ["api", "staging", "sandbox"]
         },
         "version" => %PetstoreClient.ServerVariable{

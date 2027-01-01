@@ -16,7 +16,8 @@ from .authentication_challenge import AuthenticationChallenge
 from .base_authenticator import BaseAuthenticator
 
 # The algorithms a challenge may name, in lower case; MD5 when it names none.
-_ALGORITHMS = frozenset({'md5', 'md5-sess', 'sha-256', 'sha-256-sess'})
+_ALGORITHMS = frozenset({"md5", "md5-sess", "sha-256", "sha-256-sess"})
+
 
 @runtime_checkable
 class ChallengeAuthenticator(Protocol):
@@ -32,6 +33,7 @@ class ChallengeAuthenticator(Protocol):
 
     def accept_challenge(self, www_authenticate: str) -> bool:
         """Remembers the first challenge of the header value this authenticator can answer."""
+
 
 class DigestAuthenticator(BaseAuthenticator):
     """Authenticator for HTTP Digest authentication (RFC 7616).
@@ -49,12 +51,12 @@ class DigestAuthenticator(BaseAuthenticator):
     """
 
     def __init__(self, host: str, username: str, password: str) -> None:
-        if username == '':
-            raise ValueError('Digest username must not be empty')
-        if any(c in ('\r', '\n', '\x00') for c in username + password):
-            raise ValueError('Digest credentials must not contain a line break or NUL')
+        if username == "":
+            raise ValueError("Digest username must not be empty")
+        if any(c in ("\r", "\n", "\x00") for c in username + password):
+            raise ValueError("Digest credentials must not contain a line break or NUL")
         if '"' in username:
-            raise ValueError('Digest username must not contain a double quote')
+            raise ValueError("Digest username must not contain a double quote")
         self.host = host
         self.username = username
         self._password = password
@@ -87,41 +89,41 @@ class DigestAuthenticator(BaseAuthenticator):
             if challenge is None:
                 return None
             self._nonce_count += 1
-            nc = f'{self._nonce_count:08x}'
+            nc = f"{self._nonce_count:08x}"
             qop = self._qop
-        realm = challenge['realm'] or ''
-        nonce = challenge['nonce'] or ''
-        algorithm = challenge['algorithm']
-        name = (algorithm or 'MD5').lower()
-        digest = hashlib.sha256 if name.startswith('sha-256') else hashlib.md5
+        realm = challenge["realm"] or ""
+        nonce = challenge["nonce"] or ""
+        algorithm = challenge["algorithm"]
+        name = (algorithm or "MD5").lower()
+        digest = hashlib.sha256 if name.startswith("sha-256") else hashlib.md5
 
         def h(value: str) -> str:
-            return digest(value.encode('utf-8')).hexdigest()
+            return digest(value.encode("utf-8")).hexdigest()
 
         cnonce = self._cnonce_source()
-        ha1 = h(f'{self.username}:{realm}:{self._password}')
-        if name.endswith('-sess'):
-            ha1 = h(f'{ha1}:{nonce}:{cnonce}')
-        ha2 = h(f'{method}:{request_target}')
+        ha1 = h(f"{self.username}:{realm}:{self._password}")
+        if name.endswith("-sess"):
+            ha1 = h(f"{ha1}:{nonce}:{cnonce}")
+        ha2 = h(f"{method}:{request_target}")
         if qop:
-            response = h(f'{ha1}:{nonce}:{nc}:{cnonce}:auth:{ha2}')
+            response = h(f"{ha1}:{nonce}:{nc}:{cnonce}:auth:{ha2}")
         else:
-            response = h(f'{ha1}:{nonce}:{ha2}')
+            response = h(f"{ha1}:{nonce}:{ha2}")
         parts = [
-            f'username={_quote(self.username)}',
-            f'realm={_quote(realm)}',
-            f'nonce={_quote(nonce)}',
-            f'uri={_quote(request_target)}',
+            f"username={_quote(self.username)}",
+            f"realm={_quote(realm)}",
+            f"nonce={_quote(nonce)}",
+            f"uri={_quote(request_target)}",
         ]
         if algorithm is not None:
-            parts.append(f'algorithm={algorithm}')
+            parts.append(f"algorithm={algorithm}")
         parts.append(f'response="{response}"')
         if qop:
-            parts.extend(['qop=auth', f'nc={nc}', f'cnonce={_quote(cnonce)}'])
-        opaque = challenge['opaque']
+            parts.extend(["qop=auth", f"nc={nc}", f"cnonce={_quote(cnonce)}"])
+        opaque = challenge["opaque"]
         if opaque is not None:
-            parts.append(f'opaque={_quote(opaque)}')
-        return 'Digest ' + ', '.join(parts)
+            parts.append(f"opaque={_quote(opaque)}")
+        return "Digest " + ", ".join(parts)
 
     def accept_challenge(self, www_authenticate: str) -> bool:
         """Remembers the first challenge of the header value this authenticator can answer.
@@ -133,21 +135,23 @@ class DigestAuthenticator(BaseAuthenticator):
             Whether a challenge was accepted.
         """
         for parsed in AuthenticationChallenge.parse(www_authenticate):
-            if parsed.scheme.lower() != 'digest':
+            if parsed.scheme.lower() != "digest":
                 continue
             params = parsed.parameters
-            qop = params.get('qop')
-            if qop is not None and 'auth' not in [o.strip().lower() for o in qop.split(',')]:
+            qop = params.get("qop")
+            if qop is not None and "auth" not in [
+                o.strip().lower() for o in qop.split(",")
+            ]:
                 continue
-            algorithm = params.get('algorithm')
+            algorithm = params.get("algorithm")
             if algorithm is not None and algorithm.lower() not in _ALGORITHMS:
                 continue
             with self._lock:
                 self._challenge = {
-                    'realm': params.get('realm'),
-                    'nonce': params.get('nonce'),
-                    'opaque': params.get('opaque'),
-                    'algorithm': algorithm,
+                    "realm": params.get("realm"),
+                    "nonce": params.get("nonce"),
+                    "opaque": params.get("opaque"),
+                    "algorithm": algorithm,
                 }
                 self._qop = qop is not None
                 self._nonce_count = 0
@@ -161,6 +165,7 @@ class DigestAuthenticator(BaseAuthenticator):
             f"username={self.username!r}, password='***')"
         )
 
+
 def _quote(value: str) -> str:
     """A quoted string, with the backslash and the double quote escaped."""
-    return '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"'
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'

@@ -19,22 +19,17 @@ class Photo {
 
   final String? url;
 
-  const Photo({
-    this.id,
-    this.caption,
-    this.isPrimary,
-    this.url,
-  });
+  const Photo({this.id, this.caption, this.isPrimary, this.url});
 
   /// Creates a [Photo] from a JSON map.
   factory Photo.fromJson(Map<String, dynamic> json) {
     try {
-    return Photo(
-      id: decodeAt('id', () => readInt64OrNull(json['id'])),
-      caption: decodeAt('caption', () => json['caption'] as String?),
-      isPrimary: decodeAt('isPrimary', () => json['isPrimary'] as bool?),
-      url: decodeAt('url', () => json['url'] as String?),
-    );
+      return Photo(
+        id: decodeAt('id', () => readInt64OrNull(json['id'])),
+        caption: decodeAt('caption', () => json['caption'] as String?),
+        isPrimary: decodeAt('isPrimary', () => json['isPrimary'] as bool?),
+        url: decodeAt('url', () => json['url'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Photo', e);
     }
@@ -104,5 +99,6 @@ class Photo {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Photo(id: $id, caption: $caption, isPrimary: $isPrimary, url: $url)';
+  String toString() =>
+      'Photo(id: $id, caption: $caption, isPrimary: $isPrimary, url: $url)';
 }

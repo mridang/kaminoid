@@ -13,16 +13,14 @@ import '../object_serializer.dart';
 class ShelfSlot {
   final String? aisle;
 
-  const ShelfSlot({
-    this.aisle,
-  });
+  const ShelfSlot({this.aisle});
 
   /// Creates a [ShelfSlot] from a JSON map.
   factory ShelfSlot.fromJson(Map<String, dynamic> json) {
     try {
-    return ShelfSlot(
-      aisle: decodeAt('aisle', () => json['aisle'] as String?),
-    );
+      return ShelfSlot(
+        aisle: decodeAt('aisle', () => json['aisle'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('ShelfSlot', e);
     }
@@ -42,12 +40,8 @@ class ShelfSlot {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ShelfSlot copyWith({
-    Object? aisle = copyUnset,
-  }) {
-    return ShelfSlot(
-      aisle: copyField<String>(aisle, this.aisle),
-    );
+  ShelfSlot copyWith({Object? aisle = copyUnset}) {
+    return ShelfSlot(aisle: copyField<String>(aisle, this.aisle));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +51,7 @@ class ShelfSlot {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ShelfSlot &&
-        aisle == other.aisle;
+    return other is ShelfSlot && aisle == other.aisle;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -29,6 +31,7 @@ final readonly class CallOutcome
      * @param \DateInterval              $duration   the time from the start of the call to its end, on the
      *                                               client's clock
      * @param int|null                   $requestBodySize the size of the encoded request body in bytes before any
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      *                                               compression, or null when the call has no body or streams it (a source or a multipart body)
      */
     public function __construct(

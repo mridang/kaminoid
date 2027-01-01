@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,27 +14,27 @@ import com.example.petstore.ApiHttpResponse;
 import javax.annotation.Nullable;
 
 /**
- * Builds the exception for one error schema an operation declares. An operation hands the
- * factories of its own declared error responses to {@link ApiException}, which picks the one
- * for the status that arrived.
+ * Builds the exception for one error schema an operation declares. An operation hands the factories
+ * of its own declared error responses to {@link ApiException}, which picks the one for the status
+ * that arrived.
  */
 @FunctionalInterface
 public interface ErrorFactory {
 
-    /**
-     * Builds the exception for a response.
-     *
-     * @param requestMethod the HTTP method of the request
-     * @param requestPath the path or URL of the request
-     * @param statusCode the HTTP status code of the response
-     * @param responseHeaders the HTTP response headers, if available
-     * @param responseBody the raw HTTP response body, if available
-     * @return the exception to throw
-     */
-    ApiException create(
-            String requestMethod,
-            String requestPath,
-            int statusCode,
-            @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
-            @Nullable String responseBody);
+  /**
+   * Builds the exception for a response.
+   *
+   * @param requestMethod the HTTP method of the request
+   * @param requestPath the path or URL of the request
+   * @param statusCode the HTTP status code of the response
+   * @param responseHeaders the HTTP response headers, if available
+   * @param responseBody the raw HTTP response body, if available
+   * @return the exception to throw
+   */
+  ApiException create(
+      String requestMethod,
+      String requestPath,
+      int statusCode,
+      @Nullable ApiHttpResponse.ResponseHeaders responseHeaders,
+      @Nullable String responseBody);
 }

@@ -20,18 +20,32 @@ class UniqueRanking {
 
   final Set<Label>? labels;
 
-  const UniqueRanking({
-    this.measurements,
-    this.labels,
-  });
+  const UniqueRanking({this.measurements, this.labels});
 
   /// Creates a [UniqueRanking] from a JSON map.
   factory UniqueRanking.fromJson(Map<String, dynamic> json) {
     try {
-    return UniqueRanking(
-      measurements: decodeAt('measurements', () => json['measurements'] != null ? deserializeArray(json['measurements'] as List, (Object? e) => Measurement.fromJson(e as Map<String, dynamic>)).toSet() : null),
-      labels: decodeAt('labels', () => json['labels'] != null ? deserializeArray(json['labels'] as List, (Object? e) => Label.fromJson(e as Map<String, dynamic>)).toSet() : null),
-    );
+      return UniqueRanking(
+        measurements: decodeAt(
+          'measurements',
+          () => json['measurements'] != null
+              ? deserializeArray(
+                  json['measurements'] as List,
+                  (Object? e) =>
+                      Measurement.fromJson(e as Map<String, dynamic>),
+                ).toSet()
+              : null,
+        ),
+        labels: decodeAt(
+          'labels',
+          () => json['labels'] != null
+              ? deserializeArray(
+                  json['labels'] as List,
+                  (Object? e) => Label.fromJson(e as Map<String, dynamic>),
+                ).toSet()
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('UniqueRanking', e);
     }
@@ -41,7 +55,10 @@ class UniqueRanking {
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
     if (measurements != null) {
-      json['measurements'] = wireListOrNull(measurements, measurements?.map((e) => e.toJson()));
+      json['measurements'] = wireListOrNull(
+        measurements,
+        measurements?.map((e) => e.toJson()),
+      );
     }
     if (labels != null) {
       json['labels'] = wireListOrNull(labels, labels?.map((e) => e.toJson()));
@@ -59,7 +76,10 @@ class UniqueRanking {
     Object? labels = copyUnset,
   }) {
     return UniqueRanking(
-      measurements: copyField<Set<Measurement>>(measurements, this.measurements),
+      measurements: copyField<Set<Measurement>>(
+        measurements,
+        this.measurements,
+      ),
       labels: copyField<Set<Label>>(labels, this.labels),
     );
   }
@@ -72,7 +92,10 @@ class UniqueRanking {
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
     return other is UniqueRanking &&
-        const DeepCollectionEquality().equals(measurements, other.measurements) &&
+        const DeepCollectionEquality().equals(
+          measurements,
+          other.measurements,
+        ) &&
         const DeepCollectionEquality().equals(labels, other.labels);
   }
 
@@ -82,12 +105,16 @@ class UniqueRanking {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(measurements), const DeepCollectionEquality().hash(labels)]);
+  int get hashCode => Object.hashAll([
+    const DeepCollectionEquality().hash(measurements),
+    const DeepCollectionEquality().hash(labels),
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'UniqueRanking(measurements: $measurements, labels: $labels)';
+  String toString() =>
+      'UniqueRanking(measurements: $measurements, labels: $labels)';
 }

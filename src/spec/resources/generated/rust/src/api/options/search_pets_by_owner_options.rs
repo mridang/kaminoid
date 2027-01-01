@@ -7,21 +7,21 @@ use std::time::Duration;
 pub struct SearchPetsByOwnerOptions {
     /// The owner of the pets to search for; a manager is written `"the boss"` in the records.
     /// ## Example
-    /// 
+    ///
     /// ```json
     /// Ada
     /// ```
     pub owner: String,
     /// Tags the pets must carry.
     /// ## Example
-    /// 
+    ///
     /// ```json
     /// ["red","blue"]
     /// ```
     pub tags: Option<Vec<String>>,
     /// Pet ids to match.
     /// ## Example
-    /// 
+    ///
     /// ```json
     /// [1,2,3]
     /// ```
@@ -67,7 +67,7 @@ impl SearchPetsByOwnerOptions {
     /// Required fields are taken as constructor arguments so they cannot be
     /// silently omitted; optional fields start as `None` and are populated via
     /// the chained setters below.
-    pub fn new(owner: String, ) -> Self {
+    pub fn new(owner: String) -> Self {
         Self {
             owner,
             tags: None,
@@ -171,7 +171,8 @@ impl SearchPetsByOwnerOptions {
     /// sent. A name that no default header has does nothing. The names of several calls
     /// add up.
     pub fn omit_headers(mut self, names: &[&str]) -> Self {
-        self.omit_headers.extend(names.iter().map(|name| name.to_string()));
+        self.omit_headers
+            .extend(names.iter().map(|name| name.to_string()));
         self
     }
 

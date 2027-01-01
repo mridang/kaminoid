@@ -9,15 +9,16 @@
 
 from enum import Enum
 
+
 class Coverage(str, Enum):
     """
     Insurance cover, including values that are keywords in some languages
     """
 
-    BASIC = 'basic'
-    TRY = 'try'
-    CLASS = 'class'
-    GOLD = 'gold﻿'
+    BASIC = "basic"
+    TRY = "try"
+    CLASS = "class"
+    GOLD = "gold﻿"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

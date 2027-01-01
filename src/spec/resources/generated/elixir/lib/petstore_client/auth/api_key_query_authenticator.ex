@@ -25,7 +25,12 @@ defmodule PetstoreClient.Auth.ApiKeyQueryAuthenticator do
   Creates an authenticator for the `apiKeyQuery` security scheme.
   """
   def new(host, api_key \\ nil) do
-    api_key = PetstoreClient.Auth.BaseAuthenticator.credential(api_key, "API_KEY", "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY")
+    api_key =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        api_key,
+        "API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY"
+      )
 
     PetstoreClient.Auth.ApiKeyAuthenticator.new(host, "api_key", api_key, :query)
   end

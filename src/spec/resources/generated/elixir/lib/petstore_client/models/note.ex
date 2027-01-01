@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Note do
       text: "String.t()"
     }
   end
-
 end

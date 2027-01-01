@@ -35,8 +35,12 @@ defmodule PetstoreClient.Auth.BaseAuthenticator do
       credentials of the authenticator itself. Closing a client removes the callback of its
       authenticators.
       """
-      @spec set_challenge_callback(struct(), PetstoreClient.Auth.AuthenticationChallenge.callback() | nil) :: struct()
-      def set_challenge_callback(self, callback) when is_nil(callback) or is_function(callback, 3) do
+      @spec set_challenge_callback(
+              struct(),
+              PetstoreClient.Auth.AuthenticationChallenge.callback() | nil
+            ) :: struct()
+      def set_challenge_callback(self, callback)
+          when is_nil(callback) or is_function(callback, 3) do
         PetstoreClient.Auth.ChallengeResponder.set_callback(self, callback)
       end
 
@@ -73,13 +77,15 @@ defmodule PetstoreClient.Auth.BaseAuthenticator do
 
   @doc false
   @spec credential(term(), String.t()) :: term()
-  def credential(value, field), do: credential(value, field, "SWAGGER_PETSTORE_OPEN_API_3_0_" <> field)
+  def credential(value, field),
+    do: credential(value, field, "SWAGGER_PETSTORE_OPEN_API_3_0_" <> field)
 
   @doc false
   # A credential the caller has to pass: the generic OAuth 2 authenticators read
   # nothing from the environment (D422), so a `nil` raises here.
   @spec required_argument(term(), String.t()) :: term()
-  def required_argument(nil, field), do: raise(ArgumentError, "Missing the credential '#{field}': pass it as an argument")
+  def required_argument(nil, field),
+    do: raise(ArgumentError, "Missing the credential '#{field}': pass it as an argument")
 
   def required_argument(%{__struct__: PetstoreClient.SecretString} = secret, _field),
     do: PetstoreClient.SecretString.expose(secret)

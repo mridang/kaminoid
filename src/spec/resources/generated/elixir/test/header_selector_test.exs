@@ -69,7 +69,13 @@ defmodule PetstoreClient.HeaderSelectorTest do
   describe "select_headers/3" do
     @tag bhv: "headers024"
     test "sets Accept header when accepts provided" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["application/json"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["application/json"],
+          "application/json",
+          false
+        )
+
       assert headers["Accept"] == "application/json"
     end
 
@@ -100,19 +106,33 @@ defmodule PetstoreClient.HeaderSelectorTest do
 
     @tag bhv: "headers029"
     test "the Accept header is empty when every entry is blank" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["  ", "\t", ""], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(["  ", "\t", ""], "application/json", false)
+
       assert headers == %{"Content-Type" => "application/json"}
     end
 
     @tag bhv: "headers025"
     test "sets Content-Type header when not multipart" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["application/json"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["application/json"],
+          "application/json",
+          false
+        )
+
       assert headers["Content-Type"] == "application/json"
     end
 
     @tag bhv: "headers007"
     test "does not set Content-Type header when multipart" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["application/json"], "application/json", true)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["application/json"],
+          "application/json",
+          true
+        )
+
       assert headers["Content-Type"] == nil
     end
 
@@ -130,20 +150,33 @@ defmodule PetstoreClient.HeaderSelectorTest do
 
     @tag bhv: "headers017"
     test "returns single accept as is" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["application/json"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["application/json"],
+          "application/json",
+          false
+        )
+
       assert headers["Accept"] == "application/json"
     end
 
     @tag bhv: "headers023"
     test "a single accept value is used as the Accept header" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["application/json"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["application/json"],
+          "application/json",
+          false
+        )
 
       assert headers == %{"Accept" => "application/json", "Content-Type" => "application/json"}
     end
 
     @tag bhv: "headers018"
     test "returns single non JSON accept as is" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["text/html"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(["text/html"], "application/json", false)
+
       assert headers["Accept"] == "text/html"
     end
 
@@ -173,7 +206,13 @@ defmodule PetstoreClient.HeaderSelectorTest do
 
     @tag bhv: "headers026"
     test "should join non JSON types in declaration order" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["text/html", "text/plain"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["text/html", "text/plain"],
+          "application/json",
+          false
+        )
+
       assert headers["Accept"] == "text/html, text/plain"
     end
 
@@ -203,7 +242,13 @@ defmodule PetstoreClient.HeaderSelectorTest do
 
     @tag bhv: "headers009"
     test "filters out empty and blank entries" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["application/json"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["application/json"],
+          "application/json",
+          false
+        )
+
       assert headers["Accept"] == "application/json"
     end
   end
@@ -211,11 +256,15 @@ defmodule PetstoreClient.HeaderSelectorTest do
   describe "Accept header weights" do
     @tag bhv: "headers032"
     test "the Accept header lists media types without quality weights" do
-      headers = PetstoreClient.HeaderSelector.select_headers(["application/json", "application/xml"], "application/json", false)
+      headers =
+        PetstoreClient.HeaderSelector.select_headers(
+          ["application/json", "application/xml"],
+          "application/json",
+          false
+        )
 
       assert headers["Accept"] == "application/json, application/xml"
       refute headers["Accept"] =~ "q="
     end
   end
-
 end

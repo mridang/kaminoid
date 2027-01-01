@@ -33,7 +33,9 @@ defmodule PetstoreClient.Clock do
   # The clock an API client reads. A client built by the SDK carries its transport options, and
   # its clock is the `:clock` option; any other client gets the system clock.
   @spec for_client(term()) :: module()
-  def for_client(%{transport_options: %{clock: clock}}) when is_atom(clock) and not is_nil(clock), do: clock
+  def for_client(%{transport_options: %{clock: clock}}) when is_atom(clock) and not is_nil(clock),
+    do: clock
+
   def for_client(%{clock: clock}) when is_atom(clock) and not is_nil(clock), do: clock
   def for_client(_client), do: __MODULE__.System
 

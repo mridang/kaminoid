@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,17 +15,16 @@ import java.math.BigDecimal;
 import javax.annotation.Nullable;
 
 /** NullableBalance. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = NullableBalance.Builder.class)
 public class NullableBalance {
 
-  /**
-   * The {@code balance} property.
-   */
+  /** The {@code balance} property. */
   @JsonProperty("balance")
-  @com.fasterxml.jackson.databind.annotation.JsonSerialize(using = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
+  @com.fasterxml.jackson.databind.annotation.JsonSerialize(
+      using = com.example.petstore.ObjectSerializer.StringDecimalSerializer.class)
   @Nullable
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
   public final BigDecimal balance;
 
   /**
@@ -41,8 +41,7 @@ public class NullableBalance {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private NullableBalance(Builder builder) {
     builder.requireNullableProperties();
-    this.balance =
-        builder.balance;
+    this.balance = builder.balance;
   }
 
   /**
@@ -55,8 +54,8 @@ public class NullableBalance {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -88,7 +87,8 @@ public class NullableBalance {
      * @return this builder
      */
     @JsonProperty("balance")
-    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
+    @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+        using = com.example.petstore.ObjectSerializer.StringDecimalDeserializer.class)
     public Builder balance(@Nullable BigDecimal balance) {
       this.balance = balance;
       this.balanceIsSet = true;
@@ -132,7 +132,8 @@ public class NullableBalance {
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(balance));
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(balance));
   }
 
   @Override

@@ -14,9 +14,14 @@ import 'api_key_location.dart';
 class SessionCookieAuthenticator extends ApiKeyAuthenticator {
   /// Creates an authenticator for the `sessionCookie` security scheme.
   SessionCookieAuthenticator({
-    required String host, String? apiKey, String Function()? apiKeyProvider, Map<String, String>? environment,
+    required super.host,
+    super.apiKey,
+    super.apiKeyProvider,
+    super.environment,
   }) : super(
-         host: host, keyParamName: 'SESSION_ID', apiKey: apiKey, apiKeyProvider: apiKeyProvider, location: ApiKeyLocation.cookie, environment: environment,
-         environmentVariable: 'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY',
+         keyParamName: 'SESSION_ID',
+         location: ApiKeyLocation.cookie,
+         environmentVariable:
+             'SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY',
        );
 }

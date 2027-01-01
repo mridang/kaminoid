@@ -86,7 +86,7 @@ describe Petstore::Client::Api::StoreApi do
     # bhv: operations097
     it 'content json query param is the object serializer output' do
       api, captured = capture_wire_request('[]')
-      query = Petstore::Client::Models::PhotoMetadata.new(caption: "a/b<é")
+      query = Petstore::Client::Models::PhotoMetadata.new(caption: 'a/b<é')
       api.search_store(Petstore::Client::Api::Options::SearchStoreOptions.new(q: query))
       request_line = captured.pop[:request_line]
       _(request_line).must_include 'q=%7B%22caption%22%3A%22a%2Fb%3C%C3%A9%22%7D'

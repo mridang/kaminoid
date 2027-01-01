@@ -12,33 +12,29 @@
 
 package com.example.petstore.models
 
-import kotlin.uuid.Uuid
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import kotlin.uuid.Uuid
 
 @Serializable
 data class RejectedAdoption(
-  /**
-   * The `outcome` property.
-   */
-  @SerialName("outcome")
-  val outcome: String = "rejected",
-  /**
-   * The `adoptionId` property.
-   */
-  @SerialName("adoptionId")
-  @Contextual
-  val adoptionId: Uuid,
-  /**
-   * The `reason` property.
-   */
-  @SerialName("reason")
-  val reason: String,
-) {
-}
+    /**
+     * The `outcome` property.
+     */
+    @SerialName("outcome")
+    val outcome: String = "rejected",
+    /**
+     * The `adoptionId` property.
+     */
+    @SerialName("adoptionId")
+    @Contextual
+    val adoptionId: Uuid,
+    /**
+     * The `reason` property.
+     */
+    @SerialName("reason")
+    val reason: String,
+)

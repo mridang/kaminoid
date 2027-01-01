@@ -19,8 +19,8 @@ defmodule PetstoreClient.Models.LabelFilter do
   @spec openapi_one_of() :: [atom(), ...]
   def openapi_one_of do
     [
-      :"LabelMatch",
-      :"LabelNot"
+      :LabelMatch,
+      :LabelNot
     ]
   end
 
@@ -28,7 +28,8 @@ defmodule PetstoreClient.Models.LabelFilter do
   Wraps a `LabelMatch` as a `LabelFilter`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_label_match(PetstoreClient.Models.LabelMatch.t()) :: PetstoreClient.Models.LabelMatch.t()
+  @spec from_label_match(PetstoreClient.Models.LabelMatch.t()) ::
+          PetstoreClient.Models.LabelMatch.t()
   def from_label_match(%{__struct__: PetstoreClient.Models.LabelMatch} = value), do: value
 
   def from_label_match(value) do
@@ -92,12 +93,16 @@ defmodule PetstoreClient.Models.LabelFilter do
       end)
 
     cond do
-      not is_nil(result) -> result
-      :AnyType in openapi_one_of() -> data
+      not is_nil(result) ->
+        result
+
+      :AnyType in openapi_one_of() ->
+        data
+
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-              message: "JSON did not match any schema in the LabelFilter oneOf union"
+          message: "JSON did not match any schema in the LabelFilter oneOf union"
     end
   end
 
@@ -140,5 +145,4 @@ defmodule PetstoreClient.Models.LabelFilter do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
-
 end

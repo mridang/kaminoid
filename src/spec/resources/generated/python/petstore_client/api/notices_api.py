@@ -9,8 +9,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Mapping, Optional, Protocol
-from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
+from typing import Any, Dict, Mapping, Optional, Protocol
 
 from petstore_client.models.notice_acknowledgement import NoticeAcknowledgement
 from petstore_client.body_source import BodySource
@@ -18,16 +17,19 @@ from petstore_client.byte_stream import ByteStream
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
+from ..operation_metadata import (
+    OperationMetadata,
+    operation_details as _operation_details,
+)
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
-from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
+from .base_api import BaseApi, _ApiCall
 from .base_api import NO_AUTH
-from ..value_serializer import ValueSerializer
 from ..auth.authenticator import Authenticator
 from ..errors import ApiException
 from .options.acknowledge_notice_options import AcknowledgeNoticeOptions
 from .options.attach_notice_image_options import AttachNoticeImageOptions
+
 
 class NoticesApiProtocol(Protocol):
     """The contract of :class:`NoticesApi`: every operation of the Notices API group and its
@@ -47,7 +49,7 @@ class NoticesApiProtocol(Protocol):
     async def acknowledge_notice_with_http_info(
         self,
         options: Optional[AcknowledgeNoticeOptions] = None,
-    ) -> 'ApiResult[NoticeAcknowledgement]':
+    ) -> "ApiResult[NoticeAcknowledgement]":
         """The ``acknowledge_notice`` operation with its status code, headers and body.
         Tags: notices
         """
@@ -87,7 +89,7 @@ class NoticesApiProtocol(Protocol):
         body: BodySource,
         options: Optional[AttachNoticeImageOptions] = None,
         request_content_type: Optional[str] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``attach_notice_image`` operation with its status code, headers and body.
         Tags: notices
         """
@@ -104,9 +106,9 @@ class NoticesApiProtocol(Protocol):
         """
         ...
 
+
 class NoticesApi(BaseApi):
-    r"""NoticesApi provides methods for the Notices API group.
-    """
+    r"""NoticesApi provides methods for the Notices API group."""
 
     def __init__(
         self,
@@ -125,7 +127,7 @@ class NoticesApi(BaseApi):
         summary="Acknowledge a notice",
         deprecated=False,
         security=[],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_acknowledge_notice_operation)
@@ -153,7 +155,7 @@ class NoticesApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for acknowledge_notice but received none',
+                message="Expected a response body for acknowledge_notice but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -163,7 +165,7 @@ class NoticesApi(BaseApi):
     async def acknowledge_notice_with_http_info(
         self,
         options: Optional[AcknowledgeNoticeOptions] = None,
-    ) -> 'ApiResult[NoticeAcknowledgement]':
+    ) -> "ApiResult[NoticeAcknowledgement]":
         """Acknowledge a notice, with its status code, headers and body.
         Tags: notices
         :param options: The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -180,23 +182,23 @@ class NoticesApi(BaseApi):
         options: Optional[AcknowledgeNoticeOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``acknowledge_notice`` and describe its call."""
-        path = '/notices/acknowledgement'
+        path = "/notices/acknowledgement"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body: Dict[str, Any] = {}
         if options is not None and options.reference is not None:
-            body['reference'] = options.reference
+            body["reference"] = options.reference
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/x-www-form-urlencoded',
-            'NoticeAcknowledgement',
+            ["application/json"],
+            "application/x-www-form-urlencoded",
+            "NoticeAcknowledgement",
             auth=NO_AUTH,
-            operation_name='acknowledge_notice',
+            operation_name="acknowledge_notice",
             metadata=self._acknowledge_notice_operation,
             request_options=options,
         )
@@ -247,7 +249,7 @@ class NoticesApi(BaseApi):
         summary="Attach an image to the notice board",
         deprecated=False,
         security=[],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_attach_notice_image_operation)
@@ -278,7 +280,7 @@ class NoticesApi(BaseApi):
         body: BodySource,
         options: Optional[AttachNoticeImageOptions] = None,
         request_content_type: Optional[str] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Attach an image to the notice board, with its status code, headers and body.
         Tags: notices
         :param body:  (required)
@@ -302,9 +304,11 @@ class NoticesApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``attach_notice_image`` and describe its call."""
         if body is None:
-            raise ValueError("Missing the required parameter 'body' when calling NoticesApi.attach_notice_image")
+            raise ValueError(
+                "Missing the required parameter 'body' when calling NoticesApi.attach_notice_image"
+            )
 
-        path = '/notices/attachment'
+        path = "/notices/attachment"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = body
@@ -314,22 +318,24 @@ class NoticesApi(BaseApi):
         # unrecognised selector is rejected client-side (ValueError) so a typo
         # never rides the wire as an undeclared Content-Type (matching
         # java/elixir and the other SDKs), rather than being passed through.
-        _declared_consumes = ['image/*']
+        _declared_consumes = ["image/*"]
         if request_content_type is None:
-            content_type = 'application/octet-stream'
+            content_type = "application/octet-stream"
         else:
             # D216: a concrete type inside a declared media range is accepted;
             # a range itself is never sent as a Content-Type.
-            _chosen = request_content_type.split(';', 1)[0].strip().lower()
+            _chosen = request_content_type.split(";", 1)[0].strip().lower()
             _concrete = (
-                _chosen.count('/') == 1
-                and not _chosen.startswith('/')
-                and not _chosen.endswith('/')
-                and '*' not in _chosen
-                and ' ' not in _chosen
+                _chosen.count("/") == 1
+                and not _chosen.startswith("/")
+                and not _chosen.endswith("/")
+                and "*" not in _chosen
+                and " " not in _chosen
             )
-            _in_range = _concrete and any(_chosen.startswith(prefix) for prefix in ['image/'])
-            if '*' in request_content_type or not (
+            _in_range = _concrete and any(
+                _chosen.startswith(prefix) for prefix in ["image/"]
+            )
+            if "*" in request_content_type or not (
                 request_content_type in _declared_consumes or _in_range
             ):
                 raise ValueError(
@@ -338,7 +344,7 @@ class NoticesApi(BaseApi):
                 )
             content_type = request_content_type
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
@@ -348,7 +354,7 @@ class NoticesApi(BaseApi):
             None,
             auth=NO_AUTH,
             raw_body=True,
-            operation_name='attach_notice_image',
+            operation_name="attach_notice_image",
             metadata=self._attach_notice_image_operation,
             request_options=options,
         )

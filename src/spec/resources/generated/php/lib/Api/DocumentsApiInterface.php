@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -27,10 +29,10 @@ use PetstoreClient\Api\Options\SearchDocumentsOptions;
 interface DocumentsApiInterface
 {
     /**
-     * 
+     *
      * Tags: documents
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return \PetstoreClient\Models\DocumentShapes
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */
@@ -40,6 +42,7 @@ interface DocumentsApiInterface
      * The searchDocuments operation, with its status code, headers and body.
      * Tags: documents
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
      * @return ApiResult<\PetstoreClient\Models\DocumentShapes>
      * @throws \PetstoreClient\Errors\ApiException
@@ -52,8 +55,8 @@ interface DocumentsApiInterface
      * headers with the credential, and the body.
      * Tags: documents
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return BuiltRequest
      * @throws \PetstoreClient\Errors\ApiException when the authenticator cannot get its token
      */
     public function searchDocumentsAsRequest(?SearchDocumentsOptions $options = null): BuiltRequest;
@@ -63,8 +66,8 @@ interface DocumentsApiInterface
      * undecoded. Read the {@see ByteStream} and close it.
      * Tags: documents
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @param SearchDocumentsOptions|null $options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-     * @return ByteStream
      * @throws \PetstoreClient\Errors\ApiException
      * @throws \PetstoreClient\Errors\CancelledException when the call is cancelled through its token or the client's
      */

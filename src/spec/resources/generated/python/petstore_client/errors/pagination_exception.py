@@ -11,6 +11,7 @@ from typing import Optional
 
 from petstore_client.errors import OpenAPIException
 
+
 class PaginationException(OpenAPIException):
     """Raised when a paged list cannot be followed safely.
 
@@ -24,7 +25,9 @@ class PaginationException(OpenAPIException):
     def __init__(self, message: str, request_path: Optional[str] = None) -> None:
         super().__init__(message)
         self._message = message
-        self._request_path = request_path.split('?', 1)[0] if request_path is not None else None
+        self._request_path = (
+            request_path.split("?", 1)[0] if request_path is not None else None
+        )
 
     @property
     def message(self) -> str:

@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // SearchDocumentsOptions carries the parameters for the SearchDocuments operation.
 type SearchDocumentsOptions struct {
 	/* ContentTypes The content types to match. */

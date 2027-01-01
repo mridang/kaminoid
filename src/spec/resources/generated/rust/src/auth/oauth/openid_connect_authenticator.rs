@@ -17,12 +17,12 @@ use std::time::{Duration, Instant};
 
 use crate::api_client::{ApiClient, RequestOptions};
 use crate::api_http_response::ResponseHeaders;
-use crate::clock::{Clock, SystemClock};
 use crate::auth::http_aware_authenticator::HttpAwareAuthenticator;
 use crate::auth::oauth::oauth2_authorization_code_authenticator::OAuth2AuthorizationCodeAuthenticator;
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::OAuth2TokenManager;
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
+use crate::clock::{Clock, SystemClock};
 use crate::errors::configuration_exception::ConfigurationException;
 use crate::errors::oauth2_token_exception::OAuth2TokenException;
 use crate::errors::serialization_exception::SerializationException;
@@ -84,16 +84,15 @@ fn parse_max_age(headers: &ResponseHeaders) -> u64 {
     if let Some(value) = headers.get("cache-control") {
         if let Some(idx) = value.to_ascii_lowercase().find("max-age=") {
             let rest = &value[idx + "max-age=".len()..];
-            let digits: String = rest
-                .chars()
-                .take_while(|c| c.is_ascii_digit())
-                .collect();
+            let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
             if !digits.is_empty() {
                 /* Only digits are left, so a failed parse is an overflow: that
                  * value is beyond the ceiling as well. */
                 return digits
                     .parse::<u64>()
-                    .map_or(MAX_DISCOVERY_MAX_AGE_SECONDS, |seconds| seconds.min(MAX_DISCOVERY_MAX_AGE_SECONDS));
+                    .map_or(MAX_DISCOVERY_MAX_AGE_SECONDS, |seconds| {
+                        seconds.min(MAX_DISCOVERY_MAX_AGE_SECONDS)
+                    });
             }
         }
     }
@@ -196,7 +195,9 @@ impl OpenIdConnectAuthenticator {
         let mut params = HashMap::new();
         params.insert("client_id".to_string(), self.client_id.clone());
         params.insert("client_secret".to_string(), self.client_secret.clone());
-        self.token_manager.revoke_token(revocation_url, &params, &HashMap::new()).await
+        self.token_manager
+            .revoke_token(revocation_url, &params, &HashMap::new())
+            .await
     }
 
     /// Builds the authorization URL using the discovered authorization endpoint.
@@ -233,7 +234,13 @@ impl OpenIdConnectAuthenticator {
         let client_id = self.client_id.clone();
         let clock = self.clock();
         let check = move |id_token: Option<&str>| {
-            validate_id_token(id_token, nonce.as_deref(), issuer.as_deref(), &client_id, clock.as_ref())
+            validate_id_token(
+                id_token,
+                nonce.as_deref(),
+                issuer.as_deref(),
+                &client_id,
+                clock.as_ref(),
+            )
         };
         delegate.exchange_code_checked(code, Some(&check)).await
     }
@@ -242,7 +249,8 @@ impl OpenIdConnectAuthenticator {
     /// its mutex, so a concurrent call or a cancelled await never loses it.
     fn current_delegate(
         &self,
-    ) -> Result<Arc<OAuth2AuthorizationCodeAuthenticator>, Box<dyn std::error::Error + Send + Sync>> {
+    ) -> Result<Arc<OAuth2AuthorizationCodeAuthenticator>, Box<dyn std::error::Error + Send + Sync>>
+    {
         self.delegate.lock().unwrap().clone().ok_or_else(|| {
             Box::new(ConfigurationException::InvalidState(
                 "OIDC delegate has not been resolved".to_string(),
@@ -279,9 +287,7 @@ impl OpenIdConnectAuthenticator {
     /// the token manager of this authenticator, so the exchanged session
     /// survives, as does a token restored before the first discovery. A failed rediscovery leaves the previous delegate and
     /// its expiry untouched and returns the error; the next call retries.
-    async fn resolve_delegate(
-        &self,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    async fn resolve_delegate(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         if self.delegate_is_fresh() {
             return Ok(());
         }
@@ -295,9 +301,7 @@ impl OpenIdConnectAuthenticator {
 
     /// Fetches the discovery document and installs a delegate for it. The
     /// caller holds `discovery_lock`.
-    async fn discover(
-        &self,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    async fn discover(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         let client = {
             let client_guard = self.api_client.lock().unwrap();
             client_guard
@@ -395,7 +399,9 @@ impl OpenIdConnectAuthenticator {
             .get("issuer")
             .and_then(|v| v.as_str())
             .filter(|issuer| {
-                expected.is_none_or(|prefix| issuer.trim_end_matches('/') == prefix.trim_end_matches('/'))
+                expected.is_none_or(|prefix| {
+                    issuer.trim_end_matches('/') == prefix.trim_end_matches('/')
+                })
             })
             .map(str::to_string)
             .ok_or_else(|| {
@@ -487,9 +493,9 @@ fn validate_id_token(
     }
     let audience_matches = match claims.get("aud") {
         Some(serde_json::Value::String(aud)) => aud == client_id,
-        Some(serde_json::Value::Array(entries)) => {
-            entries.iter().any(|entry| entry.as_str() == Some(client_id))
-        }
+        Some(serde_json::Value::Array(entries)) => entries
+            .iter()
+            .any(|entry| entry.as_str() == Some(client_id)),
         _ => false,
     };
     if !audience_matches {
@@ -562,7 +568,9 @@ impl Authenticator for OpenIdConnectAuthenticator {
         &'a self,
     ) -> Pin<Box<dyn Future<Output = HashMap<String, String>> + Send + 'a>> {
         Box::pin(async move {
-            self.try_auth_headers().await.unwrap_or_else(|_| HashMap::new())
+            self.try_auth_headers()
+                .await
+                .unwrap_or_else(|_| HashMap::new())
         })
     }
 
@@ -574,7 +582,10 @@ impl Authenticator for OpenIdConnectAuthenticator {
     ) -> Pin<
         Box<
             dyn Future<
-                    Output = Result<HashMap<String, String>, Box<dyn std::error::Error + Send + Sync>>,
+                    Output = Result<
+                        HashMap<String, String>,
+                        Box<dyn std::error::Error + Send + Sync>,
+                    >,
                 > + Send
                 + 'a,
         >,
@@ -604,9 +615,14 @@ impl Authenticator for OpenIdConnectAuthenticator {
         })
     }
 
-    fn invalidate_refused_token<'a>(&'a self, refused_token: &'a str) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+    fn invalidate_refused_token<'a>(
+        &'a self,
+        refused_token: &'a str,
+    ) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
         Box::pin(async move {
-            self.token_manager.invalidate_refused_token(refused_token).await;
+            self.token_manager
+                .invalidate_refused_token(refused_token)
+                .await;
             self.token_manager.is_exchanged()
         })
     }

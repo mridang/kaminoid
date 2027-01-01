@@ -107,5 +107,4 @@ defmodule PetstoreClient.Models.Boat do
       vessel_type: "String.t()"
     }
   end
-
 end

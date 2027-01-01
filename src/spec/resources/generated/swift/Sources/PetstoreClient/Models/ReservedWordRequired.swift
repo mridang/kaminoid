@@ -11,52 +11,52 @@ import Foundation
 
 /// A required property named after a keyword in Go and C#.
 public struct ReservedWordRequired: Codable, Sendable, Equatable, Hashable {
-    public let type: String
-    public let event: String
+  public let type: String
+  public let event: String
 
-    enum CodingKeys: String, CodingKey, CaseIterable {
-        case type = "type"
-        case event = "event"
-    }
+  enum CodingKeys: String, CodingKey, CaseIterable {
+    case type = "type"
+    case event = "event"
+  }
 
-    /// Creates a new ReservedWordRequired instance.
-    public init(type: String, event: String) {
-        self.type = type
-        self.event = event
-    }
+  /// Creates a new ReservedWordRequired instance.
+  public init(type: String, event: String) {
+    self.type = type
+    self.event = event
+  }
 
-    /// Returns a copy of this instance with the given properties replaced. A
-    /// property left out keeps its value; to clear an optional property pass
-    /// `.some(nil)`, since a bare `nil` also means "keep".
-    public func copy(type: String? = nil, event: String? = nil) -> ReservedWordRequired {
-        return ReservedWordRequired(type: type ?? self.type, event: event ?? self.event)
-    }
+  /// Returns a copy of this instance with the given properties replaced. A
+  /// property left out keeps its value; to clear an optional property pass
+  /// `.some(nil)`, since a bare `nil` also means "keep".
+  public func copy(type: String? = nil, event: String? = nil) -> ReservedWordRequired {
+    return ReservedWordRequired(type: type ?? self.type, event: event ?? self.event)
+  }
 
-    /// Decodes this instance from the given decoder.
-    ///
-    /// Required fields use `decode(_:forKey:)`; optional fields use
-    /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
-    /// payload but the schema declares a `default`, that default is applied —
-    /// matching the cross-language "apply schema default on deserialise"
-    /// expectation. An explicit JSON `null` is a provided value and is
-    /// preserved as `nil` rather than replaced by the default.
-    /// Unknown JSON keys are silently ignored — matching the cross-language
-    /// "discard extras on deserialise" expectation.
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        self.type = try container.decode(String.self, forKey: .type)
-        self.event = try container.decode(String.self, forKey: .event)
-    }
+  /// Decodes this instance from the given decoder.
+  ///
+  /// Required fields use `decode(_:forKey:)`; optional fields use
+  /// `decodeIfPresent(_:forKey:)`. When an optional field is ABSENT from the
+  /// payload but the schema declares a `default`, that default is applied —
+  /// matching the cross-language "apply schema default on deserialise"
+  /// expectation. An explicit JSON `null` is a provided value and is
+  /// preserved as `nil` rather than replaced by the default.
+  /// Unknown JSON keys are silently ignored — matching the cross-language
+  /// "discard extras on deserialise" expectation.
+  public init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    self.type = try container.decode(String.self, forKey: .type)
+    self.event = try container.decode(String.self, forKey: .event)
+  }
 
-    /// Encodes this instance, omitting nil optional fields from the JSON output.
-    ///
-    /// Uses `encodeIfPresent` for every optional property so that unset values
-    /// are dropped from the wire payload rather than emitted as `null` — matching
-    /// the cross-language "discard nulls on serialise" expectation. A nullable
-    /// property with a schema default writes its nil as `null` (D222).
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(ObjectSerializer.ordered(self.type), forKey: .type)
-        try container.encode(ObjectSerializer.ordered(self.event), forKey: .event)
-    }
+  /// Encodes this instance, omitting nil optional fields from the JSON output.
+  ///
+  /// Uses `encodeIfPresent` for every optional property so that unset values
+  /// are dropped from the wire payload rather than emitted as `null` — matching
+  /// the cross-language "discard nulls on serialise" expectation. A nullable
+  /// property with a schema default writes its nil as `null` (D222).
+  public func encode(to encoder: Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(ObjectSerializer.ordered(self.type), forKey: .type)
+    try container.encode(ObjectSerializer.ordered(self.event), forKey: .event)
+  }
 }

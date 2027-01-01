@@ -9,6 +9,12 @@
 
 package com.example.petstore
 
+import com.example.petstore.api.PetApi
+import com.example.petstore.api.StoreApi
+import com.example.petstore.api.options.ListPetCatalogOptions
+import com.example.petstore.api.options.ListPetFeedOptions
+import com.example.petstore.auth.Authenticator
+import com.example.petstore.errors.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -22,16 +28,9 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import com.example.petstore.api.PetApi
-import com.example.petstore.api.StoreApi
-import com.example.petstore.api.options.ListPetCatalogOptions
-import com.example.petstore.api.options.ListPetFeedOptions
-import com.example.petstore.auth.Authenticator
-import com.example.petstore.errors.*
 
 /** Tests of the paged lists: the pages of the generated `...Pages` methods and the factories behind them. */
 class PaginatorTest {
-
     /** One request a paged-list server saw: the path, the decoded query and the headers (lower-cased names). */
     class SeenRequest(
         val path: String,
@@ -97,7 +96,11 @@ class PaginatorTest {
             val bytes = reply.body.toByteArray(Charsets.UTF_8)
             val head = StringBuilder("HTTP/1.1 ${reply.status} Test\r\nContent-Type: application/json\r\n")
             for ((name, value) in reply.headers) {
-                head.append(name).append(": ").append(value).append("\r\n")
+                head
+                    .append(name)
+                    .append(": ")
+                    .append(value)
+                    .append("\r\n")
             }
             head.append("Content-Length: ${bytes.size}\r\nConnection: close\r\n\r\n")
             val out = socket.getOutputStream()
@@ -139,7 +142,14 @@ class PaginatorTest {
         transport: TransportOptions = TransportOptions.builder().maxRetries(0).build(),
         defaultHeaders: Map<String, String> = emptyMap(),
     ): PetApi =
-        PetApi(DefaultApiClient(transport), Configuration.builder().baseUrl(server.url()).defaultHeaders(defaultHeaders).build())
+        PetApi(
+            DefaultApiClient(transport),
+            Configuration
+                .builder()
+                .baseUrl(server.url())
+                .defaultHeaders(defaultHeaders)
+                .build(),
+        )
 
     private fun feedServer(
         pages: Int,
@@ -241,7 +251,13 @@ class PaginatorTest {
     fun theNextRequestIsSentOnlyWhenTheConsumerAsksForMoreItems() {
         catalogServer(3, 2).use { server ->
             val sizes = mutableListOf<Int>()
-            runBlocking { petApi(server).listPetCatalogPages().items().take(3).collect { sizes.add(server.seen.size) } }
+            runBlocking {
+                petApi(server)
+                    .listPetCatalogPages()
+                    .items()
+                    .take(3)
+                    .collect { sizes.add(server.seen.size) }
+            }
             assertEquals(listOf(1, 1, 2), sizes, "the third item needed the second page and nothing was read ahead")
         }
     }
@@ -403,7 +419,14 @@ class PaginatorTest {
     fun resumingWithTheNextCursorOfAPageContinuesWithTheFollowingPage() {
         catalogServer(3, 1).use { server ->
             val api = petApi(server)
-            val resume = runBlocking { api.listPetCatalogPages().pages().first().nextCursor }
+            val resume =
+                runBlocking {
+                    api
+                        .listPetCatalogPages()
+                        .pages()
+                        .first()
+                        .nextCursor
+                }
             assertEquals("c1", resume)
             assertEquals(
                 listOf("p1-0", "p2-0"),
@@ -503,9 +526,28 @@ class PaginatorTest {
     @DisplayName("stopping early sends no further request and leaves nothing to close")
     fun stoppingEarlySendsNoFurtherRequestAndLeavesNothingToClose() {
         catalogServer(3, 2).use { server ->
-            assertEquals("p0-0", runBlocking { petApi(server).listPetCatalogPages().items().first().name })
+            assertEquals(
+                "p0-0",
+                runBlocking {
+                    petApi(server)
+                        .listPetCatalogPages()
+                        .items()
+                        .first()
+                        .name
+                },
+            )
             assertEquals(1, server.seen.size)
-            assertEquals(2, runBlocking { petApi(server).listPetCatalogPages().items().take(2).toList().size })
+            assertEquals(
+                2,
+                runBlocking {
+                    petApi(server)
+                        .listPetCatalogPages()
+                        .items()
+                        .take(2)
+                        .toList()
+                        .size
+                },
+            )
             assertEquals(2, server.seen.size, "take(2) read exactly one more page")
             assertFalse(AutoCloseable::class.java.isAssignableFrom(Paginator::class.java))
         }
@@ -518,7 +560,15 @@ class PaginatorTest {
         PagedServer { request, _ ->
             if (request.param("cursor") == null) Reply.ok(catalogBody(0, 1, 2)) else Reply.ok(catalogBody(1, 1, 2)).after(8000)
         }.use { server ->
-            val api = petApi(server, TransportOptions.builder().maxRetries(0).timeout(20000).build())
+            val api =
+                petApi(
+                    server,
+                    TransportOptions
+                        .builder()
+                        .maxRetries(0)
+                        .timeout(20000)
+                        .build(),
+                )
             runBlocking {
                 var failure: Throwable? = null
                 val job =
@@ -647,7 +697,11 @@ class PaginatorTest {
         }
     }
 
-    private fun pagesMethodsOf(type: Class<*>): Set<String> = type.methods.map { it.name }.filter { it.endsWith("Pages") }.toSortedSet()
+    private fun pagesMethodsOf(type: Class<*>): Set<String> =
+        type.methods
+            .map { it.name }
+            .filter { it.endsWith("Pages") }
+            .toSortedSet()
 
     @Test
     @Tag("pagination024")
@@ -690,7 +744,10 @@ class PaginatorTest {
     @Tag("pagination026")
     @DisplayName("the generator option overrides inference and can switch an operation or the feature off")
     fun theGeneratorOptionOverridesInferenceAndCanSwitchAnOperationOrTheFeatureOff() {
-        val names = PetApi::class.java.methods.map { it.name }.toSet()
+        val names =
+            PetApi::class.java.methods
+                .map { it.name }
+                .toSet()
         assertTrue("listPetEventsPages" in names, "an operation the option names is paged")
         assertFalse("listPetArchivePages" in names, "an operation the option sets to none is not")
         assertTrue("listPetArchive" in names, "its base method remains")

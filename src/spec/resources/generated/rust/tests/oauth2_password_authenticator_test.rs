@@ -14,6 +14,8 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
+use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
+use base64::Engine as _;
 use petstore::api_client::{ApiClient, RequestBody};
 use petstore::api_http_response::ApiHttpResponse;
 use petstore::auth::oauth::client_auth_method::ClientAuthMethod;
@@ -21,8 +23,6 @@ use petstore::auth::oauth::{LegacyAuthPasswordAuthenticator, OAuth2PasswordAuthe
 use petstore::auth::Authenticator;
 use petstore::auth::HttpAwareAuthenticator;
 use petstore::ConfigurationException;
-use base64::engine::general_purpose::STANDARD as BASE64_STANDARD;
-use base64::Engine as _;
 
 struct FakeApiClient {
     responses: Mutex<Vec<ApiHttpResponse>>,
@@ -50,7 +50,11 @@ impl FakeApiClient {
 
     fn enqueue(&self, body: &str, status_code: u16) {
         let mut responses = self.responses.lock().unwrap();
-        responses.push(ApiHttpResponse::new(status_code, body.to_string(), petstore::ResponseHeaders::default()));
+        responses.push(ApiHttpResponse::new(
+            status_code,
+            body.to_string(),
+            petstore::ResponseHeaders::default(),
+        ));
     }
 
     fn last_body(&self) -> Option<String> {
@@ -69,7 +73,13 @@ impl ApiClient for FakeApiClient {
         url: &str,
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         {
             let mut last_url = self.last_url.lock().unwrap();
             *last_url = Some(url.to_string());
@@ -101,7 +111,8 @@ fn create_authenticator() -> OAuth2PasswordAuthenticator {
         "testpass",
         vec!["read".to_string(), "write".to_string()],
         "",
-    ).expect("a valid authenticator")
+    )
+    .expect("a valid authenticator")
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -215,14 +226,17 @@ async fn basic_auth_url_encodes_client_id_and_secret() {
         "testpass",
         vec!["read".to_string()],
         "",
-    ).expect("a valid authenticator")
+    )
+    .expect("a valid authenticator")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
 
     let headers = client.last_headers().expect("should have headers");
-    let auth_header = headers.get("Authorization").expect("should have Authorization header");
+    let auth_header = headers
+        .get("Authorization")
+        .expect("should have Authorization header");
     assert!(auth_header.starts_with("Basic "));
     let encoded = &auth_header["Basic ".len()..];
     let decoded_bytes = BASE64_STANDARD.decode(encoded).expect("base64 decode");
@@ -253,8 +267,11 @@ async fn the_password_scheme_wrapper_sends_the_spec_scopes_and_urls() {
         Some("secret"),
         Some("user"),
         Some("pass"),
-    ).unwrap();
-    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
+    )
+    .unwrap();
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
 
     auth.auth_headers().await;
 
@@ -271,7 +288,10 @@ async fn the_password_scheme_wrapper_sends_the_spec_scopes_and_urls() {
 /* bhv: authoauthtwopassword020 */
 async fn without_a_refresh_url_the_refresh_grant_also_goes_to_token_url() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = OAuth2PasswordAuthenticator::new(
         "https://api.example.com",
@@ -282,7 +302,8 @@ async fn without_a_refresh_url_the_refresh_grant_also_goes_to_token_url() {
         "testpass",
         vec!["read".to_string()],
         "",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
@@ -303,11 +324,17 @@ async fn without_a_refresh_url_the_refresh_grant_also_goes_to_token_url() {
 /* bhv: authoauthtwopassword017 */
 async fn the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url() {
     for (refresh_url, expected_refresh_target) in [
-        ("https://auth.example.com/refresh", "https://auth.example.com/refresh"),
+        (
+            "https://auth.example.com/refresh",
+            "https://auth.example.com/refresh",
+        ),
         ("", "https://auth.example.com/token"),
     ] {
         let client = Arc::new(FakeApiClient::new());
-        client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+        client.enqueue(
+            r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+            200,
+        );
         client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
         let mut auth = OAuth2PasswordAuthenticator::new(
             "https://api.example.com",
@@ -318,7 +345,8 @@ async fn the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url(
             "testpass",
             vec!["read".to_string()],
             refresh_url,
-        ).expect("a valid authenticator");
+        )
+        .expect("a valid authenticator");
         auth.set_api_client(client.clone());
 
         auth.auth_headers().await;
@@ -342,7 +370,10 @@ async fn the_first_grant_goes_to_token_url_and_the_refresh_grant_to_refresh_url(
 /* bhv: authoauthtwopassword022 */
 async fn the_password_wrapper_sends_the_first_grant_to_the_token_url_and_refreshes_at_its_url() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = LegacyAuthPasswordAuthenticator::new(
         "https://api.example.com",
@@ -350,8 +381,11 @@ async fn the_password_wrapper_sends_the_first_grant_to_the_token_url_and_refresh
         Some("secret"),
         Some("user"),
         Some("pass"),
-    ).unwrap();
-    auth.as_http_aware_mut().expect("http aware").set_api_client(client.clone());
+    )
+    .unwrap();
+    auth.as_http_aware_mut()
+        .expect("http aware")
+        .set_api_client(client.clone());
 
     auth.auth_headers().await;
     auth.auth_headers().await;
@@ -381,7 +415,8 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
         "testpass",
         vec!["read".to_string()],
         "",
-    ).expect("a valid authenticator")
+    )
+    .expect("a valid authenticator")
     .with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
 
@@ -389,7 +424,8 @@ async fn basic_auth_keeps_the_unreserved_tilde_literal_and_percent_encodes_reser
 
     let headers = client.last_headers().expect("should have headers");
     let encoded = &headers.get("Authorization").expect("Authorization header")["Basic ".len()..];
-    let decoded = String::from_utf8(BASE64_STANDARD.decode(encoded).expect("base64")).expect("utf8");
+    let decoded =
+        String::from_utf8(BASE64_STANDARD.decode(encoded).expect("base64")).expect("utf8");
     assert_eq!("id~1-2_3.4%2A5%216%277%288%29:s+ecret", decoded);
 }
 
@@ -405,7 +441,11 @@ async fn sends_scopes_with_spaces_as_plus_in_the_token_body() {
     auth.auth_headers().await;
 
     let body = client.last_body().expect("should have body");
-    assert!(body.split('&').any(|pair| pair == "scope=read+write"), "{}", body);
+    assert!(
+        body.split('&').any(|pair| pair == "scope=read+write"),
+        "{}",
+        body
+    );
 }
 
 /// The redacted representation shows every non-secret field.
@@ -428,7 +468,10 @@ scopes: [\"read\", \"write\"], client_auth_method: Body }",
 /* bhv: authoauthtwopassword009 */
 async fn refresh_in_body_mode_carries_the_client_credentials() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
@@ -451,7 +494,10 @@ async fn refresh_in_body_mode_carries_the_client_credentials() {
 /* bhv: authoauthtwopassword008 */
 async fn refresh_in_basic_mode_carries_the_basic_header_and_no_client_id() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = create_authenticator().with_client_auth_method(ClientAuthMethod::Basic);
     auth.set_api_client(client.clone());
@@ -465,7 +511,10 @@ async fn refresh_in_basic_mode_carries_the_basic_header_and_no_client_id() {
     );
     let headers = client.last_headers().expect("should have headers");
     assert_eq!(
-        Some(&format!("Basic {}", BASE64_STANDARD.encode("my-client-id:my-client-secret"))),
+        Some(&format!(
+            "Basic {}",
+            BASE64_STANDARD.encode("my-client-id:my-client-secret")
+        )),
         headers.get("Authorization")
     );
 }
@@ -476,7 +525,10 @@ async fn refresh_in_basic_mode_carries_the_basic_header_and_no_client_id() {
 /* bhv: authoauthtwopassword006 */
 async fn the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_the_token_url() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     client.enqueue(r#"{"access_token":"tok3","expires_in":3600}"#, 200);
     let mut auth = OAuth2PasswordAuthenticator::new(
@@ -488,13 +540,20 @@ async fn the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_th
         "testpass",
         vec![],
         "https://auth.example.com/refresh",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
-    let headers = auth.try_auth_headers().await.expect("the password grant succeeds");
+    let headers = auth
+        .try_auth_headers()
+        .await
+        .expect("the password grant succeeds");
 
-    assert_eq!(Some(&"Bearer tok3".to_string()), headers.get("Authorization"));
+    assert_eq!(
+        Some(&"Bearer tok3".to_string()),
+        headers.get("Authorization")
+    );
     assert_eq!(
         vec![
             "https://auth.example.com/token".to_string(),
@@ -504,7 +563,10 @@ async fn the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_th
         client.urls()
     );
     assert!(
-        client.last_body().unwrap_or_default().starts_with("grant_type=password&"),
+        client
+            .last_body()
+            .unwrap_or_default()
+            .starts_with("grant_type=password&"),
         "{:?}",
         client.last_body()
     );
@@ -516,7 +578,10 @@ async fn the_password_refresh_grant_goes_to_the_refresh_url_and_falls_back_to_th
 /* bhv: authoauthtwopassword010 */
 async fn rejected_refresh_re_runs_the_password_grant() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     client.enqueue(r#"{"access_token":"tok3","expires_in":3600}"#, 200);
     let mut auth = OAuth2PasswordAuthenticator::new(
@@ -528,13 +593,20 @@ async fn rejected_refresh_re_runs_the_password_grant() {
         "testpass",
         vec![],
         "https://auth.example.com/refresh",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
-    let headers = auth.try_auth_headers().await.expect("the password grant succeeds");
+    let headers = auth
+        .try_auth_headers()
+        .await
+        .expect("the password grant succeeds");
 
-    assert_eq!(Some(&"Bearer tok3".to_string()), headers.get("Authorization"));
+    assert_eq!(
+        Some(&"Bearer tok3".to_string()),
+        headers.get("Authorization")
+    );
     assert_eq!(
         vec![
             "https://auth.example.com/token".to_string(),
@@ -544,7 +616,10 @@ async fn rejected_refresh_re_runs_the_password_grant() {
         client.urls()
     );
     assert!(
-        client.last_body().unwrap_or_default().starts_with("grant_type=password&"),
+        client
+            .last_body()
+            .unwrap_or_default()
+            .starts_with("grant_type=password&"),
         "{:?}",
         client.last_body()
     );
@@ -556,7 +631,10 @@ async fn rejected_refresh_re_runs_the_password_grant() {
 /* bhv: authoauthtwopassword004 */
 async fn invalidate_access_token_keeps_the_refresh_token_and_refreshes_with_it() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = create_authenticator();
     auth.set_api_client(client.clone());
@@ -565,9 +643,16 @@ async fn invalidate_access_token_keeps_the_refresh_token_and_refreshes_with_it()
     assert!(auth.invalidate_access_token().await);
     let headers = auth.try_auth_headers().await.expect("the refresh succeeds");
 
-    assert_eq!(Some(&"Bearer tok2".to_string()), headers.get("Authorization"));
+    assert_eq!(
+        Some(&"Bearer tok2".to_string()),
+        headers.get("Authorization")
+    );
     let body = client.last_body().expect("should have body");
-    assert!(body.starts_with("grant_type=refresh_token&refresh_token=ref1&"), "{}", body);
+    assert!(
+        body.starts_with("grant_type=refresh_token&refresh_token=ref1&"),
+        "{}",
+        body
+    );
 }
 
 /// The token request keeps ~ literal and percent-encodes * ! ' ( ) in the
@@ -588,15 +673,25 @@ async fn the_password_token_body_keeps_tilde_literal_and_percent_encodes_reserve
         &secret_value,
         vec![],
         "",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
 
     let body = client.last_body().expect("should have body");
-    assert!(body.split('&').any(|pair| pair == "username=u~%2A%21%27%28%29"), "{}", body);
+    assert!(
+        body.split('&')
+            .any(|pair| pair == "username=u~%2A%21%27%28%29"),
+        "{}",
+        body
+    );
     let expected_pair = ["password=p", "~%2A%21%27%28%29"].concat();
-    assert!(body.split('&').any(|pair| pair == expected_pair), "{}", body);
+    assert!(
+        body.split('&').any(|pair| pair == expected_pair),
+        "{}",
+        body
+    );
 }
 
 /// The password grant body is written in the canonical key order on every run.
@@ -621,7 +716,10 @@ async fn the_password_grant_token_request_body_uses_a_fixed_parameter_order() {
 /* bhv: auth051 */
 async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_url() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let mut auth = OAuth2PasswordAuthenticator::new(
         "https://api.example.com",
@@ -632,11 +730,14 @@ async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_
         "testpass",
         vec!["read".to_string(), "write".to_string()],
         "https://auth.example.com/refresh",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
     auth.set_api_client(client.clone());
 
     auth.auth_headers().await;
-    let grant_body = client.last_body().expect("the password grant must send a body");
+    let grant_body = client
+        .last_body()
+        .expect("the password grant must send a body");
     assert!(grant_body.contains("grant_type=password"), "{}", grant_body);
     assert!(grant_body.contains("scope=read+write"), "{}", grant_body);
     auth.auth_headers().await;
@@ -649,17 +750,46 @@ async fn the_password_grant_posts_to_the_token_url_and_refreshes_at_the_refresh_
         client.urls()
     );
     let refresh_body = client.last_body().expect("the refresh must send a body");
-    assert!(refresh_body.contains("grant_type=refresh_token"), "{}", refresh_body);
+    assert!(
+        refresh_body.contains("grant_type=refresh_token"),
+        "{}",
+        refresh_body
+    );
 }
 
 #[test]
 /* bhv: authoauthtwopassword951 */
-fn a_client_id_client_secret_username_or_password_with_a_control_character_is_refused_when_the_authenticator_is_built() {
+fn a_client_id_client_secret_username_or_password_with_a_control_character_is_refused_when_the_authenticator_is_built(
+) {
     for (id, secret, user, pass, credential) in [
-        ("a\r\nb", "my-client-secret", "testuser", "testpass", "client id"),
-        ("my-client-id", "a\nb", "testuser", "testpass", "client secret"),
-        ("my-client-id", "my-client-secret", "a\0b", "testpass", "username"),
-        ("my-client-id", "my-client-secret", "testuser", "a\r\nb", "password"),
+        (
+            "a\r\nb",
+            "my-client-secret",
+            "testuser",
+            "testpass",
+            "client id",
+        ),
+        (
+            "my-client-id",
+            "a\nb",
+            "testuser",
+            "testpass",
+            "client secret",
+        ),
+        (
+            "my-client-id",
+            "my-client-secret",
+            "a\0b",
+            "testpass",
+            "username",
+        ),
+        (
+            "my-client-id",
+            "my-client-secret",
+            "testuser",
+            "a\r\nb",
+            "password",
+        ),
     ] {
         let refused = OAuth2PasswordAuthenticator::new(
             "https://api.example.com",
@@ -692,7 +822,9 @@ async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_ma
     let saved = Arc::new(Mutex::new(Vec::new()));
     let sink = saved.clone();
     auth.set_token_listener(Some(Arc::new(move |token| {
-        sink.lock().unwrap().push(token.access_token.expose().to_string());
+        sink.lock()
+            .unwrap()
+            .push(token.access_token.expose().to_string());
         Box::pin(std::future::ready(Ok(())))
     })));
 
@@ -701,12 +833,19 @@ async fn the_token_parameters_the_listener_and_the_revocation_reach_the_token_ma
     assert!(grant.ends_with("&audience=a"), "{}", grant);
     assert_eq!(vec!["tok1".to_string()], *saved.lock().unwrap());
 
-    auth.revoke_token(Some("https://auth.example.com/revoke")).await.expect("the revocation succeeds");
-    assert_eq!(Some("https://auth.example.com/revoke"), client.urls().last().map(String::as_str));
+    auth.revoke_token(Some("https://auth.example.com/revoke"))
+        .await
+        .expect("the revocation succeeds");
+    assert_eq!(
+        Some("https://auth.example.com/revoke"),
+        client.urls().last().map(String::as_str)
+    );
     assert_eq!(
         Some("client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token"),
         client.last_body().as_deref()
     );
-    let headers = client.last_headers().expect("the revocation must send headers");
+    let headers = client
+        .last_headers()
+        .expect("the revocation must send headers");
     assert_eq!(None, headers.get("Authorization").cloned());
 }

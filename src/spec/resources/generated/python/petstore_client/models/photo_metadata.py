@@ -9,28 +9,22 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import OffsetDateTime
-from pydantic import StrictBool
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import Optional, Union
+
+from pydantic import ConfigDict, Field, StrictBool, StrictStr
+
+from petstore_client._types import ApiModel, OffsetDateTime, hash_model
+
 
 class PhotoMetadata(ApiModel):
     """
     PhotoMetadata
     """
 
-    caption: Optional[StrictStr] = Field(default=None, alias='caption')
-    is_primary: Optional[StrictBool] = Field(default=None, alias='isPrimary')
-    taken_at: Optional[OffsetDateTime] = Field(default=None, alias='takenAt')
-    location: Optional[PhotoMetadataLocation] = Field(default=None, alias='location')
+    caption: Optional[StrictStr] = Field(default=None, alias="caption")
+    is_primary: Optional[StrictBool] = Field(default=None, alias="isPrimary")
+    taken_at: Optional[OffsetDateTime] = Field(default=None, alias="takenAt")
+    location: Optional[PhotoMetadataLocation] = Field(default=None, alias="location")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -45,18 +39,19 @@ class PhotoMetadata(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.photo_metadata_location import PhotoMetadataLocationDict
 
 PhotoMetadataDict = typing.TypedDict(
-    'PhotoMetadataDict',
+    "PhotoMetadataDict",
     {
-        'caption': 'Optional[StrictStr]',
-        'isPrimary': 'Optional[StrictBool]',
-        'takenAt': 'Optional[OffsetDateTime]',
-        'location': 'Optional[Union[PhotoMetadataLocation, PhotoMetadataLocationDict]]',
+        "caption": "Optional[StrictStr]",
+        "isPrimary": "Optional[StrictBool]",
+        "takenAt": "Optional[OffsetDateTime]",
+        "location": "Optional[Union[PhotoMetadataLocation, PhotoMetadataLocationDict]]",
     },
     total=False,
 )

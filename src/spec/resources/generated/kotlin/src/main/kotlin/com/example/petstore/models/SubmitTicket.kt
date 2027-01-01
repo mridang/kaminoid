@@ -13,44 +13,43 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class SubmitTicket(
-  /**
-   * The `subject` property.
-   *
-   * Example: `Broken latch`
-   */
-  @SerialName("subject")
-  val subject: String,
-  /**
-   * The `replyChannels` property.
-   */
-  @SerialName("reply_channels")
-  val replyChannels: List<ReplyChannelsEnum>? = listOf(ReplyChannelsEnum.AUDIO),
+    /**
+     * The `subject` property.
+     *
+     * Example: `Broken latch`
+     */
+    @SerialName("subject")
+    val subject: String,
+    /**
+     * The `replyChannels` property.
+     */
+    @SerialName("reply_channels")
+    val replyChannels: List<ReplyChannelsEnum>? = listOf(ReplyChannelsEnum.AUDIO),
 ) {
+    @Serializable
+    enum class ReplyChannelsEnum(
+        val value: String,
+    ) {
+        @SerialName("text")
+        TEXT("text"),
 
-  @Serializable
-  enum class ReplyChannelsEnum(val value: String) {
-    @SerialName("text")
-    TEXT("text"),
-    @SerialName("audio")
-    AUDIO("audio");
+        @SerialName("audio")
+        AUDIO("audio"),
+        ;
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    companion object {
-      fun fromValue(value: String): ReplyChannelsEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum ReplyChannelsEnum")
+        companion object {
+            fun fromValue(value: String): ReplyChannelsEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum ReplyChannelsEnum")
+        }
     }
-  }
 }

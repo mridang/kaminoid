@@ -43,10 +43,15 @@ defmodule PetstoreClient.Auth.BearerAuthenticator do
       and returns the token, so a token that rotates is always read fresh.
 
   """
-  @spec new(String.t(), String.t() | PetstoreClient.SecretString.t() | nil | (-> String.t())) :: t()
+  @spec new(String.t(), String.t() | PetstoreClient.SecretString.t() | nil | (-> String.t())) ::
+          t()
   def new(host, token) do
     token = PetstoreClient.Auth.BaseAuthenticator.credential(token, "TOKEN")
-    token = if is_function(token, 0), do: token, else: PetstoreClient.SecretString.new(validate_token!(token))
+
+    token =
+      if is_function(token, 0),
+        do: token,
+        else: PetstoreClient.SecretString.new(validate_token!(token))
 
     %__MODULE__{
       host: host,
@@ -76,7 +81,10 @@ defmodule PetstoreClient.Auth.BearerAuthenticator do
   end
 
   defp current_token(provider) when is_function(provider, 0), do: validate_token!(provider.())
-  defp current_token(%{__struct__: PetstoreClient.SecretString} = token), do: PetstoreClient.SecretString.expose(token)
+
+  defp current_token(%{__struct__: PetstoreClient.SecretString} = token),
+    do: PetstoreClient.SecretString.expose(token)
+
   defp current_token(token), do: token
 
   @impl true
@@ -93,6 +101,7 @@ defmodule PetstoreClient.Auth.BearerAuthenticator do
       case token do
         <<head::binary-size(7), rest::binary>> ->
           if String.downcase(head) == "bearer ", do: rest, else: token
+
         _ ->
           token
       end

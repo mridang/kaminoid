@@ -21,10 +21,7 @@ class AddPetPhotosRequest {
 
   final PhotoMetadata metadata;
 
-  const AddPetPhotosRequest({
-    required this.files,
-    required this.metadata,
-  });
+  const AddPetPhotosRequest({required this.files, required this.metadata});
 
   /// Creates a [AddPetPhotosRequest] from a JSON map.
   factory AddPetPhotosRequest.fromJson(Map<String, dynamic> json) {
@@ -45,10 +42,20 @@ class AddPetPhotosRequest {
       throw missingField(json, 'metadata', 'AddPetPhotosRequest');
     }
     try {
-    return AddPetPhotosRequest(
-      files: decodeAt('files', () => deserializeArray(json['files'] as List, (Object? e) => e as Uint8List)),
-      metadata: decodeAt('metadata', () => PhotoMetadata.fromJson(json['metadata'] as Map<String, dynamic>)),
-    );
+      return AddPetPhotosRequest(
+        files: decodeAt(
+          'files',
+          () => deserializeArray(
+            json['files'] as List,
+            (Object? e) => e as Uint8List,
+          ),
+        ),
+        metadata: decodeAt(
+          'metadata',
+          () =>
+              PhotoMetadata.fromJson(json['metadata'] as Map<String, dynamic>),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('AddPetPhotosRequest', e);
     }
@@ -95,12 +102,14 @@ class AddPetPhotosRequest {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(files), metadata]);
+  int get hashCode =>
+      Object.hashAll([const DeepCollectionEquality().hash(files), metadata]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'AddPetPhotosRequest(files: $files, metadata: $metadata)';
+  String toString() =>
+      'AddPetPhotosRequest(files: $files, metadata: $metadata)';
 }

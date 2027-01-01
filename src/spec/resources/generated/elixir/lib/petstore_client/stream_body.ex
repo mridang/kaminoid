@@ -65,11 +65,20 @@ defmodule PetstoreClient.StreamBody do
     # Linked, so that an owner still waiting for the headers (or for the next
     # piece of the body) goes down with the process that opened it, whatever
     # way that process ended.
-    {owner, monitor} = :erlang.spawn_opt(fn -> run(caller, ref, spec, clock) end, [:link, :monitor])
+    {owner, monitor} =
+      :erlang.spawn_opt(fn -> run(caller, ref, spec, clock) end, [:link, :monitor])
+
     register(spec.owners, owner)
 
     await_head(
-      %{ref: ref, owner: owner, monitor: monitor, owners: spec.owners, tokens: Map.get(spec, :cancellation_token, []), clock: clock},
+      %{
+        ref: ref,
+        owner: owner,
+        monitor: monitor,
+        owners: spec.owners,
+        tokens: Map.get(spec, :cancellation_token, []),
+        clock: clock
+      },
       deadline
     )
   end
@@ -257,7 +266,8 @@ defmodule PetstoreClient.StreamBody do
         {ref,
          {:error,
           PetstoreClient.Errors.NetworkException.exception(
-            message: "The request stopped before the response headers arrived: #{inspect({kind, reason})}",
+            message:
+              "The request stopped before the response headers arrived: #{inspect({kind, reason})}",
             status_code: 0
           )}}
       )
@@ -296,14 +306,20 @@ defmodule PetstoreClient.StreamBody do
   # Once the body is decoded the headers no longer describe it, so
   # Content-Encoding and Content-Length are dropped.
   defp shown_headers(headers, nil), do: headers
-  defp shown_headers(headers, _decoder), do: PetstoreClient.ResponseHeaders.drop(headers, ["content-encoding", "content-length"])
+
+  defp shown_headers(headers, _decoder),
+    do: PetstoreClient.ResponseHeaders.drop(headers, ["content-encoding", "content-length"])
 
   defp declared_length(method, status, headers) do
-    chunked? = (PetstoreClient.ResponseHeaders.get(headers, "transfer-encoding") || "") |> String.downcase() |> String.contains?("chunked")
+    chunked? =
+      (PetstoreClient.ResponseHeaders.get(headers, "transfer-encoding") || "")
+      |> String.downcase()
+      |> String.contains?("chunked")
 
     with false <- chunked?,
          false <- method == :head or status in [204, 304] or status < 200,
-         value when is_binary(value) <- PetstoreClient.ResponseHeaders.get(headers, "content-length"),
+         value when is_binary(value) <-
+           PetstoreClient.ResponseHeaders.get(headers, "content-length"),
          {length, ""} <- Integer.parse(String.trim(value)) do
       length
     else
@@ -462,7 +478,8 @@ defmodule PetstoreClient.StreamBody do
         decode_zlib(state, label, window_bits, data)
 
       {:unsupported, label} ->
-        {:error, decode_error("Unsupported Content-Encoding '#{label}' for a streamed body", state, nil)}
+        {:error,
+         decode_error("Unsupported Content-Encoding '#{label}' for a streamed body", state, nil)}
 
       {:open, label, zstream} ->
         inflate(state, label, zstream, data)
@@ -478,10 +495,21 @@ defmodule PetstoreClient.StreamBody do
   defp inflate(state, label, zstream, data) do
     {:ok, state, IO.iodata_to_binary(:zlib.inflate(zstream, data))}
   rescue
-    error -> {:error, decode_error("Failed to decompress #{label} response body: #{Exception.message(error)}", state, error)}
+    error ->
+      {:error,
+       decode_error(
+         "Failed to decompress #{label} response body: #{Exception.message(error)}",
+         state,
+         error
+       )}
   catch
     kind, reason ->
-      {:error, decode_error("Failed to decompress #{label} response body: #{inspect({kind, reason})}", state, nil)}
+      {:error,
+       decode_error(
+         "Failed to decompress #{label} response body: #{inspect({kind, reason})}",
+         state,
+         nil
+       )}
   end
 
   defp decode_error(message, state, cause) do
@@ -498,8 +526,14 @@ defmodule PetstoreClient.StreamBody do
   # connection was already handed back, so there is nothing to cancel.
   defp finish_body(state) do
     if is_integer(state.declared) and state.wire < state.declared do
-      truncated = "The response body ended after #{state.wire} of the #{state.declared} bytes its Content-Length declared"
-      finish(state, {:error, PetstoreClient.Errors.StreamException.exception(message: truncated, status_code: 0)})
+      truncated =
+        "The response body ended after #{state.wire} of the #{state.declared} bytes its Content-Length declared"
+
+      finish(
+        state,
+        {:error,
+         PetstoreClient.Errors.StreamException.exception(message: truncated, status_code: 0)}
+      )
     else
       release_decoder(state)
       %{state | terminal: :done, decoder: nil}
@@ -522,7 +556,10 @@ defmodule PetstoreClient.StreamBody do
 
   defp abort(state) do
     release_decoder(state)
-    if state.mode == :async and state.terminal == nil, do: Req.cancel_async_response(state.response)
+
+    if state.mode == :async and state.terminal == nil,
+      do: Req.cancel_async_response(state.response)
+
     :ok
   catch
     _kind, _reason -> :ok
@@ -563,5 +600,6 @@ defmodule PetstoreClient.StreamBody do
 
   defp closed_error, do: RuntimeError.exception(PetstoreClient.DefaultApiClient.closed_message())
 
-  defp closed_by_caller, do: RuntimeError.exception("The response body has been closed and can no longer be read")
+  defp closed_by_caller,
+    do: RuntimeError.exception("The response body has been closed and can no longer be read")
 end

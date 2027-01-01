@@ -155,7 +155,8 @@ defmodule PetstoreClient.ByteStream do
   end
 
   defimpl Enumerable do
-    def reduce(stream, acc, fun), do: Enumerable.reduce(PetstoreClient.ByteStream.chunks(stream), acc, fun)
+    def reduce(stream, acc, fun),
+      do: Enumerable.reduce(PetstoreClient.ByteStream.chunks(stream), acc, fun)
 
     def count(_stream), do: {:error, __MODULE__}
 

@@ -51,10 +51,10 @@ const (
 // The hook writes traceparent itself, with its propagator, so the header names
 // the client span as its parent.
 type Hook struct {
-	tracer      trace.Tracer
-	count       metric.Int64Counter
-	duration    metric.Float64Histogram
-	propagator  propagation.TextMapPropagator
+	tracer     trace.Tracer
+	count      metric.Int64Counter
+	duration   metric.Float64Histogram
+	propagator propagation.TextMapPropagator
 }
 
 // Option configures New.

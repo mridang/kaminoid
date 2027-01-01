@@ -38,390 +38,392 @@ import Foundation
 /// ``description`` shows the status code and the lines (records or parts) read,
 /// never the content.
 public final class JsonLinesStream<T: Sendable>: AsyncSequence, @unchecked Sendable {
-    public typealias Element = T
+  public typealias Element = T
 
-    private let source: ByteStream
-    private let lines: LineReader
-    private let decode: @Sendable (String) throws -> T
-    private let method: String
-    private let path: String
-    private let lock = NSLock()
-    private var lineNumber = 0
-    private var finished = false
-    private let recordSeparated: Bool
-    private var record: String?
-    private var recordNumber = 0
-    private var sawRecordSeparator = false
-    private let maxLineBytes: Int
-    private var modeChosen = false
-    private var multipart = false
-    private var multipartBoundary = ""
-    private var partOpen = false
-    private var partInHeaders = false
-    private var partBody = ""
-    private var partLines = 0
-    private var partNumber = 0
+  private let source: ByteStream
+  private let lines: LineReader
+  private let decode: @Sendable (String) throws -> T
+  private let method: String
+  private let path: String
+  private let lock = NSLock()
+  private var lineNumber = 0
+  private var finished = false
+  private let recordSeparated: Bool
+  private var record: String?
+  private var recordNumber = 0
+  private var sawRecordSeparator = false
+  private let maxLineBytes: Int
+  private var modeChosen = false
+  private var multipart = false
+  private var multipartBoundary = ""
+  private var partOpen = false
+  private var partInHeaders = false
+  private var partBody = ""
+  private var partLines = 0
+  private var partNumber = 0
 
-    /// Wraps an open response body. This stream owns `source` and closes it.
-    ///
-    /// - Parameters:
-    ///   - source: The open body.
-    ///   - decode: Decodes one non-blank line.
-    ///   - maxLineBytes: The longest a line may be, in bytes.
-    ///   - method: The method of the request, named in errors.
-    ///   - path: The path of the request, named in errors.
-    ///   - recordSeparated: True for a JSON text sequence (RFC 7464), false for JSON Lines, when the
-    ///     response content type names neither.
-    init(
-        source: ByteStream, decode: @escaping @Sendable (String) throws -> T, maxLineBytes: Int,
-        method: String, path: String, recordSeparated: Bool = false
-    ) {
-        self.source = source
-        self.lines = LineReader(source: source, maxBytes: maxLineBytes)
-        self.decode = decode
-        self.method = method
-        self.path = path
-        self.recordSeparated = Self.framesRecords(
-            contentType: source.headers.value(forName: "content-type") ?? "", declared: recordSeparated)
-        self.maxLineBytes = maxLineBytes
+  /// Wraps an open response body. This stream owns `source` and closes it.
+  ///
+  /// - Parameters:
+  ///   - source: The open body.
+  ///   - decode: Decodes one non-blank line.
+  ///   - maxLineBytes: The longest a line may be, in bytes.
+  ///   - method: The method of the request, named in errors.
+  ///   - path: The path of the request, named in errors.
+  ///   - recordSeparated: True for a JSON text sequence (RFC 7464), false for JSON Lines, when the
+  ///     response content type names neither.
+  init(
+    source: ByteStream, decode: @escaping @Sendable (String) throws -> T, maxLineBytes: Int,
+    method: String, path: String, recordSeparated: Bool = false
+  ) {
+    self.source = source
+    self.lines = LineReader(source: source, maxBytes: maxLineBytes)
+    self.decode = decode
+    self.method = method
+    self.path = path
+    self.recordSeparated = Self.framesRecords(
+      contentType: source.headers.value(forName: "content-type") ?? "", declared: recordSeparated)
+    self.maxLineBytes = maxLineBytes
+  }
+
+  /// Whether a body is framed in records: what its content type says, or what the
+  /// operation declares when the media type names no framing.
+  private static func framesRecords(contentType: String, declared: Bool) -> Bool {
+    let mediaType = String(contentType.prefix { $0 != ";" })
+      .trimmingCharacters(in: .whitespaces).lowercased()
+    switch mediaType.split(whereSeparator: { $0 == "/" || $0 == "+" }).last {
+    case "json-seq":
+      return true
+    case "x-ndjson", "jsonl", "jsonlines":
+      return false
+    default:
+      return declared && mediaType != "multipart/mixed"
     }
+  }
 
-    /// Whether a body is framed in records: what its content type says, or what the
-    /// operation declares when the media type names no framing.
-    private static func framesRecords(contentType: String, declared: Bool) -> Bool {
-        let mediaType = String(contentType.prefix { $0 != ";" })
-            .trimmingCharacters(in: .whitespaces).lowercased()
-        switch mediaType.split(whereSeparator: { $0 == "/" || $0 == "+" }).last {
-        case "json-seq":
-            return true
-        case "x-ndjson", "jsonl", "jsonlines":
-            return false
-        default:
-            return declared && mediaType != "multipart/mixed"
+  /// The HTTP status code of the response.
+  public var statusCode: Int { source.statusCode }
+
+  /// The response headers, with lower-cased names.
+  public var headers: ResponseHeaders { source.headers }
+
+  public struct AsyncIterator: AsyncIteratorProtocol {
+    fileprivate let owner: JsonLinesStream<T>
+
+    public mutating func next() async throws -> T? {
+      return try await owner.nextItem()
+    }
+  }
+
+  public func makeAsyncIterator() -> AsyncIterator {
+    return AsyncIterator(owner: self)
+  }
+
+  private var isFinished: Bool { lock.withLock { finished } }
+
+  private func finish() {
+    lock.withLock { finished = true }
+    source.close()
+  }
+
+  private func failure(_ message: String, cause: Error?) -> SerializationException {
+    return SerializationException(
+      message: message, cause: cause, statusCode: source.statusCode,
+      responseHeaders: source.headers, responseBody: "", requestMethod: method,
+      requestPath: path)
+  }
+
+  fileprivate func nextItem() async throws -> T? {
+    if isFinished {
+      return nil
+    }
+    do {
+      if recordSeparated {
+        return try await nextRecordItem()
+      }
+      if !modeChosen {
+        chooseMode()
+      }
+      if multipart {
+        guard !multipartBoundary.isEmpty else {
+          throw failure("The multipart response has no boundary in its Content-Type", cause: nil)
         }
-    }
-
-    /// The HTTP status code of the response.
-    public var statusCode: Int { source.statusCode }
-
-    /// The response headers, with lower-cased names.
-    public var headers: ResponseHeaders { source.headers }
-
-    public struct AsyncIterator: AsyncIteratorProtocol {
-        fileprivate let owner: JsonLinesStream<T>
-
-        public mutating func next() async throws -> T? {
-            return try await owner.nextItem()
-        }
-    }
-
-    public func makeAsyncIterator() -> AsyncIterator {
-        return AsyncIterator(owner: self)
-    }
-
-    private var isFinished: Bool { lock.withLock { finished } }
-
-    private func finish() {
-        lock.withLock { finished = true }
-        source.close()
-    }
-
-    private func failure(_ message: String, cause: Error?) -> SerializationException {
-        return SerializationException(
-            message: message, cause: cause, statusCode: source.statusCode,
-            responseHeaders: source.headers, responseBody: "", requestMethod: method,
-            requestPath: path)
-    }
-
-    fileprivate func nextItem() async throws -> T? {
-        if isFinished {
-            return nil
-        }
+        return try await nextPartItem(boundary: multipartBoundary)
+      }
+      while true {
+        let line: String?
         do {
-            if recordSeparated {
-                return try await nextRecordItem()
-            }
-            if !modeChosen {
-                chooseMode()
-            }
-            if multipart {
-                guard !multipartBoundary.isEmpty else {
-                    throw failure("The multipart response has no boundary in its Content-Type", cause: nil)
-                }
-                return try await nextPartItem(boundary: multipartBoundary)
-            }
-            while true {
-                let line: String?
-                do {
-                    line = try await lines.readLine()
-                } catch let tooLong as OverLimit {
-                    let number = lock.withLock { lineNumber + 1 }
-                    throw failure(
-                        "Line \(number) of the JSON Lines response is too long: \(tooLong.message)",
-                        cause: nil)
-                }
-                if isFinished {
-                    return nil
-                }
-                guard let text = line else {
-                    finish()
-                    return nil
-                }
-                let number = lock.withLock { () -> Int in
-                    lineNumber += 1
-                    return lineNumber
-                }
-                if text.allSatisfy({ $0.isWhitespace }) {
-                    continue
-                }
-                if isNullItem(text) {
-                    throw failure(
-                        "Line \(number) of the JSON Lines response does not decode: the item is null",
-                        cause: nil)
-                }
-                do {
-                    return try decode(text)
-                } catch let broken as SerializationException {
-                    throw failure(
-                        "Line \(number) of the JSON Lines response does not decode: \(broken.message)",
-                        cause: broken)
-                } catch {
-                    throw failure(
-                        "Line \(number) of the JSON Lines response does not decode: \(error.localizedDescription)",
-                        cause: error)
-                }
-            }
-        } catch {
-            finish()
-            throw error
-        }
-    }
-
-    /// Picks part mode for a `multipart/mixed` response and takes its boundary from
-    /// the `Content-Type`, quoted or bare.
-    private func chooseMode() {
-        modeChosen = true
-        let segments = (source.headers.value(forName: "content-type") ?? "").split(
-            separator: ";", omittingEmptySubsequences: false)
-        guard let mediaType = segments.first,
-            mediaType.trimmingCharacters(in: .whitespaces).lowercased() == "multipart/mixed"
-        else {
-            return
-        }
-        multipart = true
-        for segment in segments.dropFirst() {
-            let pair = segment.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            if pair.count == 2, pair[0].trimmingCharacters(in: .whitespaces).lowercased() == "boundary" {
-                let boundary = pair[1].trimmingCharacters(in: .whitespaces)
-                multipartBoundary =
-                    boundary.count >= 2 && boundary.hasPrefix("\"") && boundary.hasSuffix("\"")
-                    ? String(boundary.dropFirst().dropLast()) : boundary
-                return
-            }
-        }
-    }
-
-    /// Reads parts. A line equal to the delimiter opens a part and ends the one before
-    /// it, which is decoded (a part with a blank body is skipped); the closing
-    /// delimiter ends the body. The lines of a part up to the first blank line are its
-    /// headers and are ignored, the rest is its body, joined with LF.
-    private func nextPartItem(boundary: String) async throws -> T? {
-        while true {
-            let line: String?
-            do {
-                line = try await lines.readLine()
-            } catch let tooLong as OverLimit {
-                throw partTooLong(tooLong.message)
-            }
-            if isFinished {
-                return nil
-            }
-            guard let text = line else {
-                let last = finishPart()
-                finish()
-                if let last, let item = try decodePart(last.body, number: last.number) {
-                    return item
-                }
-                return nil
-            }
-            let marker = text.trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
-            if marker == "--\(boundary)--" {
-                let last = finishPart()
-                finish()
-                if let last, let item = try decodePart(last.body, number: last.number) {
-                    return item
-                }
-                return nil
-            }
-            if marker == "--\(boundary)" {
-                let previous = finishPart()
-                lock.withLock { partNumber += 1 }
-                partOpen = true
-                partInHeaders = true
-                if let previous, let item = try decodePart(previous.body, number: previous.number) {
-                    return item
-                }
-                continue
-            }
-            guard partOpen else {
-                continue
-            }
-            if partInHeaders {
-                if text.isEmpty {
-                    partInHeaders = false
-                }
-                continue
-            }
-            partBody = partLines == 0 ? text : partBody + "\n" + text
-            partLines += 1
-            if partBody.utf8.count > maxLineBytes {
-                throw partTooLong("A part is longer than \(maxLineBytes) bytes")
-            }
-        }
-    }
-
-    /// Closes the open part and returns its number and body, if there is one.
-    private func finishPart() -> (number: Int, body: String)? {
-        guard partOpen else {
-            return nil
-        }
-        let closed = (number: partNumber, body: partBody)
-        partOpen = false
-        partInHeaders = false
-        partBody = ""
-        partLines = 0
-        return closed
-    }
-
-    private func partTooLong(_ message: String) -> SerializationException {
-        let number = partOpen ? partNumber : partNumber + 1
-        return failure("Part \(number) of the multipart response is too long: \(message)", cause: nil)
-    }
-
-    /// A JSON `null` item is refused whatever the item schema says, so a
-    /// nullable schema cannot turn a stray null into a silent value.
-    private func isNullItem(_ text: String) -> Bool {
-        return text.trimmingCharacters(in: .whitespacesAndNewlines) == "null"
-    }
-
-    /// Decodes one finished part; nil for a part with a blank body.
-    private func decodePart(_ text: String, number: Int) throws -> T? {
-        if text.allSatisfy({ $0.isWhitespace }) {
-            return nil
-        }
-        if isNullItem(text) {
-            throw failure(
-                "Part \(number) of the multipart response does not decode: the item is null",
-                cause: nil)
-        }
-        do {
-            return try decode(text)
-        } catch let broken as SerializationException {
-            throw failure(
-                "Part \(number) of the multipart response does not decode: \(broken.message)",
-                cause: broken)
-        } catch {
-            throw failure(
-                "Part \(number) of the multipart response does not decode: \(error.localizedDescription)",
-                cause: error)
-        }
-    }
-
-    /// Reads records. A line that starts with RS opens a record and ends the one
-    /// before it, which is decoded (a record with no content is skipped); any other
-    /// line continues the open record with a newline in front of it.
-    private func nextRecordItem() async throws -> T? {
-        while true {
-            let line: String?
-            do {
-                line = try await lines.readLine()
-            } catch let tooLong as OverLimit {
-                throw failure(
-                    "Record \(recordNumber + 1) of the JSON sequence response is too long: \(tooLong.message)",
-                    cause: nil)
-            }
-            if isFinished {
-                return nil
-            }
-            guard let text = line else {
-                guard sawRecordSeparator else {
-                    throw missingRecordSeparator()
-                }
-                let last = record
-                record = nil
-                if let last, let item = try decodeRecord(last, number: recordNumber) {
-                    return item
-                }
-                finish()
-                return nil
-            }
-            if text.hasPrefix("\u{1E}") {
-                let previous = record
-                let previousNumber = recordNumber
-                record = String(text.dropFirst())
-                recordNumber += 1
-                sawRecordSeparator = true
-                if let previous, let item = try decodeRecord(previous, number: previousNumber) {
-                    return item
-                }
-                continue
-            }
-            guard let open = record else {
-                if text.allSatisfy({ $0.isWhitespace }) {
-                    continue
-                }
-                throw missingRecordSeparator()
-            }
-            record = open + "\n" + text
-        }
-    }
-
-    /// Decodes one finished record; nil for a record with no content.
-    private func decodeRecord(_ text: String, number: Int) throws -> T? {
-        if text.allSatisfy({ $0.isWhitespace }) {
-            return nil
-        }
-        if isNullItem(text) {
-            throw failure(
-                "Record \(number) of the JSON sequence response does not decode: the item is null",
-                cause: nil)
-        }
-        do {
-            return try decode(text)
-        } catch let broken as SerializationException {
-            throw failure(
-                "Record \(number) of the JSON sequence response does not decode: \(broken.message)",
-                cause: broken)
-        } catch {
-            throw failure(
-                "Record \(number) of the JSON sequence response does not decode: \(error.localizedDescription)",
-                cause: error)
-        }
-    }
-
-    private func missingRecordSeparator() -> SerializationException {
-        return failure(
-            "Record 1 of the JSON sequence response does not start with the record separator (RS, 0x1E)",
+          line = try await lines.readLine()
+        } catch let tooLong as OverLimit {
+          let number = lock.withLock { lineNumber + 1 }
+          throw failure(
+            "Line \(number) of the JSON Lines response is too long: \(tooLong.message)",
             cause: nil)
+        }
+        if isFinished {
+          return nil
+        }
+        guard let text = line else {
+          finish()
+          return nil
+        }
+        let number = lock.withLock { () -> Int in
+          lineNumber += 1
+          return lineNumber
+        }
+        if text.allSatisfy({ $0.isWhitespace }) {
+          continue
+        }
+        if isNullItem(text) {
+          throw failure(
+            "Line \(number) of the JSON Lines response does not decode: the item is null",
+            cause: nil)
+        }
+        do {
+          return try decode(text)
+        } catch let broken as SerializationException {
+          throw failure(
+            "Line \(number) of the JSON Lines response does not decode: \(broken.message)",
+            cause: broken)
+        } catch {
+          throw failure(
+            "Line \(number) of the JSON Lines response does not decode: \(error.localizedDescription)",
+            cause: error)
+        }
+      }
+    } catch {
+      finish()
+      throw error
     }
+  }
 
-    /// Closes the stream and aborts the connection; later calls do nothing. A
-    /// read that is waiting returns `nil`.
-    public func close() {
-        finish()
+  /// Picks part mode for a `multipart/mixed` response and takes its boundary from
+  /// the `Content-Type`, quoted or bare.
+  private func chooseMode() {
+    modeChosen = true
+    let segments = (source.headers.value(forName: "content-type") ?? "").split(
+      separator: ";", omittingEmptySubsequences: false)
+    guard let mediaType = segments.first,
+      mediaType.trimmingCharacters(in: .whitespaces).lowercased() == "multipart/mixed"
+    else {
+      return
     }
+    multipart = true
+    for segment in segments.dropFirst() {
+      let pair = segment.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+      if pair.count == 2, pair[0].trimmingCharacters(in: .whitespaces).lowercased() == "boundary" {
+        let boundary = pair[1].trimmingCharacters(in: .whitespaces)
+        multipartBoundary =
+          boundary.count >= 2 && boundary.hasPrefix("\"") && boundary.hasSuffix("\"")
+          ? String(boundary.dropFirst().dropLast()) : boundary
+        return
+      }
+    }
+  }
+
+  /// Reads parts. A line equal to the delimiter opens a part and ends the one before
+  /// it, which is decoded (a part with a blank body is skipped); the closing
+  /// delimiter ends the body. The lines of a part up to the first blank line are its
+  /// headers and are ignored, the rest is its body, joined with LF.
+  private func nextPartItem(boundary: String) async throws -> T? {
+    while true {
+      let line: String?
+      do {
+        line = try await lines.readLine()
+      } catch let tooLong as OverLimit {
+        throw partTooLong(tooLong.message)
+      }
+      if isFinished {
+        return nil
+      }
+      guard let text = line else {
+        let last = finishPart()
+        finish()
+        if let last, let item = try decodePart(last.body, number: last.number) {
+          return item
+        }
+        return nil
+      }
+      let marker = text.trimmingCharacters(in: CharacterSet(charactersIn: " \t"))
+      if marker == "--\(boundary)--" {
+        let last = finishPart()
+        finish()
+        if let last, let item = try decodePart(last.body, number: last.number) {
+          return item
+        }
+        return nil
+      }
+      if marker == "--\(boundary)" {
+        let previous = finishPart()
+        lock.withLock { partNumber += 1 }
+        partOpen = true
+        partInHeaders = true
+        if let previous, let item = try decodePart(previous.body, number: previous.number) {
+          return item
+        }
+        continue
+      }
+      guard partOpen else {
+        continue
+      }
+      if partInHeaders {
+        if text.isEmpty {
+          partInHeaders = false
+        }
+        continue
+      }
+      partBody = partLines == 0 ? text : partBody + "\n" + text
+      partLines += 1
+      if partBody.utf8.count > maxLineBytes {
+        throw partTooLong("A part is longer than \(maxLineBytes) bytes")
+      }
+    }
+  }
+
+  /// Closes the open part and returns its number and body, if there is one.
+  private func finishPart() -> (number: Int, body: String)? {
+    guard partOpen else {
+      return nil
+    }
+    let closed = (number: partNumber, body: partBody)
+    partOpen = false
+    partInHeaders = false
+    partBody = ""
+    partLines = 0
+    return closed
+  }
+
+  private func partTooLong(_ message: String) -> SerializationException {
+    let number = partOpen ? partNumber : partNumber + 1
+    return failure("Part \(number) of the multipart response is too long: \(message)", cause: nil)
+  }
+
+  /// A JSON `null` item is refused whatever the item schema says, so a
+  /// nullable schema cannot turn a stray null into a silent value.
+  private func isNullItem(_ text: String) -> Bool {
+    return text.trimmingCharacters(in: .whitespacesAndNewlines) == "null"
+  }
+
+  /// Decodes one finished part; nil for a part with a blank body.
+  private func decodePart(_ text: String, number: Int) throws -> T? {
+    if text.allSatisfy({ $0.isWhitespace }) {
+      return nil
+    }
+    if isNullItem(text) {
+      throw failure(
+        "Part \(number) of the multipart response does not decode: the item is null",
+        cause: nil)
+    }
+    do {
+      return try decode(text)
+    } catch let broken as SerializationException {
+      throw failure(
+        "Part \(number) of the multipart response does not decode: \(broken.message)",
+        cause: broken)
+    } catch {
+      throw failure(
+        "Part \(number) of the multipart response does not decode: \(error.localizedDescription)",
+        cause: error)
+    }
+  }
+
+  /// Reads records. A line that starts with RS opens a record and ends the one
+  /// before it, which is decoded (a record with no content is skipped); any other
+  /// line continues the open record with a newline in front of it.
+  private func nextRecordItem() async throws -> T? {
+    while true {
+      let line: String?
+      do {
+        line = try await lines.readLine()
+      } catch let tooLong as OverLimit {
+        throw failure(
+          "Record \(recordNumber + 1) of the JSON sequence response is too long: \(tooLong.message)",
+          cause: nil)
+      }
+      if isFinished {
+        return nil
+      }
+      guard let text = line else {
+        guard sawRecordSeparator else {
+          throw missingRecordSeparator()
+        }
+        let last = record
+        record = nil
+        if let last, let item = try decodeRecord(last, number: recordNumber) {
+          return item
+        }
+        finish()
+        return nil
+      }
+      if text.hasPrefix("\u{1E}") {
+        let previous = record
+        let previousNumber = recordNumber
+        record = String(text.dropFirst())
+        recordNumber += 1
+        sawRecordSeparator = true
+        if let previous, let item = try decodeRecord(previous, number: previousNumber) {
+          return item
+        }
+        continue
+      }
+      guard let open = record else {
+        if text.allSatisfy({ $0.isWhitespace }) {
+          continue
+        }
+        throw missingRecordSeparator()
+      }
+      record = open + "\n" + text
+    }
+  }
+
+  /// Decodes one finished record; nil for a record with no content.
+  private func decodeRecord(_ text: String, number: Int) throws -> T? {
+    if text.allSatisfy({ $0.isWhitespace }) {
+      return nil
+    }
+    if isNullItem(text) {
+      throw failure(
+        "Record \(number) of the JSON sequence response does not decode: the item is null",
+        cause: nil)
+    }
+    do {
+      return try decode(text)
+    } catch let broken as SerializationException {
+      throw failure(
+        "Record \(number) of the JSON sequence response does not decode: \(broken.message)",
+        cause: broken)
+    } catch {
+      throw failure(
+        "Record \(number) of the JSON sequence response does not decode: \(error.localizedDescription)",
+        cause: error)
+    }
+  }
+
+  private func missingRecordSeparator() -> SerializationException {
+    return failure(
+      "Record 1 of the JSON sequence response does not start with the record separator (RS, 0x1E)",
+      cause: nil)
+  }
+
+  /// Closes the stream and aborts the connection; later calls do nothing. A
+  /// read that is waiting returns `nil`.
+  public func close() {
+    finish()
+  }
 }
 
 extension JsonLinesStream: CustomStringConvertible, CustomDebugStringConvertible {
-    /// The stream by its status code and the lines (records or parts) read; the
-    /// headers and the content are never shown.
-    public var description: String {
-        let count = lock.withLock { recordSeparated ? recordNumber : (multipart ? partNumber : lineNumber) }
-        return "JsonLinesStream(statusCode: \(source.statusCode), linesRead: \(count))"
+  /// The stream by its status code and the lines (records or parts) read; the
+  /// headers and the content are never shown.
+  public var description: String {
+    let count = lock.withLock {
+      recordSeparated ? recordNumber : (multipart ? partNumber : lineNumber)
     }
+    return "JsonLinesStream(statusCode: \(source.statusCode), linesRead: \(count))"
+  }
 
-    /// The same text as ``description``.
-    public var debugDescription: String {
-        description
-    }
+  /// The same text as ``description``.
+  public var debugDescription: String {
+    description
+  }
 }

@@ -28,8 +28,5 @@ Object? letterRouteToJson(LetterRoute? value) {
   if (value == null) {
     return null;
   }
-  return [
-    value.$1,
-    value.$2,
-  ];
+  return [value.$1, value.$2];
 }

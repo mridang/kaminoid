@@ -13,10 +13,10 @@ package models
 
 // Photo is a model class generated from the OpenAPI schema.
 type Photo struct {
-	Id *int64 `json:"id,omitempty"`
-	Caption *string `json:"caption,omitempty"`
-	IsPrimary *bool `json:"isPrimary,omitempty"`
-	Url *string `json:"url,omitempty"`
+	Id        *int64  `json:"id,omitempty"`
+	Caption   *string `json:"caption,omitempty"`
+	IsPrimary *bool   `json:"isPrimary,omitempty"`
+	Url       *string `json:"url,omitempty"`
 }
 
 // Equal reports whether this Photo is value-equal to other.
@@ -88,8 +88,7 @@ func (o Photo) WithoutUrl() Photo {
 
 // NewPhoto creates a new Photo instance.
 func NewPhoto() *Photo {
-	return &Photo{
-	}
+	return &Photo{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

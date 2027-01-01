@@ -24,22 +24,17 @@ class WireNameShapes {
   /// Example: `^\[a-zA-Z-._%+-\]+`
   final String? code;
 
-  const WireNameShapes({
-    this.parent,
-    this.type,
-    this.ab,
-    this.code,
-  });
+  const WireNameShapes({this.parent, this.type, this.ab, this.code});
 
   /// Creates a [WireNameShapes] from a JSON map.
   factory WireNameShapes.fromJson(Map<String, dynamic> json) {
     try {
-    return WireNameShapes(
-      parent: decodeAt('\$parent', () => json['\$parent'] as String?),
-      type: decodeAt('@type', () => json['@type'] as String?),
-      ab: decodeAt('a.b', () => json['a.b'] as String?),
-      code: decodeAt('code', () => json['code'] as String?),
-    );
+      return WireNameShapes(
+        parent: decodeAt('\$parent', () => json['\$parent'] as String?),
+        type: decodeAt('@type', () => json['@type'] as String?),
+        ab: decodeAt('a.b', () => json['a.b'] as String?),
+        code: decodeAt('code', () => json['code'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('WireNameShapes', e);
     }
@@ -109,5 +104,6 @@ class WireNameShapes {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'WireNameShapes(parent: $parent, type: $type, ab: $ab, code: $code)';
+  String toString() =>
+      'WireNameShapes(parent: $parent, type: $type, ab: $ab, code: $code)';
 }

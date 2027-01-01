@@ -46,11 +46,22 @@ class ReservationReceipt {
       throw missingField(json, 'expiresAt', 'ReservationReceipt');
     }
     try {
-    return ReservationReceipt(
-      receiptCode: decodeAt('receiptCode', () => json['receiptCode'] as String),
-      expiresAt: decodeAt('expiresAt', () => parseDateTime(json['expiresAt'] as String)),
-      treatment: decodeAt('treatment', () => json['treatment'] != null ? TreatmentChoice.fromJson(json['treatment']) : null),
-    );
+      return ReservationReceipt(
+        receiptCode: decodeAt(
+          'receiptCode',
+          () => json['receiptCode'] as String,
+        ),
+        expiresAt: decodeAt(
+          'expiresAt',
+          () => parseDateTime(json['expiresAt'] as String),
+        ),
+        treatment: decodeAt(
+          'treatment',
+          () => json['treatment'] != null
+              ? TreatmentChoice.fromJson(json['treatment'])
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('ReservationReceipt', e);
     }
@@ -110,5 +121,6 @@ class ReservationReceipt {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'ReservationReceipt(receiptCode: $receiptCode, expiresAt: $expiresAt, treatment: $treatment)';
+  String toString() =>
+      'ReservationReceipt(receiptCode: $receiptCode, expiresAt: $expiresAt, treatment: $treatment)';
 }

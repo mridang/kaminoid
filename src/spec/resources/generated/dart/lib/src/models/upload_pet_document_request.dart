@@ -20,11 +20,12 @@ import 'swatch.dart';
 enum UploadPetDocumentRequestDocumentTypeEnum {
   /// Represents the value 'health_certificate'.
   healthCertificate('health_certificate'),
+
   /// Represents the value 'vaccination_record'.
   vaccinationRecord('vaccination_record'),
+
   /// Represents the value 'microchip_record'.
-  microchipRecord('microchip_record'),
-  ;
+  microchipRecord('microchip_record');
 
   final String value;
   const UploadPetDocumentRequestDocumentTypeEnum(this.value);
@@ -33,7 +34,9 @@ enum UploadPetDocumentRequestDocumentTypeEnum {
   static UploadPetDocumentRequestDocumentTypeEnum fromJson(String value) {
     return UploadPetDocumentRequestDocumentTypeEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum UploadPetDocumentRequestDocumentTypeEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum UploadPetDocumentRequestDocumentTypeEnum",
+      ),
     );
   }
 
@@ -79,17 +82,39 @@ class UploadPetDocumentRequest {
       throw missingField(json, 'file', 'UploadPetDocumentRequest');
     }
     try {
-    return UploadPetDocumentRequest(
-      file: decodeAt('file', () => json['file'] as Uint8List),
-      documentType: decodeAt('documentType', () => json['documentType'] != null ? UploadPetDocumentRequestDocumentTypeEnum.fromJson(json['documentType'] as String) : null),
-      notes: decodeAt('notes', () => json['notes'] as String?),
-      isPrimary: decodeAt('isPrimary', () => json['isPrimary'] as bool?),
-      pageCount: decodeAt('pageCount', () => readInt64OrNull(json['pageCount'])),
-      takenAt: decodeAt('takenAt', () => json['takenAt'] != null ? parseDateTime(json['takenAt'] as String) : null),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+      return UploadPetDocumentRequest(
+        file: decodeAt('file', () => json['file'] as Uint8List),
+        documentType: decodeAt(
+          'documentType',
+          () => json['documentType'] != null
+              ? UploadPetDocumentRequestDocumentTypeEnum.fromJson(
+                  json['documentType'] as String,
+                )
+              : null,
+        ),
+        notes: decodeAt('notes', () => json['notes'] as String?),
+        isPrimary: decodeAt('isPrimary', () => json['isPrimary'] as bool?),
+        pageCount: decodeAt(
+          'pageCount',
+          () => readInt64OrNull(json['pageCount']),
+        ),
+        takenAt: decodeAt(
+          'takenAt',
+          () => json['takenAt'] != null
+              ? parseDateTime(json['takenAt'] as String)
+              : null,
+        ),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      swatch: json.containsKey('swatch') ? decodeAt('swatch', () => json['swatch'] != null ? Swatch.fromJson(json['swatch'] as String) : null) : Swatch.green,
-    );
+        swatch: json.containsKey('swatch')
+            ? decodeAt(
+                'swatch',
+                () => json['swatch'] != null
+                    ? Swatch.fromJson(json['swatch'] as String)
+                    : null,
+              )
+            : Swatch.green,
+      );
     } on TypeError catch (e) {
       throw invalidValue('UploadPetDocumentRequest', e);
     }
@@ -136,7 +161,10 @@ class UploadPetDocumentRequest {
   }) {
     return UploadPetDocumentRequest(
       file: file ?? this.file,
-      documentType: copyField<UploadPetDocumentRequestDocumentTypeEnum>(documentType, this.documentType),
+      documentType: copyField<UploadPetDocumentRequestDocumentTypeEnum>(
+        documentType,
+        this.documentType,
+      ),
       notes: copyField<String>(notes, this.notes),
       isPrimary: copyField<bool>(isPrimary, this.isPrimary),
       pageCount: copyField<int>(pageCount, this.pageCount),
@@ -168,12 +196,21 @@ class UploadPetDocumentRequest {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(file), documentType, notes, isPrimary, pageCount, takenAt, swatch]);
+  int get hashCode => Object.hashAll([
+    const DeepCollectionEquality().hash(file),
+    documentType,
+    notes,
+    isPrimary,
+    pageCount,
+    takenAt,
+    swatch,
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'UploadPetDocumentRequest(file: $file, documentType: $documentType, notes: $notes, isPrimary: $isPrimary, pageCount: $pageCount, takenAt: $takenAt, swatch: $swatch)';
+  String toString() =>
+      'UploadPetDocumentRequest(file: $file, documentType: $documentType, notes: $notes, isPrimary: $isPrimary, pageCount: $pageCount, takenAt: $takenAt, swatch: $swatch)';
 }

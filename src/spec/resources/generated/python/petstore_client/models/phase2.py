@@ -9,13 +9,14 @@
 
 from enum import Enum
 
+
 class Phase2(str, Enum):
     """
     Phase2
     """
 
-    WARMUP = 'warmup'
-    STEADY = 'steady'
+    WARMUP = "warmup"
+    STEADY = "steady"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

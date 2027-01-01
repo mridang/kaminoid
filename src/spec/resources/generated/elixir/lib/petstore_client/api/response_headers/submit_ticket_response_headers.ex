@@ -22,12 +22,10 @@ defmodule PetstoreClient.Api.ResponseHeaders.SubmitTicketResponseHeaders do
   * `set_cookie` - The `Set-Cookie` header.
   """
   @type t :: %__MODULE__{
-          set_cookie: [String.t()] | nil,
+          set_cookie: [String.t()] | nil
         }
 
-  defstruct [
-    set_cookie: nil,
-  ]
+  defstruct set_cookie: nil
 
   @doc """
   Reads the declared headers from the `ResponseHeaders` of a response, matching each name in any
@@ -37,7 +35,7 @@ defmodule PetstoreClient.Api.ResponseHeaders.SubmitTicketResponseHeaders do
   @spec from_headers(PetstoreClient.ResponseHeaders.t() | nil) :: t()
   def from_headers(headers) do
     %__MODULE__{
-      set_cookie: PetstoreClient.ResponseHeaders.get_all(headers, "set-cookie"),
+      set_cookie: PetstoreClient.ResponseHeaders.get_all(headers, "set-cookie")
     }
   end
 end

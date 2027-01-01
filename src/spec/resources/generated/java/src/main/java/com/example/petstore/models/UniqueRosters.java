@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,13 +15,10 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 /** UniqueRosters. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = UniqueRosters.Builder.class)
 public class UniqueRosters {
 
-  /**
-   * The {@code rosters} property.
-   */
+  /** The {@code rosters} property. */
   @JsonProperty("rosters")
   @Nullable
   public final Set<CrewRoster> rosters;
@@ -36,7 +34,9 @@ public class UniqueRosters {
   private UniqueRosters(Builder builder) {
     builder.requireNullableProperties();
     this.rosters =
-        builder.rosters == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.rosters));
+        builder.rosters == null
+            ? null
+            : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.rosters));
   }
 
   /**
@@ -49,8 +49,8 @@ public class UniqueRosters {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -81,13 +81,15 @@ public class UniqueRosters {
      */
     @JsonProperty("rosters")
     public Builder rosters(@Nullable Set<CrewRoster> rosters) {
-      this.rosters = rosters == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(rosters));
+      this.rosters =
+          rosters == null
+              ? null
+              : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(rosters));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -119,7 +121,8 @@ public class UniqueRosters {
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(rosters));
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(rosters));
   }
 
   @Override

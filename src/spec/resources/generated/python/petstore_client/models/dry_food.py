@@ -9,27 +9,21 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import JsonNumber
-from petstore_client._types import LaxFloat
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, JsonNumber, LaxFloat, hash_model
+
 
 class DryFood(ApiModel):
     """
     DryFood
     """
 
-    food_type: StrictStr = Field(default="dry", alias='foodType')
-    weight_kg: LaxFloat = Field(alias='weightKg')
-    price_per_kg: Optional[JsonNumber] = Field(default=None, alias='pricePerKg')
+    food_type: StrictStr = Field(default="dry", alias="foodType")
+    weight_kg: LaxFloat = Field(alias="weightKg")
+    price_per_kg: Optional[JsonNumber] = Field(default=None, alias="pricePerKg")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -44,25 +38,28 @@ class DryFood(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _DryFoodDictRequired = typing.TypedDict(
-    '_DryFoodDictRequired',
+    "_DryFoodDictRequired",
     {
-        'foodType': 'StrictStr',
-        'weightKg': 'LaxFloat',
+        "foodType": "StrictStr",
+        "weightKg": "LaxFloat",
     },
 )
 
 _DryFoodDictOptional = typing.TypedDict(
-    '_DryFoodDictOptional',
+    "_DryFoodDictOptional",
     {
-        'pricePerKg': 'Optional[JsonNumber]',
+        "pricePerKg": "Optional[JsonNumber]",
     },
     total=False,
 )
 
+
 class DryFoodDict(_DryFoodDictRequired, _DryFoodDictOptional):
     """The dict form of :class:`DryFood`."""
+
 
 DryFood.model_rebuild(raise_errors=False)

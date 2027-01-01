@@ -95,7 +95,10 @@ impl BodySource {
         F: Fn() -> S + Send + Sync + 'static,
         S: Stream<Item = std::io::Result<Bytes>> + Send + 'static,
     {
-        Self::unnamed(Kind::Factory(Arc::new(move || Box::pin(factory()) as BodyChunks)), None)
+        Self::unnamed(
+            Kind::Factory(Arc::new(move || Box::pin(factory()) as BodyChunks)),
+            None,
+        )
     }
 
     /// A single-use body of unknown length, sent chunked. The stream is read
@@ -104,7 +107,10 @@ impl BodySource {
     where
         S: Stream<Item = std::io::Result<Bytes>> + Send + 'static,
     {
-        Self::unnamed(Kind::Once(Arc::new(Mutex::new(Some(Box::pin(stream))))), None)
+        Self::unnamed(
+            Kind::Once(Arc::new(Mutex::new(Some(Box::pin(stream))))),
+            None,
+        )
     }
 
     /// Declares the number of bytes of a factory or single-use body, sent as
@@ -224,7 +230,7 @@ impl BodySource {
                 ))
             }
             Kind::Path(path) => {
-                                let (chunks, length) = crate::platform::open_file(path).await?;
+                let (chunks, length) = crate::platform::open_file(path).await?;
                 Ok((chunks, Some(length)))
             }
             Kind::Factory(factory) => Ok((factory(), self.length)),
@@ -232,12 +238,13 @@ impl BodySource {
                 let length = self.length();
                 let count = pieces.len();
                 let pieces = Arc::clone(pieces);
-                let chunks = futures_util::StreamExt::flatten(
-                    futures_util::StreamExt::then(futures_util::stream::iter(0..count), move |index| {
+                let chunks = futures_util::StreamExt::flatten(futures_util::StreamExt::then(
+                    futures_util::stream::iter(0..count),
+                    move |index| {
                         let pieces = Arc::clone(&pieces);
                         async move { piece_chunks(&pieces[index]).await }
-                    }),
-                );
+                    },
+                ));
                 Ok((Box::pin(chunks), length))
             }
             Kind::Once(cell) => {
@@ -260,7 +267,9 @@ impl BodySource {
 /// is the piece's only item, a failure that fails the request.
 async fn piece_chunks(piece: &MultipartPiece) -> BodyChunks {
     match piece {
-        MultipartPiece::Bytes(bytes) => Box::pin(futures_util::stream::once(std::future::ready(Ok(bytes.clone())))),
+        MultipartPiece::Bytes(bytes) => Box::pin(futures_util::stream::once(std::future::ready(
+            Ok(bytes.clone()),
+        ))),
         MultipartPiece::Source(source) => match piece_source_chunks(source).await {
             Ok(chunks) => chunks,
             Err(failure) => Box::pin(futures_util::stream::once(std::future::ready(Err(failure)))),
@@ -272,19 +281,23 @@ async fn piece_chunks(piece: &MultipartPiece) -> BodyChunks {
 /// without calling it, so the future of a multipart body does not contain itself.
 async fn piece_source_chunks(source: &BodySource) -> std::io::Result<BodyChunks> {
     match &source.kind {
-        Kind::Bytes(bytes) => Ok(Box::pin(futures_util::stream::once(std::future::ready(Ok(bytes.clone()))))),
-        Kind::Path(path) => {
-                        crate::platform::open_file_chunks(path).await
-        }
+        Kind::Bytes(bytes) => Ok(Box::pin(futures_util::stream::once(std::future::ready(
+            Ok(bytes.clone()),
+        )))),
+        Kind::Path(path) => crate::platform::open_file_chunks(path).await,
         Kind::Factory(factory) => Ok(factory()),
         Kind::Once(cell) => {
             let taken = cell
                 .lock()
                 .map_err(|_| std::io::Error::other("a single use request body was poisoned"))?
                 .take();
-            taken.ok_or_else(|| std::io::Error::other("A single use request body can be sent only once"))
+            taken.ok_or_else(|| {
+                std::io::Error::other("A single use request body can be sent only once")
+            })
         }
-        Kind::Multipart(_) => Err(std::io::Error::other("a multipart body cannot be a part of a multipart body")),
+        Kind::Multipart(_) => Err(std::io::Error::other(
+            "a multipart body cannot be a part of a multipart body",
+        )),
     }
 }
 

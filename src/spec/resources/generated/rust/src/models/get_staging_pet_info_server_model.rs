@@ -19,9 +19,7 @@ pub struct GetStagingPetInfoServerModel {
 impl GetStagingPetInfoServerModel {
     /// Creates a new GetStagingPetInfoServerModel instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            region: None,
-        }
+        Self { region: None }
     }
 
     /// Returns this value with `region` replaced, every other field kept.

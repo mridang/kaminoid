@@ -9,594 +9,630 @@
 
 import Foundation
 import Testing
+
 @testable import PetstoreClient
 
 @Suite final class OAuth2PasswordAuthenticatorTests {
 
-    // MARK: - Mock ApiClient
+  // MARK: - Mock ApiClient
 
-    private final class MockApiClient: ApiClient, @unchecked Sendable {
-        var responses: [ApiHttpResponse] = []
-        var lastMethod: String = ""
-        var lastURL: String = ""
-        var lastHeaders: [String: String] = [:]
-        var lastBody: Data? = nil
-        /// The URL of every request received, in order.
-        var urls: [String] = []
+  private final class MockApiClient: ApiClient, @unchecked Sendable {
+    var responses: [ApiHttpResponse] = []
+    var lastMethod: String = ""
+    var lastURL: String = ""
+    var lastHeaders: [String: String] = [:]
+    var lastBody: Data? = nil
+    /// The URL of every request received, in order.
+    var urls: [String] = []
 
-        /// Satisfies the ApiClient requirement that carries no request options.
-        func sendRequest(method: String, url: String, headers: [String: String], body: Any?)
-            async throws -> ApiHttpResponse
-        {
-            try await sendRequest(
-                method: method, url: url, headers: headers, body: body, noRedirect: false)
-        }
-
-        func sendRequest(method: String, url: String, headers: [String: String], body: Any?, noRedirect: Bool) async throws -> ApiHttpResponse {
-            lastMethod = method
-            lastURL = url
-            urls.append(url)
-            lastHeaders = headers
-            lastBody = body as? Data
-            return responses.removeFirst()
-        }
+    /// Satisfies the ApiClient requirement that carries no request options.
+    func sendRequest(method: String, url: String, headers: [String: String], body: Any?)
+      async throws -> ApiHttpResponse
+    {
+      try await sendRequest(
+        method: method, url: url, headers: headers, body: body, noRedirect: false)
     }
 
-    /// The tokens a listener was given, in order.
-    private final class SavedTokens: @unchecked Sendable {
-        private let lock = NSLock()
-        private var _tokens: [OAuth2Token] = []
+    func sendRequest(
+      method: String, url: String, headers: [String: String], body: Any?, noRedirect: Bool
+    ) async throws -> ApiHttpResponse {
+      lastMethod = method
+      lastURL = url
+      urls.append(url)
+      lastHeaders = headers
+      lastBody = body as? Data
+      return responses.removeFirst()
+    }
+  }
 
-        var tokens: [OAuth2Token] {
-            lock.withLock { _tokens }
-        }
+  /// The tokens a listener was given, in order.
+  private final class SavedTokens: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _tokens: [OAuth2Token] = []
 
-        func append(_ token: OAuth2Token) {
-            lock.withLock { _tokens.append(token) }
-        }
+    var tokens: [OAuth2Token] {
+      lock.withLock { _tokens }
     }
 
-    private func makeResponse(body: String, statusCode: Int = 200) -> ApiHttpResponse {
-        return ApiHttpResponse(statusCode: statusCode, body: body, headers: [:])
+    func append(_ token: OAuth2Token) {
+      lock.withLock { _tokens.append(token) }
     }
+  }
 
-    private func createAuthenticator() throws -> OAuth2PasswordAuthenticator {
-        return try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "my-client-id",
-            clientSecret: "my-client-secret",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            scopes: ["read", "write"]
-        )
+  private func makeResponse(body: String, statusCode: Int = 200) -> ApiHttpResponse {
+    return ApiHttpResponse(statusCode: statusCode, body: body, headers: [:])
+  }
+
+  private func createAuthenticator() throws -> OAuth2PasswordAuthenticator {
+    return try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      scopes: ["read", "write"]
+    )
+  }
+
+  // MARK: - Tests
+
+  // bhv: authoauthtwopassword951
+  @Test(
+    "a client id, client secret, username or password with a control character is refused when the authenticator is built"
+  )
+  func
+    testAClientIDClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt()
+  {
+    for (id, secret, user, pass, credential) in [
+      ("a\r\nb", "secret", "user", "pass", "client id"),
+      ("id", "a\nb", "user", "pass", "client secret"), ("id", "secret", "a\0b", "pass", "username"),
+      ("id", "secret", "user", "a\r\nb", "password"),
+    ] {
+      #expect(
+        throws: ConfigurationException.invalidArgument(
+          "OAuth2 \(credential) must not contain CR, LF, or NUL characters")
+      ) {
+        try OAuth2PasswordAuthenticator(
+          host: "https://api.example.com", clientID: id, clientSecret: secret,
+          tokenURL: "https://auth.example.com/token", username: user, password: pass,
+          scopes: ["read"])
+      }
     }
-
-    // MARK: - Tests
-
-    // bhv: authoauthtwopassword951
-    @Test("a client id, client secret, username or password with a control character is refused when the authenticator is built")
-    func testAClientIDClientSecretUsernameOrPasswordWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
-        for (id, secret, user, pass, credential) in [("a\r\nb", "secret", "user", "pass", "client id"), ("id", "a\nb", "user", "pass", "client secret"), ("id", "secret", "a\0b", "pass", "username"), ("id", "secret", "user", "a\r\nb", "password")] {
-            #expect(throws: ConfigurationException.invalidArgument("OAuth2 \(credential) must not contain CR, LF, or NUL characters")) {
-                try OAuth2PasswordAuthenticator(
-                    host: "https://api.example.com", clientID: id, clientSecret: secret,
-                    tokenURL: "https://auth.example.com/token", username: user, password: pass,
-                    scopes: ["read"])
-            }
-        }
-    }
-
-    // bhv: authoauthtwopassword014
-    @Test("the token request uses the password grant type")
-    func testTheTokenRequestUsesThePasswordGrantType() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(bodyString.contains("grant_type=password"))
-    }
-
-    // bhv: authoauthtwopassword016
-    @Test("the token request carries the username and password")
-    func testTheTokenRequestCarriesTheUsernameAndPassword() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(bodyString.contains("username=testuser"))
-        #expect(bodyString.contains("password=testpass"))
-    }
-
-    // bhv: authoauthtwoclientcred011
-    @Test("the token request carries the client id and client secret")
-    func testTheTokenRequestCarriesTheClientIdAndClientSecret() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(bodyString.contains("client_id=my-client-id"))
-        #expect(bodyString.contains("client_secret=my-client-secret"))
-    }
-
-    // bhv: authoauthtwoclientcred008
-    @Test("the access token is returned as a bearer authorization header")
-    func testTheAccessTokenIsReturnedAsABearerAuthorizationHeader() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok-pwd\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        let headers = try await auth.authHeaders()
-
-        #expect(headers["Authorization"] == "Bearer tok-pwd")
-    }
-
-    /* The password grant posts to the declared token URL with the declared scopes. */
-    // bhv: auth051
-    @Test("the password grant posts to the token URL and refreshes at the refresh URL")
-    func testThePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "my-client-id",
-            clientSecret: "my-client-secret",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            scopes: ["read", "write"],
-            refreshURL: "https://auth.example.com/refresh"
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        #expect(client.lastURL == "https://auth.example.com/token")
-        let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
-        #expect(body.split(separator: "&").contains("scope=read+write"))
-    }
-
-    /* A request that needs a new token uses the refresh grant first when a refresh token is held. */
-    // bhv: auth058
-    @Test("a request that needs a new token uses the refresh grant first when a refresh token is held")
-    func testARequestThatNeedsANewTokenUsesTheRefreshGrantFirstWhenARefreshTokenIsHeld() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "my-client-id",
-            clientSecret: "my-client-secret",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            refreshURL: "https://auth.example.com/refresh"
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        _ = try await auth.authHeaders()
-
-        #expect(client.lastURL == "https://auth.example.com/refresh")
-        let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
-        #expect(body.split(separator: "&").contains("grant_type=refresh_token"))
-    }
-
-    // bhv: authoauthtwopassword019
-    @Test("uses refresh token on subsequent calls")
-    func testUsesRefreshTokenOnSubsequentCalls() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        _ = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(bodyString.contains("grant_type=refresh_token"))
-        #expect(bodyString.contains("refresh_token=ref1"))
-    }
-
-    /* Invalidating the access token keeps the refresh token, so the next call
-     * renews through the refresh grant instead of running the password grant. */
-    // bhv: authoauthtwopassword004
-    @Test("invalidate access token keeps the refresh token and refreshes with it")
-    func testInvalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        auth.invalidateAccessToken()
-        let headers = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
-        #expect(bodyString.contains("grant_type=refresh_token"))
-        #expect(bodyString.contains("refresh_token=ref1"))
-        #expect(headers["Authorization"] == "Bearer tok2")
-    }
-
-    /* The first grant goes to tokenURL and the refresh grant to refreshURL,
-     * which is only observable when the two differ. */
-    // bhv: authoauthtwopassword017
-    @Test("the first grant goes to token url and the refresh grant to refresh url")
-    func testTheFirstGrantGoesToTokenUrlAndTheRefreshGrantToRefreshUrl() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "my-client-id",
-            clientSecret: "my-client-secret",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            refreshURL: "https://auth.example.com/refresh"
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        _ = try await auth.authHeaders()
-
-        #expect(client.urls == ["https://auth.example.com/token", "https://auth.example.com/refresh"])
-    }
-
-    /* Without a refreshURL the refresh grant falls back to tokenURL. */
-    // bhv: authoauthtwopassword006
-    @Test("the password refresh grant goes to the refresh URL and falls back to the token URL")
-    func testThePasswordRefreshGrantGoesToTheRefreshURLAndFallsBackToTheTokenURL() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        _ = try await auth.authHeaders()
-
-        #expect(client.urls == ["https://auth.example.com/token", "https://auth.example.com/token"])
-    }
-
-    /* The space between scopes is form-encoded as + in the token body. */
-    // bhv: authoauthtwopassword015
-    @Test("sends scopes with spaces as plus in the token body")
-    func testSendsScopesWithSpacesAsPlusInTheTokenBody() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(bodyString.split(separator: "&").contains("scope=read+write"))
-    }
-
-    /* RFC 6749 section 2.3.1: only letters, digits and - . _ ~ stay literal
-     * in the Basic credentials, and * ! ' ( ) are percent-encoded. */
-    /* The token request body keeps ~ literal and percent-encodes the sub-delimiters
-     * of the client credentials. */
-    // bhv: authoauthtwoclientcred006
-    @Test("the password token body keeps tilde literal and percent encodes reserved punctuation")
-    func testThePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "id~*!'()",
-            clientSecret: "secret~*!'()",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass"
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
-        #expect(body.contains("client_id=id~%2A%21%27%28%29"))
-        #expect(body.contains("client_secret=secret~%2A%21%27%28%29"))
-    }
-
-    // bhv: authoauthtwoclientcred001
-    @Test("basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
-    func testBasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "id~*!'()",
-            clientSecret: "sec ret~*!'()",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            clientAuthMethod: .basic
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let authHeader = client.lastHeaders["Authorization"] ?? ""
-        let b64 = String(authHeader.dropFirst("Basic ".count))
-        let decoded = String(data: Data(base64Encoded: b64) ?? Data(), encoding: .utf8)
-        #expect(decoded == "id~%2A%21%27%28%29:sec+ret~%2A%21%27%28%29")
-    }
-
-    // bhv: authoauthtwoauthcode014
-    @Test("the authenticator reports the host it was configured with")
-    func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
-        let auth = try createAuthenticator()
-
-        #expect(auth.host() == "https://api.example.com")
-    }
-
-    // bhv: authoauthtwoclientcred002
-    @Test("basic auth url encodes client id and secret")
-    func testBasicAuthUrlEncodesClientIdAndSecret() async throws {
-        // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
-        // client_id and client_secret MUST be application/x-www-form-
-        // urlencoded BEFORE being joined with ':' and base64-encoded.
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "id+with/special",
-            clientSecret: "secret&with=stuff",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            scopes: ["read"],
-            clientAuthMethod: .basic
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let authHeader = client.lastHeaders["Authorization"] ?? ""
-        #expect(authHeader.hasPrefix("Basic "))
-        let b64 = String(authHeader.dropFirst("Basic ".count))
-        let decodedData = Data(base64Encoded: b64) ?? Data()
-        let decoded = String(data: decodedData, encoding: .utf8) ?? ""
-        // Expected: form-urlencoded id ':' form-urlencoded secret
-        #expect(decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff")
-    }
-
-    // bhv: authbasic006
-    @Test("the string form of the authenticator masks its secret")
-    func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
-        let auth = try createAuthenticator()
-        let description = String(describing: auth)
-        #expect(!description.contains("my-client-secret"))
-        #expect(!description.contains("testpass"))
-        #expect(description.contains("***"))
-        /* Everything except the two secrets stays visible. */
-        #expect(
-            description
-                == "OAuth2PasswordAuthenticator(host: https://api.example.com, clientID: my-client-id, clientSecret: ***, tokenURL: https://auth.example.com/token, refreshURL: https://auth.example.com/token, username: testuser, password: ***, scopes: [\"read\", \"write\"], clientAuthMethod: body)"
-        )
-        #expect(String(reflecting: auth) == description)
-        /* dump(_:) and Mirror(reflecting:) walk the stored properties, private ones included,
-         * so the redacted description is not enough: the reflection must hide the secret too. */
-        var dumped = ""
-        dump(auth, to: &dumped)
-        #expect(!dumped.contains("my-client-secret"), "dump leaked the secret: \(dumped)")
-        #expect(!dumped.contains("testpass"), "dump leaked the secret: \(dumped)")
-        #expect(Mirror(reflecting: auth).children.isEmpty)
-    }
-
-    /* The redacted description names the non-secret fields. */
-    // bhv: authoauthtwoauthcode025
-    @Test("the redacted repr shows the non secret fields")
-    func testTheRedactedReprShowsTheNonSecretFields() throws {
-        let description = String(describing: try createAuthenticator())
-        #expect(description.contains("clientID: my-client-id"))
-        #expect(description.contains("username: testuser"))
-        #expect(description.contains("tokenURL: https://auth.example.com/token"))
-        #expect(description.contains("scopes: [\"read\", \"write\"]"))
-    }
-
-    /* The token body is emitted in the fixed cross-SDK parameter order. */
-    // bhv: authoauthtwopassword021
-    @Test("the password grant token request body uses a fixed parameter order")
-    func testThePasswordGrantTokenRequestBodyUsesAFixedParameterOrder() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(
-            bodyString
-                == "grant_type=password&username=testuser&password=testpass&client_id=my-client-id&client_secret=my-client-secret&scope=read+write"
-        )
-    }
-
-    /* RFC 6749 section 6: in body mode the refresh grant carries the client
-     * credentials, like the password grant did. */
-    // bhv: authoauthtwopassword009
-    @Test("refresh in body mode carries the client credentials")
-    func testRefreshInBodyModeCarriesTheClientCredentials() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "my-client-id",
-            clientSecret: "my-client-secret",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            scopes: ["read", "write"],
-            refreshURL: "https://auth.example.com/refresh"
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        let headers = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(client.lastURL == "https://auth.example.com/refresh")
-        #expect(
-            bodyString == "grant_type=refresh_token&refresh_token=ref1&client_id=my-client-id&client_secret=my-client-secret")
-        #expect(headers["Authorization"] == "Bearer tok2")
-    }
-
-    /* In Basic mode the refresh grant carries the Basic header and no client
-     * credentials in the body. */
-    // bhv: authoauthtwopassword008
-    @Test("refresh in basic mode carries the basic header and no client id")
-    func testRefreshInBasicModeCarriesTheBasicHeaderAndNoClientId() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "my-client-id",
-            clientSecret: "my-client-secret",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            clientAuthMethod: .basic
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        _ = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        let expected = "Basic " + Data("my-client-id:my-client-secret".utf8).base64EncodedString()
-        #expect(bodyString == "grant_type=refresh_token&refresh_token=ref1")
-        #expect(client.lastHeaders["Authorization"] == expected)
-    }
-
-    /* A rejected refresh re-runs the password grant at the token URL and
-     * returns its token. */
-    // bhv: authoauthtwopassword010
-    @Test("rejected refresh re runs the password grant")
-    func testRejectedRefreshReRunsThePasswordGrant() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"error\":\"invalid_grant\"}", statusCode: 400))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok3\",\"expires_in\":3600}"))
-
-        let auth = try OAuth2PasswordAuthenticator(
-            host: "https://api.example.com",
-            clientID: "my-client-id",
-            clientSecret: "my-client-secret",
-            tokenURL: "https://auth.example.com/token",
-            username: "testuser",
-            password: "testpass",
-            refreshURL: "https://auth.example.com/refresh"
-        )
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        let headers = try await auth.authHeaders()
-
-        let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
-        #expect(
-            client.urls == [
-                "https://auth.example.com/token", "https://auth.example.com/refresh",
-                "https://auth.example.com/token",
-            ])
-        #expect(bodyString.hasPrefix("grant_type=password&"))
-        #expect(headers["Authorization"] == "Bearer tok3")
-    }
-
-    // MARK: - Generated scheme wrapper
-
-    /* The scheme wrapper sends the first grant to the spec token URL and the refresh grant to the spec refresh URL. */
-    // bhv: authoauthtwopassword022
-    @Test("the password wrapper sends the first grant to the token URL and refreshes at its URL")
-    func testThePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
-        let auth = try LegacyAuthPasswordAuthenticator(
-            host: "https://api.example.com", clientId: "cid", clientSecret: "csecret",
-            username: "alice", password: "pw")
-        auth.setApiClient(client)
-
-        _ = try await auth.authHeaders()
-        _ = try await auth.authHeaders()
-
-        #expect(client.urls == ["https://auth.example.com/oauth/token", "https://auth.example.com/oauth/refresh"])
-    }
-
-    /* The password securityScheme's wrapper carries the spec's token and
-     * refresh URLs and scopes and masks both secrets. */
-    // bhv: authoauthtwoauthcode020
-    @Test("the password scheme wrapper sends the spec scopes and urls")
-    func testThePasswordSchemeWrapperSendsTheSpecScopesAndUrls() throws {
-        let auth = try LegacyAuthPasswordAuthenticator(
-            host: "https://api.example.com", clientId: "cid", clientSecret: "csecret",
-            username: "alice", password: "pw")
-        #expect(
-            String(describing: auth)
-                == "LegacyAuthPasswordAuthenticator(host: https://api.example.com, clientID: cid, clientSecret: ***, tokenURL: https://auth.example.com/oauth/token, refreshURL: https://auth.example.com/oauth/refresh, username: alice, password: ***, scopes: [\"read\"], clientAuthMethod: \(ClientAuthMethod.body))"
-        )
-    }
-
-    /* The password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication. */
-    // bhv: authoauthtwopassword950
-    @Test("the password authenticator sends its token parameters and tells the listener and revokes")
-    func testTheAuthenticatorSendsItsTokenParametersAndTellsTheListenerAndRevokes() async throws {
-        let client = MockApiClient()
-        client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
-        client.responses.append(makeResponse(body: ""))
-        let auth = try createAuthenticator()
-        auth.setApiClient(client)
-        auth.setTokenParams(["audience": "a"])
-        let saved = SavedTokens()
-        auth.setTokenListener { saved.append($0) }
-
-        _ = try await auth.authHeaders()
-        let grant = client.lastBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-        #expect(grant.hasSuffix("&audience=a"))
-        #expect(saved.tokens.map(\.accessToken) == ["tok1"])
-
-        try await auth.revokeToken(revocationURL: "https://auth.example.com/revoke")
-        let revocation = client.lastBody.flatMap { String(data: $0, encoding: .utf8) }
-        #expect(client.lastURL == "https://auth.example.com/revoke")
-        #expect(
-            revocation
-                == "client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token")
-        #expect(client.lastHeaders["Authorization"] == nil)
-    }
+  }
+
+  // bhv: authoauthtwopassword014
+  @Test("the token request uses the password grant type")
+  func testTheTokenRequestUsesThePasswordGrantType() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(bodyString.contains("grant_type=password"))
+  }
+
+  // bhv: authoauthtwopassword016
+  @Test("the token request carries the username and password")
+  func testTheTokenRequestCarriesTheUsernameAndPassword() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(bodyString.contains("username=testuser"))
+    #expect(bodyString.contains("password=testpass"))
+  }
+
+  // bhv: authoauthtwoclientcred011
+  @Test("the token request carries the client id and client secret")
+  func testTheTokenRequestCarriesTheClientIdAndClientSecret() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(bodyString.contains("client_id=my-client-id"))
+    #expect(bodyString.contains("client_secret=my-client-secret"))
+  }
+
+  // bhv: authoauthtwoclientcred008
+  @Test("the access token is returned as a bearer authorization header")
+  func testTheAccessTokenIsReturnedAsABearerAuthorizationHeader() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok-pwd\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    let headers = try await auth.authHeaders()
+
+    #expect(headers["Authorization"] == "Bearer tok-pwd")
+  }
+
+  /* The password grant posts to the declared token URL with the declared scopes. */
+  // bhv: auth051
+  @Test("the password grant posts to the token URL and refreshes at the refresh URL")
+  func testThePasswordGrantPostsToTheTokenURLAndRefreshesAtTheRefreshURL() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      scopes: ["read", "write"],
+      refreshURL: "https://auth.example.com/refresh"
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    #expect(client.lastURL == "https://auth.example.com/token")
+    let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+    #expect(body.split(separator: "&").contains("scope=read+write"))
+  }
+
+  /* A request that needs a new token uses the refresh grant first when a refresh token is held. */
+  // bhv: auth058
+  @Test(
+    "a request that needs a new token uses the refresh grant first when a refresh token is held")
+  func testARequestThatNeedsANewTokenUsesTheRefreshGrantFirstWhenARefreshTokenIsHeld() async throws
+  {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      refreshURL: "https://auth.example.com/refresh"
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    _ = try await auth.authHeaders()
+
+    #expect(client.lastURL == "https://auth.example.com/refresh")
+    let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+    #expect(body.split(separator: "&").contains("grant_type=refresh_token"))
+  }
+
+  // bhv: authoauthtwopassword019
+  @Test("uses refresh token on subsequent calls")
+  func testUsesRefreshTokenOnSubsequentCalls() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    _ = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(bodyString.contains("grant_type=refresh_token"))
+    #expect(bodyString.contains("refresh_token=ref1"))
+  }
+
+  /* Invalidating the access token keeps the refresh token, so the next call
+   * renews through the refresh grant instead of running the password grant. */
+  // bhv: authoauthtwopassword004
+  @Test("invalidate access token keeps the refresh token and refreshes with it")
+  func testInvalidateAccessTokenKeepsTheRefreshTokenAndRefreshesWithIt() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(
+        body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":3600}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    auth.invalidateAccessToken()
+    let headers = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+    #expect(bodyString.contains("grant_type=refresh_token"))
+    #expect(bodyString.contains("refresh_token=ref1"))
+    #expect(headers["Authorization"] == "Bearer tok2")
+  }
+
+  /* The first grant goes to tokenURL and the refresh grant to refreshURL,
+   * which is only observable when the two differ. */
+  // bhv: authoauthtwopassword017
+  @Test("the first grant goes to token url and the refresh grant to refresh url")
+  func testTheFirstGrantGoesToTokenUrlAndTheRefreshGrantToRefreshUrl() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      refreshURL: "https://auth.example.com/refresh"
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    _ = try await auth.authHeaders()
+
+    #expect(client.urls == ["https://auth.example.com/token", "https://auth.example.com/refresh"])
+  }
+
+  /* Without a refreshURL the refresh grant falls back to tokenURL. */
+  // bhv: authoauthtwopassword006
+  @Test("the password refresh grant goes to the refresh URL and falls back to the token URL")
+  func testThePasswordRefreshGrantGoesToTheRefreshURLAndFallsBackToTheTokenURL() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    _ = try await auth.authHeaders()
+
+    #expect(client.urls == ["https://auth.example.com/token", "https://auth.example.com/token"])
+  }
+
+  /* The space between scopes is form-encoded as + in the token body. */
+  // bhv: authoauthtwopassword015
+  @Test("sends scopes with spaces as plus in the token body")
+  func testSendsScopesWithSpacesAsPlusInTheTokenBody() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(bodyString.split(separator: "&").contains("scope=read+write"))
+  }
+
+  /* RFC 6749 section 2.3.1: only letters, digits and - . _ ~ stay literal
+   * in the Basic credentials, and * ! ' ( ) are percent-encoded. */
+  /* The token request body keeps ~ literal and percent-encodes the sub-delimiters
+   * of the client credentials. */
+  // bhv: authoauthtwoclientcred006
+  @Test("the password token body keeps tilde literal and percent encodes reserved punctuation")
+  func testThePasswordTokenBodyKeepsTildeLiteralAndPercentEncodesReservedPunctuation() async throws
+  {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "id~*!'()",
+      clientSecret: "secret~*!'()",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass"
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let body = String(data: client.lastBody ?? Data(), encoding: .utf8) ?? ""
+    #expect(body.contains("client_id=id~%2A%21%27%28%29"))
+    #expect(body.contains("client_secret=secret~%2A%21%27%28%29"))
+  }
+
+  // bhv: authoauthtwoclientcred001
+  @Test("basic auth keeps the unreserved tilde literal and percent encodes reserved punctuation")
+  func testBasicAuthKeepsTheUnreservedTildeLiteralAndPercentEncodesReservedPunctuation()
+    async throws
+  {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "id~*!'()",
+      clientSecret: "sec ret~*!'()",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      clientAuthMethod: .basic
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let authHeader = client.lastHeaders["Authorization"] ?? ""
+    let b64 = String(authHeader.dropFirst("Basic ".count))
+    let decoded = String(data: Data(base64Encoded: b64) ?? Data(), encoding: .utf8)
+    #expect(decoded == "id~%2A%21%27%28%29:sec+ret~%2A%21%27%28%29")
+  }
+
+  // bhv: authoauthtwoauthcode014
+  @Test("the authenticator reports the host it was configured with")
+  func testTheAuthenticatorReportsTheHostItWasConfiguredWith() throws {
+    let auth = try createAuthenticator()
+
+    #expect(auth.host() == "https://api.example.com")
+  }
+
+  // bhv: authoauthtwoclientcred002
+  @Test("basic auth url encodes client id and secret")
+  func testBasicAuthUrlEncodesClientIdAndSecret() async throws {
+    // Gap R: RFC 6749 §2.3.1 — when using client_secret_basic, both
+    // client_id and client_secret MUST be application/x-www-form-
+    // urlencoded BEFORE being joined with ':' and base64-encoded.
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"at\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "id+with/special",
+      clientSecret: "secret&with=stuff",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      scopes: ["read"],
+      clientAuthMethod: .basic
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let authHeader = client.lastHeaders["Authorization"] ?? ""
+    #expect(authHeader.hasPrefix("Basic "))
+    let b64 = String(authHeader.dropFirst("Basic ".count))
+    let decodedData = Data(base64Encoded: b64) ?? Data()
+    let decoded = String(data: decodedData, encoding: .utf8) ?? ""
+    // Expected: form-urlencoded id ':' form-urlencoded secret
+    #expect(decoded == "id%2Bwith%2Fspecial:secret%26with%3Dstuff")
+  }
+
+  // bhv: authbasic006
+  @Test("the string form of the authenticator masks its secret")
+  func testTheStringFormOfTheAuthenticatorMasksItsSecret() async throws {
+    let auth = try createAuthenticator()
+    let description = String(describing: auth)
+    #expect(!description.contains("my-client-secret"))
+    #expect(!description.contains("testpass"))
+    #expect(description.contains("***"))
+    /* Everything except the two secrets stays visible. */
+    #expect(
+      description
+        == "OAuth2PasswordAuthenticator(host: https://api.example.com, clientID: my-client-id, clientSecret: ***, tokenURL: https://auth.example.com/token, refreshURL: https://auth.example.com/token, username: testuser, password: ***, scopes: [\"read\", \"write\"], clientAuthMethod: body)"
+    )
+    #expect(String(reflecting: auth) == description)
+    /* dump(_:) and Mirror(reflecting:) walk the stored properties, private ones included,
+     * so the redacted description is not enough: the reflection must hide the secret too. */
+    var dumped = ""
+    dump(auth, to: &dumped)
+    #expect(!dumped.contains("my-client-secret"), "dump leaked the secret: \(dumped)")
+    #expect(!dumped.contains("testpass"), "dump leaked the secret: \(dumped)")
+    #expect(Mirror(reflecting: auth).children.isEmpty)
+  }
+
+  /* The redacted description names the non-secret fields. */
+  // bhv: authoauthtwoauthcode025
+  @Test("the redacted repr shows the non secret fields")
+  func testTheRedactedReprShowsTheNonSecretFields() throws {
+    let description = String(describing: try createAuthenticator())
+    #expect(description.contains("clientID: my-client-id"))
+    #expect(description.contains("username: testuser"))
+    #expect(description.contains("tokenURL: https://auth.example.com/token"))
+    #expect(description.contains("scopes: [\"read\", \"write\"]"))
+  }
+
+  /* The token body is emitted in the fixed cross-SDK parameter order. */
+  // bhv: authoauthtwopassword021
+  @Test("the password grant token request body uses a fixed parameter order")
+  func testThePasswordGrantTokenRequestBodyUsesAFixedParameterOrder() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(
+      bodyString
+        == "grant_type=password&username=testuser&password=testpass&client_id=my-client-id&client_secret=my-client-secret&scope=read+write"
+    )
+  }
+
+  /* RFC 6749 section 6: in body mode the refresh grant carries the client
+   * credentials, like the password grant did. */
+  // bhv: authoauthtwopassword009
+  @Test("refresh in body mode carries the client credentials")
+  func testRefreshInBodyModeCarriesTheClientCredentials() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      scopes: ["read", "write"],
+      refreshURL: "https://auth.example.com/refresh"
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    let headers = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(client.lastURL == "https://auth.example.com/refresh")
+    #expect(
+      bodyString
+        == "grant_type=refresh_token&refresh_token=ref1&client_id=my-client-id&client_secret=my-client-secret"
+    )
+    #expect(headers["Authorization"] == "Bearer tok2")
+  }
+
+  /* In Basic mode the refresh grant carries the Basic header and no client
+   * credentials in the body. */
+  // bhv: authoauthtwopassword008
+  @Test("refresh in basic mode carries the basic header and no client id")
+  func testRefreshInBasicModeCarriesTheBasicHeaderAndNoClientId() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      clientAuthMethod: .basic
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    _ = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    let expected = "Basic " + Data("my-client-id:my-client-secret".utf8).base64EncodedString()
+    #expect(bodyString == "grant_type=refresh_token&refresh_token=ref1")
+    #expect(client.lastHeaders["Authorization"] == expected)
+  }
+
+  /* A rejected refresh re-runs the password grant at the token URL and
+   * returns its token. */
+  // bhv: authoauthtwopassword010
+  @Test("rejected refresh re runs the password grant")
+  func testRejectedRefreshReRunsThePasswordGrant() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"error\":\"invalid_grant\"}", statusCode: 400))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok3\",\"expires_in\":3600}"))
+
+    let auth = try OAuth2PasswordAuthenticator(
+      host: "https://api.example.com",
+      clientID: "my-client-id",
+      clientSecret: "my-client-secret",
+      tokenURL: "https://auth.example.com/token",
+      username: "testuser",
+      password: "testpass",
+      refreshURL: "https://auth.example.com/refresh"
+    )
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    let headers = try await auth.authHeaders()
+
+    let bodyString = String(data: client.lastBody!, encoding: .utf8) ?? ""
+    #expect(
+      client.urls == [
+        "https://auth.example.com/token", "https://auth.example.com/refresh",
+        "https://auth.example.com/token",
+      ])
+    #expect(bodyString.hasPrefix("grant_type=password&"))
+    #expect(headers["Authorization"] == "Bearer tok3")
+  }
+
+  // MARK: - Generated scheme wrapper
+
+  /* The scheme wrapper sends the first grant to the spec token URL and the refresh grant to the spec refresh URL. */
+  // bhv: authoauthtwopassword022
+  @Test("the password wrapper sends the first grant to the token URL and refreshes at its URL")
+  func testThePasswordWrapperSendsTheFirstGrantToTheTokenURLAndRefreshesAtItsURL() async throws {
+    let client = MockApiClient()
+    client.responses.append(
+      makeResponse(body: "{\"access_token\":\"tok1\",\"refresh_token\":\"ref1\",\"expires_in\":0}"))
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok2\",\"expires_in\":3600}"))
+    let auth = try LegacyAuthPasswordAuthenticator(
+      host: "https://api.example.com", clientId: "cid", clientSecret: "csecret",
+      username: "alice", password: "pw")
+    auth.setApiClient(client)
+
+    _ = try await auth.authHeaders()
+    _ = try await auth.authHeaders()
+
+    #expect(
+      client.urls == [
+        "https://auth.example.com/oauth/token", "https://auth.example.com/oauth/refresh",
+      ])
+  }
+
+  /* The password securityScheme's wrapper carries the spec's token and
+   * refresh URLs and scopes and masks both secrets. */
+  // bhv: authoauthtwoauthcode020
+  @Test("the password scheme wrapper sends the spec scopes and urls")
+  func testThePasswordSchemeWrapperSendsTheSpecScopesAndUrls() throws {
+    let auth = try LegacyAuthPasswordAuthenticator(
+      host: "https://api.example.com", clientId: "cid", clientSecret: "csecret",
+      username: "alice", password: "pw")
+    #expect(
+      String(describing: auth)
+        == "LegacyAuthPasswordAuthenticator(host: https://api.example.com, clientID: cid, clientSecret: ***, tokenURL: https://auth.example.com/oauth/token, refreshURL: https://auth.example.com/oauth/refresh, username: alice, password: ***, scopes: [\"read\"], clientAuthMethod: \(ClientAuthMethod.body))"
+    )
+  }
+
+  /* The password authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication. */
+  // bhv: authoauthtwopassword950
+  @Test("the password authenticator sends its token parameters and tells the listener and revokes")
+  func testTheAuthenticatorSendsItsTokenParametersAndTellsTheListenerAndRevokes() async throws {
+    let client = MockApiClient()
+    client.responses.append(makeResponse(body: "{\"access_token\":\"tok1\",\"expires_in\":3600}"))
+    client.responses.append(makeResponse(body: ""))
+    let auth = try createAuthenticator()
+    auth.setApiClient(client)
+    auth.setTokenParams(["audience": "a"])
+    let saved = SavedTokens()
+    auth.setTokenListener { saved.append($0) }
+
+    _ = try await auth.authHeaders()
+    let grant = client.lastBody.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+    #expect(grant.hasSuffix("&audience=a"))
+    #expect(saved.tokens.map(\.accessToken) == ["tok1"])
+
+    try await auth.revokeToken(revocationURL: "https://auth.example.com/revoke")
+    let revocation = client.lastBody.flatMap { String(data: $0, encoding: .utf8) }
+    #expect(client.lastURL == "https://auth.example.com/revoke")
+    #expect(
+      revocation
+        == "client_id=my-client-id&client_secret=my-client-secret&token=tok1&token_type_hint=access_token"
+    )
+    #expect(client.lastHeaders["Authorization"] == nil)
+  }
 }

@@ -9,27 +9,22 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int32
-from pydantic import StrictStr
 from typing import Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import Int32, hash_model
 from petstore_client.models.vehicle import Vehicle
-from decimal import Decimal
-from enum import Enum
+
 
 class Truck(Vehicle):
     """
     Truck
     """
 
-    vehicle_type: StrictStr = Field(default="truck", alias='vehicleType')
-    plate: StrictStr = Field(alias='plate')
-    payload_kg: Optional[Int32] = Field(default=None, alias='payloadKg')
+    vehicle_type: StrictStr = Field(default="truck", alias="vehicleType")
+    plate: StrictStr = Field(alias="plate")
+    payload_kg: Optional[Int32] = Field(default=None, alias="payloadKg")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -44,26 +39,29 @@ class Truck(Vehicle):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _TruckDictRequired = typing.TypedDict(
-    '_TruckDictRequired',
+    "_TruckDictRequired",
     {
-        'vehicleType': 'StrictStr',
-        'plate': 'StrictStr',
+        "vehicleType": "StrictStr",
+        "plate": "StrictStr",
     },
 )
 
 _TruckDictOptional = typing.TypedDict(
-    '_TruckDictOptional',
+    "_TruckDictOptional",
     {
-        'payloadKg': 'Optional[Int32]',
+        "payloadKg": "Optional[Int32]",
     },
     total=False,
 )
 
+
 class TruckDict(_TruckDictRequired, _TruckDictOptional):
     """The dict form of :class:`Truck`."""
+
 
 from petstore_client.models.vehicle import Vehicle
 

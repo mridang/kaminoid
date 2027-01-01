@@ -13,42 +13,40 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class TextEntry(
-  /**
-   * The `type` property.
-   */
-  @SerialName("type")
-  val type: TypeEnum = TypeEnum.ENTRY,
-  /**
-   * The `text` property.
-   *
-   * Example: `checked`
-   */
-  @SerialName("text")
-  val text: String,
+    /**
+     * The `type` property.
+     */
+    @SerialName("type")
+    val type: TypeEnum = TypeEnum.ENTRY,
+    /**
+     * The `text` property.
+     *
+     * Example: `checked`
+     */
+    @SerialName("text")
+    val text: String,
 ) {
+    @Serializable
+    enum class TypeEnum(
+        val value: String,
+    ) {
+        @SerialName("entry")
+        ENTRY("entry"),
+        ;
 
-  @Serializable
-  enum class TypeEnum(val value: String) {
-    @SerialName("entry")
-    ENTRY("entry");
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
-
-    companion object {
-      fun fromValue(value: String): TypeEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum TypeEnum")
+        companion object {
+            fun fromValue(value: String): TypeEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum TypeEnum")
+        }
     }
-  }
 }

@@ -11,13 +11,18 @@
 
 package com.example.petstore
 
-import com.example.petstore.errors.SerializationException
 import com.example.petstore.errors.OpenAPIException
+import com.example.petstore.errors.SerializationException
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SealedSerializationApi
 import kotlinx.serialization.SerialInfo
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.SetSerializer
+import kotlinx.serialization.builtins.nullable
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
@@ -28,24 +33,19 @@ import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonDecoder
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonEncoder
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.JsonEncoder
-import kotlinx.serialization.json.JsonDecoder
+import kotlinx.serialization.json.JsonUnquotedLiteral
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.contextual
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.MapSerializer
-import kotlinx.serialization.builtins.SetSerializer
-import kotlinx.serialization.builtins.nullable
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.serializer
-import kotlinx.serialization.json.JsonUnquotedLiteral
 import java.math.BigDecimal
 import java.time.Duration
 import java.time.LocalDate
@@ -98,8 +98,12 @@ internal annotation class UnionWrapper
  */
 internal object Base64ByteArraySerializer : KSerializer<ByteArray> {
     override val descriptor = PrimitiveSerialDescriptor("ByteArray", PrimitiveKind.STRING)
-    override fun serialize(encoder: Encoder, value: ByteArray) =
-        encoder.encodeString(Base64.getEncoder().encodeToString(value))
+
+    override fun serialize(
+        encoder: Encoder,
+        value: ByteArray,
+    ) = encoder.encodeString(Base64.getEncoder().encodeToString(value))
+
     // RFC 4648 section 4: standard alphabet, = padding to a multiple of four,
     // no whitespace and no URL-safe characters. java.util.Base64 alone would
     // accept an unpadded value.
@@ -144,27 +148,41 @@ private val CANONICAL_UUID = Regex("[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-
  */
 
 /** Require the decoded element to be an unquoted JSON number (reject quoted scalars). */
-private fun requireJsonNumber(decoder: Decoder, type: String): JsonPrimitive {
-    val element = (decoder as? JsonDecoder)?.decodeJsonElement()
-        ?: throw kotlinx.serialization.SerializationException(
-            "Strict $type serializer requires a JSON decoder")
-    val primitive = element as? JsonPrimitive
-        ?: throw kotlinx.serialization.SerializationException(
-            "Expected a JSON number for $type but found ${element::class.simpleName}")
+private fun requireJsonNumber(
+    decoder: Decoder,
+    type: String,
+): JsonPrimitive {
+    val element =
+        (decoder as? JsonDecoder)?.decodeJsonElement()
+            ?: throw kotlinx.serialization.SerializationException(
+                "Strict $type serializer requires a JSON decoder",
+            )
+    val primitive =
+        element as? JsonPrimitive
+            ?: throw kotlinx.serialization.SerializationException(
+                "Expected a JSON number for $type but found ${element::class.simpleName}",
+            )
     if (primitive.isString) {
         throw kotlinx.serialization.SerializationException(
-            "Expected a JSON number for $type but found a quoted string: ${primitive.content}")
+            "Expected a JSON number for $type but found a quoted string: ${primitive.content}",
+        )
     }
     if (primitive !is JsonNull && !JSON_NUMBER_TOKEN.matches(primitive.content)) {
         throw kotlinx.serialization.SerializationException(
-            "Expected a JSON number for $type but found: ${primitive.content}")
+            "Expected a JSON number for $type but found: ${primitive.content}",
+        )
     }
     return primitive
 }
 
 internal object StrictIntSerializer : KSerializer<Int> {
     override val descriptor = PrimitiveSerialDescriptor("Int", PrimitiveKind.INT)
-    override fun serialize(encoder: Encoder, value: Int) = encoder.encodeInt(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Int,
+    ) = encoder.encodeInt(value)
+
     override fun deserialize(decoder: Decoder): Int {
         val p = requireJsonNumber(decoder, "Int")
         return p.content.toIntOrNull()
@@ -174,7 +192,12 @@ internal object StrictIntSerializer : KSerializer<Int> {
 
 internal object StrictLongSerializer : KSerializer<Long> {
     override val descriptor = PrimitiveSerialDescriptor("Long", PrimitiveKind.LONG)
-    override fun serialize(encoder: Encoder, value: Long) = encoder.encodeLong(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Long,
+    ) = encoder.encodeLong(value)
+
     override fun deserialize(decoder: Decoder): Long {
         val p = requireJsonNumber(decoder, "Long")
         return p.content.toLongOrNull()
@@ -184,7 +207,12 @@ internal object StrictLongSerializer : KSerializer<Long> {
 
 internal object StrictDoubleSerializer : KSerializer<Double> {
     override val descriptor = PrimitiveSerialDescriptor("Double", PrimitiveKind.DOUBLE)
-    override fun serialize(encoder: Encoder, value: Double) = encoder.encodeDouble(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Double,
+    ) = encoder.encodeDouble(value)
+
     override fun deserialize(decoder: Decoder): Double {
         val p = requireJsonNumber(decoder, "Double")
         // A literal that overflows (1e400) parses to Infinity, which has no JSON form: refuse it.
@@ -198,7 +226,12 @@ internal object StrictDoubleSerializer : KSerializer<Double> {
  * read with (`12.50` keeps its trailing zero) in plain notation. */
 internal object StringDecimalSerializer : KSerializer<BigDecimal> {
     override val descriptor = PrimitiveSerialDescriptor("StringDecimal", PrimitiveKind.STRING)
-    override fun serialize(encoder: Encoder, value: BigDecimal) = encoder.encodeString(value.toPlainString())
+
+    override fun serialize(
+        encoder: Encoder,
+        value: BigDecimal,
+    ) = encoder.encodeString(value.toPlainString())
+
     override fun deserialize(decoder: Decoder): BigDecimal {
         if (decoder is JsonDecoder) {
             val element = decoder.decodeJsonElement()
@@ -224,7 +257,12 @@ internal object StringDecimalSerializer : KSerializer<BigDecimal> {
  * fails the decode. */
 internal object Ipv4StringSerializer : KSerializer<String> {
     override val descriptor = PrimitiveSerialDescriptor("Ipv4String", PrimitiveKind.STRING)
-    override fun serialize(encoder: Encoder, value: String) = encoder.encodeString(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: String,
+    ) = encoder.encodeString(value)
+
     override fun deserialize(decoder: Decoder): String {
         val text = decoder.decodeString()
         if (!isIpv4Address(text)) {
@@ -236,7 +274,12 @@ internal object Ipv4StringSerializer : KSerializer<String> {
 
 internal object Ipv6StringSerializer : KSerializer<String> {
     override val descriptor = PrimitiveSerialDescriptor("Ipv6String", PrimitiveKind.STRING)
-    override fun serialize(encoder: Encoder, value: String) = encoder.encodeString(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: String,
+    ) = encoder.encodeString(value)
+
     override fun deserialize(decoder: Decoder): String {
         val text = decoder.decodeString()
         if (!isIpv6Address(text)) {
@@ -257,7 +300,7 @@ private val ipv4Address =
 
 private val ipv6Characters = Regex("[0-9A-Fa-f:.]+")
 
-/* Four decimal parts from 0 to 255, with no leading zero. */
+// Four decimal parts from 0 to 255, with no leading zero.
 internal fun isIpv4Address(text: String): Boolean = ipv4Address.matches(text)
 
 /* Hexadecimal groups of up to four digits, at most one `::`, and an optional trailing dotted IPv4
@@ -296,7 +339,12 @@ internal fun isIpv6Address(text: String): Boolean {
 
 internal object StrictFloatSerializer : KSerializer<Float> {
     override val descriptor = PrimitiveSerialDescriptor("Float", PrimitiveKind.FLOAT)
-    override fun serialize(encoder: Encoder, value: Float) = encoder.encodeFloat(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Float,
+    ) = encoder.encodeFloat(value)
+
     override fun deserialize(decoder: Decoder): Float {
         val p = requireJsonNumber(decoder, "Float")
         // A literal that overflows (1e40) parses to Infinity, which has no JSON form: refuse it.
@@ -307,7 +355,12 @@ internal object StrictFloatSerializer : KSerializer<Float> {
 
 internal object StrictShortSerializer : KSerializer<Short> {
     override val descriptor = PrimitiveSerialDescriptor("Short", PrimitiveKind.SHORT)
-    override fun serialize(encoder: Encoder, value: Short) = encoder.encodeShort(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Short,
+    ) = encoder.encodeShort(value)
+
     override fun deserialize(decoder: Decoder): Short {
         val p = requireJsonNumber(decoder, "Short")
         return p.content.toShortOrNull()
@@ -317,7 +370,12 @@ internal object StrictShortSerializer : KSerializer<Short> {
 
 internal object StrictByteSerializer : KSerializer<Byte> {
     override val descriptor = PrimitiveSerialDescriptor("Byte", PrimitiveKind.BYTE)
-    override fun serialize(encoder: Encoder, value: Byte) = encoder.encodeByte(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Byte,
+    ) = encoder.encodeByte(value)
+
     override fun deserialize(decoder: Decoder): Byte {
         val p = requireJsonNumber(decoder, "Byte")
         return p.content.toByteOrNull()
@@ -327,19 +385,29 @@ internal object StrictByteSerializer : KSerializer<Byte> {
 
 internal object StrictBooleanSerializer : KSerializer<Boolean> {
     override val descriptor = PrimitiveSerialDescriptor("Boolean", PrimitiveKind.BOOLEAN)
-    override fun serialize(encoder: Encoder, value: Boolean) = encoder.encodeBoolean(value)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: Boolean,
+    ) = encoder.encodeBoolean(value)
+
     override fun deserialize(decoder: Decoder): Boolean {
-        val element = (decoder as? JsonDecoder)?.decodeJsonElement()
-            ?: throw kotlinx.serialization.SerializationException(
-                "Strict Boolean serializer requires a JSON decoder")
-        val primitive = element as? JsonPrimitive
-            ?: throw kotlinx.serialization.SerializationException(
-                "Expected a JSON boolean but found ${element::class.simpleName}")
+        val element =
+            (decoder as? JsonDecoder)?.decodeJsonElement()
+                ?: throw kotlinx.serialization.SerializationException(
+                    "Strict Boolean serializer requires a JSON decoder",
+                )
+        val primitive =
+            element as? JsonPrimitive
+                ?: throw kotlinx.serialization.SerializationException(
+                    "Expected a JSON boolean but found ${element::class.simpleName}",
+                )
         // Reject quoted scalars ("true") and numbers (1); accept only the
         // bare JSON literals true / false.
         if (primitive.isString || (primitive.content != "true" && primitive.content != "false")) {
             throw kotlinx.serialization.SerializationException(
-                "Expected a JSON boolean but found: ${primitive.content}")
+                "Expected a JSON boolean but found: ${primitive.content}",
+            )
         }
         return primitive.content == "true"
     }
@@ -373,7 +441,8 @@ private fun requireStrictScalar(
     val ok =
         when {
             bounds != null ->
-                !primitive.isString && INTEGER_TOKEN.matches(primitive.content) &&
+                !primitive.isString &&
+                    INTEGER_TOKEN.matches(primitive.content) &&
                     primitive.content.toBigInteger().let {
                         it >= bounds.first.toBigInteger() && it <= bounds.last.toBigInteger()
                     }
@@ -392,7 +461,7 @@ private fun requireStrictScalar(
     }
 }
 
-/* A name written as it is in the path of a decode error; any other name is a quoted key in brackets. */
+// A name written as it is in the path of a decode error; any other name is a quoted key in brackets.
 private val PLAIN_PATH_NAME = Regex("[A-Za-z0-9_-]+")
 
 /**
@@ -407,7 +476,10 @@ internal class DecodePath {
     private val segments = ArrayList<Any>()
 
     /** Runs [block] on the value under [segment], a name, a map key or a list index ([Int]). */
-    inline fun <T> inside(segment: Any, block: () -> T): T {
+    inline fun <T> inside(
+        segment: Any,
+        block: () -> T,
+    ): T {
         enter(segment)
         val result = block()
         leave()
@@ -426,8 +498,7 @@ internal class DecodePath {
     fun isRoot(): Boolean = segments.isEmpty()
 
     /** [message] followed by the path; the message itself when the failure is of the whole body. */
-    fun describe(message: String): String =
-        if (isRoot()) message else "$message (at ${render()})"
+    fun describe(message: String): String = if (isRoot()) message else "$message (at ${render()})"
 
     /** The same failure with the path in its text. */
     fun locate(failure: SerializationException): SerializationException {
@@ -480,22 +551,24 @@ private class TracedDecoder(
     private val inner: JsonDecoder,
     private val path: DecodePath,
 ) : JsonDecoder by inner {
-    override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder =
-        TracedStructure(inner.beginStructure(descriptor), path)
+    override fun beginStructure(descriptor: SerialDescriptor): CompositeDecoder = TracedStructure(inner.beginStructure(descriptor), path)
 
-    override fun <T> decodeSerializableValue(deserializer: DeserializationStrategy<T>): T =
-        inner.decodeSerializableValue(TracedStrategy(deserializer, path))
+    override fun <T> decodeSerializableValue(deserializer: DeserializationStrategy<T>): T = inner.decodeSerializableValue(TracedStrategy(deserializer, path))
 
-    override fun <T : Any> decodeNullableSerializableValue(deserializer: DeserializationStrategy<T?>): T? =
-        inner.decodeNullableSerializableValue(TracedStrategy(deserializer, path))
+    override fun <T : Any> decodeNullableSerializableValue(deserializer: DeserializationStrategy<T?>): T? = inner.decodeNullableSerializableValue(TracedStrategy(deserializer, path))
 
     /** Decodes [element], the value this decoder has just read, without losing the place in the body. */
-    fun <T> decodeElement(deserializer: DeserializationStrategy<T>, element: JsonElement): T =
-        json.decodeFromJsonElement(TracedStrategy(deserializer, path), element)
+    fun <T> decodeElement(
+        deserializer: DeserializationStrategy<T>,
+        element: JsonElement,
+    ): T = json.decodeFromJsonElement(TracedStrategy(deserializer, path), element)
 
     /** Decodes [element], which is at [index] of the list this decoder has just read. */
-    fun <T> decodeItem(deserializer: DeserializationStrategy<T>, element: JsonElement, index: Int): T =
-        path.inside(index) { decodeElement(deserializer, element) }
+    fun <T> decodeItem(
+        deserializer: DeserializationStrategy<T>,
+        element: JsonElement,
+        index: Int,
+    ): T = path.inside(index) { decodeElement(deserializer, element) }
 }
 
 /** An object, list or map that is being read: each element is decoded inside its own path segment. */
@@ -504,10 +577,14 @@ private class TracedStructure(
     private val inner: CompositeDecoder,
     private val path: DecodePath,
 ) : CompositeDecoder by inner {
-    /* The key read last. A map decodes its entries as key, value, key, value. */
+    // The key read last. A map decodes its entries as key, value, key, value.
     private var mapKey: Any? = null
 
-    private inline fun <T> at(descriptor: SerialDescriptor, index: Int, decode: () -> T): T =
+    private inline fun <T> at(
+        descriptor: SerialDescriptor,
+        index: Int,
+        decode: () -> T,
+    ): T =
         when {
             descriptor.kind == StructureKind.LIST -> path.inside(index, decode)
             descriptor.kind != StructureKind.MAP -> path.inside(descriptor.getElementName(index), decode)
@@ -516,32 +593,50 @@ private class TracedStructure(
             else -> path.inside(mapKey.toString(), decode)
         }
 
-    override fun decodeBooleanElement(descriptor: SerialDescriptor, index: Int): Boolean =
-        at(descriptor, index) { inner.decodeBooleanElement(descriptor, index) }
+    override fun decodeBooleanElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Boolean = at(descriptor, index) { inner.decodeBooleanElement(descriptor, index) }
 
-    override fun decodeByteElement(descriptor: SerialDescriptor, index: Int): Byte =
-        at(descriptor, index) { inner.decodeByteElement(descriptor, index) }
+    override fun decodeByteElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Byte = at(descriptor, index) { inner.decodeByteElement(descriptor, index) }
 
-    override fun decodeShortElement(descriptor: SerialDescriptor, index: Int): Short =
-        at(descriptor, index) { inner.decodeShortElement(descriptor, index) }
+    override fun decodeShortElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Short = at(descriptor, index) { inner.decodeShortElement(descriptor, index) }
 
-    override fun decodeCharElement(descriptor: SerialDescriptor, index: Int): Char =
-        at(descriptor, index) { inner.decodeCharElement(descriptor, index) }
+    override fun decodeCharElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Char = at(descriptor, index) { inner.decodeCharElement(descriptor, index) }
 
-    override fun decodeIntElement(descriptor: SerialDescriptor, index: Int): Int =
-        at(descriptor, index) { inner.decodeIntElement(descriptor, index) }
+    override fun decodeIntElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Int = at(descriptor, index) { inner.decodeIntElement(descriptor, index) }
 
-    override fun decodeLongElement(descriptor: SerialDescriptor, index: Int): Long =
-        at(descriptor, index) { inner.decodeLongElement(descriptor, index) }
+    override fun decodeLongElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Long = at(descriptor, index) { inner.decodeLongElement(descriptor, index) }
 
-    override fun decodeFloatElement(descriptor: SerialDescriptor, index: Int): Float =
-        at(descriptor, index) { inner.decodeFloatElement(descriptor, index) }
+    override fun decodeFloatElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Float = at(descriptor, index) { inner.decodeFloatElement(descriptor, index) }
 
-    override fun decodeDoubleElement(descriptor: SerialDescriptor, index: Int): Double =
-        at(descriptor, index) { inner.decodeDoubleElement(descriptor, index) }
+    override fun decodeDoubleElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): Double = at(descriptor, index) { inner.decodeDoubleElement(descriptor, index) }
 
-    override fun decodeStringElement(descriptor: SerialDescriptor, index: Int): String =
-        at(descriptor, index) { inner.decodeStringElement(descriptor, index) }
+    override fun decodeStringElement(
+        descriptor: SerialDescriptor,
+        index: Int,
+    ): String = at(descriptor, index) { inner.decodeStringElement(descriptor, index) }
 
     override fun <T> decodeSerializableElement(
         descriptor: SerialDescriptor,
@@ -578,7 +673,9 @@ internal fun rejectMalformedLiterals(
         is JsonObject -> element.forEach { (key, value) -> path.inside(key) { rejectMalformedLiterals(value, path) } }
         is JsonArray -> element.forEachIndexed { i, value -> path.inside(i) { rejectMalformedLiterals(value, path) } }
         is JsonPrimitive ->
-            if (!element.isString && element.content != "true" && element.content != "false" &&
+            if (!element.isString &&
+                element.content != "true" &&
+                element.content != "false" &&
                 !JSON_NUMBER_TOKEN.matches(element.content)
             ) {
                 throw SerializationException("Failed to deserialize JSON: unexpected token ${element.content}")
@@ -587,7 +684,10 @@ internal fun rejectMalformedLiterals(
 }
 
 /** Orders two strings by code point, the order every SDK writes keys and string sets in. */
-private fun compareCodePoints(a: String, b: String): Int {
+private fun compareCodePoints(
+    a: String,
+    b: String,
+): Int {
     val left = a.codePoints().toArray()
     val right = b.codePoints().toArray()
     for (i in 0 until minOf(left.size, right.size)) {
@@ -657,7 +757,8 @@ internal fun rejectUnevaluatedKeys(
                 } else if (strict) {
                     throw SerializationException(
                         "Unknown property '$key' on ${descriptor.serialName.removeSuffix("?").substringAfterLast('.')} " +
-                            "(unevaluatedProperties:false)")
+                            "(unevaluatedProperties:false)",
+                    )
                 }
             }
         }
@@ -694,7 +795,7 @@ internal class ObjectSerializer(
     // a @PublishedApi member would have to reference createDefaultJson(), which
     // is private, and a published signature may not expose a private
     // declaration. The no-arg secondary constructor below supplies the default.
-    @PublishedApi internal val json: Json
+    @PublishedApi internal val json: Json,
 ) {
     // Primary entry point for callers: constructs the serializer with the
     // default Json configuration. Internal, so createDefaultJson() may stay
@@ -712,9 +813,16 @@ internal class ObjectSerializer(
      */
     fun serialize(obj: Any?): String {
         if (obj == null) return "null"
-        val unwrapped = if (retainsSeveralVariants(obj)) obj else try {
-            obj::class.java.getMethod("getActualInstance").invoke(obj)
-        } catch (_: NoSuchMethodException) { obj }
+        val unwrapped =
+            if (retainsSeveralVariants(obj)) {
+                obj
+            } else {
+                try {
+                    obj::class.java.getMethod("getActualInstance").invoke(obj)
+                } catch (_: NoSuchMethodException) {
+                    obj
+                }
+            }
         if (unwrapped == null) return "null"
         // A decimal is written as its exact digits, never through a Double.
         if (unwrapped is BigDecimal) return unwrapped.toPlainString()
@@ -752,15 +860,16 @@ internal class ObjectSerializer(
         // wire output identical to the other SDKs for both default-valued and
         // explicitly-nulled fields.
         var modelDescriptor: SerialDescriptor? = null
-        val encoded = try {
-            val modelSerializer = serializer(unwrapped::class.java)
-            modelDescriptor = modelSerializer.descriptor
-            json.parseToJsonElement(json.encodeToString(modelSerializer, unwrapped))
-        } catch (e: OpenAPIException) {
-            throw e
-        } catch (e: Exception) {
-            throw SerializationException("Failed to serialize object to JSON: ${e.message}", e)
-        }
+        val encoded =
+            try {
+                val modelSerializer = serializer(unwrapped::class.java)
+                modelDescriptor = modelSerializer.descriptor
+                json.parseToJsonElement(json.encodeToString(modelSerializer, unwrapped))
+            } catch (e: OpenAPIException) {
+                throw e
+            } catch (e: Exception) {
+                throw SerializationException("Failed to serialize object to JSON: ${e.message}", e)
+            }
         // Re-attach any free-form `additionalProperties` the model carries. The
         // map is declared @Transient on the model so kotlinx-serialization
         // ignores it during encoding; without this merge those extra keys would
@@ -777,29 +886,37 @@ internal class ObjectSerializer(
      * serializer, so its declared and additional properties come out as they would alone. A set
      * is written in a defined order: code point order for strings, numeric order for numbers.
      */
-    private fun toWireElement(value: Any?): JsonElement = when {
-        // A JsonObject is a Map, so it is matched first: its members keep their insertion order.
-        value is JsonElement -> value
-        value is Set<*> -> JsonArray(sortedSetItems(value).map { toWireElement(it) })
-        value is Map<*, *> ->
-            JsonObject(
-                value.entries
-                    .sortedWith(compareBy(KEY_ORDER) { it.key.toString() })
-                    .associate { (k, v) -> k.toString() to toWireElement(v) },
-            )
-        value is Collection<*> -> JsonArray(value.map { toWireElement(it) })
-        value is TemporalAccessor || value is Uuid || value is java.net.URI -> JsonPrimitive(stringify(value))
-        value is BigDecimal -> JsonUnquotedLiteral(value.toPlainString())
-        value == null || value is JsonElement || value is Number || value is Boolean || value is String ||
-            value is ByteArray || value is Duration || value is Enum<*> -> toJsonElementStatic(value)
-        else -> json.parseToJsonElement(serialize(value))
-    }
+    private fun toWireElement(value: Any?): JsonElement =
+        when {
+            // A JsonObject is a Map, so it is matched first: its members keep their insertion order.
+            value is JsonElement -> value
+            value is Set<*> -> JsonArray(sortedSetItems(value).map { toWireElement(it) })
+            value is Map<*, *> ->
+                JsonObject(
+                    value.entries
+                        .sortedWith(compareBy(KEY_ORDER) { it.key.toString() })
+                        .associate { (k, v) -> k.toString() to toWireElement(v) },
+                )
+            value is Collection<*> -> JsonArray(value.map { toWireElement(it) })
+            value is TemporalAccessor || value is Uuid || value is java.net.URI -> JsonPrimitive(stringify(value))
+            value is BigDecimal -> JsonUnquotedLiteral(value.toPlainString())
+            value == null ||
+                value is JsonElement ||
+                value is Number ||
+                value is Boolean ||
+                value is String ||
+                value is ByteArray ||
+                value is Duration ||
+                value is Enum<*> -> toJsonElementStatic(value)
+            else -> json.parseToJsonElement(serialize(value))
+        }
 
-    private fun sortedSetItems(values: Set<*>): List<Any?> = when {
-        values.all { it is String } -> values.sortedWith { a, b -> compareCodePoints(a as String, b as String) }
-        values.all { it is Number } -> values.sortedBy { BigDecimal(it.toString()) }
-        else -> values.toList()
-    }
+    private fun sortedSetItems(values: Set<*>): List<Any?> =
+        when {
+            values.all { it is String } -> values.sortedWith { a, b -> compareCodePoints(a as String, b as String) }
+            values.all { it is Number } -> values.sortedBy { BigDecimal(it.toString()) }
+            else -> values.toList()
+        }
 
     /**
      * If [value] declares a free-form `additionalProperties` map (emitted by the
@@ -813,7 +930,10 @@ internal class ObjectSerializer(
      * re-emits its extras too. Sets are left as encoded. Returns [encoded]
      * unchanged where the value carries no such map.
      */
-    private fun mergeAdditionalProperties(encoded: JsonElement, value: Any?): JsonElement =
+    private fun mergeAdditionalProperties(
+        encoded: JsonElement,
+        value: Any?,
+    ): JsonElement =
         when {
             value == null || isLeafValue(value) -> encoded
             value is PatchValue<*> -> mergeAdditionalProperties(encoded, value.value)
@@ -849,15 +969,25 @@ internal class ObjectSerializer(
 
     /** True for a value that can never carry an `additionalProperties` map. */
     private fun isLeafValue(value: Any): Boolean =
-        value is String || value is Number || value is Boolean || value is Char ||
-            value is Enum<*> || value is ByteArray || value is Set<*> || value is TemporalAccessor
+        value is String ||
+            value is Number ||
+            value is Boolean ||
+            value is Char ||
+            value is Enum<*> ||
+            value is ByteArray ||
+            value is Set<*> ||
+            value is TemporalAccessor
 
     /** The variant behind a oneOf/anyOf wrapper, or [value] itself. */
     private fun unwrapInstance(value: Any): Any =
-        if (retainsSeveralVariants(value)) value else try {
-            value::class.java.getMethod("getActualInstance").invoke(value) ?: value
-        } catch (_: NoSuchMethodException) {
+        if (retainsSeveralVariants(value)) {
             value
+        } else {
+            try {
+                value::class.java.getMethod("getActualInstance").invoke(value) ?: value
+            } catch (_: NoSuchMethodException) {
+                value
+            }
         }
 
     /**
@@ -875,7 +1005,8 @@ internal class ObjectSerializer(
     /** The descriptor of a generated model class, or null for anything else. */
     private fun modelDescriptor(model: Any): SerialDescriptor? =
         try {
-            serializer(model::class.java).descriptor
+            serializer(model::class.java)
+                .descriptor
                 .takeIf { it.kind == StructureKind.CLASS }
         } catch (_: Exception) {
             null
@@ -909,8 +1040,8 @@ internal class ObjectSerializer(
      * getter convention (`getAdditionalProperties`).
      */
     @Suppress("UNCHECKED_CAST")
-    private fun readAdditionalProperties(model: Any): Map<String, Any?>? {
-        return try {
+    private fun readAdditionalProperties(model: Any): Map<String, Any?>? =
+        try {
             val getter = model::class.java.getMethod("getAdditionalProperties")
             getter.invoke(model) as? Map<String, Any?>
         } catch (_: NoSuchMethodException) {
@@ -918,11 +1049,12 @@ internal class ObjectSerializer(
         } catch (_: Exception) {
             null
         }
-    }
 
     /** The error of a parameter value that holds an object or an array, which no style can write (D47). */
-    private fun nestedParameterValue(paramName: String, key: String) =
-        SerializationException("Parameter '$paramName' has a nested value under '$key', which cannot be written in this style")
+    private fun nestedParameterValue(
+        paramName: String,
+        key: String,
+    ) = SerializationException("Parameter '$paramName' has a nested value under '$key', which cannot be written in this style")
 
     /**
      * The ordered, wire-keyed string fields of an object-valued parameter: a
@@ -935,7 +1067,10 @@ internal class ObjectSerializer(
      * @param value the parameter value
      * @return the fields, or null when [value] is not object-valued
      */
-    fun toWireMap(paramName: String, value: Any?): Map<String, String>? {
+    fun toWireMap(
+        paramName: String,
+        value: Any?,
+    ): Map<String, String>? {
         if (value == null) return null
         if (value is Map<*, *>) {
             return value.entries.filter { it.value != null }.sortedBy { it.key.toString() }.associate { (key, field) ->
@@ -974,7 +1109,8 @@ internal class ObjectSerializer(
         val depth = jsonMaxDepth(text)
         if (depth > MAX_JSON_DEPTH) {
             throw SerializationException(
-                "JSON nesting depth $depth exceeds limit $MAX_JSON_DEPTH")
+                "JSON nesting depth $depth exceeds limit $MAX_JSON_DEPTH",
+            )
         }
         val path = DecodePath()
         return try {
@@ -993,8 +1129,7 @@ internal class ObjectSerializer(
      */
     @PublishedApi
     @OptIn(ExperimentalSerializationApi::class)
-    internal fun contextualSerializer(kClass: kotlin.reflect.KClass<Any>): KSerializer<Any>? =
-        json.serializersModule.getContextual(kClass)
+    internal fun contextualSerializer(kClass: kotlin.reflect.KClass<Any>): KSerializer<Any>? = json.serializersModule.getContextual(kClass)
 
     /**
      * Deserialize a JSON string to an object of the specified type.
@@ -1020,23 +1155,24 @@ internal class ObjectSerializer(
         if (stripped.trim() == "null") return null
         val depth = jsonMaxDepth(stripped)
         if (depth > MAX_JSON_DEPTH) throw SerializationException("JSON nesting depth $depth exceeds limit $MAX_JSON_DEPTH")
-        val target = try {
-            // A format: byte scalar arrives as a base64 string; the built-in ByteArray
-            // serializer would expect a JSON int-array instead.
-            // A registered contextual serializer wins over the type's own companion serializer:
-            // io.ktor.http.Url has one that accepts relative references, which format: uri refuses.
-            @Suppress("UNCHECKED_CAST")
-            (
-                if (T::class == ByteArray::class) {
-                    Base64ByteArraySerializer
-                } else {
-                    contextualSerializer(T::class as kotlin.reflect.KClass<Any>)
-                        ?: json.serializersModule.serializer<T>()
-                }
-            ) as KSerializer<T>
-        } catch (e: Exception) {
-            throw SerializationException("Failed to deserialize JSON: ${e.message}", e)
-        }
+        val target =
+            try {
+                // A format: byte scalar arrives as a base64 string; the built-in ByteArray
+                // serializer would expect a JSON int-array instead.
+                // A registered contextual serializer wins over the type's own companion serializer:
+                // io.ktor.http.Url has one that accepts relative references, which format: uri refuses.
+                @Suppress("UNCHECKED_CAST")
+                (
+                    if (T::class == ByteArray::class) {
+                        Base64ByteArraySerializer
+                    } else {
+                        contextualSerializer(T::class as kotlin.reflect.KClass<Any>)
+                            ?: json.serializersModule.serializer<T>()
+                    }
+                ) as KSerializer<T>
+            } catch (e: Exception) {
+                throw SerializationException("Failed to deserialize JSON: ${e.message}", e)
+            }
         val decoded = decodeText(target, stripped)
         // Capture any JSON keys that are not declared properties of the model
         // into its free-form `additionalProperties` map. The configured Json has
@@ -1054,7 +1190,10 @@ internal class ObjectSerializer(
      * is the SDK's own [SerializationException] and its text ends with the path of the failing value.
      */
     @PublishedApi
-    internal fun <T> decodeText(target: KSerializer<T>, text: String): T {
+    internal fun <T> decodeText(
+        target: KSerializer<T>,
+        text: String,
+    ): T {
         val path = DecodePath()
         try {
             val tree = json.parseToJsonElement(text)
@@ -1075,7 +1214,10 @@ internal class ObjectSerializer(
      * Runs a decode that has just failed once more, through [decode], to learn where it fails. The
      * failure of the second run is the one already in hand, so it is dropped.
      */
-    private inline fun trace(path: DecodePath = DecodePath(), decode: (DecodePath) -> Unit): DecodePath {
+    private inline fun trace(
+        path: DecodePath = DecodePath(),
+        decode: (DecodePath) -> Unit,
+    ): DecodePath {
         try {
             decode(path)
         } catch (_: Exception) {
@@ -1090,7 +1232,10 @@ internal class ObjectSerializer(
      * serializer raises (bad date, URI, UUID, duration) all become the SDK's own
      * [SerializationException], so a catch on the SDK root sees every decode failure.
      */
-    private fun decodeFailure(failure: Exception, path: DecodePath): Exception =
+    private fun decodeFailure(
+        failure: Exception,
+        path: DecodePath,
+    ): Exception =
         when (failure) {
             is SerializationException -> path.locate(failure)
             is OpenAPIException -> failure
@@ -1109,12 +1254,16 @@ internal class ObjectSerializer(
      * reflective and type-erased.
      */
     @PublishedApi
-    internal fun populateAdditionalProperties(model: Any, rawJson: String) {
-        val root = try {
-            json.parseToJsonElement(rawJson)
-        } catch (_: Exception) {
-            return
-        }
+    internal fun populateAdditionalProperties(
+        model: Any,
+        rawJson: String,
+    ) {
+        val root =
+            try {
+                json.parseToJsonElement(rawJson)
+            } catch (_: Exception) {
+                return
+            }
         val path = DecodePath()
         try {
             captureAdditionalProperties(model, root, path)
@@ -1130,7 +1279,11 @@ internal class ObjectSerializer(
      * its extras too. Sets are skipped: filling a member's map would change its
      * hash after it was inserted.
      */
-    private fun captureAdditionalProperties(value: Any?, element: JsonElement, path: DecodePath) {
+    private fun captureAdditionalProperties(
+        value: Any?,
+        element: JsonElement,
+        path: DecodePath,
+    ) {
         when {
             value == null || isLeafValue(value) -> return
             value is Map<*, *> ->
@@ -1215,9 +1368,10 @@ internal class ObjectSerializer(
         if (strict != null) return strict as KSerializer<Any?>
         if (type is java.lang.reflect.ParameterizedType) {
             val raw = type.rawType as? Class<*>
-            val args = type.actualTypeArguments.map { arg ->
-                additionalValueSerializer(if (arg is java.lang.reflect.WildcardType) arg.upperBounds.first() else arg)
-            }
+            val args =
+                type.actualTypeArguments.map { arg ->
+                    additionalValueSerializer(if (arg is java.lang.reflect.WildcardType) arg.upperBounds.first() else arg)
+                }
             when {
                 raw != null && List::class.java.isAssignableFrom(raw) ->
                     return ListSerializer(args[0]) as KSerializer<Any?>
@@ -1233,7 +1387,10 @@ internal class ObjectSerializer(
 
     /** The serializer of the bucket's values, accepting null when the value schema is nullable. */
     @Suppress("UNCHECKED_CAST")
-    private fun additionalValueCodec(model: Any, type: java.lang.reflect.Type): KSerializer<Any?> {
+    private fun additionalValueCodec(
+        model: Any,
+        type: java.lang.reflect.Type,
+    ): KSerializer<Any?> {
         val serializer = additionalValueSerializer(type)
         return if (additionalValueNullable(model)) {
             (serializer as KSerializer<Any>).nullable as KSerializer<Any?>
@@ -1247,24 +1404,33 @@ internal class ObjectSerializer(
      * same type: a value of the wrong JSON type fails the decode, and a null fails
      * unless the value schema is nullable. A free-form bucket keeps the plain value.
      */
-    private fun decodeAdditionalValue(model: Any, key: String, raw: JsonElement, path: DecodePath): Any? {
+    private fun decodeAdditionalValue(
+        model: Any,
+        key: String,
+        raw: JsonElement,
+        path: DecodePath,
+    ): Any? {
         val type = additionalValueType(model) ?: return fromJsonElement(raw)
         val codec = additionalValueCodec(model, type)
-        val decoded = try {
-            json.decodeFromJsonElement(codec, raw)
-        } catch (e: OpenAPIException) {
-            trace(path) { json.decodeFromJsonElement(TracedStrategy(codec, it), raw) }
-            throw e
-        } catch (e: Exception) {
-            trace(path) { json.decodeFromJsonElement(TracedStrategy(codec, it), raw) }
-            throw SerializationException("Failed to deserialize additional property '$key': ${e.message}", e)
-        }
+        val decoded =
+            try {
+                json.decodeFromJsonElement(codec, raw)
+            } catch (e: OpenAPIException) {
+                trace(path) { json.decodeFromJsonElement(TracedStrategy(codec, it), raw) }
+                throw e
+            } catch (e: Exception) {
+                trace(path) { json.decodeFromJsonElement(TracedStrategy(codec, it), raw) }
+                throw SerializationException("Failed to deserialize additional property '$key': ${e.message}", e)
+            }
         if (decoded != null) captureAdditionalProperties(decoded, raw, path)
         return decoded
     }
 
     /** Encodes one additional property value in its wire form. */
-    private fun encodeAdditionalValue(model: Any, value: Any?): JsonElement {
+    private fun encodeAdditionalValue(
+        model: Any,
+        value: Any?,
+    ): JsonElement {
         val type = additionalValueType(model) ?: return toJsonElementStatic(value)
         return try {
             val codec = additionalValueCodec(model, type)
@@ -1281,8 +1447,8 @@ internal class ObjectSerializer(
      * population during decode, or null when absent or not mutable.
      */
     @Suppress("UNCHECKED_CAST")
-    private fun readAdditionalPropertiesMutable(model: Any): MutableMap<String, Any?>? {
-        return try {
+    private fun readAdditionalPropertiesMutable(model: Any): MutableMap<String, Any?>? =
+        try {
             val getter = model::class.java.getMethod("getAdditionalProperties")
             getter.invoke(model) as? MutableMap<String, Any?>
         } catch (_: NoSuchMethodException) {
@@ -1290,7 +1456,6 @@ internal class ObjectSerializer(
         } catch (_: Exception) {
             null
         }
-    }
 
     /**
      * Convert a scalar value to its canonical string representation.
@@ -1324,7 +1489,7 @@ internal class ObjectSerializer(
             is java.net.URI -> value.toString()
             is BigDecimal -> value.toPlainString()
             is Double, is Float -> {
-                /* NaN and the infinities are no value of a parameter, as they are none of a JSON body. */
+                // NaN and the infinities are no value of a parameter, as they are none of a JSON body.
                 if (!(value as Number).toDouble().isFinite()) {
                     throw SerializationException(
                         "Non-finite ${if (value is Double) "double" else "float"} value '$value' is not permitted by RFC 8259",
@@ -1360,17 +1525,21 @@ internal class ObjectSerializer(
      * @param collectionFormat the format: csv, ssv, tsv, pipes, or multi (may be null)
      * @return the query value string, or a List for multi format, or null if value is null
      */
-    fun toQueryValue(value: Any?, collectionFormat: String?): Any? {
+    fun toQueryValue(
+        value: Any?,
+        collectionFormat: String?,
+    ): Any? {
         if (value == null) return null
         if (value is Collection<*>) {
             val items = value.map { stringify(it) }
             if ("multi" == collectionFormat) return items
-            val sep = when (collectionFormat) {
-                "ssv" -> " "
-                "tsv" -> "\t"
-                "pipes" -> "|"
-                else -> ","
-            }
+            val sep =
+                when (collectionFormat) {
+                    "ssv" -> " "
+                    "tsv" -> "\t"
+                    "pipes" -> "|"
+                    else -> ","
+                }
             return items.joinToString(sep)
         }
         return stringify(value)
@@ -1417,7 +1586,10 @@ internal class ObjectSerializer(
      *   satisfying none of the declared variants is a contract violation and
      *   must fail loudly rather than be silently dropped to null
      */
-    fun resolveOneOf(jsonString: String, candidates: List<(String) -> Any?>): Any {
+    fun resolveOneOf(
+        jsonString: String,
+        candidates: List<(String) -> Any?>,
+    ): Any {
         for (candidate in candidates) {
             try {
                 val result = candidate(jsonString)
@@ -1427,7 +1599,7 @@ internal class ObjectSerializer(
             }
         }
         throw SerializationException(
-            "No oneOf/anyOf variant matched the JSON"
+            "No oneOf/anyOf variant matched the JSON",
         )
     }
 
@@ -1441,9 +1613,10 @@ internal class ObjectSerializer(
      * @return the first non-null successful result
      * @throws SerializationException if no candidate matches the JSON
      */
-    fun resolveAnyOf(jsonString: String, candidates: List<(String) -> Any?>): Any {
-        return resolveOneOf(jsonString, candidates)
-    }
+    fun resolveAnyOf(
+        jsonString: String,
+        candidates: List<(String) -> Any?>,
+    ): Any = resolveOneOf(jsonString, candidates)
 
     companion object {
         /**
@@ -1479,7 +1652,11 @@ internal class ObjectSerializer(
          * variant left out as they are when the model is written on its own. A map or a scalar
          * variant is written as it is, so a null a map holds stays.
          */
-        internal fun <T> encodeVariant(json: Json, variantSerializer: KSerializer<T>, value: T): JsonElement {
+        internal fun <T> encodeVariant(
+            json: Json,
+            variantSerializer: KSerializer<T>,
+            value: T,
+        ): JsonElement {
             val element = json.parseToJsonElement(json.encodeToString(variantSerializer, value))
             val kind = variantSerializer.descriptor.kind
             return if (kind == StructureKind.CLASS || kind == StructureKind.LIST) {
@@ -1490,27 +1667,28 @@ internal class ObjectSerializer(
         }
 
         @OptIn(ExperimentalSerializationApi::class)
-        private fun isUnionWrapper(descriptor: SerialDescriptor?): Boolean =
-            descriptor != null && descriptor.annotations.any { it is UnionWrapper }
+        private fun isUnionWrapper(descriptor: SerialDescriptor?): Boolean = descriptor != null && descriptor.annotations.any { it is UnionWrapper }
 
         /** A value already in wire form, with its number literals kept as the raw text they hold. */
-        private fun keepNumberLiterals(element: JsonElement): JsonElement = when (element) {
-            is JsonObject -> JsonObject(element.mapValues { keepNumberLiterals(it.value) })
-            is JsonArray -> JsonArray(element.map { keepNumberLiterals(it) })
-            is JsonPrimitive ->
-                if (element !is JsonNull && !element.isString && element.content.toBigDecimalOrNull() != null) {
-                    JsonUnquotedLiteral(element.content)
-                } else {
-                    element
-                }
-        }
+        private fun keepNumberLiterals(element: JsonElement): JsonElement =
+            when (element) {
+                is JsonObject -> JsonObject(element.mapValues { keepNumberLiterals(it.value) })
+                is JsonArray -> JsonArray(element.map { keepNumberLiterals(it) })
+                is JsonPrimitive ->
+                    if (element !is JsonNull && !element.isString && element.content.toBigDecimalOrNull() != null) {
+                        JsonUnquotedLiteral(element.content)
+                    } else {
+                        element
+                    }
+            }
 
         /** True for the descriptor of a set, which the library names after its collection class. */
         private fun isSet(descriptor: SerialDescriptor): Boolean =
-            descriptor.serialName.removeSuffix("?") in setOf(
-                "kotlin.collections.LinkedHashSet",
-                "kotlin.collections.HashSet",
-            )
+            descriptor.serialName.removeSuffix("?") in
+                setOf(
+                    "kotlin.collections.LinkedHashSet",
+                    "kotlin.collections.HashSet",
+                )
 
         /**
          * The members of an encoded set in a defined order: strings in code point order and numbers
@@ -1540,41 +1718,45 @@ internal class ObjectSerializer(
         private fun stripJsonNulls(
             element: JsonElement,
             descriptor: SerialDescriptor? = null,
-        ): JsonElement = if (isUnionWrapper(descriptor)) keepNumberLiterals(element) else when (element) {
-            is JsonObject -> {
-                val model = descriptor?.takeIf { it.kind == StructureKind.CLASS }
-                val map = descriptor?.takeIf { it.kind == StructureKind.MAP }
-                val entries =
-                    if (map == null) element.entries else element.entries.sortedWith(compareBy(KEY_ORDER) { it.key })
-                JsonObject(
-                    entries
-                        .filter {
-                            it.value !is JsonNull ||
-                                (model != null && (writesNull(model, it.key) || model.getElementIndex(it.key) < 0))
+        ): JsonElement =
+            if (isUnionWrapper(descriptor)) {
+                keepNumberLiterals(element)
+            } else {
+                when (element) {
+                    is JsonObject -> {
+                        val model = descriptor?.takeIf { it.kind == StructureKind.CLASS }
+                        val map = descriptor?.takeIf { it.kind == StructureKind.MAP }
+                        val entries =
+                            if (map == null) element.entries else element.entries.sortedWith(compareBy(KEY_ORDER) { it.key })
+                        JsonObject(
+                            entries
+                                .filter {
+                                    it.value !is JsonNull ||
+                                        (model != null && (writesNull(model, it.key) || model.getElementIndex(it.key) < 0))
+                                }.associate { (key, value) ->
+                                    val child =
+                                        model?.let { m -> m.getElementIndex(key).takeIf { it >= 0 }?.let { m.getElementDescriptor(it) } }
+                                            ?: map?.getElementDescriptor(1)
+                                    key to stripJsonNulls(value, child)
+                                },
+                        )
+                    }
+                    is JsonArray -> {
+                        val item = descriptor?.takeIf { it.kind == StructureKind.LIST }
+                        val members = if (item != null && isSet(item)) sortedMembers(element) else element
+                        JsonArray(members.map { stripJsonNulls(it, item?.getElementDescriptor(0)) })
+                    }
+                    // Re-encoding a parsed number literal would round it through a double
+                    // (a BigDecimal field would lose digits), so a number token is kept
+                    // as the raw text the model serializers wrote.
+                    is JsonPrimitive ->
+                        if (element !is JsonNull && !element.isString && element.content.toBigDecimalOrNull() != null) {
+                            JsonUnquotedLiteral(element.content)
+                        } else {
+                            element
                         }
-                        .associate { (key, value) ->
-                            val child =
-                                model?.let { m -> m.getElementIndex(key).takeIf { it >= 0 }?.let { m.getElementDescriptor(it) } }
-                                    ?: map?.getElementDescriptor(1)
-                            key to stripJsonNulls(value, child)
-                        },
-                )
-            }
-            is JsonArray -> {
-                val item = descriptor?.takeIf { it.kind == StructureKind.LIST }
-                val members = if (item != null && isSet(item)) sortedMembers(element) else element
-                JsonArray(members.map { stripJsonNulls(it, item?.getElementDescriptor(0)) })
-            }
-            // Re-encoding a parsed number literal would round it through a double
-            // (a BigDecimal field would lose digits), so a number token is kept
-            // as the raw text the model serializers wrote.
-            is JsonPrimitive ->
-                if (element !is JsonNull && !element.isString && element.content.toBigDecimalOrNull() != null) {
-                    JsonUnquotedLiteral(element.content)
-                } else {
-                    element
                 }
-        }
+            }
 
         /**
          * True when a null [key] of [model] is written as `null`: a required
@@ -1712,13 +1894,16 @@ internal class ObjectSerializer(
 
         private object OffsetDateTimeSerializer : KSerializer<OffsetDateTime> {
             override val descriptor = PrimitiveSerialDescriptor("OffsetDateTime", PrimitiveKind.STRING)
+
             // Encode with the canonical date-time wire form (DATE_TIME_FORMATTER):
             // a fixed three-digit millisecond fraction and a numeric offset.
             // Decoding takes any RFC 3339 spelling and nothing else (parseDateTime).
-            override fun serialize(encoder: Encoder, value: OffsetDateTime) =
-                encoder.encodeString(DATE_TIME_FORMATTER.format(value))
-            override fun deserialize(decoder: Decoder): OffsetDateTime =
-                parseDateTime(decoder.decodeString())
+            override fun serialize(
+                encoder: Encoder,
+                value: OffsetDateTime,
+            ) = encoder.encodeString(DATE_TIME_FORMATTER.format(value))
+
+            override fun deserialize(decoder: Decoder): OffsetDateTime = parseDateTime(decoder.decodeString())
         }
 
         // Preserve arbitrary precision through serialize via
@@ -1726,14 +1911,19 @@ internal class ObjectSerializer(
         // via reading the raw element source.
         private object BigDecimalSerializer : KSerializer<BigDecimal> {
             override val descriptor = PrimitiveSerialDescriptor("BigDecimal", PrimitiveKind.STRING)
+
             @OptIn(ExperimentalSerializationApi::class)
-            override fun serialize(encoder: Encoder, value: BigDecimal) {
+            override fun serialize(
+                encoder: Encoder,
+                value: BigDecimal,
+            ) {
                 if (encoder is JsonEncoder) {
                     encoder.encodeJsonElement(JsonUnquotedLiteral(value.toPlainString()))
                 } else {
                     encoder.encodeString(value.toPlainString())
                 }
             }
+
             override fun deserialize(decoder: Decoder): BigDecimal {
                 if (decoder is JsonDecoder) {
                     val element = decoder.decodeJsonElement()
@@ -1748,10 +1938,13 @@ internal class ObjectSerializer(
 
         private object LocalDateSerializer : KSerializer<LocalDate> {
             override val descriptor = PrimitiveSerialDescriptor("LocalDate", PrimitiveKind.STRING)
-            override fun serialize(encoder: Encoder, value: LocalDate) =
-                encoder.encodeString(DateTimeFormatter.ISO_LOCAL_DATE.format(value))
-            override fun deserialize(decoder: Decoder): LocalDate =
-                parseDate(decoder.decodeString())
+
+            override fun serialize(
+                encoder: Encoder,
+                value: LocalDate,
+            ) = encoder.encodeString(DateTimeFormatter.ISO_LOCAL_DATE.format(value))
+
+            override fun deserialize(decoder: Decoder): LocalDate = parseDate(decoder.decodeString())
         }
 
         /* `format: time` is a java.time.LocalTime: written as HH:mm:ss, or
@@ -1764,8 +1957,7 @@ internal class ObjectSerializer(
                 value: java.time.LocalTime,
             ) = encoder.encodeString(formatTime(value))
 
-            override fun deserialize(decoder: Decoder): java.time.LocalTime =
-                parseTime(decoder.decodeString())
+            override fun deserialize(decoder: Decoder): java.time.LocalTime = parseTime(decoder.decodeString())
         }
 
         /* OpenAPI `format: uuid` is represented as kotlin.uuid.Uuid in
@@ -1775,8 +1967,12 @@ internal class ObjectSerializer(
          * canonical RFC 4122 lowercase hex form. */
         private object UuidSerializer : KSerializer<Uuid> {
             override val descriptor = PrimitiveSerialDescriptor("Uuid", PrimitiveKind.STRING)
-            override fun serialize(encoder: Encoder, value: Uuid) =
-                encoder.encodeString(value.toString())
+
+            override fun serialize(
+                encoder: Encoder,
+                value: Uuid,
+            ) = encoder.encodeString(value.toString())
+
             override fun deserialize(decoder: Decoder): Uuid {
                 val raw = decoder.decodeString()
                 if (!CANONICAL_UUID.matches(raw)) {
@@ -1792,8 +1988,12 @@ internal class ObjectSerializer(
          * original string, so the value is written back byte for byte. */
         private object UriSerializer : KSerializer<java.net.URI> {
             override val descriptor = PrimitiveSerialDescriptor("URI", PrimitiveKind.STRING)
-            override fun serialize(encoder: Encoder, value: java.net.URI) =
-                encoder.encodeString(value.toString())
+
+            override fun serialize(
+                encoder: Encoder,
+                value: java.net.URI,
+            ) = encoder.encodeString(value.toString())
+
             // format: uri is an absolute RFC 3986 URI of any scheme: a scheme,
             // a colon, then no whitespace or control characters. Relative
             // references and empty strings are rejected before URI parses it.
@@ -1823,11 +2023,12 @@ internal class ObjectSerializer(
         private object DurationSerializer : KSerializer<Duration> {
             override val descriptor = PrimitiveSerialDescriptor("Duration", PrimitiveKind.STRING)
 
-            override fun serialize(encoder: Encoder, value: Duration) =
-                encoder.encodeString(formatDuration(value))
+            override fun serialize(
+                encoder: Encoder,
+                value: Duration,
+            ) = encoder.encodeString(formatDuration(value))
 
-            override fun deserialize(decoder: Decoder): Duration =
-                parseDuration(decoder.decodeString())
+            override fun deserialize(decoder: Decoder): Duration = parseDuration(decoder.decodeString())
         }
 
         private val durationRegex = Regex("-?\\d+(\\.\\d{1,9})?s")
@@ -1864,11 +2065,12 @@ internal class ObjectSerializer(
             // nearest 3/6/9-digit boundary so every significant digit
             // survives.
             var frac = nanos.toString().padStart(9, '0')
-            frac = when {
-                frac.endsWith("000000") -> frac.substring(0, 3)
-                frac.endsWith("000") -> frac.substring(0, 6)
-                else -> frac
-            }
+            frac =
+                when {
+                    frac.endsWith("000000") -> frac.substring(0, 3)
+                    frac.endsWith("000") -> frac.substring(0, 6)
+                    else -> frac
+                }
             return "$sign$secs.${frac}s"
         }
 
@@ -1887,7 +2089,8 @@ internal class ObjectSerializer(
         internal fun parseDuration(value: String): Duration {
             if (!durationRegex.matches(value)) {
                 throw SerializationException(
-                    "Invalid protobuf duration: $value")
+                    "Invalid protobuf duration: $value",
+                )
             }
             var body = value.dropLast(1) // strip trailing 's'
             val sign = if (body.startsWith("-")) -1L else 1L
@@ -1902,15 +2105,18 @@ internal class ObjectSerializer(
                 secsStr = body
                 fracStr = ""
             }
-            val secs = secsStr.toLongOrNull()
-                ?: throw SerializationException(
-                    "Duration '$value' is out of range")
+            val secs =
+                secsStr.toLongOrNull()
+                    ?: throw SerializationException(
+                        "Duration '$value' is out of range",
+                    )
             val nanos = if (fracStr.isEmpty()) 0L else fracStr.padEnd(9, '0').toLong()
             // google.protobuf.Duration spans +-315576000000 seconds; one nanosecond past that is refused.
             val protobufMaxSeconds = 315_576_000_000L
             if (secs > protobufMaxSeconds || (secs == protobufMaxSeconds && nanos > 0L)) {
                 throw SerializationException(
-                    "Duration '$value' is out of range")
+                    "Duration '$value' is out of range",
+                )
             }
             return Duration.ofSeconds(sign * secs, sign * nanos)
         }
@@ -1919,10 +2125,13 @@ internal class ObjectSerializer(
          * so the wire bytes are those of a plain string (D288). */
         private object SecretStringSerializer : KSerializer<SecretString> {
             override val descriptor = PrimitiveSerialDescriptor("SecretString", PrimitiveKind.STRING)
-            override fun serialize(encoder: Encoder, value: SecretString) =
-                encoder.encodeString(value.expose())
-            override fun deserialize(decoder: Decoder): SecretString =
-                SecretString(decoder.decodeString())
+
+            override fun serialize(
+                encoder: Encoder,
+                value: SecretString,
+            ) = encoder.encodeString(value.expose())
+
+            override fun deserialize(decoder: Decoder): SecretString = SecretString(decoder.decodeString())
         }
 
         /* Contextual serializer for raw `Any` so properties
@@ -1935,13 +2144,18 @@ internal class ObjectSerializer(
         @OptIn(ExperimentalSerializationApi::class)
         private object AnySerializer : KSerializer<Any> {
             override val descriptor = PrimitiveSerialDescriptor("Any", PrimitiveKind.STRING)
-            override fun serialize(encoder: Encoder, value: Any) {
+
+            override fun serialize(
+                encoder: Encoder,
+                value: Any,
+            ) {
                 if (encoder is JsonEncoder) {
                     encoder.encodeJsonElement(toJsonElementStatic(value))
                 } else {
                     encoder.encodeString(value.toString())
                 }
             }
+
             override fun deserialize(decoder: Decoder): Any {
                 if (decoder is JsonDecoder) {
                     // fromJsonElement returns Any? so that a JSON null nested
@@ -1962,28 +2176,29 @@ internal class ObjectSerializer(
         /* Duplicate of the instance-level toJsonElement so AnySerializer
          * (which has no enclosing instance) can convert arbitrary values
          * to JsonElement. Kept private to the companion object. */
-        private fun toJsonElementStatic(value: Any?): JsonElement = when (value) {
-            null -> JsonNull
-            // A JsonElement already is the wire value: keep it as is, so a JsonObject
-            // (a Map) keeps its numbers and nested values instead of being stringified.
-            is JsonElement -> value
-            // A decimal is a bare number with its exact digits, so its scale is kept (12.50 stays 12.50).
-            is BigDecimal -> Json.Default.parseToJsonElement(value.toPlainString())
-            is Number -> JsonPrimitive(value)
-            is Boolean -> JsonPrimitive(value)
-            is String -> JsonPrimitive(value)
-            is ByteArray -> JsonPrimitive(Base64.getEncoder().encodeToString(value))
-            is Duration -> JsonPrimitive(formatDuration(value))
-            // Keys are written in ascending order so equal maps always produce identical bytes.
-            is Map<*, *> ->
-                JsonObject(
-                    value.entries
-                        .sortedWith(compareBy(KEY_ORDER) { it.key.toString() })
-                        .associate { (k, v) -> k.toString() to toJsonElementStatic(v) },
-                )
-            is Collection<*> -> JsonArray(value.map { toJsonElementStatic(it) })
-            else -> JsonPrimitive(value.toString())
-        }
+        private fun toJsonElementStatic(value: Any?): JsonElement =
+            when (value) {
+                null -> JsonNull
+                // A JsonElement already is the wire value: keep it as is, so a JsonObject
+                // (a Map) keeps its numbers and nested values instead of being stringified.
+                is JsonElement -> value
+                // A decimal is a bare number with its exact digits, so its scale is kept (12.50 stays 12.50).
+                is BigDecimal -> Json.Default.parseToJsonElement(value.toPlainString())
+                is Number -> JsonPrimitive(value)
+                is Boolean -> JsonPrimitive(value)
+                is String -> JsonPrimitive(value)
+                is ByteArray -> JsonPrimitive(Base64.getEncoder().encodeToString(value))
+                is Duration -> JsonPrimitive(formatDuration(value))
+                // Keys are written in ascending order so equal maps always produce identical bytes.
+                is Map<*, *> ->
+                    JsonObject(
+                        value.entries
+                            .sortedWith(compareBy(KEY_ORDER) { it.key.toString() })
+                            .associate { (k, v) -> k.toString() to toJsonElementStatic(v) },
+                    )
+                is Collection<*> -> JsonArray(value.map { toJsonElementStatic(it) })
+                else -> JsonPrimitive(value.toString())
+            }
 
         /* Returns Any? (not Any): a nested JSON null must decode to a real
          * Kotlin null, not the string "null". Coercing JsonNull to "null" here
@@ -1992,16 +2207,17 @@ internal class ObjectSerializer(
          * re-serialized as a quoted "null". Maps/lists carry Any? values, so a
          * null element survives the round-trip back through toJsonElementStatic
          * (which maps null -> JsonNull). */
-        private fun fromJsonElement(element: JsonElement): Any? = when (element) {
-            is JsonNull -> null
-            is JsonPrimitive ->
-                element.booleanOrNull
-                    ?: element.longOrNull
-                    ?: element.doubleOrNull
-                    ?: element.content
-            is JsonObject -> element.mapValues { fromJsonElement(it.value) }
-            is JsonArray -> element.map { fromJsonElement(it) }
-        }
+        private fun fromJsonElement(element: JsonElement): Any? =
+            when (element) {
+                is JsonNull -> null
+                is JsonPrimitive ->
+                    element.booleanOrNull
+                        ?: element.longOrNull
+                        ?: element.doubleOrNull
+                        ?: element.content
+                is JsonObject -> element.mapValues { fromJsonElement(it.value) }
+                is JsonArray -> element.map { fromJsonElement(it) }
+            }
 
         /** The untyped value of a JSON value: a map, a list, a string, a number, a boolean or null. */
         internal fun untypedOf(element: JsonElement): Any? =
@@ -2023,40 +2239,42 @@ internal class ObjectSerializer(
         // A bare `Json {}` without this module throws "serializer not found"
         // for any @Contextual property.
         @PublishedApi
-        internal val contextualSerializersModule: SerializersModule = SerializersModule {
-            contextual(OffsetDateTimeSerializer)
-            contextual(LocalDateSerializer)
-            contextual(LocalTimeSerializer)
-            contextual(BigDecimalSerializer)
-            contextual(UuidSerializer)
-            contextual(UriSerializer)
-            contextual(SecretStringSerializer)
-            contextual(DurationSerializer)
-            contextual(Any::class, AnySerializer)
-        }
+        internal val contextualSerializersModule: SerializersModule =
+            SerializersModule {
+                contextual(OffsetDateTimeSerializer)
+                contextual(LocalDateSerializer)
+                contextual(LocalTimeSerializer)
+                contextual(BigDecimalSerializer)
+                contextual(UuidSerializer)
+                contextual(UriSerializer)
+                contextual(SecretStringSerializer)
+                contextual(DurationSerializer)
+                contextual(Any::class, AnySerializer)
+            }
 
-        private fun createDefaultJson(): Json = Json {
-            ignoreUnknownKeys = true
-            // encodeDefaults = true so schema defaults are written on the wire,
-            // matching the other SDKs (e.g. a default-constructed Order
-            // serializes `"status":"placed"`, not `{}`). Optional null-field
-            // omission is handled separately by stripJsonNulls() in serialize(),
-            // NOT by encodeDefaults, because the two contracts are independent:
-            // a field equal to its non-null default must be emitted, while a
-            // field explicitly set to null must be omitted.
-            encodeDefaults = true
-            // explicitNulls stays at its default (true) so deserialization
-            // throws on `{"name": null}` for a required non-nullable field
-            // instead of silently assigning null.
-            // isLenient stays false: lenient parsing would coerce a quoted
-            // scalar (e.g. "42") into a numeric field, masking a payload type
-            // mismatch. Strict parsing (the kotlinx default) rejects
-            // wrong-typed primitives, matching the validate-and-throw
-            // behaviour of the other SDKs.
-            isLenient = false
-            // coerceInputValues stays at its default (false): coercing missing
-            // values to defaults would mask a required-field violation.
-            serializersModule = contextualSerializersModule
-        }
+        private fun createDefaultJson(): Json =
+            Json {
+                ignoreUnknownKeys = true
+                // encodeDefaults = true so schema defaults are written on the wire,
+                // matching the other SDKs (e.g. a default-constructed Order
+                // serializes `"status":"placed"`, not `{}`). Optional null-field
+                // omission is handled separately by stripJsonNulls() in serialize(),
+                // NOT by encodeDefaults, because the two contracts are independent:
+                // a field equal to its non-null default must be emitted, while a
+                // field explicitly set to null must be omitted.
+                encodeDefaults = true
+                // explicitNulls stays at its default (true) so deserialization
+                // throws on `{"name": null}` for a required non-nullable field
+                // instead of silently assigning null.
+                // isLenient stays false: lenient parsing would coerce a quoted
+                // scalar (e.g. "42") into a numeric field, masking a payload type
+                // mismatch. Strict parsing (the kotlinx default) rejects
+                // wrong-typed primitives, matching the validate-and-throw
+                // behaviour of the other SDKs.
+                isLenient = false
+                // coerceInputValues stays at its default (false): coercing missing
+                // values to defaults would mask a required-field violation.
+                serializersModule = contextualSerializersModule
+            }
     }
 }

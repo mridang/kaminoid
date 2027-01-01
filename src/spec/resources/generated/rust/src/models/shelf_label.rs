@@ -19,9 +19,7 @@ pub struct ShelfLabel {
 impl ShelfLabel {
     /// Creates a new ShelfLabel instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            text: None,
-        }
+        Self { text: None }
     }
 
     /// Returns this value with `text` replaced, every other field kept.

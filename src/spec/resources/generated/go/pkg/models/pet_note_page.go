@@ -13,8 +13,8 @@ package models
 
 // PetNotePage is a model class generated from the OpenAPI schema.
 type PetNotePage struct {
-	Rows *[]string `json:"rows,omitempty"`
-	Following *string `json:"following,omitempty"`
+	Rows      *[]string `json:"rows,omitempty"`
+	Following *string   `json:"following,omitempty"`
 }
 
 // Equal reports whether this PetNotePage is value-equal to other.
@@ -62,8 +62,7 @@ func (o PetNotePage) WithoutFollowing() PetNotePage {
 
 // NewPetNotePage creates a new PetNotePage instance.
 func NewPetNotePage() *PetNotePage {
-	return &PetNotePage{
-	}
+	return &PetNotePage{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

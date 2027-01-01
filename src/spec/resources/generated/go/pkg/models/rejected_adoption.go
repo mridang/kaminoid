@@ -19,9 +19,9 @@ import (
 
 // RejectedAdoption is a model class generated from the OpenAPI schema.
 type RejectedAdoption struct {
-	Outcome string `json:"outcome"`
+	Outcome    string    `json:"outcome"`
 	AdoptionId uuid.UUID `json:"adoptionId"`
-	Reason string `json:"reason"`
+	Reason     string    `json:"reason"`
 }
 
 // Equal reports whether this RejectedAdoption is value-equal to other.
@@ -66,8 +66,8 @@ func NewRejectedAdoption(adoptionId uuid.UUID, reason string) *RejectedAdoption 
 	var defaultOutcome string = "rejected"
 	return &RejectedAdoption{
 		AdoptionId: adoptionId,
-		Reason: reason,
-		Outcome: defaultOutcome,
+		Reason:     reason,
+		Outcome:    defaultOutcome,
 	}
 }
 

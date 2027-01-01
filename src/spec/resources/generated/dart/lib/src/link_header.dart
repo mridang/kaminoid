@@ -99,7 +99,9 @@ final class LinkHeader {
         /* RFC 8288 section 3.3: only the first rel counts, even an empty one. */
         if (name == 'rel' && !relRead) {
           relRead = true;
-          for (final relation in value.toString().trim().split(RegExp(r'\s+'))) {
+          for (final relation in value.toString().trim().split(
+            RegExp(r'\s+'),
+          )) {
             if (relation.isNotEmpty) {
               relations.add(relation.toLowerCase());
             }

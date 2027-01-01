@@ -22,11 +22,16 @@ export class ResponseHeaders {
    *
    * @param headers each header by name, with one line or with every line of a repeated header
    */
-  constructor(headers: Readonly<Record<string, string | readonly string[]>> = {}) {
+  constructor(
+    headers: Readonly<Record<string, string | readonly string[]>> = {},
+  ) {
     const lines = new Map<string, string[]>();
     for (const [name, value] of Object.entries(headers)) {
       const key = name.toLowerCase();
-      lines.set(key, [...(lines.get(key) ?? []), ...(typeof value === 'string' ? [value] : value)]);
+      lines.set(key, [
+        ...(lines.get(key) ?? []),
+        ...(typeof value === "string" ? [value] : value),
+      ]);
     }
     this.lines = lines;
   }
@@ -78,17 +83,22 @@ export class ResponseHeaders {
   }
 }
 
-const HTTP_MONTHS = 'JanFebMarAprMayJunJulAugSepOctNovDec';
-const HTTP_MONTH = '(?<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)';
-const HTTP_TIME = '(?<hour>[01][0-9]|2[0-3]):(?<minute>[0-5][0-9]):(?<second>[0-5][0-9])';
+const HTTP_MONTHS = "JanFebMarAprMayJunJulAugSepOctNovDec";
+const HTTP_MONTH = "(?<month>Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
+const HTTP_TIME =
+  "(?<hour>[01][0-9]|2[0-3]):(?<minute>[0-5][0-9]):(?<second>[0-5][0-9])";
 
 /* An IMF-fixdate, an RFC 850 date and an asctime date. */
 const HTTP_DATES = [
-  new RegExp(`^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<day>[0-9]{2}) ${HTTP_MONTH} (?<year>[0-9]{4}) ${HTTP_TIME} GMT$`),
   new RegExp(
-    `^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (?<day>[0-9]{2})-${HTTP_MONTH}-(?<year>[0-9]{2}) ${HTTP_TIME} GMT$`
+    `^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), (?<day>[0-9]{2}) ${HTTP_MONTH} (?<year>[0-9]{4}) ${HTTP_TIME} GMT$`,
   ),
-  new RegExp(`^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) ${HTTP_MONTH} (?<day>[ 0-9][0-9]) ${HTTP_TIME} (?<year>[0-9]{4})$`)
+  new RegExp(
+    `^(?:Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (?<day>[0-9]{2})-${HTTP_MONTH}-(?<year>[0-9]{2}) ${HTTP_TIME} GMT$`,
+  ),
+  new RegExp(
+    `^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) ${HTTP_MONTH} (?<day>[ 0-9][0-9]) ${HTTP_TIME} (?<year>[0-9]{4})$`,
+  ),
 ];
 
 /**
@@ -106,14 +116,21 @@ function httpDateMillis(text: string, now: number): number | null {
     if (date === undefined) {
       continue;
     }
-    let year = Number(date['year']);
-    if (date['year']!.length === 2) {
+    let year = Number(date["year"]);
+    if (date["year"]!.length === 2) {
       const limit = new Date(now).getUTCFullYear() + 50;
       year = limit - ((limit - year) % 100);
     }
-    const day = Number(date['day']);
-    const month = HTTP_MONTHS.indexOf(date['month']!) / 3;
-    const time = Date.UTC(year, month, day, Number(date['hour']), Number(date['minute']), Number(date['second']));
+    const day = Number(date["day"]);
+    const month = HTTP_MONTHS.indexOf(date["month"]!) / 3;
+    const time = Date.UTC(
+      year,
+      month,
+      day,
+      Number(date["hour"]),
+      Number(date["minute"]),
+      Number(date["second"]),
+    );
     /* A day the month does not have rolls over into the next one. */
     return new Date(time).getUTCDate() === day ? time : null;
   }
@@ -129,8 +146,11 @@ function httpDateMillis(text: string, now: number): number | null {
  * @param now the current wall-clock time in milliseconds
  * @returns the wait in milliseconds, negative for a date in the past, or null when the value is neither
  */
-export function readRetryAfter(value: string | undefined, now: number): number | null {
-  const text = value?.trim() ?? '';
+export function readRetryAfter(
+  value: string | undefined,
+  now: number,
+): number | null {
+  const text = value?.trim() ?? "";
   if (/^[0-9]+(\.[0-9]+)?$/.test(text)) {
     return Number(text) * 1000;
   }

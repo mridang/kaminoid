@@ -13,31 +13,26 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Audit(
-  /**
-   * The `tags` property.
-   */
-  @SerialName("tags")
-  val tags: List<String>? = null,
-  /**
-   * The `score` property.
-   */
-  @SerialName("score")
-  @Serializable(with = com.example.petstore.StrictIntSerializer::class)
-  val score: Int? = null,
-  /**
-   * Content media type: application/json
-   */
-  @SerialName("payload")
-  val payload: String? = null,
-) {
-}
+    /**
+     * The `tags` property.
+     */
+    @SerialName("tags")
+    val tags: List<String>? = null,
+    /**
+     * The `score` property.
+     */
+    @SerialName("score")
+    @Serializable(with = com.example.petstore.StrictIntSerializer::class)
+    val score: Int? = null,
+    /**
+     * Content media type: application/json
+     */
+    @SerialName("payload")
+    val payload: String? = null,
+)

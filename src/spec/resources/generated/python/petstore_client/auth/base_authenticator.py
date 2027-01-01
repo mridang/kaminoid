@@ -14,6 +14,7 @@ from ._challenge_responder import ChallengeResponder
 from .authenticator import Authenticator
 from .challenge_callback import ChallengeCallback
 
+
 class BaseAuthenticator(Authenticator):
     """Abstract base class providing default implementations for optional
     Authenticator methods. Concrete authenticators should extend this class.
@@ -40,7 +41,9 @@ class BaseAuthenticator(Authenticator):
         A subclass need not call ``super().__init__``, and a frozen one refuses an
         assignment, so the state goes straight into the instance.
         """
-        responder: ChallengeResponder = self.__dict__.setdefault('_challenge_responder', ChallengeResponder())
+        responder: ChallengeResponder = self.__dict__.setdefault(
+            "_challenge_responder", ChallengeResponder()
+        )
         return responder
 
     @abstractmethod

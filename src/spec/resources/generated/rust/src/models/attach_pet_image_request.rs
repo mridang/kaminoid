@@ -20,11 +20,8 @@ pub struct AttachPetImageRequest {
 
 impl AttachPetImageRequest {
     /// Creates a new AttachPetImageRequest instance with required parameters.
-    pub fn new(image: Vec<u8>, ) -> Self {
-        Self {
-            image,
-            note: None,
-        }
+    pub fn new(image: Vec<u8>) -> Self {
+        Self { image, note: None }
     }
 
     /// Returns this value with `image` replaced, every other field kept.

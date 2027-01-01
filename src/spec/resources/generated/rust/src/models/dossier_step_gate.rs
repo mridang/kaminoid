@@ -19,9 +19,7 @@ pub struct DossierStepGate {
 impl DossierStepGate {
     /// Creates a new DossierStepGate instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            condition: None,
-        }
+        Self { condition: None }
     }
 
     /// Returns this value with `condition` replaced, every other field kept.

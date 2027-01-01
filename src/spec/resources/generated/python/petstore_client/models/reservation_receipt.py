@@ -9,17 +9,12 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import OffsetDateTime
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import Optional, Union
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, OffsetDateTime, hash_model
+
 
 class ReservationReceipt(ApiModel):
     """
@@ -27,10 +22,10 @@ class ReservationReceipt(ApiModel):
     """
 
     # Example: 'rcpt-77'
-    receipt_code: StrictStr = Field(alias='receiptCode')
+    receipt_code: StrictStr = Field(alias="receiptCode")
     # Example: 2030-01-01T00:00:00Z
-    expires_at: OffsetDateTime = Field(alias='expiresAt')
-    treatment: Optional[TreatmentChoice] = Field(default=None, alias='treatment')
+    expires_at: OffsetDateTime = Field(alias="expiresAt")
+    treatment: Optional[TreatmentChoice] = Field(default=None, alias="treatment")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -45,29 +40,34 @@ class ReservationReceipt(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.treatment_choice import TreatmentChoiceDict
 
 _ReservationReceiptDictRequired = typing.TypedDict(
-    '_ReservationReceiptDictRequired',
+    "_ReservationReceiptDictRequired",
     {
-        'receiptCode': 'StrictStr',
-        'expiresAt': 'OffsetDateTime',
+        "receiptCode": "StrictStr",
+        "expiresAt": "OffsetDateTime",
     },
 )
 
 _ReservationReceiptDictOptional = typing.TypedDict(
-    '_ReservationReceiptDictOptional',
+    "_ReservationReceiptDictOptional",
     {
-        'treatment': 'Optional[Union[TreatmentChoice, TreatmentChoiceDict]]',
+        "treatment": "Optional[Union[TreatmentChoice, TreatmentChoiceDict]]",
     },
     total=False,
 )
 
-class ReservationReceiptDict(_ReservationReceiptDictRequired, _ReservationReceiptDictOptional):
+
+class ReservationReceiptDict(
+    _ReservationReceiptDictRequired, _ReservationReceiptDictOptional
+):
     """The dict form of :class:`ReservationReceipt`."""
+
 
 from petstore_client.models.treatment_choice import TreatmentChoice
 

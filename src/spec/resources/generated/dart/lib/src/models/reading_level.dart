@@ -24,12 +24,12 @@ class ReadingLevel {
   /// Wraps an already-decoded value. The value must match one of the
   /// declared anyOf variants; it is re-encoded verbatim by [toJson].
   const ReadingLevel(Object? actualInstance)
-      : _value = actualInstance,
-        _decoded = null;
+    : _value = actualInstance,
+      _decoded = null;
 
   ReadingLevel._(List<Object?> decoded)
-      : _value = decoded.first,
-        _decoded = decoded;
+    : _value = decoded.first,
+      _decoded = decoded;
 
   /* Every variant the JSON value decoded as, in declaration order; null for a
      union built in code, which holds the one value it was given. */
@@ -94,7 +94,9 @@ class ReadingLevel {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException('Cannot serialize ReadingLevel: it holds no variant');
+      throw SerializationException(
+        'Cannot serialize ReadingLevel: it holds no variant',
+      );
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is String || v is int || false)) {
@@ -121,7 +123,9 @@ class ReadingLevel {
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException('Data does not match any anyOf schemas for ReadingLevel');
+    throw SerializationException(
+      'Data does not match any anyOf schemas for ReadingLevel',
+    );
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

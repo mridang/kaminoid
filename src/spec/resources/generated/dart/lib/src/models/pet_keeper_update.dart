@@ -14,18 +14,18 @@ import '../patch_value.dart';
 class PetKeeperUpdate {
   final PatchValue<String> phone;
 
-  const PetKeeperUpdate({
-    this.phone = const PatchValue.absent(),
-  });
+  const PetKeeperUpdate({this.phone = const PatchValue.absent()});
 
   /// Creates a [PetKeeperUpdate] from a JSON map.
   factory PetKeeperUpdate.fromJson(Map<String, dynamic> json) {
     try {
-    return PetKeeperUpdate(
-      phone: json.containsKey('phone')
-          ? PatchValue.ofNullable(decodeAt('phone', () => json['phone'] as String?))
-          : const PatchValue.absent(),
-    );
+      return PetKeeperUpdate(
+        phone: json.containsKey('phone')
+            ? PatchValue.ofNullable(
+                decodeAt('phone', () => json['phone'] as String?),
+              )
+            : const PatchValue.absent(),
+      );
     } on TypeError catch (e) {
       throw invalidValue('PetKeeperUpdate', e);
     }
@@ -49,12 +49,8 @@ class PetKeeperUpdate {
   /// passing `null` explicitly.
   /// A [PatchValue] field is cleared with `PatchValue.ofNull()` and taken
   /// out of the body with `PatchValue.absent()`.
-  PetKeeperUpdate copyWith({
-    PatchValue<String>? phone,
-  }) {
-    return PetKeeperUpdate(
-      phone: phone ?? this.phone,
-    );
+  PetKeeperUpdate copyWith({PatchValue<String>? phone}) {
+    return PetKeeperUpdate(phone: phone ?? this.phone);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -64,8 +60,7 @@ class PetKeeperUpdate {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is PetKeeperUpdate &&
-        phone == other.phone;
+    return other is PetKeeperUpdate && phone == other.phone;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

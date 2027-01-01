@@ -21,7 +21,7 @@ import (
 // See https://example.com/docs/account Account <docs> & "notes" it's here
 type Account struct {
 	// Read-only: set by the server, and still sent and received like any other property.
-	Id *int64 `json:"id,omitempty"`
+	Id       *int64 `json:"id,omitempty"`
 	Username string `json:"username"`
 	// Write-only: never returned by the server, and still sent and received like any other property.
 	Password *secret.SecretString `json:"password,omitempty"`

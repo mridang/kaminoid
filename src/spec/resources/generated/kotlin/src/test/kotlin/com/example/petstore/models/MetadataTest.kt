@@ -10,22 +10,22 @@
 package com.example.petstore.models
 
 import com.example.petstore.ObjectSerializer
-import java.time.OffsetDateTime
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
+import java.time.OffsetDateTime
 
 class MetadataTest {
-
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = false
-        isLenient = true
-        coerceInputValues = true
-    }
+    private val json =
+        Json {
+            ignoreUnknownKeys = true
+            encodeDefaults = false
+            isLenient = true
+            coerceInputValues = true
+        }
 
     @Test
     @Tag("models008")
@@ -139,8 +139,9 @@ class MetadataTest {
     @DisplayName("models decoded from the same JSON are equal and a nested change makes them unequal")
     fun testEqualityReachesNestedModelsListsAndMaps() {
         val serializer = ObjectSerializer()
-        val pet = "{\"name\":\"Rex\",\"photoUrls\":[\"a\"],\"category\":{\"id\":1,\"name\":\"Dogs\"}," +
-            "\"tags\":[{\"id\":2,\"name\":\"calm\"}]}"
+        val pet =
+            "{\"name\":\"Rex\",\"photoUrls\":[\"a\"],\"category\":{\"id\":1,\"name\":\"Dogs\"}," +
+                "\"tags\":[{\"id\":2,\"name\":\"calm\"}]}"
         val roster = "{\"label\":\"l\",\"a\":{\"id\":1,\"name\":\"x\"}}"
         val first = serializer.deserialize<Pet>(pet)!!
         val firstRoster = serializer.deserialize<Roster>(roster)!!
@@ -398,12 +399,15 @@ class MetadataTest {
     @DisplayName("the deprecation marker carries the reason the replacement and the removal date")
     fun theDeprecationMarkerCarriesTheReasonTheReplacementAndTheRemovalDate() {
         val api = Class.forName("com.example.petstore.api.PetApi")
-        val markers = api.declaredMethods.filter { it.name == "findPetsByStatus" && !it.isSynthetic }
-            .map { it.getAnnotation(Deprecated::class.java)?.message }
+        val markers =
+            api.declaredMethods
+                .filter { it.name == "findPetsByStatus" && !it.isSynthetic }
+                .map { it.getAnnotation(Deprecated::class.java)?.message }
         assertTrue(markers.isNotEmpty(), "PetApi.findPetsByStatus must exist")
-        val message = "This operation is deprecated. Listing by status moved to the paged catalog. " +
-            "Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). " +
-            "It will be removed on 2027-01-31."
+        val message =
+            "This operation is deprecated. Listing by status moved to the paged catalog. " +
+                "Use listPetCatalog instead. Deprecated since version 2.1 (2026-01-15). " +
+                "It will be removed on 2027-01-31."
         assertTrue(markers.all { it == message }, "$markers")
     }
 
@@ -411,7 +415,12 @@ class MetadataTest {
     @Tag("operations902")
     @DisplayName("the documentation of a pre release operation says so")
     fun theDocumentationOfAPreReleaseOperationSaysSo() {
-        val source = java.io.File("src").walkTopDown().first { it.name == "PetApi.kt" }.readText()
+        val source =
+            java.io
+                .File("src")
+                .walkTopDown()
+                .first { it.name == "PetApi.kt" }
+                .readText()
         assertTrue(source.contains("Pre-release (beta): this operation can change or be removed without notice."))
     }
 
@@ -438,11 +447,14 @@ class MetadataTest {
     fun testFileHeaderDescriptionIsUnescaped() {
         // F1156: the header comment of every generated source file renders the
         // info description; a quote must not reach it as a backslash-quote.
-        val headers = java.io.File("src").walkTopDown()
-            .filter { it.isFile && it.extension == "kt" }
-            .map { file -> file.useLines { lines -> lines.take(3).toList() } }
-            .filter { it.isNotEmpty() && it[0].startsWith("// ") }
-            .toList()
+        val headers =
+            java.io
+                .File("src")
+                .walkTopDown()
+                .filter { it.isFile && it.extension == "kt" }
+                .map { file -> file.useLines { lines -> lines.take(3).toList() } }
+                .filter { it.isNotEmpty() && it[0].startsWith("// ") }
+                .toList()
         assertTrue(headers.isNotEmpty(), "generated sources must start with the header comment")
         for (header in headers) {
             for (line in header) {
@@ -466,7 +478,11 @@ class MetadataTest {
         val lintSources = Regex("""detekt \{[^}]*source\.setFrom\(files\(([^)]*)\)\)""").find(manifest)
         assertNotNull(lintSources, "build.gradle.kts must declare the detekt sources")
         assertTrue(
-            lintSources!!.groupValues[1].split(",").map { it.trim() }.contains("\"src/spec/kotlin\""),
+            lintSources!!
+                .groupValues[1]
+                .split(",")
+                .map { it.trim() }
+                .contains("\"src/spec/kotlin\""),
             "detekt must lint src/spec/kotlin, got ${lintSources.groupValues[1]}",
         )
     }
@@ -532,7 +548,8 @@ class MetadataTest {
         assertTrue(sourceDir.isDirectory, "generated source directory must exist")
         val entity = Regex("&(?:[A-Za-z]+|#[0-9]+|#[xX][0-9A-Fa-f]+);")
         val offenders =
-            sourceDir.walkTopDown()
+            sourceDir
+                .walkTopDown()
                 .filter { it.isFile && it.extension == "kt" }
                 .flatMap { file -> file.readLines().filter { entity.containsMatchIn(it) }.map { "${file.name}: ${it.trim()}" } }
                 .toList()
@@ -543,7 +560,12 @@ class MetadataTest {
     @Tag("skills001")
     @DisplayName("the skills guide names the root error and the error types that are siblings of the API error")
     fun theSkillsGuideNamesTheRootErrorAndTheErrorTypesThatAreSiblingsOfTheAPIError() {
-        val section = java.io.File("SKILLS.md").readText().substringAfter("## Error Handling", "").substringBefore("## Configuration")
+        val section =
+            java.io
+                .File("SKILLS.md")
+                .readText()
+                .substringAfter("## Error Handling", "")
+                .substringBefore("## Configuration")
         assertTrue(section.contains("`OpenAPIException` (root)"), "the error section must name the root, got: $section")
         assertTrue(section.contains("`SerializationException`"), "the error section must name SerializationException")
         assertTrue(section.contains("`OAuth2ServerException`"), "the error section must name OAuth2ServerException")
@@ -554,7 +576,12 @@ class MetadataTest {
     @Tag("skills002")
     @DisplayName("the skills guide documents the retries in its configuration section")
     fun theSkillsGuideDocumentsTheRetriesInItsConfigurationSection() {
-        val section = java.io.File("SKILLS.md").readText().substringAfter("## Configuration", "").substringBefore("## API Methods")
+        val section =
+            java.io
+                .File("SKILLS.md")
+                .readText()
+                .substringAfter("## Configuration", "")
+                .substringBefore("## API Methods")
         assertTrue(section.contains("### Retries"), "the configuration section must have a Retries subsection")
         assertTrue(section.contains("maxRetries(n)"), "the Retries subsection must name the maxRetries option")
         assertTrue(section.contains("`Retry-After`"), "the Retries subsection must name the Retry-After header")
@@ -569,7 +596,12 @@ class MetadataTest {
     @DisplayName("a model external Docs description is documented verbatim without HTML entities")
     fun aModelExternalDocsDescriptionIsDocumentedVerbatimWithoutHTMLEntities() {
         // Gradle runs tests with the project root as the working directory.
-        val source = java.io.File("src/main/kotlin").walk().first { it.name == "Account.kt" }.readText()
+        val source =
+            java.io
+                .File("src/main/kotlin")
+                .walk()
+                .first { it.name == "Account.kt" }
+                .readText()
         assertTrue(source.contains("""<a href="https://example.com/docs/account">Account <docs> & "notes" it's here</a>"""), source)
         assertFalse(source.contains("\u0026lt;"), source)
         assertFalse(source.contains("\u0026amp;"), source)
@@ -588,9 +620,19 @@ class MetadataTest {
     @Tag("models014")
     @DisplayName("once a model is built its properties cannot be reassigned")
     fun builtModelHasOnlyFinalFields() {
-        val fields = com.example.petstore.models.Pet::class.java.declaredFields.filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) }
+        val fields =
+            com.example.petstore.models.Pet::class.java.declaredFields.filter {
+                !java.lang.reflect.Modifier
+                    .isStatic(it.modifiers)
+            }
         assertTrue(fields.isNotEmpty())
-        assertTrue(fields.all { java.lang.reflect.Modifier.isFinal(it.modifiers) }, fields.toString())
+        assertTrue(
+            fields.all {
+                java.lang.reflect.Modifier
+                    .isFinal(it.modifiers)
+            },
+            fields.toString(),
+        )
     }
 
     @Test
@@ -606,7 +648,15 @@ class MetadataTest {
     @Tag("models016")
     @DisplayName("a copy clears an optional field only when null is passed explicitly else keeps it")
     fun copyClearsOnlyOnExplicitNull() {
-        val pet = com.example.petstore.models.Pet(name = "dog", category = com.example.petstore.models.Category(name = "c"), photoUrls = setOf())
+        val pet =
+            com.example.petstore.models
+                .Pet(
+                    name = "dog",
+                    category =
+                        com.example.petstore.models
+                            .Category(name = "c"),
+                    photoUrls = setOf(),
+                )
         assertNull(pet.copy(category = null).category)
         assertEquals(pet.category, pet.copy().category)
     }
@@ -615,8 +665,25 @@ class MetadataTest {
     @Tag("models017")
     @DisplayName("a copy can set or clear an optional field and the original model keeps its value")
     fun copyCanSetOrClearWithoutChangingTheOriginal() {
-        val pet = com.example.petstore.models.Pet(name = "dog", category = com.example.petstore.models.Category(name = "c"), photoUrls = setOf())
-        assertEquals("new", pet.copy(category = com.example.petstore.models.Category(name = "new")).category!!.name)
+        val pet =
+            com.example.petstore.models
+                .Pet(
+                    name = "dog",
+                    category =
+                        com.example.petstore.models
+                            .Category(name = "c"),
+                    photoUrls = setOf(),
+                )
+        assertEquals(
+            "new",
+            pet
+                .copy(
+                    category =
+                        com.example.petstore.models
+                            .Category(name = "new"),
+                ).category!!
+                .name,
+        )
         assertEquals("c", pet.category!!.name)
     }
 
@@ -624,8 +691,12 @@ class MetadataTest {
     @Tag("models020")
     @DisplayName("models with the same field values compare equal and hash alike so a set stores them once")
     fun sameFieldValuesCompareEqualAndHashAlike() {
-        val a = com.example.petstore.models.Tag(id = 1L, name = "x")
-        val b = com.example.petstore.models.Tag(id = 1L, name = "x")
+        val a =
+            com.example.petstore.models
+                .Tag(id = 1L, name = "x")
+        val b =
+            com.example.petstore.models
+                .Tag(id = 1L, name = "x")
         assertEquals(a, b)
         assertEquals(a.hashCode(), b.hashCode())
         assertEquals(1, setOf(a, b).size)
@@ -766,7 +837,12 @@ class MetadataTest {
     @Tag("examples003")
     @DisplayName("the README usage fence and the quickstart hold the same statements line for line")
     fun theREADMEUsageFenceAndTheQuickstartHoldTheSameStatementsLineForLine() {
-        val usage = java.io.File("README.md").readText().substringAfter("\n## Usage\n").substringBefore("\n## ")
+        val usage =
+            java.io
+                .File("README.md")
+                .readText()
+                .substringAfter("\n## Usage\n")
+                .substringBefore("\n## ")
         val fences = kotlinFences(usage)
         assertFalse(fences.isEmpty(), "expected a kotlin fence in the Usage section")
         val quickstart = quickstart()
@@ -825,8 +901,17 @@ class MetadataTest {
     @DisplayName("the reference has every operation and a call of each one that is not deprecated")
     fun theReferenceHasEveryOperationAndACallOfEachOneThatIsNotDeprecated() {
         val row = Regex("\\| `\\w+` \\| `[A-Z]+ .*")
-        val operations = java.io.File("README.md").readLines().count { row.matches(it) }
-        val sections = java.io.File("REFERENCE.md").readText().split("\n### ").drop(1)
+        val operations =
+            java.io
+                .File("README.md")
+                .readLines()
+                .count { row.matches(it) }
+        val sections =
+            java.io
+                .File("REFERENCE.md")
+                .readText()
+                .split("\n### ")
+                .drop(1)
         assertEquals(operations, sections.size)
         for (section in sections) {
             val deprecated = section.contains("\nDeprecated: ")

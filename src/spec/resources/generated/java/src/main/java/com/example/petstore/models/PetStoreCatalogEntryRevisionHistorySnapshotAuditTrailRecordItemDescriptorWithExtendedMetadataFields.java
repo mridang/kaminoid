@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -12,39 +13,41 @@ package com.example.petstore.models;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
-/** PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields. */
+/**
+ * PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.
+ */
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder =
+        PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+            .Builder.class)
+public
+class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields {
 
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.Builder.class)
-public class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields {
-
-  /**
-   * The {@code label} property.
-   */
+  /** The {@code label} property. */
   @JsonProperty("label")
   @Nullable
   public final String label;
 
-  /**
-   * The {@code note} property.
-   */
+  /** The {@code note} property. */
   @JsonProperty("note")
   @Nullable
   public final String note;
 
   /** Creates an instance with every property at its default. */
-  public PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields() {
+  public
+  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields() {
     this(new Builder());
   }
 
   /* The one place an instance is made, so the required properties are checked for the
    * constructor, the builder and deserialization alike. A collection is copied into an
    * unmodifiable one, so the instance never shares a list with its caller. */
-  private PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(Builder builder) {
+  private
+  PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
+      Builder builder) {
     builder.requireNullableProperties();
-    this.label =
-        builder.label;
-    this.note =
-        builder.note;
+    this.label = builder.label;
+    this.note = builder.note;
   }
 
   /**
@@ -57,8 +60,8 @@ public class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDesc
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -69,7 +72,11 @@ public class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDesc
     return builder;
   }
 
-  /** Builds PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields instances; it is also what deserialization populates. */
+  /**
+   * Builds
+   * PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+   * instances; it is also what deserialization populates.
+   */
   @com.fasterxml.jackson.databind.annotation.JsonPOJOBuilder(withPrefix = "")
   @com.fasterxml.jackson.annotation.JsonAutoDetect(
       fieldVisibility = com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility.NONE,
@@ -108,8 +115,7 @@ public class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDesc
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -118,8 +124,11 @@ public class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDesc
      * @throws NullPointerException if a required property is not set
      * @throws IllegalArgumentException if a required nullable property was never set
      */
-    public PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields build() {
-      return new PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(this);
+    public
+    PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+        build() {
+      return new PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields(
+          this);
     }
   }
 
@@ -133,10 +142,14 @@ public class PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDesc
     if (this == o) {
       return true;
     }
-    if (!(o instanceof PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields other)) {
+    if (!(o
+        instanceof
+        PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields
+            other)) {
       return false;
     }
-    return java.util.Objects.equals(this.label, other.label) && java.util.Objects.equals(this.note, other.note);
+    return java.util.Objects.equals(this.label, other.label)
+        && java.util.Objects.equals(this.note, other.note);
   }
 
   @Override

@@ -11,15 +11,34 @@ import '../../environment.dart';
 import 'oauth2_client_credentials_authenticator.dart';
 
 /// Authenticator for the `machineAuth` security scheme.
-class MachineAuthClientCredentialsAuthenticator extends OAuth2ClientCredentialsAuthenticator {
+class MachineAuthClientCredentialsAuthenticator
+    extends OAuth2ClientCredentialsAuthenticator {
   /// The OAuth 2.0 authorization server metadata URL (RFC 8414) the API declares for this scheme.
-  static const String metadataUrl = 'https://auth.example.com/.well-known/oauth-authorization-server';
+  static const String metadataUrl =
+      'https://auth.example.com/.well-known/oauth-authorization-server';
 
   /// Creates an authenticator for the `machineAuth` security scheme.
   MachineAuthClientCredentialsAuthenticator({
-    required String host, String? clientId, String? clientSecret, Map<String, String>? environment,
+    required String host,
+    String? clientId,
+    String? clientSecret,
+    Map<String, String>? environment,
   }) : super(
-         host, requireCredential(clientId, 'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID', 'clientId', environment), requireCredential(clientSecret, 'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET', 'clientSecret', environment), 'https://auth.example.com/oauth/token', ['pets:read', 'pets:write'],
+         host,
+         requireCredential(
+           clientId,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID',
+           'clientId',
+           environment,
+         ),
+         requireCredential(
+           clientSecret,
+           'SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET',
+           'clientSecret',
+           environment,
+         ),
+         'https://auth.example.com/oauth/token',
+         ['pets:read', 'pets:write'],
        ) {
     setRevocationUrl('https://auth.example.com/oauth/revoke');
   }

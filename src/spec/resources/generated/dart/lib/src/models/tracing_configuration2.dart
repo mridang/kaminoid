@@ -15,18 +15,18 @@ class TracingConfiguration2 {
 
   final String? teamKey;
 
-  const TracingConfiguration2({
-    this.workflowName,
-    this.teamKey,
-  });
+  const TracingConfiguration2({this.workflowName, this.teamKey});
 
   /// Creates a [TracingConfiguration2] from a JSON map.
   factory TracingConfiguration2.fromJson(Map<String, dynamic> json) {
     try {
-    return TracingConfiguration2(
-      workflowName: decodeAt('workflowName', () => json['workflowName'] as String?),
-      teamKey: decodeAt('teamKey', () => json['teamKey'] as String?),
-    );
+      return TracingConfiguration2(
+        workflowName: decodeAt(
+          'workflowName',
+          () => json['workflowName'] as String?,
+        ),
+        teamKey: decodeAt('teamKey', () => json['teamKey'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('TracingConfiguration2', e);
     }
@@ -84,5 +84,6 @@ class TracingConfiguration2 {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'TracingConfiguration2(workflowName: $workflowName, teamKey: $teamKey)';
+  String toString() =>
+      'TracingConfiguration2(workflowName: $workflowName, teamKey: $teamKey)';
 }

@@ -13,13 +13,28 @@
 #[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct BinaryVault {
     /// A bare byte array; equality compares its contents.
-    #[serde(rename = "seal", skip_serializing_if = "Option::is_none", default, with = "super::base64_serde::option")]
+    #[serde(
+        rename = "seal",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "super::base64_serde::option"
+    )]
     pub seal: Option<Vec<u8>>,
     /// A list of byte arrays; equality compares element contents.
-    #[serde(rename = "shards", skip_serializing_if = "Option::is_none", default, with = "super::base64_serde::vec_option")]
+    #[serde(
+        rename = "shards",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "super::base64_serde::vec_option"
+    )]
     pub shards: Option<Vec<Vec<u8>>>,
     /// A map of byte arrays; equality compares each value's contents.
-    #[serde(rename = "labels", skip_serializing_if = "Option::is_none", default, with = "super::base64_serde::map_option")]
+    #[serde(
+        rename = "labels",
+        skip_serializing_if = "Option::is_none",
+        default,
+        with = "super::base64_serde::map_option"
+    )]
     pub labels: Option<std::collections::HashMap<String, Vec<u8>>>,
 }
 

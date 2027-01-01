@@ -19,11 +19,7 @@ class Letter {
 
   final LetterRoute? route;
 
-  const Letter({
-    this.kind = 'letter',
-    this.pages,
-    this.route,
-  });
+  const Letter({this.kind = 'letter', this.pages, this.route});
 
   /// Creates a [Letter] from a JSON map.
   factory Letter.fromJson(Map<String, dynamic> json) {
@@ -43,11 +39,15 @@ class Letter {
       throw missingField(json, 'kind', 'Letter');
     }
     try {
-    return Letter(
-      kind: decodeAt('kind', () => json['kind'] as String),
-      pages: decodeAt('pages', () => readInt32OrNull(json['pages'])),
-      route: decodeAt('route', () => json['route'] != null ? letterRouteFromJson(json['route']) : null),
-    );
+      return Letter(
+        kind: decodeAt('kind', () => json['kind'] as String),
+        pages: decodeAt('pages', () => readInt32OrNull(json['pages'])),
+        route: decodeAt(
+          'route',
+          () =>
+              json['route'] != null ? letterRouteFromJson(json['route']) : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Letter', e);
     }

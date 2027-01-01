@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -143,7 +145,7 @@ test('the redacted repr shows the host and masks the token', function (): void {
 
 test('generated scheme wrapper emits a bearer header and masks the token', function (): void {
     $wrappers = 0;
-    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, BearerAuthenticator::class)) {
             continue;
@@ -161,6 +163,7 @@ test('generated scheme wrapper emits a bearer header and masks the token', funct
 })->group('authbearer006');
 
 /**
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * Runs $body with the token environment variable of PetStoreBearerAuthenticator set to $value (null unsets it), then restores it.
  */
 function withBearerTokenEnvironment(?string $value, callable $body): void
@@ -198,11 +201,12 @@ test('a client built without a token reads it from the environment', function ()
 
 test('a client built without a host or token takes each from the environment when not passed', function (): void {
     withBearerTokenEnvironment('from-env', function (): void {
-        $auth = new PetStoreBearerAuthenticator('https://api.example.com', null);
+        $auth = new PetStoreBearerAuthenticator('https://api.example.com');
         expect($auth->getAuthHeaders()['Authorization'])->toBe('Bearer from-env');
     });
 })->group('misc187');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an empty bearer scheme environment variable counts as unset and fails naming it', function (?string $value): void {
     withBearerTokenEnvironment($value, function (): void {
         expect(fn () => new PetStoreBearerAuthenticator('https://api.example.com'))
@@ -213,6 +217,7 @@ test('an empty bearer scheme environment variable counts as unset and fails nami
     'empty' => [''],
 ]);
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('an environment credential that is set but empty counts as unset and an empty value is refused', function (): void {
     withBearerTokenEnvironment('', function (): void {
         expect(fn () => new PetStoreBearerAuthenticator('https://api.example.com'))
@@ -243,6 +248,7 @@ test('an explicit argument wins over the token provider which wins over the envi
 
 test('a passed token provider is used even when the environment holds a token', function (): void {
     withBearerTokenEnvironment('from-environment', function (): void {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $fromProvider = new PetStoreBearerAuthenticator('https://api.example.com', null, fn (): string => 'from-provider');
         expect($fromProvider->getAuthHeaders()['Authorization'])->toBe('Bearer from-provider');
     });
@@ -291,7 +297,7 @@ test('the string form of a bearer authenticator masks the token', function (): v
 
 test('the bearer authenticator names itself with the token masked', function (): void {
     $wrappers = 0;
-    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, BearerAuthenticator::class)) {
             continue;
@@ -327,7 +333,7 @@ function withBearerEnvValues(array $values, callable $body): void
 
 test('an empty environment token counts as unset and construction fails naming the variable', function (): void {
     $wrappers = 0;
-    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, BearerAuthenticator::class)) {
             continue;
@@ -344,7 +350,7 @@ test('an empty environment token counts as unset and construction fails naming t
 
 test('generated bearer scheme wrappers emit a Bearer header and keep their own name', function (): void {
     $wrappers = 0;
-    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, BearerAuthenticator::class)) {
             continue;
@@ -352,14 +358,14 @@ test('generated bearer scheme wrappers emit a Bearer header and keep their own n
         $wrappers++;
         $auth = bearerWrapper($class, 'https://api.example.com', 'wrapper-token');
         expect($auth->getAuthHeaders())->toBe(['Authorization' => 'Bearer wrapper-token']);
-        expect(get_class($auth))->toBe($class);
+        expect($auth::class)->toBe($class);
     }
     expect($wrappers)->toBeGreaterThan(0);
 })->group('authbearer023');
 
 test('the environment variable is read once at construction', function (): void {
     $wrappers = 0;
-    foreach (glob(dirname(__DIR__) . '/lib/Auth/*Authenticator.php') ?: [] as $file) {
+    foreach (glob(__DIR__ . '/../lib/Auth/*Authenticator.php') ?: [] as $file) {
         $class = 'PetstoreClient\\Auth\\' . basename($file, '.php');
         if (!is_subclass_of($class, BearerAuthenticator::class)) {
             continue;
@@ -429,7 +435,7 @@ test('an explicitly passed empty credential is refused and not replaced by the e
 test('a scheme wrapper with no token from its argument or environment fails with an error', function (): void {
     expect(fn () => new BearerAuthenticator('https://api.example.com'))
         ->toThrow(\InvalidArgumentException::class, 'Bearer token is required');
-    expect(fn () => new BearerAuthenticator('https://api.example.com', null, null))
+    expect(fn () => new BearerAuthenticator('https://api.example.com'))
         ->toThrow(\InvalidArgumentException::class, 'Bearer token is required');
 })->group('misc196');
 

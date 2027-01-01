@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.GetStagingPetInfoServerModel do
       region: "String.t()"
     }
   end
-
 end

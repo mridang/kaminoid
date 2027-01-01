@@ -24,12 +24,12 @@ class WorkspaceChannels {
   /// Wraps an already-decoded value. The value must match one of the
   /// declared anyOf variants; it is re-encoded verbatim by [toJson].
   const WorkspaceChannels(Object? actualInstance)
-      : _value = actualInstance,
-        _decoded = null;
+    : _value = actualInstance,
+      _decoded = null;
 
   WorkspaceChannels._(List<Object?> decoded)
-      : _value = decoded.first,
-        _decoded = decoded;
+    : _value = decoded.first,
+      _decoded = decoded;
 
   /* Every variant the JSON value decoded as, in declaration order; null for a
      union built in code, which holds the one value it was given. */
@@ -66,7 +66,9 @@ class WorkspaceChannels {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException('Cannot serialize WorkspaceChannels: it holds no variant');
+      throw SerializationException(
+        'Cannot serialize WorkspaceChannels: it holds no variant',
+      );
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is List<String> || v is bool || false)) {
@@ -84,7 +86,9 @@ class WorkspaceChannels {
   factory WorkspaceChannels.fromJson(Object? json) {
     final decoded = <Object?>[];
     try {
-      decoded.add(((Object? e) => deserializeArray(e, (Object? e) => e as String))(json));
+      decoded.add(
+        ((Object? e) => deserializeArray(e, (Object? e) => e as String))(json),
+      );
     } catch (_) {}
     try {
       decoded.add(((Object? e) => e as bool)(json));
@@ -93,7 +97,9 @@ class WorkspaceChannels {
     /* Cross-cutting `oneof-nondiscriminator-no-match-silent`: no variant
        matched the wire shape. Throw a SerializationException rather than
        returning a silently-empty union that drops the payload. */
-    throw SerializationException('Data does not match any anyOf schemas for WorkspaceChannels');
+    throw SerializationException(
+      'Data does not match any anyOf schemas for WorkspaceChannels',
+    );
   }
 
   /// Re-encodes a decoded value to its JSON wire form. Byte values are

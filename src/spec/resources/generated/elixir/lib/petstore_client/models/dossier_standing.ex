@@ -96,5 +96,4 @@ defmodule PetstoreClient.Models.DossierStanding do
       credit: "String.t()"
     }
   end
-
 end

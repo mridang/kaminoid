@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -16,35 +17,28 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** NullableContainers. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = NullableContainers.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = NullableContainers.Builder.class)
 public class NullableContainers {
 
-  /**
-   * The {@code labels} property.
-   */
+  /** The {@code labels} property. */
   @JsonProperty("labels")
   @Nullable
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
   public final Map<String, String> labels;
 
-  /**
-   * The {@code tags} property.
-   */
+  /** The {@code tags} property. */
   @JsonProperty("tags")
   @Nullable
   public final List<String> tags;
 
-  /**
-   * The {@code aliases} property.
-   */
+  /** The {@code aliases} property. */
   @JsonProperty("aliases")
   @Nullable
   public final Map<String, String> aliases;
 
-  /**
-   * The {@code counters} property.
-   */
+  /** The {@code counters} property. */
   @JsonProperty("counters")
   public final Map<String, Long> counters;
 
@@ -64,13 +58,21 @@ public class NullableContainers {
   private NullableContainers(Builder builder) {
     builder.requireNullableProperties();
     this.labels =
-        builder.labels == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.labels));
+        builder.labels == null
+            ? null
+            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.labels));
     this.tags =
-        builder.tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
+        builder.tags == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
     this.aliases =
-        builder.aliases == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.aliases));
+        builder.aliases == null
+            ? null
+            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.aliases));
     this.counters =
-        java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(java.util.Objects.requireNonNull(builder.counters, "counters is required")));
+        java.util.Collections.unmodifiableMap(
+            new java.util.LinkedHashMap<>(
+                java.util.Objects.requireNonNull(builder.counters, "counters is required")));
   }
 
   /**
@@ -83,8 +85,8 @@ public class NullableContainers {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -111,7 +113,9 @@ public class NullableContainers {
     private boolean labelsIsSet;
     @Nullable private List<String> tags;
     @Nullable private Map<String, String> aliases;
-    @Nullable private Map<String, Long> counters = new java.util.HashMap<>(java.util.Map.ofEntries());
+
+    @Nullable
+    private Map<String, Long> counters = new java.util.HashMap<>(java.util.Map.ofEntries());
 
     private Builder() {}
 
@@ -123,7 +127,10 @@ public class NullableContainers {
      */
     @JsonProperty("labels")
     public Builder labels(@Nullable Map<String, String> labels) {
-      this.labels = labels == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(labels));
+      this.labels =
+          labels == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(labels));
       this.labelsIsSet = true;
       return this;
     }
@@ -136,7 +143,10 @@ public class NullableContainers {
      */
     @JsonProperty("tags")
     public Builder tags(@Nullable List<String> tags) {
-      this.tags = tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
+      this.tags =
+          tags == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
       return this;
     }
 
@@ -148,7 +158,10 @@ public class NullableContainers {
      */
     @JsonProperty("aliases")
     public Builder aliases(@Nullable Map<String, String> aliases) {
-      this.aliases = aliases == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(aliases));
+      this.aliases =
+          aliases == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(aliases));
       return this;
     }
 
@@ -159,9 +172,13 @@ public class NullableContainers {
      * @return this builder
      */
     @JsonProperty("counters")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder counters(Map<String, Long> counters) {
-      this.counters = counters == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(counters));
+      this.counters =
+          counters == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(counters));
       return this;
     }
 
@@ -197,12 +214,19 @@ public class NullableContainers {
     if (!(o instanceof NullableContainers other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels) && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags) && com.example.petstore.ObjectSerializer.structuralEquals(this.aliases, other.aliases) && com.example.petstore.ObjectSerializer.structuralEquals(this.counters, other.counters);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.labels, other.labels)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.aliases, other.aliases)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.counters, other.counters);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(labels), com.example.petstore.ObjectSerializer.structuralHashCode(tags), com.example.petstore.ObjectSerializer.structuralHashCode(aliases), com.example.petstore.ObjectSerializer.structuralHashCode(counters));
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(labels),
+        com.example.petstore.ObjectSerializer.structuralHashCode(tags),
+        com.example.petstore.ObjectSerializer.structuralHashCode(aliases),
+        com.example.petstore.ObjectSerializer.structuralHashCode(counters));
   }
 
   @Override
@@ -211,8 +235,10 @@ public class NullableContainers {
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("labels=").append(com.example.petstore.ObjectSerializer.structuralToString(labels));
     sb.append(", tags=").append(com.example.petstore.ObjectSerializer.structuralToString(tags));
-    sb.append(", aliases=").append(com.example.petstore.ObjectSerializer.structuralToString(aliases));
-    sb.append(", counters=").append(com.example.petstore.ObjectSerializer.structuralToString(counters));
+    sb.append(", aliases=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(aliases));
+    sb.append(", counters=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(counters));
     sb.append("}");
     return sb.toString();
   }

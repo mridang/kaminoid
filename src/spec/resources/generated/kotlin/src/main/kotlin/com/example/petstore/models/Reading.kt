@@ -14,34 +14,30 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class Reading(
-  /**
-   * The `level` property.
-   */
-  @SerialName("level")
-  val level: ReadingLevel,
-  /**
-   * The `shape` property.
-   */
-  @SerialName("shape")
-  val shape: ReadingShape? = null,
-  /**
-   * The `inlineLevel` property.
-   */
-  @SerialName("inlineLevel")
-  val inlineLevel: ReadingInlineLevel? = null,
-  /**
-   * The `nothing` property.
-   */
-  @SerialName("nothing")
-  val nothing: @Contextual Any? = null,
-) {
-}
+    /**
+     * The `level` property.
+     */
+    @SerialName("level")
+    val level: ReadingLevel,
+    /**
+     * The `shape` property.
+     */
+    @SerialName("shape")
+    val shape: ReadingShape? = null,
+    /**
+     * The `inlineLevel` property.
+     */
+    @SerialName("inlineLevel")
+    val inlineLevel: ReadingInlineLevel? = null,
+    /**
+     * The `nothing` property.
+     */
+    @SerialName("nothing")
+    val nothing: @Contextual Any? = null,
+)

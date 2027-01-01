@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,27 +18,21 @@ import java.util.Set;
 import javax.annotation.Nullable;
 
 /** DecimalContainers. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DecimalContainers.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = DecimalContainers.Builder.class)
 public class DecimalContainers {
 
-  /**
-   * The {@code amounts} property.
-   */
+  /** The {@code amounts} property. */
   @JsonProperty("amounts")
   @Nullable
   public final List<BigDecimal> amounts;
 
-  /**
-   * The {@code uniqueAmounts} property.
-   */
+  /** The {@code uniqueAmounts} property. */
   @JsonProperty("uniqueAmounts")
   @Nullable
   public final Set<BigDecimal> uniqueAmounts;
 
-  /**
-   * The {@code amountsByName} property.
-   */
+  /** The {@code amountsByName} property. */
   @JsonProperty("amountsByName")
   @Nullable
   public final Map<String, BigDecimal> amountsByName;
@@ -53,11 +48,19 @@ public class DecimalContainers {
   private DecimalContainers(Builder builder) {
     builder.requireNullableProperties();
     this.amounts =
-        builder.amounts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.amounts));
+        builder.amounts == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.amounts));
     this.uniqueAmounts =
-        builder.uniqueAmounts == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(builder.uniqueAmounts));
+        builder.uniqueAmounts == null
+            ? null
+            : java.util.Collections.unmodifiableSet(
+                new java.util.LinkedHashSet<>(builder.uniqueAmounts));
     this.amountsByName =
-        builder.amountsByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.amountsByName));
+        builder.amountsByName == null
+            ? null
+            : java.util.Collections.unmodifiableMap(
+                new java.util.LinkedHashMap<>(builder.amountsByName));
   }
 
   /**
@@ -70,8 +73,8 @@ public class DecimalContainers {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -106,7 +109,10 @@ public class DecimalContainers {
      */
     @JsonProperty("amounts")
     public Builder amounts(@Nullable List<BigDecimal> amounts) {
-      this.amounts = amounts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(amounts));
+      this.amounts =
+          amounts == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(amounts));
       return this;
     }
 
@@ -118,7 +124,10 @@ public class DecimalContainers {
      */
     @JsonProperty("uniqueAmounts")
     public Builder uniqueAmounts(@Nullable Set<BigDecimal> uniqueAmounts) {
-      this.uniqueAmounts = uniqueAmounts == null ? null : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(uniqueAmounts));
+      this.uniqueAmounts =
+          uniqueAmounts == null
+              ? null
+              : java.util.Collections.unmodifiableSet(new java.util.LinkedHashSet<>(uniqueAmounts));
       return this;
     }
 
@@ -130,13 +139,15 @@ public class DecimalContainers {
      */
     @JsonProperty("amountsByName")
     public Builder amountsByName(@Nullable Map<String, BigDecimal> amountsByName) {
-      this.amountsByName = amountsByName == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(amountsByName));
+      this.amountsByName =
+          amountsByName == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(amountsByName));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -163,12 +174,19 @@ public class DecimalContainers {
     if (!(o instanceof DecimalContainers other)) {
       return false;
     }
-    return com.example.petstore.ObjectSerializer.structuralEquals(this.amounts, other.amounts) && com.example.petstore.ObjectSerializer.structuralEquals(this.uniqueAmounts, other.uniqueAmounts) && com.example.petstore.ObjectSerializer.structuralEquals(this.amountsByName, other.amountsByName);
+    return com.example.petstore.ObjectSerializer.structuralEquals(this.amounts, other.amounts)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.uniqueAmounts, other.uniqueAmounts)
+        && com.example.petstore.ObjectSerializer.structuralEquals(
+            this.amountsByName, other.amountsByName);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(com.example.petstore.ObjectSerializer.structuralHashCode(amounts), com.example.petstore.ObjectSerializer.structuralHashCode(uniqueAmounts), com.example.petstore.ObjectSerializer.structuralHashCode(amountsByName));
+    return java.util.Objects.hash(
+        com.example.petstore.ObjectSerializer.structuralHashCode(amounts),
+        com.example.petstore.ObjectSerializer.structuralHashCode(uniqueAmounts),
+        com.example.petstore.ObjectSerializer.structuralHashCode(amountsByName));
   }
 
   @Override
@@ -176,8 +194,10 @@ public class DecimalContainers {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("amounts=").append(com.example.petstore.ObjectSerializer.structuralToString(amounts));
-    sb.append(", uniqueAmounts=").append(com.example.petstore.ObjectSerializer.structuralToString(uniqueAmounts));
-    sb.append(", amountsByName=").append(com.example.petstore.ObjectSerializer.structuralToString(amountsByName));
+    sb.append(", uniqueAmounts=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(uniqueAmounts));
+    sb.append(", amountsByName=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(amountsByName));
     sb.append("}");
     return sb.toString();
   }

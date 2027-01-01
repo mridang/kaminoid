@@ -96,5 +96,4 @@ defmodule PetstoreClient.Models.PlanShelvesRequest do
       slots: "%{String.t() => ShelfSlot}"
     }
   end
-
 end

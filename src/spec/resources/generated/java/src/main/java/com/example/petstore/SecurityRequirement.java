@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -19,8 +20,8 @@ import java.util.List;
  */
 public record SecurityRequirement(String scheme, List<String> scopes) {
 
-    /** Copies the scopes, so that the requirement cannot be changed. */
-    public SecurityRequirement {
-        scopes = List.copyOf(scopes);
-    }
+  /** Copies the scopes, so that the requirement cannot be changed. */
+  public SecurityRequirement {
+    scopes = List.copyOf(scopes);
+  }
 }

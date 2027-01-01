@@ -27,72 +27,74 @@ import Foundation
 /// let url = try Servers.server1.url(variables: ["environment": "staging"])
 /// ```
 public enum Servers {
-    /// Server 0: `/api/v3`
-    ///
-    /// Relative URL (no variables)
-    public static let server0 = ServerConfiguration(
-        urlTemplate: "/api/v3",
-        description: "Relative URL (no variables)",
-        variables: [:],
-        name: ""
-    )
+  /// Server 0: `/api/v3`
+  ///
+  /// Relative URL (no variables)
+  public static let server0 = ServerConfiguration(
+    urlTemplate: "/api/v3",
+    description: "Relative URL (no variables)",
+    variables: [:],
+    name: ""
+  )
 
-    /// Server 1: `https://{environment}.example.com/api/{version}`
-    ///
-    /// Main API server with variables # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.
-    public static let server1 = ServerConfiguration(
-        urlTemplate: "https://{environment}.example.com/api/{version}",
-        description: "Main API server with variables\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
-        variables: [
-            "environment": ServerVariable(
-                defaultValue: "api",
-                description: "API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
-                enumValues: ["api", "staging", "sandbox"]
-            ),
-            "version": ServerVariable(
-                defaultValue: "v3",
-                description: "API version",
-                enumValues: ["v2", "v3"]
-            )
-        ],
-        name: ""
-    )
+  /// Server 1: `https://{environment}.example.com/api/{version}`
+  ///
+  /// Main API server with variables # A line that starts with a hash mark, which a comment reads as a marker. A line that closes */ early, and one that holds """ triple quotes.
+  public static let server1 = ServerConfiguration(
+    urlTemplate: "https://{environment}.example.com/api/{version}",
+    description:
+      "Main API server with variables\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
+    variables: [
+      "environment": ServerVariable(
+        defaultValue: "api",
+        description:
+          "API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
+        enumValues: ["api", "staging", "sandbox"]
+      ),
+      "version": ServerVariable(
+        defaultValue: "v3",
+        description: "API version",
+        enumValues: ["v2", "v3"]
+      ),
+    ],
+    name: ""
+  )
 
-    /// Server 2: `https://{tenant}.example.com/api`
-    ///
-    /// Bob's "sandbox" & co: $5 #{x} a*/b
-    public static let server2 = ServerConfiguration(
-        urlTemplate: "https://{tenant}.example.com/api",
-        description: "Bob's \"sandbox\" & co: $5 #{x} a*/b",
-        variables: [
-            "tenant": ServerVariable(
-                defaultValue: "o'neil",
-                description: "Tenant's \"id\"",
-                enumValues: ["o'neil", "a&b"]
-            )
-        ],
-        name: ""
-    )
+  /// Server 2: `https://{tenant}.example.com/api`
+  ///
+  /// Bob's "sandbox" & co: $5 #{x} a*/b
+  public static let server2 = ServerConfiguration(
+    urlTemplate: "https://{tenant}.example.com/api",
+    description: "Bob's \"sandbox\" & co: $5 #{x} a*/b",
+    variables: [
+      "tenant": ServerVariable(
+        defaultValue: "o'neil",
+        description: "Tenant's \"id\"",
+        enumValues: ["o'neil", "a&b"]
+      )
+    ],
+    name: ""
+  )
 
-    /// All server configurations in declaration order.
-    public static let all: [ServerConfiguration] = [
-        server0,
-        server1,
-        server2
-    ]
+  /// All server configurations in declaration order.
+  public static let all: [ServerConfiguration] = [
+    server0,
+    server1,
+    server2,
+  ]
 
-    /// The server the specification gives the name `name` (OpenAPI 3.2 `name`).
-    ///
-    /// - Parameter name: The server name.
-    /// - Returns: The server with that name.
-    /// - Throws: ``ConfigurationException/invalidArgument(_:)`` if no server has that
-    ///   name; the message lists the known names.
-    public static func byName(_ name: String) throws -> ServerConfiguration {
-        if let server = all.first(where: { !$0.name.isEmpty && $0.name == name }) {
-            return server
-        }
-        let known = all.map(\.name).filter { !$0.isEmpty }
-        throw ConfigurationException.invalidArgument(
-            "Unknown server name '\(name)'. Known names: [\(known.joined(separator: ", "))]")
+  /// The server the specification gives the name `name` (OpenAPI 3.2 `name`).
+  ///
+  /// - Parameter name: The server name.
+  /// - Returns: The server with that name.
+  /// - Throws: ``ConfigurationException/invalidArgument(_:)`` if no server has that
+  ///   name; the message lists the known names.
+  public static func byName(_ name: String) throws -> ServerConfiguration {
+    if let server = all.first(where: { !$0.name.isEmpty && $0.name == name }) {
+      return server
     }
+    let known = all.map(\.name).filter { !$0.isEmpty }
+    throw ConfigurationException.invalidArgument(
+      "Unknown server name '\(name)'. Known names: [\(known.joined(separator: ", "))]")
+  }
 }

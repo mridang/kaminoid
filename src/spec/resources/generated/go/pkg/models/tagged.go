@@ -21,7 +21,7 @@ import (
 type TaggedModesEnum string
 
 const (
-	TaggedModesEnumLow TaggedModesEnum = "low"
+	TaggedModesEnumLow  TaggedModesEnum = "low"
 	TaggedModesEnumHigh TaggedModesEnum = "high"
 )
 
@@ -114,8 +114,7 @@ func (o Tagged) WithoutModes() Tagged {
 
 // NewTagged creates a new Tagged instance.
 func NewTagged() *Tagged {
-	return &Tagged{
-	}
+	return &Tagged{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

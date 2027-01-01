@@ -25,7 +25,12 @@ defmodule PetstoreClient.Auth.PetStoreBearerAuthenticator do
   Creates an authenticator for the `petStoreBearer` security scheme.
   """
   def new(host, token \\ nil) do
-    token = PetstoreClient.Auth.BaseAuthenticator.credential(token, "TOKEN", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN")
+    token =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        token,
+        "TOKEN",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"
+      )
 
     PetstoreClient.Auth.BearerAuthenticator.new(host, token)
   end

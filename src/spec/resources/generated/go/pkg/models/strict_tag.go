@@ -17,7 +17,7 @@ import (
 
 // StrictTag is a model class generated from the OpenAPI schema.
 type StrictTag struct {
-	Id *int64 `json:"id,omitempty"`
+	Id   *int64  `json:"id,omitempty"`
 	Name *string `json:"name,omitempty"`
 }
 
@@ -66,8 +66,7 @@ func (o StrictTag) WithoutName() StrictTag {
 
 // NewStrictTag creates a new StrictTag instance.
 func NewStrictTag() *StrictTag {
-	return &StrictTag{
-	}
+	return &StrictTag{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -13,63 +13,58 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class DossierRemainder(
-  /**
-   * The `other` property.
-   */
-  @SerialName("other")
-  val other: String? = null,
-  /**
-   * The `form` property.
-   */
-  @SerialName("form")
-  val form: DossierFormType? = null,
-  /**
-   * The `seal` property.
-   */
-  @SerialName("seal")
-  val seal: ByteArray? = null,
+    /**
+     * The `other` property.
+     */
+    @SerialName("other")
+    val other: String? = null,
+    /**
+     * The `form` property.
+     */
+    @SerialName("form")
+    val form: DossierFormType? = null,
+    /**
+     * The `seal` property.
+     */
+    @SerialName("seal")
+    val seal: ByteArray? = null,
 ) {
-
-  /* Kotlin's synthesized data-class equals/hashCode compare Array and
-   * ByteArray by reference identity (and List<ByteArray> bottoms out in
-   * reference-equal elements), so two instances decoded from identical JSON
-   * would not be equal and would hash differently. The overrides below route
-   * those fields through contentEquals/contentHashCode (element-wise for
-   * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
-   * class would treat 1.5 and 1.50 as different) while every other field keeps
-   * ordinary == semantics. */
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (other == null || this::class != other::class) return false
-    other as DossierRemainder
-    if (this.other != other.other) return false
-    if (form != other.form) return false
-    if (seal != null) {
-      if (other.seal == null) return false
-      if (!seal.contentEquals(other.seal)) return false
-    } else if (other.seal != null) {
-      return false
+    /* Kotlin's synthesized data-class equals/hashCode compare Array and
+     * ByteArray by reference identity (and List<ByteArray> bottoms out in
+     * reference-equal elements), so two instances decoded from identical JSON
+     * would not be equal and would hash differently. The overrides below route
+     * those fields through contentEquals/contentHashCode (element-wise for
+     * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
+     * class would treat 1.5 and 1.50 as different) while every other field keeps
+     * ordinary == semantics. */
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+        other as DossierRemainder
+        if (this.other != other.other) return false
+        if (form != other.form) return false
+        if (seal != null) {
+            if (other.seal == null) return false
+            if (!seal.contentEquals(other.seal)) return false
+        } else if (other.seal != null) {
+            return false
+        }
+        return true
     }
-    return true
-  }
 
-  override fun hashCode(): Int {
-    var result = 0
-    result = 31 * result + (other?.hashCode() ?: 0)
-    result = 31 * result + (form?.hashCode() ?: 0)
-    result = 31 * result + (seal?.contentHashCode() ?: 0)
-    return result
-  }
+    override fun hashCode(): Int {
+        var result = 0
+        result = 31 * result + (other?.hashCode() ?: 0)
+        result = 31 * result + (form?.hashCode() ?: 0)
+        result = 31 * result + (seal?.contentHashCode() ?: 0)
+        return result
+    }
 
   /* The synthesized data-class toString prints ByteArray fields as an
    * identity hash (`[B@1b6d3586`), omits the @Transient additionalProperties
@@ -77,18 +72,18 @@ data class DossierRemainder(
    * data-class shape but renders byte data by content, containers
    * element-wise and appends additionalProperties. A `format: password`
    * property prints as `***`. */
-  override fun toString(): String =
-    listOf(
-      "other=" + renderForToString(other),
-      "form=" + renderForToString(form),
-      "seal=" + renderForToString(seal),
-    ).joinToString(", ", "DossierRemainder(", ")")
+    override fun toString(): String =
+        listOf(
+            "other=" + renderForToString(other),
+            "form=" + renderForToString(form),
+            "seal=" + renderForToString(seal),
+        ).joinToString(", ", "DossierRemainder(", ")")
 
-  private fun renderForToString(value: Any?): String =
-    when (value) {
-      is ByteArray -> value.contentToString()
-      is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
-      is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> value.toString()
-    }
+    private fun renderForToString(value: Any?): String =
+        when (value) {
+            is ByteArray -> value.contentToString()
+            is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
+            is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> value.toString()
+        }
 }

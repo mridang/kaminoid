@@ -19,9 +19,9 @@ import (
 
 // ApprovedAdoption is a model class generated from the OpenAPI schema.
 type ApprovedAdoption struct {
-	Outcome string `json:"outcome"`
+	Outcome    string    `json:"outcome"`
 	AdoptionId uuid.UUID `json:"adoptionId"`
-	ApprovedAt DateTime `json:"approvedAt"`
+	ApprovedAt DateTime  `json:"approvedAt"`
 }
 
 // Equal reports whether this ApprovedAdoption is value-equal to other.
@@ -67,7 +67,7 @@ func NewApprovedAdoption(adoptionId uuid.UUID, approvedAt DateTime) *ApprovedAdo
 	return &ApprovedAdoption{
 		AdoptionId: adoptionId,
 		ApprovedAt: approvedAt,
-		Outcome: defaultOutcome,
+		Outcome:    defaultOutcome,
 	}
 }
 

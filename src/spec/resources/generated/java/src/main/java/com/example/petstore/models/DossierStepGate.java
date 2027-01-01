@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,13 +14,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** What the step waits for. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DossierStepGate.Builder.class)
 public class DossierStepGate {
 
-  /**
-   * The {@code condition} property.
-   */
+  /** The {@code condition} property. */
   @JsonProperty("condition")
   @Nullable
   public final String condition;
@@ -34,8 +32,7 @@ public class DossierStepGate {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DossierStepGate(Builder builder) {
     builder.requireNullableProperties();
-    this.condition =
-        builder.condition;
+    this.condition = builder.condition;
   }
 
   /**
@@ -48,8 +45,8 @@ public class DossierStepGate {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -85,8 +82,7 @@ public class DossierStepGate {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.

@@ -63,8 +63,7 @@ func (o PetPageNumberPage) WithoutHasMore() PetPageNumberPage {
 
 // NewPetPageNumberPage creates a new PetPageNumberPage instance.
 func NewPetPageNumberPage() *PetPageNumberPage {
-	return &PetPageNumberPage{
-	}
+	return &PetPageNumberPage{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

@@ -22,7 +22,7 @@ type DossierRecord struct {
 	Window float64 `json:"window"`
 	/* Annotations Free-form annotations of the dossier */
 	Annotations *map[string]string `json:"annotations,omitempty"`
-	Steps *[]DossierStep `json:"steps,omitempty"`
+	Steps       *[]DossierStep     `json:"steps,omitempty"`
 }
 
 // Equal reports whether this DossierRecord is value-equal to other.

@@ -17,10 +17,7 @@ class Reservation {
   /// Example: `4`
   final int quantity;
 
-  const Reservation({
-    required this.reservationId,
-    required this.quantity,
-  });
+  const Reservation({required this.reservationId, required this.quantity});
 
   /// Creates a [Reservation] from a JSON map.
   factory Reservation.fromJson(Map<String, dynamic> json) {
@@ -41,10 +38,13 @@ class Reservation {
       throw missingField(json, 'quantity', 'Reservation');
     }
     try {
-    return Reservation(
-      reservationId: decodeAt('reservationId', () => readInt64(json['reservationId'])),
-      quantity: decodeAt('quantity', () => readInt32(json['quantity'])),
-    );
+      return Reservation(
+        reservationId: decodeAt(
+          'reservationId',
+          () => readInt64(json['reservationId']),
+        ),
+        quantity: decodeAt('quantity', () => readInt32(json['quantity'])),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Reservation', e);
     }
@@ -63,10 +63,7 @@ class Reservation {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Reservation copyWith({
-    int? reservationId,
-    int? quantity,
-  }) {
+  Reservation copyWith({int? reservationId, int? quantity}) {
     return Reservation(
       reservationId: reservationId ?? this.reservationId,
       quantity: quantity ?? this.quantity,
@@ -98,5 +95,6 @@ class Reservation {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Reservation(reservationId: $reservationId, quantity: $quantity)';
+  String toString() =>
+      'Reservation(reservationId: $reservationId, quantity: $quantity)';
 }

@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.PetNextUrlPage do
       next_url: "URI"
     }
   end
-
 end

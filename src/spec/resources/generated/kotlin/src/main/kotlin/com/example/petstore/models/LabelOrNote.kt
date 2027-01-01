@@ -14,11 +14,8 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /*
@@ -37,175 +34,202 @@ import kotlinx.serialization.serializer
 
 @Serializable(with = LabelOrNote.Serializer::class)
 class LabelOrNote(
-  @Contextual
-  val actualInstance: Any? = null
+    @Contextual
+    val actualInstance: Any? = null,
 ) {
-  // Value equality: two wrappers are equal when they hold equal variants.
-  override fun equals(other: Any?): Boolean =
-    this === other ||
-      (other is LabelOrNote && deepEquals(actualInstance, other.actualInstance))
+    // Value equality: two wrappers are equal when they hold equal variants.
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (other is LabelOrNote && deepEquals(actualInstance, other.actualInstance))
 
-  override fun hashCode(): Int = deepHash(actualInstance)
+    override fun hashCode(): Int = deepHash(actualInstance)
 
-  override fun toString(): String = "LabelOrNote(actualInstance=${renderForToString(actualInstance)})"
+    override fun toString(): String = "LabelOrNote(actualInstance=${renderForToString(actualInstance)})"
 
-  private fun deepEquals(a: Any?, b: Any?): Boolean =
-    when {
-      a is ByteArray && b is ByteArray -> a.contentEquals(b)
-      a is List<*> && b is List<*> ->
-        a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
-      else -> a == b
-    }
-
-  private fun deepHash(a: Any?): Int =
-    when (a) {
-      null -> 0
-      is ByteArray -> a.contentHashCode()
-      is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
-      else -> a.hashCode()
-    }
-
-  private fun renderForToString(a: Any?): String =
-    when (a) {
-      is ByteArray -> a.contentToString()
-      is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> a.toString()
-    }
-
-  /** Tells whether this union holds a [String]. */
-  val isString: Boolean
-    get() = actualInstance is String
-
-  /** The held variant as a [String], or null when this union holds another variant. */
-  fun asString(): String? = actualInstance as? String
-
-  /** Tells whether this union holds a [Note]. */
-  val isNote: Boolean
-    get() = actualInstance is Note
-
-  /** The held variant as a [Note], or null when this union holds another variant. */
-  fun asNote(): Note? = actualInstance as? Note
-
-  /**
-   * Calls the function of the variant this union holds and returns its result. There is one function
-   * per variant, so a variant that the document gains later is a compile error here and never a case
-   * that is silently missed. The first declared variant that holds is the one called.
-   *
-   * @param onString called with the held [String]
-   * @param onNote called with the held [Note]
-   * @return what the called function returned
-   * @throws IllegalStateException if this union holds no declared variant
-   */
-  inline fun <R> match(
-    onString: (String) -> R,
-    onNote: (Note) -> R,
-  ): R {
-    asString()?.let { return onString(it) }
-    asNote()?.let { return onNote(it) }
-    throw IllegalStateException("The LabelOrNote union holds no declared variant")
-  }
-
-  companion object {
-    /** Wraps a [String] as this union. */
-    fun fromString(value: String): LabelOrNote = LabelOrNote(value)
-
-    /** Wraps a [Note] as this union. */
-    fun fromNote(value: Note): LabelOrNote = LabelOrNote(value)
-  }
-
-  internal object Serializer : kotlinx.serialization.KSerializer<LabelOrNote> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("LabelOrNote") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: LabelOrNote,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "LabelOrNote can only be serialized to JSON")
-      val instance = value.actualInstance
-        ?: throw kotlinx.serialization.SerializationException(
-          "LabelOrNote has no actualInstance to serialize")
-      // format:byte variants travel on the wire as base64 strings, NOT as JSON
-      // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
-      // used by the generic loop below resolve kotlinx's built-in ByteArraySerializer,
-      // which emits an int-array and never consults the @file Base64ByteArraySerializer
-      // (an @file:UseSerializers directive only rewrites lexically-typed properties at
-      // compile time, not a runtime reified lookup). Route ByteArray / List<ByteArray>
-      // instances through Base64ByteArraySerializer explicitly, ahead of the generic
-      // variant loop, so the byte variant is base64-encoded on the wire.
-      when (instance) {
-        is ByteArray -> {
-          jsonEncoder.encodeSerializableValue(Base64ByteArraySerializer, instance)
-          return
+    private fun deepEquals(
+        a: Any?,
+        b: Any?,
+    ): Boolean =
+        when {
+            a is ByteArray && b is ByteArray -> a.contentEquals(b)
+            a is List<*> && b is List<*> ->
+                a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
+            else -> a == b
         }
-        is List<*> -> {
-          if (instance.isNotEmpty() && instance.all { it is ByteArray }) {
-            jsonEncoder.encodeSerializableValue(
-              kotlinx.serialization.builtins.ListSerializer(Base64ByteArraySerializer),
-              instance as List<ByteArray>)
-            return
-          }
+
+    private fun deepHash(a: Any?): Int =
+        when (a) {
+            null -> 0
+            is ByteArray -> a.contentHashCode()
+            is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
+            else -> a.hashCode()
         }
-        else -> { /* not a byte variant; fall through to the generic loop */ }
-      }
-      // Encode the wrapped value with the first variant serializer that accepts
-      // it; a value matching no variant fails loud. encodeSerializableValue is
-      // an Encoder member, so no extra import is needed.
-      try {
-        jsonEncoder.encodeJsonElement(
-          com.example.petstore.ObjectSerializer.encodeVariant(
-            jsonEncoder.json, jsonEncoder.json.serializersModule.serializer<String>(), instance as String))
-        return
-      } catch (_: Exception) {
-        // wrapped value is not this variant; try the next
-      }
-      try {
-        jsonEncoder.encodeJsonElement(
-          com.example.petstore.ObjectSerializer.encodeVariant(
-            jsonEncoder.json, jsonEncoder.json.serializersModule.serializer<Note>(), instance as Note))
-        return
-      } catch (_: Exception) {
-        // wrapped value is not this variant; try the next
-      }
-      throw kotlinx.serialization.SerializationException(
-        "Unsupported LabelOrNote variant: ${instance::class.simpleName}")
+
+    private fun renderForToString(a: Any?): String =
+        when (a) {
+            is ByteArray -> a.contentToString()
+            is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> a.toString()
+        }
+
+    /** Tells whether this union holds a [String]. */
+    val isString: Boolean
+        get() = actualInstance is String
+
+    /** The held variant as a [String], or null when this union holds another variant. */
+    fun asString(): String? = actualInstance as? String
+
+    /** Tells whether this union holds a [Note]. */
+    val isNote: Boolean
+        get() = actualInstance is Note
+
+    /** The held variant as a [Note], or null when this union holds another variant. */
+    fun asNote(): Note? = actualInstance as? Note
+
+    /**
+     * Calls the function of the variant this union holds and returns its result. There is one function
+     * per variant, so a variant that the document gains later is a compile error here and never a case
+     * that is silently missed. The first declared variant that holds is the one called.
+     *
+     * @param onString called with the held [String]
+     * @param onNote called with the held [Note]
+     * @return what the called function returned
+     * @throws IllegalStateException if this union holds no declared variant
+     */
+    inline fun <R> match(
+        onString: (String) -> R,
+        onNote: (Note) -> R,
+    ): R {
+        asString()?.let { return onString(it) }
+        asNote()?.let { return onNote(it) }
+        throw IllegalStateException("The LabelOrNote union holds no declared variant")
     }
 
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): LabelOrNote {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "LabelOrNote can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      // Decode the variants with ignoreUnknownKeys, as every model is decoded: a variant ignores a key it
-      // does not declare, so a field the server adds later does not break the union. The contextual module
-      // is copied so @Contextual variant fields still resolve their serializers.
-      val lenientJson = kotlinx.serialization.json.Json(jsonDecoder.json) {
-        ignoreUnknownKeys = true
-      }
-      // Try each declared variant against the raw payload; the first that
-      // decodes without error wins. A payload matching no variant is spec
-      // drift and fails loud rather than yielding an empty wrapper.
-      try {
-        return LabelOrNote(
-          lenientJson.decodeFromJsonElement(
-            lenientJson.serializersModule.serializer<String>(), element))
-      } catch (_: Exception) {
-        // variant did not match; fall through to the next
-      }
-      try {
-        return LabelOrNote(
-          lenientJson.decodeFromJsonElement(
-            lenientJson.serializersModule.serializer<Note>(), element))
-      } catch (_: Exception) {
-        // variant did not match; fall through to the next
-      }
-      throw kotlinx.serialization.SerializationException(
-        "No oneOf variant of LabelOrNote matched the response body")
+    companion object {
+        /** Wraps a [String] as this union. */
+        fun fromString(value: String): LabelOrNote = LabelOrNote(value)
+
+        /** Wraps a [Note] as this union. */
+        fun fromNote(value: Note): LabelOrNote = LabelOrNote(value)
     }
-  }
+
+    internal object Serializer : kotlinx.serialization.KSerializer<LabelOrNote> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("LabelOrNote") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
+
+        @Suppress("UNCHECKED_CAST")
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: LabelOrNote,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "LabelOrNote can only be serialized to JSON",
+                    )
+            val instance =
+                value.actualInstance
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "LabelOrNote has no actualInstance to serialize",
+                    )
+            // format:byte variants travel on the wire as base64 strings, NOT as JSON
+            // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
+            // used by the generic loop below resolve kotlinx's built-in ByteArraySerializer,
+            // which emits an int-array and never consults the @file Base64ByteArraySerializer
+            // (an @file:UseSerializers directive only rewrites lexically-typed properties at
+            // compile time, not a runtime reified lookup). Route ByteArray / List<ByteArray>
+            // instances through Base64ByteArraySerializer explicitly, ahead of the generic
+            // variant loop, so the byte variant is base64-encoded on the wire.
+            when (instance) {
+                is ByteArray -> {
+                    jsonEncoder.encodeSerializableValue(Base64ByteArraySerializer, instance)
+                    return
+                }
+                is List<*> -> {
+                    if (instance.isNotEmpty() && instance.all { it is ByteArray }) {
+                        jsonEncoder.encodeSerializableValue(
+                            kotlinx.serialization.builtins.ListSerializer(Base64ByteArraySerializer),
+                            instance as List<ByteArray>,
+                        )
+                        return
+                    }
+                }
+                else -> { /* not a byte variant; fall through to the generic loop */ }
+            }
+            // Encode the wrapped value with the first variant serializer that accepts
+            // it; a value matching no variant fails loud. encodeSerializableValue is
+            // an Encoder member, so no extra import is needed.
+            try {
+                jsonEncoder.encodeJsonElement(
+                    com.example.petstore.ObjectSerializer.encodeVariant(
+                        jsonEncoder.json,
+                        jsonEncoder.json.serializersModule.serializer<String>(),
+                        instance as String,
+                    ),
+                )
+                return
+            } catch (_: Exception) {
+                // wrapped value is not this variant; try the next
+            }
+            try {
+                jsonEncoder.encodeJsonElement(
+                    com.example.petstore.ObjectSerializer.encodeVariant(
+                        jsonEncoder.json,
+                        jsonEncoder.json.serializersModule.serializer<Note>(),
+                        instance as Note,
+                    ),
+                )
+                return
+            } catch (_: Exception) {
+                // wrapped value is not this variant; try the next
+            }
+            throw kotlinx.serialization.SerializationException(
+                "Unsupported LabelOrNote variant: ${instance::class.simpleName}",
+            )
+        }
+
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): LabelOrNote {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "LabelOrNote can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            // Decode the variants with ignoreUnknownKeys, as every model is decoded: a variant ignores a key it
+            // does not declare, so a field the server adds later does not break the union. The contextual module
+            // is copied so @Contextual variant fields still resolve their serializers.
+            val lenientJson =
+                kotlinx.serialization.json.Json(jsonDecoder.json) {
+                    ignoreUnknownKeys = true
+                }
+            // Try each declared variant against the raw payload; the first that
+            // decodes without error wins. A payload matching no variant is spec
+            // drift and fails loud rather than yielding an empty wrapper.
+            try {
+                return LabelOrNote(
+                    lenientJson.decodeFromJsonElement(
+                        lenientJson.serializersModule.serializer<String>(),
+                        element,
+                    ),
+                )
+            } catch (_: Exception) {
+                // variant did not match; fall through to the next
+            }
+            try {
+                return LabelOrNote(
+                    lenientJson.decodeFromJsonElement(
+                        lenientJson.serializersModule.serializer<Note>(),
+                        element,
+                    ),
+                )
+            } catch (_: Exception) {
+                // variant did not match; fall through to the next
+            }
+            throw kotlinx.serialization.SerializationException(
+                "No oneOf variant of LabelOrNote matched the response body",
+            )
+        }
+    }
 }

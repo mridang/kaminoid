@@ -22,7 +22,7 @@ pub struct DossierLetter {
 
 impl DossierLetter {
     /// Creates a new DossierLetter instance with required parameters.
-    pub fn new(sheets: i64, ) -> Self {
+    pub fn new(sheets: i64) -> Self {
         Self {
             sheets,
             signer: None,

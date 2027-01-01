@@ -48,9 +48,15 @@ defmodule PetstoreClient.Auth.ApiKeyAuthenticator do
     * `location` - Where the API key is sent on each request: `:header`, `:query`, or `:cookie`.
 
   """
-  @spec new(String.t(), String.t(), String.t() | PetstoreClient.SecretString.t() | nil | (-> String.t()), atom()) :: t()
+  @spec new(
+          String.t(),
+          String.t(),
+          String.t() | PetstoreClient.SecretString.t() | nil | (-> String.t()),
+          atom()
+        ) :: t()
   def new(host, key_param_name, api_key, location) do
     api_key = PetstoreClient.Auth.BaseAuthenticator.credential(api_key, "API_KEY")
+
     api_key =
       if is_function(api_key, 0),
         do: api_key,

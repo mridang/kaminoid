@@ -17,10 +17,10 @@ import (
 
 // Reading is a model class generated from the OpenAPI schema.
 type Reading struct {
-	Level ReadingLevel `json:"level"`
-	Shape *ReadingShape `json:"shape,omitempty"`
+	Level       ReadingLevel        `json:"level"`
+	Shape       *ReadingShape       `json:"shape,omitempty"`
 	InlineLevel *ReadingInlineLevel `json:"inlineLevel,omitempty"`
-	Nothing *any `json:"nothing,omitempty"`
+	Nothing     *any                `json:"nothing,omitempty"`
 }
 
 // Equal reports whether this Reading is value-equal to other.

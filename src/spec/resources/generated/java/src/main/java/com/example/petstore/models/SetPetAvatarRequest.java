@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,13 +14,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** SetPetAvatarRequest. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = SetPetAvatarRequest.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = SetPetAvatarRequest.Builder.class)
 public class SetPetAvatarRequest {
 
-  /**
-   * Base64-encoded image data
-   */
+  /** Base64-encoded image data */
   @JsonProperty("data")
   public final byte[] data;
 
@@ -46,10 +45,8 @@ public class SetPetAvatarRequest {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private SetPetAvatarRequest(Builder builder) {
     builder.requireNullableProperties();
-    this.data =
-        java.util.Objects.requireNonNull(builder.data, "data is required").clone();
-    this.mimeType =
-        java.util.Objects.requireNonNull(builder.mimeType, "mimeType is required");
+    this.data = java.util.Objects.requireNonNull(builder.data, "data is required").clone();
+    this.mimeType = java.util.Objects.requireNonNull(builder.mimeType, "mimeType is required");
   }
 
   /**
@@ -62,8 +59,8 @@ public class SetPetAvatarRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -95,7 +92,8 @@ public class SetPetAvatarRequest {
      * @return this builder
      */
     @JsonProperty("data")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder data(byte[] data) {
       this.data = data == null ? null : data.clone();
       return this;
@@ -108,15 +106,15 @@ public class SetPetAvatarRequest {
      * @return this builder
      */
     @JsonProperty("mimeType")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder mimeType(String mimeType) {
       this.mimeType = mimeType;
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -143,7 +141,8 @@ public class SetPetAvatarRequest {
     if (!(o instanceof SetPetAvatarRequest other)) {
       return false;
     }
-    return java.util.Arrays.equals(this.data, other.data) && java.util.Objects.equals(this.mimeType, other.mimeType);
+    return java.util.Arrays.equals(this.data, other.data)
+        && java.util.Objects.equals(this.mimeType, other.mimeType);
   }
 
   @Override

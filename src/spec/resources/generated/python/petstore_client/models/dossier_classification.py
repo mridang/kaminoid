@@ -9,32 +9,33 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from typing import Optional
-from decimal import Decimal
 from enum import Enum
+from typing import Optional
+
+from pydantic import ConfigDict, Field
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class DossierClassificationTemplateEnum(str, Enum):
     """DossierClassification - $template"""
 
-    CONFIDENTIAL = 'confidential'
-    OPEN = 'open'
+    CONFIDENTIAL = "confidential"
+    OPEN = "open"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""
         return str(self.value)
+
 
 class DossierClassification(ApiModel):
     """
     DossierClassification
     """
 
-    template: Optional[DossierClassificationTemplateEnum] = Field(default=None, alias='$template')
+    template: Optional[DossierClassificationTemplateEnum] = Field(
+        default=None, alias="$template"
+    )
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -49,12 +50,13 @@ class DossierClassification(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 DossierClassificationDict = typing.TypedDict(
-    'DossierClassificationDict',
+    "DossierClassificationDict",
     {
-        '$template': 'Optional[DossierClassificationTemplateEnum]',
+        "$template": "Optional[DossierClassificationTemplateEnum]",
     },
     total=False,
 )

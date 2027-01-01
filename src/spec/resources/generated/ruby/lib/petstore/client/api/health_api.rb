@@ -12,7 +12,6 @@
 # :nodoc:
 module Petstore::Client
   module Api
-
     # HealthApi provides methods for the Health API group.
     # Liveness of the service, with no model in its operations
     class HealthApi < BaseApi
@@ -30,7 +29,7 @@ module Petstore::Client
         summary: 'Reports that the service is up, with a body that names no model',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :PING_HEALTH_METADATA
 
@@ -137,7 +136,7 @@ module Petstore::Client
         summary: 'Probes one component, whose path parameter is an inline union with no schema name',
         deprecated: false,
         security: [],
-        extensions: {  }
+        extensions: {}
       )
       private_constant :PROBE_HEALTH_METADATA
 

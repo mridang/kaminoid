@@ -34,7 +34,10 @@ impl PetStoreBearerAuthenticator {
         host: &str,
         token: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let token = crate::auth::resolve_credential(token, "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN")?;
+        let token = crate::auth::resolve_credential(
+            token,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN",
+        )?;
         let token = token.as_str();
         Ok(Self(BearerAuthenticator::new(host, token)?))
     }
@@ -51,7 +54,9 @@ impl PetStoreBearerAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for PetStoreBearerAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("PetStoreBearerAuthenticator").field(&self.0).finish()
+        f.debug_tuple("PetStoreBearerAuthenticator")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -72,9 +77,7 @@ impl crate::auth::Authenticator for PetStoreBearerAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
-                + Send
-                + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
         >,
     > {
         self.0.auth_headers()

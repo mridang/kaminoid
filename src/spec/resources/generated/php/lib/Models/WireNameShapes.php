@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -11,15 +13,17 @@
  */
 
 declare(strict_types=1);
+
 namespace PetstoreClient\Models;
 
 use PetstoreClient\SecretString;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
 /**
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * Ends a comment early with *_/ or opens one with /_*, holds a regex ^[a-z]+$, a generic List<String>, #{interpolation}, $variable, \(swift) and an @example tag.
  */
-class WireNameShapes implements \Ds\Hashable
+class WireNameShapes implements \Ds\Hashable, \Stringable
 {
     /**
      * A wire name that starts with a dollar sign.
@@ -130,7 +134,7 @@ class WireNameShapes implements \Ds\Hashable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === $this::class
+            && $other::class === static::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -140,7 +144,7 @@ class WireNameShapes implements \Ds\Hashable
      */
     public function hash(): mixed
     {
-        $parts = [$this::class];
+        $parts = [static::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -149,5 +153,4 @@ class WireNameShapes implements \Ds\Hashable
 
         return md5(implode("\0", $parts));
     }
-
 }

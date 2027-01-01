@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -11,12 +13,13 @@
  */
 
 declare(strict_types=1);
+
 namespace PetstoreClient\Models;
 
 use PetstoreClient\SecretString;
 use Symfony\Component\Serializer\Attribute\SerializedName;
 
-class Defaults implements \Ds\Hashable
+class Defaults implements \Ds\Hashable, \Stringable
 {
     /**
      * The wire names of the `int32` properties: the serializer refuses a decoded
@@ -186,6 +189,7 @@ class Defaults implements \Ds\Hashable
         $swatchesDefault = new \Ds\Vector([\PetstoreClient\Models\Swatch::RED, \PetstoreClient\Models\Swatch::BLUE]);
         $this->swatches = $swatches ?? $swatchesDefault;
         /** @var \Ds\Vector<\DateTime> $datesDefault */
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $datesDefault = new \Ds\Vector([new \DateTime('2024-01-02T00:00:00+00:00'), new \DateTime('2024-03-04T00:00:00+00:00')]);
         $this->dates = $dates ?? $datesDefault;
         /** @var \Ds\Vector<\DateTime> $stampsDefault */
@@ -195,6 +199,7 @@ class Defaults implements \Ds\Hashable
         $categoriesDefault = new \Ds\Vector([new \PetstoreClient\Models\Category(id: 1, name: 'first')]);
         $this->categories = $categories ?? $categoriesDefault;
         /** @var \Ds\Vector<\PetstoreClient\Models\DefaultsModesEnum> $modesDefault */
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         $modesDefault = new \Ds\Vector([\PetstoreClient\Models\DefaultsModesEnum::LOW, \PetstoreClient\Models\DefaultsModesEnum::HIGH]);
         $this->modes = $modes ?? $modesDefault;
         $this->amounts = $amounts;
@@ -393,6 +398,7 @@ class Defaults implements \Ds\Hashable
     /**
      * The constructor arguments of this model by name, which every copy spreads.
      *
+     * phpcs:ignore Generic.Files.LineLength.TooLong
      * @return array{retries: int, mode: DefaultsModeEnum, label: ?string, greeting: string, swatch: ?\PetstoreClient\Models\Swatch, ratio: float, scale: float, weight: float, ceiling: int, enabled: bool, tags: \Ds\Vector<string>|null, limits: \Ds\Map<string, int>|null, since: \DateTime, swatches: \Ds\Vector<\PetstoreClient\Models\Swatch>|null, dates: \Ds\Vector<\DateTime>|null, stamps: \Ds\Vector<\DateTime>|null, categories: \Ds\Vector<\PetstoreClient\Models\Category>|null, modes: \Ds\Vector<\PetstoreClient\Models\DefaultsModesEnum>|null, amounts: \Ds\Vector<\Brick\Math\BigDecimal>|null, measure: ?\PetstoreClient\Models\DefaultsMeasure, readings: \Ds\Vector<\PetstoreClient\Models\ReadingLevel>|null}
      */
     private function values(): array
@@ -445,7 +451,7 @@ class Defaults implements \Ds\Hashable
     public function equals(mixed $other): bool
     {
         return is_object($other)
-            && $other::class === $this::class
+            && $other::class === static::class
             && \PetstoreClient\ObjectSerializer::valuesEqual(get_object_vars($this), get_object_vars($other));
     }
 
@@ -455,7 +461,7 @@ class Defaults implements \Ds\Hashable
      */
     public function hash(): mixed
     {
-        $parts = [$this::class];
+        $parts = [static::class];
         foreach (get_object_vars($this) as $name => $value) {
             if (is_string($value) || is_int($value) || is_bool($value)) {
                 $parts[] = $name . '=' . var_export($value, true);
@@ -464,5 +470,4 @@ class Defaults implements \Ds\Hashable
 
         return md5(implode("\0", $parts));
     }
-
 }

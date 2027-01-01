@@ -9,24 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import Optional, Union
+
+from pydantic import ConfigDict, Field, StrictStr
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
 
 class TreeNode(ApiModel):
     """
     TreeNode
     """
 
-    value: StrictStr = Field(alias='value')
-    child: Optional[TreeNode] = Field(default=None, alias='child')
+    value: StrictStr = Field(alias="value")
+    child: Optional[TreeNode] = Field(default=None, alias="child")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -41,24 +37,27 @@ class TreeNode(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _TreeNodeDictRequired = typing.TypedDict(
-    '_TreeNodeDictRequired',
+    "_TreeNodeDictRequired",
     {
-        'value': 'StrictStr',
+        "value": "StrictStr",
     },
 )
 
 _TreeNodeDictOptional = typing.TypedDict(
-    '_TreeNodeDictOptional',
+    "_TreeNodeDictOptional",
     {
-        'child': 'Optional[Union[TreeNode, TreeNodeDict]]',
+        "child": "Optional[Union[TreeNode, TreeNodeDict]]",
     },
     total=False,
 )
 
+
 class TreeNodeDict(_TreeNodeDictRequired, _TreeNodeDictOptional):
     """The dict form of :class:`TreeNode`."""
+
 
 TreeNode.model_rebuild(raise_errors=False)

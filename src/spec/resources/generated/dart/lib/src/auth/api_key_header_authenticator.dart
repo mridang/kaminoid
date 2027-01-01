@@ -14,9 +14,14 @@ import 'api_key_location.dart';
 class ApiKeyHeaderAuthenticator extends ApiKeyAuthenticator {
   /// Creates an authenticator for the `apiKeyHeader` security scheme.
   ApiKeyHeaderAuthenticator({
-    required String host, String? apiKey, String Function()? apiKeyProvider, Map<String, String>? environment,
+    required super.host,
+    super.apiKey,
+    super.apiKeyProvider,
+    super.environment,
   }) : super(
-         host: host, keyParamName: 'X-API-Key', apiKey: apiKey, apiKeyProvider: apiKeyProvider, location: ApiKeyLocation.header, environment: environment,
-         environmentVariable: 'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY',
+         keyParamName: 'X-API-Key',
+         location: ApiKeyLocation.header,
+         environmentVariable:
+             'SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY',
        );
 }

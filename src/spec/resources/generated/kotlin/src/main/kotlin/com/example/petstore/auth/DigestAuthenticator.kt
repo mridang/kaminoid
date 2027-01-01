@@ -39,7 +39,6 @@ open class DigestAuthenticator internal constructor(
     usernameVariable: String,
     passwordVariable: String,
 ) : BaseAuthenticator() {
-
     /**
      * Creates an authenticator that reads `SWAGGER_PETSTORE_OPEN_API_3_0_USERNAME` and
      * `SWAGGER_PETSTORE_OPEN_API_3_0_PASSWORD` for a credential that is not passed.
@@ -98,7 +97,10 @@ open class DigestAuthenticator internal constructor(
      * The `Authorization` header value that answers the remembered challenge, or null before any
      * challenge was accepted. Each answer increments the nonce count.
      */
-    internal fun authorization(method: String, requestTarget: String): String? {
+    internal fun authorization(
+        method: String,
+        requestTarget: String,
+    ): String? {
         val (current, count) =
             synchronized(lock) {
                 val remembered = challenge ?: return null
@@ -120,12 +122,13 @@ open class DigestAuthenticator internal constructor(
             } else {
                 hash(hashName, "$ha1:${current.nonce}:$ha2")
             }
-        val fields = mutableListOf(
-            "username=${quote(username)}",
-            "realm=${quote(current.realm)}",
-            "nonce=${quote(current.nonce)}",
-            "uri=${quote(requestTarget)}",
-        )
+        val fields =
+            mutableListOf(
+                "username=${quote(username)}",
+                "realm=${quote(current.realm)}",
+                "nonce=${quote(current.nonce)}",
+                "uri=${quote(requestTarget)}",
+            )
         current.algorithm?.let { fields.add("algorithm=$it") }
         fields.add("response=${quote(response)}")
         if (current.qop) {
@@ -142,15 +145,17 @@ open class DigestAuthenticator internal constructor(
      * authenticator can answer, resetting the nonce count. Returns whether one was accepted.
      */
     internal fun acceptChallenge(wwwAuthenticate: String): Boolean {
-        val params = AuthenticationChallenge.parse(wwwAuthenticate).firstOrNull { isAnswerable(it) }?.parameters
-            ?: return false
-        val accepted = Challenge(
-            params["realm"] ?: "",
-            params["nonce"] ?: "",
-            params["opaque"],
-            params["algorithm"],
-            params["qop"] != null,
-        )
+        val params =
+            AuthenticationChallenge.parse(wwwAuthenticate).firstOrNull { isAnswerable(it) }?.parameters
+                ?: return false
+        val accepted =
+            Challenge(
+                params["realm"] ?: "",
+                params["nonce"] ?: "",
+                params["opaque"],
+                params["algorithm"],
+                params["qop"] != null,
+            )
         synchronized(lock) {
             challenge = accepted
             nonceCount = 0
@@ -164,8 +169,7 @@ open class DigestAuthenticator internal constructor(
      *
      * @return a redacted string representation
      */
-    override fun toString(): String =
-        "${this::class.simpleName}(host=$host, username=$username, password=***)"
+    override fun toString(): String = "${this::class.simpleName}(host=$host, username=$username, password=***)"
 
     private class Challenge(
         val realm: String,
@@ -180,12 +184,16 @@ open class DigestAuthenticator internal constructor(
 
         fun quote(value: String): String = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-        fun hash(algorithm: String, text: String): String =
-            MessageDigest.getInstance(algorithm)
+        fun hash(
+            algorithm: String,
+            text: String,
+        ): String =
+            MessageDigest
+                .getInstance(algorithm)
                 .digest(text.toByteArray(Charsets.UTF_8))
                 .joinToString("") { "%02x".format(it) }
 
-        /* A Digest challenge offering qop=auth or no qop at all, with a supported algorithm or none. */
+        // A Digest challenge offering qop=auth or no qop at all, with a supported algorithm or none.
         fun isAnswerable(offered: AuthenticationChallenge): Boolean {
             val qop = offered.parameters["qop"]
             val algorithm = offered.parameters["algorithm"]

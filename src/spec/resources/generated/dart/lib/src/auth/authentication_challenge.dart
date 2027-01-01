@@ -26,7 +26,10 @@ final class AuthenticationChallenge {
   }) : parameters = Map.unmodifiable(parameters);
 
   factory AuthenticationChallenge._of(
-      String scheme, Map<String, String> parameters, String rawHeader) {
+    String scheme,
+    Map<String, String> parameters,
+    String rawHeader,
+  ) {
     final maxAge = parameters['max_age'];
     return AuthenticationChallenge(
       scheme: scheme,
@@ -35,7 +38,9 @@ final class AuthenticationChallenge {
       errorDescription: parameters['error_description'],
       scope: parameters['scope'],
       acrValues: parameters['acr_values'],
-      maxAge: maxAge != null && _seconds.hasMatch(maxAge) ? int.parse(maxAge) : null,
+      maxAge: maxAge != null && _seconds.hasMatch(maxAge)
+          ? int.parse(maxAge)
+          : null,
       parameters: parameters,
       rawHeader: rawHeader,
     );
@@ -106,10 +111,11 @@ final class AuthenticationChallenge {
             : _endOf(header, valueStart, (c) => c != ',' && !_isSpace(c));
         if (scheme != null) {
           parameters.putIfAbsent(
-              name.toLowerCase(),
-              () => quoted
-                  ? _unquoted(header, valueStart)
-                  : header.substring(valueStart, valueEnd));
+            name.toLowerCase(),
+            () => quoted
+                ? _unquoted(header, valueStart)
+                : header.substring(valueStart, valueEnd),
+          );
         }
         schemeMayStart = false;
         at = valueEnd;
@@ -118,7 +124,9 @@ final class AuthenticationChallenge {
       at = nameEnd;
       if (schemeMayStart) {
         if (scheme != null) {
-          challenges.add(AuthenticationChallenge._of(scheme, parameters, header));
+          challenges.add(
+            AuthenticationChallenge._of(scheme, parameters, header),
+          );
         }
         scheme = name;
         parameters = <String, String>{};
@@ -194,5 +202,6 @@ final class AuthenticationChallenge {
   /// Shows the scheme and the error only: the header is a sensitive one, so its
   /// text is never part of a log line by accident.
   @override
-  String toString() => 'AuthenticationChallenge(scheme: $scheme, error: $error)';
+  String toString() =>
+      'AuthenticationChallenge(scheme: $scheme, error: $error)';
 }

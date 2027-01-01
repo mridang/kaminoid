@@ -20,18 +20,26 @@ class PetCatalogPage {
   /// The cursor of the next page, absent on the last page
   final String? nextCursor;
 
-  const PetCatalogPage({
-    this.items,
-    this.nextCursor,
-  });
+  const PetCatalogPage({this.items, this.nextCursor});
 
   /// Creates a [PetCatalogPage] from a JSON map.
   factory PetCatalogPage.fromJson(Map<String, dynamic> json) {
     try {
-    return PetCatalogPage(
-      items: decodeAt('items', () => json['items'] != null ? deserializeArray(json['items'] as List, (Object? e) => Pet.fromJson(e as Map<String, dynamic>)) : null),
-      nextCursor: decodeAt('next_cursor', () => json['next_cursor'] as String?),
-    );
+      return PetCatalogPage(
+        items: decodeAt(
+          'items',
+          () => json['items'] != null
+              ? deserializeArray(
+                  json['items'] as List,
+                  (Object? e) => Pet.fromJson(e as Map<String, dynamic>),
+                )
+              : null,
+        ),
+        nextCursor: decodeAt(
+          'next_cursor',
+          () => json['next_cursor'] as String?,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('PetCatalogPage', e);
     }
@@ -82,7 +90,8 @@ class PetCatalogPage {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(items), nextCursor]);
+  int get hashCode =>
+      Object.hashAll([const DeepCollectionEquality().hash(items), nextCursor]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

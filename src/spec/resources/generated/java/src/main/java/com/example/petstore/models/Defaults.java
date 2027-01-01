@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -20,7 +21,6 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** Defaults. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Defaults.Builder.class)
 public class Defaults {
 
@@ -130,150 +130,109 @@ public class Defaults {
     }
   }
 
-  /**
-   * The {@code retries} property.
-   */
+  /** The {@code retries} property. */
   @JsonProperty("retries")
   @Nullable
   public final Integer retries;
 
-  /**
-   * The {@code mode} property.
-   */
+  /** The {@code mode} property. */
   @JsonProperty("mode")
   @Nullable
   public final ModeEnum mode;
 
-  /**
-   * The {@code label} property.
-   */
+  /** The {@code label} property. */
   @JsonProperty("label")
   @Nullable
-  @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
+  @com.fasterxml.jackson.annotation.JsonInclude(
+      com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS)
   public final String label;
 
-  /**
-   * The {@code greeting} property.
-   */
+  /** The {@code greeting} property. */
   @JsonProperty("greeting")
   @Nullable
   public final String greeting;
 
-  /**
-   * The {@code swatch} property.
-   */
+  /** The {@code swatch} property. */
   @JsonProperty("swatch")
   @Nullable
   public final Swatch swatch;
 
-  /**
-   * The {@code ratio} property.
-   */
+  /** The {@code ratio} property. */
   @JsonProperty("ratio")
   @Nullable
   public final BigDecimal ratio;
 
-  /**
-   * The {@code scale} property.
-   */
+  /** The {@code scale} property. */
   @JsonProperty("scale")
   @Nullable
   public final Float scale;
 
-  /**
-   * The {@code weight} property.
-   */
+  /** The {@code weight} property. */
   @JsonProperty("weight")
   @Nullable
   public final Double weight;
 
-  /**
-   * The {@code ceiling} property.
-   */
+  /** The {@code ceiling} property. */
   @JsonProperty("ceiling")
   @Nullable
   public final Long ceiling;
 
-  /**
-   * The {@code enabled} property.
-   */
+  /** The {@code enabled} property. */
   @JsonProperty("enabled")
   @Nullable
   public final Boolean enabled;
 
-  /**
-   * The {@code tags} property.
-   */
+  /** The {@code tags} property. */
   @JsonProperty("tags")
   @Nullable
   public final List<String> tags;
 
-  /**
-   * The {@code limits} property.
-   */
+  /** The {@code limits} property. */
   @JsonProperty("limits")
   @Nullable
   public final Map<String, Integer> limits;
 
-  /**
-   * The {@code since} property.
-   */
+  /** The {@code since} property. */
   @JsonProperty("since")
   @Nullable
   public final LocalDate since;
 
-  /**
-   * The {@code swatches} property.
-   */
+  /** The {@code swatches} property. */
   @JsonProperty("swatches")
   @Nullable
   public final List<Swatch> swatches;
 
-  /**
-   * The {@code dates} property.
-   */
+  /** The {@code dates} property. */
   @JsonProperty("dates")
   @Nullable
   public final List<LocalDate> dates;
 
-  /**
-   * The {@code stamps} property.
-   */
+  /** The {@code stamps} property. */
   @JsonProperty("stamps")
   @Nullable
   public final List<OffsetDateTime> stamps;
 
-  /**
-   * The {@code categories} property.
-   */
+  /** The {@code categories} property. */
   @JsonProperty("categories")
   @Nullable
   public final List<Category> categories;
 
-  /**
-   * The {@code modes} property.
-   */
+  /** The {@code modes} property. */
   @JsonProperty("modes")
   @Nullable
   public final List<ModesEnum> modes;
 
-  /**
-   * The {@code amounts} property.
-   */
+  /** The {@code amounts} property. */
   @JsonProperty("amounts")
   @Nullable
   public final List<BigDecimal> amounts;
 
-  /**
-   * The {@code measure} property.
-   */
+  /** The {@code measure} property. */
   @JsonProperty("measure")
   @Nullable
   public final DefaultsMeasure measure;
 
-  /**
-   * The {@code readings} property.
-   */
+  /** The {@code readings} property. */
   @JsonProperty("readings")
   @Nullable
   public final List<ReadingLevel> readings;
@@ -288,48 +247,54 @@ public class Defaults {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Defaults(Builder builder) {
     builder.requireNullableProperties();
-    this.retries =
-        builder.retries;
-    this.mode =
-        builder.mode;
-    this.label =
-        builder.label;
-    this.greeting =
-        builder.greeting;
-    this.swatch =
-        builder.swatch;
-    this.ratio =
-        builder.ratio;
-    this.scale =
-        builder.scale;
-    this.weight =
-        builder.weight;
-    this.ceiling =
-        builder.ceiling;
-    this.enabled =
-        builder.enabled;
+    this.retries = builder.retries;
+    this.mode = builder.mode;
+    this.label = builder.label;
+    this.greeting = builder.greeting;
+    this.swatch = builder.swatch;
+    this.ratio = builder.ratio;
+    this.scale = builder.scale;
+    this.weight = builder.weight;
+    this.ceiling = builder.ceiling;
+    this.enabled = builder.enabled;
     this.tags =
-        builder.tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
+        builder.tags == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.tags));
     this.limits =
-        builder.limits == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.limits));
-    this.since =
-        builder.since;
+        builder.limits == null
+            ? null
+            : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(builder.limits));
+    this.since = builder.since;
     this.swatches =
-        builder.swatches == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.swatches));
+        builder.swatches == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.swatches));
     this.dates =
-        builder.dates == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.dates));
+        builder.dates == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.dates));
     this.stamps =
-        builder.stamps == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.stamps));
+        builder.stamps == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.stamps));
     this.categories =
-        builder.categories == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.categories));
+        builder.categories == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.categories));
     this.modes =
-        builder.modes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.modes));
+        builder.modes == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.modes));
     this.amounts =
-        builder.amounts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.amounts));
-    this.measure =
-        builder.measure;
+        builder.amounts == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.amounts));
+    this.measure = builder.measure;
     this.readings =
-        builder.readings == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.readings));
+        builder.readings == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.readings));
   }
 
   /**
@@ -342,8 +307,8 @@ public class Defaults {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -392,17 +357,51 @@ public class Defaults {
     @Nullable private Double weight = 2D;
     @Nullable private Long ceiling = 9000000000L;
     @Nullable private Boolean enabled = true;
-    @Nullable private List<String> tags = new java.util.ArrayList<>(java.util.List.of("alpha", "beta"));
-    @Nullable private Map<String, Integer> limits = new java.util.HashMap<>(java.util.Map.ofEntries(java.util.Map.entry("low", 1), java.util.Map.entry("high", 9)));
+
+    @Nullable
+    private List<String> tags = new java.util.ArrayList<>(java.util.List.of("alpha", "beta"));
+
+    @Nullable
+    private Map<String, Integer> limits =
+        new java.util.HashMap<>(
+            java.util.Map.ofEntries(java.util.Map.entry("low", 1), java.util.Map.entry("high", 9)));
+
     @Nullable private LocalDate since = java.time.LocalDate.parse("2024-01-02");
-    @Nullable private List<Swatch> swatches = new java.util.ArrayList<>(java.util.List.of(Swatch.RED, Swatch.BLUE));
-    @Nullable private List<LocalDate> dates = new java.util.ArrayList<>(java.util.List.of(java.time.LocalDate.parse("2024-01-02"), java.time.LocalDate.parse("2024-03-04")));
-    @Nullable private List<OffsetDateTime> stamps = new java.util.ArrayList<>(java.util.List.of(java.time.OffsetDateTime.parse("2024-01-02T03:04:05Z")));
-    @Nullable private List<Category> categories = new java.util.ArrayList<>(java.util.List.of(Category.builder().id(1L).name("first").build()));
-    @Nullable private List<ModesEnum> modes = new java.util.ArrayList<>(java.util.List.of(ModesEnum.LOW, ModesEnum.HIGH));
-    @Nullable private List<BigDecimal> amounts = new java.util.ArrayList<>(java.util.List.of(new java.math.BigDecimal("1.5"), new java.math.BigDecimal("2.25")));
+
+    @Nullable
+    private List<Swatch> swatches =
+        new java.util.ArrayList<>(java.util.List.of(Swatch.RED, Swatch.BLUE));
+
+    @Nullable
+    private List<LocalDate> dates =
+        new java.util.ArrayList<>(
+            java.util.List.of(
+                java.time.LocalDate.parse("2024-01-02"), java.time.LocalDate.parse("2024-03-04")));
+
+    @Nullable
+    private List<OffsetDateTime> stamps =
+        new java.util.ArrayList<>(
+            java.util.List.of(java.time.OffsetDateTime.parse("2024-01-02T03:04:05Z")));
+
+    @Nullable
+    private List<Category> categories =
+        new java.util.ArrayList<>(
+            java.util.List.of(Category.builder().id(1L).name("first").build()));
+
+    @Nullable
+    private List<ModesEnum> modes =
+        new java.util.ArrayList<>(java.util.List.of(ModesEnum.LOW, ModesEnum.HIGH));
+
+    @Nullable
+    private List<BigDecimal> amounts =
+        new java.util.ArrayList<>(
+            java.util.List.of(new java.math.BigDecimal("1.5"), new java.math.BigDecimal("2.25")));
+
     @Nullable private DefaultsMeasure measure = DefaultsMeasure.ofLong(7L);
-    @Nullable private List<ReadingLevel> readings = new java.util.ArrayList<>(java.util.List.of(ReadingLevel.ofString("high")));
+
+    @Nullable
+    private List<ReadingLevel> readings =
+        new java.util.ArrayList<>(java.util.List.of(ReadingLevel.ofString("high")));
 
     private Builder() {}
 
@@ -534,7 +533,10 @@ public class Defaults {
      */
     @JsonProperty("tags")
     public Builder tags(@Nullable List<String> tags) {
-      this.tags = tags == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
+      this.tags =
+          tags == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(tags));
       return this;
     }
 
@@ -546,7 +548,10 @@ public class Defaults {
      */
     @JsonProperty("limits")
     public Builder limits(@Nullable Map<String, Integer> limits) {
-      this.limits = limits == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(limits));
+      this.limits =
+          limits == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(limits));
       return this;
     }
 
@@ -570,7 +575,10 @@ public class Defaults {
      */
     @JsonProperty("swatches")
     public Builder swatches(@Nullable List<Swatch> swatches) {
-      this.swatches = swatches == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(swatches));
+      this.swatches =
+          swatches == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(swatches));
       return this;
     }
 
@@ -582,7 +590,10 @@ public class Defaults {
      */
     @JsonProperty("dates")
     public Builder dates(@Nullable List<LocalDate> dates) {
-      this.dates = dates == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(dates));
+      this.dates =
+          dates == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(dates));
       return this;
     }
 
@@ -594,7 +605,10 @@ public class Defaults {
      */
     @JsonProperty("stamps")
     public Builder stamps(@Nullable List<OffsetDateTime> stamps) {
-      this.stamps = stamps == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(stamps));
+      this.stamps =
+          stamps == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(stamps));
       return this;
     }
 
@@ -606,7 +620,10 @@ public class Defaults {
      */
     @JsonProperty("categories")
     public Builder categories(@Nullable List<Category> categories) {
-      this.categories = categories == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(categories));
+      this.categories =
+          categories == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(categories));
       return this;
     }
 
@@ -618,7 +635,10 @@ public class Defaults {
      */
     @JsonProperty("modes")
     public Builder modes(@Nullable List<ModesEnum> modes) {
-      this.modes = modes == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(modes));
+      this.modes =
+          modes == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(modes));
       return this;
     }
 
@@ -630,7 +650,10 @@ public class Defaults {
      */
     @JsonProperty("amounts")
     public Builder amounts(@Nullable List<BigDecimal> amounts) {
-      this.amounts = amounts == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(amounts));
+      this.amounts =
+          amounts == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(amounts));
       return this;
     }
 
@@ -654,13 +677,15 @@ public class Defaults {
      */
     @JsonProperty("readings")
     public Builder readings(@Nullable List<ReadingLevel> readings) {
-      this.readings = readings == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(readings));
+      this.readings =
+          readings == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(readings));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -687,12 +712,53 @@ public class Defaults {
     if (!(o instanceof Defaults other)) {
       return false;
     }
-    return java.util.Objects.equals(this.retries, other.retries) && java.util.Objects.equals(this.mode, other.mode) && java.util.Objects.equals(this.label, other.label) && java.util.Objects.equals(this.greeting, other.greeting) && java.util.Objects.equals(this.swatch, other.swatch) && com.example.petstore.ObjectSerializer.structuralEquals(this.ratio, other.ratio) && java.util.Objects.equals(this.scale, other.scale) && java.util.Objects.equals(this.weight, other.weight) && java.util.Objects.equals(this.ceiling, other.ceiling) && java.util.Objects.equals(this.enabled, other.enabled) && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags) && com.example.petstore.ObjectSerializer.structuralEquals(this.limits, other.limits) && java.util.Objects.equals(this.since, other.since) && com.example.petstore.ObjectSerializer.structuralEquals(this.swatches, other.swatches) && com.example.petstore.ObjectSerializer.structuralEquals(this.dates, other.dates) && com.example.petstore.ObjectSerializer.structuralEquals(this.stamps, other.stamps) && com.example.petstore.ObjectSerializer.structuralEquals(this.categories, other.categories) && com.example.petstore.ObjectSerializer.structuralEquals(this.modes, other.modes) && com.example.petstore.ObjectSerializer.structuralEquals(this.amounts, other.amounts) && java.util.Objects.equals(this.measure, other.measure) && com.example.petstore.ObjectSerializer.structuralEquals(this.readings, other.readings);
+    return java.util.Objects.equals(this.retries, other.retries)
+        && java.util.Objects.equals(this.mode, other.mode)
+        && java.util.Objects.equals(this.label, other.label)
+        && java.util.Objects.equals(this.greeting, other.greeting)
+        && java.util.Objects.equals(this.swatch, other.swatch)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.ratio, other.ratio)
+        && java.util.Objects.equals(this.scale, other.scale)
+        && java.util.Objects.equals(this.weight, other.weight)
+        && java.util.Objects.equals(this.ceiling, other.ceiling)
+        && java.util.Objects.equals(this.enabled, other.enabled)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.tags, other.tags)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.limits, other.limits)
+        && java.util.Objects.equals(this.since, other.since)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.swatches, other.swatches)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.dates, other.dates)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.stamps, other.stamps)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.categories, other.categories)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.modes, other.modes)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.amounts, other.amounts)
+        && java.util.Objects.equals(this.measure, other.measure)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.readings, other.readings);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(retries, mode, label, greeting, swatch, com.example.petstore.ObjectSerializer.structuralHashCode(ratio), scale, weight, ceiling, enabled, com.example.petstore.ObjectSerializer.structuralHashCode(tags), com.example.petstore.ObjectSerializer.structuralHashCode(limits), since, com.example.petstore.ObjectSerializer.structuralHashCode(swatches), com.example.petstore.ObjectSerializer.structuralHashCode(dates), com.example.petstore.ObjectSerializer.structuralHashCode(stamps), com.example.petstore.ObjectSerializer.structuralHashCode(categories), com.example.petstore.ObjectSerializer.structuralHashCode(modes), com.example.petstore.ObjectSerializer.structuralHashCode(amounts), measure, com.example.petstore.ObjectSerializer.structuralHashCode(readings));
+    return java.util.Objects.hash(
+        retries,
+        mode,
+        label,
+        greeting,
+        swatch,
+        com.example.petstore.ObjectSerializer.structuralHashCode(ratio),
+        scale,
+        weight,
+        ceiling,
+        enabled,
+        com.example.petstore.ObjectSerializer.structuralHashCode(tags),
+        com.example.petstore.ObjectSerializer.structuralHashCode(limits),
+        since,
+        com.example.petstore.ObjectSerializer.structuralHashCode(swatches),
+        com.example.petstore.ObjectSerializer.structuralHashCode(dates),
+        com.example.petstore.ObjectSerializer.structuralHashCode(stamps),
+        com.example.petstore.ObjectSerializer.structuralHashCode(categories),
+        com.example.petstore.ObjectSerializer.structuralHashCode(modes),
+        com.example.petstore.ObjectSerializer.structuralHashCode(amounts),
+        measure,
+        com.example.petstore.ObjectSerializer.structuralHashCode(readings));
   }
 
   @Override
@@ -712,14 +778,18 @@ public class Defaults {
     sb.append(", tags=").append(com.example.petstore.ObjectSerializer.structuralToString(tags));
     sb.append(", limits=").append(com.example.petstore.ObjectSerializer.structuralToString(limits));
     sb.append(", since=").append(since);
-    sb.append(", swatches=").append(com.example.petstore.ObjectSerializer.structuralToString(swatches));
+    sb.append(", swatches=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(swatches));
     sb.append(", dates=").append(com.example.petstore.ObjectSerializer.structuralToString(dates));
     sb.append(", stamps=").append(com.example.petstore.ObjectSerializer.structuralToString(stamps));
-    sb.append(", categories=").append(com.example.petstore.ObjectSerializer.structuralToString(categories));
+    sb.append(", categories=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(categories));
     sb.append(", modes=").append(com.example.petstore.ObjectSerializer.structuralToString(modes));
-    sb.append(", amounts=").append(com.example.petstore.ObjectSerializer.structuralToString(amounts));
+    sb.append(", amounts=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(amounts));
     sb.append(", measure=").append(measure);
-    sb.append(", readings=").append(com.example.petstore.ObjectSerializer.structuralToString(readings));
+    sb.append(", readings=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(readings));
     sb.append("}");
     return sb.toString();
   }

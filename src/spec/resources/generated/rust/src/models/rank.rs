@@ -43,7 +43,9 @@ impl<'de> serde::Deserialize<'de> for Rank {
             1 => Ok(Rank::LOW),
             2 => Ok(Rank::MEDIUM),
             3 => Ok(Rank::HIGH),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Rank"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum Rank"
+            ))),
         }
     }
 }
@@ -51,10 +53,6 @@ impl<'de> serde::Deserialize<'de> for Rank {
 impl Rank {
     /// Returns all allowed values of Rank.
     pub fn all_values() -> Vec<Rank> {
-        vec![
-            Rank::LOW,
-            Rank::MEDIUM,
-            Rank::HIGH,
-        ]
+        vec![Rank::LOW, Rank::MEDIUM, Rank::HIGH]
     }
 }

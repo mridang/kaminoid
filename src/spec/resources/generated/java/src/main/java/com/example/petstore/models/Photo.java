@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,34 +14,25 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Photo. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Photo.Builder.class)
 public class Photo {
 
-  /**
-   * The {@code id} property.
-   */
+  /** The {@code id} property. */
   @JsonProperty("id")
   @Nullable
   public final Long id;
 
-  /**
-   * The {@code caption} property.
-   */
+  /** The {@code caption} property. */
   @JsonProperty("caption")
   @Nullable
   public final String caption;
 
-  /**
-   * The {@code isPrimary} property.
-   */
+  /** The {@code isPrimary} property. */
   @JsonProperty("isPrimary")
   @Nullable
   public final Boolean isPrimary;
 
-  /**
-   * The {@code url} property.
-   */
+  /** The {@code url} property. */
   @JsonProperty("url")
   @Nullable
   public final String url;
@@ -55,14 +47,10 @@ public class Photo {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Photo(Builder builder) {
     builder.requireNullableProperties();
-    this.id =
-        builder.id;
-    this.caption =
-        builder.caption;
-    this.isPrimary =
-        builder.isPrimary;
-    this.url =
-        builder.url;
+    this.id = builder.id;
+    this.caption = builder.caption;
+    this.isPrimary = builder.isPrimary;
+    this.url = builder.url;
   }
 
   /**
@@ -75,8 +63,8 @@ public class Photo {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -154,8 +142,7 @@ public class Photo {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -182,7 +169,10 @@ public class Photo {
     if (!(o instanceof Photo other)) {
       return false;
     }
-    return java.util.Objects.equals(this.id, other.id) && java.util.Objects.equals(this.caption, other.caption) && java.util.Objects.equals(this.isPrimary, other.isPrimary) && java.util.Objects.equals(this.url, other.url);
+    return java.util.Objects.equals(this.id, other.id)
+        && java.util.Objects.equals(this.caption, other.caption)
+        && java.util.Objects.equals(this.isPrimary, other.isPrimary)
+        && java.util.Objects.equals(this.url, other.url);
   }
 
   @Override

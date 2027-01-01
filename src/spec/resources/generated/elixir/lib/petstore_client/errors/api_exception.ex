@@ -210,7 +210,14 @@ defmodule PetstoreClient.Errors.ApiException do
   defp response_secret_header?(name) do
     lowered = String.downcase(to_string(name))
 
-    lowered in ["authorization", "cookie", "proxy-authenticate", "proxy-authorization", "set-cookie", "www-authenticate"] or
+    lowered in [
+      "authorization",
+      "cookie",
+      "proxy-authenticate",
+      "proxy-authorization",
+      "set-cookie",
+      "www-authenticate"
+    ] or
       String.contains?(lowered, ["key", "secret", "token"])
   end
 
@@ -240,7 +247,8 @@ defmodule PetstoreClient.Errors.ApiException do
   """
   @spec from_response(integer(), PetstoreClient.ResponseHeaders.t() | nil, String.t() | nil) ::
           Exception.t()
-  def from_response(status_code, headers, body), do: status_error(status_code, headers, body, nil, nil)
+  def from_response(status_code, headers, body),
+    do: status_error(status_code, headers, body, nil, nil)
 
   @doc false
   # Builds the error of a response the document describes without a schema of its own: the status
@@ -268,7 +276,8 @@ defmodule PetstoreClient.Errors.ApiException do
       message: message_of(status_code, body, marked_field, description),
       status_code: status_code,
       response_body: body,
-      response_headers: if(is_nil(headers), do: nil, else: PetstoreClient.ResponseHeaders.new(headers)),
+      response_headers:
+        if(is_nil(headers), do: nil, else: PetstoreClient.ResponseHeaders.new(headers)),
       error_body: parse_error_body(body)
     })
   end
@@ -341,8 +350,9 @@ defmodule PetstoreClient.Errors.ApiException do
   """
   @spec specialises?(term(), module()) :: boolean()
   def specialises?(%module{}, target) do
-    module == target or (Code.ensure_loaded?(module) and function_exported?(module, :__ancestors__, 0) and
-                           target in module.__ancestors__())
+    module == target or
+      (Code.ensure_loaded?(module) and function_exported?(module, :__ancestors__, 0) and
+         target in module.__ancestors__())
   end
 
   def specialises?(_term, _target), do: false
@@ -358,7 +368,11 @@ defmodule PetstoreClient.Errors.ApiException do
   # is the request URL or its path.
   @spec with_request(term(), atom() | String.t(), String.t()) :: term()
   def with_request(%{request_method: nil, request_path: nil} = error, method, url_or_path) do
-    %{error | request_method: method |> to_string() |> String.upcase(), request_path: request_path(url_or_path)}
+    %{
+      error
+      | request_method: method |> to_string() |> String.upcase(),
+        request_path: request_path(url_or_path)
+    }
   end
 
   def with_request(error, _method, _url_or_path), do: error
@@ -378,6 +392,7 @@ defmodule PetstoreClient.Errors.ApiException do
 
   defp exception_module(status_code) when status_code >= 500 and status_code < 600,
     do: ServerException
+
   defp exception_module(_status_code), do: __MODULE__
 
   # The members of a JSON error body that hold a message, in the order they are read.
@@ -425,7 +440,8 @@ defmodule PetstoreClient.Errors.ApiException do
 
   # The body itself when it is one short line of plain text; a page of markup or broken JSON is not.
   defp plain_text(body) when is_binary(body) and byte_size(body) <= @max_message_bytes do
-    line = ~r/\A(?:\x{FEFF})?[ \t\r\n]*([^\x00-\x20\x7f\x{FFFD}<{\[][^\x00-\x1f\x7f\x{FFFD}]*?)[ \t\r\n]*\z/u
+    line =
+      ~r/\A(?:\x{FEFF})?[ \t\r\n]*([^\x00-\x20\x7f\x{FFFD}<{\[][^\x00-\x1f\x7f\x{FFFD}]*?)[ \t\r\n]*\z/u
 
     with true <- String.valid?(body),
          [_all, text] when text != "null" <- Regex.run(line, body) do

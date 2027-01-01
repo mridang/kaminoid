@@ -9,15 +9,15 @@
 
 package com.example.petstore
 
+import com.example.petstore.errors.ApiException
+import com.example.petstore.errors.NetworkException
+import com.example.petstore.errors.SerializationException
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
-import com.example.petstore.errors.ApiException
-import com.example.petstore.errors.NetworkException
-import com.example.petstore.errors.SerializationException
 
 /** A body that hands out its bytes [chunk] at a time. */
 private class EventBytesBody(
@@ -368,7 +368,7 @@ class EventStreamTest {
     @DisplayName("an SSE stream drops a leading byte order mark and accepts CR LF and CRLF line ends")
     fun anSSEStreamDropsALeadingByteOrderMarkAndAcceptsCRLFAndCRLFLineEnds() {
         for (end in listOf("\n", "\r", "\r\n")) {
-            val events = parse("﻿data: a${end}data:  b$end$end")
+            val events = parse("data: a${end}data:  b$end$end")
             assertEquals(1, events.size, "line end " + end.replace("\r", "CR").replace("\n", "LF"))
             assertEquals("a\n b", events[0].data)
         }

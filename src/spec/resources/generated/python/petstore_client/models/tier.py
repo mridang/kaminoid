@@ -9,17 +9,18 @@
 
 from enum import Enum
 
+
 class Tier(str, Enum):
     """
     Tier
     """
 
     #: The smallest tier.
-    SMALL = 's'
+    SMALL = "s"
     #: The medium tier.
-    MEDIUM = 'm'
+    MEDIUM = "m"
     #: The largest tier. Ends with \*/ and #{x} and $x. # A line that starts with a hash mark, which a comment reads as a marker. A line that closes \*/ early, and one that holds \"\"\" triple quotes.
-    LARGE = 'l'
+    LARGE = "l"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

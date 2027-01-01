@@ -14,11 +14,8 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /*
@@ -38,175 +35,202 @@ import kotlinx.serialization.serializer
 /** A medication or a surgery, without a discriminator */
 @Serializable(with = TreatmentChoice.Serializer::class)
 class TreatmentChoice(
-  @Contextual
-  val actualInstance: Any? = null
+    @Contextual
+    val actualInstance: Any? = null,
 ) {
-  // Value equality: two wrappers are equal when they hold equal variants.
-  override fun equals(other: Any?): Boolean =
-    this === other ||
-      (other is TreatmentChoice && deepEquals(actualInstance, other.actualInstance))
+    // Value equality: two wrappers are equal when they hold equal variants.
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (other is TreatmentChoice && deepEquals(actualInstance, other.actualInstance))
 
-  override fun hashCode(): Int = deepHash(actualInstance)
+    override fun hashCode(): Int = deepHash(actualInstance)
 
-  override fun toString(): String = "TreatmentChoice(actualInstance=${renderForToString(actualInstance)})"
+    override fun toString(): String = "TreatmentChoice(actualInstance=${renderForToString(actualInstance)})"
 
-  private fun deepEquals(a: Any?, b: Any?): Boolean =
-    when {
-      a is ByteArray && b is ByteArray -> a.contentEquals(b)
-      a is List<*> && b is List<*> ->
-        a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
-      else -> a == b
-    }
-
-  private fun deepHash(a: Any?): Int =
-    when (a) {
-      null -> 0
-      is ByteArray -> a.contentHashCode()
-      is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
-      else -> a.hashCode()
-    }
-
-  private fun renderForToString(a: Any?): String =
-    when (a) {
-      is ByteArray -> a.contentToString()
-      is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> a.toString()
-    }
-
-  /** Tells whether this union holds a [Medication]. */
-  val isMedication: Boolean
-    get() = actualInstance is Medication
-
-  /** The held variant as a [Medication], or null when this union holds another variant. */
-  fun asMedication(): Medication? = actualInstance as? Medication
-
-  /** Tells whether this union holds a [Surgery]. */
-  val isSurgery: Boolean
-    get() = actualInstance is Surgery
-
-  /** The held variant as a [Surgery], or null when this union holds another variant. */
-  fun asSurgery(): Surgery? = actualInstance as? Surgery
-
-  /**
-   * Calls the function of the variant this union holds and returns its result. There is one function
-   * per variant, so a variant that the document gains later is a compile error here and never a case
-   * that is silently missed. The first declared variant that holds is the one called.
-   *
-   * @param onMedication called with the held [Medication]
-   * @param onSurgery called with the held [Surgery]
-   * @return what the called function returned
-   * @throws IllegalStateException if this union holds no declared variant
-   */
-  inline fun <R> match(
-    onMedication: (Medication) -> R,
-    onSurgery: (Surgery) -> R,
-  ): R {
-    asMedication()?.let { return onMedication(it) }
-    asSurgery()?.let { return onSurgery(it) }
-    throw IllegalStateException("The TreatmentChoice union holds no declared variant")
-  }
-
-  companion object {
-    /** Wraps a [Medication] as this union. */
-    fun fromMedication(value: Medication): TreatmentChoice = TreatmentChoice(value)
-
-    /** Wraps a [Surgery] as this union. */
-    fun fromSurgery(value: Surgery): TreatmentChoice = TreatmentChoice(value)
-  }
-
-  internal object Serializer : kotlinx.serialization.KSerializer<TreatmentChoice> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("TreatmentChoice") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
-
-    @Suppress("UNCHECKED_CAST")
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: TreatmentChoice,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "TreatmentChoice can only be serialized to JSON")
-      val instance = value.actualInstance
-        ?: throw kotlinx.serialization.SerializationException(
-          "TreatmentChoice has no actualInstance to serialize")
-      // format:byte variants travel on the wire as base64 strings, NOT as JSON
-      // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
-      // used by the generic loop below resolve kotlinx's built-in ByteArraySerializer,
-      // which emits an int-array and never consults the @file Base64ByteArraySerializer
-      // (an @file:UseSerializers directive only rewrites lexically-typed properties at
-      // compile time, not a runtime reified lookup). Route ByteArray / List<ByteArray>
-      // instances through Base64ByteArraySerializer explicitly, ahead of the generic
-      // variant loop, so the byte variant is base64-encoded on the wire.
-      when (instance) {
-        is ByteArray -> {
-          jsonEncoder.encodeSerializableValue(Base64ByteArraySerializer, instance)
-          return
+    private fun deepEquals(
+        a: Any?,
+        b: Any?,
+    ): Boolean =
+        when {
+            a is ByteArray && b is ByteArray -> a.contentEquals(b)
+            a is List<*> && b is List<*> ->
+                a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
+            else -> a == b
         }
-        is List<*> -> {
-          if (instance.isNotEmpty() && instance.all { it is ByteArray }) {
-            jsonEncoder.encodeSerializableValue(
-              kotlinx.serialization.builtins.ListSerializer(Base64ByteArraySerializer),
-              instance as List<ByteArray>)
-            return
-          }
+
+    private fun deepHash(a: Any?): Int =
+        when (a) {
+            null -> 0
+            is ByteArray -> a.contentHashCode()
+            is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
+            else -> a.hashCode()
         }
-        else -> { /* not a byte variant; fall through to the generic loop */ }
-      }
-      // Encode the wrapped value with the first variant serializer that accepts
-      // it; a value matching no variant fails loud. encodeSerializableValue is
-      // an Encoder member, so no extra import is needed.
-      try {
-        jsonEncoder.encodeJsonElement(
-          com.example.petstore.ObjectSerializer.encodeVariant(
-            jsonEncoder.json, jsonEncoder.json.serializersModule.serializer<Medication>(), instance as Medication))
-        return
-      } catch (_: Exception) {
-        // wrapped value is not this variant; try the next
-      }
-      try {
-        jsonEncoder.encodeJsonElement(
-          com.example.petstore.ObjectSerializer.encodeVariant(
-            jsonEncoder.json, jsonEncoder.json.serializersModule.serializer<Surgery>(), instance as Surgery))
-        return
-      } catch (_: Exception) {
-        // wrapped value is not this variant; try the next
-      }
-      throw kotlinx.serialization.SerializationException(
-        "Unsupported TreatmentChoice variant: ${instance::class.simpleName}")
+
+    private fun renderForToString(a: Any?): String =
+        when (a) {
+            is ByteArray -> a.contentToString()
+            is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> a.toString()
+        }
+
+    /** Tells whether this union holds a [Medication]. */
+    val isMedication: Boolean
+        get() = actualInstance is Medication
+
+    /** The held variant as a [Medication], or null when this union holds another variant. */
+    fun asMedication(): Medication? = actualInstance as? Medication
+
+    /** Tells whether this union holds a [Surgery]. */
+    val isSurgery: Boolean
+        get() = actualInstance is Surgery
+
+    /** The held variant as a [Surgery], or null when this union holds another variant. */
+    fun asSurgery(): Surgery? = actualInstance as? Surgery
+
+    /**
+     * Calls the function of the variant this union holds and returns its result. There is one function
+     * per variant, so a variant that the document gains later is a compile error here and never a case
+     * that is silently missed. The first declared variant that holds is the one called.
+     *
+     * @param onMedication called with the held [Medication]
+     * @param onSurgery called with the held [Surgery]
+     * @return what the called function returned
+     * @throws IllegalStateException if this union holds no declared variant
+     */
+    inline fun <R> match(
+        onMedication: (Medication) -> R,
+        onSurgery: (Surgery) -> R,
+    ): R {
+        asMedication()?.let { return onMedication(it) }
+        asSurgery()?.let { return onSurgery(it) }
+        throw IllegalStateException("The TreatmentChoice union holds no declared variant")
     }
 
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): TreatmentChoice {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "TreatmentChoice can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      // Decode the variants with ignoreUnknownKeys, as every model is decoded: a variant ignores a key it
-      // does not declare, so a field the server adds later does not break the union. The contextual module
-      // is copied so @Contextual variant fields still resolve their serializers.
-      val lenientJson = kotlinx.serialization.json.Json(jsonDecoder.json) {
-        ignoreUnknownKeys = true
-      }
-      // Try each declared variant against the raw payload; the first that
-      // decodes without error wins. A payload matching no variant is spec
-      // drift and fails loud rather than yielding an empty wrapper.
-      try {
-        return TreatmentChoice(
-          lenientJson.decodeFromJsonElement(
-            lenientJson.serializersModule.serializer<Medication>(), element))
-      } catch (_: Exception) {
-        // variant did not match; fall through to the next
-      }
-      try {
-        return TreatmentChoice(
-          lenientJson.decodeFromJsonElement(
-            lenientJson.serializersModule.serializer<Surgery>(), element))
-      } catch (_: Exception) {
-        // variant did not match; fall through to the next
-      }
-      throw kotlinx.serialization.SerializationException(
-        "No oneOf variant of TreatmentChoice matched the response body")
+    companion object {
+        /** Wraps a [Medication] as this union. */
+        fun fromMedication(value: Medication): TreatmentChoice = TreatmentChoice(value)
+
+        /** Wraps a [Surgery] as this union. */
+        fun fromSurgery(value: Surgery): TreatmentChoice = TreatmentChoice(value)
     }
-  }
+
+    internal object Serializer : kotlinx.serialization.KSerializer<TreatmentChoice> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("TreatmentChoice") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
+
+        @Suppress("UNCHECKED_CAST")
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: TreatmentChoice,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "TreatmentChoice can only be serialized to JSON",
+                    )
+            val instance =
+                value.actualInstance
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "TreatmentChoice has no actualInstance to serialize",
+                    )
+            // format:byte variants travel on the wire as base64 strings, NOT as JSON
+            // int-arrays. The reified serializer<ByteArray>() / serializer<List<ByteArray>>()
+            // used by the generic loop below resolve kotlinx's built-in ByteArraySerializer,
+            // which emits an int-array and never consults the @file Base64ByteArraySerializer
+            // (an @file:UseSerializers directive only rewrites lexically-typed properties at
+            // compile time, not a runtime reified lookup). Route ByteArray / List<ByteArray>
+            // instances through Base64ByteArraySerializer explicitly, ahead of the generic
+            // variant loop, so the byte variant is base64-encoded on the wire.
+            when (instance) {
+                is ByteArray -> {
+                    jsonEncoder.encodeSerializableValue(Base64ByteArraySerializer, instance)
+                    return
+                }
+                is List<*> -> {
+                    if (instance.isNotEmpty() && instance.all { it is ByteArray }) {
+                        jsonEncoder.encodeSerializableValue(
+                            kotlinx.serialization.builtins.ListSerializer(Base64ByteArraySerializer),
+                            instance as List<ByteArray>,
+                        )
+                        return
+                    }
+                }
+                else -> { /* not a byte variant; fall through to the generic loop */ }
+            }
+            // Encode the wrapped value with the first variant serializer that accepts
+            // it; a value matching no variant fails loud. encodeSerializableValue is
+            // an Encoder member, so no extra import is needed.
+            try {
+                jsonEncoder.encodeJsonElement(
+                    com.example.petstore.ObjectSerializer.encodeVariant(
+                        jsonEncoder.json,
+                        jsonEncoder.json.serializersModule.serializer<Medication>(),
+                        instance as Medication,
+                    ),
+                )
+                return
+            } catch (_: Exception) {
+                // wrapped value is not this variant; try the next
+            }
+            try {
+                jsonEncoder.encodeJsonElement(
+                    com.example.petstore.ObjectSerializer.encodeVariant(
+                        jsonEncoder.json,
+                        jsonEncoder.json.serializersModule.serializer<Surgery>(),
+                        instance as Surgery,
+                    ),
+                )
+                return
+            } catch (_: Exception) {
+                // wrapped value is not this variant; try the next
+            }
+            throw kotlinx.serialization.SerializationException(
+                "Unsupported TreatmentChoice variant: ${instance::class.simpleName}",
+            )
+        }
+
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): TreatmentChoice {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "TreatmentChoice can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            // Decode the variants with ignoreUnknownKeys, as every model is decoded: a variant ignores a key it
+            // does not declare, so a field the server adds later does not break the union. The contextual module
+            // is copied so @Contextual variant fields still resolve their serializers.
+            val lenientJson =
+                kotlinx.serialization.json.Json(jsonDecoder.json) {
+                    ignoreUnknownKeys = true
+                }
+            // Try each declared variant against the raw payload; the first that
+            // decodes without error wins. A payload matching no variant is spec
+            // drift and fails loud rather than yielding an empty wrapper.
+            try {
+                return TreatmentChoice(
+                    lenientJson.decodeFromJsonElement(
+                        lenientJson.serializersModule.serializer<Medication>(),
+                        element,
+                    ),
+                )
+            } catch (_: Exception) {
+                // variant did not match; fall through to the next
+            }
+            try {
+                return TreatmentChoice(
+                    lenientJson.decodeFromJsonElement(
+                        lenientJson.serializersModule.serializer<Surgery>(),
+                        element,
+                    ),
+                )
+            } catch (_: Exception) {
+                // variant did not match; fall through to the next
+            }
+            throw kotlinx.serialization.SerializationException(
+                "No oneOf variant of TreatmentChoice matched the response body",
+            )
+        }
+    }
 }

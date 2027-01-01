@@ -1,7 +1,6 @@
 
 package com.example.petstore.auth.oauth
 
-import com.example.petstore.auth.Authenticator
 import com.example.petstore.auth.CredentialEnvironment
 
 /**

@@ -49,8 +49,7 @@ func (o File2) WithoutChecksum() File2 {
 
 // NewFile2 creates a new File2 instance.
 func NewFile2() *File2 {
-	return &File2{
-	}
+	return &File2{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

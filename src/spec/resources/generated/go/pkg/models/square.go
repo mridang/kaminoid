@@ -17,9 +17,9 @@ import (
 
 // Square is a model class generated from the OpenAPI schema.
 type Square struct {
-	ShapeType string `json:"shapeType"`
-	Label *string `json:"label,omitempty"`
-	Side float64 `json:"side"`
+	ShapeType string  `json:"shapeType"`
+	Label     *string `json:"label,omitempty"`
+	Side      float64 `json:"side"`
 }
 
 // Equal reports whether this Square is value-equal to other.
@@ -69,7 +69,7 @@ func (o Square) WithSide(value float64) Square {
 func NewSquare(side float64) *Square {
 	var defaultShapeType string = "Square"
 	return &Square{
-		Side: side,
+		Side:      side,
 		ShapeType: defaultShapeType,
 	}
 }

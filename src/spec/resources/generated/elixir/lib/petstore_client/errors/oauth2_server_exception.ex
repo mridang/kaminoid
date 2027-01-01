@@ -54,7 +54,13 @@ defmodule PetstoreClient.Errors.OAuth2ServerException do
       description: description,
       uri: uri,
       raw_body: raw_body,
-      message: PetstoreClient.Errors.ApiException.message_of(status_code, raw_body, nil, description || code)
+      message:
+        PetstoreClient.Errors.ApiException.message_of(
+          status_code,
+          raw_body,
+          nil,
+          description || code
+        )
     }
   end
 end

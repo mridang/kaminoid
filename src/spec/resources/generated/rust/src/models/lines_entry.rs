@@ -34,7 +34,9 @@ impl<'de> serde::Deserialize<'de> for LinesEntryTypeEnum {
         let value = <String as serde::Deserialize>::deserialize(deserializer)?;
         match value.as_str() {
             "entry" => Ok(LinesEntryTypeEnum::Entry),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum LinesEntryTypeEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum LinesEntryTypeEnum"
+            ))),
         }
     }
 }
@@ -50,11 +52,8 @@ pub struct LinesEntry {
 
 impl LinesEntry {
     /// Creates a new LinesEntry instance with required parameters.
-    pub fn new(r#type: LinesEntryTypeEnum, lines: Vec<String>, ) -> Self {
-        Self {
-            r#type,
-            lines,
-        }
+    pub fn new(r#type: LinesEntryTypeEnum, lines: Vec<String>) -> Self {
+        Self { r#type, lines }
     }
 
     /// Returns this value with `r#type` replaced, every other field kept.

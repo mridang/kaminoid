@@ -9,29 +9,33 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import TYPE_CHECKING, Any, Callable, ClassVar, Dict, Optional, Union
+
+from pydantic import (
+    ConfigDict,
+    Field,
+    SerializationInfo,
+    StrictStr,
+    ValidationInfo,
+    model_serializer,
+    model_validator,
+)
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
-from typing import TYPE_CHECKING
+
 if TYPE_CHECKING:
-    from petstore_client.models.pet_kennel_update import PetKennelUpdate
+    pass
+
 
 class PetHousingUpdate(ApiModel):
     """
     PetHousingUpdate
     """
 
-    kind: StrictStr = Field(alias='kind')
-    address: Optional[StrictStr] = Field(default=None, alias='address')
+    kind: StrictStr = Field(alias="kind")
+    address: Optional[StrictStr] = Field(default=None, alias="address")
 
-    @model_serializer(mode='wrap')
+    @model_serializer(mode="wrap")
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -42,7 +46,8 @@ class PetHousingUpdate(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        if 'address' in self.model_fields_set: data.setdefault('address' if info.by_alias else 'address', None)
+        if "address" in self.model_fields_set:
+            data.setdefault("address" if info.by_alias else "address", None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -65,14 +70,14 @@ class PetHousingUpdate(ApiModel):
             and super().__eq__(other)
             and all(
                 (name in self.model_fields_set) == (name in other.model_fields_set)
-                for name in ('address', )
+                for name in ("address",)
             )
         )
 
-    __discriminator_property_name: ClassVar[str] = 'kind'
+    __discriminator_property_name: ClassVar[str] = "kind"
 
     __discriminator_value_class_map: ClassVar[Dict[str, str]] = {
-        'kennel': 'PetKennelUpdate',
+        "kennel": "PetKennelUpdate",
     }
 
     @classmethod
@@ -110,7 +115,7 @@ class PetHousingUpdate(ApiModel):
                 f"in PetHousingUpdate payload"
             )
 
-    @model_validator(mode='wrap')
+    @model_validator(mode="wrap")
     @classmethod
     def _route_to_subtype(cls, data: Any, handler: Any, info: ValidationInfo) -> Any:
         """Decode the base type into the subtype its discriminator names.
@@ -122,8 +127,9 @@ class PetHousingUpdate(ApiModel):
         if cls is not PetHousingUpdate or not isinstance(data, dict):
             return handler(data)
         import petstore_client.models as _models
+
         subtype = getattr(_models, cls.get_discriminator_value(data))
-        wire = bool(info.context and info.context.get('wire_decode'))
+        wire = bool(info.context and info.context.get("wire_decode"))
         return subtype.model_validate(
             data,
             by_alias=True if wire else None,
@@ -131,29 +137,36 @@ class PetHousingUpdate(ApiModel):
             context=info.context,
         )
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.pet_kennel_update import PetKennelUpdateDict
 
 _PetHousingUpdateDictRequired = typing.TypedDict(
-    '_PetHousingUpdateDictRequired',
+    "_PetHousingUpdateDictRequired",
     {
-        'kind': 'StrictStr',
+        "kind": "StrictStr",
     },
 )
 
 _PetHousingUpdateDictOptional = typing.TypedDict(
-    '_PetHousingUpdateDictOptional',
+    "_PetHousingUpdateDictOptional",
     {
-        'address': 'Optional[StrictStr]',
+        "address": "Optional[StrictStr]",
     },
     total=False,
 )
 
-class _PetHousingUpdateDictFields(_PetHousingUpdateDictRequired, _PetHousingUpdateDictOptional):
+
+class _PetHousingUpdateDictFields(
+    _PetHousingUpdateDictRequired, _PetHousingUpdateDictOptional
+):
     """The dict form of :class:`PetHousingUpdate`."""
 
-PetHousingUpdateDict: typing.TypeAlias = Union['_PetHousingUpdateDictFields', 'PetKennelUpdateDict']
+
+PetHousingUpdateDict: typing.TypeAlias = Union[
+    "_PetHousingUpdateDictFields", "PetKennelUpdateDict"
+]
 
 PetHousingUpdate.model_rebuild(raise_errors=False)

@@ -13,16 +13,14 @@ import '../object_serializer.dart';
 class Environment {
   final String? region;
 
-  const Environment({
-    this.region,
-  });
+  const Environment({this.region});
 
   /// Creates a [Environment] from a JSON map.
   factory Environment.fromJson(Map<String, dynamic> json) {
     try {
-    return Environment(
-      region: decodeAt('region', () => json['region'] as String?),
-    );
+      return Environment(
+        region: decodeAt('region', () => json['region'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Environment', e);
     }
@@ -42,12 +40,8 @@ class Environment {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Environment copyWith({
-    Object? region = copyUnset,
-  }) {
-    return Environment(
-      region: copyField<String>(region, this.region),
-    );
+  Environment copyWith({Object? region = copyUnset}) {
+    return Environment(region: copyField<String>(region, this.region));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +51,7 @@ class Environment {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Environment &&
-        region == other.region;
+    return other is Environment && region == other.region;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

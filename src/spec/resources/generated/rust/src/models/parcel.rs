@@ -43,9 +43,7 @@ impl<'de> serde::Deserialize<'de> for Parcel {
          * serde_json::Value, so a decimal inside it keeps every digit. */
         let text = crate::object_serializer::json_text(deserializer)?;
         let value: serde_json::Value = serde_json::from_str(&text).map_err(D::Error::custom)?;
-        let found = value
-            .get("kind")
-            .and_then(|v| v.as_str());
+        let found = value.get("kind").and_then(|v| v.as_str());
         /* defaultMapping (D187): a missing or unlisted value is the default variant. */
         let discriminator = found.unwrap_or_default();
         match discriminator {

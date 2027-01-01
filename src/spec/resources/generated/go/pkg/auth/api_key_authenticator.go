@@ -69,10 +69,10 @@ func NewApiKeyAuthenticator(host, keyParamName, apiKey string, location ApiKeyLo
 	}
 	return &ApiKeyAuthenticator{
 		BaseAuthenticator: NewBaseAuthenticator(),
-		host:         host,
-		keyParamName: keyParamName,
-		apiKey:       secret.NewSecretString(apiKey),
-		location:     location,
+		host:              host,
+		keyParamName:      keyParamName,
+		apiKey:            secret.NewSecretString(apiKey),
+		location:          location,
 	}, nil
 }
 
@@ -94,10 +94,10 @@ func NewApiKeyAuthenticatorWithProvider(host, keyParamName string, provider KeyP
 	}
 	return &ApiKeyAuthenticator{
 		BaseAuthenticator: NewBaseAuthenticator(),
-		host:         host,
-		keyParamName: keyParamName,
-		provider:     provider,
-		location:     location,
+		host:              host,
+		keyParamName:      keyParamName,
+		provider:          provider,
+		location:          location,
 	}, nil
 }
 

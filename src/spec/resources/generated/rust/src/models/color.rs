@@ -44,7 +44,9 @@ impl<'de> serde::Deserialize<'de> for Color {
             "red" => Ok(Color::Red),
             "green" => Ok(Color::Green),
             "blue" => Ok(Color::Blue),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Color"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum Color"
+            ))),
         }
     }
 }
@@ -52,10 +54,6 @@ impl<'de> serde::Deserialize<'de> for Color {
 impl Color {
     /// Returns all allowed values of Color.
     pub fn all_values() -> Vec<Color> {
-        vec![
-            Color::Red,
-            Color::Green,
-            Color::Blue,
-        ]
+        vec![Color::Red, Color::Green, Color::Blue]
     }
 }

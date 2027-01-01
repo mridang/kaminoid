@@ -16,18 +16,15 @@ class Tag {
 
   final String? name;
 
-  const Tag({
-    this.id,
-    this.name,
-  });
+  const Tag({this.id, this.name});
 
   /// Creates a [Tag] from a JSON map.
   factory Tag.fromJson(Map<String, dynamic> json) {
     try {
-    return Tag(
-      id: decodeAt('id', () => readInt64OrNull(json['id'])),
-      name: decodeAt('name', () => json['name'] as String?),
-    );
+      return Tag(
+        id: decodeAt('id', () => readInt64OrNull(json['id'])),
+        name: decodeAt('name', () => json['name'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Tag', e);
     }
@@ -50,10 +47,7 @@ class Tag {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Tag copyWith({
-    Object? id = copyUnset,
-    Object? name = copyUnset,
-  }) {
+  Tag copyWith({Object? id = copyUnset, Object? name = copyUnset}) {
     return Tag(
       id: copyField<int>(id, this.id),
       name: copyField<String>(name, this.name),
@@ -67,9 +61,7 @@ class Tag {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Tag &&
-        id == other.id &&
-        name == other.name;
+    return other is Tag && id == other.id && name == other.name;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

@@ -17,18 +17,18 @@ defmodule PetstoreClient.Models.Coverage do
   """
 
   @typedoc "One of the allowed enum atoms for Coverage."
-  @type t :: :"basic" | :"_try" | :"class" | :"gold"
+  @type t :: :basic | :_try | :class | :gold
   @doc "Represents the value \"basic\"."
-  def basic, do: :"basic"
+  def basic, do: :basic
 
   @doc "Represents the value \"try\"."
-  def _try, do: :"_try"
+  def _try, do: :_try
 
   @doc "Represents the value \"class\"."
-  def class, do: :"class"
+  def class, do: :class
 
   @doc "Represents the value \"gold﻿\"."
-  def gold, do: :"gold"
+  def gold, do: :gold
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -38,10 +38,10 @@ defmodule PetstoreClient.Models.Coverage do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:"basic"), do: "basic"
-  def value(:"_try"), do: "try"
-  def value(:"class"), do: "class"
-  def value(:"gold"), do: "gold﻿"
+  def value(:basic), do: "basic"
+  def value(:_try), do: "try"
+  def value(:class), do: "class"
+  def value(:gold), do: "gold﻿"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -53,9 +53,9 @@ defmodule PetstoreClient.Models.Coverage do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value("basic"), do: :"basic"
-  def from_value("try"), do: :"_try"
-  def from_value("class"), do: :"class"
-  def from_value("gold﻿"), do: :"gold"
+  def from_value("basic"), do: :basic
+  def from_value("try"), do: :_try
+  def from_value("class"), do: :class
+  def from_value("gold﻿"), do: :gold
   def from_value(value), do: {:error, value}
 end

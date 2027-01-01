@@ -19,7 +19,8 @@ fn create_authenticator() -> OAuth2ImplicitAuthenticator {
         "my-client-id",
         "https://auth.example.com/authorize",
         vec!["read".to_string(), "write".to_string()],
-    ).expect("a valid authenticator")
+    )
+    .expect("a valid authenticator")
 }
 
 #[test]
@@ -50,7 +51,11 @@ fn builds_authorization_url_with_scopes() {
 
     let url = auth.build_authorization_url("");
 
-    assert!(url.contains("&scope=read%20write"), "authorization url: {}", url);
+    assert!(
+        url.contains("&scope=read%20write"),
+        "authorization url: {}",
+        url
+    );
 }
 
 /// The authorization URL writes a space as `%20` and encodes every character
@@ -63,13 +68,18 @@ fn the_implicit_authorization_url_percent_encodes_reserved_punctuation_and_keeps
         "my-client-id",
         "https://auth.example.com/authorize",
         vec!["a~b".to_string(), "c*d!e'f(g)".to_string()],
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
 
     let url = auth.build_authorization_url("st~*!'()");
 
     let query = url.split_once('?').expect("a query string").1;
     let pairs: Vec<&str> = query.split('&').collect();
-    assert!(pairs.contains(&"scope=a~b%20c%2Ad%21e%27f%28g%29"), "{}", url);
+    assert!(
+        pairs.contains(&"scope=a~b%20c%2Ad%21e%27f%28g%29"),
+        "{}",
+        url
+    );
     assert!(pairs.contains(&"state=st~%2A%21%27%28%29"), "{}", url);
 }
 
@@ -113,12 +123,22 @@ async fn get_auth_headers_returns_bearer_after_set_access_token() {
 /* bhv: authoauthtwoimplicit012 */
 async fn a_request_fails_when_the_access_token_is_not_set() {
     let auth = create_authenticator();
-    let err = auth.try_auth_headers().await.expect_err("expected an error before set_access_token");
+    let err = auth
+        .try_auth_headers()
+        .await
+        .expect_err("expected an error before set_access_token");
     match err.downcast_ref::<ConfigurationException>() {
         Some(ConfigurationException::InvalidState(reason)) => {
-            assert!(reason.contains("Must set the access token before making API requests"), "{}", reason)
+            assert!(
+                reason.contains("Must set the access token before making API requests"),
+                "{}",
+                reason
+            )
         }
-        other => panic!("expected ConfigurationException::InvalidState, got {:?}", other),
+        other => panic!(
+            "expected ConfigurationException::InvalidState, got {:?}",
+            other
+        ),
     }
     assert!(auth.auth_headers().await.is_empty());
 }
@@ -131,7 +151,10 @@ async fn an_empty_access_token_is_refused() {
     let auth = create_authenticator();
     for token in ["tok\r\nInjected: yes", "ñoño", "tok\0"] {
         assert!(
-            matches!(auth.set_access_token(token), Err(ConfigurationException::InvalidArgument(_))),
+            matches!(
+                auth.set_access_token(token),
+                Err(ConfigurationException::InvalidArgument(_))
+            ),
             "expected InvalidArgument for {:?}",
             token
         );
@@ -168,7 +191,10 @@ async fn rejects_a_non_ascii_access_token_with_the_rfc_7230_message() {
             "Access token must contain only printable ASCII characters (RFC 7230 §3.2.6)",
             reason
         ),
-        other => panic!("expected ConfigurationException::InvalidArgument, got {:?}", other),
+        other => panic!(
+            "expected ConfigurationException::InvalidArgument, got {:?}",
+            other
+        ),
     }
     let headers = auth.auth_headers().await;
     assert_eq!("Bearer kept", headers.get("Authorization").unwrap());
@@ -179,7 +205,8 @@ async fn rejects_a_non_ascii_access_token_with_the_rfc_7230_message() {
 /* bhv: authoauthtwoimplicit016 */
 async fn an_implicit_access_token_may_contain_a_tab() {
     let auth = create_authenticator();
-    auth.set_access_token("tok\tkey").expect("a tab is allowed inside a token");
+    auth.set_access_token("tok\tkey")
+        .expect("a tab is allowed inside a token");
     let headers = auth.auth_headers().await;
     assert_eq!("Bearer tok\tkey", headers.get("Authorization").unwrap());
 }
@@ -204,7 +231,8 @@ fn the_string_form_of_the_authenticator_masks_its_secret() {
 #[test]
 /* bhv: authoauthtwoimplicit006 */
 fn generated_scheme_wrapper_uses_its_spec_url_and_scopes() {
-    let auth = BrowserAuthImplicitAuthenticator::new("https://api.example.com", Some("id")).unwrap();
+    let auth =
+        BrowserAuthImplicitAuthenticator::new("https://api.example.com", Some("id")).unwrap();
 
     let url = auth.build_authorization_url("");
 
@@ -222,10 +250,22 @@ fn generated_scheme_wrapper_uses_its_spec_url_and_scopes() {
 fn the_redacted_repr_shows_the_non_secret_fields() {
     let auth = create_authenticator();
     let before = format!("{:?}", auth);
-    assert!(before.starts_with("OAuth2ImplicitAuthenticator { host: \"https://api.example.com\", "), "{}", before);
+    assert!(
+        before.starts_with("OAuth2ImplicitAuthenticator { host: \"https://api.example.com\", "),
+        "{}",
+        before
+    );
     assert!(before.contains("client_id: \"my-client-id\""), "{}", before);
-    assert!(before.contains("authorization_url: \"https://auth.example.com/authorize\""), "{}", before);
-    assert!(before.contains("scopes: [\"read\", \"write\"]"), "{}", before);
+    assert!(
+        before.contains("authorization_url: \"https://auth.example.com/authorize\""),
+        "{}",
+        before
+    );
+    assert!(
+        before.contains("scopes: [\"read\", \"write\"]"),
+        "{}",
+        before
+    );
     assert!(before.contains("access_token: None"), "{}", before);
 
     auth.set_access_token("implicit-tok").unwrap();
@@ -237,7 +277,8 @@ fn the_redacted_repr_shows_the_non_secret_fields() {
 /// every read gets one complete token that was set.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc001 */
-async fn replacing_the_access_token_while_others_read_headers_is_race_free_and_each_read_sees_one_token() {
+async fn replacing_the_access_token_while_others_read_headers_is_race_free_and_each_read_sees_one_token(
+) {
     let auth = std::sync::Arc::new(create_authenticator());
     auth.set_access_token("token-0").unwrap();
 
@@ -245,7 +286,8 @@ async fn replacing_the_access_token_while_others_read_headers_is_race_free_and_e
     for i in 1..=200 {
         let auth = auth.clone();
         writers.push(tokio::spawn(async move {
-            auth.set_access_token(&format!("token-{i}")).expect("a valid token is accepted");
+            auth.set_access_token(&format!("token-{i}"))
+                .expect("a valid token is accepted");
         }));
     }
     let mut readers = Vec::new();
@@ -270,14 +312,18 @@ async fn replacing_the_access_token_while_others_read_headers_is_race_free_and_e
             .strip_prefix("token-")
             .and_then(|n| n.parse::<u32>().ok())
             .is_some_and(|n| (1..=200).contains(&n));
-        assert!(token == "token-0" || written, "a read observed a token that was never set: {token}");
+        assert!(
+            token == "token-0" || written,
+            "a read observed a token that was never set: {token}"
+        );
     }
 }
 
 /// The implicit flow's authorize URL is exact: response_type token, the client id, and the scopes with a space written as %20.
 #[test]
 /* bhv: auth049 */
-fn the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_scopes_separated_by_percent_20() {
+fn the_implicit_flow_builds_an_exact_authorize_url_with_response_type_token_and_scopes_separated_by_percent_20(
+) {
     let url = create_authenticator().build_authorization_url("");
     assert_eq!(
         url,

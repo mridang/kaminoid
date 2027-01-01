@@ -39,7 +39,9 @@ impl<'de> serde::Deserialize<'de> for TaggedModesEnum {
         match value.as_str() {
             "low" => Ok(TaggedModesEnum::Low),
             "high" => Ok(TaggedModesEnum::High),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum TaggedModesEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum TaggedModesEnum"
+            ))),
         }
     }
 }
@@ -54,9 +56,7 @@ pub struct Tagged {
 impl Tagged {
     /// Creates a new Tagged instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            modes: None,
-        }
+        Self { modes: None }
     }
 
     /// Returns this value with `modes` replaced, every other field kept.

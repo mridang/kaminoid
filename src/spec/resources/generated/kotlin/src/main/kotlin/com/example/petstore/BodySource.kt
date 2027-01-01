@@ -93,8 +93,7 @@ class BodySource private constructor(
      * @param filename the name of the file; `null` or an empty text is no name
      * @return the copy; this body is unchanged
      */
-    fun withFilename(filename: String?): BodySource =
-        BodySource(kind, bytes, path, knownLength, filename?.ifEmpty { null }, contentType, taken, producer)
+    fun withFilename(filename: String?): BodySource = BodySource(kind, bytes, path, knownLength, filename?.ifEmpty { null }, contentType, taken, producer)
 
     /**
      * A copy of this body that is sent with this media type when it is a file part of a multipart
@@ -104,8 +103,7 @@ class BodySource private constructor(
      * @param contentType the media type; `null` or an empty text is no type
      * @return the copy; this body is unchanged
      */
-    fun withContentType(contentType: String?): BodySource =
-        BodySource(kind, bytes, path, knownLength, filename, contentType?.ifEmpty { null }, taken, producer)
+    fun withContentType(contentType: String?): BodySource = BodySource(kind, bytes, path, knownLength, filename, contentType?.ifEmpty { null }, taken, producer)
 
     /** The bytes of an in-memory body, or `null`; shared with the transport, not copied. */
     internal fun bytesOrNull(): ByteArray? = bytes
@@ -162,8 +160,7 @@ class BodySource private constructor(
          * @param path the file
          * @return the body
          */
-        fun ofFile(path: Path): BodySource =
-            BodySource(Kind.FILE, null, path, null) { readingStream({ Files.newInputStream(path) }) }
+        fun ofFile(path: Path): BodySource = BodySource(Kind.FILE, null, path, null) { readingStream({ Files.newInputStream(path) }) }
 
         /**
          * A replayable body made by a factory that opens a fresh stream every time it is called.

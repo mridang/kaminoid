@@ -26,9 +26,26 @@ defmodule PetstoreClient.Auth.OAuth.AdoptionClientAuthClientCredentialsAuthentic
   Creates an authenticator for the `adoptionClientAuth` security scheme.
   """
   def new(host, client_id \\ nil, client_secret \\ nil) do
-    client_id = PetstoreClient.Auth.BaseAuthenticator.credential(client_id, "CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID")
-    client_secret = PetstoreClient.Auth.BaseAuthenticator.credential(client_secret, "CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET")
+    client_id =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_id,
+        "CLIENT_ID",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID"
+      )
 
-    PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(host, client_id, client_secret, "https://auth.example.com/oauth/token", ["adoptions:read"])
+    client_secret =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        client_secret,
+        "CLIENT_SECRET",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET"
+      )
+
+    PetstoreClient.Auth.OAuth.OAuth2ClientCredentialsAuthenticator.new(
+      host,
+      client_id,
+      client_secret,
+      "https://auth.example.com/oauth/token",
+      ["adoptions:read"]
+    )
   end
 end

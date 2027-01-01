@@ -21,9 +21,7 @@ pub struct DossierHighlight {
 impl DossierHighlight {
     /// Creates a new DossierHighlight instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            subject: None,
-        }
+        Self { subject: None }
     }
 
     /// Returns this value with `subject` replaced, every other field kept.

@@ -112,5 +112,4 @@ defmodule PetstoreClient.Models.PetPassport do
       biometric_chip: "ByteArray"
     }
   end
-
 end

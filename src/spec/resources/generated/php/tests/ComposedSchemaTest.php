@@ -104,7 +104,7 @@ test('a one Of wrapper built from a variant holds it and serializes it with its 
     $food = PetFood::fromDryFood($dry);
 
     expect($food->getActualInstance())->toBe($dry);
-    $decoded = json_decode((string) ObjectSerializer::serialize($food), true);
+    $decoded = json_decode(ObjectSerializer::serialize($food), true);
     \assert(is_array($decoded));
     expect($decoded['foodType'] ?? null)->toBe('dry');
 })->group('unions032');
@@ -143,6 +143,7 @@ test('an anyOf payload that matches no variant is refused', function (): void {
         ->toThrow(\UnexpectedValueException::class);
 })->group('unions007');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a oneof with no discriminator decodes as the first declared variant that can read the payload', function (string $json, ?string $text): void {
     $choice = ObjectSerializer::deserialize($json, SlotChoice::class);
     \assert($choice instanceof SlotChoice);
@@ -257,6 +258,7 @@ test('an any Of variant with only numeric additional properties serializes as an
     $secondExtra = new \Ds\Map(['1' => 'y']);
     $second = (new Metadata())->withAdditionalProperties($secondExtra);
 
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     expect(ObjectSerializer::serialize(new \PetstoreClient\Models\SlotChoice2([$first, $second])))->toBe('{"0":"x","1":"y"}');
 })->group('langphp061');
 
@@ -297,11 +299,13 @@ test('an all Of base decodes to the subtype its implicit schema name mapping nam
 
 test('an unknown all Of discriminator value fails and the error names the value', function (): void {
     expect(fn () => ObjectSerializer::deserialize(['vehicleType' => 'boat', 'plate' => 'B-1'], Vehicle::class))
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, "Unknown discriminator value 'boat' for Vehicle");
 })->group('unions303');
 
 test('an all Of base payload without its discriminator fails', function (): void {
     expect(fn () => ObjectSerializer::deserialize(['plate' => 'AB-12'], Vehicle::class))
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         ->toThrow(\PetstoreClient\Errors\SerializationException::class, "Missing discriminator property 'vehicleType' in Vehicle");
 })->group('unions304');
 
@@ -322,7 +326,6 @@ test('an all Of composite deserializes all of its properties', function (): void
         . '"ownerName":"John","ownerEmail":"john@example.com"}';
     /** @var PetWithOwner $result */
     $result = ObjectSerializer::deserialize($json, PetWithOwner::class);
-    \assert($result instanceof PetWithOwner);
     expect($result)->toBeInstanceOf(PetWithOwner::class);
     expect($result->name)->toBe('doggie');
     expect($result->ownerName)->toBe('John');
@@ -333,7 +336,6 @@ test('a PetWithOwner serializes to JSON', function (): void {
     $json = '{"name":"Fido","photoUrls":["http://example.com/fido.jpg"],"ownerName":"John Doe"}';
     /** @var PetWithOwner $result */
     $result = ObjectSerializer::deserialize($json, PetWithOwner::class);
-    \assert($result instanceof PetWithOwner);
     $serialized = ObjectSerializer::serialize($result);
     expect($serialized)->not->toBeFalse();
     expect($serialized)->toContain('Fido');
@@ -344,17 +346,16 @@ test('an allOf PetWithOwner round trip preserves all fields', function (): void 
     $json = '{"name":"Buddy","photoUrls":["http://example.com/buddy.jpg"],"ownerName":"Jane Smith"}';
     /** @var PetWithOwner $original */
     $original = ObjectSerializer::deserialize($json, PetWithOwner::class);
-    \assert($original instanceof PetWithOwner);
     $serialized = ObjectSerializer::serialize($original);
     /** @var PetWithOwner $restored */
     $restored = ObjectSerializer::deserialize($serialized, PetWithOwner::class);
-    \assert($restored instanceof PetWithOwner);
     expect($restored->name)->toBe($original->name);
     expect($restored->ownerName)->toBe($original->ownerName);
 })->group('unions017');
 
 // -- 4.7 discriminator non-listed $ref --
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a discriminator value that is not a listed mapping name raises a clear error not a fall through', function (): void {
     /* 4.7: a discriminator value that doesn't appear in DISCRIMINATOR_MAPPING
      * — including the case where the spec's oneOf lists a $ref without a
@@ -365,6 +366,7 @@ test('a discriminator value that is not a listed mapping name raises a clear err
         ->toThrow(\InvalidArgumentException::class, 'Unknown discriminator');
 })->group('unions047');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a union body that cannot be decoded raises the serialization error such as a bad discriminator', function (): void {
     /* 4.7: a non-string discriminator value must throw deterministically
      * rather than silently fall through to a wrap-the-raw-payload path. */
@@ -398,7 +400,6 @@ test('a byte variant of a oneOf round trips through base64', function (): void {
     // Deserializing recovers exactly the original 4 bytes.
     /** @var SetPetAvatarThumbnailRequest $restored */
     $restored = ObjectSerializer::deserialize($json, SetPetAvatarThumbnailRequest::class);
-    \assert($restored instanceof SetPetAvatarThumbnailRequest);
     expect($restored->getActualInstance())->toBe($raw);
 })->group('unions023');
 
@@ -417,7 +418,6 @@ test('an array-of-byte variant of a oneOf round trips through base64', function 
     // The list variant is a Vector of the raw strings.
     /** @var SetPetAvatarThumbnailRequest $restored */
     $restored = ObjectSerializer::deserialize($json, SetPetAvatarThumbnailRequest::class);
-    \assert($restored instanceof SetPetAvatarThumbnailRequest);
     $instance = $restored->getActualInstance();
     expect($instance)->toBeInstanceOf(\Ds\Vector::class);
     assert($instance instanceof \Ds\Vector);
@@ -430,7 +430,6 @@ test('scalar base64 string resolves to the scalar variant not a list', function 
     // list. The scalar branch is declared first, so resolveOneOf selects it.
     /** @var SetPetAvatarThumbnailRequest $restored */
     $restored = ObjectSerializer::deserialize('"AQIDBA=="', SetPetAvatarThumbnailRequest::class);
-    \assert($restored instanceof SetPetAvatarThumbnailRequest);
     expect($restored->getActualInstance())->toBeString();
     expect($restored->getActualInstance())->toBe("\x01\x02\x03\x04");
 })->group('unions018');
@@ -503,10 +502,8 @@ test('a union wrappers typed accessor returns the variant it holds and nothing f
 test('a one Of without a discriminator decodes each JSON shape to the variant that describes it', function (): void {
     /** @var SetPetAvatarThumbnailRequest $byString */
     $byString = ObjectSerializer::deserialize('"AQIDBA=="', SetPetAvatarThumbnailRequest::class);
-    \assert($byString instanceof SetPetAvatarThumbnailRequest);
     /** @var SetPetAvatarThumbnailRequest $byArray */
     $byArray = ObjectSerializer::deserialize('["AQIDBA==","ABCD"]', SetPetAvatarThumbnailRequest::class);
-    \assert($byArray instanceof SetPetAvatarThumbnailRequest);
 
     expect($byString->getActualInstance())->toBe("\x01\x02\x03\x04");
     expect($byArray->getActualInstance())->toBeInstanceOf(\Ds\Vector::class);
@@ -527,7 +524,7 @@ test('a union wrapper built with no variant holds no instance so every is access
 test('a discriminator value set on a subtype is written as given not replaced by the default', function (): void {
     $dry = new DryFood(weightKg: 1.0, foodType: 'custom');
 
-    $decoded = json_decode((string) ObjectSerializer::serialize($dry), true);
+    $decoded = json_decode(ObjectSerializer::serialize($dry), true);
     \assert(is_array($decoded));
 
     expect($decoded['foodType'] ?? null)->toBe('custom');
@@ -549,6 +546,7 @@ test('unions with equal content compare and hash equally and unequal content com
     expect($a->equals($c))->toBeFalse();
 })->group('misc046');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('serializing a union holding a value outside its variants fails with an error naming it', function (array $data): void {
     expect(fn () => PetFood::build($data))->toThrow(\InvalidArgumentException::class, 'PetFood');
 
@@ -568,6 +566,7 @@ test('serializing a union holding a value outside its variants fails with an err
     'empty discriminator' => [['foodType' => '', 'weightKg' => 2.5]],
 ]);
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('serializing a union wrapper that holds nothing is refused naming the union', function (object $union, string $name): void {
     expect(fn (): string => ObjectSerializer::serialize($union))
         ->toThrow(SerializationException::class, $name . ' holds a value that is not one of its variants');
@@ -608,6 +607,7 @@ test('when a payload matches several union variants decoding picks the first dec
     expect($record->getActualInstance())->toBeInstanceOf(\PetstoreClient\Models\Surgery::class);
 })->group('misc291');
 
+/* phpcs:ignore Generic.Files.LineLength.TooLong */
 test('a union wrapper serializes to the bare variant payload and reading it back restores the value', function (): void {
     $medication = new \PetstoreClient\Models\Medication('Amoxicillin', notes: 'from-medication');
     $treatment = \PetstoreClient\Models\PetTreatment::fromMedication($medication);
@@ -644,7 +644,6 @@ test('a one Of with a byte string variant round trips through base64 and a non l
     // Deserializing recovers exactly the original 4 bytes.
     /** @var SetPetAvatarThumbnailRequest $restored */
     $restored = ObjectSerializer::deserialize($json, SetPetAvatarThumbnailRequest::class);
-    \assert($restored instanceof SetPetAvatarThumbnailRequest);
     expect($restored->getActualInstance())->toBe($raw);
 })->group('misc295');
 

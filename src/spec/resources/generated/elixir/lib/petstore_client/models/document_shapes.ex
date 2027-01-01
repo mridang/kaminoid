@@ -18,13 +18,13 @@ defmodule PetstoreClient.Models.DocumentShapes do
     @moduledoc "Allowed values of DocumentShapes.mode"
 
     @typedoc "One of the allowed enum atoms for DocumentShapes.mode."
-    @type t :: :"on" | :"off"
+    @type t :: :on | :off
 
     @doc "Represents the value \"on\"."
-    def on, do: :"on"
+    def on, do: :on
 
     @doc "Represents the value \"off\"."
-    def off, do: :"off"
+    def off, do: :off
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -34,8 +34,8 @@ defmodule PetstoreClient.Models.DocumentShapes do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"on"), do: "on"
-    def value(:"off"), do: "off"
+    def value(:on), do: "on"
+    def value(:off), do: "off"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -43,8 +43,8 @@ defmodule PetstoreClient.Models.DocumentShapes do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("on"), do: :"on"
-    def from_value("off"), do: :"off"
+    def from_value("on"), do: :on
+    def from_value("off"), do: :off
     def from_value(value), do: {:error, value}
   end
 
@@ -52,19 +52,19 @@ defmodule PetstoreClient.Models.DocumentShapes do
     @moduledoc "Allowed values of DocumentShapes.direction"
 
     @typedoc "One of the allowed enum atoms for DocumentShapes.direction."
-    @type t :: :"asc" | :"desc" | :"asc2" | :"desc2"
+    @type t :: :asc | :desc | :asc2 | :desc2
 
     @doc "Represents the value \"ASC\"."
-    def asc, do: :"asc"
+    def asc, do: :asc
 
     @doc "Represents the value \"DESC\"."
-    def desc, do: :"desc"
+    def desc, do: :desc
 
     @doc "Represents the value \"asc\"."
-    def asc2, do: :"asc2"
+    def asc2, do: :asc2
 
     @doc "Represents the value \"desc\"."
-    def desc2, do: :"desc2"
+    def desc2, do: :desc2
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -74,10 +74,10 @@ defmodule PetstoreClient.Models.DocumentShapes do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"asc"), do: "ASC"
-    def value(:"desc"), do: "DESC"
-    def value(:"asc2"), do: "asc"
-    def value(:"desc2"), do: "desc"
+    def value(:asc), do: "ASC"
+    def value(:desc), do: "DESC"
+    def value(:asc2), do: "asc"
+    def value(:desc2), do: "desc"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -85,15 +85,15 @@ defmodule PetstoreClient.Models.DocumentShapes do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("ASC"), do: :"asc"
-    def from_value("DESC"), do: :"desc"
-    def from_value("asc"), do: :"asc2"
-    def from_value("desc"), do: :"desc2"
+    def from_value("ASC"), do: :asc
+    def from_value("DESC"), do: :desc
+    def from_value("asc"), do: :asc2
+    def from_value("desc"), do: :desc2
     def from_value(value), do: {:error, value}
   end
 
   @type t :: %__MODULE__{
-          signers: [[:"email"]] | nil,
+          signers: [[:email]] | nil,
           mode: ModeEnum.t() | nil,
           validation: String.t() | nil,
           direction: DirectionEnum.t() | nil
@@ -185,5 +185,4 @@ defmodule PetstoreClient.Models.DocumentShapes do
       direction: "Enum<asc=ASC,desc=DESC,asc2=asc,desc2=desc>"
     }
   end
-
 end

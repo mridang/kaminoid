@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -71,15 +72,21 @@ public class JournalEntry {
    * Class.class) keeps a generic variant such as List<String> representable;
    * the erased classes check that a retained value is one of the variants. */
   private static final java.util.List<com.fasterxml.jackson.core.type.TypeReference<?>>
-      ANY_OF_SCHEMAS = java.util.List.of(
-    new com.fasterxml.jackson.core.type.TypeReference<TextEntry>() {}, new com.fasterxml.jackson.core.type.TypeReference<LinesEntry>() {}
-  );
+      ANY_OF_SCHEMAS =
+          java.util.List.of(
+              new com.fasterxml.jackson.core.type.TypeReference<TextEntry>() {},
+              new com.fasterxml.jackson.core.type.TypeReference<LinesEntry>() {});
 
   private static final java.util.List<Class<?>> ANY_OF_CLASSES =
       ANY_OF_SCHEMAS.stream()
-          .<Class<?>>map(schema -> com.fasterxml.jackson.databind.type.TypeFactory.defaultInstance()
-              .constructType(schema).getRawClass())
-          .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList));
+          .<Class<?>>map(
+              schema ->
+                  com.fasterxml.jackson.databind.type.TypeFactory.defaultInstance()
+                      .constructType(schema)
+                      .getRawClass())
+          .collect(
+              java.util.stream.Collectors.collectingAndThen(
+                  java.util.stream.Collectors.toList(), java.util.Collections::unmodifiableList));
 
   /* anyOf is inclusive: a payload may satisfy several variants at once
    * (e.g. an object whose fields cover both Medication and Surgery). Unlike
@@ -112,9 +119,9 @@ public class JournalEntry {
   /**
    * Returns the first variant that this union matched.
    *
-   * <p>For an anyOf payload that satisfied several variants at once this is
-   * still only the first retained variant in schema declaration order. Use
-   * {@link #getMatchedInstances()} to access every retained variant.
+   * <p>For an anyOf payload that satisfied several variants at once this is still only the first
+   * retained variant in schema declaration order. Use {@link #getMatchedInstances()} to access
+   * every retained variant.
    *
    * @return the first matched variant, or {@code null} if none were retained
    */
@@ -159,11 +166,10 @@ public class JournalEntry {
   /**
    * Returns every concrete variant instance that this union matched.
    *
-   * <p>For an anyOf a payload may satisfy more than one variant; all of them
-   * are retained so the value can be re-encoded without data loss.
+   * <p>For an anyOf a payload may satisfy more than one variant; all of them are retained so the
+   * value can be re-encoded without data loss.
    *
-   * @return the matched concrete variant instances, in schema declaration
-   *     order
+   * @return the matched concrete variant instances, in schema declaration order
    */
   public java.util.List<Object> getMatchedInstances() {
     return java.util.Collections.unmodifiableList(matchedInstances);
@@ -328,8 +334,7 @@ public class JournalEntry {
                 com.fasterxml.jackson.annotation.JsonInclude.Value.construct(
                     com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL,
                     com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS));
-    com.fasterxml.jackson.databind.node.ObjectNode merged =
-        mapper.getNodeFactory().objectNode();
+    com.fasterxml.jackson.databind.node.ObjectNode merged = mapper.getNodeFactory().objectNode();
     for (Object instance : matchedInstances) {
       com.fasterxml.jackson.databind.JsonNode node = mapper.valueToTree(instance);
       if (node instanceof com.fasterxml.jackson.databind.node.ObjectNode objectNode) {
@@ -359,10 +364,10 @@ public class JournalEntry {
       java.util.List<Object> matched = new java.util.ArrayList<>();
       for (com.fasterxml.jackson.core.type.TypeReference<?> schema : ANY_OF_SCHEMAS) {
         /* anyOf is inclusive: keep scanning and retain EVERY variant that
-           decodes. tryDecodeVariant probes one variant and returns null when
-           it does not match, so the non-matching exception is converted to a
-           sentinel here rather than swallowed in an empty catch. A total
-           no-match (matched stays empty) throws after the loop. */
+        decodes. tryDecodeVariant probes one variant and returns null when
+        it does not match, so the non-matching exception is converted to a
+        sentinel here rather than swallowed in an empty catch. A total
+        no-match (matched stays empty) throws after the loop. */
         Object value = tryDecodeVariant(ctxt, node, schema);
         if (value != null) {
           matched.add(value);
@@ -383,8 +388,8 @@ public class JournalEntry {
     }
 
     /* Probe a single anyOf variant. Returns the decoded value, or null when the
-       node does not satisfy this variant — converting the (expected) mismatch
-       to a sentinel so the caller's loop has no empty catch to swallow. */
+    node does not satisfy this variant — converting the (expected) mismatch
+    to a sentinel so the caller's loop has no empty catch to swallow. */
     @Nullable
     private static Object tryDecodeVariant(
         com.fasterxml.jackson.databind.DeserializationContext ctxt,

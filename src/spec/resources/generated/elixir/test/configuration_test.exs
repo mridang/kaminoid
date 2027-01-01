@@ -17,9 +17,8 @@ defmodule PetstoreClient.ConfigurationTest do
 
   @tag bhv: "config013"
   test "builder sets single default header" do
-    config = PetstoreClient.Configuration.new(
-      default_headers: %{"Authorization" => "Bearer token123"}
-    )
+    config =
+      PetstoreClient.Configuration.new(default_headers: %{"Authorization" => "Bearer token123"})
 
     assert config.default_headers == %{"Authorization" => "Bearer token123"}
   end
@@ -32,13 +31,14 @@ defmodule PetstoreClient.ConfigurationTest do
 
   @tag bhv: "config010"
   test "every field that is set is read back" do
-    config = PetstoreClient.Configuration.new(
-      base_url: "https://api.example.com",
-      default_headers: %{
-        "Authorization" => "Bearer token",
-        "X-Custom" => "value"
-      }
-    )
+    config =
+      PetstoreClient.Configuration.new(
+        base_url: "https://api.example.com",
+        default_headers: %{
+          "Authorization" => "Bearer token",
+          "X-Custom" => "value"
+        }
+      )
 
     assert config.base_url == "https://api.example.com"
     assert config.default_headers["Authorization"] == "Bearer token"
@@ -57,13 +57,14 @@ defmodule PetstoreClient.ConfigurationTest do
 
   @tag bhv: "config012"
   test "builder sets multiple default headers" do
-    config = PetstoreClient.Configuration.new(
-      default_headers: %{
-        "X-First" => "one",
-        "X-Second" => "two",
-        "X-Third" => "three"
-      }
-    )
+    config =
+      PetstoreClient.Configuration.new(
+        default_headers: %{
+          "X-First" => "one",
+          "X-Second" => "two",
+          "X-Third" => "three"
+        }
+      )
 
     assert map_size(config.default_headers) == 3
     assert config.default_headers["X-First"] == "one"
@@ -155,7 +156,8 @@ defmodule PetstoreClient.ConfigurationTest do
       }
     }
 
-    assert PetstoreClient.Configuration.from_server(server).base_url == "https://api.example.com/v3"
+    assert PetstoreClient.Configuration.from_server(server).base_url ==
+             "https://api.example.com/v3"
   end
 
   @tag bhv: "config022"
@@ -229,7 +231,9 @@ defmodule PetstoreClient.ConfigurationTest do
       }
     }
 
-    config = PetstoreClient.Configuration.from_server(server, %{"env" => "staging", "version" => "v2"})
+    config =
+      PetstoreClient.Configuration.from_server(server, %{"env" => "staging", "version" => "v2"})
+
     assert config.base_url == "https://staging.example.com/api/v2"
   end
 
@@ -316,7 +320,9 @@ defmodule PetstoreClient.ConfigurationTest do
 
   @tag bhv: "hooks022"
   test "the string form of a configuration does not print the call hook" do
-    shown = inspect(PetstoreClient.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}}))
+    shown =
+      inspect(PetstoreClient.Configuration.new(call_hook: {SomeHook, %{password: "hunter2"}}))
+
     refute shown =~ "hunter2"
     refute shown =~ "SomeHook"
     assert shown =~ "call_hook: :set"
@@ -343,5 +349,4 @@ defmodule PetstoreClient.ConfigurationTest do
       assert text =~ "text/plain"
     end
   end
-
 end

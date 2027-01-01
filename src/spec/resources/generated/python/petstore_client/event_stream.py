@@ -11,17 +11,20 @@ import re
 from dataclasses import dataclass
 from typing import Optional, Protocol
 
-_LINE_END = re.compile(rb'[\r\n]')
+_LINE_END = re.compile(rb"[\r\n]")
 _READ_SIZE = 65536
-_BOM = '﻿'
+_BOM = "﻿"
+
 
 class _Source(Protocol):
     """Anything that hands out bytes as they arrive and ``b''`` at the end (a :class:`ByteStream`)."""
 
     async def read(self, size: int = -1) -> bytes: ...
 
+
 class TooLongError(Exception):
     """A line or event that is longer than the configured limit."""
+
 
 class LineReader:
     """Splits a byte source into lines on CRLF, LF or a lone CR, decoding UTF-8.
@@ -57,14 +60,14 @@ class LineReader:
             if match is not None:
                 end = match.start()
                 if end > self._max_bytes:
-                    raise TooLongError(f'A line is longer than {self._max_bytes} bytes')
+                    raise TooLongError(f"A line is longer than {self._max_bytes} bytes")
                 raw = bytes(self._buffer[:end])
                 self._skip_line_feed = self._buffer[end] == 0x0D
                 del self._buffer[: end + 1]
                 self.terminated = True
                 return self._decode(raw)
             if len(self._buffer) > self._max_bytes:
-                raise TooLongError(f'A line is longer than {self._max_bytes} bytes')
+                raise TooLongError(f"A line is longer than {self._max_bytes} bytes")
             if self._eof:
                 if not self._buffer:
                     return None
@@ -79,12 +82,13 @@ class LineReader:
                 self._eof = True
 
     def _decode(self, raw: bytes) -> str:
-        text = raw.decode('utf-8', errors='replace')
+        text = raw.decode("utf-8", errors="replace")
         if self._first:
             self._first = False
             if text.startswith(_BOM):
                 text = text[1:]
         return text
+
 
 @dataclass(frozen=True)
 class RawEvent:
@@ -94,6 +98,7 @@ class RawEvent:
     event: str
     data: str
     retry: Optional[int]
+
 
 class SseParser:
     """Reads events from a byte source.
@@ -106,10 +111,12 @@ class SseParser:
     the end of the source is discarded.
     """
 
-    def __init__(self, source: _Source, max_event_bytes: int, last_event_id: Optional[str] = None) -> None:
+    def __init__(
+        self, source: _Source, max_event_bytes: int, last_event_id: Optional[str] = None
+    ) -> None:
         self._lines = LineReader(source, max_event_bytes)
         self._max_event_bytes = max_event_bytes
-        self.last_event_id = last_event_id or ''
+        self.last_event_id = last_event_id or ""
         """The last event id seen, which a reconnect sends; empty when none."""
         self.retry: Optional[int] = None
         """The reconnection time the server last named, in milliseconds."""
@@ -125,7 +132,7 @@ class SseParser:
         """
         data: list[str] = []
         size = 0
-        name = ''
+        name = ""
         id_buffer = self.last_event_id
         while True:
             line = await self._lines.read_line()
@@ -134,29 +141,31 @@ class SseParser:
             if not line:
                 self.last_event_id = id_buffer
                 if not data:
-                    name = ''
+                    name = ""
                     continue
                 return RawEvent(
                     id=self.last_event_id or None,
-                    event=name or 'message',
-                    data='\n'.join(data),
+                    event=name or "message",
+                    data="\n".join(data),
                     retry=self.retry,
                 )
-            if line.startswith(':'):
+            if line.startswith(":"):
                 continue
-            field, separator, value = line.partition(':')
-            if separator and value.startswith(' '):
+            field, separator, value = line.partition(":")
+            if separator and value.startswith(" "):
                 value = value[1:]
-            if field == 'data':
+            if field == "data":
                 size += len(value) + 1
                 if size > self._max_event_bytes:
-                    raise TooLongError(f'An event is longer than {self._max_event_bytes} bytes')
+                    raise TooLongError(
+                        f"An event is longer than {self._max_event_bytes} bytes"
+                    )
                 data.append(value)
-            elif field == 'event':
+            elif field == "event":
                 name = value
-            elif field == 'id':
-                if '\0' not in value:
+            elif field == "id":
+                if "\0" not in value:
                     id_buffer = value
-            elif field == 'retry':
+            elif field == "retry":
                 if value.isascii() and value.isdigit() and len(value) < 18:
                     self.retry = int(value)

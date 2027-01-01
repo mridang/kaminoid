@@ -12,35 +12,29 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
-import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiResult
 import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
 import com.example.petstore.Configuration
-import com.example.petstore.ObjectSerializer
 import com.example.petstore.ValueSerializer
-import com.example.petstore.auth.Authenticator
-import com.example.petstore.auth.NoAuth
-import com.example.petstore.models.MemberNotFound
-import com.example.petstore.models.ModelResult
-import com.example.petstore.models.ProjectNotFound
-import com.example.petstore.models.RejectedRequest
-import com.example.petstore.models.StateConflict
-import com.example.petstore.models.UnexpectedFailure
-import com.example.petstore.models.UpstreamFailure
 import com.example.petstore.api.options.GetFallbackOptions
 import com.example.petstore.api.options.GetMemberOptions
 import com.example.petstore.api.options.GetProjectOptions
 import com.example.petstore.api.options.GetRangeOptions
 import com.example.petstore.api.options.GetUpstreamOptions
 import com.example.petstore.api.options.TakeLockOptions
+import com.example.petstore.auth.Authenticator
+import com.example.petstore.auth.NoAuth
+import com.example.petstore.errors.ApiException
+import com.example.petstore.models.ModelResult
 
 /**
  * ProblemsApi provides methods for the Problems API group.
  * Operations that declare typed error responses
  */
-class ProblemsApi : BaseApi, ProblemsApiInterface {
-
+class ProblemsApi :
+    BaseApi,
+    ProblemsApiInterface {
     constructor() : super()
 
     constructor(apiClient: ApiClient, config: Configuration) : super(apiClient, config)
@@ -73,8 +67,11 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getFallback(fallbackId: String, options: GetFallbackOptions?): ModelResult {
-        return getFallbackWithHttpInfo(
+    override suspend fun getFallback(
+        fallbackId: String,
+        options: GetFallbackOptions?,
+    ): ModelResult =
+        getFallbackWithHttpInfo(
             fallbackId,
             options,
         ).let { result ->
@@ -85,7 +82,6 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Read a fallback, declaring a default response, with its status code, headers and body.
@@ -102,11 +98,13 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getFallbackWithHttpInfo(fallbackId: String, options: GetFallbackOptions?): ApiResult<ModelResult> {
-        return invokeForResult<ModelResult>(
-                getFallbackDescribed(fallbackId, options),
+    override suspend fun getFallbackWithHttpInfo(
+        fallbackId: String,
+        options: GetFallbackOptions?,
+    ): ApiResult<ModelResult> =
+        invokeForResult<ModelResult>(
+            getFallbackDescribed(fallbackId, options),
         )
-    }
 
     /**
      * Builds the request of [getFallback] without sending it: the method, the URL, the headers with the credential and the body.
@@ -123,11 +121,16 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getFallbackAsRequest(fallbackId: String, options: GetFallbackOptions?): BuiltRequest =
-        buildRequest(getFallbackDescribed(fallbackId, options))
+    override suspend fun getFallbackAsRequest(
+        fallbackId: String,
+        options: GetFallbackOptions?,
+    ): BuiltRequest = buildRequest(getFallbackDescribed(fallbackId, options))
 
-    /* Checks the arguments of getFallback and describes its call, for every method that sends or builds it. */
-    private fun getFallbackDescribed(fallbackId: String, options: GetFallbackOptions?): DescribedCall {
+    // Checks the arguments of getFallback and describes its call, for every method that sends or builds it.
+    private fun getFallbackDescribed(
+        fallbackId: String,
+        options: GetFallbackOptions?,
+    ): DescribedCall {
         requireNotNull(fallbackId) {
             "Missing the required parameter 'fallbackId' when calling ProblemsApi.getFallback"
         }
@@ -135,34 +138,38 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
             "Missing the required parameter 'fallbackId' when calling ProblemsApi.getFallback"
         }
         var path =
-                "/fallbacks/{fallbackId}"
-                        .replace(
-                                "{" + "fallbackId" + "}",
-                                ValueSerializer.serializeStyled("fallbackId", fallbackId, "path", "string", null, "simple", false) as String)
+            "/fallbacks/{fallbackId}"
+                .replace(
+                    "{" + "fallbackId" + "}",
+                    ValueSerializer.serializeStyled("fallbackId", fallbackId, "path", "string", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "default" to com.example.petstore.errors.UnexpectedFailureException.describedFactory("Any other failure")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "default" to
+                        com.example.petstore.errors.UnexpectedFailureException
+                            .describedFactory("Any other failure"),
                 ),
-                operation = "ProblemsApi.getFallback",
-                metadata = GET_FALLBACK_METADATA,
+            operation = "ProblemsApi.getFallback",
+            metadata = GET_FALLBACK_METADATA,
         )
     }
 
@@ -181,8 +188,10 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getFallbackWithStreamingResponse(fallbackId: String, options: GetFallbackOptions?): ByteStream =
-        openStream(getFallbackDescribed(fallbackId, options))
+    override suspend fun getFallbackWithStreamingResponse(
+        fallbackId: String,
+        options: GetFallbackOptions?,
+    ): ByteStream = openStream(getFallbackDescribed(fallbackId, options))
 
     /**
      * Read a member, declaring a 404 with a different schema
@@ -203,8 +212,11 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getMember(memberId: String, options: GetMemberOptions?): ModelResult {
-        return getMemberWithHttpInfo(
+    override suspend fun getMember(
+        memberId: String,
+        options: GetMemberOptions?,
+    ): ModelResult =
+        getMemberWithHttpInfo(
             memberId,
             options,
         ).let { result ->
@@ -215,7 +227,6 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Read a member, declaring a 404 with a different schema, with its status code, headers and body.
@@ -232,11 +243,13 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getMemberWithHttpInfo(memberId: String, options: GetMemberOptions?): ApiResult<ModelResult> {
-        return invokeForResult<ModelResult>(
-                getMemberDescribed(memberId, options),
+    override suspend fun getMemberWithHttpInfo(
+        memberId: String,
+        options: GetMemberOptions?,
+    ): ApiResult<ModelResult> =
+        invokeForResult<ModelResult>(
+            getMemberDescribed(memberId, options),
         )
-    }
 
     /**
      * Builds the request of [getMember] without sending it: the method, the URL, the headers with the credential and the body.
@@ -253,11 +266,16 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getMemberAsRequest(memberId: String, options: GetMemberOptions?): BuiltRequest =
-        buildRequest(getMemberDescribed(memberId, options))
+    override suspend fun getMemberAsRequest(
+        memberId: String,
+        options: GetMemberOptions?,
+    ): BuiltRequest = buildRequest(getMemberDescribed(memberId, options))
 
-    /* Checks the arguments of getMember and describes its call, for every method that sends or builds it. */
-    private fun getMemberDescribed(memberId: String, options: GetMemberOptions?): DescribedCall {
+    // Checks the arguments of getMember and describes its call, for every method that sends or builds it.
+    private fun getMemberDescribed(
+        memberId: String,
+        options: GetMemberOptions?,
+    ): DescribedCall {
         requireNotNull(memberId) {
             "Missing the required parameter 'memberId' when calling ProblemsApi.getMember"
         }
@@ -265,34 +283,38 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
             "Missing the required parameter 'memberId' when calling ProblemsApi.getMember"
         }
         var path =
-                "/members/{memberId}"
-                        .replace(
-                                "{" + "memberId" + "}",
-                                ValueSerializer.serializeStyled("memberId", memberId, "path", "string", null, "simple", false) as String)
+            "/members/{memberId}"
+                .replace(
+                    "{" + "memberId" + "}",
+                    ValueSerializer.serializeStyled("memberId", memberId, "path", "string", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.MemberNotFoundException.describedFactory("The member does not exist")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.MemberNotFoundException
+                            .describedFactory("The member does not exist"),
                 ),
-                operation = "ProblemsApi.getMember",
-                metadata = GET_MEMBER_METADATA,
+            operation = "ProblemsApi.getMember",
+            metadata = GET_MEMBER_METADATA,
         )
     }
 
@@ -311,8 +333,10 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getMemberWithStreamingResponse(memberId: String, options: GetMemberOptions?): ByteStream =
-        openStream(getMemberDescribed(memberId, options))
+    override suspend fun getMemberWithStreamingResponse(
+        memberId: String,
+        options: GetMemberOptions?,
+    ): ByteStream = openStream(getMemberDescribed(memberId, options))
 
     /**
      * Read a project, declaring a 404 with its own schema
@@ -333,8 +357,11 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getProject(projectId: String, options: GetProjectOptions?): ModelResult {
-        return getProjectWithHttpInfo(
+    override suspend fun getProject(
+        projectId: String,
+        options: GetProjectOptions?,
+    ): ModelResult =
+        getProjectWithHttpInfo(
             projectId,
             options,
         ).let { result ->
@@ -345,7 +372,6 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Read a project, declaring a 404 with its own schema, with its status code, headers and body.
@@ -362,11 +388,13 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getProjectWithHttpInfo(projectId: String, options: GetProjectOptions?): ApiResult<ModelResult> {
-        return invokeForResult<ModelResult>(
-                getProjectDescribed(projectId, options),
+    override suspend fun getProjectWithHttpInfo(
+        projectId: String,
+        options: GetProjectOptions?,
+    ): ApiResult<ModelResult> =
+        invokeForResult<ModelResult>(
+            getProjectDescribed(projectId, options),
         )
-    }
 
     /**
      * Builds the request of [getProject] without sending it: the method, the URL, the headers with the credential and the body.
@@ -383,11 +411,16 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getProjectAsRequest(projectId: String, options: GetProjectOptions?): BuiltRequest =
-        buildRequest(getProjectDescribed(projectId, options))
+    override suspend fun getProjectAsRequest(
+        projectId: String,
+        options: GetProjectOptions?,
+    ): BuiltRequest = buildRequest(getProjectDescribed(projectId, options))
 
-    /* Checks the arguments of getProject and describes its call, for every method that sends or builds it. */
-    private fun getProjectDescribed(projectId: String, options: GetProjectOptions?): DescribedCall {
+    // Checks the arguments of getProject and describes its call, for every method that sends or builds it.
+    private fun getProjectDescribed(
+        projectId: String,
+        options: GetProjectOptions?,
+    ): DescribedCall {
         requireNotNull(projectId) {
             "Missing the required parameter 'projectId' when calling ProblemsApi.getProject"
         }
@@ -395,34 +428,38 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
             "Missing the required parameter 'projectId' when calling ProblemsApi.getProject"
         }
         var path =
-                "/projects/{projectId}"
-                        .replace(
-                                "{" + "projectId" + "}",
-                                ValueSerializer.serializeStyled("projectId", projectId, "path", "string", null, "simple", false) as String)
+            "/projects/{projectId}"
+                .replace(
+                    "{" + "projectId" + "}",
+                    ValueSerializer.serializeStyled("projectId", projectId, "path", "string", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "404" to com.example.petstore.errors.ProjectNotFoundException.describedFactory("The project does not exist")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "404" to
+                        com.example.petstore.errors.ProjectNotFoundException
+                            .describedFactory("The project does not exist"),
                 ),
-                operation = "ProblemsApi.getProject",
-                metadata = GET_PROJECT_METADATA,
+            operation = "ProblemsApi.getProject",
+            metadata = GET_PROJECT_METADATA,
         )
     }
 
@@ -441,8 +478,10 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getProjectWithStreamingResponse(projectId: String, options: GetProjectOptions?): ByteStream =
-        openStream(getProjectDescribed(projectId, options))
+    override suspend fun getProjectWithStreamingResponse(
+        projectId: String,
+        options: GetProjectOptions?,
+    ): ByteStream = openStream(getProjectDescribed(projectId, options))
 
     /**
      * Read a range, declaring one schema for every 4XX status
@@ -463,8 +502,11 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getRange(rangeId: String, options: GetRangeOptions?): ModelResult {
-        return getRangeWithHttpInfo(
+    override suspend fun getRange(
+        rangeId: String,
+        options: GetRangeOptions?,
+    ): ModelResult =
+        getRangeWithHttpInfo(
             rangeId,
             options,
         ).let { result ->
@@ -475,7 +517,6 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Read a range, declaring one schema for every 4XX status, with its status code, headers and body.
@@ -492,11 +533,13 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getRangeWithHttpInfo(rangeId: String, options: GetRangeOptions?): ApiResult<ModelResult> {
-        return invokeForResult<ModelResult>(
-                getRangeDescribed(rangeId, options),
+    override suspend fun getRangeWithHttpInfo(
+        rangeId: String,
+        options: GetRangeOptions?,
+    ): ApiResult<ModelResult> =
+        invokeForResult<ModelResult>(
+            getRangeDescribed(rangeId, options),
         )
-    }
 
     /**
      * Builds the request of [getRange] without sending it: the method, the URL, the headers with the credential and the body.
@@ -513,11 +556,16 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getRangeAsRequest(rangeId: String, options: GetRangeOptions?): BuiltRequest =
-        buildRequest(getRangeDescribed(rangeId, options))
+    override suspend fun getRangeAsRequest(
+        rangeId: String,
+        options: GetRangeOptions?,
+    ): BuiltRequest = buildRequest(getRangeDescribed(rangeId, options))
 
-    /* Checks the arguments of getRange and describes its call, for every method that sends or builds it. */
-    private fun getRangeDescribed(rangeId: String, options: GetRangeOptions?): DescribedCall {
+    // Checks the arguments of getRange and describes its call, for every method that sends or builds it.
+    private fun getRangeDescribed(
+        rangeId: String,
+        options: GetRangeOptions?,
+    ): DescribedCall {
         requireNotNull(rangeId) {
             "Missing the required parameter 'rangeId' when calling ProblemsApi.getRange"
         }
@@ -525,34 +573,38 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
             "Missing the required parameter 'rangeId' when calling ProblemsApi.getRange"
         }
         var path =
-                "/ranges/{rangeId}"
-                        .replace(
-                                "{" + "rangeId" + "}",
-                                ValueSerializer.serializeStyled("rangeId", rangeId, "path", "string", null, "simple", false) as String)
+            "/ranges/{rangeId}"
+                .replace(
+                    "{" + "rangeId" + "}",
+                    ValueSerializer.serializeStyled("rangeId", rangeId, "path", "string", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "4XX" to com.example.petstore.errors.RejectedRequestException.describedFactory("The request was rejected")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "4XX" to
+                        com.example.petstore.errors.RejectedRequestException
+                            .describedFactory("The request was rejected"),
                 ),
-                operation = "ProblemsApi.getRange",
-                metadata = GET_RANGE_METADATA,
+            operation = "ProblemsApi.getRange",
+            metadata = GET_RANGE_METADATA,
         )
     }
 
@@ -571,8 +623,10 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getRangeWithStreamingResponse(rangeId: String, options: GetRangeOptions?): ByteStream =
-        openStream(getRangeDescribed(rangeId, options))
+    override suspend fun getRangeWithStreamingResponse(
+        rangeId: String,
+        options: GetRangeOptions?,
+    ): ByteStream = openStream(getRangeDescribed(rangeId, options))
 
     /**
      * Read an upstream, declaring one schema for every 5XX status
@@ -593,8 +647,11 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getUpstream(upstreamId: String, options: GetUpstreamOptions?): ModelResult {
-        return getUpstreamWithHttpInfo(
+    override suspend fun getUpstream(
+        upstreamId: String,
+        options: GetUpstreamOptions?,
+    ): ModelResult =
+        getUpstreamWithHttpInfo(
             upstreamId,
             options,
         ).let { result ->
@@ -605,7 +662,6 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Read an upstream, declaring one schema for every 5XX status, with its status code, headers and body.
@@ -622,11 +678,13 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getUpstreamWithHttpInfo(upstreamId: String, options: GetUpstreamOptions?): ApiResult<ModelResult> {
-        return invokeForResult<ModelResult>(
-                getUpstreamDescribed(upstreamId, options),
+    override suspend fun getUpstreamWithHttpInfo(
+        upstreamId: String,
+        options: GetUpstreamOptions?,
+    ): ApiResult<ModelResult> =
+        invokeForResult<ModelResult>(
+            getUpstreamDescribed(upstreamId, options),
         )
-    }
 
     /**
      * Builds the request of [getUpstream] without sending it: the method, the URL, the headers with the credential and the body.
@@ -643,11 +701,16 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getUpstreamAsRequest(upstreamId: String, options: GetUpstreamOptions?): BuiltRequest =
-        buildRequest(getUpstreamDescribed(upstreamId, options))
+    override suspend fun getUpstreamAsRequest(
+        upstreamId: String,
+        options: GetUpstreamOptions?,
+    ): BuiltRequest = buildRequest(getUpstreamDescribed(upstreamId, options))
 
-    /* Checks the arguments of getUpstream and describes its call, for every method that sends or builds it. */
-    private fun getUpstreamDescribed(upstreamId: String, options: GetUpstreamOptions?): DescribedCall {
+    // Checks the arguments of getUpstream and describes its call, for every method that sends or builds it.
+    private fun getUpstreamDescribed(
+        upstreamId: String,
+        options: GetUpstreamOptions?,
+    ): DescribedCall {
         requireNotNull(upstreamId) {
             "Missing the required parameter 'upstreamId' when calling ProblemsApi.getUpstream"
         }
@@ -655,34 +718,38 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
             "Missing the required parameter 'upstreamId' when calling ProblemsApi.getUpstream"
         }
         var path =
-                "/upstreams/{upstreamId}"
-                        .replace(
-                                "{" + "upstreamId" + "}",
-                                ValueSerializer.serializeStyled("upstreamId", upstreamId, "path", "string", null, "simple", false) as String)
+            "/upstreams/{upstreamId}"
+                .replace(
+                    "{" + "upstreamId" + "}",
+                    ValueSerializer.serializeStyled("upstreamId", upstreamId, "path", "string", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "5XX" to com.example.petstore.errors.UpstreamFailureException.describedFactory("The upstream failed")
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "5XX" to
+                        com.example.petstore.errors.UpstreamFailureException
+                            .describedFactory("The upstream failed"),
                 ),
-                operation = "ProblemsApi.getUpstream",
-                metadata = GET_UPSTREAM_METADATA,
+            operation = "ProblemsApi.getUpstream",
+            metadata = GET_UPSTREAM_METADATA,
         )
     }
 
@@ -701,8 +768,10 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun getUpstreamWithStreamingResponse(upstreamId: String, options: GetUpstreamOptions?): ByteStream =
-        openStream(getUpstreamDescribed(upstreamId, options))
+    override suspend fun getUpstreamWithStreamingResponse(
+        upstreamId: String,
+        options: GetUpstreamOptions?,
+    ): ByteStream = openStream(getUpstreamDescribed(upstreamId, options))
 
     /**
      * Take a lock, declaring one schema under two statuses
@@ -724,8 +793,11 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun takeLock(lockId: String, options: TakeLockOptions?): ModelResult {
-        return takeLockWithHttpInfo(
+    override suspend fun takeLock(
+        lockId: String,
+        options: TakeLockOptions?,
+    ): ModelResult =
+        takeLockWithHttpInfo(
             lockId,
             options,
         ).let { result ->
@@ -736,7 +808,6 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * Take a lock, declaring one schema under two statuses, with its status code, headers and body.
@@ -753,11 +824,13 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun takeLockWithHttpInfo(lockId: String, options: TakeLockOptions?): ApiResult<ModelResult> {
-        return invokeForResult<ModelResult>(
-                takeLockDescribed(lockId, options),
+    override suspend fun takeLockWithHttpInfo(
+        lockId: String,
+        options: TakeLockOptions?,
+    ): ApiResult<ModelResult> =
+        invokeForResult<ModelResult>(
+            takeLockDescribed(lockId, options),
         )
-    }
 
     /**
      * Builds the request of [takeLock] without sending it: the method, the URL, the headers with the credential and the body.
@@ -774,11 +847,16 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun takeLockAsRequest(lockId: String, options: TakeLockOptions?): BuiltRequest =
-        buildRequest(takeLockDescribed(lockId, options))
+    override suspend fun takeLockAsRequest(
+        lockId: String,
+        options: TakeLockOptions?,
+    ): BuiltRequest = buildRequest(takeLockDescribed(lockId, options))
 
-    /* Checks the arguments of takeLock and describes its call, for every method that sends or builds it. */
-    private fun takeLockDescribed(lockId: String, options: TakeLockOptions?): DescribedCall {
+    // Checks the arguments of takeLock and describes its call, for every method that sends or builds it.
+    private fun takeLockDescribed(
+        lockId: String,
+        options: TakeLockOptions?,
+    ): DescribedCall {
         requireNotNull(lockId) {
             "Missing the required parameter 'lockId' when calling ProblemsApi.takeLock"
         }
@@ -786,35 +864,41 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
             "Missing the required parameter 'lockId' when calling ProblemsApi.takeLock"
         }
         var path =
-                "/locks/{lockId}"
-                        .replace(
-                                "{" + "lockId" + "}",
-                                ValueSerializer.serializeStyled("lockId", lockId, "path", "string", null, "simple", false) as String)
+            "/locks/{lockId}"
+                .replace(
+                    "{" + "lockId" + "}",
+                    ValueSerializer.serializeStyled("lockId", lockId, "path", "string", null, "simple", false) as String,
+                )
         val queryParams = mutableMapOf<String, Any?>()
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "PUT",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                errorSchemas = mapOf(
-                    "409" to com.example.petstore.errors.StateConflictException.describedFactory("The lock is in a conflicting state"),
-                    "423" to com.example.petstore.errors.StateConflictException.describedFactory("The lock is held elsewhere")
+            "PUT",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            errorSchemas =
+                mapOf(
+                    "409" to
+                        com.example.petstore.errors.StateConflictException
+                            .describedFactory("The lock is in a conflicting state"),
+                    "423" to
+                        com.example.petstore.errors.StateConflictException
+                            .describedFactory("The lock is held elsewhere"),
                 ),
-                operation = "ProblemsApi.takeLock",
-                metadata = TAKE_LOCK_METADATA,
+            operation = "ProblemsApi.takeLock",
+            metadata = TAKE_LOCK_METADATA,
         )
     }
 
@@ -833,8 +917,10 @@ class ProblemsApi : BaseApi, ProblemsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun takeLockWithStreamingResponse(lockId: String, options: TakeLockOptions?): ByteStream =
-        openStream(takeLockDescribed(lockId, options))
+    override suspend fun takeLockWithStreamingResponse(
+        lockId: String,
+        options: TakeLockOptions?,
+    ): ByteStream = openStream(takeLockDescribed(lockId, options))
 
     private companion object {
         private val GET_FALLBACK_METADATA =

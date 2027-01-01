@@ -79,7 +79,7 @@ module Petstore::Client
                      # The token endpoint belongs to the identity provider: the
                      # transport's default headers (meant for the API) stay off it.
                      client.send_request(:post, url, headers, body, no_redirect: true, no_default_headers: true,
-                                                                   max_retries: 0)
+                                                                    max_retries: 0)
                    else
                      client.send_request(:post, url, headers, body, no_redirect: true)
                    end

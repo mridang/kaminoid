@@ -13,16 +13,14 @@ import '../object_serializer.dart';
 class SubmitTicketOptionsModel {
   final bool? urgent;
 
-  const SubmitTicketOptionsModel({
-    this.urgent,
-  });
+  const SubmitTicketOptionsModel({this.urgent});
 
   /// Creates a [SubmitTicketOptionsModel] from a JSON map.
   factory SubmitTicketOptionsModel.fromJson(Map<String, dynamic> json) {
     try {
-    return SubmitTicketOptionsModel(
-      urgent: decodeAt('urgent', () => json['urgent'] as bool?),
-    );
+      return SubmitTicketOptionsModel(
+        urgent: decodeAt('urgent', () => json['urgent'] as bool?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('SubmitTicketOptionsModel', e);
     }
@@ -42,9 +40,7 @@ class SubmitTicketOptionsModel {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  SubmitTicketOptionsModel copyWith({
-    Object? urgent = copyUnset,
-  }) {
+  SubmitTicketOptionsModel copyWith({Object? urgent = copyUnset}) {
     return SubmitTicketOptionsModel(
       urgent: copyField<bool>(urgent, this.urgent),
     );
@@ -57,8 +53,7 @@ class SubmitTicketOptionsModel {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is SubmitTicketOptionsModel &&
-        urgent == other.urgent;
+    return other is SubmitTicketOptionsModel && urgent == other.urgent;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

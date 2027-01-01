@@ -22,7 +22,7 @@ pub struct DossierParcel {
 
 impl DossierParcel {
     /// Creates a new DossierParcel instance with required parameters.
-    pub fn new(grams: i64, ) -> Self {
+    pub fn new(grams: i64) -> Self {
         Self {
             grams,
             signer: None,

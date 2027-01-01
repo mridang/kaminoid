@@ -15,9 +15,7 @@ import '../object_serializer.dart';
 class CrewRoster {
   final List<String> names;
 
-  const CrewRoster({
-    required this.names,
-  });
+  const CrewRoster({required this.names});
 
   /// Creates a [CrewRoster] from a JSON map.
   factory CrewRoster.fromJson(Map<String, dynamic> json) {
@@ -30,9 +28,15 @@ class CrewRoster {
       throw missingField(json, 'names', 'CrewRoster');
     }
     try {
-    return CrewRoster(
-      names: decodeAt('names', () => deserializeArray(json['names'] as List, (Object? e) => e as String)),
-    );
+      return CrewRoster(
+        names: decodeAt(
+          'names',
+          () => deserializeArray(
+            json['names'] as List,
+            (Object? e) => e as String,
+          ),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('CrewRoster', e);
     }
@@ -50,12 +54,8 @@ class CrewRoster {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  CrewRoster copyWith({
-    List<String>? names,
-  }) {
-    return CrewRoster(
-      names: names ?? this.names,
-    );
+  CrewRoster copyWith({List<String>? names}) {
+    return CrewRoster(names: names ?? this.names);
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -75,7 +75,8 @@ class CrewRoster {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(names)]);
+  int get hashCode =>
+      Object.hashAll([const DeepCollectionEquality().hash(names)]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.

@@ -12,37 +12,33 @@
 
 package com.example.petstore.models
 
-import java.time.OffsetDateTime
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import java.time.OffsetDateTime
 
 @Serializable
 data class ReservationReceipt(
-  /**
-   * The `receiptCode` property.
-   *
-   * Example: `rcpt-77`
-   */
-  @SerialName("receiptCode")
-  val receiptCode: String,
-  /**
-   * The `expiresAt` property.
-   *
-   * Example: `2030-01-01T00:00:00Z`
-   */
-  @SerialName("expiresAt")
-  @Contextual
-  val expiresAt: OffsetDateTime,
-  /**
-   * The `treatment` property.
-   */
-  @SerialName("treatment")
-  val treatment: TreatmentChoice? = null,
-) {
-}
+    /**
+     * The `receiptCode` property.
+     *
+     * Example: `rcpt-77`
+     */
+    @SerialName("receiptCode")
+    val receiptCode: String,
+    /**
+     * The `expiresAt` property.
+     *
+     * Example: `2030-01-01T00:00:00Z`
+     */
+    @SerialName("expiresAt")
+    @Contextual
+    val expiresAt: OffsetDateTime,
+    /**
+     * The `treatment` property.
+     */
+    @SerialName("treatment")
+    val treatment: TreatmentChoice? = null,
+)

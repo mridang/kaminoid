@@ -17,16 +17,23 @@ import Foundation
 /// ``ConfigurationException/invalidArgument(_:)`` there, before any request.
 ///
 /// - `clientId`: `SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID`
-public final class DeviceAuthDeviceAuthorizationAuthenticator: OAuth2DeviceAuthorizationAuthenticator, @unchecked Sendable {
-    /// Creates the authenticator from explicit credentials and the process environment.
-    public convenience init(host: String, clientId: String? = nil) throws {
-        try self.init(host: host, clientId: clientId, environment: ProcessInfo.processInfo.environment)
-    }
+public final class DeviceAuthDeviceAuthorizationAuthenticator:
+  OAuth2DeviceAuthorizationAuthenticator, @unchecked Sendable
+{
+  /// Creates the authenticator from explicit credentials and the process environment.
+  public convenience init(host: String, clientId: String? = nil) throws {
+    try self.init(host: host, clientId: clientId, environment: ProcessInfo.processInfo.environment)
+  }
 
-    /// The same over a given environment, so the lookup can be exercised without touching
-    /// the process's own.
-    init(host: String, clientId: String?, environment: [String: String]) throws {
-        let clientId = try BaseAuthenticator.credential(clientId, name: "clientId", variable: "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID", environment: environment)
-        try super.init(host: host, clientID: clientId, deviceAuthorizationURL: "https://auth.example.com/oauth/device", tokenURL: "https://auth.example.com/oauth/token", scopes: ["pets:read", "pets:write"])
-    }
+  /// The same over a given environment, so the lookup can be exercised without touching
+  /// the process's own.
+  init(host: String, clientId: String?, environment: [String: String]) throws {
+    let clientId = try BaseAuthenticator.credential(
+      clientId, name: "clientId", variable: "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID",
+      environment: environment)
+    try super.init(
+      host: host, clientID: clientId,
+      deviceAuthorizationURL: "https://auth.example.com/oauth/device",
+      tokenURL: "https://auth.example.com/oauth/token", scopes: ["pets:read", "pets:write"])
+  }
 }

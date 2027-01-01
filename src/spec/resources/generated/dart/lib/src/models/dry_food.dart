@@ -49,11 +49,14 @@ class DryFood {
       throw missingField(json, 'weightKg', 'DryFood');
     }
     try {
-    return DryFood(
-      foodType: decodeAt('foodType', () => json['foodType'] as String),
-      weightKg: decodeAt('weightKg', () => readDouble(json['weightKg'])),
-      pricePerKg: decodeAt('pricePerKg', () => readDecimalOrNull(json, 'pricePerKg')),
-    );
+      return DryFood(
+        foodType: decodeAt('foodType', () => json['foodType'] as String),
+        weightKg: decodeAt('weightKg', () => readDouble(json['weightKg'])),
+        pricePerKg: decodeAt(
+          'pricePerKg',
+          () => readDecimalOrNull(json, 'pricePerKg'),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('DryFood', e);
     }
@@ -113,5 +116,6 @@ class DryFood {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'DryFood(foodType: $foodType, weightKg: $weightKg, pricePerKg: $pricePerKg)';
+  String toString() =>
+      'DryFood(foodType: $foodType, weightKg: $weightKg, pricePerKg: $pricePerKg)';
 }

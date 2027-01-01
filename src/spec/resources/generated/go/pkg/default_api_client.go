@@ -75,8 +75,8 @@ type DefaultApiClient struct {
 	transportOptions *TransportOptions
 	/* clock is the source of time for the retry waits, the Retry-After dates and
 	 * the stream reconnect waits. */
-	clock clock.Clock
-	httpClient       *http.Client
+	clock      clock.Clock
+	httpClient *http.Client
 	/* doer sends the request: the SDK's policy client, or the caller's own
 	 * HttpDoer when one was injected that is not an *http.Client. */
 	doer HttpDoer

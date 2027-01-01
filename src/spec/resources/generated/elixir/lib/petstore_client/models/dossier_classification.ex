@@ -18,13 +18,13 @@ defmodule PetstoreClient.Models.DossierClassification do
     @moduledoc "Allowed values of DossierClassification.$template"
 
     @typedoc "One of the allowed enum atoms for DossierClassification.$template."
-    @type t :: :"confidential" | :"open"
+    @type t :: :confidential | :open
 
     @doc "Represents the value \"confidential\"."
-    def confidential, do: :"confidential"
+    def confidential, do: :confidential
 
     @doc "Represents the value \"open\"."
-    def open, do: :"open"
+    def open, do: :open
 
     @doc "All allowed values as atoms."
     @spec all_values() :: [t(), ...]
@@ -34,8 +34,8 @@ defmodule PetstoreClient.Models.DossierClassification do
 
     @doc "Map an atom to its wire value."
     @spec value(t()) :: String.t()
-    def value(:"confidential"), do: "confidential"
-    def value(:"open"), do: "open"
+    def value(:confidential), do: "confidential"
+    def value(:open), do: "open"
 
     @doc """
     Map a wire value back to its atom, the inverse of `value/1`.
@@ -43,8 +43,8 @@ defmodule PetstoreClient.Models.DossierClassification do
     Returns `{:error, value}` for an unrecognised wire value.
     """
     @spec from_value(term()) :: t() | {:error, term()}
-    def from_value("confidential"), do: :"confidential"
-    def from_value("open"), do: :"open"
+    def from_value("confidential"), do: :confidential
+    def from_value("open"), do: :open
     def from_value(value), do: {:error, value}
   end
 
@@ -126,5 +126,4 @@ defmodule PetstoreClient.Models.DossierClassification do
       template: "Enum<confidential=confidential,open=open>"
     }
   end
-
 end

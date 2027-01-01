@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,123 +18,123 @@ import javax.annotation.Nullable;
  * The default {@link ApiClient}: it picks the transport for the platform it runs on and sends every
  * call through it.
  *
- * <p>On a JVM that has {@code java.net.http} the transport is {@link DefaultApiClient}. On a platform
- * without it, such as Android, the transport is {@link AndroidApiClient}, which sends with
- * {@link java.net.HttpURLConnection}. Both extend {@link AbstractApiClient}, so the retry, redirect,
- * header and decoding rules are the same on either.
+ * <p>On a JVM that has {@code java.net.http} the transport is {@link DefaultApiClient}. On a
+ * platform without it, such as Android, the transport is {@link AndroidApiClient}, which sends with
+ * {@link java.net.HttpURLConnection}. Both extend {@link AbstractApiClient}, so the retry,
+ * redirect, header and decoding rules are the same on either.
  *
  * <p>This class never refers to a {@code java.net.http} type, so loading it is safe where that
  * package does not exist; {@link DefaultApiClient} is only loaded when it is chosen.
  */
 public final class DelegatingApiClient extends AbstractApiClient {
 
-    private final AbstractApiClient delegate;
+  private final AbstractApiClient delegate;
 
-    /**
-     * Create a client with default transport settings.
-     *
-     * <p>The default {@link TransportOptions} configure no custom CA certificate, so this
-     * convenience constructor cannot fail.
-     */
-    public DelegatingApiClient() {
-        this(TransportOptions.builder().build());
-    }
+  /**
+   * Create a client with default transport settings.
+   *
+   * <p>The default {@link TransportOptions} configure no custom CA certificate, so this convenience
+   * constructor cannot fail.
+   */
+  public DelegatingApiClient() {
+    this(TransportOptions.builder().build());
+  }
 
-    /**
-     * Create a client configured from the given {@link TransportOptions}.
-     *
-     * @param transportOptions transport configuration to apply
-     * @throws IllegalArgumentException if a configured CA certificate cannot be read or parsed
-     */
-    public DelegatingApiClient(TransportOptions transportOptions) {
-        super(transportOptions, computeProxyAuthHeader(transportOptions));
-        this.delegate = select(transportOptions);
-    }
+  /**
+   * Create a client configured from the given {@link TransportOptions}.
+   *
+   * @param transportOptions transport configuration to apply
+   * @throws IllegalArgumentException if a configured CA certificate cannot be read or parsed
+   */
+  public DelegatingApiClient(TransportOptions transportOptions) {
+    super(transportOptions, computeProxyAuthHeader(transportOptions));
+    this.delegate = select(transportOptions);
+  }
 
-    private static AbstractApiClient select(TransportOptions transportOptions) {
-        if (hasJdkHttp()) {
-            return new DefaultApiClient(transportOptions);
-        }
-        return new AndroidApiClient(transportOptions);
+  private static AbstractApiClient select(TransportOptions transportOptions) {
+    if (hasJdkHttp()) {
+      return new DefaultApiClient(transportOptions);
     }
+    return new AndroidApiClient(transportOptions);
+  }
 
-    /** True when this platform has {@code java.net.http}. */
-    private static boolean hasJdkHttp() {
-        try {
-            Class.forName("java.net.http.HttpClient");
-            return true;
-        } catch (ClassNotFoundException | LinkageError e) {
-            return false;
-        }
+  /** True when this platform has {@code java.net.http}. */
+  private static boolean hasJdkHttp() {
+    try {
+      Class.forName("java.net.http.HttpClient");
+      return true;
+    } catch (ClassNotFoundException | LinkageError e) {
+      return false;
     }
+  }
 
-    @Override
-    ApiHttpResponse send(
-            String method,
-            String url,
-            Map<String, String> headers,
-            @Nullable Object body,
-            boolean noRedirect,
-            boolean noDefaultHeaders,
-            @Nullable Integer timeoutOverride,
-            @Nullable Integer maxRetriesOverride,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            List<String> omitDefaultHeaders,
-            @Nullable java.util.function.Supplier<String> plainBody,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
-        return delegate.send(
-                method,
-                url,
-                headers,
-                body,
-                noRedirect,
-                noDefaultHeaders,
-                timeoutOverride,
-                maxRetriesOverride,
-                retryHeaders,
-                retryListener,
-                omitDefaultHeaders,
-                plainBody,
-                shouldRetry);
-    }
+  @Override
+  ApiHttpResponse send(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      boolean noRedirect,
+      boolean noDefaultHeaders,
+      @Nullable Integer timeoutOverride,
+      @Nullable Integer maxRetriesOverride,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    return delegate.send(
+        method,
+        url,
+        headers,
+        body,
+        noRedirect,
+        noDefaultHeaders,
+        timeoutOverride,
+        maxRetriesOverride,
+        retryHeaders,
+        retryListener,
+        omitDefaultHeaders,
+        plainBody,
+        shouldRetry);
+  }
 
-    @Override
-    public ApiStreamResponse sendStreaming(
-            String method,
-            String url,
-            Map<String, String> headers,
-            @Nullable Object body,
-            @Nullable Integer timeoutMillis,
-            @Nullable Integer maxRetries,
-            @Nullable Integer idleTimeoutMillis,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            List<String> omitDefaultHeaders,
-            @Nullable java.util.function.Supplier<String> plainBody,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
-        return delegate.sendStreaming(
-                method,
-                url,
-                headers,
-                body,
-                timeoutMillis,
-                maxRetries,
-                idleTimeoutMillis,
-                retryHeaders,
-                retryListener,
-                omitDefaultHeaders,
-                plainBody,
-                shouldRetry);
-    }
+  @Override
+  public ApiStreamResponse sendStreaming(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      @Nullable Integer timeoutMillis,
+      @Nullable Integer maxRetries,
+      @Nullable Integer idleTimeoutMillis,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    return delegate.sendStreaming(
+        method,
+        url,
+        headers,
+        body,
+        timeoutMillis,
+        maxRetries,
+        idleTimeoutMillis,
+        retryHeaders,
+        retryListener,
+        omitDefaultHeaders,
+        plainBody,
+        shouldRetry);
+  }
 
-    @Override
-    public void close() {
-        delegate.close();
-    }
+  @Override
+  public void close() {
+    delegate.close();
+  }
 
-    @Override
-    void releaseTransport() {
-        /* The delegate owns the transport and releases it when it is closed. */
-    }
+  @Override
+  void releaseTransport() {
+    /* The delegate owns the transport and releases it when it is closed. */
+  }
 }

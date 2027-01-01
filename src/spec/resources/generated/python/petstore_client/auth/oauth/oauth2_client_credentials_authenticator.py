@@ -18,6 +18,7 @@ from .client_auth_method import ClientAuthMethod, _client_credentials
 from .oauth2_token import OAuth2Token
 from .oauth2_token_manager import OAuth2TokenManager
 
+
 @dataclass(frozen=True, eq=False)
 class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthenticator):
     """Authenticator for the OAuth2 Client Credentials flow.
@@ -59,14 +60,21 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
 
     def __post_init__(self) -> None:
         if not self.client_id or not self.client_secret:
-            raise ValueError('OAuth2 client credentials need both a client id and a client secret')
-        for credential, value in (('client id', self.client_id), ('client secret', self.client_secret)):
-            if any(c in ('\r', '\n', '\x00') for c in value):
-                raise ValueError(f'OAuth2 {credential} must not contain CR, LF, or NUL characters')
+            raise ValueError(
+                "OAuth2 client credentials need both a client id and a client secret"
+            )
+        for credential, value in (
+            ("client id", self.client_id),
+            ("client secret", self.client_secret),
+        ):
+            if any(c in ("\r", "\n", "\x00") for c in value):
+                raise ValueError(
+                    f"OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )
         # Normalise scopes to a tuple so the frozen instance holds an immutable
         # sequence. object.__setattr__ is required to assign on a frozen
         # dataclass.
-        object.__setattr__(self, 'scopes', tuple(self.scopes))
+        object.__setattr__(self, "scopes", tuple(self.scopes))
 
     def set_api_client(self, api_client: ApiClient) -> None:
         """Inject the shared API client for making token requests.
@@ -87,7 +95,9 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
         """
         self._token_manager.set_token_params(params)
 
-    def set_token_listener(self, listener: Optional[Callable[[OAuth2Token], None]]) -> None:
+    def set_token_listener(
+        self, listener: Optional[Callable[[OAuth2Token], None]]
+    ) -> None:
         """Set the function told of every token this authenticator obtains.
 
         It is called after a grant or a refresh, so that the token can be
@@ -155,7 +165,9 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
         """
         self._token_manager.invalidate_refused_token(refused_token)
 
-    def with_scopes(self, scopes: Sequence[str]) -> "OAuth2ClientCredentialsAuthenticator":
+    def with_scopes(
+        self, scopes: Sequence[str]
+    ) -> "OAuth2ClientCredentialsAuthenticator":
         """This authenticator for one operation's scopes, with that set's own token."""
         if not scopes or set(scopes) == set(self.scopes):
             return self
@@ -184,13 +196,13 @@ class OAuth2ClientCredentialsAuthenticator(BaseAuthenticator, HttpAwareAuthentic
         params, extra_headers = _client_credentials(
             self.client_id, self.client_secret, self.client_auth_method
         )
-        params['grant_type'] = 'client_credentials'
+        params["grant_type"] = "client_credentials"
         if self.scopes:
-            params['scope'] = ' '.join(self.scopes)
+            params["scope"] = " ".join(self.scopes)
         token = self._token_manager.get_access_token(
             self.token_url, params, extra_headers
         )
-        return {'Authorization': f'Bearer {token}'}
+        return {"Authorization": f"Bearer {token}"}
 
     def __repr__(self) -> str:
         """Redacts the client secret so it never leaks into logs or tracebacks.

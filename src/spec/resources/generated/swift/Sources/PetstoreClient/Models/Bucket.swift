@@ -11,16 +11,16 @@ import Foundation
 
 /// Bucket is an enumeration of allowed values.
 public enum Bucket: Int, Codable, Sendable, CaseIterable, CustomStringConvertible {
-    case number0 = 0
-    case number1 = 1
-    case number2 = 2
-    case number4 = 4
-    case number8 = 8
-    case number12 = 12
+  case number0 = 0
+  case number1 = 1
+  case number2 = 2
+  case number4 = 4
+  case number8 = 8
+  case number12 = 12
 
-    /// The wire value (`"active"`, `2`), not the case name, so interpolating
-    /// the enum prints what the server sees.
-    public var description: String {
-        return "\(rawValue)"
-    }
+  /// The wire value (`"active"`, `2`), not the case name, so interpolating
+  /// the enum prints what the server sees.
+  public var description: String {
+    return "\(rawValue)"
+  }
 }

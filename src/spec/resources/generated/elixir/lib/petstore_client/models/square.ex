@@ -107,5 +107,4 @@ defmodule PetstoreClient.Models.Square do
       shape_type: "String.t()"
     }
   end
-
 end

@@ -18,10 +18,8 @@ pub struct ReservedWordFields {
 
 impl ReservedWordFields {
     /// Creates a new ReservedWordFields instance with required parameters.
-    pub fn new(default: String, ) -> Self {
-        Self {
-            default,
-        }
+    pub fn new(default: String) -> Self {
+        Self { default }
     }
 
     /// Returns this value with `default` replaced, every other field kept.

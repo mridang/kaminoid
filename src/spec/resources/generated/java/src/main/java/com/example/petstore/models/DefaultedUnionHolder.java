@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,13 +14,11 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** DefaultedUnionHolder. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = DefaultedUnionHolder.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = DefaultedUnionHolder.Builder.class)
 public class DefaultedUnionHolder {
 
-  /**
-   * The {@code mode} property.
-   */
+  /** The {@code mode} property. */
   @JsonProperty("mode")
   @Nullable
   public final IdOrCode mode;
@@ -34,8 +33,7 @@ public class DefaultedUnionHolder {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private DefaultedUnionHolder(Builder builder) {
     builder.requireNullableProperties();
-    this.mode =
-        builder.mode;
+    this.mode = builder.mode;
   }
 
   /**
@@ -48,8 +46,8 @@ public class DefaultedUnionHolder {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -85,8 +83,7 @@ public class DefaultedUnionHolder {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.

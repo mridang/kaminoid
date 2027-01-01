@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,22 +14,18 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import javax.annotation.Nullable;
 
 /** Packet. */
-
-@com.fasterxml.jackson.annotation.JsonTypeInfo(use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
+@com.fasterxml.jackson.annotation.JsonTypeInfo(
+    use = com.fasterxml.jackson.annotation.JsonTypeInfo.Id.NONE)
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Packet.Builder.class)
 public class Packet extends Parcel {
   /* A subtype reads its own discriminator as an ordinary property, so an absent key falls back to the
    * builder default (the mapping value) instead of failing as a missing type id. */
 
-  /**
-   * The {@code kind} property.
-   */
+  /** The {@code kind} property. */
   @JsonProperty("kind")
   public final String kind;
 
-  /**
-   * The {@code weightKg} property.
-   */
+  /** The {@code weightKg} property. */
   @JsonProperty("weightKg")
   @Nullable
   public final Double weightKg;
@@ -43,10 +40,8 @@ public class Packet extends Parcel {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Packet(Builder builder) {
     builder.requireNullableProperties();
-    this.kind =
-        java.util.Objects.requireNonNull(builder.kind, "kind is required");
-    this.weightKg =
-        builder.weightKg;
+    this.kind = java.util.Objects.requireNonNull(builder.kind, "kind is required");
+    this.weightKg = builder.weightKg;
   }
 
   /**
@@ -59,8 +54,8 @@ public class Packet extends Parcel {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -92,7 +87,8 @@ public class Packet extends Parcel {
      * @return this builder
      */
     @JsonProperty("kind")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder kind(String kind) {
       this.kind = kind;
       return this;
@@ -111,8 +107,7 @@ public class Packet extends Parcel {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -139,7 +134,8 @@ public class Packet extends Parcel {
     if (!(o instanceof Packet other)) {
       return false;
     }
-    return java.util.Objects.equals(this.kind, other.kind) && java.util.Objects.equals(this.weightKg, other.weightKg);
+    return java.util.Objects.equals(this.kind, other.kind)
+        && java.util.Objects.equals(this.weightKg, other.weightKg);
   }
 
   @Override

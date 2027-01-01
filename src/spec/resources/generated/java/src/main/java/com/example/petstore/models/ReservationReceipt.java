@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,8 +15,8 @@ import java.time.OffsetDateTime;
 import javax.annotation.Nullable;
 
 /** ReservationReceipt. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = ReservationReceipt.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = ReservationReceipt.Builder.class)
 public class ReservationReceipt {
 
   /**
@@ -34,9 +35,7 @@ public class ReservationReceipt {
   @JsonProperty("expiresAt")
   public final OffsetDateTime expiresAt;
 
-  /**
-   * The {@code treatment} property.
-   */
+  /** The {@code treatment} property. */
   @JsonProperty("treatment")
   @Nullable
   public final TreatmentChoice treatment;
@@ -58,10 +57,8 @@ public class ReservationReceipt {
     builder.requireNullableProperties();
     this.receiptCode =
         java.util.Objects.requireNonNull(builder.receiptCode, "receiptCode is required");
-    this.expiresAt =
-        java.util.Objects.requireNonNull(builder.expiresAt, "expiresAt is required");
-    this.treatment =
-        builder.treatment;
+    this.expiresAt = java.util.Objects.requireNonNull(builder.expiresAt, "expiresAt is required");
+    this.treatment = builder.treatment;
   }
 
   /**
@@ -74,8 +71,8 @@ public class ReservationReceipt {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -109,7 +106,8 @@ public class ReservationReceipt {
      * @return this builder
      */
     @JsonProperty("receiptCode")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder receiptCode(String receiptCode) {
       this.receiptCode = receiptCode;
       return this;
@@ -122,7 +120,8 @@ public class ReservationReceipt {
      * @return this builder
      */
     @JsonProperty("expiresAt")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder expiresAt(OffsetDateTime expiresAt) {
       this.expiresAt = expiresAt;
       return this;
@@ -141,8 +140,7 @@ public class ReservationReceipt {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -169,7 +167,9 @@ public class ReservationReceipt {
     if (!(o instanceof ReservationReceipt other)) {
       return false;
     }
-    return java.util.Objects.equals(this.receiptCode, other.receiptCode) && java.util.Objects.equals(this.expiresAt, other.expiresAt) && java.util.Objects.equals(this.treatment, other.treatment);
+    return java.util.Objects.equals(this.receiptCode, other.receiptCode)
+        && java.util.Objects.equals(this.expiresAt, other.expiresAt)
+        && java.util.Objects.equals(this.treatment, other.treatment);
   }
 
   @Override

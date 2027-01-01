@@ -17,11 +17,7 @@ class Shipment {
 
   final String? postcode;
 
-  const Shipment({
-    required this.kind,
-    this.customsCode,
-    this.postcode,
-  });
+  const Shipment({required this.kind, this.customsCode, this.postcode});
 
   /// Creates a [Shipment] from a JSON map.
   factory Shipment.fromJson(Map<String, dynamic> json) {
@@ -34,11 +30,14 @@ class Shipment {
       throw missingField(json, 'kind', 'Shipment');
     }
     try {
-    return Shipment(
-      kind: decodeAt('kind', () => json['kind'] as String),
-      customsCode: decodeAt('customsCode', () => json['customsCode'] as String?),
-      postcode: decodeAt('postcode', () => json['postcode'] as String?),
-    );
+      return Shipment(
+        kind: decodeAt('kind', () => json['kind'] as String),
+        customsCode: decodeAt(
+          'customsCode',
+          () => json['customsCode'] as String?,
+        ),
+        postcode: decodeAt('postcode', () => json['postcode'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Shipment', e);
     }
@@ -100,5 +99,6 @@ class Shipment {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Shipment(kind: $kind, customsCode: $customsCode, postcode: $postcode)';
+  String toString() =>
+      'Shipment(kind: $kind, customsCode: $customsCode, postcode: $postcode)';
 }

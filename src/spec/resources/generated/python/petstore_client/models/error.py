@@ -9,25 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int32
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, Int32, hash_model
+
 
 class Error(ApiModel):
     """
     Error
     """
 
-    code: Optional[Int32] = Field(default=None, alias='code')
-    message: Optional[StrictStr] = Field(default=None, alias='message')
+    code: Optional[Int32] = Field(default=None, alias="code")
+    message: Optional[StrictStr] = Field(default=None, alias="message")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -42,13 +37,14 @@ class Error(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 ErrorDict = typing.TypedDict(
-    'ErrorDict',
+    "ErrorDict",
     {
-        'code': 'Optional[Int32]',
-        'message': 'Optional[StrictStr]',
+        "code": "Optional[Int32]",
+        "message": "Optional[StrictStr]",
     },
     total=False,
 )

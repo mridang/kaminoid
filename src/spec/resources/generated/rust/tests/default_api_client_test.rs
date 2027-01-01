@@ -24,7 +24,8 @@ async fn an_https_request_with_certificate_verification_off_is_made() {
     let chasm_url = testcontainers_helper::chasm_https_url();
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(false)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
@@ -47,7 +48,8 @@ async fn makes_https_request_with_custom_ca_cert() {
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(ca_cert)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
@@ -66,14 +68,24 @@ async fn makes_https_request_with_custom_ca_cert() {
 async fn a_pinned_ca_file_holding_only_a_root_accepts_a_server_that_also_sends_the_intermediate() {
     let ca_cert = testcontainers_helper::ca_cert_path();
     let pem = std::fs::read_to_string(ca_cert).expect("readable CA file");
-    assert_eq!(1, pem.matches("BEGIN CERTIFICATE").count(), "the pinned file must hold only the root");
+    assert_eq!(
+        1,
+        pem.matches("BEGIN CERTIFICATE").count(),
+        "the pinned file must hold only the root"
+    );
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(ca_cert)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let resp = client
-        .send_request("GET", &format!("{}/test/echo", testcontainers_helper::chasm_https_url()), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", testcontainers_helper::chasm_https_url()),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("the chain through the intermediate must verify against the pinned root");
     assert_eq!(resp.status_code(), 200);
@@ -96,7 +108,12 @@ async fn the_default_transport_rejects_a_certificate_from_an_untrusted_ca() {
         DefaultApiClient::new(Some(explicit)),
     ] {
         let err = client
-            .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+            .send_request(
+                "GET",
+                &format!("{}/test/echo", chasm_url),
+                &HashMap::new(),
+                None,
+            )
             .await
             .expect_err("an untrusted certificate must be refused");
         let network_err = err
@@ -129,7 +146,8 @@ async fn with_certificate_verification_on_an_address_the_certificate_does_not_na
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(testcontainers_helper::ca_cert_path())
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let result = client
@@ -151,15 +169,33 @@ async fn with_certificate_verification_on_an_address_the_certificate_does_not_na
 async fn a_repeated_response_header_is_returned_as_the_platform_gives_it_in_order() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let resp = DefaultApiClient::new(None)
-        .send_request("GET", &format!("{}/test/response-headers", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/response-headers", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("unexpected error");
 
     assert_eq!(resp.status_code(), 200);
-    assert!(resp.headers().get("x-custom-header").is_some(), "{:?}", resp.headers());
+    assert!(
+        resp.headers().get("x-custom-header").is_some(),
+        "{:?}",
+        resp.headers()
+    );
     let links = resp.headers().get_all("link");
-    assert_eq!(2, links.len(), "expected both Link lines as separate values, got {:?}", links);
-    assert!(links[0].contains("next") && links[1].contains("prev"), "expected both Link entries in order, got {:?}", links);
+    assert_eq!(
+        2,
+        links.len(),
+        "expected both Link lines as separate values, got {:?}",
+        links
+    );
+    assert!(
+        links[0].contains("next") && links[1].contains("prev"),
+        "expected both Link entries in order, got {:?}",
+        links
+    );
 }
 
 /* F1161: a Set-Cookie line is never joined: get_all returns each line, get returns the first. */
@@ -168,13 +204,21 @@ async fn a_repeated_response_header_is_returned_as_the_platform_gives_it_in_orde
 async fn each_set_cookie_response_line_stays_its_own_value_in_order_and_get_returns_the_first() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let resp = DefaultApiClient::new(None)
-        .send_request("GET", &format!("{}/test/response-headers", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/response-headers", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("unexpected error");
 
     let first = "a=1; Expires=Wed, 21 Oct 2026 07:28:00 GMT; Path=/";
     let second = "b=2; Expires=Thu, 22 Oct 2026 07:28:00 GMT; Path=/";
-    assert_eq!(resp.headers().get_all("set-cookie"), vec![first.to_string(), second.to_string()]);
+    assert_eq!(
+        resp.headers().get_all("set-cookie"),
+        vec![first.to_string(), second.to_string()]
+    );
     assert_eq!(resp.headers().get("set-cookie"), Some(first.to_string()));
 }
 
@@ -185,7 +229,8 @@ async fn makes_http_request_through_proxy() {
     let proxy = testcontainers_helper::proxy_url();
     let transport = TransportOptionsBuilder::new()
         .proxy(proxy)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
@@ -241,7 +286,12 @@ async fn with_tls_verification_disabled_a_certificate_that_fails_validation_is_a
         .build()
         .expect("valid transport options");
     let accepted = DefaultApiClient::new(Some(unverified))
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("verification off accepts the fixture certificate");
     assert_eq!(accepted.status_code(), 200);
@@ -251,9 +301,17 @@ async fn with_tls_verification_disabled_a_certificate_that_fails_validation_is_a
         .build()
         .expect("valid transport options");
     let refused = DefaultApiClient::new(Some(verified))
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await;
-    assert!(refused.is_err(), "verification on must refuse the fixture certificate");
+    assert!(
+        refused.is_err(),
+        "verification on must refuse the fixture certificate"
+    );
 }
 
 /* an authenticating proxy that is sent no credentials answers 407 and
@@ -268,14 +326,26 @@ async fn a_proxy_that_requires_credentials_answers_407_when_none_are_sent() {
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let answer = client
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("the proxy answers with a status");
     assert_eq!(answer.status_code(), 407);
     assert!(
-        answer.headers().iter().any(|(name, _)| name.eq_ignore_ascii_case("proxy-authenticate")),
+        answer
+            .headers()
+            .iter()
+            .any(|(name, _)| name.eq_ignore_ascii_case("proxy-authenticate")),
         "the 407 must carry a Proxy-Authenticate challenge, got: {:?}",
-        answer.headers().iter().map(|(name, _)| name).collect::<Vec<_>>()
+        answer
+            .headers()
+            .iter()
+            .map(|(name, _)| name)
+            .collect::<Vec<_>>()
     );
 }
 
@@ -290,7 +360,12 @@ async fn authenticating_proxy_refuses_a_request_without_credentials() {
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let answer = client
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("the proxy answers with a status");
     assert_eq!(answer.status_code(), 407);
@@ -310,7 +385,10 @@ async fn a_configured_ca_bundle_replaces_the_system_trust_store_instead_of_addin
             std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3)).is_ok()
         })
         .unwrap_or(false);
-    assert!(reachable, "example.com:443 must be reachable: the replacement check needs a public CA chain");
+    assert!(
+        reachable,
+        "example.com:443 must be reachable: the replacement check needs a public CA chain"
+    );
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(testcontainers_helper::ca_cert_path())
@@ -320,12 +398,17 @@ async fn a_configured_ca_bundle_replaces_the_system_trust_store_instead_of_addin
         .send_request("GET", "https://example.com/", &HashMap::new(), None)
         .await;
     let err = result.expect_err("a public CA must not be trusted next to a configured CA");
-    assert!(err.downcast_ref::<NetworkException>().is_some(), "expected a NetworkException, got: {}", err);
+    assert!(
+        err.downcast_ref::<NetworkException>().is_some(),
+        "expected a NetworkException, got: {}",
+        err
+    );
 }
 
 #[tokio::test]
 /* bhv: transport093 */
-async fn a_server_certificate_signed_by_another_ca_than_the_configured_one_is_rejected_as_a_network_error() {
+async fn a_server_certificate_signed_by_another_ca_than_the_configured_one_is_rejected_as_a_network_error(
+) {
     use std::net::ToSocketAddrs;
     let reachable = "example.com:443"
         .to_socket_addrs()
@@ -335,7 +418,10 @@ async fn a_server_certificate_signed_by_another_ca_than_the_configured_one_is_re
             std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(3)).is_ok()
         })
         .unwrap_or(false);
-    assert!(reachable, "example.com:443 must be reachable: the replacement check needs a public CA chain");
+    assert!(
+        reachable,
+        "example.com:443 must be reachable: the replacement check needs a public CA chain"
+    );
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(testcontainers_helper::ca_cert_path())
@@ -345,7 +431,11 @@ async fn a_server_certificate_signed_by_another_ca_than_the_configured_one_is_re
         .send_request("GET", "https://example.com/", &HashMap::new(), None)
         .await;
     let err = result.expect_err("a public CA must not be trusted next to a configured CA");
-    assert!(err.downcast_ref::<NetworkException>().is_some(), "expected a NetworkException, got: {}", err);
+    assert!(
+        err.downcast_ref::<NetworkException>().is_some(),
+        "expected a NetworkException, got: {}",
+        err
+    );
 }
 
 // Gap AK (fleet-wide regression guard) — a proxy URL carrying inline userinfo
@@ -364,12 +454,17 @@ async fn a_proxy_url_with_user_and_password_in_its_userinfo_carries_proxy_creden
 
     let transport = TransportOptionsBuilder::new()
         .proxy("http://user:pass@127.0.0.1:3128")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     // TransportOptions must NOT have stripped the userinfo from the proxy URL.
     let proxy = transport.proxy().expect("proxy must be set");
     let parsed = Url::parse(proxy).expect("proxy url must parse");
-    assert_eq!(parsed.username(), "user", "proxy userinfo username must survive");
+    assert_eq!(
+        parsed.username(),
+        "user",
+        "proxy userinfo username must survive"
+    );
     assert_eq!(
         parsed.password(),
         Some("pass"),
@@ -395,7 +490,8 @@ async fn an_https_request_through_a_proxy_with_certificate_verification_off_is_m
     let transport = TransportOptionsBuilder::new()
         .proxy(proxy)
         .verify_ssl(false)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
@@ -413,7 +509,8 @@ async fn times_out_on_slow_endpoint() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .timeout(Some(1000))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let result = client
@@ -434,7 +531,8 @@ async fn the_configured_user_agent_header_is_sent() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .user_agent("MyApp/1.0")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
@@ -446,8 +544,10 @@ async fn the_configured_user_agent_header_is_sent() {
     /* chasm's echo envelope lowercases all header keys in the `headers` map. */
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
-    let ua = h.get("user-agent")
-        .and_then(|v| v.as_str()).expect("missing User-Agent");
+    let ua = h
+        .get("user-agent")
+        .and_then(|v| v.as_str())
+        .expect("missing User-Agent");
     assert_eq!(ua, "MyApp/1.0");
 }
 
@@ -457,7 +557,8 @@ async fn injects_request_id_header() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .inject_request_id(true)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
@@ -467,7 +568,8 @@ async fn injects_request_id_header() {
 
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
-    let request_id = h.get("x-request-id")
+    let request_id = h
+        .get("x-request-id")
         .and_then(|v| v.as_str())
         .expect("missing X-Request-ID");
     assert!(!request_id.is_empty());
@@ -485,7 +587,8 @@ async fn includes_transport_default_headers() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .default_header("X-Custom", "custom-value")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
@@ -495,8 +598,10 @@ async fn includes_transport_default_headers() {
 
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
-    let v = h.get("x-custom")
-        .and_then(|v| v.as_str()).expect("missing X-Custom");
+    let v = h
+        .get("x-custom")
+        .and_then(|v| v.as_str())
+        .expect("missing X-Custom");
     assert_eq!(v, "custom-value");
 }
 
@@ -506,7 +611,8 @@ async fn caller_headers_override_transport_defaults() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .default_header("Accept", "text/plain")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let mut headers = HashMap::new();
     headers.insert("Accept".to_string(), "application/json".to_string());
@@ -517,8 +623,10 @@ async fn caller_headers_override_transport_defaults() {
 
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
-    let v = h.get("accept")
-        .and_then(|v| v.as_str()).expect("missing Accept");
+    let v = h
+        .get("accept")
+        .and_then(|v| v.as_str())
+        .expect("missing Accept");
     assert_eq!(v, "application/json");
 }
 
@@ -528,11 +636,17 @@ async fn follows_redirects_when_enabled() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
-        .send_request("GET", &format!("{}/test/redirect/302", chasm_url), &headers, None)
+        .send_request(
+            "GET",
+            &format!("{}/test/redirect/302", chasm_url),
+            &headers,
+            None,
+        )
         .await
         .expect("unexpected error");
 
@@ -548,11 +662,17 @@ async fn a_redirect_response_is_returned_to_the_caller_when_following_redirects_
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(false)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let headers = HashMap::new();
     let resp = client
-        .send_request("GET", &format!("{}/test/redirect/302", chasm_url), &headers, None)
+        .send_request(
+            "GET",
+            &format!("{}/test/redirect/302", chasm_url),
+            &headers,
+            None,
+        )
         .await
         .expect("unexpected error");
 
@@ -567,7 +687,8 @@ async fn a_303_redirect_switches_the_method_to_get_and_drops_the_body() {
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
         .max_redirects(Some(5))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let mut headers = HashMap::new();
     headers.insert("Content-Type".to_string(), "application/json".to_string());
@@ -625,7 +746,8 @@ async fn a_303_redirect_switches_the_method_to_get_and_drops_the_body() {
 /// refused).
 #[tokio::test]
 /* bhv: redirects001 */
-async fn a_302_from_https_to_http_with_a_body_is_refused_because_the_body_is_never_replayed_in_plain_text() {
+async fn a_302_from_https_to_http_with_a_body_is_refused_because_the_body_is_never_replayed_in_plain_text(
+) {
     use reqwest::Url;
 
     let https = Url::parse("https://example.com/x").expect("valid https url");
@@ -729,7 +851,8 @@ async fn a_multipart_body_is_replayed_on_a_307_redirect() {
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
         .max_redirects(Some(5))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
 
     let fields: Vec<(String, petstore::api_client::MultipartValue)> = vec![
@@ -739,7 +862,9 @@ async fn a_multipart_body_is_replayed_on_a_307_redirect() {
         ),
         (
             "file".to_string(),
-            petstore::api_client::MultipartValue::File(petstore::body_source::BodySource::from_bytes(b"file-content-bytes".to_vec())),
+            petstore::api_client::MultipartValue::File(
+                petstore::body_source::BodySource::from_bytes(b"file-content-bytes".to_vec()),
+            ),
         ),
     ];
     let body = petstore::api_client::RequestBody::Multipart(fields);
@@ -759,9 +884,16 @@ async fn a_multipart_body_is_replayed_on_a_307_redirect() {
 
     assert_eq!(resp.status_code(), 200);
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
-    assert_eq!(json["method"], "POST", "follow-up request method must remain POST");
+    assert_eq!(
+        json["method"], "POST",
+        "follow-up request method must remain POST"
+    );
     let echoed_body = json["body"].as_str().unwrap_or("");
-    assert!(!echoed_body.is_empty(), "redirect target must echo a non-empty replayed body, got: {:?}", json);
+    assert!(
+        !echoed_body.is_empty(),
+        "redirect target must echo a non-empty replayed body, got: {:?}",
+        json
+    );
 }
 
 /// retries_046: a 307 that keeps the scheme resends the request body unchanged.
@@ -772,7 +904,8 @@ async fn a_request_body_is_resent_unchanged_when_a_307_redirect_keeps_the_same_s
     let transport = TransportOptionsBuilder::new()
         .follow_redirects(true)
         .max_redirects(Some(5))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let body = petstore::api_client::RequestBody::Bytes(br#"{"a":1}"#.to_vec());
 
@@ -803,10 +936,19 @@ async fn respects_max_redirects_limit() {
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let err = client
-        .send_request("GET", &format!("{}/test/redirect/302", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/redirect/302", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect_err("a redirect beyond the cap must be refused");
-    assert!(err.to_string().contains("Too many redirects (exceeded 0)"), "got: {}", err);
+    assert!(
+        err.to_string().contains("Too many redirects (exceeded 0)"),
+        "got: {}",
+        err
+    );
 }
 
 // One client instance is shared by 50 tasks spawned at once on a multi-thread
@@ -815,7 +957,8 @@ async fn respects_max_redirects_limit() {
 // got it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 /* bhv: transport800 */
-async fn one_client_shared_by_50_concurrent_calls_returns_each_call_the_response_to_its_own_request() {
+async fn one_client_shared_by_50_concurrent_calls_returns_each_call_the_response_to_its_own_request(
+) {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let client = std::sync::Arc::new(DefaultApiClient::new(None));
     let tasks: Vec<_> = (0..50)
@@ -830,8 +973,12 @@ async fn one_client_shared_by_50_concurrent_calls_returns_each_call_the_response
                     .await
                     .expect("unexpected error");
                 assert_eq!(resp.status_code(), 200);
-                let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
-                json["headers"]["x-call-id"].as_str().unwrap_or_default().to_string()
+                let json: serde_json::Value =
+                    serde_json::from_str(resp.body()).expect("invalid json");
+                json["headers"]["x-call-id"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string()
             })
         })
         .collect();
@@ -876,7 +1023,8 @@ async fn concurrent_requests_do_not_share_their_redirect_budget() {
     let transport_a = TransportOptionsBuilder::new()
         .follow_redirects(true)
         .max_redirects(Some(1))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client_a = DefaultApiClient::new(Some(transport_a));
     let headers = HashMap::new();
     let f_redirecting = client_a.send_request(
@@ -885,12 +1033,7 @@ async fn concurrent_requests_do_not_share_their_redirect_budget() {
         &headers,
         None,
     );
-    let f_plain = client_a.send_request(
-        "GET",
-        &format!("{}/test/echo", chasm_url),
-        &headers,
-        None,
-    );
+    let f_plain = client_a.send_request("GET", &format!("{}/test/echo", chasm_url), &headers, None);
     let (r_redirecting, r_plain) = tokio::join!(f_redirecting, f_plain);
     let r_redirecting = r_redirecting.expect("redirect-following request must succeed");
     let r_plain = r_plain.expect("concurrent no-redirect request must succeed");
@@ -912,7 +1055,8 @@ async fn concurrent_requests_do_not_share_their_redirect_budget() {
     let transport_b = TransportOptionsBuilder::new()
         .follow_redirects(true)
         .max_redirects(Some(0))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client_b = DefaultApiClient::new(Some(transport_b));
     let f_over_limit = client_b.send_request(
         "GET",
@@ -920,12 +1064,8 @@ async fn concurrent_requests_do_not_share_their_redirect_budget() {
         &headers,
         None,
     );
-    let f_within_limit = client_b.send_request(
-        "GET",
-        &format!("{}/test/echo", chasm_url),
-        &headers,
-        None,
-    );
+    let f_within_limit =
+        client_b.send_request("GET", &format!("{}/test/echo", chasm_url), &headers, None);
     let (r_over_limit, r_within_limit) = tokio::join!(f_over_limit, f_within_limit);
     let err = r_over_limit.expect_err("the request exceeding the redirect cap must be refused");
     assert!(
@@ -933,8 +1073,8 @@ async fn concurrent_requests_do_not_share_their_redirect_budget() {
         "expected a 'too many redirects' refusal, got: {}",
         err
     );
-    let r_within_limit =
-        r_within_limit.expect("the concurrent no-redirect request must NOT inherit the other's refusal");
+    let r_within_limit = r_within_limit
+        .expect("the concurrent no-redirect request must NOT inherit the other's refusal");
     assert_eq!(
         r_within_limit.status_code(),
         200,
@@ -966,27 +1106,46 @@ async fn close_releases_underlying_client() {
 async fn sends_multipart_form_data() {
     let chasm_url = testcontainers_helper::chasm_http_url();
     let body = petstore::api_client::RequestBody::Multipart(vec![
-        ("description".to_string(), petstore::api_client::MultipartValue::Text("A test file".to_string())),
+        (
+            "description".to_string(),
+            petstore::api_client::MultipartValue::Text("A test file".to_string()),
+        ),
         (
             "file".to_string(),
-            petstore::api_client::MultipartValue::File(petstore::body_source::BodySource::from_bytes(
-                b"file content".to_vec(),
-            )),
+            petstore::api_client::MultipartValue::File(
+                petstore::body_source::BodySource::from_bytes(b"file content".to_vec()),
+            ),
         ),
     ]);
 
     let resp = DefaultApiClient::new(None)
-        .send_request("POST", &format!("{}/test/echo", chasm_url), &HashMap::new(), Some(&body))
+        .send_request(
+            "POST",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            Some(&body),
+        )
         .await
         .expect("the echo answers");
 
     let echoed: serde_json::Value = serde_json::from_str(resp.body()).expect("a JSON envelope");
-    let content_type = echoed["headers"]["content-type"].as_str().expect("a content type");
-    assert!(content_type.starts_with("multipart/form-data; boundary="), "{content_type}");
+    let content_type = echoed["headers"]["content-type"]
+        .as_str()
+        .expect("a content type");
+    assert!(
+        content_type.starts_with("multipart/form-data; boundary="),
+        "{content_type}"
+    );
     let sent = echoed["body"].as_str().expect("the echoed body");
-    assert!(sent.contains("Content-Disposition: form-data; name=\"description\""), "{sent}");
+    assert!(
+        sent.contains("Content-Disposition: form-data; name=\"description\""),
+        "{sent}"
+    );
     assert!(sent.contains("A test file"), "{sent}");
-    assert!(sent.contains("Content-Disposition: form-data; name=\"file\""), "{sent}");
+    assert!(
+        sent.contains("Content-Disposition: form-data; name=\"file\""),
+        "{sent}"
+    );
     assert!(sent.contains("file content"), "{sent}");
 }
 
@@ -1004,11 +1163,20 @@ async fn decompresses_gzip_response() {
     let mut headers = HashMap::new();
     headers.insert("Accept-Encoding".to_string(), "gzip".to_string());
     let resp = client
-        .send_request("GET", &format!("{}/test/compressed/gzip", chasm_url), &headers, None)
+        .send_request(
+            "GET",
+            &format!("{}/test/compressed/gzip", chasm_url),
+            &headers,
+            None,
+        )
         .await
         .expect("unexpected error");
     assert_eq!(resp.status_code(), 200);
-    assert!(resp.body().contains("userId"), "expected decompressed body, got: {}", resp.body());
+    assert!(
+        resp.body().contains("userId"),
+        "expected decompressed body, got: {}",
+        resp.body()
+    );
     /* D92: the headers describe the decoded body the caller received. */
     assert_eq!(None, resp.headers().get("content-encoding"));
     assert!(resp.headers().get("content-length").is_none());
@@ -1022,11 +1190,20 @@ async fn a_br_response_is_decoded_with_the_sdk_codec_where_available_or_a_regist
     let mut headers = HashMap::new();
     headers.insert("Accept-Encoding".to_string(), "br".to_string());
     let resp = client
-        .send_request("GET", &format!("{}/test/compressed/br", chasm_url), &headers, None)
+        .send_request(
+            "GET",
+            &format!("{}/test/compressed/br", chasm_url),
+            &headers,
+            None,
+        )
         .await
         .expect("unexpected error");
     assert_eq!(resp.status_code(), 200);
-    assert!(resp.body().contains("userId"), "expected decompressed body, got: {}", resp.body());
+    assert!(
+        resp.body().contains("userId"),
+        "expected decompressed body, got: {}",
+        resp.body()
+    );
     assert_eq!(None, resp.headers().get("content-encoding"));
     assert!(resp.headers().get("content-length").is_none());
 }
@@ -1039,11 +1216,20 @@ async fn a_zstd_response_body_is_decompressed() {
     let mut headers = HashMap::new();
     headers.insert("Accept-Encoding".to_string(), "zstd".to_string());
     let resp = client
-        .send_request("GET", &format!("{}/test/compressed/zstd", chasm_url), &headers, None)
+        .send_request(
+            "GET",
+            &format!("{}/test/compressed/zstd", chasm_url),
+            &headers,
+            None,
+        )
         .await
         .expect("unexpected error");
     assert_eq!(resp.status_code(), 200);
-    assert!(resp.body().contains("userId"), "expected decompressed body, got: {}", resp.body());
+    assert!(
+        resp.body().contains("userId"),
+        "expected decompressed body, got: {}",
+        resp.body()
+    );
     assert_eq!(None, resp.headers().get("content-encoding"));
     assert!(resp.headers().get("content-length").is_none());
 }
@@ -1078,7 +1264,8 @@ async fn post_with_null_body_sends_content_length_zero() {
 /* D330: only a method that is expected to carry a body declares the zero length. */
 #[tokio::test]
 /* bhv: headers810 */
-async fn a_request_without_a_body_carries_no_content_length_unless_its_method_is_post_put_or_patch() {
+async fn a_request_without_a_body_carries_no_content_length_unless_its_method_is_post_put_or_patch()
+{
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let url = format!("http://{}/items", listener.local_addr().unwrap());
     let seen = std::thread::spawn(move || {
@@ -1087,11 +1274,16 @@ async fn a_request_without_a_body_carries_no_content_length_unless_its_method_is
             let mut stream = stream.unwrap();
             let mut head = Vec::new();
             let mut byte = [0u8; 1];
-            while !head.ends_with(b"\r\n\r\n") && std::io::Read::read(&mut stream, &mut byte).unwrap() == 1 {
+            while !head.ends_with(b"\r\n\r\n")
+                && std::io::Read::read(&mut stream, &mut byte).unwrap() == 1
+            {
                 head.push(byte[0]);
             }
             let head = String::from_utf8(head).unwrap().to_lowercase();
-            let length = head.lines().find(|line| line.starts_with("content-length")).map(str::to_string);
+            let length = head
+                .lines()
+                .find(|line| line.starts_with("content-length"))
+                .map(str::to_string);
             lengths.push(length);
             let _ = std::io::Write::write_all(
                 &mut stream,
@@ -1102,9 +1294,15 @@ async fn a_request_without_a_body_carries_no_content_length_unless_its_method_is
     });
     let client = DefaultApiClient::new(None);
     for method in ["GET", "DELETE", "OPTIONS", "POST"] {
-        client.send_request(method, &url, &HashMap::new(), None).await.expect("unexpected error");
+        client
+            .send_request(method, &url, &HashMap::new(), None)
+            .await
+            .expect("unexpected error");
     }
-    assert_eq!(seen.join().unwrap(), vec![None, None, None, Some("content-length: 0".to_string())]);
+    assert_eq!(
+        seen.join().unwrap(),
+        vec![None, None, None, Some("content-length: 0".to_string())]
+    );
 }
 
 /* F405: a caller-supplied reqwest::Client is the transport. The mock server
@@ -1129,7 +1327,10 @@ async fn a_client_built_around_a_caller_supplied_transport_sends_its_requests_th
     });
 
     let mut default_headers = reqwest::header::HeaderMap::new();
-    default_headers.insert("x-supplied-client", reqwest::header::HeaderValue::from_static("yes"));
+    default_headers.insert(
+        "x-supplied-client",
+        reqwest::header::HeaderValue::from_static("yes"),
+    );
     let supplied = reqwest::Client::builder()
         .default_headers(default_headers)
         .redirect(reqwest::redirect::Policy::none())
@@ -1142,14 +1343,30 @@ async fn a_client_built_around_a_caller_supplied_transport_sends_its_requests_th
     let client = DefaultApiClient::with_client(supplied, Some(transport)).expect("no conflict");
 
     let resp = client
-        .send_request("GET", &format!("http://{}/probe", addr), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("http://{}/probe", addr),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("request through the supplied client");
     assert_eq!(resp.status_code(), 200);
 
-    let raw = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("request captured").to_lowercase();
-    assert!(raw.contains("x-supplied-client: yes"), "supplied client header missing: {}", raw);
-    assert!(raw.contains("user-agent: sdk-agent/1.0"), "SDK user agent missing: {}", raw);
+    let raw = rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("request captured")
+        .to_lowercase();
+    assert!(
+        raw.contains("x-supplied-client: yes"),
+        "supplied client header missing: {}",
+        raw
+    );
+    assert!(
+        raw.contains("user-agent: sdk-agent/1.0"),
+        "SDK user agent missing: {}",
+        raw
+    );
 }
 
 /* F405: closing the SDK client never shuts down a caller-supplied client; the
@@ -1175,7 +1392,11 @@ async fn closing_the_sdk_client_does_not_close_an_http_client_or_session_the_cal
     assert!(supplied.get(&url).send().await.is_ok());
     client.close();
     assert!(client.is_closed());
-    let response = supplied.get(&url).send().await.expect("the supplied client must still send");
+    let response = supplied
+        .get(&url)
+        .send()
+        .await
+        .expect("the supplied client must still send");
     assert_eq!(200, response.status().as_u16());
 }
 
@@ -1185,7 +1406,9 @@ async fn closing_the_sdk_client_does_not_close_an_http_client_or_session_the_cal
 fn a_supplied_http_client_conflicts_with_sdk_proxy_and_tls_settings() {
     let ca_path = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/certs/ca.pem");
     let options = [
-        TransportOptionsBuilder::new().proxy("http://proxy.invalid:3128").build(),
+        TransportOptionsBuilder::new()
+            .proxy("http://proxy.invalid:3128")
+            .build(),
         TransportOptionsBuilder::new().verify_ssl(false).build(),
         TransportOptionsBuilder::new().ca_cert_path(ca_path).build(),
     ];
@@ -1193,7 +1416,11 @@ fn a_supplied_http_client_conflicts_with_sdk_proxy_and_tls_settings() {
         let transport = built.expect("valid transport options");
         match DefaultApiClient::with_client(reqwest::Client::new(), Some(transport)) {
             Err(ConfigurationException::InvalidArgument(message)) => {
-                assert!(message.contains("A supplied reqwest::Client"), "unexpected message: {}", message);
+                assert!(
+                    message.contains("A supplied reqwest::Client"),
+                    "unexpected message: {}",
+                    message
+                );
             }
             Err(other) => panic!("expected InvalidArgument, got {:?}", other),
             Ok(_) => panic!("expected a conflict error, got a client"),
@@ -1202,7 +1429,9 @@ fn a_supplied_http_client_conflicts_with_sdk_proxy_and_tls_settings() {
 }
 
 /// Starts a local server that counts the connections it accepts and answers each one after `delay_ms`.
-fn start_counting_server(delay_ms: u64) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+fn start_counting_server(
+    delay_ms: u64,
+) -> (String, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("failed to bind");
     let url = format!("http://{}/", listener.local_addr().unwrap());
     let accepted = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
@@ -1245,7 +1474,9 @@ fn supplying_your_own_http_client_with_sdk_proxy_or_tls_settings_is_a_conflict()
             Err(other) => panic!("expected InvalidArgument, got {:?}", other),
             Ok(_) => panic!("expected a conflict error, got options"),
         }
-        let options = setting(TransportOptionsBuilder::new(), ca_path).build().expect("valid transport options");
+        let options = setting(TransportOptionsBuilder::new(), ca_path)
+            .build()
+            .expect("valid transport options");
         match DefaultApiClient::with_client(reqwest::Client::new(), Some(options)) {
             Err(ConfigurationException::InvalidArgument(message)) => assert_eq!(expected, message),
             Err(other) => panic!("expected InvalidArgument, got {:?}", other),
@@ -1278,7 +1509,8 @@ async fn a_client_built_with_a_caller_supplied_http_transport_sends_its_requests
 /// After close, a new request fails with a closed-client error and never reaches the network.
 #[tokio::test]
 /* bhv: lifecycle043 */
-async fn after_close_a_new_request_fails_with_a_closed_client_error_and_never_reaches_the_network() {
+async fn after_close_a_new_request_fails_with_a_closed_client_error_and_never_reaches_the_network()
+{
     let (url, accepted) = start_counting_server(0);
     let client = DefaultApiClient::new(None);
     client.close();
@@ -1299,7 +1531,11 @@ async fn a_request_in_flight_when_the_client_is_closed_retries_included_still_co
     let in_flight = {
         let client = client.clone();
         let url = url.clone();
-        tokio::spawn(async move { client.send_request("GET", &url, &HashMap::new(), None).await })
+        tokio::spawn(async move {
+            client
+                .send_request("GET", &url, &HashMap::new(), None)
+                .await
+        })
     };
     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
     client.close();
@@ -1312,58 +1548,99 @@ async fn a_request_in_flight_when_the_client_is_closed_retries_included_still_co
 
 #[tokio::test]
 /* bhv: misc266 */
-async fn default_headers_the_caller_supplies_replace_the_sdk_user_agent_and_request_id_on_the_wire() {
+async fn default_headers_the_caller_supplies_replace_the_sdk_user_agent_and_request_id_on_the_wire()
+{
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .user_agent("SdkDefault/1.0")
         .inject_request_id(true)
         .default_header("USER-agent", "Caller/2.0")
         .default_header("x-REQUEST-id", "caller-request-7")
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let resp = client
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("unexpected error");
 
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
     let h = &json["headers"];
-    assert_eq!(h.get("user-agent").and_then(|v| v.as_str()), Some("Caller/2.0"));
-    assert_eq!(h.get("x-request-id").and_then(|v| v.as_str()), Some("caller-request-7"));
+    assert_eq!(
+        h.get("user-agent").and_then(|v| v.as_str()),
+        Some("Caller/2.0")
+    );
+    assert_eq!(
+        h.get("x-request-id").and_then(|v| v.as_str()),
+        Some("caller-request-7")
+    );
 }
 
 #[tokio::test]
 /* bhv: misc269 */
-async fn a_self_signed_endpoint_is_reached_when_certificate_verification_is_off_and_rejected_when_on() {
+async fn a_self_signed_endpoint_is_reached_when_certificate_verification_is_off_and_rejected_when_on(
+) {
     let chasm_url = testcontainers_helper::chasm_https_url();
     let off = TransportOptionsBuilder::new()
         .verify_ssl(false)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let on = TransportOptionsBuilder::new()
         .verify_ssl(true)
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
 
     let reached = DefaultApiClient::new(Some(off))
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("self-signed endpoint must be reached with verification off");
     assert_eq!(reached.status_code(), 200);
 
     let refused = DefaultApiClient::new(Some(on))
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await;
-    assert!(refused.is_err(), "self-signed endpoint must be rejected with verification on");
+    assert!(
+        refused.is_err(),
+        "self-signed endpoint must be rejected with verification on"
+    );
 }
 #[tokio::test]
 /* bhv: misc267 */
-async fn a_caller_supplied_http_clients_own_default_headers_are_sent_on_the_wire_with_each_request() {
+async fn a_caller_supplied_http_clients_own_default_headers_are_sent_on_the_wire_with_each_request()
+{
     let chasm_url = testcontainers_helper::chasm_http_url();
     let mut defaults = reqwest::header::HeaderMap::new();
-    defaults.insert("x-pool-default", reqwest::header::HeaderValue::from_static("yes"));
-    let http = reqwest::Client::builder().default_headers(defaults).build().expect("valid client");
+    defaults.insert(
+        "x-pool-default",
+        reqwest::header::HeaderValue::from_static("yes"),
+    );
+    let http = reqwest::Client::builder()
+        .default_headers(defaults)
+        .build()
+        .expect("valid client");
     let client = DefaultApiClient::with_client(http, None).expect("valid client");
     let resp = client
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("unexpected error");
     let json: serde_json::Value = serde_json::from_str(resp.body()).expect("invalid json");
@@ -1372,14 +1649,20 @@ async fn a_caller_supplied_http_clients_own_default_headers_are_sent_on_the_wire
 
 #[tokio::test]
 /* bhv: misc268 */
-async fn a_server_certificate_from_a_trusted_ca_is_still_rejected_when_the_hostname_does_not_match() {
+async fn a_server_certificate_from_a_trusted_ca_is_still_rejected_when_the_hostname_does_not_match()
+{
     use std::net::ToSocketAddrs;
     let https_url = testcontainers_helper::chasm_https_url();
     let (host, port) = https_url
         .trim_start_matches("https://")
         .rsplit_once(':')
         .expect("the https url must carry a port");
-    let ip = (host, 0u16).to_socket_addrs().expect("the fixture host resolves").next().expect("an address").ip();
+    let ip = (host, 0u16)
+        .to_socket_addrs()
+        .expect("the fixture host resolves")
+        .next()
+        .expect("an address")
+        .ip();
     let transport = TransportOptionsBuilder::new()
         .verify_ssl(true)
         .ca_cert_path(testcontainers_helper::ca_cert_path())
@@ -1387,22 +1670,38 @@ async fn a_server_certificate_from_a_trusted_ca_is_still_rejected_when_the_hostn
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let err = client
-        .send_request("GET", &format!("https://{}:{}/test/echo", ip, port), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("https://{}:{}/test/echo", ip, port),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect_err("a certificate for another host must be rejected");
-    assert!(err.downcast_ref::<petstore::NetworkException>().is_some(), "{}", err);
+    assert!(
+        err.downcast_ref::<petstore::NetworkException>().is_some(),
+        "{}",
+        err
+    );
 }
 
 #[tokio::test]
 /* bhv: misc271 */
 async fn with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy_variable_is_set() {
     let chasm_url = testcontainers_helper::chasm_http_url();
-    if !in_process_with_dead_proxy("with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy_variable_is_set") {
+    if !in_process_with_dead_proxy(
+        "with_no_proxy_configured_the_client_connects_directly_even_when_a_proxy_variable_is_set",
+    ) {
         return;
     }
     let client = DefaultApiClient::new(None);
     let resp = client
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("a direct connection must succeed");
     assert_eq!(200, resp.status_code());
@@ -1419,7 +1718,12 @@ async fn credentials_in_the_proxy_url_are_accepted_by_an_authenticating_proxy_en
         .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let resp = client
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("the proxy must accept the credentials");
     assert_eq!(200, resp.status_code());
@@ -1433,10 +1737,17 @@ async fn a_multipart_form_upload_sends_its_file_part_with_the_file_content_in_th
     let client = DefaultApiClient::new(None);
     let body = petstore::api_client::RequestBody::Multipart(vec![(
         "file".to_string(),
-        petstore::api_client::MultipartValue::File(petstore::body_source::BodySource::from_bytes(b"file content".to_vec())),
+        petstore::api_client::MultipartValue::File(petstore::body_source::BodySource::from_bytes(
+            b"file content".to_vec(),
+        )),
     )]);
     let resp = client
-        .send_request("POST", &format!("{}/test/echo", chasm_url), &HashMap::new(), Some(&body))
+        .send_request(
+            "POST",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            Some(&body),
+        )
         .await
         .expect("unexpected error");
     assert!(resp.body().contains("file content"), "{}", resp.body());
@@ -1449,12 +1760,20 @@ async fn a_per_call_timeout_longer_than_the_client_timeout_lets_a_slow_response_
     let chasm_url = testcontainers_helper::chasm_http_url();
     let transport = TransportOptionsBuilder::new()
         .timeout(Some(1000))
-        .build().expect("valid transport options");
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
-    let options = petstore::api_client::RequestOptions::new()
-        .deadline(Some(std::time::Instant::now() + std::time::Duration::from_secs(60)));
+    let options = petstore::api_client::RequestOptions::new().deadline(Some(
+        std::time::Instant::now() + std::time::Duration::from_secs(60),
+    ));
     let resp = client
-        .send_request_with_options("GET", &format!("{}/test/slow", chasm_url), &HashMap::new(), None, &options)
+        .send_request_with_options(
+            "GET",
+            &format!("{}/test/slow", chasm_url),
+            &HashMap::new(),
+            None,
+            &options,
+        )
         .await
         .expect("the longer per-call budget lets the slow response finish");
     assert_eq!(resp.status_code(), 200);
@@ -1466,13 +1785,24 @@ async fn a_per_call_timeout_longer_than_the_client_timeout_lets_a_slow_response_
 /* bhv: misc038 */
 async fn with_no_ca_certificate_configured_certificates_are_verified_against_the_platform_store() {
     let chasm_url = testcontainers_helper::chasm_https_url();
-    let transport = TransportOptionsBuilder::new().build().expect("valid transport options");
+    let transport = TransportOptionsBuilder::new()
+        .build()
+        .expect("valid transport options");
     let client = DefaultApiClient::new(Some(transport));
     let err = client
-        .send_request("GET", &format!("{}/test/echo", chasm_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", chasm_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect_err("the platform trust store must not accept the fixture CA");
-    assert!(err.downcast_ref::<NetworkException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<NetworkException>().is_some(),
+        "got: {}",
+        err
+    );
 }
 
 /* The HTTP/2 front of the mock server (fixtures/http2/nginx.conf), trusted through the
@@ -1489,12 +1819,23 @@ fn alpn_client(builder: TransportOptionsBuilder) -> DefaultApiClient {
  * server's echo names the same one. */
 async fn protocol_of(client: &DefaultApiClient, base_url: &str) -> String {
     let response = client
-        .send_request("GET", &format!("{}/test/echo", base_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", base_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("the request succeeds");
-    let protocol = response.headers().get("x-protocol").expect("the front names the protocol");
+    let protocol = response
+        .headers()
+        .get("x-protocol")
+        .expect("the front names the protocol");
     let echo: serde_json::Value = serde_json::from_str(response.body()).expect("invalid json");
-    assert_eq!(Some(protocol.as_str()), echo["headers"]["x-protocol"].as_str());
+    assert_eq!(
+        Some(protocol.as_str()),
+        echo["headers"]["x-protocol"].as_str()
+    );
     protocol
 }
 
@@ -1502,14 +1843,20 @@ async fn protocol_of(client: &DefaultApiClient, base_url: &str) -> String {
 /* bhv: alpn001 */
 async fn a_call_to_a_server_that_offers_http2_over_tls_uses_http2() {
     let client = alpn_client(alpn_options());
-    assert_eq!("HTTP/2.0", protocol_of(&client, testcontainers_helper::http2_url()).await);
+    assert_eq!(
+        "HTTP/2.0",
+        protocol_of(&client, testcontainers_helper::http2_url()).await
+    );
 }
 
 #[tokio::test]
 /* bhv: alpn002 */
 async fn a_call_to_a_server_that_offers_only_http11_over_tls_uses_http11_and_succeeds() {
     let client = alpn_client(alpn_options());
-    assert_eq!("HTTP/1.1", protocol_of(&client, testcontainers_helper::http1_tls_url()).await);
+    assert_eq!(
+        "HTTP/1.1",
+        protocol_of(&client, testcontainers_helper::http1_tls_url()).await
+    );
 }
 
 #[tokio::test]
@@ -1519,18 +1866,30 @@ async fn a_plain_http_call_uses_http11() {
     let base_url = testcontainers_helper::http2_plain_url();
     assert_eq!("HTTP/1.1", protocol_of(&client, base_url).await);
     let response = client
-        .send_request("GET", &format!("{}/test/echo", base_url), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", base_url),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("the request succeeds");
     let echo: serde_json::Value = serde_json::from_str(response.body()).expect("invalid json");
-    assert!(echo["headers"]["upgrade"].is_null(), "no h2c upgrade may be offered: {}", response.body());
+    assert!(
+        echo["headers"]["upgrade"].is_null(),
+        "no h2c upgrade may be offered: {}",
+        response.body()
+    );
 }
 
 #[tokio::test]
 /* bhv: alpn004 */
 async fn with_http1only_set_a_call_to_a_server_that_offers_http2_uses_http11() {
     let client = alpn_client(alpn_options().http1_only(true));
-    assert_eq!("HTTP/1.1", protocol_of(&client, testcontainers_helper::http2_url()).await);
+    assert_eq!(
+        "HTTP/1.1",
+        protocol_of(&client, testcontainers_helper::http2_url()).await
+    );
 }
 
 #[tokio::test]
@@ -1538,13 +1897,29 @@ async fn with_http1only_set_a_call_to_a_server_that_offers_http2_uses_http11() {
 async fn a_header_of_an_http2_response_is_found_by_its_name_in_any_case() {
     let client = alpn_client(alpn_options());
     let response = client
-        .send_request("GET", &format!("{}/test/echo", testcontainers_helper::http2_url()), &HashMap::new(), None)
+        .send_request(
+            "GET",
+            &format!("{}/test/echo", testcontainers_helper::http2_url()),
+            &HashMap::new(),
+            None,
+        )
         .await
         .expect("the request succeeds");
     for name in ["x-protocol", "X-Protocol", "X-PROTOCOL"] {
-        assert_eq!(Some("HTTP/2.0".to_string()), response.headers().get(name), "{}", name);
+        assert_eq!(
+            Some("HTTP/2.0".to_string()),
+            response.headers().get(name),
+            "{}",
+            name
+        );
     }
-    assert!(response.headers().iter().all(|(name, _)| !name.starts_with(':')), "no pseudo-header");
+    assert!(
+        response
+            .headers()
+            .iter()
+            .all(|(name, _)| !name.starts_with(':')),
+        "no pseudo-header"
+    );
 }
 
 #[tokio::test]
@@ -1553,8 +1928,9 @@ async fn a_call_that_exceeds_its_timeout_over_http2_fails_alone_and_a_call_besid
     let base_url = testcontainers_helper::http2_url();
     let client = alpn_client(alpn_options());
     protocol_of(&client, base_url).await;
-    let options = petstore::api_client::RequestOptions::new()
-        .deadline(Some(std::time::Instant::now() + std::time::Duration::from_millis(500)));
+    let options = petstore::api_client::RequestOptions::new().deadline(Some(
+        std::time::Instant::now() + std::time::Duration::from_millis(500),
+    ));
     let url = format!("{}/test/slow", base_url);
     let headers = HashMap::new();
     let (slow, protocol) = tokio::join!(
@@ -1563,7 +1939,11 @@ async fn a_call_that_exceeds_its_timeout_over_http2_fails_alone_and_a_call_besid
     );
     assert_eq!("HTTP/2.0", protocol);
     let err = slow.expect_err("the slow call times out");
-    assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<NetworkTimeoutException>().is_some(),
+        "got: {}",
+        err
+    );
     protocol_of(&client, base_url).await;
 }
 
@@ -1574,7 +1954,8 @@ async fn cancelling_one_call_over_http2_leaves_a_call_beside_it_to_succeed() {
     let client = alpn_client(alpn_options());
     protocol_of(&client, base_url).await;
     let token = tokio_util::sync::CancellationToken::new();
-    let options = petstore::api_client::RequestOptions::new().cancellation_token(Some(token.clone()));
+    let options =
+        petstore::api_client::RequestOptions::new().cancellation_token(Some(token.clone()));
     let url = format!("{}/test/slow", base_url);
     let headers = HashMap::new();
     let (slow, protocol, ()) = tokio::join!(
@@ -1587,7 +1968,11 @@ async fn cancelling_one_call_over_http2_leaves_a_call_beside_it_to_succeed() {
     );
     assert_eq!("HTTP/2.0", protocol);
     let err = slow.expect_err("the call was cancelled");
-    assert!(err.downcast_ref::<CancelledException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<CancelledException>().is_some(),
+        "got: {}",
+        err
+    );
     protocol_of(&client, base_url).await;
 }
 
@@ -1600,8 +1985,10 @@ async fn calls_over_the_stream_limit_of_an_http2_connection_all_succeed() {
     let url = format!("{}/test/slow", base_url);
     let headers = HashMap::new();
     /* nginx takes 128 concurrent streams on a connection. */
-    let responses =
-        futures_util::future::join_all((0..140).map(|_| client.send_request("GET", &url, &headers, None))).await;
+    let responses = futures_util::future::join_all(
+        (0..140).map(|_| client.send_request("GET", &url, &headers, None)),
+    )
+    .await;
     for response in responses {
         assert_eq!(200, response.expect("the call succeeds").status_code());
     }
@@ -1620,34 +2007,65 @@ async fn a_streamed_request_body_arrives_whole_over_http2() {
     let body = petstore::api_client::RequestBody::Source(petstore::body_source::BodySource::once(
         futures_util::stream::iter(chunks),
     ));
-    let headers = HashMap::from([("Content-Type".to_string(), "application/octet-stream".to_string())]);
+    let headers = HashMap::from([(
+        "Content-Type".to_string(),
+        "application/octet-stream".to_string(),
+    )]);
     let response = client
-        .send_request("POST", &format!("{}/test/echo", testcontainers_helper::http2_url()), &headers, Some(&body))
+        .send_request(
+            "POST",
+            &format!("{}/test/echo", testcontainers_helper::http2_url()),
+            &headers,
+            Some(&body),
+        )
         .await
         .expect("the request succeeds");
-    assert_eq!(Some("HTTP/2.0".to_string()), response.headers().get("x-protocol"));
+    assert_eq!(
+        Some("HTTP/2.0".to_string()),
+        response.headers().get("x-protocol")
+    );
     let echo: serde_json::Value = serde_json::from_str(response.body()).expect("invalid json");
-    assert!(echo["body"].as_str() == Some(payload.as_str()), "the body did not arrive whole");
+    assert!(
+        echo["body"].as_str() == Some(payload.as_str()),
+        "the body did not arrive whole"
+    );
 }
 
 #[tokio::test]
 /* bhv: alpn012 */
 async fn a_call_through_an_http_proxy_to_a_server_that_offers_http2_succeeds() {
     let client = alpn_client(alpn_options().proxy(testcontainers_helper::proxy_url()));
-    assert_eq!("HTTP/2.0", protocol_of(&client, testcontainers_helper::http2_internal_url()).await);
+    assert_eq!(
+        "HTTP/2.0",
+        protocol_of(&client, testcontainers_helper::http2_internal_url()).await
+    );
 }
 
 #[test]
 /* bhv: alpn013 */
 fn http1only_combined_with_a_caller_supplied_http_client_is_refused_at_construction() {
-    let expected = "A supplied reqwest::Client owns its protocol settings; do not combine it with http1_only";
-    match TransportOptionsBuilder::new().http_client(reqwest::Client::new()).http1_only(true).build() {
+    let expected =
+        "A supplied reqwest::Client owns its protocol settings; do not combine it with http1_only";
+    match TransportOptionsBuilder::new()
+        .http_client(reqwest::Client::new())
+        .http1_only(true)
+        .build()
+    {
         Err(ConfigurationException::InvalidArgument(message)) => assert_eq!(expected, message),
-        other => panic!("expected InvalidArgument, got {:?}", other.map(|_| "options")),
+        other => panic!(
+            "expected InvalidArgument, got {:?}",
+            other.map(|_| "options")
+        ),
     }
-    let options = TransportOptionsBuilder::new().http1_only(true).build().expect("valid transport options");
+    let options = TransportOptionsBuilder::new()
+        .http1_only(true)
+        .build()
+        .expect("valid transport options");
     match DefaultApiClient::with_client(reqwest::Client::new(), Some(options)) {
         Err(ConfigurationException::InvalidArgument(message)) => assert_eq!(expected, message),
-        other => panic!("expected InvalidArgument, got {:?}", other.map(|_| "client")),
+        other => panic!(
+            "expected InvalidArgument, got {:?}",
+            other.map(|_| "client")
+        ),
     }
 }

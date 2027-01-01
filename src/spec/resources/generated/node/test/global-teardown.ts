@@ -1,5 +1,9 @@
 export default async function globalTeardown() {
-  for (const container of [globalThis.__CHASM_CONTAINER__, globalThis.__SQUID_CONTAINER__, globalThis.__NGINX_CONTAINER__]) {
+  for (const container of [
+    globalThis.__CHASM_CONTAINER__,
+    globalThis.__SQUID_CONTAINER__,
+    globalThis.__NGINX_CONTAINER__,
+  ]) {
     if (container) {
       await container.stop();
     }

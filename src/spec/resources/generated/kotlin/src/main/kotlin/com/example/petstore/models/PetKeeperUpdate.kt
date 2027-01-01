@@ -12,25 +12,21 @@
 
 package com.example.petstore.models
 
-import com.example.petstore.PatchValue
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
+import com.example.petstore.PatchValue
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class PetKeeperUpdate(
-  /**
-   * The `phone` property.
-   */
-  @SerialName("phone")
-  @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
-  @com.example.petstore.WritesNull
-  val phone: PatchValue<String> = PatchValue.absent(),
-) {
-}
+    /**
+     * The `phone` property.
+     */
+    @SerialName("phone")
+    @kotlinx.serialization.EncodeDefault(kotlinx.serialization.EncodeDefault.Mode.NEVER)
+    @com.example.petstore.WritesNull
+    val phone: PatchValue<String> = PatchValue.absent(),
+)

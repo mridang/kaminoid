@@ -18,8 +18,8 @@ import (
 
 // AttachPetFilesRequest is a model class generated from the OpenAPI schema.
 type AttachPetFilesRequest struct {
-	File io.Reader `json:"file"`
-	Caption *string `json:"caption,omitempty"`
+	File    io.Reader `json:"file"`
+	Caption *string   `json:"caption,omitempty"`
 }
 
 // Equal reports whether this AttachPetFilesRequest is value-equal to other.

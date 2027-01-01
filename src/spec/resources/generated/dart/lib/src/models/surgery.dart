@@ -34,11 +34,17 @@ class Surgery {
       throw missingField(json, 'procedureName', 'Surgery');
     }
     try {
-    return Surgery(
-      procedureName: decodeAt('procedureName', () => json['procedureName'] as String),
-      durationMinutes: decodeAt('durationMinutes', () => readInt32OrNull(json['durationMinutes'])),
-      notes: decodeAt('notes', () => json['notes'] as String?),
-    );
+      return Surgery(
+        procedureName: decodeAt(
+          'procedureName',
+          () => json['procedureName'] as String,
+        ),
+        durationMinutes: decodeAt(
+          'durationMinutes',
+          () => readInt32OrNull(json['durationMinutes']),
+        ),
+        notes: decodeAt('notes', () => json['notes'] as String?),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Surgery', e);
     }
@@ -100,5 +106,6 @@ class Surgery {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Surgery(procedureName: $procedureName, durationMinutes: $durationMinutes, notes: $notes)';
+  String toString() =>
+      'Surgery(procedureName: $procedureName, durationMinutes: $durationMinutes, notes: $notes)';
 }

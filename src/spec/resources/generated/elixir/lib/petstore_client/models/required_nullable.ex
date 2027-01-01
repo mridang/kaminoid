@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.RequiredNullable do
       note: "String.t()"
     }
   end
-
 end

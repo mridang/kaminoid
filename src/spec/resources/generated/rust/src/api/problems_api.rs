@@ -16,89 +16,95 @@ use std::sync::Arc;
 use crate::api::base_api::BaseApi;
 use crate::api::base_api::CallAuth;
 use crate::api::base_api::OperationCall;
+use crate::api::options::*;
 use crate::api_client::ApiClient;
 use crate::api_client::MultipartValue;
-use crate::errors::api_exception::ApiException;
 use crate::api_result::ApiResult;
 use crate::auth::Authenticator;
 use crate::configuration::Configuration;
+use crate::errors::api_exception::ApiException;
 use crate::models::*;
 use crate::object_serializer;
 use crate::value_serializer;
-use crate::api::options::*;
 use crate::value_serializer::SerializedValue;
 
 /// What the specification says about the `get_fallback` operation.
-const GET_FALLBACK_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "getFallback",
-    method: "GET",
-    url_template: "/fallbacks/{fallbackId}",
-    tags: &["problems"],
-    summary: "Read a fallback, declaring a default response",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const GET_FALLBACK_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "getFallback",
+        method: "GET",
+        url_template: "/fallbacks/{fallbackId}",
+        tags: &["problems"],
+        summary: "Read a fallback, declaring a default response",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// What the specification says about the `get_member` operation.
-const GET_MEMBER_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "getMember",
-    method: "GET",
-    url_template: "/members/{memberId}",
-    tags: &["problems"],
-    summary: "Read a member, declaring a 404 with a different schema",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const GET_MEMBER_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "getMember",
+        method: "GET",
+        url_template: "/members/{memberId}",
+        tags: &["problems"],
+        summary: "Read a member, declaring a 404 with a different schema",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// What the specification says about the `get_project` operation.
-const GET_PROJECT_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "getProject",
-    method: "GET",
-    url_template: "/projects/{projectId}",
-    tags: &["problems"],
-    summary: "Read a project, declaring a 404 with its own schema",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const GET_PROJECT_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "getProject",
+        method: "GET",
+        url_template: "/projects/{projectId}",
+        tags: &["problems"],
+        summary: "Read a project, declaring a 404 with its own schema",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// What the specification says about the `get_range` operation.
-const GET_RANGE_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "getRange",
-    method: "GET",
-    url_template: "/ranges/{rangeId}",
-    tags: &["problems"],
-    summary: "Read a range, declaring one schema for every 4XX status",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const GET_RANGE_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "getRange",
+        method: "GET",
+        url_template: "/ranges/{rangeId}",
+        tags: &["problems"],
+        summary: "Read a range, declaring one schema for every 4XX status",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// What the specification says about the `get_upstream` operation.
-const GET_UPSTREAM_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "getUpstream",
-    method: "GET",
-    url_template: "/upstreams/{upstreamId}",
-    tags: &["problems"],
-    summary: "Read an upstream, declaring one schema for every 5XX status",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const GET_UPSTREAM_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "getUpstream",
+        method: "GET",
+        url_template: "/upstreams/{upstreamId}",
+        tags: &["problems"],
+        summary: "Read an upstream, declaring one schema for every 5XX status",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// What the specification says about the `take_lock` operation.
-const TAKE_LOCK_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "takeLock",
-    method: "PUT",
-    url_template: "/locks/{lockId}",
-    tags: &["problems"],
-    summary: "Take a lock, declaring one schema under two statuses",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const TAKE_LOCK_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "takeLock",
+        method: "PUT",
+        url_template: "/locks/{lockId}",
+        tags: &["problems"],
+        summary: "Take a lock, declaring one schema under two statuses",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// ProblemsApi provides methods for the Problems API group.
 /// Operations that declare typed error responses
@@ -121,7 +127,11 @@ impl std::default::Default for ProblemsApi {
 
 impl ProblemsApi {
     /// Creates a new ProblemsApi instance.
-    pub fn new(api_client: Arc<dyn ApiClient>, config: Configuration, authenticator: Option<Arc<dyn Authenticator>>) -> Self {
+    pub fn new(
+        api_client: Arc<dyn ApiClient>,
+        config: Configuration,
+        authenticator: Option<Arc<dyn Authenticator>>,
+    ) -> Self {
         Self {
             base: BaseApi::new(api_client, config, authenticator),
         }
@@ -144,7 +154,10 @@ impl ProblemsApi {
     }
 
     /// Sets the default query parameters of this API.
-    pub(crate) fn with_default_query_params(mut self, params: Vec<(String, crate::json_value::JsonValue)>) -> Self {
+    pub(crate) fn with_default_query_params(
+        mut self,
+        params: Vec<(String, crate::json_value::JsonValue)>,
+    ) -> Self {
         self.base = self.base.with_default_query_params(params);
         self
     }
@@ -161,13 +174,10 @@ impl ProblemsApi {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> Result<ModelResult, crate::Error> {
-        let result = self.get_fallback_with_http_info(
-            fallback_id,
-            options,
-
-        ).await?;
+        let result = self
+            .get_fallback_with_http_info(fallback_id, options)
+            .await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -192,19 +202,12 @@ impl ProblemsApi {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> Result<ApiResult<ModelResult>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.get_fallback_prepared_call(
-            fallback_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_fallback_prepared_call(fallback_id, options, None)?;
         Ok(self.get_fallback_invoke(call).await?)
     }
 
@@ -217,15 +220,8 @@ self.get_fallback_prepared_call(
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.get_fallback_prepared_call(
-            fallback_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_fallback_prepared_call(fallback_id, options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -238,16 +234,12 @@ self.get_fallback_prepared_call(
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.get_fallback_prepared_call(
-            fallback_id,
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.get_fallback_prepared_call(fallback_id, options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the get_fallback operation and describes its call,
@@ -263,13 +255,25 @@ self.get_fallback_prepared_call(
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if fallback_id.is_empty() {
-            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling ProblemsApi.get_fallback", "fallbackId"))));
+            return Err(Box::new(
+                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                    format!(
+                        "Missing the required parameter '{}' when calling ProblemsApi.get_fallback",
+                        "fallbackId"
+                    ),
+                ),
+            ));
         }
 
         let mut path = "/fallbacks/{fallbackId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "fallbackId",
-            Some(&object_serializer::stringify_param("fallbackId", &fallback_id, "simple", false)?),
+            Some(&object_serializer::stringify_param(
+                "fallbackId",
+                &fallback_id,
+                "simple",
+                false,
+            )?),
             None,
             "path",
             "string",
@@ -310,11 +314,16 @@ self.get_fallback_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ModelResult",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[
-                ("default", |status, headers, body, method, path| {
-                    crate::errors::UnexpectedFailureException::from_described_response(status, headers, body, method, path, Some("Any other failure"))
-                }),
-            ],
+            error_schemas: &[("default", |status, headers, body, method, path| {
+                crate::errors::UnexpectedFailureException::from_described_response(
+                    status,
+                    headers,
+                    body,
+                    method,
+                    path,
+                    Some("Any other failure"),
+                )
+            })],
             /* security-none suppression: this operation is declared
              * `security: []` (explicitly unauthenticated). NoAuth makes BaseApi
              * suppress auth entirely rather than fall back to the client-level
@@ -329,7 +338,9 @@ self.get_fallback_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ModelResult>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<ModelResult>(call.params()).await
+        self.base
+            .invoke_api_for_result::<ModelResult>(call.params())
+            .await
     }
 
     /// Read a member, declaring a 404 with a different schema
@@ -344,13 +355,8 @@ self.get_fallback_prepared_call(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> Result<ModelResult, crate::Error> {
-        let result = self.get_member_with_http_info(
-            member_id,
-            options,
-
-        ).await?;
+        let result = self.get_member_with_http_info(member_id, options).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -375,19 +381,12 @@ self.get_fallback_prepared_call(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> Result<ApiResult<ModelResult>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.get_member_prepared_call(
-            member_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_member_prepared_call(member_id, options, None)?;
         Ok(self.get_member_invoke(call).await?)
     }
 
@@ -400,15 +399,8 @@ self.get_member_prepared_call(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.get_member_prepared_call(
-            member_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_member_prepared_call(member_id, options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -421,16 +413,12 @@ self.get_member_prepared_call(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.get_member_prepared_call(
-            member_id,
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.get_member_prepared_call(member_id, options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the get_member operation and describes its call,
@@ -446,13 +434,22 @@ self.get_member_prepared_call(
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if member_id.is_empty() {
-            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling ProblemsApi.get_member", "memberId"))));
+            return Err(Box::new(
+                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                    format!(
+                        "Missing the required parameter '{}' when calling ProblemsApi.get_member",
+                        "memberId"
+                    ),
+                ),
+            ));
         }
 
         let mut path = "/members/{memberId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "memberId",
-            Some(&object_serializer::stringify_param("memberId", &member_id, "simple", false)?),
+            Some(&object_serializer::stringify_param(
+                "memberId", &member_id, "simple", false,
+            )?),
             None,
             "path",
             "string",
@@ -493,11 +490,16 @@ self.get_member_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ModelResult",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[
-                ("404", |status, headers, body, method, path| {
-                    crate::errors::MemberNotFoundException::from_described_response(status, headers, body, method, path, Some("The member does not exist"))
-                }),
-            ],
+            error_schemas: &[("404", |status, headers, body, method, path| {
+                crate::errors::MemberNotFoundException::from_described_response(
+                    status,
+                    headers,
+                    body,
+                    method,
+                    path,
+                    Some("The member does not exist"),
+                )
+            })],
             /* security-none suppression: this operation is declared
              * `security: []` (explicitly unauthenticated). NoAuth makes BaseApi
              * suppress auth entirely rather than fall back to the client-level
@@ -512,7 +514,9 @@ self.get_member_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ModelResult>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<ModelResult>(call.params()).await
+        self.base
+            .invoke_api_for_result::<ModelResult>(call.params())
+            .await
     }
 
     /// Read a project, declaring a 404 with its own schema
@@ -527,13 +531,8 @@ self.get_member_prepared_call(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> Result<ModelResult, crate::Error> {
-        let result = self.get_project_with_http_info(
-            project_id,
-            options,
-
-        ).await?;
+        let result = self.get_project_with_http_info(project_id, options).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -558,19 +557,12 @@ self.get_member_prepared_call(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> Result<ApiResult<ModelResult>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.get_project_prepared_call(
-            project_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_project_prepared_call(project_id, options, None)?;
         Ok(self.get_project_invoke(call).await?)
     }
 
@@ -583,15 +575,8 @@ self.get_project_prepared_call(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.get_project_prepared_call(
-            project_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_project_prepared_call(project_id, options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -604,16 +589,12 @@ self.get_project_prepared_call(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.get_project_prepared_call(
-            project_id,
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.get_project_prepared_call(project_id, options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the get_project operation and describes its call,
@@ -629,13 +610,25 @@ self.get_project_prepared_call(
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if project_id.is_empty() {
-            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling ProblemsApi.get_project", "projectId"))));
+            return Err(Box::new(
+                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                    format!(
+                        "Missing the required parameter '{}' when calling ProblemsApi.get_project",
+                        "projectId"
+                    ),
+                ),
+            ));
         }
 
         let mut path = "/projects/{projectId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "projectId",
-            Some(&object_serializer::stringify_param("projectId", &project_id, "simple", false)?),
+            Some(&object_serializer::stringify_param(
+                "projectId",
+                &project_id,
+                "simple",
+                false,
+            )?),
             None,
             "path",
             "string",
@@ -676,11 +669,16 @@ self.get_project_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ModelResult",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[
-                ("404", |status, headers, body, method, path| {
-                    crate::errors::ProjectNotFoundException::from_described_response(status, headers, body, method, path, Some("The project does not exist"))
-                }),
-            ],
+            error_schemas: &[("404", |status, headers, body, method, path| {
+                crate::errors::ProjectNotFoundException::from_described_response(
+                    status,
+                    headers,
+                    body,
+                    method,
+                    path,
+                    Some("The project does not exist"),
+                )
+            })],
             /* security-none suppression: this operation is declared
              * `security: []` (explicitly unauthenticated). NoAuth makes BaseApi
              * suppress auth entirely rather than fall back to the client-level
@@ -695,7 +693,9 @@ self.get_project_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ModelResult>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<ModelResult>(call.params()).await
+        self.base
+            .invoke_api_for_result::<ModelResult>(call.params())
+            .await
     }
 
     /// Read a range, declaring one schema for every 4XX status
@@ -710,13 +710,8 @@ self.get_project_prepared_call(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> Result<ModelResult, crate::Error> {
-        let result = self.get_range_with_http_info(
-            range_id,
-            options,
-
-        ).await?;
+        let result = self.get_range_with_http_info(range_id, options).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -741,19 +736,12 @@ self.get_project_prepared_call(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> Result<ApiResult<ModelResult>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.get_range_prepared_call(
-            range_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_range_prepared_call(range_id, options, None)?;
         Ok(self.get_range_invoke(call).await?)
     }
 
@@ -766,15 +754,8 @@ self.get_range_prepared_call(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.get_range_prepared_call(
-            range_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_range_prepared_call(range_id, options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -787,16 +768,12 @@ self.get_range_prepared_call(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.get_range_prepared_call(
-            range_id,
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.get_range_prepared_call(range_id, options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the get_range operation and describes its call,
@@ -812,13 +789,22 @@ self.get_range_prepared_call(
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if range_id.is_empty() {
-            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling ProblemsApi.get_range", "rangeId"))));
+            return Err(Box::new(
+                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                    format!(
+                        "Missing the required parameter '{}' when calling ProblemsApi.get_range",
+                        "rangeId"
+                    ),
+                ),
+            ));
         }
 
         let mut path = "/ranges/{rangeId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "rangeId",
-            Some(&object_serializer::stringify_param("rangeId", &range_id, "simple", false)?),
+            Some(&object_serializer::stringify_param(
+                "rangeId", &range_id, "simple", false,
+            )?),
             None,
             "path",
             "string",
@@ -859,11 +845,16 @@ self.get_range_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ModelResult",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[
-                ("4XX", |status, headers, body, method, path| {
-                    crate::errors::RejectedRequestException::from_described_response(status, headers, body, method, path, Some("The request was rejected"))
-                }),
-            ],
+            error_schemas: &[("4XX", |status, headers, body, method, path| {
+                crate::errors::RejectedRequestException::from_described_response(
+                    status,
+                    headers,
+                    body,
+                    method,
+                    path,
+                    Some("The request was rejected"),
+                )
+            })],
             /* security-none suppression: this operation is declared
              * `security: []` (explicitly unauthenticated). NoAuth makes BaseApi
              * suppress auth entirely rather than fall back to the client-level
@@ -878,7 +869,9 @@ self.get_range_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ModelResult>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<ModelResult>(call.params()).await
+        self.base
+            .invoke_api_for_result::<ModelResult>(call.params())
+            .await
     }
 
     /// Read an upstream, declaring one schema for every 5XX status
@@ -893,13 +886,10 @@ self.get_range_prepared_call(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> Result<ModelResult, crate::Error> {
-        let result = self.get_upstream_with_http_info(
-            upstream_id,
-            options,
-
-        ).await?;
+        let result = self
+            .get_upstream_with_http_info(upstream_id, options)
+            .await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -924,19 +914,12 @@ self.get_range_prepared_call(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> Result<ApiResult<ModelResult>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.get_upstream_prepared_call(
-            upstream_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_upstream_prepared_call(upstream_id, options, None)?;
         Ok(self.get_upstream_invoke(call).await?)
     }
 
@@ -949,15 +932,8 @@ self.get_upstream_prepared_call(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.get_upstream_prepared_call(
-            upstream_id,
-            options,
-
-            None,
-        )?;
+        let call = self.get_upstream_prepared_call(upstream_id, options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -970,16 +946,12 @@ self.get_upstream_prepared_call(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.get_upstream_prepared_call(
-            upstream_id,
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.get_upstream_prepared_call(upstream_id, options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the get_upstream operation and describes its call,
@@ -995,13 +967,25 @@ self.get_upstream_prepared_call(
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if upstream_id.is_empty() {
-            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling ProblemsApi.get_upstream", "upstreamId"))));
+            return Err(Box::new(
+                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                    format!(
+                        "Missing the required parameter '{}' when calling ProblemsApi.get_upstream",
+                        "upstreamId"
+                    ),
+                ),
+            ));
         }
 
         let mut path = "/upstreams/{upstreamId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "upstreamId",
-            Some(&object_serializer::stringify_param("upstreamId", &upstream_id, "simple", false)?),
+            Some(&object_serializer::stringify_param(
+                "upstreamId",
+                &upstream_id,
+                "simple",
+                false,
+            )?),
             None,
             "path",
             "string",
@@ -1042,11 +1026,16 @@ self.get_upstream_prepared_call(
             content_type: request_content_type.to_string(),
             return_type: "ModelResult",
             call: options.map(|o| o.call_options()).unwrap_or_default(),
-            error_schemas: &[
-                ("5XX", |status, headers, body, method, path| {
-                    crate::errors::UpstreamFailureException::from_described_response(status, headers, body, method, path, Some("The upstream failed"))
-                }),
-            ],
+            error_schemas: &[("5XX", |status, headers, body, method, path| {
+                crate::errors::UpstreamFailureException::from_described_response(
+                    status,
+                    headers,
+                    body,
+                    method,
+                    path,
+                    Some("The upstream failed"),
+                )
+            })],
             /* security-none suppression: this operation is declared
              * `security: []` (explicitly unauthenticated). NoAuth makes BaseApi
              * suppress auth entirely rather than fall back to the client-level
@@ -1061,7 +1050,9 @@ self.get_upstream_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ModelResult>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<ModelResult>(call.params()).await
+        self.base
+            .invoke_api_for_result::<ModelResult>(call.params())
+            .await
     }
 
     /// Take a lock, declaring one schema under two statuses
@@ -1077,13 +1068,8 @@ self.get_upstream_prepared_call(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> Result<ModelResult, crate::Error> {
-        let result = self.take_lock_with_http_info(
-            lock_id,
-            options,
-
-        ).await?;
+        let result = self.take_lock_with_http_info(lock_id, options).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -1108,19 +1094,12 @@ self.get_upstream_prepared_call(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> Result<ApiResult<ModelResult>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.take_lock_prepared_call(
-            lock_id,
-            options,
-
-            None,
-        )?;
+        let call = self.take_lock_prepared_call(lock_id, options, None)?;
         Ok(self.take_lock_invoke(call).await?)
     }
 
@@ -1133,15 +1112,8 @@ self.take_lock_prepared_call(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.take_lock_prepared_call(
-            lock_id,
-            options,
-
-            None,
-        )?;
+        let call = self.take_lock_prepared_call(lock_id, options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -1154,16 +1126,12 @@ self.take_lock_prepared_call(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.take_lock_prepared_call(
-            lock_id,
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.take_lock_prepared_call(lock_id, options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the take_lock operation and describes its call,
@@ -1179,13 +1147,22 @@ self.take_lock_prepared_call(
     ) -> Result<OperationCall, Box<dyn std::error::Error + Send + Sync>> {
         let request_content_type = request_content_type.unwrap_or("application/json");
         if lock_id.is_empty() {
-            return Err(Box::new(crate::errors::configuration_exception::ConfigurationException::InvalidArgument(format!("Missing the required parameter '{}' when calling ProblemsApi.take_lock", "lockId"))));
+            return Err(Box::new(
+                crate::errors::configuration_exception::ConfigurationException::InvalidArgument(
+                    format!(
+                        "Missing the required parameter '{}' when calling ProblemsApi.take_lock",
+                        "lockId"
+                    ),
+                ),
+            ));
         }
 
         let mut path = "/locks/{lockId}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "lockId",
-            Some(&object_serializer::stringify_param("lockId", &lock_id, "simple", false)?),
+            Some(&object_serializer::stringify_param(
+                "lockId", &lock_id, "simple", false,
+            )?),
             None,
             "path",
             "string",
@@ -1228,10 +1205,24 @@ self.take_lock_prepared_call(
             call: options.map(|o| o.call_options()).unwrap_or_default(),
             error_schemas: &[
                 ("409", |status, headers, body, method, path| {
-                    crate::errors::StateConflictException::from_described_response(status, headers, body, method, path, Some("The lock is in a conflicting state"))
+                    crate::errors::StateConflictException::from_described_response(
+                        status,
+                        headers,
+                        body,
+                        method,
+                        path,
+                        Some("The lock is in a conflicting state"),
+                    )
                 }),
                 ("423", |status, headers, body, method, path| {
-                    crate::errors::StateConflictException::from_described_response(status, headers, body, method, path, Some("The lock is held elsewhere"))
+                    crate::errors::StateConflictException::from_described_response(
+                        status,
+                        headers,
+                        body,
+                        method,
+                        path,
+                        Some("The lock is held elsewhere"),
+                    )
                 }),
             ],
             /* security-none suppression: this operation is declared
@@ -1248,9 +1239,10 @@ self.take_lock_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<ModelResult>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<ModelResult>(call.params()).await
+        self.base
+            .invoke_api_for_result::<ModelResult>(call.params())
+            .await
     }
-
 }
 
 /// The contract of [`ProblemsApi`]: every operation of the Problems API group and its
@@ -1265,7 +1257,6 @@ pub trait ProblemsApiTrait {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>>;
     /// The `get_fallback` operation with its status code, headers and body.
     ///
@@ -1274,7 +1265,6 @@ pub trait ProblemsApiTrait {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>>;
     /// The request of the `get_fallback` operation, built and not sent.
     ///
@@ -1283,7 +1273,6 @@ pub trait ProblemsApiTrait {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_fallback` operation with its body unread and undecoded.
     ///
@@ -1292,7 +1281,6 @@ pub trait ProblemsApiTrait {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_member` operation.
     ///
@@ -1301,7 +1289,6 @@ pub trait ProblemsApiTrait {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>>;
     /// The `get_member` operation with its status code, headers and body.
     ///
@@ -1310,7 +1297,6 @@ pub trait ProblemsApiTrait {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>>;
     /// The request of the `get_member` operation, built and not sent.
     ///
@@ -1319,7 +1305,6 @@ pub trait ProblemsApiTrait {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_member` operation with its body unread and undecoded.
     ///
@@ -1328,7 +1313,6 @@ pub trait ProblemsApiTrait {
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_project` operation.
     ///
@@ -1337,7 +1321,6 @@ pub trait ProblemsApiTrait {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>>;
     /// The `get_project` operation with its status code, headers and body.
     ///
@@ -1346,7 +1329,6 @@ pub trait ProblemsApiTrait {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>>;
     /// The request of the `get_project` operation, built and not sent.
     ///
@@ -1355,7 +1337,6 @@ pub trait ProblemsApiTrait {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_project` operation with its body unread and undecoded.
     ///
@@ -1364,7 +1345,6 @@ pub trait ProblemsApiTrait {
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_range` operation.
     ///
@@ -1373,7 +1353,6 @@ pub trait ProblemsApiTrait {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>>;
     /// The `get_range` operation with its status code, headers and body.
     ///
@@ -1382,7 +1361,6 @@ pub trait ProblemsApiTrait {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>>;
     /// The request of the `get_range` operation, built and not sent.
     ///
@@ -1391,7 +1369,6 @@ pub trait ProblemsApiTrait {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_range` operation with its body unread and undecoded.
     ///
@@ -1400,7 +1377,6 @@ pub trait ProblemsApiTrait {
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `get_upstream` operation.
     ///
@@ -1409,7 +1385,6 @@ pub trait ProblemsApiTrait {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>>;
     /// The `get_upstream` operation with its status code, headers and body.
     ///
@@ -1418,7 +1393,6 @@ pub trait ProblemsApiTrait {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>>;
     /// The request of the `get_upstream` operation, built and not sent.
     ///
@@ -1427,7 +1401,6 @@ pub trait ProblemsApiTrait {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `get_upstream` operation with its body unread and undecoded.
     ///
@@ -1436,7 +1409,6 @@ pub trait ProblemsApiTrait {
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `take_lock` operation.
     ///
@@ -1445,7 +1417,6 @@ pub trait ProblemsApiTrait {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>>;
     /// The `take_lock` operation with its status code, headers and body.
     ///
@@ -1454,7 +1425,6 @@ pub trait ProblemsApiTrait {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>>;
     /// The request of the `take_lock` operation, built and not sent.
     ///
@@ -1463,7 +1433,6 @@ pub trait ProblemsApiTrait {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `take_lock` operation with its body unread and undecoded.
     ///
@@ -1472,7 +1441,6 @@ pub trait ProblemsApiTrait {
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
 }
 
@@ -1481,330 +1449,186 @@ impl ProblemsApiTrait for ProblemsApi {
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>> {
-        ProblemsApi::get_fallback(
-            self,
-            fallback_id,
-            options,
-
-        )
+        ProblemsApi::get_fallback(self, fallback_id, options)
     }
 
     fn get_fallback_with_http_info(
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>> {
-        ProblemsApi::get_fallback_with_http_info(
-            self,
-            fallback_id,
-            options,
-
-        )
+        ProblemsApi::get_fallback_with_http_info(self, fallback_id, options)
     }
 
     fn get_fallback_as_request(
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        ProblemsApi::get_fallback_as_request(
-            self,
-            fallback_id,
-            options,
-
-        )
+        ProblemsApi::get_fallback_as_request(self, fallback_id, options)
     }
 
     fn get_fallback_with_streaming_response(
         &self,
         fallback_id: String,
         options: Option<&GetFallbackOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        ProblemsApi::get_fallback_with_streaming_response(
-            self,
-            fallback_id,
-            options,
-
-        )
+        ProblemsApi::get_fallback_with_streaming_response(self, fallback_id, options)
     }
     fn get_member(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>> {
-        ProblemsApi::get_member(
-            self,
-            member_id,
-            options,
-
-        )
+        ProblemsApi::get_member(self, member_id, options)
     }
 
     fn get_member_with_http_info(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>> {
-        ProblemsApi::get_member_with_http_info(
-            self,
-            member_id,
-            options,
-
-        )
+        ProblemsApi::get_member_with_http_info(self, member_id, options)
     }
 
     fn get_member_as_request(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        ProblemsApi::get_member_as_request(
-            self,
-            member_id,
-            options,
-
-        )
+        ProblemsApi::get_member_as_request(self, member_id, options)
     }
 
     fn get_member_with_streaming_response(
         &self,
         member_id: String,
         options: Option<&GetMemberOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        ProblemsApi::get_member_with_streaming_response(
-            self,
-            member_id,
-            options,
-
-        )
+        ProblemsApi::get_member_with_streaming_response(self, member_id, options)
     }
     fn get_project(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>> {
-        ProblemsApi::get_project(
-            self,
-            project_id,
-            options,
-
-        )
+        ProblemsApi::get_project(self, project_id, options)
     }
 
     fn get_project_with_http_info(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>> {
-        ProblemsApi::get_project_with_http_info(
-            self,
-            project_id,
-            options,
-
-        )
+        ProblemsApi::get_project_with_http_info(self, project_id, options)
     }
 
     fn get_project_as_request(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        ProblemsApi::get_project_as_request(
-            self,
-            project_id,
-            options,
-
-        )
+        ProblemsApi::get_project_as_request(self, project_id, options)
     }
 
     fn get_project_with_streaming_response(
         &self,
         project_id: String,
         options: Option<&GetProjectOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        ProblemsApi::get_project_with_streaming_response(
-            self,
-            project_id,
-            options,
-
-        )
+        ProblemsApi::get_project_with_streaming_response(self, project_id, options)
     }
     fn get_range(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>> {
-        ProblemsApi::get_range(
-            self,
-            range_id,
-            options,
-
-        )
+        ProblemsApi::get_range(self, range_id, options)
     }
 
     fn get_range_with_http_info(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>> {
-        ProblemsApi::get_range_with_http_info(
-            self,
-            range_id,
-            options,
-
-        )
+        ProblemsApi::get_range_with_http_info(self, range_id, options)
     }
 
     fn get_range_as_request(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        ProblemsApi::get_range_as_request(
-            self,
-            range_id,
-            options,
-
-        )
+        ProblemsApi::get_range_as_request(self, range_id, options)
     }
 
     fn get_range_with_streaming_response(
         &self,
         range_id: String,
         options: Option<&GetRangeOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        ProblemsApi::get_range_with_streaming_response(
-            self,
-            range_id,
-            options,
-
-        )
+        ProblemsApi::get_range_with_streaming_response(self, range_id, options)
     }
     fn get_upstream(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>> {
-        ProblemsApi::get_upstream(
-            self,
-            upstream_id,
-            options,
-
-        )
+        ProblemsApi::get_upstream(self, upstream_id, options)
     }
 
     fn get_upstream_with_http_info(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>> {
-        ProblemsApi::get_upstream_with_http_info(
-            self,
-            upstream_id,
-            options,
-
-        )
+        ProblemsApi::get_upstream_with_http_info(self, upstream_id, options)
     }
 
     fn get_upstream_as_request(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        ProblemsApi::get_upstream_as_request(
-            self,
-            upstream_id,
-            options,
-
-        )
+        ProblemsApi::get_upstream_as_request(self, upstream_id, options)
     }
 
     fn get_upstream_with_streaming_response(
         &self,
         upstream_id: String,
         options: Option<&GetUpstreamOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        ProblemsApi::get_upstream_with_streaming_response(
-            self,
-            upstream_id,
-            options,
-
-        )
+        ProblemsApi::get_upstream_with_streaming_response(self, upstream_id, options)
     }
     fn take_lock(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<ModelResult, crate::Error>> {
-        ProblemsApi::take_lock(
-            self,
-            lock_id,
-            options,
-
-        )
+        ProblemsApi::take_lock(self, lock_id, options)
     }
 
     fn take_lock_with_http_info(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<ModelResult>, crate::Error>> {
-        ProblemsApi::take_lock_with_http_info(
-            self,
-            lock_id,
-            options,
-
-        )
+        ProblemsApi::take_lock_with_http_info(self, lock_id, options)
     }
 
     fn take_lock_as_request(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        ProblemsApi::take_lock_as_request(
-            self,
-            lock_id,
-            options,
-
-        )
+        ProblemsApi::take_lock_as_request(self, lock_id, options)
     }
 
     fn take_lock_with_streaming_response(
         &self,
         lock_id: String,
         options: Option<&TakeLockOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        ProblemsApi::take_lock_with_streaming_response(
-            self,
-            lock_id,
-            options,
-
-        )
+        ProblemsApi::take_lock_with_streaming_response(self, lock_id, options)
     }
 }

@@ -49,12 +49,12 @@ var (
 			"environment": NewServerVariable(
 				"api",
 				"API environment\n# A line that starts with a hash mark, which a comment reads as a marker.\nA line that closes */ early, and one that holds \"\"\" triple quotes.",
-				[]string{ "api", "staging", "sandbox" },
+				[]string{"api", "staging", "sandbox"},
 			),
 			"version": NewServerVariable(
 				"v3",
 				"API version",
-				[]string{ "v2", "v3" },
+				[]string{"v2", "v3"},
 			),
 		},
 	)
@@ -69,11 +69,10 @@ var (
 			"tenant": NewServerVariable(
 				"o'neil",
 				"Tenant's \"id\"",
-				[]string{ "o'neil", "a&b" },
+				[]string{"o'neil", "a&b"},
 			),
 		},
 	)
-
 )
 
 // AllServers contains all server configurations in declaration order.

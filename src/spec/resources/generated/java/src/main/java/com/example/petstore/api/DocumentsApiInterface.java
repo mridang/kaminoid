@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -10,130 +11,131 @@
 package com.example.petstore.api;
 
 import com.example.petstore.ApiResult;
-import com.example.petstore.BodySource;
 import com.example.petstore.BuiltRequest;
 import com.example.petstore.ByteStream;
-import com.example.petstore.JsonLinesStream;
-import com.example.petstore.Paginator;
-import com.example.petstore.SseStream;
-import com.example.petstore.StreamOptions;
+import com.example.petstore.api.options.SearchDocumentsOptions;
 import com.example.petstore.errors.ApiException;
 import com.example.petstore.models.DocumentShapes;
-import java.util.List;
-import com.example.petstore.api.options.SearchDocumentsOptions;
 import javax.annotation.Nullable;
 
 /**
- * DocumentsApiInterface is the contract of {@link DocumentsApi}: every operation of the
- * Documents API group and its {@code WithHttpInfo} variant. Depend on it instead of the
- * class to substitute a hand-written fake in your own tests. A fake implements the full form of
- * each operation; the convenience overloads are default methods that delegate to it.
+ * DocumentsApiInterface is the contract of {@link DocumentsApi}: every operation of the Documents
+ * API group and its {@code WithHttpInfo} variant. Depend on it instead of the class to substitute a
+ * hand-written fake in your own tests. A fake implements the full form of each operation; the
+ * convenience overloads are default methods that delegate to it.
  */
 public interface DocumentsApiInterface {
 
-    /**
-     * Calls searchDocuments.
-     * <p>Tags: documents
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return {@code DocumentShapes}
-     * @throws ApiException if fails to make API call
-     */
-    default DocumentShapes searchDocuments() {
-        return searchDocuments(null);
-    }
+  /**
+   * Calls searchDocuments.
+   *
+   * <p>Tags: documents
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return {@code DocumentShapes}
+   * @throws ApiException if fails to make API call
+   */
+  default DocumentShapes searchDocuments() {
+    return searchDocuments(null);
+  }
 
-    /**
-     * Calls searchDocuments.
-     * <p>Tags: documents
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument;
-     * any optional parameters and the per-call settings stay unset, so
-     * the client's configured settings apply.
-     *
-     * @return the API result wrapping {@code DocumentShapes}
-     * @throws ApiException if fails to make API call
-     */
-    default ApiResult<DocumentShapes> searchDocumentsWithHttpInfo() {
-        return searchDocumentsWithHttpInfo(null);
-    }
-    /**
-     * Calls searchDocuments.
-     * <p>Tags: documents
+  /**
+   * Calls searchDocuments.
+   *
+   * <p>Tags: documents
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument; any optional
+   * parameters and the per-call settings stay unset, so the client's configured settings apply.
+   *
+   * @return the API result wrapping {@code DocumentShapes}
+   * @throws ApiException if fails to make API call
+   */
+  default ApiResult<DocumentShapes> searchDocumentsWithHttpInfo() {
+    return searchDocumentsWithHttpInfo(null);
+  }
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Calls searchDocuments.
+   *
+   * <p>Tags: documents
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return {@code DocumentShapes}
+   * @throws ApiException if fails to make API call
+   */
+  DocumentShapes searchDocuments(@Nullable SearchDocumentsOptions options);
 
-     * @return {@code DocumentShapes}
-     * @throws ApiException if fails to make API call
-     */
-    DocumentShapes searchDocuments(@Nullable SearchDocumentsOptions options);
+  /**
+   * Calls searchDocuments, with its status code, headers and body.
+   *
+   * <p>Tags: documents
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the API result wrapping {@code DocumentShapes}
+   * @throws ApiException if fails to make API call
+   */
+  ApiResult<DocumentShapes> searchDocumentsWithHttpInfo(@Nullable SearchDocumentsOptions options);
 
-    /**
-     * Calls searchDocuments, with its status code, headers and body.
-     * <p>Tags: documents
+  /**
+   * Calls searchDocuments.
+   *
+   * <p>Tags: documents
+   *
+   * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
+   * the headers with the credential, and the body. The arguments are those of the operation, and
+   * the call hook is not called.
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  BuiltRequest searchDocumentsAsRequest(@Nullable SearchDocumentsOptions options);
 
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+  /**
+   * Calls searchDocuments.
+   *
+   * <p>Tags: documents
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @return the request that the operation would send first
+   * @throws ApiException if the credential cannot be obtained
+   */
+  default BuiltRequest searchDocumentsAsRequest() {
+    return searchDocumentsAsRequest(null);
+  }
 
-     * @return the API result wrapping {@code DocumentShapes}
-     * @throws ApiException if fails to make API call
-     */
-    ApiResult<DocumentShapes> searchDocumentsWithHttpInfo(@Nullable SearchDocumentsOptions options);
+  /**
+   * Calls searchDocuments.
+   *
+   * <p>Tags: documents
+   *
+   * <p>Performs the operation and returns as soon as the response headers arrive, with the body
+   * unread and undecoded, so a very large response can be read as a stream.
+   *
+   * @param options The query, header, form and cookie parameters, and the per-call timeout, retry
+   *     count, headers, raw query, raw body, omitted headers, request URL and retry decision.
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  ByteStream searchDocumentsWithStreamingResponse(@Nullable SearchDocumentsOptions options);
 
-    /**
-     * Calls searchDocuments.
-     * <p>Tags: documents
-     *
-     * <p>Builds the request of the operation and returns it without sending it: the method, the URL,
-     * the headers with the credential, and the body. The arguments are those of the operation, and the
-     * call hook is not called.
-     *
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    BuiltRequest searchDocumentsAsRequest(@Nullable SearchDocumentsOptions options);
-    /**
-     * Calls searchDocuments.
-     * <p>Tags: documents
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @return the request that the operation would send first
-     * @throws ApiException if the credential cannot be obtained
-     */
-    default BuiltRequest searchDocumentsAsRequest() {
-        return searchDocumentsAsRequest(null);
-    }
-
-    /**
-     * Calls searchDocuments.
-     * <p>Tags: documents
-     *
-     * <p>Performs the operation and returns as soon as the response headers arrive, with the body
-     * unread and undecoded, so a very large response can be read as a stream.
-     *
-
-     * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    ByteStream searchDocumentsWithStreamingResponse(@Nullable SearchDocumentsOptions options);
-    /**
-     * Calls searchDocuments.
-     * <p>Tags: documents
-     *
-     * <p>Convenience overload that omits the optional {@code options} argument.
-     *
-     * @return the open response body; close it when you are done
-     * @throws ApiException if fails to make API call
-     */
-    default ByteStream searchDocumentsWithStreamingResponse() {
-        return searchDocumentsWithStreamingResponse(null);
-    }
+  /**
+   * Calls searchDocuments.
+   *
+   * <p>Tags: documents
+   *
+   * <p>Convenience overload that omits the optional {@code options} argument.
+   *
+   * @return the open response body; close it when you are done
+   * @throws ApiException if fails to make API call
+   */
+  default ByteStream searchDocumentsWithStreamingResponse() {
+    return searchDocumentsWithStreamingResponse(null);
+  }
 }

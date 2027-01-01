@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 
 class SecretStringTest {
-
     @Test
     @Tag("secretstring001")
     @DisplayName("every default text form prints the placeholder and never the value")

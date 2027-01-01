@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.ConflictErrorModel do
       reason: "String.t()"
     }
   end
-
 end

@@ -49,8 +49,7 @@ func (o PetKeeperUpdate) WithoutPhone() PetKeeperUpdate {
 
 // NewPetKeeperUpdate creates a new PetKeeperUpdate instance.
 func NewPetKeeperUpdate() *PetKeeperUpdate {
-	return &PetKeeperUpdate{
-	}
+	return &PetKeeperUpdate{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

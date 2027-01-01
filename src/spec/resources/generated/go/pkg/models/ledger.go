@@ -17,7 +17,7 @@ import (
 
 // Ledger is a model class generated from the OpenAPI schema.
 type Ledger struct {
-	EntryId int64 `json:"entryId"`
+	EntryId  int64    `json:"entryId"`
 	EntryIds *[]int64 `json:"entryIds,omitempty"`
 }
 

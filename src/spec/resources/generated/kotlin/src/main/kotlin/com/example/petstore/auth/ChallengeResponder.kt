@@ -11,16 +11,16 @@ package com.example.petstore.auth
 
 import com.example.petstore.CallInfo
 import com.example.petstore.auth.oauth.AuthServerClient
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicReference
-import kotlin.coroutines.AbstractCoroutineContextElement
-import kotlin.coroutines.CoroutineContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicReference
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
 
 /** The challenge callback of an authenticator and the credentials it gave. */
 internal class ChallengeResponder {
@@ -38,13 +38,19 @@ internal class ChallengeResponder {
     )
 
     /** How a run of the callback ended, and its number. */
-    private class Answer(val run: Long, val given: Boolean, val failure: Exception?)
+    private class Answer(
+        val run: Long,
+        val given: Boolean,
+        val failure: Exception?,
+    )
 
     /**
      * What one callback has led to. Setting a callback starts a new one, so a run of the replaced
      * callback that is still going on cannot change it.
      */
-    private class Session(val callback: ChallengeCallback?) {
+    private class Session(
+        val callback: ChallengeCallback?,
+    ) {
         val given = AtomicReference<Authenticator?>()
 
         /** Read and changed under [runMutex] only. */
@@ -55,7 +61,9 @@ internal class ChallengeResponder {
      * Marks the coroutine of a running callback with the [responders] it answers for, so that a call
      * the callback makes with the same authenticator is known and does not wait for itself.
      */
-    private class Running(val responders: Set<ChallengeResponder>) : AbstractCoroutineContextElement(Key) {
+    private class Running(
+        val responders: Set<ChallengeResponder>,
+    ) : AbstractCoroutineContextElement(Key) {
         companion object Key : CoroutineContext.Key<Running>
     }
 
@@ -128,7 +136,7 @@ internal class ChallengeResponder {
                 return earlier.given
             }
             val callback = current.callback ?: return false
-            /* The error leaves withContext inside a Result, because withContext would throw a copy of it. */
+            // The error leaves withContext inside a Result, because withContext would throw a copy of it.
             val outcome =
                 try {
                     withContext(Running(outer + this)) { runCatching { callback(challenge, call, authServer) } }
@@ -154,8 +162,7 @@ internal class ChallengeResponder {
      * The [failure] of a run as another call throws it. A cancellation would end the coroutine of that
      * call without an error, so it is the cause of an error there.
      */
-    private fun sharedFailure(failure: Exception): Exception =
-        if (failure is CancellationException) IllegalStateException("The challenge callback was cancelled", failure) else failure
+    private fun sharedFailure(failure: Exception): Exception = if (failure is CancellationException) IllegalStateException("The challenge callback was cancelled", failure) else failure
 
     private fun remember(
         current: Session,

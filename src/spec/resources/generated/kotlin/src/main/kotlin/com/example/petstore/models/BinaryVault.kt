@@ -13,75 +13,70 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class BinaryVault(
-  /**
-   * A bare byte array; equality compares its contents.
-   */
-  @SerialName("seal")
-  val seal: ByteArray? = null,
-  /**
-   * A list of byte arrays; equality compares element contents.
-   */
-  @SerialName("shards")
-  val shards: List<ByteArray>? = null,
-  /**
-   * A map of byte arrays; equality compares each value's contents.
-   */
-  @SerialName("labels")
-  val labels: Map<String, ByteArray>? = null,
+    /**
+     * A bare byte array; equality compares its contents.
+     */
+    @SerialName("seal")
+    val seal: ByteArray? = null,
+    /**
+     * A list of byte arrays; equality compares element contents.
+     */
+    @SerialName("shards")
+    val shards: List<ByteArray>? = null,
+    /**
+     * A map of byte arrays; equality compares each value's contents.
+     */
+    @SerialName("labels")
+    val labels: Map<String, ByteArray>? = null,
 ) {
+    /* Kotlin's synthesized data-class equals/hashCode compare Array and
+     * ByteArray by reference identity (and List<ByteArray> bottoms out in
+     * reference-equal elements), so two instances decoded from identical JSON
+     * would not be equal and would hash differently. The overrides below route
+     * those fields through contentEquals/contentHashCode (element-wise for
+     * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
+     * class would treat 1.5 and 1.50 as different) while every other field keeps
+     * ordinary == semantics. */
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other == null || this::class != other::class) return false
+        other as BinaryVault
+        if (seal != null) {
+            if (other.seal == null) return false
+            if (!seal.contentEquals(other.seal)) return false
+        } else if (other.seal != null) {
+            return false
+        }
+        if (shards != null) {
+            if (other.shards == null) return false
+            if (shards.size != other.shards.size) return false
+            if (!shards.zip(other.shards).all { (a, b) -> a.contentEquals(b) }) return false
+        } else if (other.shards != null) {
+            return false
+        }
+        if (labels != null) {
+            if (other.labels == null) return false
+            if (labels.keys != other.labels!!.keys) return false
+            if (!labels.all { (k, v) -> v.contentEquals(other.labels!![k]) }) return false
+        } else if (other.labels != null) {
+            return false
+        }
+        return true
+    }
 
-  /* Kotlin's synthesized data-class equals/hashCode compare Array and
-   * ByteArray by reference identity (and List<ByteArray> bottoms out in
-   * reference-equal elements), so two instances decoded from identical JSON
-   * would not be equal and would hash differently. The overrides below route
-   * those fields through contentEquals/contentHashCode (element-wise for
-   * List<ByteArray>) and compare BigDecimal fields by numeric value (the data
-   * class would treat 1.5 and 1.50 as different) while every other field keeps
-   * ordinary == semantics. */
-  override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (other == null || this::class != other::class) return false
-    other as BinaryVault
-    if (seal != null) {
-      if (other.seal == null) return false
-      if (!seal.contentEquals(other.seal)) return false
-    } else if (other.seal != null) {
-      return false
+    override fun hashCode(): Int {
+        var result = 0
+        result = 31 * result + (seal?.contentHashCode() ?: 0)
+        result = 31 * result + (shards?.fold(0) { acc, e -> 31 * acc + e.contentHashCode() } ?: 0)
+        result = 31 * result + (labels?.entries?.fold(0) { acc, e -> acc xor (e.key.hashCode() * 31 + e.value.contentHashCode()) } ?: 0)
+        return result
     }
-    if (shards != null) {
-      if (other.shards == null) return false
-      if (shards.size != other.shards.size) return false
-      if (!shards.zip(other.shards).all { (a, b) -> a.contentEquals(b) }) return false
-    } else if (other.shards != null) {
-      return false
-    }
-    if (labels != null) {
-      if (other.labels == null) return false
-      if (labels.keys != other.labels!!.keys) return false
-      if (!labels.all { (k, v) -> v.contentEquals(other.labels!![k]) }) return false
-    } else if (other.labels != null) {
-      return false
-    }
-    return true
-  }
-
-  override fun hashCode(): Int {
-    var result = 0
-    result = 31 * result + (seal?.contentHashCode() ?: 0)
-    result = 31 * result + (shards?.fold(0) { acc, e -> 31 * acc + e.contentHashCode() } ?: 0)
-    result = 31 * result + (labels?.entries?.fold(0) { acc, e -> acc xor (e.key.hashCode() * 31 + e.value.contentHashCode()) } ?: 0)
-    return result
-  }
 
   /* The synthesized data-class toString prints ByteArray fields as an
    * identity hash (`[B@1b6d3586`), omits the @Transient additionalProperties
@@ -89,18 +84,18 @@ data class BinaryVault(
    * data-class shape but renders byte data by content, containers
    * element-wise and appends additionalProperties. A `format: password`
    * property prints as `***`. */
-  override fun toString(): String =
-    listOf(
-      "seal=" + renderForToString(seal),
-      "shards=" + renderForToString(shards),
-      "labels=" + renderForToString(labels),
-    ).joinToString(", ", "BinaryVault(", ")")
+    override fun toString(): String =
+        listOf(
+            "seal=" + renderForToString(seal),
+            "shards=" + renderForToString(shards),
+            "labels=" + renderForToString(labels),
+        ).joinToString(", ", "BinaryVault(", ")")
 
-  private fun renderForToString(value: Any?): String =
-    when (value) {
-      is ByteArray -> value.contentToString()
-      is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
-      is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> value.toString()
-    }
+    private fun renderForToString(value: Any?): String =
+        when (value) {
+            is ByteArray -> value.contentToString()
+            is Map<*, *> -> value.entries.joinToString(", ", "{", "}") { "${it.key}=${renderForToString(it.value)}" }
+            is Iterable<*> -> value.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> value.toString()
+        }
 }

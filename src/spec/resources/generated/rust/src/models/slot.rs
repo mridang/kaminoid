@@ -21,9 +21,7 @@ pub struct Slot {
 impl Slot {
     /// Creates a new Slot instance with required parameters.
     pub fn new() -> Self {
-        Self {
-            choice: None,
-        }
+        Self { choice: None }
     }
 
     /// Returns this value with `choice` replaced, every other field kept.

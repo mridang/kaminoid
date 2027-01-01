@@ -10,28 +10,27 @@
 from __future__ import annotations
 
 from typing import Any, Dict, List, Mapping, Optional, Protocol
-from pydantic import AwareDatetime, StrictBool, StrictFloat, StrictStr
 
 from petstore_client.models.adoption import Adoption
 from petstore_client.models.adoption_result import AdoptionResult
 from petstore_client.models.pet import Pet
-from datetime import date
-from petstore_client._types import Int32
-from petstore_client._types import JsonNumber
 from petstore_client.body_source import BodySource
 from petstore_client.byte_stream import ByteStream
 from petstore_client.models.adoption import AdoptionDict
 from petstore_client.object_serializer import as_model
 from typing import Union
-import typing
 import uuid
 
 from ..api_client import ApiClient
 from ..api_result import ApiResult
-from ..operation_metadata import OperationMetadata, SecurityRequirement, operation_details as _operation_details
+from ..operation_metadata import (
+    OperationMetadata,
+    SecurityRequirement,
+    operation_details as _operation_details,
+)
 from ..configuration import Configuration
 from ..built_request import BuiltRequest
-from .base_api import BaseApi, _ApiCall, _is_valid_cookie_value
+from .base_api import BaseApi, _ApiCall
 from ..value_serializer import ValueSerializer
 from ..auth.authenticator import Authenticator
 from ..errors import ApiException
@@ -39,6 +38,7 @@ from .options.create_adoption_options import CreateAdoptionOptions
 from .options.find_pets_by_status_options import FindPetsByStatusOptions
 from .options.get_adoption_options import GetAdoptionOptions
 from .options.upload_adoption_contract_options import UploadAdoptionContractOptions
+
 
 class AdoptionsApiProtocol(Protocol):
     """The contract of :class:`AdoptionsApi`: every operation of the Adoptions API group and its
@@ -61,7 +61,7 @@ class AdoptionsApiProtocol(Protocol):
         self,
         adoption: Union[Adoption, AdoptionDict],
         options: Optional[CreateAdoptionOptions] = None,
-    ) -> 'ApiResult[Adoption]':
+    ) -> "ApiResult[Adoption]":
         """The ``create_adoption`` operation with its status code, headers and body.
         Tags: adoptions, pet
         Security: adoptionAuth (adoptions:write)
@@ -105,7 +105,7 @@ class AdoptionsApiProtocol(Protocol):
     async def find_pets_by_status_with_http_info(
         self,
         options: Optional[FindPetsByStatusOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """The ``find_pets_by_status`` operation with its status code, headers and body. This operation is deprecated. Listing by status moved to the paged catalog. Use list_pet_catalog instead. Deprecated since version 2.1 (2026-01-15). It will be removed on 2027-01-31.
         Tags: pet, adoptions
         Deprecated: yes
@@ -153,7 +153,7 @@ class AdoptionsApiProtocol(Protocol):
         self,
         adoption_id: uuid.UUID,
         options: Optional[GetAdoptionOptions] = None,
-    ) -> 'ApiResult[AdoptionResult]':
+    ) -> "ApiResult[AdoptionResult]":
         """The ``get_adoption`` operation with its status code, headers and body.
         Tags: adoptions
         Security: adoptionClientAuth (adoptions:read)
@@ -199,7 +199,7 @@ class AdoptionsApiProtocol(Protocol):
         adoption_id: uuid.UUID,
         body: BodySource,
         options: Optional[UploadAdoptionContractOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """The ``upload_adoption_contract`` operation with its status code, headers and body.
         Tags: adoptions
         Security: petStoreBasic or petStoreBearer
@@ -217,6 +217,7 @@ class AdoptionsApiProtocol(Protocol):
         Security: petStoreBasic or petStoreBearer
         """
         ...
+
 
 class AdoptionsApi(BaseApi):
     r"""AdoptionsApi provides methods for the Adoptions API group.
@@ -240,7 +241,7 @@ class AdoptionsApi(BaseApi):
         summary="Create an adoption request",
         deprecated=False,
         security=[[SecurityRequirement("adoptionAuth", ["adoptions:write"])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_create_adoption_operation)
@@ -270,7 +271,7 @@ class AdoptionsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for create_adoption but received none',
+                message="Expected a response body for create_adoption but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -281,7 +282,7 @@ class AdoptionsApi(BaseApi):
         self,
         adoption: Union[Adoption, AdoptionDict],
         options: Optional[CreateAdoptionOptions] = None,
-    ) -> 'ApiResult[Adoption]':
+    ) -> "ApiResult[Adoption]":
         """Create an adoption request, with its status code, headers and body.
         Tags: adoptions, pet
         Security: adoptionAuth (adoptions:write)
@@ -304,24 +305,31 @@ class AdoptionsApi(BaseApi):
     ) -> _ApiCall:
         """Check the arguments of ``create_adoption`` and describe its call."""
         if adoption is None:
-            raise ValueError("Missing the required parameter 'adoption' when calling AdoptionsApi.create_adoption")
+            raise ValueError(
+                "Missing the required parameter 'adoption' when calling AdoptionsApi.create_adoption"
+            )
 
         adoption = as_model(Adoption, adoption)
-        path = '/adoptions'
+        path = "/adoptions"
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = adoption
         return _ApiCall(
-            'POST',
+            "POST",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'Adoption',
-            auth=self._scheme_authenticator("adoptionAuth", scopes={ "adoptionAuth": ("adoptions:write",),  }),
-            operation_name='create_adoption',
+            ["application/json"],
+            "application/json",
+            "Adoption",
+            auth=self._scheme_authenticator(
+                "adoptionAuth",
+                scopes={
+                    "adoptionAuth": ("adoptions:write",),
+                },
+            ),
+            operation_name="create_adoption",
             metadata=self._create_adoption_operation,
             request_options=options,
         )
@@ -377,8 +385,15 @@ class AdoptionsApi(BaseApi):
         tags=["pet", "adoptions"],
         summary="Finds Pets by status",
         deprecated=True,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={ "x-speakeasy-deprecation-message": "\"Listing by status moved to the paged catalog\"", "x-speakeasy-deprecation-replacement": "\"listPetCatalog\"", "x-ms-deprecation": "{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}" },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={
+            "x-speakeasy-deprecation-message": '"Listing by status moved to the paged catalog"',
+            "x-speakeasy-deprecation-replacement": '"listPetCatalog"',
+            "x-ms-deprecation": '{"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}',
+        },
     )
 
     @_operation_details(_find_pets_by_status_operation)
@@ -413,7 +428,7 @@ class AdoptionsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for find_pets_by_status but received none',
+                message="Expected a response body for find_pets_by_status but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -423,7 +438,7 @@ class AdoptionsApi(BaseApi):
     async def find_pets_by_status_with_http_info(
         self,
         options: Optional[FindPetsByStatusOptions] = None,
-    ) -> 'ApiResult[List[Pet]]':
+    ) -> "ApiResult[List[Pet]]":
         """Finds Pets by status, with its status code, headers and body.
         Tags: pet, adoptions
         Deprecated: yes
@@ -450,37 +465,97 @@ class AdoptionsApi(BaseApi):
         options: Optional[FindPetsByStatusOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``find_pets_by_status`` and describe its call."""
-        path = '/pet/findByStatus'
+        path = "/pet/findByStatus"
         query_params: Dict[str, Any] = {}
         if options is not None and options.status is not None:
-            query_params.update(ValueSerializer.query_entries('status', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('status', options.status, 'query', 'string', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "status",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "status",
+                            options.status,
+                            "query",
+                            "string",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.filter is not None:
-            query_params.update(ValueSerializer.serialize_deep_object('filter', options.filter))
+            query_params.update(
+                ValueSerializer.serialize_deep_object("filter", options.filter)
+            )
         if options is not None and options.born_after is not None:
-            query_params.update(ValueSerializer.query_entries('bornAfter', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('bornAfter', options.born_after, 'query', 'date', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "bornAfter",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "bornAfter",
+                            options.born_after,
+                            "query",
+                            "date",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.n2nd_page is not None:
-            query_params.update(ValueSerializer.query_entries('2ndPage', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('2ndPage', options.n2nd_page, 'query', 'integer', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "2ndPage",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "2ndPage",
+                            options.n2nd_page,
+                            "query",
+                            "integer",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         if options is not None and options.report_date is not None:
-            header_params['Report-Date'] = str(ValueSerializer.serialize_styled('Report-Date', options.report_date, 'header', 'date', None, 'simple', False))
+            header_params["Report-Date"] = str(
+                ValueSerializer.serialize_styled(
+                    "Report-Date",
+                    options.report_date,
+                    "header",
+                    "date",
+                    None,
+                    "simple",
+                    False,
+                )
+            )
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'List[Pet]',
+            ["application/json"],
+            "application/json",
+            "List[Pet]",
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
-            operation_name='find_pets_by_status',
+            operation_name="find_pets_by_status",
             metadata=self._find_pets_by_status_operation,
             request_options=options,
             error_schemas={
-                '400': _errors.ApiException._described_factory('Invalid status value'),
+                "400": _errors.ApiException._described_factory("Invalid status value"),
             },
         )
 
@@ -542,7 +617,7 @@ class AdoptionsApi(BaseApi):
         summary="Fetch the decision on an adoption",
         deprecated=False,
         security=[[SecurityRequirement("adoptionClientAuth", ["adoptions:read"])]],
-        extensions={  },
+        extensions={},
     )
 
     @_operation_details(_get_adoption_operation)
@@ -573,7 +648,7 @@ class AdoptionsApi(BaseApi):
             # under -O, or a silent None) so callers get one catchable error.
             raise ApiException(
                 status_code=result.status_code,
-                message='Expected a response body for get_adoption but received none',
+                message="Expected a response body for get_adoption but received none",
                 response_body=result.raw_body,
                 response_headers=result.headers,
             )
@@ -584,7 +659,7 @@ class AdoptionsApi(BaseApi):
         self,
         adoption_id: uuid.UUID,
         options: Optional[GetAdoptionOptions] = None,
-    ) -> 'ApiResult[AdoptionResult]':
+    ) -> "ApiResult[AdoptionResult]":
         """Fetch the decision on an adoption, with its status code, headers and body.
         Tags: adoptions
         Security: adoptionClientAuth (adoptions:read)
@@ -607,35 +682,81 @@ class AdoptionsApi(BaseApi):
         options: Optional[GetAdoptionOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``get_adoption`` and describe its call."""
-        if adoption_id is None or adoption_id == '':
-            raise ValueError("Missing the required parameter 'adoptionId' when calling AdoptionsApi.get_adoption")
+        if adoption_id is None or adoption_id == "":
+            raise ValueError(
+                "Missing the required parameter 'adoptionId' when calling AdoptionsApi.get_adoption"
+            )
 
-        path = '/adoptions/{adoptionId}'
-        path = path.replace('{' + 'adoptionId' + '}', str(ValueSerializer.serialize_styled('adoptionId', adoption_id, 'path', 'uuid', None, 'simple', False)))
+        path = "/adoptions/{adoptionId}"
+        path = path.replace(
+            "{" + "adoptionId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "adoptionId", adoption_id, "path", "uuid", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         if options is not None and options.max_fee is not None:
-            query_params.update(ValueSerializer.query_entries('maxFee', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('maxFee', options.max_fee, 'query', 'number', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "maxFee",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "maxFee",
+                            options.max_fee,
+                            "query",
+                            "number",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         if options is not None and options.min_fee is not None:
-            query_params.update(ValueSerializer.query_entries('minFee', ValueSerializer.maybe_allow_reserved(ValueSerializer.serialize_styled('minFee', options.min_fee, 'query', 'number', None, 'form', True), False)))
+            query_params.update(
+                ValueSerializer.query_entries(
+                    "minFee",
+                    ValueSerializer.maybe_allow_reserved(
+                        ValueSerializer.serialize_styled(
+                            "minFee",
+                            options.min_fee,
+                            "query",
+                            "number",
+                            None,
+                            "form",
+                            True,
+                        ),
+                        False,
+                    ),
+                )
+            )
         header_params: Dict[str, str] = {}
         body = None
         from .. import errors as _errors
 
         return _ApiCall(
-            'GET',
+            "GET",
             path,
             query_params,
             header_params,
             body,
-            ['application/json'],
-            'application/json',
-            'AdoptionResult',
-            auth=self._scheme_authenticator("adoptionClientAuth", scopes={ "adoptionClientAuth": ("adoptions:read",),  }),
-            operation_name='get_adoption',
+            ["application/json"],
+            "application/json",
+            "AdoptionResult",
+            auth=self._scheme_authenticator(
+                "adoptionClientAuth",
+                scopes={
+                    "adoptionClientAuth": ("adoptions:read",),
+                },
+            ),
+            operation_name="get_adoption",
             metadata=self._get_adoption_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Adoption not found'),
+                "404": _errors.ApiException._described_factory("Adoption not found"),
             },
         )
 
@@ -690,8 +811,11 @@ class AdoptionsApi(BaseApi):
         tags=["adoptions"],
         summary="Upload the signed adoption contract",
         deprecated=False,
-        security=[[SecurityRequirement("petStoreBasic", [])], [SecurityRequirement("petStoreBearer", [])]],
-        extensions={  },
+        security=[
+            [SecurityRequirement("petStoreBasic", [])],
+            [SecurityRequirement("petStoreBearer", [])],
+        ],
+        extensions={},
     )
 
     @_operation_details(_upload_adoption_contract_operation)
@@ -724,7 +848,7 @@ class AdoptionsApi(BaseApi):
         adoption_id: uuid.UUID,
         body: BodySource,
         options: Optional[UploadAdoptionContractOptions] = None,
-    ) -> 'ApiResult[None]':
+    ) -> "ApiResult[None]":
         """Upload the signed adoption contract, with its status code, headers and body.
         Tags: adoptions
         Security: petStoreBasic or petStoreBearer
@@ -749,35 +873,46 @@ class AdoptionsApi(BaseApi):
         options: Optional[UploadAdoptionContractOptions] = None,
     ) -> _ApiCall:
         """Check the arguments of ``upload_adoption_contract`` and describe its call."""
-        if adoption_id is None or adoption_id == '':
-            raise ValueError("Missing the required parameter 'adoptionId' when calling AdoptionsApi.upload_adoption_contract")
+        if adoption_id is None or adoption_id == "":
+            raise ValueError(
+                "Missing the required parameter 'adoptionId' when calling AdoptionsApi.upload_adoption_contract"
+            )
 
         if body is None:
-            raise ValueError("Missing the required parameter 'body' when calling AdoptionsApi.upload_adoption_contract")
+            raise ValueError(
+                "Missing the required parameter 'body' when calling AdoptionsApi.upload_adoption_contract"
+            )
 
-        path = '/adoptions/{adoptionId}/contract'
-        path = path.replace('{' + 'adoptionId' + '}', str(ValueSerializer.serialize_styled('adoptionId', adoption_id, 'path', 'uuid', None, 'simple', False)))
+        path = "/adoptions/{adoptionId}/contract"
+        path = path.replace(
+            "{" + "adoptionId" + "}",
+            str(
+                ValueSerializer.serialize_styled(
+                    "adoptionId", adoption_id, "path", "uuid", None, "simple", False
+                )
+            ),
+        )
         query_params: Dict[str, Any] = {}
         header_params: Dict[str, str] = {}
         body = body
         from .. import errors as _errors
 
         return _ApiCall(
-            'PUT',
+            "PUT",
             path,
             query_params,
             header_params,
             body,
             [],
-            'application/octet-stream',
+            "application/octet-stream",
             None,
             auth=self._scheme_authenticator("petStoreBasic", "petStoreBearer"),
             raw_body=True,
-            operation_name='upload_adoption_contract',
+            operation_name="upload_adoption_contract",
             metadata=self._upload_adoption_contract_operation,
             request_options=options,
             error_schemas={
-                '404': _errors.ApiException._described_factory('Adoption not found'),
+                "404": _errors.ApiException._described_factory("Adoption not found"),
             },
         )
 

@@ -49,8 +49,7 @@ func (o DossierHighlight) WithoutSubject() DossierHighlight {
 
 // NewDossierHighlight creates a new DossierHighlight instance.
 func NewDossierHighlight() *DossierHighlight {
-	return &DossierHighlight{
-	}
+	return &DossierHighlight{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

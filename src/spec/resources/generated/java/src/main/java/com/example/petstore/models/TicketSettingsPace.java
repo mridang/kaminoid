@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -12,7 +13,6 @@ package com.example.petstore.models;
 import com.fasterxml.jackson.annotation.JsonValue;
 
 /** TicketSettingsPace. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(
     using = TicketSettingsPace.TicketSettingsPaceDeserializer.class)
 public class TicketSettingsPace {
@@ -22,9 +22,10 @@ public class TicketSettingsPace {
    * used so that primitive/array/generic variants — e.g. String, byte[],
    * List<String> — are representable; List<String>.class is not legal Java. */
   private static final java.util.List<com.fasterxml.jackson.core.type.TypeReference<?>>
-      ONE_OF_SCHEMAS = java.util.List.of(
-    new com.fasterxml.jackson.core.type.TypeReference<TicketMood>() {}, new com.fasterxml.jackson.core.type.TypeReference<TicketTempo>() {}
-  );
+      ONE_OF_SCHEMAS =
+          java.util.List.of(
+              new com.fasterxml.jackson.core.type.TypeReference<TicketMood>() {},
+              new com.fasterxml.jackson.core.type.TypeReference<TicketTempo>() {});
 
   private Object actualInstance;
 
@@ -176,7 +177,7 @@ public class TicketSettingsPace {
           return new TicketSettingsPace(value);
         } catch (Exception ignored) {
           /* This union variant did not match; try the next. A total
-             no-match throws after the loop. */
+          no-match throws after the loop. */
         }
       }
       /* No schema in the union matched — throw rather than silently store

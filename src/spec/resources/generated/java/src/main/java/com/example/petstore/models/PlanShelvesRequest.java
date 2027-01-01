@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,13 +16,11 @@ import java.util.Map;
 import javax.annotation.Nullable;
 
 /** PlanShelvesRequest. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PlanShelvesRequest.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = PlanShelvesRequest.Builder.class)
 public class PlanShelvesRequest {
 
-  /**
-   * The {@code slots} property.
-   */
+  /** The {@code slots} property. */
   @JsonProperty("slots")
   public final Map<String, ShelfSlot> slots;
 
@@ -40,7 +39,9 @@ public class PlanShelvesRequest {
   private PlanShelvesRequest(Builder builder) {
     builder.requireNullableProperties();
     this.slots =
-        java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(java.util.Objects.requireNonNull(builder.slots, "slots is required")));
+        java.util.Collections.unmodifiableMap(
+            new java.util.LinkedHashMap<>(
+                java.util.Objects.requireNonNull(builder.slots, "slots is required")));
   }
 
   /**
@@ -53,8 +54,8 @@ public class PlanShelvesRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -84,15 +85,18 @@ public class PlanShelvesRequest {
      * @return this builder
      */
     @JsonProperty("slots")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder slots(Map<String, ShelfSlot> slots) {
-      this.slots = slots == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(slots));
+      this.slots =
+          slots == null
+              ? null
+              : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(slots));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.

@@ -52,7 +52,8 @@ defmodule PetstoreClient.Models.TreatmentRecord do
   Wraps a `Medication` as a `TreatmentRecord`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_medication(PetstoreClient.Models.Medication.t()) :: PetstoreClient.Models.Medication.t()
+  @spec from_medication(PetstoreClient.Models.Medication.t()) ::
+          PetstoreClient.Models.Medication.t()
   def from_medication(%{__struct__: PetstoreClient.Models.Medication} = value), do: value
 
   def from_medication(value) do
@@ -78,7 +79,7 @@ defmodule PetstoreClient.Models.TreatmentRecord do
   def build(data) do
     candidates =
       openapi_any_of()
-      |> Enum.reject(& &1 == "AnyType")
+      |> Enum.reject(&(&1 == "AnyType"))
       |> Enum.map(fn type_name ->
         fn d -> PetstoreClient.ObjectSerializer.convert_to_type(d, type_name) end
       end)

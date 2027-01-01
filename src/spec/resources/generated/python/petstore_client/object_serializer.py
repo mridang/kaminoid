@@ -18,7 +18,19 @@ import uuid
 from collections.abc import Callable, Iterator, Mapping
 from datetime import timezone
 from enum import Enum
-from typing import Annotated, Any, ClassVar, Optional, Type, TypeVar, Union, cast, get_args, get_origin, overload
+from typing import (
+    Annotated,
+    Any,
+    ClassVar,
+    Optional,
+    Type,
+    TypeVar,
+    Union,
+    cast,
+    get_args,
+    get_origin,
+    overload,
+)
 
 from pydantic import BaseModel, StrictBool, StrictStr, TypeAdapter, ValidationError
 
@@ -56,13 +68,14 @@ from petstore_client.errors.serialization_exception import SerializationExceptio
 
 import petstore_client.models
 
-T = TypeVar('T')
+T = TypeVar("T")
 
 # Module-level TypeAdapter cache for Item 10. TypeAdapter compiles a
 # validator + serializer for a generic type once; reusing the instance
 # across calls avoids paying that cost on every list/dict deserialization.
 _LIST_ADAPTER_CACHE: dict[type, TypeAdapter[Any]] = {}
 _DICT_ADAPTER_CACHE: dict[type, TypeAdapter[Any]] = {}
+
 
 # `inner` is a runtime type object used to build a parametrized container
 # type for pydantic. It is annotated as Any (not `type`) because subscripting
@@ -76,6 +89,7 @@ def _list_adapter(inner: Any) -> TypeAdapter[Any]:
         _LIST_ADAPTER_CACHE[inner] = cached
     return cached
 
+
 def _dict_adapter(inner: Any) -> TypeAdapter[Any]:
     cached = _DICT_ADAPTER_CACHE.get(inner)
     if cached is None:
@@ -83,8 +97,10 @@ def _dict_adapter(inner: Any) -> TypeAdapter[Any]:
         _DICT_ADAPTER_CACHE[inner] = cached
     return cached
 
+
 # A prefixItems tuple alias such as ``tuple[float, float, str]``, one adapter per alias.
 _TUPLE_ADAPTER_CACHE: dict[Any, TypeAdapter[Any]] = {}
+
 
 def _tuple_adapter(alias: Any) -> TypeAdapter[Any]:
     cached = _TUPLE_ADAPTER_CACHE.get(alias)
@@ -93,27 +109,28 @@ def _tuple_adapter(alias: Any) -> TypeAdapter[Any]:
         _TUPLE_ADAPTER_CACHE[alias] = cached
     return cached
 
+
 # Validation context for decoding a WIRE payload. Models also accept the
 # snake_case attribute name in constructors, but a wire payload addresses the
 # declared property name only, so a model that keeps unknown keys in
 # `additional_properties` must treat an attribute-name key as an unknown one.
-_WIRE_DECODE_CONTEXT: dict[str, Any] = {'wire_decode': True}
+_WIRE_DECODE_CONTEXT: dict[str, Any] = {"wire_decode": True}
 
 # The strict primitive aliases of a container or scalar response leaf. Plain
 # `int`/`bool`/`float` adapters are LAX (`"5"` -> 5, `true` -> 1), whereas the
 # same leaves on a model field reject them, so response leaves use these.
 _STRICT_LEAF_TYPES: dict[str, Any] = {
-    'Int32': Int32,
-    'Int64': Int64,
-    'StrictBool': StrictBool,
-    'StrictStr': StrictStr,
-    'LaxFloat': LaxFloat,
-    'JsonNumber': JsonNumber,
-    'Ipv4Address': Ipv4Address,
-    'Ipv6Address': Ipv6Address,
-    'DecimalStr': DecimalStr,
+    "Int32": Int32,
+    "Int64": Int64,
+    "StrictBool": StrictBool,
+    "StrictStr": StrictStr,
+    "LaxFloat": LaxFloat,
+    "JsonNumber": JsonNumber,
+    "Ipv4Address": Ipv4Address,
+    "Ipv6Address": Ipv6Address,
+    "DecimalStr": DecimalStr,
     # The number variant of a union is named by its class.
-    'Decimal': JsonNumber,
+    "Decimal": JsonNumber,
 }
 _STRICT_LEAF_ADAPTERS: dict[str, TypeAdapter[Any]] = {
     name: TypeAdapter(leaf) for name, leaf in _STRICT_LEAF_TYPES.items()
@@ -134,9 +151,11 @@ _NULLABLE_LEAF_TYPES: tuple[Any, ...] = (
     datetime.time,
 )
 
+
 def _leaf_element(inner: Any) -> Any:
     """The element type of a list or map of ``inner``; only a text or timestamp leaf takes a null."""
     return Optional[inner] if inner in _NULLABLE_LEAF_TYPES else inner
+
 
 class _SortedSet(set[Any]):
     """A set that iterates in ascending order, so its field's own serializer writes it sorted."""
@@ -144,18 +163,20 @@ class _SortedSet(set[Any]):
     def __iter__(self) -> Iterator[Any]:
         return iter(sorted(super().__iter__()))
 
+
 def _refuse_foreign_value(union: Any) -> None:
     """Refuse a union that holds a value none of its variants accepts, or nothing, naming the union.
 
     A constructor keeps what it is given, so such a union can be built.
     """
-    for held in getattr(union, 'matched_instances', None) or [union.actual_instance]:
+    for held in getattr(union, "matched_instances", None) or [union.actual_instance]:
         try:
-            type(union).model_validate({'actual_instance': held})
+            type(union).model_validate({"actual_instance": held})
         except ValidationError as error:
             raise SerializationException(
-                f'{type(union).__name__} holds a value that is not one of its variants'
+                f"{type(union).__name__} holds a value that is not one of its variants"
             ) from error
+
 
 def _holds_mapping(value: Any) -> bool:
     """Whether ``value`` is a mapping, or a list, tuple or set that holds one at any depth."""
@@ -164,6 +185,7 @@ def _holds_mapping(value: Any) -> bool:
     if isinstance(value, (list, tuple, set, frozenset)):
         return any(_holds_mapping(item) for item in value)
     return False
+
 
 def as_model(annotation: Any, value: Any) -> Any:
     """Convert the dict form of a model argument to the model of ``annotation``.
@@ -188,6 +210,7 @@ def as_model(annotation: Any, value: Any) -> Any:
             f"Failed to serialize object to JSON: {problems}", error
         ) from error
 
+
 def _in_wire_order(value: Any) -> Any:
     """``value`` with every map and scalar set in it, at any depth, in ascending order.
 
@@ -206,7 +229,7 @@ def _in_wire_order(value: Any) -> Any:
         numbers = all(isinstance(item, (int, float, decimal.Decimal)) for item in value)
         return _SortedSet(value) if strings or numbers else value
     if isinstance(value, BaseModel):
-        if hasattr(value, 'actual_instance'):
+        if hasattr(value, "actual_instance"):
             _refuse_foreign_value(value)
         changes = {}
         for name, held in value.__dict__.items():
@@ -220,7 +243,9 @@ def _in_wire_order(value: Any) -> Any:
         except TypeError:
             keys = list(value)
         entries = {key: _in_wire_order(value[key]) for key in keys}
-        unchanged = keys == list(value) and all(entries[key] is value[key] for key in keys)
+        unchanged = keys == list(value) and all(
+            entries[key] is value[key] for key in keys
+        )
         return value if unchanged else entries
     if isinstance(value, (list, tuple)):
         items = [_in_wire_order(item) for item in value]
@@ -229,10 +254,12 @@ def _in_wire_order(value: Any) -> Any:
         return items if isinstance(value, list) else tuple(items)
     return value
 
+
 # Maximum allowed JSON nesting depth. Python's json.loads recurses through
 # the interpreter stack, so a malicious 100k-deep `{"a":{"a":...}}` payload
 # would exhaust it. All twelve SDKs use the same cap.
 _MAX_JSON_DEPTH = 1000
+
 
 def _json_max_depth(data: str) -> int:
     """Return the maximum nesting depth of ``{``/``[`` containers.
@@ -248,21 +275,22 @@ def _json_max_depth(data: str) -> int:
         if in_string:
             if escaped:
                 escaped = False
-            elif char == '\\':
+            elif char == "\\":
                 escaped = True
             elif char == '"':
                 in_string = False
             continue
         if char == '"':
             in_string = True
-        elif char in '{[':
+        elif char in "{[":
             depth += 1
             if depth > deepest:
                 deepest = depth
-        elif char in '}]':
+        elif char in "}]":
             if depth > 0:
                 depth -= 1
     return deepest
+
 
 def _enum_at(owner: Any, loc: tuple[Any, ...]) -> Optional[type[Enum]]:
     """The enum class a validation error location points at, if any.
@@ -277,9 +305,17 @@ def _enum_at(owner: Any, loc: tuple[Any, ...]) -> Optional[type[Enum]]:
             if not args:
                 return None
             current = args[-1] if get_origin(current) is dict else args[0]
-        if isinstance(segment, str) and isinstance(current, type) and issubclass(current, BaseModel):
+        if (
+            isinstance(segment, str)
+            and isinstance(current, type)
+            and issubclass(current, BaseModel)
+        ):
             field = next(
-                (f for name, f in current.model_fields.items() if segment in (name, f.alias)),
+                (
+                    f
+                    for name, f in current.model_fields.items()
+                    if segment in (name, f.alias)
+                ),
                 None,
             )
             if field is None:
@@ -294,28 +330,37 @@ def _enum_at(owner: Any, loc: tuple[Any, ...]) -> Optional[type[Enum]]:
         return current
     return None
 
+
 def _decode_failure_message(error: Exception) -> str:
     """The message of a decode failure; an enum failure also names the enum."""
-    message = f'Failed to deserialize JSON: {error}'
+    message = f"Failed to deserialize JSON: {error}"
     if not isinstance(error, ValidationError):
         return message
     # The title of a list or map adapter is its type, such as ``list[Model]``: the class is its last name.
-    named = re.search(r'\w+(?=\]*$)', error.title)
-    owner = getattr(petstore_client.models, named.group(), None) if named is not None else None
+    named = re.search(r"\w+(?=\]*$)", error.title)
+    owner = (
+        getattr(petstore_client.models, named.group(), None)
+        if named is not None
+        else None
+    )
     notes: list[str] = []
     for detail in error.errors():
-        if detail.get('type') != 'enum':
+        if detail.get("type") != "enum":
             continue
-        enum_class = _enum_at(owner, tuple(detail.get('loc', ())))
+        enum_class = _enum_at(owner, tuple(detail.get("loc", ())))
         if enum_class is not None:
-            notes.append(f'{json.dumps(detail.get("input"))} is not a value of enum {enum_class.__name__}')
-    return message if not notes else f'{message} ({"; ".join(notes)})'
+            notes.append(
+                f"{json.dumps(detail.get('input'))} is not a value of enum {enum_class.__name__}"
+            )
+    return message if not notes else f"{message} ({'; '.join(notes)})"
+
 
 # The place of a value inside a decoded body: a property name or map key, or a list index.
 _Path = list[Union[str, int]]
 
 # A name that is written in a path as it is; any other is written as a quoted key.
-_PLAIN_PATH_NAME = re.compile(r'[A-Za-z0-9_-]+')
+_PLAIN_PATH_NAME = re.compile(r"[A-Za-z0-9_-]+")
+
 
 def _path_note(path: _Path) -> str:
     """The end of a decode error's text, which names the place of the failing value.
@@ -323,21 +368,23 @@ def _path_note(path: _Path) -> str:
     Empty for a failure of the whole body.
     """
     if not path:
-        return ''
-    text = ''
+        return ""
+    text = ""
     for segment in path:
         if isinstance(segment, int):
-            text += f'[{segment}]'
+            text += f"[{segment}]"
         elif _PLAIN_PATH_NAME.fullmatch(segment):
-            text += f'.{segment}' if text else segment
+            text += f".{segment}" if text else segment
         else:
-            escaped = segment.replace('\\', '\\\\').replace('"', '\\"')
+            escaped = segment.replace("\\", "\\\\").replace('"', '\\"')
             text += f'["{escaped}"]'
-    return f' (at {text})'
+    return f" (at {text})"
+
 
 def _is_union(klass: Any) -> bool:
     """Whether a class is the wrapper of a oneOf or anyOf schema."""
-    return hasattr(klass, 'any_of_schemas') or hasattr(klass, 'one_of_schemas')
+    return hasattr(klass, "any_of_schemas") or hasattr(klass, "one_of_schemas")
+
 
 def _decoded_type(annotation: Any, value: Any) -> Any:
     """The type that decodes ``value`` where ``annotation`` is declared.
@@ -351,13 +398,19 @@ def _decoded_type(annotation: Any, value: Any) -> Any:
         if origin is Annotated:
             current = get_args(current)[0]
         elif origin is Union or origin is types.UnionType:
-            options = [option for option in get_args(current) if option is not type(None)]
+            options = [
+                option for option in get_args(current) if option is not type(None)
+            ]
             if len(options) != 1:
                 return None
             current = options[0]
-        elif isinstance(value, dict) and 'get_discriminator_value' in getattr(current, '__dict__', {}):
+        elif isinstance(value, dict) and "get_discriminator_value" in getattr(
+            current, "__dict__", {}
+        ):
             try:
-                named = getattr(petstore_client.models, current.get_discriminator_value(value), None)
+                named = getattr(
+                    petstore_client.models, current.get_discriminator_value(value), None
+                )
             except ValueError:
                 return current
             if named is None or named is current:
@@ -365,6 +418,7 @@ def _decoded_type(annotation: Any, value: Any) -> Any:
             current = named
         else:
             return current
+
 
 def _failure_path(error: ValidationError, owner: Any, value: Any) -> _Path:
     """The path of the first failure pydantic reports for ``value`` decoded as ``owner``.
@@ -376,7 +430,9 @@ def _failure_path(error: ValidationError, owner: Any, value: Any) -> _Path:
     the value is a failure of the union.
     """
     detail = error.errors(include_url=False)[0]
-    location = detail['loc'][:-1] if detail['type'] == 'extra_forbidden' else detail['loc']
+    location = (
+        detail["loc"][:-1] if detail["type"] == "extra_forbidden" else detail["loc"]
+    )
     path: _Path = []
     for segment in location:
         owner = _decoded_type(owner, value)
@@ -384,16 +440,31 @@ def _failure_path(error: ValidationError, owner: Any, value: Any) -> _Path:
         if isinstance(value, dict):
             if _is_union(owner):
                 break
-            fields = getattr(owner, 'model_fields', {})
-            bucket = fields.get('additional_properties')
-            if segment == 'additional_properties' and bucket is not None and bucket.alias is None:
+            fields = getattr(owner, "model_fields", {})
+            bucket = fields.get("additional_properties")
+            if (
+                segment == "additional_properties"
+                and bucket is not None
+                and bucket.alias is None
+            ):
                 owner = bucket.annotation
                 continue
             if segment not in value:
                 break
-            declared = next((field.annotation for field in fields.values() if field.alias == segment), None)
+            declared = next(
+                (
+                    field.annotation
+                    for field in fields.values()
+                    if field.alias == segment
+                ),
+                None,
+            )
             owner = arguments[-1] if arguments else declared
-        elif isinstance(value, list) and isinstance(segment, int) and segment < len(value):
+        elif (
+            isinstance(value, list)
+            and isinstance(segment, int)
+            and segment < len(value)
+        ):
             by_position = get_origin(owner) is tuple and segment < len(arguments)
             owner = arguments[segment if by_position else 0] if arguments else None
         else:
@@ -402,6 +473,7 @@ def _failure_path(error: ValidationError, owner: Any, value: Any) -> _Path:
         value = value[segment]
     return path
 
+
 def _validated(validate: Callable[[], Any], owner: Any, data: Any, trail: _Path) -> Any:
     """Run a pydantic decode of ``data`` as ``owner``; a failure leaves its path in ``trail``."""
     try:
@@ -409,6 +481,7 @@ def _validated(validate: Callable[[], Any], owner: Any, data: Any, trail: _Path)
     except ValidationError as error:
         trail[:] = _failure_path(error, owner, data)
         raise
+
 
 class ObjectSerializer:
     """Handles JSON serialization and deserialization for API requests and responses.
@@ -421,39 +494,39 @@ class ObjectSerializer:
     _PRIMITIVE_TYPES = (float, bool, bytes, str, int)
 
     _NATIVE_TYPES_MAPPING: ClassVar[dict[str, type]] = {
-        'int': int,
-        'long': int,
-        'float': float,
-        'str': str,
-        'bool': bool,
-        'bytes': bytes,
-        'date': datetime.date,
-        'datetime': datetime.datetime,
+        "int": int,
+        "long": int,
+        "float": float,
+        "str": str,
+        "bool": bool,
+        "bytes": bytes,
+        "date": datetime.date,
+        "datetime": datetime.datetime,
         # Item 5 — pydantic AwareDatetime resolves to the stdlib datetime
         # at runtime; pydantic enforces the tz-awareness invariant during
         # model validation, not in this hand-rolled fallback path.
-        'AwareDatetime': datetime.datetime,
-        'datetime.time': datetime.time,
-        'datetime.timedelta': datetime.timedelta,
-        'decimal': decimal.Decimal,
-        'uuid.UUID': uuid.UUID,
-        'object': object,
+        "AwareDatetime": datetime.datetime,
+        "datetime.time": datetime.time,
+        "datetime.timedelta": datetime.timedelta,
+        "decimal": decimal.Decimal,
+        "uuid.UUID": uuid.UUID,
+        "object": object,
         # Item 8 — pydantic StrictXxx aliases resolve to their stdlib
         # primitives for the top-level _deserialize() fallback path.
         # Strictness is enforced by per-field StrictXxx annotations on
         # generated models, not by this map.
-        'Int32': int,
-        'Int64': int,
-        'StrictFloat': float,
-        'StrictBool': bool,
-        'StrictStr': str,
+        "Int32": int,
+        "Int64": int,
+        "StrictFloat": float,
+        "StrictBool": bool,
+        "StrictStr": str,
         # LaxFloat (format: float/double) and UrlStr (format: uri) are the
         # SDK's own Annotated aliases over float/str. They normally appear only
         # as scalar model-field annotations resolved by pydantic, but mapping
         # them here keeps a container element type-name string (e.g. an inner
         # 'LaxFloat' of a List[...]) resolvable on the hand-rolled fallback path.
-        'LaxFloat': float,
-        'UrlStr': str,
+        "LaxFloat": float,
+        "UrlStr": str,
     }
 
     def __init__(self) -> None:
@@ -486,7 +559,7 @@ class ObjectSerializer:
         """Serialize ``obj``; exact numbers are left as markers for :func:`serialize`."""
         try:
             if isinstance(obj, BaseModel):
-                if hasattr(obj, 'anyof_merged_dump'):
+                if hasattr(obj, "anyof_merged_dump"):
                     # anyOf retain-all: emit the union of every retained
                     # variant's fields so co-satisfied data round-trips
                     # losslessly instead of dropping all but the first variant.
@@ -495,9 +568,9 @@ class ObjectSerializer:
                         default=str,
                         ensure_ascii=False,
                         allow_nan=False,
-                        separators=(',', ':'),
+                        separators=(",", ":"),
                     )
-                if hasattr(obj, 'actual_instance'):
+                if hasattr(obj, "actual_instance"):
                     _refuse_foreign_value(obj)
                     return self._serialize_marked(obj.actual_instance)
                 # A model keeps the values it was built with, valid or not, so a
@@ -514,10 +587,10 @@ class ObjectSerializer:
                 default=str,
                 ensure_ascii=False,
                 allow_nan=False,
-                separators=(',', ':'),
+                separators=(",", ":"),
             )
         except Exception as e:
-            raise SerializationException(f'Failed to serialize object to JSON: {e}', e)
+            raise SerializationException(f"Failed to serialize object to JSON: {e}", e)
 
     @staticmethod
     def _reject_nonfinite_constant(name: str) -> Any:
@@ -543,12 +616,12 @@ class ObjectSerializer:
         # RFC 8259 §8.1 forbids a UTF-8 BOM at the start of JSON text, but
         # Windows-generated payloads often include one and json.loads rejects
         # it. Strip it here so the success and error-body paths agree.
-        if json_string.startswith('\ufeff'):
+        if json_string.startswith("\ufeff"):
             json_string = json_string[1:]
         depth = _json_max_depth(json_string)
         if depth > _MAX_JSON_DEPTH:
             raise SerializationException(
-                f'JSON nesting depth {depth} exceeds limit {_MAX_JSON_DEPTH}', None
+                f"JSON nesting depth {depth} exceeds limit {_MAX_JSON_DEPTH}", None
             )
         try:
             return json.loads(
@@ -559,15 +632,19 @@ class ObjectSerializer:
         except SerializationException:
             raise
         except Exception as e:
-            raise SerializationException(f'Failed to deserialize JSON: {e}', e)
+            raise SerializationException(f"Failed to deserialize JSON: {e}", e)
 
     @overload
     def deserialize(self, json_string: Optional[str], target_type: str) -> Any: ...
 
     @overload
-    def deserialize(self, json_string: Optional[str], target_type: Type[T]) -> Optional[T]: ...
+    def deserialize(
+        self, json_string: Optional[str], target_type: Type[T]
+    ) -> Optional[T]: ...
 
-    def deserialize(self, json_string: Optional[str], target_type: Union[str, Type[T]]) -> Any:
+    def deserialize(
+        self, json_string: Optional[str], target_type: Union[str, Type[T]]
+    ) -> Any:
         """Deserialize a JSON string to an object of the specified type.
 
         A target named by a string (a model name, or a ``List[...]`` or
@@ -581,7 +658,7 @@ class ObjectSerializer:
         """
         trail: _Path = []
         try:
-            if json_string is None or json_string == '':
+            if json_string is None or json_string == "":
                 return None
 
             data = ObjectSerializer.parse_json(json_string)
@@ -591,10 +668,14 @@ class ObjectSerializer:
         except SerializationException:
             raise
         except Exception as e:
-            raise SerializationException(_decode_failure_message(e) + _path_note(trail), e)
+            raise SerializationException(
+                _decode_failure_message(e) + _path_note(trail), e
+            )
 
     @classmethod
-    def _sanitize_for_serialization(cls, obj: Any, _visited: Optional[set[int]] = None) -> Any:
+    def _sanitize_for_serialization(
+        cls, obj: Any, _visited: Optional[set[int]] = None
+    ) -> Any:
         """Convert an object to a JSON-safe dict/list/primitive.
 
         A Pydantic model is converted through its JSON wire form (the same
@@ -612,7 +693,7 @@ class ObjectSerializer:
         elif isinstance(obj, SecretString):
             return obj.expose()
         elif isinstance(obj, bytes):
-            return base64.b64encode(obj).decode('ascii')
+            return base64.b64encode(obj).decode("ascii")
         elif isinstance(obj, cls._PRIMITIVE_TYPES):
             return obj
         elif isinstance(obj, datetime.datetime):
@@ -623,7 +704,7 @@ class ObjectSerializer:
             # encode would make the round-trip lossy and asymmetric. timespec=
             # 'milliseconds' always renders exactly three fractional digits,
             # matching the cross-SDK common denominator.
-            return dt.isoformat(timespec='milliseconds')
+            return dt.isoformat(timespec="milliseconds")
         elif isinstance(obj, datetime.timedelta):
             # Must precede the datetime.date branch only because timedelta
             # is not a date subclass; ordered alongside the other temporal
@@ -638,20 +719,26 @@ class ObjectSerializer:
             return exact_number_marker(obj)
         elif isinstance(obj, uuid.UUID):
             return str(obj)
-        elif isinstance(obj, (list, tuple, set, frozenset, dict)) or hasattr(obj, '__dict__'):
+        elif isinstance(obj, (list, tuple, set, frozenset, dict)) or hasattr(
+            obj, "__dict__"
+        ):
             if _visited is None:
                 _visited = set()
             obj_id = id(obj)
             if obj_id in _visited:
                 raise SerializationException(
-                    'Circular reference detected during serialization'
+                    "Circular reference detected during serialization"
                 )
             _visited.add(obj_id)
             try:
                 if isinstance(obj, list):
-                    sanitized: Any = [cls._sanitize_for_serialization(item, _visited) for item in obj]
+                    sanitized: Any = [
+                        cls._sanitize_for_serialization(item, _visited) for item in obj
+                    ]
                 elif isinstance(obj, tuple):
-                    sanitized = tuple(cls._sanitize_for_serialization(item, _visited) for item in obj)
+                    sanitized = tuple(
+                        cls._sanitize_for_serialization(item, _visited) for item in obj
+                    )
                 elif isinstance(obj, (set, frozenset)):
                     # JSON has no set type, so a set/frozenset must emit as a
                     # JSON ARRAY — not the Python repr string ('{1, 2, 3}') the
@@ -660,7 +747,9 @@ class ObjectSerializer:
                     # so the wire form is deterministic, and fall back to
                     # insertion/hash order for mixed-type sets that can't be
                     # ordered (sorting would raise TypeError there).
-                    items = [cls._sanitize_for_serialization(item, _visited) for item in obj]
+                    items = [
+                        cls._sanitize_for_serialization(item, _visited) for item in obj
+                    ]
                     try:
                         sanitized = sorted(items)
                     except TypeError:
@@ -673,7 +762,10 @@ class ObjectSerializer:
                         entries = sorted(obj.items(), key=lambda entry: entry[0])
                     except TypeError:
                         entries = list(obj.items())
-                    sanitized = {key: cls._sanitize_for_serialization(val, _visited) for key, val in entries}
+                    sanitized = {
+                        key: cls._sanitize_for_serialization(val, _visited)
+                        for key, val in entries
+                    }
                 else:
                     sanitized = str(obj)
             finally:
@@ -690,7 +782,7 @@ class ObjectSerializer:
         Used by the Item 10 TypeAdapter fast path for ``List[T]`` /
         ``Dict[str, T]`` collections.
         """
-        if name.startswith('List[') or name.startswith('Dict['):
+        if name.startswith("List[") or name.startswith("Dict["):
             return None
         # ``bytes`` carries an OAS ``format: byte`` payload that travels on the
         # wire as a base64 STRING. The dedicated ``klass is bytes`` branch in
@@ -701,7 +793,7 @@ class ObjectSerializer:
         # ``bytes`` element of a ``List[bytes]`` / ``Dict[str, bytes]`` (and the
         # byte branch of a oneOf/anyOf union) on the recursive element-wise
         # path so each element is correctly base64-decoded.
-        if name == 'bytes':
+        if name == "bytes":
             return None
         # ``datetime`` / ``AwareDatetime`` carry an OAS ``format: date-time``
         # payload whose decode rule must reject NAIVE (offset-less) instants for
@@ -709,11 +801,11 @@ class ObjectSerializer:
         # ``TypeAdapter(list[datetime])`` accepts naive values, so keep these on
         # the recursive element-wise path where the ``datetime.datetime`` branch
         # of ``_deserialize`` applies the consistent tz-awareness rule.
-        if name in ('datetime', 'AwareDatetime'):
+        if name in ("datetime", "AwareDatetime"):
             return None
         if name in _STRICT_LEAF_TYPES:
             return _STRICT_LEAF_TYPES[name]
-        if name == 'uuid.UUID':
+        if name == "uuid.UUID":
             return _UUID_LEAF
         if name in self._NATIVE_TYPES_MAPPING:
             return self._NATIVE_TYPES_MAPPING[name]
@@ -722,7 +814,9 @@ class ObjectSerializer:
             return resolved
         return None
 
-    def _deserialize_element(self, item: Any, klass: str, segment: Union[str, int], trail: _Path) -> Any:
+    def _deserialize_element(
+        self, item: Any, klass: str, segment: Union[str, int], trail: _Path
+    ) -> Any:
         """Deserialize one element of a list or map; a ``null`` element is an error.
 
         The typed-adapter path already rejects a ``null`` element, so the
@@ -733,9 +827,9 @@ class ObjectSerializer:
         """
         try:
             if item is None:
-                if klass in ('datetime', 'AwareDatetime'):
+                if klass in ("datetime", "AwareDatetime"):
                     return None
-                raise ValueError(f'a null element is not allowed in {klass}')
+                raise ValueError(f"a null element is not allowed in {klass}")
             return self._deserialize(item, klass, trail)
         except Exception:
             trail.insert(0, segment)
@@ -753,9 +847,9 @@ class ObjectSerializer:
             return None
 
         if isinstance(klass, str):
-            if klass.startswith('List['):
-                m = re.match(r'List\[(.*)]', klass)
-                assert m is not None, 'Malformed List type definition'
+            if klass.startswith("List["):
+                m = re.match(r"List\[(.*)]", klass)
+                assert m is not None, "Malformed List type definition"
                 sub_kls = m.group(1)
                 inner = self._resolve_klass_name(sub_kls)
                 # Item 10 — pydantic TypeAdapter handles list-of-model
@@ -781,13 +875,20 @@ class ObjectSerializer:
                 # for the scalar variant would be mis-parsed element-by-element
                 # into a list. Reject non-sequence input here so the composed
                 # deserializer falls through to the scalar ``bytes`` variant.
-                if isinstance(data, (str, bytes)) or not isinstance(data, (list, tuple)):
-                    raise ValueError(f'Expected a list for {klass}, got {type(data).__name__}')
-                return [self._deserialize_element(item, sub_kls, index, trail) for index, item in enumerate(data)]
+                if isinstance(data, (str, bytes)) or not isinstance(
+                    data, (list, tuple)
+                ):
+                    raise ValueError(
+                        f"Expected a list for {klass}, got {type(data).__name__}"
+                    )
+                return [
+                    self._deserialize_element(item, sub_kls, index, trail)
+                    for index, item in enumerate(data)
+                ]
 
-            if klass.startswith('Dict['):
-                m = re.match(r'Dict\[([^,]*), (.*)]', klass)
-                assert m is not None, 'Malformed Dict type definition'
+            if klass.startswith("Dict["):
+                m = re.match(r"Dict\[([^,]*), (.*)]", klass)
+                assert m is not None, "Malformed Dict type definition"
                 sub_kls = m.group(2)
                 inner = self._resolve_klass_name(sub_kls)
                 if inner is not None:
@@ -803,7 +904,10 @@ class ObjectSerializer:
                         data,
                         trail,
                     )
-                return {k: self._deserialize_element(v, sub_kls, k, trail) for k, v in data.items()}
+                return {
+                    k: self._deserialize_element(v, sub_kls, k, trail)
+                    for k, v in data.items()
+                }
 
             if klass in _STRICT_LEAF_TYPES:
                 return _STRICT_LEAF_ADAPTERS[klass].validate_python(data)
@@ -818,7 +922,9 @@ class ObjectSerializer:
         # It is checked before the class test because a tuple alias is not a class.
         if get_origin(klass) is tuple:
             return _validated(
-                lambda: _tuple_adapter(klass).validate_python(data, context=_WIRE_DECODE_CONTEXT),
+                lambda: _tuple_adapter(klass).validate_python(
+                    data, context=_WIRE_DECODE_CONTEXT
+                ),
                 klass,
                 data,
                 trail,
@@ -851,7 +957,9 @@ class ObjectSerializer:
             if isinstance(data, (list, tuple, dict)):
                 # A container is never a base64 payload: reject it so a oneOf
                 # of [bytes, List[bytes]] falls through to the array variant.
-                raise ValueError(f'Expected a base64 string for bytes, got {type(data).__name__}')
+                raise ValueError(
+                    f"Expected a base64 string for bytes, got {type(data).__name__}"
+                )
             return data
         elif klass in self._PRIMITIVE_TYPES:
             try:
@@ -864,7 +972,7 @@ class ObjectSerializer:
             if isinstance(data, datetime.date):
                 return data
             if not isinstance(data, str):
-                raise ValueError(f'{data!r} is not a YYYY-MM-DD date')
+                raise ValueError(f"{data!r} is not a YYYY-MM-DD date")
             return parse_date(data)
         elif klass == datetime.datetime:
             # A bare or container date-time takes the rule of a model field: only an
@@ -873,18 +981,18 @@ class ObjectSerializer:
             if isinstance(data, datetime.datetime):
                 if data.utcoffset() is None:
                     raise ValueError(
-                        'Naive datetime is not allowed; an offset-aware date-time '
-                        '(AwareDatetime) is required'
+                        "Naive datetime is not allowed; an offset-aware date-time "
+                        "(AwareDatetime) is required"
                     )
                 return data
             if not isinstance(data, str):
-                raise ValueError(f'{data!r} is not an RFC 3339 date-time')
+                raise ValueError(f"{data!r} is not an RFC 3339 date-time")
             return parse_date_time(data)
         elif klass == datetime.time:
             if isinstance(data, datetime.time):
                 return data
             if not isinstance(data, str):
-                raise ValueError(f'{data!r} is not an HH:MM:SS time')
+                raise ValueError(f"{data!r} is not an HH:MM:SS time")
             return parse_time(data)
         elif klass == datetime.timedelta:
             if isinstance(data, datetime.timedelta):
@@ -899,7 +1007,9 @@ class ObjectSerializer:
         else:
             return data
 
-    def _deserialize_composed(self, data: Any, klass: type[BaseModel], trail: Optional[_Path] = None) -> Any:
+    def _deserialize_composed(
+        self, data: Any, klass: type[BaseModel], trail: Optional[_Path] = None
+    ) -> Any:
         """Deserialize data for oneOf/anyOf composed schemas.
 
         oneOf and a discriminated union keep FIRST-match semantics: the first
@@ -924,14 +1034,14 @@ class ObjectSerializer:
         # tuple so that trialling candidates below honours declaration order.
         # Iterating a set here would visit candidates in hash order and resolve
         # ambiguous payloads non-deterministically.
-        any_of_schemas: tuple[str, ...] = getattr(klass, 'any_of_schemas', None) or ()
-        one_of_schemas: tuple[str, ...] = getattr(klass, 'one_of_schemas', None) or ()
-        get_discriminator_value = getattr(klass, 'get_discriminator_value', None)
+        any_of_schemas: tuple[str, ...] = getattr(klass, "any_of_schemas", None) or ()
+        one_of_schemas: tuple[str, ...] = getattr(klass, "one_of_schemas", None) or ()
+        get_discriminator_value = getattr(klass, "get_discriminator_value", None)
         if get_discriminator_value is not None and isinstance(data, dict):
             mapped = get_discriminator_value(data)
             if mapped:
                 instance = self._deserialize(data, mapped, trail)
-                return klass.model_validate({'actual_instance': instance})
+                return klass.model_validate({"actual_instance": instance})
 
         if any_of_schemas:
             # Retain-all: collect every variant the payload satisfies.
@@ -943,9 +1053,9 @@ class ObjectSerializer:
                     continue
             if matched:
                 return klass.model_validate(
-                    {'actual_instance': matched[0], 'matched_instances': matched}
+                    {"actual_instance": matched[0], "matched_instances": matched}
                 )
-            return klass.model_validate({'actual_instance': data})
+            return klass.model_validate({"actual_instance": data})
 
         # The wrapper's constructor keeps whatever it is given, so decoding
         # goes through model_validate: it is the validator that rejects a
@@ -953,10 +1063,10 @@ class ObjectSerializer:
         for schema_name in one_of_schemas:
             try:
                 instance = self._deserialize(data, schema_name)
-                return klass.model_validate({'actual_instance': instance})
+                return klass.model_validate({"actual_instance": instance})
             except Exception:
                 continue
-        return klass.model_validate({'actual_instance': data})
+        return klass.model_validate({"actual_instance": data})
 
     @classmethod
     def stringify(cls, value: Any) -> str:
@@ -972,23 +1082,29 @@ class ObjectSerializer:
             The string representation of the value.
         """
         if value is None:
-            return ''
+            return ""
         if isinstance(value, SecretString):
             return value.expose()
         if isinstance(value, bool):
-            return 'true' if value else 'false'
+            return "true" if value else "false"
         if isinstance(value, (float, decimal.Decimal)) and not math.isfinite(value):
-            raise SerializationException(f'{value} is not representable as a finite JSON number')
+            raise SerializationException(
+                f"{value} is not representable as a finite JSON number"
+            )
         if isinstance(value, Enum):
             return str(value.value)
         if isinstance(value, datetime.datetime):
-            dt = value if value.tzinfo is not None else value.replace(tzinfo=timezone.utc)
+            dt = (
+                value
+                if value.tzinfo is not None
+                else value.replace(tzinfo=timezone.utc)
+            )
             # Preserve millisecond precision on the parameter path (query / path
             # / header / form) for the same reason as the JSON-body path above:
             # the decoder accepts the fraction, so truncating it here would make
             # the wire round-trip lossy. timespec='milliseconds' renders exactly
             # three fractional digits.
-            return dt.isoformat(timespec='milliseconds')
+            return dt.isoformat(timespec="milliseconds")
         if isinstance(value, datetime.timedelta):
             return _format_timedelta_protobuf(value)
         if isinstance(value, datetime.time):
@@ -998,9 +1114,9 @@ class ObjectSerializer:
         if isinstance(value, uuid.UUID):
             return str(value)
         if isinstance(value, decimal.Decimal):
-            return format(value, 'f')
+            return format(value, "f")
         if isinstance(value, (bytes, bytearray)):
-            return base64.b64encode(value).decode('ascii')
+            return base64.b64encode(value).decode("ascii")
         return str(value)
 
     @classmethod
@@ -1022,25 +1138,25 @@ class ObjectSerializer:
             # csv/ssv/tsv/pipes joins. For the ``multi`` style, elements are
             # returned as a list and ``None`` is preserved as ``''`` so that
             # the slot is not dropped by downstream encoders.
-            items = ['' if v is None else cls.stringify(v) for v in value]
-            if collection_format == 'multi':
+            items = ["" if v is None else cls.stringify(v) for v in value]
+            if collection_format == "multi":
                 return items
-            if collection_format == 'ssv':
-                return ' '.join(items)
-            if collection_format == 'tsv':
-                return '\t'.join(items)
-            if collection_format == 'pipes':
-                return '|'.join(items)
-            return ','.join(items)
+            if collection_format == "ssv":
+                return " ".join(items)
+            if collection_format == "tsv":
+                return "\t".join(items)
+            if collection_format == "pipes":
+                return "|".join(items)
+            return ",".join(items)
         return cls.stringify(value)
 
     @classmethod
     def to_header_value(cls, value: Any) -> str:
         """Convert a value to a string suitable for use as an HTTP header value."""
         if value is None:
-            return ''
+            return ""
         if isinstance(value, list):
-            return ','.join(cls.stringify(v) for v in value)
+            return ",".join(cls.stringify(v) for v in value)
         return cls.stringify(value)
 
     @classmethod
@@ -1055,5 +1171,5 @@ class ObjectSerializer:
     def to_form_value(cls, value: Any) -> Any:
         """Convert a value to a representation suitable for use as a form parameter."""
         if value is None:
-            return ''
+            return ""
         return cls.stringify(value)

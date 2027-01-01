@@ -47,7 +47,9 @@ impl<'de> serde::Deserialize<'de> for AllowanceGradeEnum {
             1 => Ok(AllowanceGradeEnum::Number1),
             2 => Ok(AllowanceGradeEnum::Number2),
             3 => Ok(AllowanceGradeEnum::Number3),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum AllowanceGradeEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum AllowanceGradeEnum"
+            ))),
         }
     }
 }
@@ -97,7 +99,9 @@ impl<'de> serde::Deserialize<'de> for AllowanceOffsetEnum {
             -1 => Ok(AllowanceOffsetEnum::NumberMinus1),
             0 => Ok(AllowanceOffsetEnum::Number0),
             1 => Ok(AllowanceOffsetEnum::Number1),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum AllowanceOffsetEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum AllowanceOffsetEnum"
+            ))),
         }
     }
 }
@@ -152,7 +156,9 @@ impl<'de> serde::Deserialize<'de> for AllowanceWeightEnum {
         if value == 2.5 {
             return Ok(AllowanceWeightEnum::Number2Dot5);
         }
-        Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum AllowanceWeightEnum")))
+        Err(serde::de::Error::custom(format!(
+            "Unexpected value '{value}' for enum AllowanceWeightEnum"
+        )))
     }
 }
 
@@ -194,16 +200,16 @@ impl<'de> serde::Deserialize<'de> for AllowanceConfirmedEnum {
         if value == true {
             return Ok(AllowanceConfirmedEnum::True);
         }
-        Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum AllowanceConfirmedEnum")))
+        Err(serde::de::Error::custom(format!(
+            "Unexpected value '{value}' for enum AllowanceConfirmedEnum"
+        )))
     }
 }
 
 impl AllowanceConfirmedEnum {
     /// Returns all allowed values of AllowanceConfirmedEnum.
     pub fn all_values() -> Vec<AllowanceConfirmedEnum> {
-        vec![
-            AllowanceConfirmedEnum::True,
-        ]
+        vec![AllowanceConfirmedEnum::True]
     }
 }
 
@@ -238,9 +244,17 @@ pub struct Allowance {
     pub grade: Option<AllowanceGradeEnum>,
     #[serde(rename = "offset", skip_serializing_if = "Option::is_none")]
     pub offset: Option<AllowanceOffsetEnum>,
-    #[serde(rename = "weight", default = "default_weight", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "weight",
+        default = "default_weight",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub weight: Option<AllowanceWeightEnum>,
-    #[serde(rename = "confirmed", default = "default_confirmed", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "confirmed",
+        default = "default_confirmed",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub confirmed: Option<AllowanceConfirmedEnum>,
     #[serde(rename = "step", skip_serializing_if = "Option::is_none")]
     pub step: Option<i32>,
@@ -248,7 +262,11 @@ pub struct Allowance {
     pub fee: Option<f64>,
     #[serde(rename = "codes", skip_serializing_if = "Option::is_none")]
     pub codes: Option<Vec<String>>,
-    #[serde(rename = "limits", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    #[serde(
+        rename = "limits",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_map::option"
+    )]
     pub limits: Option<std::collections::HashMap<String, i32>>,
     #[serde(rename = "tier", skip_serializing_if = "Option::is_none")]
     pub tier: Option<AllowanceTier>,
@@ -256,13 +274,25 @@ pub struct Allowance {
     pub parts: Option<Vec<AllowanceTier>>,
     #[serde(rename = "rows", skip_serializing_if = "Option::is_none")]
     pub rows: Option<Vec<Vec<AllowanceTier>>>,
-    #[serde(rename = "byGroup", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    #[serde(
+        rename = "byGroup",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_map::option"
+    )]
     pub by_group: Option<std::collections::HashMap<String, Vec<AllowanceTier>>>,
     #[serde(rename = "reference", skip_serializing_if = "Option::is_none")]
     pub reference: Option<Reference>,
-    #[serde(rename = "referencesByName", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_map::option")]
+    #[serde(
+        rename = "referencesByName",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_map::option"
+    )]
     pub references_by_name: Option<std::collections::HashMap<String, Reference>>,
-    #[serde(rename = "badges", skip_serializing_if = "Option::is_none", serialize_with = "crate::object_serializer::sorted_set::option")]
+    #[serde(
+        rename = "badges",
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::object_serializer::sorted_set::option"
+    )]
     pub badges: Option<std::collections::HashSet<AllowanceBadge>>,
 }
 
@@ -416,7 +446,10 @@ impl Allowance {
     /// Returns this value with `by_group` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_by_group(mut self, by_group: std::collections::HashMap<String, Vec<AllowanceTier>>) -> Self {
+    pub fn with_by_group(
+        mut self,
+        by_group: std::collections::HashMap<String, Vec<AllowanceTier>>,
+    ) -> Self {
         self.by_group = Some(by_group);
         self
     }
@@ -432,7 +465,10 @@ impl Allowance {
     /// Returns this value with `references_by_name` replaced, every other field kept.
     /// A model is not changed in place: bind the result, or call it on a
     /// clone to keep the original.
-    pub fn with_references_by_name(mut self, references_by_name: std::collections::HashMap<String, Reference>) -> Self {
+    pub fn with_references_by_name(
+        mut self,
+        references_by_name: std::collections::HashMap<String, Reference>,
+    ) -> Self {
         self.references_by_name = Some(references_by_name);
         self
     }

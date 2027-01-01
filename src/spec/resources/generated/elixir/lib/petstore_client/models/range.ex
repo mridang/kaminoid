@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.Range do
       max: "String.t()"
     }
   end
-
 end

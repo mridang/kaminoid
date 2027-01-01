@@ -13,8 +13,7 @@ import '../object_serializer.dart';
 /// Typed enum for EpisodeEntry.type.
 enum EpisodeEntryTypeEnum {
   /// Represents the value 'episode'.
-  episode('episode'),
-  ;
+  episode('episode');
 
   final String value;
   const EpisodeEntryTypeEnum(this.value);
@@ -23,7 +22,9 @@ enum EpisodeEntryTypeEnum {
   static EpisodeEntryTypeEnum fromJson(String value) {
     return EpisodeEntryTypeEnum.values.firstWhere(
       (e) => e.value == value,
-      orElse: () => throw ArgumentError("Unexpected value '$value' for enum EpisodeEntryTypeEnum"),
+      orElse: () => throw ArgumentError(
+        "Unexpected value '$value' for enum EpisodeEntryTypeEnum",
+      ),
     );
   }
 
@@ -64,10 +65,13 @@ class EpisodeEntry {
       throw missingField(json, 'type', 'EpisodeEntry');
     }
     try {
-    return EpisodeEntry(
-      legacyCode: decodeAt('legacyCode', () => json['legacyCode'] as String),
-      type: decodeAt('type', () => EpisodeEntryTypeEnum.fromJson(json['type'] as String)),
-    );
+      return EpisodeEntry(
+        legacyCode: decodeAt('legacyCode', () => json['legacyCode'] as String),
+        type: decodeAt(
+          'type',
+          () => EpisodeEntryTypeEnum.fromJson(json['type'] as String),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('EpisodeEntry', e);
     }
@@ -86,10 +90,7 @@ class EpisodeEntry {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  EpisodeEntry copyWith({
-    String? legacyCode,
-    EpisodeEntryTypeEnum? type,
-  }) {
+  EpisodeEntry copyWith({String? legacyCode, EpisodeEntryTypeEnum? type}) {
     return EpisodeEntry(
       legacyCode: legacyCode ?? this.legacyCode,
       type: type ?? this.type,

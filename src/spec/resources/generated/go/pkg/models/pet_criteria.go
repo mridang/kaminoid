@@ -13,8 +13,8 @@ package models
 
 // PetCriteria is a model class generated from the OpenAPI schema.
 type PetCriteria struct {
-	Breed *string `json:"breed,omitempty"`
-	MinAge *int32 `json:"min_age,omitempty"`
+	Breed  *string `json:"breed,omitempty"`
+	MinAge *int32  `json:"min_age,omitempty"`
 }
 
 // Equal reports whether this PetCriteria is value-equal to other.
@@ -62,8 +62,7 @@ func (o PetCriteria) WithoutMinAge() PetCriteria {
 
 // NewPetCriteria creates a new PetCriteria instance.
 func NewPetCriteria() *PetCriteria {
-	return &PetCriteria{
-	}
+	return &PetCriteria{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

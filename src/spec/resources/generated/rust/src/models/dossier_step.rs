@@ -45,7 +45,9 @@ impl<'de> serde::Deserialize<'de> for DossierStepEffectEnum {
         match value.as_str() {
             "attach" => Ok(DossierStepEffectEnum::Attach),
             "detach" => Ok(DossierStepEffectEnum::Detach),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum DossierStepEffectEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum DossierStepEffectEnum"
+            ))),
         }
     }
 }
@@ -78,7 +80,11 @@ pub struct DossierStep {
     pub phase: Option<DossierStepKind>,
     #[serde(rename = "labels", skip_serializing_if = "Option::is_none")]
     pub labels: Option<Vec<String>>,
-    #[serde(rename = "mode", default = "default_mode", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "mode",
+        default = "default_mode",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub mode: Option<DossierMode>,
     #[serde(rename = "tag", skip_serializing_if = "Option::is_none")]
     pub tag: Option<DossierTag>,

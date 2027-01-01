@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,19 +15,14 @@ import java.util.List;
 import javax.annotation.Nullable;
 
 /** Ledger. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Ledger.Builder.class)
 public class Ledger {
 
-  /**
-   * The {@code entryId} property.
-   */
+  /** The {@code entryId} property. */
   @JsonProperty("entryId")
   public final Long entryId;
 
-  /**
-   * The {@code entryIds} property.
-   */
+  /** The {@code entryIds} property. */
   @JsonProperty("entryIds")
   @Nullable
   public final List<Long> entryIds;
@@ -45,10 +41,11 @@ public class Ledger {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Ledger(Builder builder) {
     builder.requireNullableProperties();
-    this.entryId =
-        java.util.Objects.requireNonNull(builder.entryId, "entryId is required");
+    this.entryId = java.util.Objects.requireNonNull(builder.entryId, "entryId is required");
     this.entryIds =
-        builder.entryIds == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.entryIds));
+        builder.entryIds == null
+            ? null
+            : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(builder.entryIds));
   }
 
   /**
@@ -61,8 +58,8 @@ public class Ledger {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -94,7 +91,8 @@ public class Ledger {
      * @return this builder
      */
     @JsonProperty("entryId")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder entryId(Long entryId) {
       this.entryId = entryId;
       return this;
@@ -108,13 +106,15 @@ public class Ledger {
      */
     @JsonProperty("entryIds")
     public Builder entryIds(@Nullable List<Long> entryIds) {
-      this.entryIds = entryIds == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(entryIds));
+      this.entryIds =
+          entryIds == null
+              ? null
+              : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(entryIds));
       return this;
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -141,12 +141,14 @@ public class Ledger {
     if (!(o instanceof Ledger other)) {
       return false;
     }
-    return java.util.Objects.equals(this.entryId, other.entryId) && com.example.petstore.ObjectSerializer.structuralEquals(this.entryIds, other.entryIds);
+    return java.util.Objects.equals(this.entryId, other.entryId)
+        && com.example.petstore.ObjectSerializer.structuralEquals(this.entryIds, other.entryIds);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(entryId, com.example.petstore.ObjectSerializer.structuralHashCode(entryIds));
+    return java.util.Objects.hash(
+        entryId, com.example.petstore.ObjectSerializer.structuralHashCode(entryIds));
   }
 
   @Override
@@ -154,7 +156,8 @@ public class Ledger {
     StringBuilder sb = new StringBuilder();
     sb.append(getClass().getSimpleName()).append("{");
     sb.append("entryId=").append(entryId);
-    sb.append(", entryIds=").append(com.example.petstore.ObjectSerializer.structuralToString(entryIds));
+    sb.append(", entryIds=")
+        .append(com.example.petstore.ObjectSerializer.structuralToString(entryIds));
     sb.append("}");
     return sb.toString();
   }

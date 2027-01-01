@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -14,34 +15,25 @@ import java.time.OffsetDateTime;
 import javax.annotation.Nullable;
 
 /** PhotoMetadata. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = PhotoMetadata.Builder.class)
 public class PhotoMetadata {
 
-  /**
-   * The {@code caption} property.
-   */
+  /** The {@code caption} property. */
   @JsonProperty("caption")
   @Nullable
   public final String caption;
 
-  /**
-   * The {@code isPrimary} property.
-   */
+  /** The {@code isPrimary} property. */
   @JsonProperty("isPrimary")
   @Nullable
   public final Boolean isPrimary;
 
-  /**
-   * The {@code takenAt} property.
-   */
+  /** The {@code takenAt} property. */
   @JsonProperty("takenAt")
   @Nullable
   public final OffsetDateTime takenAt;
 
-  /**
-   * The {@code location} property.
-   */
+  /** The {@code location} property. */
   @JsonProperty("location")
   @Nullable
   public final PhotoMetadataLocation location;
@@ -56,14 +48,10 @@ public class PhotoMetadata {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private PhotoMetadata(Builder builder) {
     builder.requireNullableProperties();
-    this.caption =
-        builder.caption;
-    this.isPrimary =
-        builder.isPrimary;
-    this.takenAt =
-        builder.takenAt;
-    this.location =
-        builder.location;
+    this.caption = builder.caption;
+    this.isPrimary = builder.isPrimary;
+    this.takenAt = builder.takenAt;
+    this.location = builder.location;
   }
 
   /**
@@ -76,8 +64,8 @@ public class PhotoMetadata {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -155,8 +143,7 @@ public class PhotoMetadata {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -183,7 +170,10 @@ public class PhotoMetadata {
     if (!(o instanceof PhotoMetadata other)) {
       return false;
     }
-    return java.util.Objects.equals(this.caption, other.caption) && java.util.Objects.equals(this.isPrimary, other.isPrimary) && java.util.Objects.equals(this.takenAt, other.takenAt) && java.util.Objects.equals(this.location, other.location);
+    return java.util.Objects.equals(this.caption, other.caption)
+        && java.util.Objects.equals(this.isPrimary, other.isPrimary)
+        && java.util.Objects.equals(this.takenAt, other.takenAt)
+        && java.util.Objects.equals(this.location, other.location);
   }
 
   @Override

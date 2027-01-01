@@ -25,20 +25,37 @@ class BinaryVault {
   /// A map of byte arrays; equality compares each value's contents.
   final Map<String, Uint8List>? labels;
 
-  const BinaryVault({
-    this.seal,
-    this.shards,
-    this.labels,
-  });
+  const BinaryVault({this.seal, this.shards, this.labels});
 
   /// Creates a [BinaryVault] from a JSON map.
   factory BinaryVault.fromJson(Map<String, dynamic> json) {
     try {
-    return BinaryVault(
-      seal: decodeAt('seal', () => json['seal'] != null ? decodeBase64(json['seal'] as String) : null),
-      shards: decodeAt('shards', () => json['shards'] != null ? deserializeArray(json['shards'] as List, (Object? e) => decodeBase64(e as String)) : null),
-      labels: decodeAt('labels', () => json['labels'] != null ? deserializeMap(json['labels'] as Map<String, dynamic>, (Object? e) => decodeBase64(e as String)) : null),
-    );
+      return BinaryVault(
+        seal: decodeAt(
+          'seal',
+          () => json['seal'] != null
+              ? decodeBase64(json['seal'] as String)
+              : null,
+        ),
+        shards: decodeAt(
+          'shards',
+          () => json['shards'] != null
+              ? deserializeArray(
+                  json['shards'] as List,
+                  (Object? e) => decodeBase64(e as String),
+                )
+              : null,
+        ),
+        labels: decodeAt(
+          'labels',
+          () => json['labels'] != null
+              ? deserializeMap(
+                  json['labels'] as Map<String, dynamic>,
+                  (Object? e) => decodeBase64(e as String),
+                )
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('BinaryVault', e);
     }
@@ -51,10 +68,15 @@ class BinaryVault {
       json['seal'] = base64Encode(seal!);
     }
     if (shards != null) {
-      json['shards'] = wireListOrNull(shards, shards?.map((e) => base64Encode(e)));
+      json['shards'] = wireListOrNull(
+        shards,
+        shards?.map((e) => base64Encode(e)),
+      );
     }
     if (labels != null) {
-      json['labels'] = wireMapOrNull(labels?.map((k, v) => MapEntry(k, base64Encode(v))));
+      json['labels'] = wireMapOrNull(
+        labels?.map((k, v) => MapEntry(k, base64Encode(v))),
+      );
     }
     return json;
   }
@@ -95,12 +117,17 @@ class BinaryVault {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([const DeepCollectionEquality().hash(seal), const DeepCollectionEquality().hash(shards), const DeepCollectionEquality().hash(labels)]);
+  int get hashCode => Object.hashAll([
+    const DeepCollectionEquality().hash(seal),
+    const DeepCollectionEquality().hash(shards),
+    const DeepCollectionEquality().hash(labels),
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'BinaryVault(seal: $seal, shards: $shards, labels: $labels)';
+  String toString() =>
+      'BinaryVault(seal: $seal, shards: $shards, labels: $labels)';
 }

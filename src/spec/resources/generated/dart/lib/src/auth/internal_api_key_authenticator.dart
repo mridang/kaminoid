@@ -14,9 +14,14 @@ import 'api_key_location.dart';
 class InternalApiKeyAuthenticator extends ApiKeyAuthenticator {
   /// Creates an authenticator for the `internalApiKey` security scheme.
   InternalApiKeyAuthenticator({
-    required String host, String? apiKey, String Function()? apiKeyProvider, Map<String, String>? environment,
+    required super.host,
+    super.apiKey,
+    super.apiKeyProvider,
+    super.environment,
   }) : super(
-         host: host, keyParamName: 'X-Internal-Key', apiKey: apiKey, apiKeyProvider: apiKeyProvider, location: ApiKeyLocation.header, environment: environment,
-         environmentVariable: 'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
+         keyParamName: 'X-Internal-Key',
+         location: ApiKeyLocation.header,
+         environmentVariable:
+             'SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY',
        );
 }

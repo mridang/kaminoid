@@ -18,8 +18,8 @@ import (
 // Truck is a model class generated from the OpenAPI schema.
 type Truck struct {
 	VehicleType string `json:"vehicleType"`
-	Plate string `json:"plate"`
-	PayloadKg *int32 `json:"payloadKg,omitempty"`
+	Plate       string `json:"plate"`
+	PayloadKg   *int32 `json:"payloadKg,omitempty"`
 }
 
 // Equal reports whether this Truck is value-equal to other.
@@ -69,7 +69,7 @@ func (o Truck) WithoutPayloadKg() Truck {
 func NewTruck(plate string) *Truck {
 	var defaultVehicleType string = "truck"
 	return &Truck{
-		Plate: plate,
+		Plate:       plate,
 		VehicleType: defaultVehicleType,
 	}
 }

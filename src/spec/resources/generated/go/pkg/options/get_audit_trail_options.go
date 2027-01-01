@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // GetAuditTrailOptions carries the parameters for the GetAuditTrail operation.
 type GetAuditTrailOptions struct {
 }

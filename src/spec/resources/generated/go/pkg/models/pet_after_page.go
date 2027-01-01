@@ -77,8 +77,7 @@ func (o PetAfterPage) WithoutLastId() PetAfterPage {
 
 // NewPetAfterPage creates a new PetAfterPage instance.
 func NewPetAfterPage() *PetAfterPage {
-	return &PetAfterPage{
-	}
+	return &PetAfterPage{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

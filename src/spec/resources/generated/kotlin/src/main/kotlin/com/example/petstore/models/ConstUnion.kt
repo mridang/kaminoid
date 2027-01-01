@@ -14,11 +14,8 @@ package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.serializer
 
 /*
@@ -42,139 +39,162 @@ import kotlinx.serialization.serializer
 
 @Serializable(with = ConstUnion.Serializer::class)
 class ConstUnion(
-  @Contextual
-  val actualInstance: Any? = null
+    @Contextual
+    val actualInstance: Any? = null,
 ) {
-  // Value equality: two wrappers are equal when they hold equal variants.
-  override fun equals(other: Any?): Boolean =
-    this === other ||
-      (other is ConstUnion && deepEquals(actualInstance, other.actualInstance))
+    // Value equality: two wrappers are equal when they hold equal variants.
+    override fun equals(other: Any?): Boolean =
+        this === other ||
+            (other is ConstUnion && deepEquals(actualInstance, other.actualInstance))
 
-  override fun hashCode(): Int = deepHash(actualInstance)
+    override fun hashCode(): Int = deepHash(actualInstance)
 
-  override fun toString(): String = "ConstUnion(actualInstance=${renderForToString(actualInstance)})"
+    override fun toString(): String = "ConstUnion(actualInstance=${renderForToString(actualInstance)})"
 
-  private fun deepEquals(a: Any?, b: Any?): Boolean =
-    when {
-      a is ByteArray && b is ByteArray -> a.contentEquals(b)
-      a is List<*> && b is List<*> ->
-        a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
-      else -> a == b
+    private fun deepEquals(
+        a: Any?,
+        b: Any?,
+    ): Boolean =
+        when {
+            a is ByteArray && b is ByteArray -> a.contentEquals(b)
+            a is List<*> && b is List<*> ->
+                a.size == b.size && a.indices.all { deepEquals(a[it], b[it]) }
+            else -> a == b
+        }
+
+    private fun deepHash(a: Any?): Int =
+        when (a) {
+            null -> 0
+            is ByteArray -> a.contentHashCode()
+            is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
+            else -> a.hashCode()
+        }
+
+    private fun renderForToString(a: Any?): String =
+        when (a) {
+            is ByteArray -> a.contentToString()
+            is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
+            else -> a.toString()
+        }
+
+    /** Tells whether this union holds a [ConstChildA]. */
+    val isConstChildA: Boolean
+        get() = actualInstance is ConstChildA
+
+    /** The held variant as a [ConstChildA], or null when this union holds another variant. */
+    fun asConstChildA(): ConstChildA? = actualInstance as? ConstChildA
+
+    /** Tells whether this union holds a [ConstChildB]. */
+    val isConstChildB: Boolean
+        get() = actualInstance is ConstChildB
+
+    /** The held variant as a [ConstChildB], or null when this union holds another variant. */
+    fun asConstChildB(): ConstChildB? = actualInstance as? ConstChildB
+
+    /**
+     * Calls the function of the variant this union holds and returns its result. There is one function
+     * per variant, so a variant that the document gains later is a compile error here and never a case
+     * that is silently missed. The first declared variant that holds is the one called.
+     *
+     * @param onConstChildA called with the held [ConstChildA]
+     * @param onConstChildB called with the held [ConstChildB]
+     * @return what the called function returned
+     * @throws IllegalStateException if this union holds no declared variant
+     */
+    inline fun <R> match(
+        onConstChildA: (ConstChildA) -> R,
+        onConstChildB: (ConstChildB) -> R,
+    ): R {
+        asConstChildA()?.let { return onConstChildA(it) }
+        asConstChildB()?.let { return onConstChildB(it) }
+        throw IllegalStateException("The ConstUnion union holds no declared variant")
     }
 
-  private fun deepHash(a: Any?): Int =
-    when (a) {
-      null -> 0
-      is ByteArray -> a.contentHashCode()
-      is List<*> -> a.fold(1) { acc, e -> 31 * acc + deepHash(e) }
-      else -> a.hashCode()
+    companion object {
+        /** Wraps a [ConstChildA] as this union. */
+        fun fromConstChildA(value: ConstChildA): ConstUnion = ConstUnion(value)
+
+        /** Wraps a [ConstChildB] as this union. */
+        fun fromConstChildB(value: ConstChildB): ConstUnion = ConstUnion(value)
     }
 
-  private fun renderForToString(a: Any?): String =
-    when (a) {
-      is ByteArray -> a.contentToString()
-      is List<*> -> a.joinToString(", ", "[", "]") { renderForToString(it) }
-      else -> a.toString()
+    internal object Serializer : kotlinx.serialization.KSerializer<ConstUnion> {
+        override val descriptor =
+            kotlinx.serialization.descriptors.buildClassSerialDescriptor("ConstUnion") {
+                annotations = listOf(com.example.petstore.UnionWrapper())
+            }
+
+        override fun serialize(
+            encoder: kotlinx.serialization.encoding.Encoder,
+            value: ConstUnion,
+        ) {
+            val jsonEncoder =
+                encoder as? kotlinx.serialization.json.JsonEncoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "ConstUnion can only be serialized to JSON",
+                    )
+            val instance =
+                value.actualInstance
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "ConstUnion has no actualInstance to serialize",
+                    )
+            // Dispatch on the concrete variant type and encode it as its own bare
+            // object; the discriminator property lives on the variant itself.
+            // encodeSerializableValue is an Encoder member, so no extra import is
+            // needed and the variant's own (possibly contextual) serializer is used.
+            when (instance) {
+                is ConstChildB ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, ConstChildB.serializer(), instance),
+                    )
+                is ConstChildA ->
+                    jsonEncoder.encodeJsonElement(
+                        com.example.petstore.ObjectSerializer
+                            .encodeVariant(jsonEncoder.json, ConstChildA.serializer(), instance),
+                    )
+                else -> throw kotlinx.serialization.SerializationException(
+                    "Unsupported ConstUnion variant: ${instance::class.simpleName}",
+                )
+            }
+        }
+
+        override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ConstUnion {
+            val jsonDecoder =
+                decoder as? kotlinx.serialization.json.JsonDecoder
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "ConstUnion can only be deserialized from JSON",
+                    )
+            val element = jsonDecoder.decodeJsonElement()
+            val obj =
+                element as? kotlinx.serialization.json.JsonObject
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Expected a JSON object for ConstUnion but found ${element::class.simpleName}",
+                    )
+            val discriminator =
+                (
+                    obj["object"]
+                        as? kotlinx.serialization.json.JsonPrimitive
+                )?.content
+                    ?: throw kotlinx.serialization.SerializationException(
+                        "Missing discriminator property 'object' in ConstUnion",
+                    )
+            // Resolve the variant from the discriminator value, then decode the
+            // matching concrete type. An unknown value fails loud rather than
+            // silently yielding an empty wrapper.
+            val instance: Any =
+                when (discriminator) {
+                    "other_item" ->
+                        com.example.petstore.ObjectSerializer
+                            .decodeVariant(jsonDecoder, ConstChildB.serializer(), obj)
+                    "thread_item" ->
+                        com.example.petstore.ObjectSerializer
+                            .decodeVariant(jsonDecoder, ConstChildA.serializer(), obj)
+                    else -> throw kotlinx.serialization.SerializationException(
+                        "Unknown discriminator value '$discriminator' for ConstUnion",
+                    )
+                }
+            return ConstUnion(instance)
+        }
     }
-
-  /** Tells whether this union holds a [ConstChildA]. */
-  val isConstChildA: Boolean
-    get() = actualInstance is ConstChildA
-
-  /** The held variant as a [ConstChildA], or null when this union holds another variant. */
-  fun asConstChildA(): ConstChildA? = actualInstance as? ConstChildA
-
-  /** Tells whether this union holds a [ConstChildB]. */
-  val isConstChildB: Boolean
-    get() = actualInstance is ConstChildB
-
-  /** The held variant as a [ConstChildB], or null when this union holds another variant. */
-  fun asConstChildB(): ConstChildB? = actualInstance as? ConstChildB
-
-  /**
-   * Calls the function of the variant this union holds and returns its result. There is one function
-   * per variant, so a variant that the document gains later is a compile error here and never a case
-   * that is silently missed. The first declared variant that holds is the one called.
-   *
-   * @param onConstChildA called with the held [ConstChildA]
-   * @param onConstChildB called with the held [ConstChildB]
-   * @return what the called function returned
-   * @throws IllegalStateException if this union holds no declared variant
-   */
-  inline fun <R> match(
-    onConstChildA: (ConstChildA) -> R,
-    onConstChildB: (ConstChildB) -> R,
-  ): R {
-    asConstChildA()?.let { return onConstChildA(it) }
-    asConstChildB()?.let { return onConstChildB(it) }
-    throw IllegalStateException("The ConstUnion union holds no declared variant")
-  }
-
-  companion object {
-    /** Wraps a [ConstChildA] as this union. */
-    fun fromConstChildA(value: ConstChildA): ConstUnion = ConstUnion(value)
-
-    /** Wraps a [ConstChildB] as this union. */
-    fun fromConstChildB(value: ConstChildB): ConstUnion = ConstUnion(value)
-  }
-
-  internal object Serializer : kotlinx.serialization.KSerializer<ConstUnion> {
-    override val descriptor =
-      kotlinx.serialization.descriptors.buildClassSerialDescriptor("ConstUnion") {
-        annotations = listOf(com.example.petstore.UnionWrapper())
-      }
-
-    override fun serialize(
-      encoder: kotlinx.serialization.encoding.Encoder,
-      value: ConstUnion,
-    ) {
-      val jsonEncoder = encoder as? kotlinx.serialization.json.JsonEncoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "ConstUnion can only be serialized to JSON")
-      val instance = value.actualInstance
-        ?: throw kotlinx.serialization.SerializationException(
-          "ConstUnion has no actualInstance to serialize")
-      // Dispatch on the concrete variant type and encode it as its own bare
-      // object; the discriminator property lives on the variant itself.
-      // encodeSerializableValue is an Encoder member, so no extra import is
-      // needed and the variant's own (possibly contextual) serializer is used.
-      when (instance) {
-        is ConstChildB ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, ConstChildB.serializer(), instance))
-        is ConstChildA ->
-          jsonEncoder.encodeJsonElement(
-            com.example.petstore.ObjectSerializer.encodeVariant(jsonEncoder.json, ConstChildA.serializer(), instance))
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unsupported ConstUnion variant: ${instance::class.simpleName}")
-      }
-    }
-
-    override fun deserialize(decoder: kotlinx.serialization.encoding.Decoder): ConstUnion {
-      val jsonDecoder = decoder as? kotlinx.serialization.json.JsonDecoder
-        ?: throw kotlinx.serialization.SerializationException(
-          "ConstUnion can only be deserialized from JSON")
-      val element = jsonDecoder.decodeJsonElement()
-      val obj = element as? kotlinx.serialization.json.JsonObject
-        ?: throw kotlinx.serialization.SerializationException(
-          "Expected a JSON object for ConstUnion but found ${element::class.simpleName}")
-      val discriminator =
-        (obj["object"]
-          as? kotlinx.serialization.json.JsonPrimitive)?.content
-          ?: throw kotlinx.serialization.SerializationException(
-            "Missing discriminator property 'object' in ConstUnion")
-      // Resolve the variant from the discriminator value, then decode the
-      // matching concrete type. An unknown value fails loud rather than
-      // silently yielding an empty wrapper.
-      val instance: Any = when (discriminator) {
-        "other_item" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, ConstChildB.serializer(), obj)
-        "thread_item" ->
-          com.example.petstore.ObjectSerializer.decodeVariant(jsonDecoder, ConstChildA.serializer(), obj)
-        else -> throw kotlinx.serialization.SerializationException(
-          "Unknown discriminator value '$discriminator' for ConstUnion")
-      }
-      return ConstUnion(instance)
-    }
-  }
 }

@@ -16,41 +16,44 @@ use std::sync::Arc;
 use crate::api::base_api::BaseApi;
 use crate::api::base_api::CallAuth;
 use crate::api::base_api::OperationCall;
+use crate::api::options::*;
 use crate::api_client::ApiClient;
 use crate::api_client::MultipartValue;
-use crate::errors::api_exception::ApiException;
 use crate::api_result::ApiResult;
 use crate::auth::Authenticator;
 use crate::configuration::Configuration;
+use crate::errors::api_exception::ApiException;
 use crate::models::*;
 use crate::object_serializer;
 use crate::value_serializer;
-use crate::api::options::*;
 use crate::value_serializer::SerializedValue;
 
 /// What the specification says about the `ping_health` operation.
-const PING_HEALTH_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "pingHealth",
-    method: "GET",
-    url_template: "/health/ping",
-    tags: &["health"],
-    summary: "Reports that the service is up, with a body that names no model",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const PING_HEALTH_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "pingHealth",
+        method: "GET",
+        url_template: "/health/ping",
+        tags: &["health"],
+        summary: "Reports that the service is up, with a body that names no model",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// What the specification says about the `probe_health` operation.
-const PROBE_HEALTH_METADATA: crate::operation_metadata::OperationMetadata = crate::operation_metadata::OperationMetadata {
-    operation_id: "probeHealth",
-    method: "GET",
-    url_template: "/health/probe/{probe}",
-    tags: &["health"],
-    summary: "Probes one component, whose path parameter is an inline union with no schema name",
-    deprecated: false,
-    security: &[],
-    extensions: &[],
-};
+const PROBE_HEALTH_METADATA: crate::operation_metadata::OperationMetadata =
+    crate::operation_metadata::OperationMetadata {
+        operation_id: "probeHealth",
+        method: "GET",
+        url_template: "/health/probe/{probe}",
+        tags: &["health"],
+        summary:
+            "Probes one component, whose path parameter is an inline union with no schema name",
+        deprecated: false,
+        security: &[],
+        extensions: &[],
+    };
 
 /// HealthApi provides methods for the Health API group.
 /// Liveness of the service, with no model in its operations
@@ -73,7 +76,11 @@ impl std::default::Default for HealthApi {
 
 impl HealthApi {
     /// Creates a new HealthApi instance.
-    pub fn new(api_client: Arc<dyn ApiClient>, config: Configuration, authenticator: Option<Arc<dyn Authenticator>>) -> Self {
+    pub fn new(
+        api_client: Arc<dyn ApiClient>,
+        config: Configuration,
+        authenticator: Option<Arc<dyn Authenticator>>,
+    ) -> Self {
         Self {
             base: BaseApi::new(api_client, config, authenticator),
         }
@@ -96,7 +103,10 @@ impl HealthApi {
     }
 
     /// Sets the default query parameters of this API.
-    pub(crate) fn with_default_query_params(mut self, params: Vec<(String, crate::json_value::JsonValue)>) -> Self {
+    pub(crate) fn with_default_query_params(
+        mut self,
+        params: Vec<(String, crate::json_value::JsonValue)>,
+    ) -> Self {
         self.base = self.base.with_default_query_params(params);
         self
     }
@@ -113,12 +123,8 @@ impl HealthApi {
     pub async fn ping_health(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> Result<String, crate::Error> {
-        let result = self.ping_health_with_http_info(
-            options,
-
-        ).await?;
+        let result = self.ping_health_with_http_info(options).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -142,18 +148,12 @@ impl HealthApi {
     pub async fn ping_health_with_http_info(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> Result<ApiResult<String>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.ping_health_prepared_call(
-            options,
-
-            None,
-        )?;
+        let call = self.ping_health_prepared_call(options, None)?;
         Ok(self.ping_health_invoke(call).await?)
     }
 
@@ -165,14 +165,8 @@ self.ping_health_prepared_call(
     pub async fn ping_health_as_request(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.ping_health_prepared_call(
-            options,
-
-            None,
-        )?;
+        let call = self.ping_health_prepared_call(options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -184,15 +178,12 @@ self.ping_health_prepared_call(
     pub async fn ping_health_with_streaming_response(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.ping_health_prepared_call(
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.ping_health_prepared_call(options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the ping_health operation and describes its call,
@@ -249,7 +240,9 @@ self.ping_health_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<String>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<String>(call.params()).await
+        self.base
+            .invoke_api_for_result::<String>(call.params())
+            .await
     }
 
     /// Probes one component, whose path parameter is an inline union with no schema name
@@ -265,13 +258,8 @@ self.ping_health_prepared_call(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> Result<String, crate::Error> {
-        let result = self.probe_health_with_http_info(
-            probe,
-            options,
-
-        ).await?;
+        let result = self.probe_health_with_http_info(probe, options).await?;
         /* convenience-empty-body-handling: a body-returning operation that
          * receives no decodable body must surface the SDK's typed ApiException
          * (not a silent null / zero value), matching the other SDKs. */
@@ -296,19 +284,12 @@ self.ping_health_prepared_call(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> Result<ApiResult<String>, crate::Error> {
         /* The shared implementation below checks a chosen Content-Type and
          * otherwise sends the default. The default request content-type,
          * application/json, is the default
          * and this operation declares no alternative to select. */
-        let call =
-self.probe_health_prepared_call(
-            probe,
-            options,
-
-            None,
-        )?;
+        let call = self.probe_health_prepared_call(probe, options, None)?;
         Ok(self.probe_health_invoke(call).await?)
     }
 
@@ -321,15 +302,8 @@ self.probe_health_prepared_call(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> Result<crate::built_request::BuiltRequest, crate::Error> {
-        let call =
-self.probe_health_prepared_call(
-            probe,
-            options,
-
-            None,
-        )?;
+        let call = self.probe_health_prepared_call(probe, options, None)?;
         Ok(self.base.build_request(call, None).await?)
     }
 
@@ -342,16 +316,12 @@ self.probe_health_prepared_call(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> Result<crate::byte_stream::ByteStream, crate::Error> {
-        let mut call =
-self.probe_health_prepared_call(
-            probe,
-            options,
-
-            None,
-        )?;
-        Ok(self.base.invoke_api_for_unread_response(call.params()).await?)
+        let mut call = self.probe_health_prepared_call(probe, options, None)?;
+        Ok(self
+            .base
+            .invoke_api_for_unread_response(call.params())
+            .await?)
     }
 
     /// Checks the arguments of the probe_health operation and describes its call,
@@ -370,7 +340,9 @@ self.probe_health_prepared_call(
         let mut path = "/health/probe/{probe}".to_string();
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "probe",
-            Some(&object_serializer::stringify_param("probe", &probe, "simple", false)?),
+            Some(&object_serializer::stringify_param(
+                "probe", &probe, "simple", false,
+            )?),
             None,
             "path",
             "object",
@@ -426,9 +398,10 @@ self.probe_health_prepared_call(
         &self,
         mut call: OperationCall,
     ) -> Result<ApiResult<String>, Box<dyn std::error::Error + Send + Sync>> {
-        self.base.invoke_api_for_result::<String>(call.params()).await
+        self.base
+            .invoke_api_for_result::<String>(call.params())
+            .await
     }
-
 }
 
 /// The contract of [`HealthApi`]: every operation of the Health API group and its
@@ -442,7 +415,6 @@ pub trait HealthApiTrait {
     fn ping_health(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<String, crate::Error>>;
     /// The `ping_health` operation with its status code, headers and body.
     ///
@@ -450,7 +422,6 @@ pub trait HealthApiTrait {
     fn ping_health_with_http_info(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<String>, crate::Error>>;
     /// The request of the `ping_health` operation, built and not sent.
     ///
@@ -458,7 +429,6 @@ pub trait HealthApiTrait {
     fn ping_health_as_request(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `ping_health` operation with its body unread and undecoded.
     ///
@@ -466,7 +436,6 @@ pub trait HealthApiTrait {
     fn ping_health_with_streaming_response(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
     /// The `probe_health` operation.
     ///
@@ -475,7 +444,6 @@ pub trait HealthApiTrait {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<String, crate::Error>>;
     /// The `probe_health` operation with its status code, headers and body.
     ///
@@ -484,7 +452,6 @@ pub trait HealthApiTrait {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<String>, crate::Error>>;
     /// The request of the `probe_health` operation, built and not sent.
     ///
@@ -493,7 +460,6 @@ pub trait HealthApiTrait {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>>;
     /// The `probe_health` operation with its body unread and undecoded.
     ///
@@ -502,7 +468,6 @@ pub trait HealthApiTrait {
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>>;
 }
 
@@ -510,103 +475,59 @@ impl HealthApiTrait for HealthApi {
     fn ping_health(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<String, crate::Error>> {
-        HealthApi::ping_health(
-            self,
-            options,
-
-        )
+        HealthApi::ping_health(self, options)
     }
 
     fn ping_health_with_http_info(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<String>, crate::Error>> {
-        HealthApi::ping_health_with_http_info(
-            self,
-            options,
-
-        )
+        HealthApi::ping_health_with_http_info(self, options)
     }
 
     fn ping_health_as_request(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        HealthApi::ping_health_as_request(
-            self,
-            options,
-
-        )
+        HealthApi::ping_health_as_request(self, options)
     }
 
     fn ping_health_with_streaming_response(
         &self,
         options: Option<&PingHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        HealthApi::ping_health_with_streaming_response(
-            self,
-            options,
-
-        )
+        HealthApi::ping_health_with_streaming_response(self, options)
     }
     fn probe_health(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<String, crate::Error>> {
-        HealthApi::probe_health(
-            self,
-            probe,
-            options,
-
-        )
+        HealthApi::probe_health(self, probe, options)
     }
 
     fn probe_health_with_http_info(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<ApiResult<String>, crate::Error>> {
-        HealthApi::probe_health_with_http_info(
-            self,
-            probe,
-            options,
-
-        )
+        HealthApi::probe_health_with_http_info(self, probe, options)
     }
 
     fn probe_health_as_request(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::built_request::BuiltRequest, crate::Error>> {
-        HealthApi::probe_health_as_request(
-            self,
-            probe,
-            options,
-
-        )
+        HealthApi::probe_health_as_request(self, probe, options)
     }
 
     fn probe_health_with_streaming_response(
         &self,
         probe: ProbeHealthProbeParameter,
         options: Option<&ProbeHealthOptions>,
-
     ) -> impl Future<Output = Result<crate::byte_stream::ByteStream, crate::Error>> {
-        HealthApi::probe_health_with_streaming_response(
-            self,
-            probe,
-            options,
-
-        )
+        HealthApi::probe_health_with_streaming_response(self, probe, options)
     }
 }

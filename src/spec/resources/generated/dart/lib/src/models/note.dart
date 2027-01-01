@@ -13,16 +13,12 @@ import '../object_serializer.dart';
 class Note {
   final String? text;
 
-  const Note({
-    this.text,
-  });
+  const Note({this.text});
 
   /// Creates a [Note] from a JSON map.
   factory Note.fromJson(Map<String, dynamic> json) {
     try {
-    return Note(
-      text: decodeAt('text', () => json['text'] as String?),
-    );
+      return Note(text: decodeAt('text', () => json['text'] as String?));
     } on TypeError catch (e) {
       throw invalidValue('Note', e);
     }
@@ -42,12 +38,8 @@ class Note {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  Note copyWith({
-    Object? text = copyUnset,
-  }) {
-    return Note(
-      text: copyField<String>(text, this.text),
-    );
+  Note copyWith({Object? text = copyUnset}) {
+    return Note(text: copyField<String>(text, this.text));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +49,7 @@ class Note {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is Note &&
-        text == other.text;
+    return other is Note && text == other.text;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

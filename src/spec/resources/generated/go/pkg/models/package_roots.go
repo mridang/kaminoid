@@ -22,8 +22,8 @@ type PackageRootsKindEnum string
 
 const (
 	PackageRootsKindEnumAlpha PackageRootsKindEnum = "alpha"
-	PackageRootsKindEnumBeta PackageRootsKindEnum = "beta"
-	PackageRootsKindEnumNode PackageRootsKindEnum = "node"
+	PackageRootsKindEnumBeta  PackageRootsKindEnum = "beta"
+	PackageRootsKindEnumNode  PackageRootsKindEnum = "node"
 )
 
 // AllPackageRootsKindEnumValues returns all allowed values.
@@ -138,9 +138,9 @@ func (v PackageRootsUiControlEnum) MarshalJSON() ([]byte, error) {
 }
 
 type PackageRoots struct {
-	Java string `json:"java"`
-	System string `json:"system"`
-	Kind *PackageRootsKindEnum `json:"kind,omitempty"`
+	Java      string                     `json:"java"`
+	System    string                     `json:"system"`
+	Kind      *PackageRootsKindEnum      `json:"kind,omitempty"`
 	UiControl *PackageRootsUiControlEnum `json:"ui:control,omitempty"`
 }
 
@@ -203,8 +203,8 @@ func (o PackageRoots) WithoutUiControl() PackageRoots {
 func NewPackageRoots(java string, system string) *PackageRoots {
 	var defaultUiControl PackageRootsUiControlEnum = PackageRootsUiControlEnumInput
 	return &PackageRoots{
-		Java: java,
-		System: system,
+		Java:      java,
+		System:    system,
 		UiControl: &defaultUiControl,
 	}
 }

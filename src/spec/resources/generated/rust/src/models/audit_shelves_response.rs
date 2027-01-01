@@ -16,7 +16,9 @@ use super::ShelfSlot;
 #[serde(untagged)]
 pub enum AuditShelvesResponse {
     VecShelfSlot(Vec<ShelfSlot>),
-    StdCollectionsHashMapStringCrateJsonValueJsonValue(std::collections::HashMap<String, crate::json_value::JsonValue>),
+    StdCollectionsHashMapStringCrateJsonValueJsonValue(
+        std::collections::HashMap<String, crate::json_value::JsonValue>,
+    ),
 }
 
 impl<'de> serde::Deserialize<'de> for AuditShelvesResponse {
@@ -29,8 +31,13 @@ impl<'de> serde::Deserialize<'de> for AuditShelvesResponse {
         if let Some(value) = crate::object_serializer::matching_json_text::<Vec<ShelfSlot>>(&text) {
             return Ok(AuditShelvesResponse::VecShelfSlot(value));
         }
-        if let Some(value) = crate::object_serializer::matching_json_text::<std::collections::HashMap<String, crate::json_value::JsonValue>>(&text) {
-            return Ok(AuditShelvesResponse::StdCollectionsHashMapStringCrateJsonValueJsonValue(value));
+        if let Some(value) = crate::object_serializer::matching_json_text::<
+            std::collections::HashMap<String, crate::json_value::JsonValue>,
+        >(&text)
+        {
+            return Ok(
+                AuditShelvesResponse::StdCollectionsHashMapStringCrateJsonValueJsonValue(value),
+            );
         }
         Err(D::Error::custom(
             "data did not match any variant of untagged enum AuditShelvesResponse",
@@ -45,11 +52,15 @@ impl AuditShelvesResponse {
     pub fn match_with<R>(
         &self,
         on_vec_shelf_slot: impl FnOnce(&Vec<ShelfSlot>) -> R,
-        on_std_collections_hash_map_string_crate_json_value_json_value: impl FnOnce(&std::collections::HashMap<String, crate::json_value::JsonValue>) -> R,
+        on_std_collections_hash_map_string_crate_json_value_json_value: impl FnOnce(
+            &std::collections::HashMap<String, crate::json_value::JsonValue>,
+        ) -> R,
     ) -> R {
         match self {
             AuditShelvesResponse::VecShelfSlot(value) => on_vec_shelf_slot(value),
-            AuditShelvesResponse::StdCollectionsHashMapStringCrateJsonValueJsonValue(value) => on_std_collections_hash_map_string_crate_json_value_json_value(value),
+            AuditShelvesResponse::StdCollectionsHashMapStringCrateJsonValueJsonValue(value) => {
+                on_std_collections_hash_map_string_crate_json_value_json_value(value)
+            }
         }
     }
 }

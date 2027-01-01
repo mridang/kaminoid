@@ -673,7 +673,6 @@ describe 'Composed Schema' do
 
       _(json).must_equal('["AQIDBA==","BQYHCA=="]')
     end
-
   end
 
   describe 'allOf: PetWithOwner' do

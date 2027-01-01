@@ -28,7 +28,6 @@ import org.junit.jupiter.api.Test
 import java.util.LinkedList
 
 class OAuth2ClientCredentialsAuthenticatorTest {
-
     private class FakeApiClient : ApiClient {
         private val responses = LinkedList<ApiHttpResponse>()
         var lastBody: String? = null
@@ -38,7 +37,10 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         var lastHeaders: Map<String, String> = emptyMap()
             private set
 
-        fun enqueue(body: String, statusCode: Int = 200) {
+        fun enqueue(
+            body: String,
+            statusCode: Int = 200,
+        ) {
             responses.add(ApiHttpResponse(statusCode, body, ResponseHeaders.of(emptyMap())))
         }
 
@@ -47,7 +49,7 @@ class OAuth2ClientCredentialsAuthenticatorTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse {
             lastUrl = url
             lastHeaders = headers
@@ -56,15 +58,14 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         }
     }
 
-    private fun createAuthenticator(): OAuth2ClientCredentialsAuthenticator {
-        return OAuth2ClientCredentialsAuthenticator(
+    private fun createAuthenticator(): OAuth2ClientCredentialsAuthenticator =
+        OAuth2ClientCredentialsAuthenticator(
             host = "https://api.example.com",
             clientId = "my-client-id",
             clientSecret = "my-client-secret",
             tokenUrl = "https://auth.example.com/token",
-            scopes = listOf("read", "write")
+            scopes = listOf("read", "write"),
         )
-    }
 
     @Test
     @Tag("authoauthtwoclientcred005")
@@ -109,12 +110,14 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Tag("authoauthtwoclientcred018")
     @DisplayName("a client id or client secret with a control character is refused when the authenticator is built")
     fun aClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
-        for ((id, secret, credential) in
-            listOf(
-                Triple("a\r\nb", "secret", "client id"),
-                Triple("id", "a\nb", "client secret"),
-                Triple("id", "a\u0000b", "client secret"),
-            )) {
+        for (
+        (id, secret, credential) in
+        listOf(
+            Triple("a\r\nb", "secret", "client id"),
+            Triple("id", "a\nb", "client secret"),
+            Triple("id", "a\u0000b", "client secret"),
+        )
+        ) {
             val refused =
                 org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
                     OAuth2ClientCredentialsAuthenticator(
@@ -244,16 +247,24 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         listOf("read", "write-read", "base").forEach {
             client.enqueue("""{"access_token":"$it","expires_in":3600}""")
         }
-        val auth = OAuth2ClientCredentialsAuthenticator(
-            "https://api.example.com",
-            "my-client",
-            "cs",
-            "https://auth.example.com/token",
-            listOf("base"),
-        )
+        val auth =
+            OAuth2ClientCredentialsAuthenticator(
+                "https://api.example.com",
+                "my-client",
+                "cs",
+                "https://auth.example.com/token",
+                listOf("base"),
+            )
         auth.setApiClient(client)
-        val sets = listOf(listOf("read"), listOf("write", "read"), listOf("read"),
-            listOf("read", "write"), listOf("base"), emptyList())
+        val sets =
+            listOf(
+                listOf("read"),
+                listOf("write", "read"),
+                listOf("read"),
+                listOf("read", "write"),
+                listOf("base"),
+                emptyList(),
+            )
         val tokens = sets.map { runBlocking { auth.withScopes(it).getAuthHeaders() }["Authorization"] }
         assertEquals(
             listOf("read", "write-read", "read", "write-read", "base", "base").map { "Bearer $it" },
@@ -294,14 +305,15 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"at","expires_in":3600}""")
 
-        val auth = OAuth2ClientCredentialsAuthenticator(
-            host = "https://api.example.com",
-            clientId = "id+with/special",
-            clientSecret = "secret&with=stuff",
-            tokenUrl = "https://auth.example.com/token",
-            scopes = listOf("read"),
-            clientAuthMethod = ClientAuthMethod.BASIC
-        )
+        val auth =
+            OAuth2ClientCredentialsAuthenticator(
+                host = "https://api.example.com",
+                clientId = "id+with/special",
+                clientSecret = "secret&with=stuff",
+                tokenUrl = "https://auth.example.com/token",
+                scopes = listOf("read"),
+                clientAuthMethod = ClientAuthMethod.BASIC,
+            )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
@@ -309,10 +321,13 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         val authHeader = client.lastHeaders["Authorization"]
         assertNotNull(authHeader)
         assertTrue(authHeader!!.startsWith("Basic "))
-        val decoded = String(
-            java.util.Base64.getDecoder().decode(authHeader.substring("Basic ".length)),
-            Charsets.UTF_8
-        )
+        val decoded =
+            String(
+                java.util.Base64
+                    .getDecoder()
+                    .decode(authHeader.substring("Basic ".length)),
+                Charsets.UTF_8,
+            )
         // Expected: form-urlencoded id ':' form-urlencoded secret
         assertEquals("id%2Bwith%2Fspecial:secret%26with%3Dstuff", decoded)
     }
@@ -345,14 +360,15 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     fun bodyKeepsUnreservedMarksAndEncodesTheSubDelimiters() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"at","expires_in":3600}""")
-        val auth = OAuth2ClientCredentialsAuthenticator(
-            host = "https://api.example.com",
-            clientId = "id-._~*!'()",
-            clientSecret = "sec-._~*!'()",
-            tokenUrl = "https://auth.example.com/token",
-            scopes = listOf("read"),
-            clientAuthMethod = ClientAuthMethod.BODY
-        )
+        val auth =
+            OAuth2ClientCredentialsAuthenticator(
+                host = "https://api.example.com",
+                clientId = "id-._~*!'()",
+                clientSecret = "sec-._~*!'()",
+                tokenUrl = "https://auth.example.com/token",
+                scopes = listOf("read"),
+                clientAuthMethod = ClientAuthMethod.BODY,
+            )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
@@ -372,23 +388,27 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"at","expires_in":3600}""")
 
-        val auth = OAuth2ClientCredentialsAuthenticator(
-            host = "https://api.example.com",
-            clientId = "id-._~*!'()",
-            clientSecret = "sec-._~*!'()",
-            tokenUrl = "https://auth.example.com/token",
-            scopes = listOf("read"),
-            clientAuthMethod = ClientAuthMethod.BASIC
-        )
+        val auth =
+            OAuth2ClientCredentialsAuthenticator(
+                host = "https://api.example.com",
+                clientId = "id-._~*!'()",
+                clientSecret = "sec-._~*!'()",
+                tokenUrl = "https://auth.example.com/token",
+                scopes = listOf("read"),
+                clientAuthMethod = ClientAuthMethod.BASIC,
+            )
         auth.setApiClient(client)
 
         runBlocking { auth.getAuthHeaders() }
 
         val authHeader = client.lastHeaders["Authorization"]!!
-        val decoded = String(
-            java.util.Base64.getDecoder().decode(authHeader.substring("Basic ".length)),
-            Charsets.UTF_8
-        )
+        val decoded =
+            String(
+                java.util.Base64
+                    .getDecoder()
+                    .decode(authHeader.substring("Basic ".length)),
+                Charsets.UTF_8,
+            )
         assertEquals("id-._~%2A%21%27%28%29:sec-._~%2A%21%27%28%29", decoded)
     }
 
@@ -416,10 +436,11 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     fun aPerSchemeWrapperSendsItsTokenRequestToTheTokenURLItsSecuritySchemeDeclares() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"from-env","expires_in":3600}""")
-        val env = mapOf(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
-        )
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
+            )
         val auth =
             withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com") }
         auth.setApiClient(client)
@@ -442,7 +463,10 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         }
     }
 
-    private fun <T> withEnvironment(values: Map<String, String>, body: () -> T): T {
+    private fun <T> withEnvironment(
+        values: Map<String, String>,
+        body: () -> T,
+    ): T {
         val saved = CredentialEnvironment.lookup
         CredentialEnvironment.lookup = { name -> values[name] }
         try {
@@ -466,7 +490,9 @@ class OAuth2ClientCredentialsAuthenticatorTest {
         run {
             val client = FakeApiClient()
             client.enqueue("")
-            val auth = com.example.petstore.auth.oauth.MachineAuthClientCredentialsAuthenticator("https://api.example.com", "value", "value")
+            val auth =
+                com.example.petstore.auth.oauth
+                    .MachineAuthClientCredentialsAuthenticator("https://api.example.com", "value", "value")
             auth.setApiClient(client)
             auth.restoreToken(OAuth2Token(com.example.petstore.SecretString("acc")))
             runBlocking { auth.revokeToken() }
@@ -480,9 +506,10 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     fun explicitArgumentsNeedNoEnvironment() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"explicit","expires_in":3600}""")
-        val auth = withEnvironment(emptyMap()) {
-            MachineAuthClientCredentialsAuthenticator("https://api.example.com", "arg-id", "arg-secret")
-        }
+        val auth =
+            withEnvironment(emptyMap()) {
+                MachineAuthClientCredentialsAuthenticator("https://api.example.com", "arg-id", "arg-secret")
+            }
         auth.setApiClient(client)
 
         assertEquals("Bearer explicit", runBlocking { auth.getAuthHeaders() }["Authorization"])
@@ -495,10 +522,11 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     fun generatedSchemeWrapperReadsItsCredentialsFromItsOwnVariables() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"from-env","expires_in":3600}""")
-        val env = mapOf(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
-        )
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
+            )
         val auth =
             withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com") }
         auth.setApiClient(client)
@@ -513,10 +541,11 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     fun aGeneratedOAuth2ClientCredentialsWrapperPrefersItsArgumentToItsVariable() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"explicit","expires_in":3600}""")
-        val env = mapOf(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
-        )
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
+            )
         val auth =
             withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com", "arg-id") }
         auth.setApiClient(client)
@@ -531,10 +560,11 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     fun aValuePassedToAConstructorTakesPrecedenceOverTheSameEnvironmentVariable() {
         val client = FakeApiClient()
         client.enqueue("""{"access_token":"explicit","expires_in":3600}""")
-        val env = mapOf(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
-        )
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "env-" + "secret",
+            )
         val auth =
             withEnvironment(env) { MachineAuthClientCredentialsAuthenticator("https://api.example.com", "arg-id") }
         auth.setApiClient(client)
@@ -552,21 +582,24 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Tag("authscheme013")
     @DisplayName("an empty client credentials environment variable counts as unset and fails naming it")
     fun generatedSchemeWrapperTreatsAnEmptyVariableAsUnsetAndNamesTheMissingOne() {
-        val env = mapOf(
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
-            "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "",
-        )
-        val ex = withEnvironment(env) {
-            assertThrows(IllegalArgumentException::class.java) {
-                MachineAuthClientCredentialsAuthenticator("https://api.example.com")
+        val env =
+            mapOf(
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID" to "env-id",
+                "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" to "",
+            )
+        val ex =
+            withEnvironment(env) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    MachineAuthClientCredentialsAuthenticator("https://api.example.com")
+                }
             }
-        }
         assertTrue(ex.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET"), ex.message)
-        val missing = withEnvironment(emptyMap()) {
-            assertThrows(IllegalArgumentException::class.java) {
-                MachineAuthClientCredentialsAuthenticator("https://api.example.com")
+        val missing =
+            withEnvironment(emptyMap()) {
+                assertThrows(IllegalArgumentException::class.java) {
+                    MachineAuthClientCredentialsAuthenticator("https://api.example.com")
+                }
             }
-        }
         assertTrue(missing.message!!.contains("SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID"), missing.message)
     }
 
@@ -631,33 +664,41 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     @Test
     @Tag("authoauthtwoclientcred950")
     @DisplayName("the client credentials authenticator sends its token parameters, hands its token to the listener and revokes it with its own client authentication")
-    fun sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
-        client.enqueue("")
-        val auth = OAuth2ClientCredentialsAuthenticator(
-            host = "https://api.example.com",
-            clientId = "my-client-id",
-            clientSecret = "my-client-secret",
-            tokenUrl = "https://auth.example.com/token",
-            scopes = listOf("read", "write"),
-            clientAuthMethod = ClientAuthMethod.BASIC,
-        )
-        auth.setApiClient(client)
-        auth.setTokenParams(mapOf("audience" to "a"))
-        val saved = mutableListOf<String>()
-        auth.setTokenListener { saved.add(it.accessToken.expose()) }
+    fun sendsItsTokenParametersHandsItsTokenToTheListenerAndRevokesIt() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"access_token":"tok1","expires_in":3600}""")
+            client.enqueue("")
+            val auth =
+                OAuth2ClientCredentialsAuthenticator(
+                    host = "https://api.example.com",
+                    clientId = "my-client-id",
+                    clientSecret = "my-client-secret",
+                    tokenUrl = "https://auth.example.com/token",
+                    scopes = listOf("read", "write"),
+                    clientAuthMethod = ClientAuthMethod.BASIC,
+                )
+            auth.setApiClient(client)
+            auth.setTokenParams(mapOf("audience" to "a"))
+            val saved = mutableListOf<String>()
+            auth.setTokenListener { saved.add(it.accessToken.expose()) }
 
-        auth.getAuthHeaders()
-        val grant = client.lastBody!!
-        auth.revokeToken("https://auth.example.com/revoke")
+            auth.getAuthHeaders()
+            val grant = client.lastBody!!
+            auth.revokeToken("https://auth.example.com/revoke")
 
-        assertEquals(listOf("tok1"), saved)
-        assertTrue(grant.endsWith("&audience=a"), grant)
-        assertEquals("https://auth.example.com/revoke", client.lastUrl)
-        assertEquals("token=tok1&token_type_hint=access_token", client.lastBody)
-        assertEquals("Basic " + java.util.Base64.getEncoder().encodeToString("my-client-id:my-client-secret".toByteArray()), client.lastHeaders["Authorization"])
-    }
+            assertEquals(listOf("tok1"), saved)
+            assertTrue(grant.endsWith("&audience=a"), grant)
+            assertEquals("https://auth.example.com/revoke", client.lastUrl)
+            assertEquals("token=tok1&token_type_hint=access_token", client.lastBody)
+            assertEquals(
+                "Basic " +
+                    java.util.Base64
+                        .getEncoder()
+                        .encodeToString("my-client-id:my-client-secret".toByteArray()),
+                client.lastHeaders["Authorization"],
+            )
+        }
 
     @Test
     @Tag("authintegration950")

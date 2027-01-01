@@ -11,6 +11,7 @@ from typing import Optional
 
 from petstore_client.errors.network_exception import NetworkException
 
+
 class StreamException(NetworkException):
     """Exception for a response body that failed after its headers arrived:
     the connection was reset, or the body ended before its declared length.

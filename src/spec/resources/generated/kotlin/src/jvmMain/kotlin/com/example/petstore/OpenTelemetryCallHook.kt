@@ -43,7 +43,9 @@ import kotlin.coroutines.cancellation.CancellationException
  *
  * Without a configured provider the OpenTelemetry API does nothing, and neither does this hook.
  */
-class OpenTelemetryCallHook private constructor(openTelemetry: OpenTelemetry) : CallHook {
+class OpenTelemetryCallHook private constructor(
+    openTelemetry: OpenTelemetry,
+) : CallHook {
     private val tracer: Tracer =
         openTelemetry.tracerProvider
             .tracerBuilder(SCOPE_NAME)
@@ -71,7 +73,10 @@ class OpenTelemetryCallHook private constructor(openTelemetry: OpenTelemetry) : 
                 .build()
     }
 
-    override fun start(info: CallInfo, headers: MutableMap<String, String>): CallObserver? {
+    override fun start(
+        info: CallInfo,
+        headers: MutableMap<String, String>,
+    ): CallObserver? {
         val parent = Context.current()
         val span =
             tracer
@@ -95,7 +100,10 @@ class OpenTelemetryCallHook private constructor(openTelemetry: OpenTelemetry) : 
         }
     }
 
-    private fun attributesOf(info: CallInfo, outcome: CallOutcome): Attributes {
+    private fun attributesOf(
+        info: CallInfo,
+        outcome: CallOutcome,
+    ): Attributes {
         val builder =
             Attributes
                 .builder()

@@ -14,25 +14,25 @@ package petstore
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"os"
 	"petstore/pkg/auth"
 	"petstore/pkg/auth/oauth"
 	"petstore/pkg/models"
-	"context"
-	"io"
-	"net"
-	"strconv"
-	"sync"
-	"sync/atomic"
-	"time"
-	"os"
-	"errors"
-	"fmt"
-	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	pkgerrors "petstore/pkg/errors"
 )
@@ -57,7 +57,7 @@ func TestBaseApi_FormUrlencodedBodyWritesANestedObjectFieldAsJSON(t *testing.T) 
 		want string
 	}{
 		{map[string]any{"location": map[string]any{"lat": 1.5}}, "location=%7B%22lat%22%3A1.5%7D"},
-		{map[string]any{"location": []map[string]any{ {"lat": 1.5}, {"lat": 2.5} }}, "location=%7B%22lat%22%3A1.5%7D&location=%7B%22lat%22%3A2.5%7D"},
+		{map[string]any{"location": []map[string]any{{"lat": 1.5}, {"lat": 2.5}}}, "location=%7B%22lat%22%3A1.5%7D&location=%7B%22lat%22%3A2.5%7D"},
 		{map[string]any{"labels": newEncodedPart([]string{"a", "b"}, "application/json")}, "labels=%5B%22a%22%2C%22b%22%5D"},
 	}
 	for _, c := range cases {
@@ -259,10 +259,10 @@ func TestBaseApi_AMultipartFilePartTakesItsContentTypeFromItsExtensionOrOctetStr
 	}
 	for name, want := range map[string]string{
 		"table.csv": "text/csv",
-		"clip.MP4": "video/mp4",
+		"clip.MP4":  "video/mp4",
 		"page.html": "text/html",
-		"app.js": "text/javascript",
-		"png": "application/octet-stream",
+		"app.js":    "text/javascript",
+		"png":       "application/octet-stream",
 	} {
 		if got := mimeTypeForFilename(name); got != want {
 			t.Errorf("%s: expected %q, got %q", name, want, got)
@@ -328,13 +328,13 @@ func TestBaseApi_AMultipartNameWithACarriageReturnLineFeedOrNULIsRefusedAndAQuot
 func TestBaseApi_AMultipartRequestKeepsItsDeclaredSubtypeWithABoundaryOrFallsBackToFormData(t *testing.T) {
 	t.Parallel()
 	for declared, want := range map[string]string{
-		"multipart/form-data":      "multipart/form-data",
-		"multipart/mixed":          "multipart/mixed",
-		"multipart/related":        "multipart/related",
-		"multipart/mixed; x=y":     "multipart/form-data",
+		"multipart/form-data":     "multipart/form-data",
+		"multipart/mixed":         "multipart/mixed",
+		"multipart/related":       "multipart/related",
+		"multipart/mixed; x=y":    "multipart/form-data",
 		"multipart/mixed\r\nX: y": "multipart/form-data",
-		"multipart/":               "multipart/form-data",
-		"multipart/a b":            "multipart/form-data",
+		"multipart/":              "multipart/form-data",
+		"multipart/a b":           "multipart/form-data",
 	} {
 		got, ok := multipartMediaType(declared)
 		if !ok || got != want {
@@ -1083,9 +1083,9 @@ func TestBaseApiUnit_ACallGetsOneGeneratedIdempotencyKeyAndEveryRetryRedirectAnd
 		auth    Authenticator
 		sends   int
 	}{
-		{"retries", []attemptReply{ {status: 503}, {status: 503} }, nil, 3},
-		{"replay after a 401", []attemptReply{ {status: 401} }, &attemptTokens{}, 2},
-		{"redirect to another origin", []attemptReply{ {status: 307, headers: map[string]string{"Location": other.URL + "/things"}} }, nil, 1},
+		{"retries", []attemptReply{{status: 503}, {status: 503}}, nil, 3},
+		{"replay after a 401", []attemptReply{{status: 401}}, &attemptTokens{}, 2},
+		{"redirect to another origin", []attemptReply{{status: 307, headers: map[string]string{"Location": other.URL + "/things"}}}, nil, 1},
 	} {
 		server := serveAttempts(t, test.replies...)
 		hook := &attemptHook{log: &attemptLog{}}
@@ -1197,7 +1197,7 @@ func TestBaseApiUnit_NoIdempotencyKeyIsAddedWithoutTheOptionOrToASafeMethodAndEa
 	if keys := keysOf("POST", nil); len(keys) != 0 {
 		t.Errorf("expected no key without the option, got %q", keys)
 	}
-	for _, method := range []string{ "GET", "HEAD", "OPTIONS", "TRACE",  } {
+	for _, method := range []string{"GET", "HEAD", "OPTIONS", "TRACE"} {
 		if keys := keysOf(method, namedIdempotencyHeader); len(keys) != 0 {
 			t.Errorf("%s: expected no key on a safe method, got %q", method, keys)
 		}
@@ -1249,10 +1249,10 @@ func TestBaseApiUnit_ACallThatIsNotRetriedARedirectA401ReplayAndARetryTheBudgetR
 		sends   int
 	}{
 		"success":            {nil, attemptCall{}, 1},
-		"not retryable":      {[]attemptReply{ {status: 404} }, attemptCall{}, 1},
-		"redirect":           {[]attemptReply{ {status: 302, headers: map[string]string{"Location": "/elsewhere"}} }, attemptCall{}, 2},
-		"replay after a 401": {[]attemptReply{ {status: 401} }, attemptCall{authenticator: &attemptTokens{}}, 2},
-		"refused by the budget": {[]attemptReply{ {status: 503} }, attemptCall{configure: func(b *TransportOptionsBuilder) {
+		"not retryable":      {[]attemptReply{{status: 404}}, attemptCall{}, 1},
+		"redirect":           {[]attemptReply{{status: 302, headers: map[string]string{"Location": "/elsewhere"}}}, attemptCall{}, 2},
+		"replay after a 401": {[]attemptReply{{status: 401}}, attemptCall{authenticator: &attemptTokens{}}, 2},
+		"refused by the budget": {[]attemptReply{{status: 503}}, attemptCall{configure: func(b *TransportOptionsBuilder) {
 			timeout := 400
 			b.Timeout(&timeout)
 		}}, 1},
@@ -1425,7 +1425,7 @@ func TestBaseApiUnit_EverySendCarriesTheNumberOfItsAttemptWhichTheRetryNotificat
 	}
 
 	server := serveAttempts(t, attemptReply{status: 503}, attemptReply{status: 401})
-	if _, err := (attemptCall{method: "GET", configure: namedAttemptHeader, authenticator: &attemptTokens{} }).send(t, server); err != nil {
+	if _, err := (attemptCall{method: "GET", configure: namedAttemptHeader, authenticator: &attemptTokens{}}).send(t, server); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if numbers := server.values(name); !slices.Equal(numbers, []string{"1", "2", "1"}) {
@@ -1627,10 +1627,10 @@ func TestBaseApiUnit_AnUnnamedFilePartTakesItsFilenameAndMediaTypeFromItsBodySou
 	t.Parallel()
 	source := BodyFromBytes([]byte("data"))
 	for want, part := range map[string]*BodySource{
-		"Content-Disposition: form-data\r\nContent-Type: application/octet-stream\r\n":                    source,
-		"Content-Disposition: form-data; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n":         source.WithFilename("a.pdf"),
-		"Content-Disposition: form-data; filename=\"a.pdf\"\r\nContent-Type: image/x-scan\r\n":            source.WithFilename("a.pdf").WithContentType("image/x-scan"),
-		"Content-Disposition: form-data\r\nContent-Type: image/x-scan\r\n":                                source.WithContentType("image/x-scan"),
+		"Content-Disposition: form-data\r\nContent-Type: application/octet-stream\r\n":            source,
+		"Content-Disposition: form-data; filename=\"a.pdf\"\r\nContent-Type: application/pdf\r\n": source.WithFilename("a.pdf"),
+		"Content-Disposition: form-data; filename=\"a.pdf\"\r\nContent-Type: image/x-scan\r\n":    source.WithFilename("a.pdf").WithContentType("image/x-scan"),
+		"Content-Disposition: form-data\r\nContent-Type: image/x-scan\r\n":                        source.WithContentType("image/x-scan"),
 	} {
 		server := serveAttempts(t)
 		client := NewDefaultApiClient(nil)
@@ -1780,29 +1780,29 @@ func expectUnauthorized(t *testing.T, err error) *pkgerrors.UnauthorizedExceptio
 func TestBaseApiUnit_AChallengeHeaderIsReadTheSameWayByEverySDKAndAMalformedOneNeverFails(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ header, expected string }{
-		{ "Bearer error=\"insufficient_user_authentication\", error_description=\"Sign in again\", acr_values=\"urn:mfa urn:hardware\", max_age=\"300\"", "Bearer|-|insufficient_user_authentication|Sign in again|-|urn:mfa urn:hardware|300" },
-		{ "Bearer realm=\"orders\", error=\"insufficient_scope\", scope=\"orders:read orders:write\"", "Bearer|orders|insufficient_scope|-|orders:read orders:write|-|-" },
-		{ "Bearer realm=orders, error=invalid_token, max_age=60", "Bearer|orders|invalid_token|-|-|-|60" },
-		{ "bEaReR ERROR=\"insufficient_scope\", Scope=\"a\"", "bEaReR|-|insufficient_scope|-|a|-|-" },
-		{ "Basic realm=\"files\", Bearer error=\"insufficient_scope\", scope=\"a\"", "Basic|files|-|-|-|-|-;Bearer|-|insufficient_scope|-|a|-|-" },
-		{ "Negotiate, Basic realm=\"files\"", "Negotiate|-|-|-|-|-|-;Basic|files|-|-|-|-|-" },
-		{ "Negotiate YIIB/a+b==, Bearer error=\"invalid_token\"", "Negotiate|-|-|-|-|-|-;Bearer|-|invalid_token|-|-|-|-" },
-		{ "Bearer realm=\"a \\\"quoted\\\" name, with a comma\", error=\"invalid_token\"", "Bearer|a \"quoted\" name, with a comma|invalid_token|-|-|-|-" },
-		{ "Bearer realm = \"spaced\" ,, error = invalid_token", "Bearer|spaced|invalid_token|-|-|-|-" },
-		{ "Bearer realm=\"no commas\" error=\"invalid_token\" scope=\"a b\"", "Bearer|no commas|invalid_token|-|a b|-|-" },
-		{ "Bearer error=\"first\", error=\"second\"", "Bearer|-|first|-|-|-|-" },
-		{ "Bearer error=\"\", scope=\"a\"", "Bearer|-||-|a|-|-" },
-		{ "Bearer max_age=\"soon\"", "Bearer|-|-|-|-|-|-" },
-		{ "Bearer max_age=\"-1\"", "Bearer|-|-|-|-|-|-" },
-		{ "Bearer max_age=\"4000000000\"", "Bearer|-|-|-|-|-|-" },
-		{ "Bearer error=\"never closed, scope=a", "Bearer|-|never closed, scope=a|-|-|-|-" },
-		{ "Bearer error=\"ends with a backslash\\", "Bearer|-|ends with a backslash\\|-|-|-|-" },
-		{ "Bearer @ error=\"invalid_token\"", "Bearer|-|invalid_token|-|-|-|-" },
-		{ "error=\"no scheme\", Bearer scope=\"a\"", "Bearer|-|-|-|a|-|-" },
-		{ "=\"stray\", Bearer scope=\"a\"", "Bearer|-|-|-|a|-|-" },
-		{ "Bearer", "Bearer|-|-|-|-|-|-" },
-		{ " , ,", "" },
-		{ "", "" },
+		{"Bearer error=\"insufficient_user_authentication\", error_description=\"Sign in again\", acr_values=\"urn:mfa urn:hardware\", max_age=\"300\"", "Bearer|-|insufficient_user_authentication|Sign in again|-|urn:mfa urn:hardware|300"},
+		{"Bearer realm=\"orders\", error=\"insufficient_scope\", scope=\"orders:read orders:write\"", "Bearer|orders|insufficient_scope|-|orders:read orders:write|-|-"},
+		{"Bearer realm=orders, error=invalid_token, max_age=60", "Bearer|orders|invalid_token|-|-|-|60"},
+		{"bEaReR ERROR=\"insufficient_scope\", Scope=\"a\"", "bEaReR|-|insufficient_scope|-|a|-|-"},
+		{"Basic realm=\"files\", Bearer error=\"insufficient_scope\", scope=\"a\"", "Basic|files|-|-|-|-|-;Bearer|-|insufficient_scope|-|a|-|-"},
+		{"Negotiate, Basic realm=\"files\"", "Negotiate|-|-|-|-|-|-;Basic|files|-|-|-|-|-"},
+		{"Negotiate YIIB/a+b==, Bearer error=\"invalid_token\"", "Negotiate|-|-|-|-|-|-;Bearer|-|invalid_token|-|-|-|-"},
+		{"Bearer realm=\"a \\\"quoted\\\" name, with a comma\", error=\"invalid_token\"", "Bearer|a \"quoted\" name, with a comma|invalid_token|-|-|-|-"},
+		{"Bearer realm = \"spaced\" ,, error = invalid_token", "Bearer|spaced|invalid_token|-|-|-|-"},
+		{"Bearer realm=\"no commas\" error=\"invalid_token\" scope=\"a b\"", "Bearer|no commas|invalid_token|-|a b|-|-"},
+		{"Bearer error=\"first\", error=\"second\"", "Bearer|-|first|-|-|-|-"},
+		{"Bearer error=\"\", scope=\"a\"", "Bearer|-||-|a|-|-"},
+		{"Bearer max_age=\"soon\"", "Bearer|-|-|-|-|-|-"},
+		{"Bearer max_age=\"-1\"", "Bearer|-|-|-|-|-|-"},
+		{"Bearer max_age=\"4000000000\"", "Bearer|-|-|-|-|-|-"},
+		{"Bearer error=\"never closed, scope=a", "Bearer|-|never closed, scope=a|-|-|-|-"},
+		{"Bearer error=\"ends with a backslash\\", "Bearer|-|ends with a backslash\\|-|-|-|-"},
+		{"Bearer @ error=\"invalid_token\"", "Bearer|-|invalid_token|-|-|-|-"},
+		{"error=\"no scheme\", Bearer scope=\"a\"", "Bearer|-|-|-|a|-|-"},
+		{"=\"stray\", Bearer scope=\"a\"", "Bearer|-|-|-|a|-|-"},
+		{"Bearer", "Bearer|-|-|-|-|-|-"},
+		{" , ,", ""},
+		{"", ""},
 	} {
 		var read []string
 		for _, challenge := range auth.ParseAuthenticationChallenges(tc.header) {
@@ -2258,7 +2258,7 @@ func TestBaseApiUnit_TheCallbackWorksOnACredentialOfASecuritySchemeThatIsSentTog
 	}
 	params := itemParams()
 	params.schemes = []string{"key", "token"}
-	params.schemeGroups = [][]string{ {"key", "token"} }
+	params.schemeGroups = [][]string{{"key", "token"}}
 	if _, err := api.invokeApiForResult(params); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -2480,7 +2480,7 @@ func TestBaseApiUnit_ACallbackThatReturnsTheAuthenticatorItselfSendsItsOwnCreden
 func TestBaseApiUnit_NewCredentialsReplaceADefaultHeaderOfTheSameNameAndRemoveTheHeaderOfTheOldOnes(t *testing.T) {
 	t.Parallel()
 	/* A parameter of the call itself stays. */
-	for _, own := range []map[string]string{nil, {"x-api-key": "mine"} } {
+	for _, own := range []map[string]string{nil, {"x-api-key": "mine"}} {
 		server := newChallengingServer(t, func(received challengedRequest) challengeReply {
 			if received.headers.Get("Authorization") == "" {
 				return challengeReply{status: 200, body: "{}"}

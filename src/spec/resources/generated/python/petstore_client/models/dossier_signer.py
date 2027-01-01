@@ -9,23 +9,19 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, hash_model
+
 
 class DossierSigner(ApiModel):
     """
     DossierSigner
     """
 
-    initials: Optional[StrictStr] = Field(default=None, alias='initials')
+    initials: Optional[StrictStr] = Field(default=None, alias="initials")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -40,12 +36,13 @@ class DossierSigner(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 DossierSignerDict = typing.TypedDict(
-    'DossierSignerDict',
+    "DossierSignerDict",
     {
-        'initials': 'Optional[StrictStr]',
+        "initials": "Optional[StrictStr]",
     },
     total=False,
 )

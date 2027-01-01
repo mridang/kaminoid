@@ -10,24 +10,22 @@
 package com.example.petstore.auth.oauth
 
 import com.example.petstore.ApiClient
-import com.example.petstore.Clock
-import com.example.petstore.FakeClock
-import com.example.petstore.SystemClock
 import com.example.petstore.ApiHttpResponse
+import com.example.petstore.Clock
+import com.example.petstore.DefaultApiClient
+import com.example.petstore.FakeClock
+import com.example.petstore.FakeEngine
 import com.example.petstore.ResponseHeaders
 import com.example.petstore.SecretString
-import com.example.petstore.DefaultApiClient
+import com.example.petstore.SystemClock
 import com.example.petstore.TransportOptions
-import io.ktor.client.HttpClient
-import com.example.petstore.FakeEngine
-import com.example.petstore.respond
-import io.ktor.http.HttpStatusCode
-import io.ktor.http.headersOf
-import com.example.petstore.errors.OpenAPIException
 import com.example.petstore.errors.OAuth2ServerException
 import com.example.petstore.errors.OAuth2TokenException
-import kotlin.time.Duration.Companion.hours
-import kotlin.time.Duration.Companion.seconds
+import com.example.petstore.errors.OpenAPIException
+import com.example.petstore.respond
+import io.ktor.client.HttpClient
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
@@ -41,9 +39,10 @@ import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import java.util.LinkedList
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 class OAuth2TokenManagerTest {
-
     private class FakeApiClient : ApiClient {
         /** The clock the SDK reads time from in this test; a fake clock where a test needs one. */
         var testClock: Clock = SystemClock
@@ -62,7 +61,10 @@ class OAuth2TokenManagerTest {
         val bodies = mutableListOf<String?>()
         val urls = mutableListOf<String>()
 
-        fun enqueue(body: String, statusCode: Int = 200) {
+        fun enqueue(
+            body: String,
+            statusCode: Int = 200,
+        ) {
             responses.add(ApiHttpResponse(statusCode, body, ResponseHeaders.of(emptyMap())))
         }
 
@@ -71,7 +73,7 @@ class OAuth2TokenManagerTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
+            noRedirect: Boolean,
         ): ApiHttpResponse {
             lastUrl = url
             lastBody = body?.toString()
@@ -92,14 +94,13 @@ class OAuth2TokenManagerTest {
             url: String,
             headers: Map<String, String>,
             body: Any?,
-            noRedirect: Boolean
-        ): ApiHttpResponse {
-            return try {
+            noRedirect: Boolean,
+        ): ApiHttpResponse =
+            try {
                 kotlinx.coroutines.awaitCancellation()
             } finally {
                 cancelled = true
             }
-        }
     }
 
     @Test
@@ -107,19 +108,29 @@ class OAuth2TokenManagerTest {
     @DisplayName("stopping a token manager twice is a no op and a later token request fails with a typed error")
     fun stoppingATokenManagerTwiceIsANoOpAndALaterTokenRequestFailsWithATypedError() {
         var attempts = 0
-        val engine = FakeEngine { _ ->
-            attempts++
-            respond("{\"access_token\":\"tok\",\"expires_in\":3600}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
-        }
-        val manager = OAuth2TokenManager()
-        manager.apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, TransportOptions.builder().timeout(null).maxRetries(0).build())
-        manager.stop()
-        manager.stop()
-        val failure = assertThrows(OAuth2TokenException::class.java) {
-            runBlocking {
-                manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+        val engine =
+            FakeEngine { _ ->
+                attempts++
+                respond("{\"access_token\":\"tok\",\"expires_in\":3600}", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
             }
-        }
+        val manager = OAuth2TokenManager()
+        manager.apiClient =
+            DefaultApiClient(
+                HttpClient(engine) { followRedirects = false },
+                TransportOptions
+                    .builder()
+                    .timeout(null)
+                    .maxRetries(0)
+                    .build(),
+            )
+        manager.stop()
+        manager.stop()
+        val failure =
+            assertThrows(OAuth2TokenException::class.java) {
+                runBlocking {
+                    manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+                }
+            }
         assertEquals("The token manager has been stopped.", failure.message)
         assertEquals(0, attempts)
     }
@@ -129,12 +140,21 @@ class OAuth2TokenManagerTest {
     @DisplayName("a token endpoint request is sent once and not retried even when the server answers 503")
     fun aTokenEndpointRequestIsSentOnceAndNotRetriedEvenWhenTheServerAnswers503() {
         var attempts = 0
-        val engine = FakeEngine { _ ->
-            attempts++
-            respond("{\"error\":\"temporarily_unavailable\"}", HttpStatusCode.ServiceUnavailable, headersOf("Content-Type", "application/json"))
-        }
+        val engine =
+            FakeEngine { _ ->
+                attempts++
+                respond("{\"error\":\"temporarily_unavailable\"}", HttpStatusCode.ServiceUnavailable, headersOf("Content-Type", "application/json"))
+            }
         val manager = OAuth2TokenManager()
-        manager.apiClient = DefaultApiClient(HttpClient(engine) { followRedirects = false }, TransportOptions.builder().timeout(null).maxRetries(2).build())
+        manager.apiClient =
+            DefaultApiClient(
+                HttpClient(engine) { followRedirects = false },
+                TransportOptions
+                    .builder()
+                    .timeout(null)
+                    .maxRetries(2)
+                    .build(),
+            )
         assertThrows(OAuth2ServerException::class.java) {
             runBlocking {
                 manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
@@ -186,9 +206,10 @@ class OAuth2TokenManagerTest {
         manager.apiClient = client
         val params = mapOf("grant_type" to "client_credentials", "client_id" to "id", "client_secret" to "secret")
         runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
-        val ex = assertThrowsExactly(OAuth2ServerException::class.java) {
-            runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
-        }
+        val ex =
+            assertThrowsExactly(OAuth2ServerException::class.java) {
+                runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
+            }
         assertEquals(401, ex.statusCode)
         assertEquals(3, client.bodies.size)
     }
@@ -202,12 +223,13 @@ class OAuth2TokenManagerTest {
         val seen =
             runBlocking {
                 kotlinx.coroutines.coroutineScope {
-                    (0 until 50).map { i ->
-                        async(kotlinx.coroutines.Dispatchers.Default) {
-                            manager.setAccessToken("tok-$i")
-                            manager.getAccessToken("https://auth.example.com/token", emptyMap())
-                        }
-                    }.awaitAll()
+                    (0 until 50)
+                        .map { i ->
+                            async(kotlinx.coroutines.Dispatchers.Default) {
+                                manager.setAccessToken("tok-$i")
+                                manager.getAccessToken("https://auth.example.com/token", emptyMap())
+                            }
+                        }.awaitAll()
                 }
             }
         assertTrue(seen.all { it in allowed }, seen.toString())
@@ -216,51 +238,53 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("authoauthtwotokenmgr800")
     @DisplayName("an injected clock decides when a cached token expires")
-    fun anInjectedClockDecidesWhenACachedTokenExpires() = runBlocking {
-        val client = FakeApiClient()
-        val clock = FakeClock()
-        client.testClock = clock
-        repeat(2) { client.enqueue("""{"access_token":"fresh","expires_in":60}""") }
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        val params = mapOf("grant_type" to "client_credentials")
+    fun anInjectedClockDecidesWhenACachedTokenExpires() =
+        runBlocking {
+            val client = FakeApiClient()
+            val clock = FakeClock()
+            client.testClock = clock
+            repeat(2) { client.enqueue("""{"access_token":"fresh","expires_in":60}""") }
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val params = mapOf("grant_type" to "client_credentials")
 
-        assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
-        assertEquals(1, client.urls.size)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(1, client.urls.size)
 
-        clock.advance(29.seconds)
-        assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
-        assertEquals(1, client.urls.size)
+            clock.advance(29.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(1, client.urls.size)
 
-        clock.advance(2.seconds)
-        assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
-        assertEquals(2, client.urls.size)
-    }
+            clock.advance(2.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(2, client.urls.size)
+        }
 
     @Test
     @Tag("authoauthtwotokenmgr960")
     @DisplayName("a cached token expires by elapsed time, so a step of the wall clock changes nothing")
-    fun aCachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() = runBlocking {
-        val client = FakeApiClient()
-        val clock = FakeClock()
-        client.testClock = clock
-        repeat(2) { client.enqueue("""{"access_token":"fresh","expires_in":60}""") }
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        val params = mapOf("grant_type" to "client_credentials")
+    fun aCachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing() =
+        runBlocking {
+            val client = FakeApiClient()
+            val clock = FakeClock()
+            client.testClock = clock
+            repeat(2) { client.enqueue("""{"access_token":"fresh","expires_in":60}""") }
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val params = mapOf("grant_type" to "client_credentials")
 
-        assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
 
-        clock.stepWall(1.hours)
-        clock.advance(1.seconds)
-        assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
-        assertEquals(1, client.urls.size)
+            clock.stepWall(1.hours)
+            clock.advance(1.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(1, client.urls.size)
 
-        clock.stepWall((-1).hours)
-        clock.advance(30.seconds)
-        assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
-        assertEquals(2, client.urls.size)
-    }
+            clock.stepWall((-1).hours)
+            clock.advance(30.seconds)
+            assertEquals("fresh", manager.getAccessToken("https://auth.example.com/token", params))
+            assertEquals(2, client.urls.size)
+        }
 
     @Test
     @Tag("langkotlin055")
@@ -389,8 +413,11 @@ class OAuth2TokenManagerTest {
                 mapOf("grant_type" to "client_credentials"),
             )
         }
-        assertEquals(true, client.lastNoRedirect,
-            "OAuth2TokenManager.fetchToken must invoke sendRequest with noRedirect=true")
+        assertEquals(
+            true,
+            client.lastNoRedirect,
+            "OAuth2TokenManager.fetchToken must invoke sendRequest with noRedirect=true",
+        )
     }
 
     @Test
@@ -408,14 +435,15 @@ class OAuth2TokenManagerTest {
             val manager = OAuth2TokenManager()
             manager.apiClient = client
 
-            val ex = assertThrowsExactly(OAuth2ServerException::class.java) {
-                runBlocking {
-                    manager.getAccessToken(
-                        "https://auth.example.com/token",
-                        mapOf("grant_type" to "client_credentials", "client_secret" to "topsecret"),
-                    )
+            val ex =
+                assertThrowsExactly(OAuth2ServerException::class.java) {
+                    runBlocking {
+                        manager.getAccessToken(
+                            "https://auth.example.com/token",
+                            mapOf("grant_type" to "client_credentials", "client_secret" to "topsecret"),
+                        )
+                    }
                 }
-            }
             assertEquals(status, ex.statusCode)
         }
     }
@@ -430,12 +458,13 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val token = runBlocking {
-            manager.getAccessToken(
-                "https://auth.example.com/token",
-                mapOf("grant_type" to "client_credentials")
-            )
-        }
+        val token =
+            runBlocking {
+                manager.getAccessToken(
+                    "https://auth.example.com/token",
+                    mapOf("grant_type" to "client_credentials"),
+                )
+            }
 
         assertEquals("tok123", token)
     }
@@ -453,7 +482,7 @@ class OAuth2TokenManagerTest {
         runBlocking {
             manager.getAccessToken(
                 "https://auth.example.com/token",
-                mapOf("grant_type" to "authorization_code")
+                mapOf("grant_type" to "authorization_code"),
             )
         }
 
@@ -472,14 +501,15 @@ class OAuth2TokenManagerTest {
         val params = mapOf("grant_type" to "client_credentials", "client_id" to "cid")
 
         runBlocking { manager.getAccessToken("https://auth.example.com/token", params) }
-        val token = runBlocking {
-            manager.getAccessToken(
-                "https://auth.example.com/token",
-                params,
-                emptyMap(),
-                "https://auth.example.com/refresh",
-            )
-        }
+        val token =
+            runBlocking {
+                manager.getAccessToken(
+                    "https://auth.example.com/token",
+                    params,
+                    emptyMap(),
+                    "https://auth.example.com/refresh",
+                )
+            }
 
         assertEquals("tok2", token)
         assertEquals("https://auth.example.com/refresh", client.lastUrl)
@@ -548,12 +578,13 @@ class OAuth2TokenManagerTest {
         client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
         val manager = OAuth2TokenManager()
         manager.apiClient = client
-        val params = mapOf(
-            "grant_type" to "client_credentials",
-            "client_id" to "cid",
-            "client_secret" to "sec",
-            "scope" to "read",
-        )
+        val params =
+            mapOf(
+                "grant_type" to "client_credentials",
+                "client_id" to "cid",
+                "client_secret" to "sec",
+                "scope" to "read",
+            )
         val tokenUrl = "https://auth.example.com/token"
 
         runBlocking { manager.getAccessToken(tokenUrl, params) }
@@ -619,7 +650,7 @@ class OAuth2TokenManagerTest {
         runBlocking {
             manager.getAccessToken(
                 "https://auth.example.com/token",
-                mapOf("grant_type" to "authorization_code")
+                mapOf("grant_type" to "authorization_code"),
             )
         }
 
@@ -674,12 +705,13 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.setAccessToken("manual-token")
 
-        val token = runBlocking {
-            manager.getAccessToken(
-                "https://auth.example.com/token",
-                emptyMap()
-            )
-        }
+        val token =
+            runBlocking {
+                manager.getAccessToken(
+                    "https://auth.example.com/token",
+                    emptyMap(),
+                )
+            }
 
         assertEquals("manual-token", token)
     }
@@ -716,7 +748,7 @@ class OAuth2TokenManagerTest {
             runBlocking {
                 manager.getAccessToken(
                     "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
+                    mapOf("grant_type" to "client_credentials"),
                 )
             }
         }
@@ -730,38 +762,44 @@ class OAuth2TokenManagerTest {
         // The Mutex + double-checked locking inside the manager must coalesce them
         // into exactly one network round-trip to the token endpoint.
         val networkCalls = AtomicInteger(0)
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                networkCalls.incrementAndGet()
-                // Tiny suspension to widen the race window for other coroutines.
-                delay(50)
-                return ApiHttpResponse(200, """{"access_token":"shared-tok","expires_in":3600}""", ResponseHeaders.of(emptyMap()))
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    networkCalls.incrementAndGet()
+                    // Tiny suspension to widen the race window for other coroutines.
+                    delay(50)
+                    return ApiHttpResponse(200, """{"access_token":"shared-tok","expires_in":3600}""", ResponseHeaders.of(emptyMap()))
+                }
             }
-        }
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val tokens = runBlocking {
-            coroutineScope {
-                (1..10).map {
-                    async {
-                        manager.getAccessToken(
-                            "https://auth.example.com/token",
-                            mapOf("grant_type" to "client_credentials")
-                        )
-                    }
-                }.awaitAll()
+        val tokens =
+            runBlocking {
+                coroutineScope {
+                    (1..10)
+                        .map {
+                            async {
+                                manager.getAccessToken(
+                                    "https://auth.example.com/token",
+                                    mapOf("grant_type" to "client_credentials"),
+                                )
+                            }
+                        }.awaitAll()
+                }
             }
-        }
 
-        assertEquals(1, networkCalls.get(),
-            "single-flight refresh must coalesce concurrent callers into one token request")
+        assertEquals(
+            1,
+            networkCalls.get(),
+            "single-flight refresh must coalesce concurrent callers into one token request",
+        )
         assertTrue(tokens.all { it == "shared-tok" }, "all callers must observe the same token")
     }
 
@@ -788,8 +826,11 @@ class OAuth2TokenManagerTest {
         // "old_refresh"; the response contains an empty refresh_token which
         // must NOT overwrite the cached value.
         runBlocking { manager.getAccessToken(tokenUrl, params) }
-        assertEquals("old_refresh", manager.getRefreshToken(),
-            "empty refresh_token in refresh response must not overwrite cached refresh_token")
+        assertEquals(
+            "old_refresh",
+            manager.getRefreshToken(),
+            "empty refresh_token in refresh response must not overwrite cached refresh_token",
+        )
     }
 
     @Test
@@ -812,8 +853,11 @@ class OAuth2TokenManagerTest {
         val second = runBlocking { manager.getAccessToken(tokenUrl, params) }
 
         assertEquals("str-tok", first)
-        assertEquals("str-tok", second,
-            "quoted-string expires_in must produce a valid cached expiry")
+        assertEquals(
+            "str-tok",
+            second,
+            "quoted-string expires_in must produce a valid cached expiry",
+        )
     }
 
     @Test
@@ -835,8 +879,11 @@ class OAuth2TokenManagerTest {
         val second = runBlocking { manager.getAccessToken(tokenUrl, params) }
 
         assertEquals("flt-tok", first)
-        assertEquals("flt-tok", second,
-            "float expires_in must floor to a valid cached expiry")
+        assertEquals(
+            "flt-tok",
+            second,
+            "float expires_in must floor to a valid cached expiry",
+        )
     }
 
     @Test
@@ -935,8 +982,11 @@ class OAuth2TokenManagerTest {
         val second = runBlocking { manager.getAccessToken(tokenUrl, params) }
 
         assertEquals("neg1", first)
-        assertEquals("neg2", second,
-            "negative expires_in must not cache; next call must refetch")
+        assertEquals(
+            "neg2",
+            second,
+            "negative expires_in must not cache; next call must refetch",
+        )
     }
 
     @Test
@@ -949,14 +999,15 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val ex = assertThrowsExactly(OAuth2ServerException::class.java) {
-            runBlocking {
-                manager.getAccessToken(
-                    "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
-                )
+        val ex =
+            assertThrowsExactly(OAuth2ServerException::class.java) {
+                runBlocking {
+                    manager.getAccessToken(
+                        "https://auth.example.com/token",
+                        mapOf("grant_type" to "client_credentials"),
+                    )
+                }
             }
-        }
         assertEquals(401, ex.statusCode)
         assertInstanceOf(OpenAPIException::class.java, ex)
     }
@@ -975,7 +1026,7 @@ class OAuth2TokenManagerTest {
             runBlocking {
                 manager.getAccessToken(
                     "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
+                    mapOf("grant_type" to "client_credentials"),
                 )
             }
         }
@@ -992,14 +1043,15 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val ex = assertThrowsExactly(OAuth2TokenException::class.java) {
-            runBlocking {
-                manager.getAccessToken(
-                    "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
-                )
+        val ex =
+            assertThrowsExactly(OAuth2TokenException::class.java) {
+                runBlocking {
+                    manager.getAccessToken(
+                        "https://auth.example.com/token",
+                        mapOf("grant_type" to "client_credentials"),
+                    )
+                }
             }
-        }
         assertEquals("Token response is not valid JSON", ex.message)
         assertNull(ex.cause)
     }
@@ -1008,28 +1060,30 @@ class OAuth2TokenManagerTest {
     @Tag("authoauthtwotokenmgr040")
     @DisplayName("unusable token response has the canonical message and no cause")
     fun unusableTokenResponseHasTheCanonicalMessageAndNoCause() {
-        val cases = listOf(
-            "not json at all" to "Token response is not valid JSON",
-            "[1, 2]" to "Token response is not a JSON object",
-            "\"text\"" to "Token response is not a JSON object",
-            "{}" to "Token response missing or empty access_token field",
-            "{\"access_token\":\"\"}" to "Token response missing or empty access_token field",
-            "{\"access_token\":42}" to "Token response missing or empty access_token field"
-        )
+        val cases =
+            listOf(
+                "not json at all" to "Token response is not valid JSON",
+                "[1, 2]" to "Token response is not a JSON object",
+                "\"text\"" to "Token response is not a JSON object",
+                "{}" to "Token response missing or empty access_token field",
+                "{\"access_token\":\"\"}" to "Token response missing or empty access_token field",
+                "{\"access_token\":42}" to "Token response missing or empty access_token field",
+            )
         for ((body, message) in cases) {
             val client = FakeApiClient()
             client.enqueue(body)
             val manager = OAuth2TokenManager()
             manager.apiClient = client
 
-            val ex = assertThrowsExactly(OAuth2TokenException::class.java) {
-                runBlocking {
-                    manager.getAccessToken(
-                        "https://auth.example.com/token",
-                        mapOf("grant_type" to "client_credentials")
-                    )
+            val ex =
+                assertThrowsExactly(OAuth2TokenException::class.java) {
+                    runBlocking {
+                        manager.getAccessToken(
+                            "https://auth.example.com/token",
+                            mapOf("grant_type" to "client_credentials"),
+                        )
+                    }
                 }
-            }
             assertEquals(message, ex.message, "body: $body")
             assertNull(ex.cause)
         }
@@ -1040,26 +1094,30 @@ class OAuth2TokenManagerTest {
     @DisplayName("a transport failure during the token request surfaces as a network error")
     fun tokenTransportFailurePropagatesNetworkException() {
         // A transport failure on the token POST reaches the caller unchanged.
-        val failure = com.example.petstore.errors.NetworkException("connection refused", java.io.IOException("refused"))
+        val failure =
+            com.example.petstore.errors
+                .NetworkException("connection refused", java.io.IOException("refused"))
         val manager = OAuth2TokenManager()
-        manager.apiClient = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse = throw failure
-        }
-
-        val ex = assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
-            runBlocking {
-                manager.getAccessToken(
-                    "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
-                )
+        manager.apiClient =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse = throw failure
             }
-        }
+
+        val ex =
+            assertThrowsExactly(com.example.petstore.errors.NetworkException::class.java) {
+                runBlocking {
+                    manager.getAccessToken(
+                        "https://auth.example.com/token",
+                        mapOf("grant_type" to "client_credentials"),
+                    )
+                }
+            }
         assertSame(failure, ex)
     }
 
@@ -1074,14 +1132,15 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val ex = assertThrowsExactly(OAuth2TokenException::class.java) {
-            runBlocking {
-                manager.getAccessToken(
-                    "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
-                )
+        val ex =
+            assertThrowsExactly(OAuth2TokenException::class.java) {
+                runBlocking {
+                    manager.getAccessToken(
+                        "https://auth.example.com/token",
+                        mapOf("grant_type" to "client_credentials"),
+                    )
+                }
             }
-        }
         assertInstanceOf(OpenAPIException::class.java, ex)
     }
 
@@ -1099,14 +1158,15 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val ex = assertThrowsExactly(OAuth2ServerException::class.java) {
-            runBlocking {
-                manager.getAccessToken(
-                    "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
-                )
+        val ex =
+            assertThrowsExactly(OAuth2ServerException::class.java) {
+                runBlocking {
+                    manager.getAccessToken(
+                        "https://auth.example.com/token",
+                        mapOf("grant_type" to "client_credentials"),
+                    )
+                }
             }
-        }
         assertEquals(400, ex.statusCode)
         assertEquals("invalid_grant", ex.code)
         assertEquals("refresh token expired", ex.description)
@@ -1122,7 +1182,7 @@ class OAuth2TokenManagerTest {
             runBlocking {
                 manager.getAccessToken(
                     "https://auth.example.com/token",
-                    mapOf("grant_type" to "client_credentials")
+                    mapOf("grant_type" to "client_credentials"),
                 )
             }
         }
@@ -1145,9 +1205,10 @@ class OAuth2TokenManagerTest {
     fun aTokenErrorKeepsAValidErrorCodeWhenItsOptionalFieldsAreMalformed() {
         // A non-string error_description or error_uri is dropped independently
         // and must not discard a valid error code.
-        val ex = oauth2ErrorFor(
-            """{"error":"invalid_grant","error_description":{"en":"x"},"error_uri":["u"]}"""
-        )
+        val ex =
+            oauth2ErrorFor(
+                """{"error":"invalid_grant","error_description":{"en":"x"},"error_uri":["u"]}""",
+            )
         assertEquals("invalid_grant", ex.code)
         assertNull(ex.description)
         assertNull(ex.uri)
@@ -1163,27 +1224,29 @@ class OAuth2TokenManagerTest {
         // exactly ONE network request from a single getAccessToken call, with
         // no inner refresh storm.
         val networkCalls = AtomicInteger(0)
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                networkCalls.incrementAndGet()
-                return ApiHttpResponse(200, """{"access_token":"short","expires_in":10}""", ResponseHeaders.of(emptyMap()))
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    networkCalls.incrementAndGet()
+                    return ApiHttpResponse(200, """{"access_token":"short","expires_in":10}""", ResponseHeaders.of(emptyMap()))
+                }
             }
-        }
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val token = runBlocking {
-            manager.getAccessToken(
-                "https://auth.example.com/token",
-                mapOf("grant_type" to "client_credentials")
-            )
-        }
+        val token =
+            runBlocking {
+                manager.getAccessToken(
+                    "https://auth.example.com/token",
+                    mapOf("grant_type" to "client_credentials"),
+                )
+            }
 
         assertEquals("short", token)
         assertEquals(1, networkCalls.get())
@@ -1197,18 +1260,19 @@ class OAuth2TokenManagerTest {
         // min(expires_in, 30). With expires_in=3600 the token stays cached on a
         // second call within the same instant.
         val networkCalls = AtomicInteger(0)
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                networkCalls.incrementAndGet()
-                return ApiHttpResponse(200, """{"access_token":"long","expires_in":3600}""", ResponseHeaders.of(emptyMap()))
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    networkCalls.incrementAndGet()
+                    return ApiHttpResponse(200, """{"access_token":"long","expires_in":3600}""", ResponseHeaders.of(emptyMap()))
+                }
             }
-        }
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
@@ -1233,11 +1297,12 @@ class OAuth2TokenManagerTest {
             val manager = OAuth2TokenManager()
             manager.apiClient = client
 
-            val ex = assertThrowsExactly(OAuth2TokenException::class.java) {
-                runBlocking {
-                    manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+            val ex =
+                assertThrowsExactly(OAuth2TokenException::class.java) {
+                    runBlocking {
+                        manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+                    }
                 }
-            }
             assertEquals("Unsupported token_type in token response", ex.message)
         }
     }
@@ -1255,9 +1320,10 @@ class OAuth2TokenManagerTest {
             client.enqueue(body)
             val manager = OAuth2TokenManager()
             manager.apiClient = client
-            val token = runBlocking {
-                manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
-            }
+            val token =
+                runBlocking {
+                    manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+                }
             assertEquals("tok", token, body)
         }
     }
@@ -1269,18 +1335,19 @@ class OAuth2TokenManagerTest {
         // One safety margin only: a token valid for 60s is reused for 30s, so two
         // back-to-back calls make exactly one token request.
         val networkCalls = AtomicInteger(0)
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                networkCalls.incrementAndGet()
-                return ApiHttpResponse(200, """{"access_token":"sixty","expires_in":60}""", ResponseHeaders.of(emptyMap()))
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    networkCalls.incrementAndGet()
+                    return ApiHttpResponse(200, """{"access_token":"sixty","expires_in":60}""", ResponseHeaders.of(emptyMap()))
+                }
             }
-        }
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
@@ -1301,18 +1368,19 @@ class OAuth2TokenManagerTest {
         // F854/F895: the margin is min(60 s, expires_in / 2) and is applied once, at store, so a
         // token valid for 90 s (which two stacked margins used to make permanently stale) is reused.
         val networkCalls = AtomicInteger(0)
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                networkCalls.incrementAndGet()
-                return ApiHttpResponse(200, """{"access_token":"ninety","expires_in":90}""", ResponseHeaders.of(emptyMap()))
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    networkCalls.incrementAndGet()
+                    return ApiHttpResponse(200, """{"access_token":"ninety","expires_in":90}""", ResponseHeaders.of(emptyMap()))
+                }
             }
-        }
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
@@ -1333,18 +1401,19 @@ class OAuth2TokenManagerTest {
         // Gap CM: expires_in == 0 collapses expiry to now, forcing the next
         // getAccessToken call to refetch.
         val networkCalls = AtomicInteger(0)
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                val n = networkCalls.incrementAndGet()
-                return ApiHttpResponse(200, """{"access_token":"edge$n","expires_in":0}""", ResponseHeaders.of(emptyMap()))
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    val n = networkCalls.incrementAndGet()
+                    return ApiHttpResponse(200, """{"access_token":"edge$n","expires_in":0}""", ResponseHeaders.of(emptyMap()))
+                }
             }
-        }
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
@@ -1367,19 +1436,20 @@ class OAuth2TokenManagerTest {
         // exactly ONE additional network round-trip (single-flight), all
         // observing the same freshly fetched token.
         val networkCalls = AtomicInteger(0)
-        val client = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                val n = networkCalls.incrementAndGet()
-                delay(50)
-                return ApiHttpResponse(200, """{"access_token":"tok$n","expires_in":3600}""", ResponseHeaders.of(emptyMap()))
+        val client =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    val n = networkCalls.incrementAndGet()
+                    delay(50)
+                    return ApiHttpResponse(200, """{"access_token":"tok$n","expires_in":3600}""", ResponseHeaders.of(emptyMap()))
+                }
             }
-        }
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
@@ -1392,16 +1462,21 @@ class OAuth2TokenManagerTest {
 
         manager.invalidateAccessToken()
 
-        val tokens = runBlocking {
-            coroutineScope {
-                (1..10).map {
-                    async { manager.getAccessToken(tokenUrl, params) }
-                }.awaitAll()
+        val tokens =
+            runBlocking {
+                coroutineScope {
+                    (1..10)
+                        .map {
+                            async { manager.getAccessToken(tokenUrl, params) }
+                        }.awaitAll()
+                }
             }
-        }
 
-        assertEquals(2, networkCalls.get(),
-            "invalidate + concurrent callers must produce one refetch")
+        assertEquals(
+            2,
+            networkCalls.get(),
+            "invalidate + concurrent callers must produce one refetch",
+        )
         assertTrue(tokens.all { it == "tok2" }, "all callers must observe the refreshed token")
     }
 
@@ -1420,12 +1495,13 @@ class OAuth2TokenManagerTest {
         val manager = OAuth2TokenManager()
         manager.apiClient = client
 
-        val params = mapOf(
-            "grant_type" to "authorization_code",
-            "code" to "abc",
-            "client_id" to "cid",
-            "client_secret" to "sec",
-        )
+        val params =
+            mapOf(
+                "grant_type" to "authorization_code",
+                "code" to "abc",
+                "client_id" to "cid",
+                "client_secret" to "sec",
+            )
         val tokenUrl = "https://auth.example.com/token"
 
         assertEquals("old", runBlocking { manager.getAccessToken(tokenUrl, params) })
@@ -1452,33 +1528,38 @@ class OAuth2TokenManagerTest {
         // it is not a rejected refresh, so the original grant is not re-run.
         val calls = AtomicInteger(0)
         val manager = OAuth2TokenManager()
-        manager.apiClient = object : ApiClient {
-            override suspend fun sendRequest(
-                method: String,
-                url: String,
-                headers: Map<String, String>,
-                body: Any?,
-                noRedirect: Boolean
-            ): ApiHttpResponse {
-                if (calls.incrementAndGet() == 1) {
-                    return ApiHttpResponse(
-                        200, """{"access_token":"old","refresh_token":"ref1","expires_in":0}""", ResponseHeaders.of(emptyMap()))
+        manager.apiClient =
+            object : ApiClient {
+                override suspend fun sendRequest(
+                    method: String,
+                    url: String,
+                    headers: Map<String, String>,
+                    body: Any?,
+                    noRedirect: Boolean,
+                ): ApiHttpResponse {
+                    if (calls.incrementAndGet() == 1) {
+                        return ApiHttpResponse(
+                            200,
+                            """{"access_token":"old","refresh_token":"ref1","expires_in":0}""",
+                            ResponseHeaders.of(emptyMap()),
+                        )
+                    }
+                    throw kotlinx.coroutines.CancellationException("stop")
                 }
-                throw kotlinx.coroutines.CancellationException("stop")
             }
-        }
         val params = mapOf("grant_type" to "authorization_code")
         val tokenUrl = "https://auth.example.com/token"
 
-        val outcome = runBlocking {
-            manager.getAccessToken(tokenUrl, params)
-            try {
+        val outcome =
+            runBlocking {
                 manager.getAccessToken(tokenUrl, params)
-                null
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                e
+                try {
+                    manager.getAccessToken(tokenUrl, params)
+                    null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    e
+                }
             }
-        }
 
         assertNotNull(outcome)
         assertEquals("stop", outcome!!.message)
@@ -1555,9 +1636,10 @@ class OAuth2TokenManagerTest {
         val codeOnly = oauth2ErrorFor("""{"error":"invalid_grant"}""")
         assertEquals("invalid_grant", codeOnly.message)
 
-        val full = oauth2ErrorFor(
-            """{"error":"invalid_grant","error_description":"refresh token expired"}"""
-        )
+        val full =
+            oauth2ErrorFor(
+                """{"error":"invalid_grant","error_description":"refresh token expired"}""",
+            )
         assertEquals(
             "refresh token expired",
             full.message,
@@ -1604,11 +1686,12 @@ class OAuth2TokenManagerTest {
     fun aNetworkFailureDuringATokenRequestReachesTheCallerUnchanged() {
         val manager = OAuth2TokenManager()
         manager.apiClient = FakeApiClient()
-        val ex = assertThrows(IllegalStateException::class.java) {
-            runBlocking {
-                manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+        val ex =
+            assertThrows(IllegalStateException::class.java) {
+                runBlocking {
+                    manager.getAccessToken("https://auth.example.com/token", mapOf("grant_type" to "client_credentials"))
+                }
             }
-        }
         assertEquals("No responses queued", ex.message)
     }
 
@@ -1616,9 +1699,10 @@ class OAuth2TokenManagerTest {
     @Tag("authoauthtwotokenmgr042")
     @DisplayName("a token server error shows the words of the server as its message")
     fun tokenServerErrorShowsTheWordsOfTheServerAsItsMessage() {
-        val withDescription = oauth2ErrorFor(
-            """{"error":"invalid_grant","error_description":"refresh token expired"}"""
-        )
+        val withDescription =
+            oauth2ErrorFor(
+                """{"error":"invalid_grant","error_description":"refresh token expired"}""",
+            )
         assertEquals(
             "refresh token expired",
             withDescription.message,
@@ -1639,9 +1723,17 @@ class OAuth2TokenManagerTest {
             manager.getAccessToken(
                 "https://auth.example.com/token",
                 mapOf(
-                    "zeta" to "z", "scope" to "s", "redirect_uri" to "r", "client_secret" to "cs",
-                    "client_id" to "ci", "password" to "p", "username" to "u", "refresh_token" to "rt",
-                    "code" to "c", "alpha" to "a", "grant_type" to "g",
+                    "zeta" to "z",
+                    "scope" to "s",
+                    "redirect_uri" to "r",
+                    "client_secret" to "cs",
+                    "client_id" to "ci",
+                    "password" to "p",
+                    "username" to "u",
+                    "refresh_token" to "rt",
+                    "code" to "c",
+                    "alpha" to "a",
+                    "grant_type" to "g",
                 ),
             )
         }
@@ -1686,12 +1778,14 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("misc286")
     @DisplayName("an OAuth server error keeps both its HTTP status and its OAuth error code")
-    fun anOAuthServerErrorKeepsBothItsHTTPStatusAndItsOAuthErrorCode() = runBlocking<Unit> {
-        val ex = oauth2ErrorFor("""{"error":"invalid_client"}""")
-        assertEquals(400, ex.statusCode)
-        assertEquals("invalid_client", ex.code)
-        assertEquals("invalid_client", ex.message)
-    }
+    fun anOAuthServerErrorKeepsBothItsHTTPStatusAndItsOAuthErrorCode() =
+        runBlocking<Unit> {
+            val ex = oauth2ErrorFor("""{"error":"invalid_client"}""")
+            assertEquals(400, ex.statusCode)
+            assertEquals("invalid_client", ex.code)
+            assertEquals("invalid_client", ex.message)
+        }
+
     @Test
     @Tag("misc198")
     @DisplayName("a new client credentials grant without expires in clears the expiry of the previous token")
@@ -1719,188 +1813,198 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("authoauthtwotokenmgr950")
     @DisplayName("the token parameters a caller sets are sent with every token request, refreshes included, after the fields of the grant, and never replace one of them")
-    fun theTokenParametersAreSentWithEveryTokenRequestAndNeverReplaceAFieldOfTheGrant() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
-        client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.setTokenParams(mapOf("audience" to "https://api.example.com", "grant_type" to "ignored"))
+    fun theTokenParametersAreSentWithEveryTokenRequestAndNeverReplaceAFieldOfTheGrant() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":0}""")
+            client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.setTokenParams(mapOf("audience" to "https://api.example.com", "grant_type" to "ignored"))
 
-        repeat(2) { manager.getAccessToken(tokenUrl, clientCredentialsGrant + ("client_id" to "id")) }
+            repeat(2) { manager.getAccessToken(tokenUrl, clientCredentialsGrant + ("client_id" to "id")) }
 
-        assertEquals(
-            listOf<String?>(
-                "grant_type=client_credentials&client_id=id&audience=https%3A%2F%2Fapi.example.com",
-                "grant_type=refresh_token&refresh_token=ref1&client_id=id&audience=https%3A%2F%2Fapi.example.com",
-            ),
-            client.bodies,
-        )
-    }
+            assertEquals(
+                listOf<String?>(
+                    "grant_type=client_credentials&client_id=id&audience=https%3A%2F%2Fapi.example.com",
+                    "grant_type=refresh_token&refresh_token=ref1&client_id=id&audience=https%3A%2F%2Fapi.example.com",
+                ),
+                client.bodies,
+            )
+        }
 
     @Test
     @Tag("authoauthtwotokenmgr951")
     @DisplayName("the token listener is given every token that a grant or a refresh obtains, with its refresh token and expiry, and is not told of a cached token")
-    fun theTokenListenerIsGivenEveryTokenAGrantOrARefreshObtains() = runBlocking<Unit> {
-        val time = FakeClock()
-        val start = time.now().toEpochMilliseconds()
-        val client = FakeApiClient().also { it.testClock = time }
-        client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}""")
-        client.enqueue("""{"access_token":"tok2"}""")
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        val seen = mutableListOf<String>()
-        manager.setTokenListener { token ->
-            val lifetime = token.expiresAt?.let { (it.toEpochMilliseconds() - start) / 1000 }
-            seen.add("${token.accessToken.expose()} ${token.refreshToken?.expose()} $lifetime")
-        }
+    fun theTokenListenerIsGivenEveryTokenAGrantOrARefreshObtains() =
+        runBlocking<Unit> {
+            val time = FakeClock()
+            val start = time.now().toEpochMilliseconds()
+            val client = FakeApiClient().also { it.testClock = time }
+            client.enqueue("""{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}""")
+            client.enqueue("""{"access_token":"tok2"}""")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val seen = mutableListOf<String>()
+            manager.setTokenListener { token ->
+                val lifetime = token.expiresAt?.let { (it.toEpochMilliseconds() - start) / 1000 }
+                seen.add("${token.accessToken.expose()} ${token.refreshToken?.expose()} $lifetime")
+            }
 
-        for (wait in listOf(0, 60, 3600)) {
-            time.advance(wait.seconds)
-            manager.getAccessToken(tokenUrl, clientCredentialsGrant)
-        }
+            for (wait in listOf(0, 60, 3600)) {
+                time.advance(wait.seconds)
+                manager.getAccessToken(tokenUrl, clientCredentialsGrant)
+            }
 
-        assertEquals(listOf("tok1 ref1 3540", "tok2 ref1 null"), seen)
-    }
+            assertEquals(listOf("tok1 ref1 3540", "tok2 ref1 null"), seen)
+        }
 
     @Test
     @Tag("authoauthtwotokenmgr952")
     @DisplayName("a restored token is used without a token request until it expires, and its refresh token then obtains the next one")
-    fun aRestoredTokenIsUsedUntilItExpiresAndItsRefreshTokenThenObtainsTheNextOne() = runBlocking<Unit> {
-        val time = FakeClock()
-        val client = FakeApiClient().also { it.testClock = time }
-        client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.restoreToken(OAuth2Token(SecretString("saved"), SecretString("saved-refresh"), time.now() + 60.seconds))
+    fun aRestoredTokenIsUsedUntilItExpiresAndItsRefreshTokenThenObtainsTheNextOne() =
+        runBlocking<Unit> {
+            val time = FakeClock()
+            val client = FakeApiClient().also { it.testClock = time }
+            client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.restoreToken(OAuth2Token(SecretString("saved"), SecretString("saved-refresh"), time.now() + 60.seconds))
 
-        assertEquals("saved", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
-        assertEquals(0, client.bodies.size)
-        time.advance(60.seconds)
-        assertEquals("tok2", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
-        assertEquals(listOf<String?>("grant_type=refresh_token&refresh_token=saved-refresh"), client.bodies)
-    }
+            assertEquals("saved", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
+            assertEquals(0, client.bodies.size)
+            time.advance(60.seconds)
+            assertEquals("tok2", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
+            assertEquals(listOf<String?>("grant_type=refresh_token&refresh_token=saved-refresh"), client.bodies)
+        }
 
     @Test
     @Tag("authoauthtwotokenmgr953")
     @DisplayName("an error of the token listener fails the call and keeps the token, and the original grant is not run again")
-    fun anErrorOfTheTokenListenerFailsTheCallAndKeepsTheToken() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.restoreToken(OAuth2Token(SecretString(""), SecretString("saved-refresh")))
-        val failure = IllegalStateException("the disk is full")
-        manager.setTokenListener { throw failure }
+    fun anErrorOfTheTokenListenerFailsTheCallAndKeepsTheToken() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"access_token":"tok2","expires_in":3600}""")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.restoreToken(OAuth2Token(SecretString(""), SecretString("saved-refresh")))
+            val failure = IllegalStateException("the disk is full")
+            manager.setTokenListener { throw failure }
 
-        val raised = assertThrowsExactly(IllegalStateException::class.java) {
-            runBlocking { manager.getAccessToken(tokenUrl, clientCredentialsGrant) }
+            val raised =
+                assertThrowsExactly(IllegalStateException::class.java) {
+                    runBlocking { manager.getAccessToken(tokenUrl, clientCredentialsGrant) }
+                }
+
+            assertSame(failure, raised)
+            assertEquals("tok2", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
+            assertEquals(1, client.bodies.size)
         }
-
-        assertSame(failure, raised)
-        assertEquals("tok2", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
-        assertEquals(1, client.bodies.size)
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr954")
     @DisplayName("revoking posts the refresh token, or the access token when no refresh token is held, with the client authentication and forgets the session, and a refused revocation keeps it")
-    fun revokingPostsTheRefreshTokenOrTheAccessTokenAndForgetsTheSession() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"error":"temporarily_unavailable"}""", 503)
-        client.enqueue("")
-        client.enqueue("")
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.setTokenParams(mapOf("audience" to "a"))
-        manager.restoreToken(OAuth2Token(SecretString("acc"), SecretString("ref")))
-        val clientFields = mapOf("client_id" to "id")
+    fun revokingPostsTheRefreshTokenOrTheAccessTokenAndForgetsTheSession() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"error":"temporarily_unavailable"}""", 503)
+            client.enqueue("")
+            client.enqueue("")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.setTokenParams(mapOf("audience" to "a"))
+            manager.restoreToken(OAuth2Token(SecretString("acc"), SecretString("ref")))
+            val clientFields = mapOf("client_id" to "id")
 
-        assertThrowsExactly(OAuth2ServerException::class.java) {
-            runBlocking { manager.revokeToken(revocationUrl, clientFields) }
+            assertThrowsExactly(OAuth2ServerException::class.java) {
+                runBlocking { manager.revokeToken(revocationUrl, clientFields) }
+            }
+            assertEquals("ref", manager.getRefreshToken())
+            manager.revokeToken(revocationUrl, clientFields)
+            assertNull(manager.getRefreshToken())
+            manager.revokeToken(revocationUrl, clientFields)
+            assertEquals(2, client.bodies.size)
+            manager.restoreToken(OAuth2Token(SecretString("acc")))
+            manager.revokeToken(revocationUrl, clientFields)
+
+            assertEquals(List(3) { revocationUrl }, client.urls)
+            assertEquals("client_id=id&token=ref&token_type_hint=refresh_token", client.bodies[1])
+            assertEquals("client_id=id&token=acc&token_type_hint=access_token", client.bodies[2])
         }
-        assertEquals("ref", manager.getRefreshToken())
-        manager.revokeToken(revocationUrl, clientFields)
-        assertNull(manager.getRefreshToken())
-        manager.revokeToken(revocationUrl, clientFields)
-        assertEquals(2, client.bodies.size)
-        manager.restoreToken(OAuth2Token(SecretString("acc")))
-        manager.revokeToken(revocationUrl, clientFields)
-
-        assertEquals(List(3) { revocationUrl }, client.urls)
-        assertEquals("client_id=id&token=ref&token_type_hint=refresh_token", client.bodies[1])
-        assertEquals("client_id=id&token=acc&token_type_hint=access_token", client.bodies[2])
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr958")
     @DisplayName("a revocation with no URL uses the one set on the authenticator, and an argument wins over it")
-    fun revocationWithNoUrlUsesTheOneSetAndAnArgumentWinsOverIt() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        repeat(3) { client.enqueue("") }
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.setRevocationUrl("https://auth.example.com/set")
+    fun revocationWithNoUrlUsesTheOneSetAndAnArgumentWinsOverIt() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            repeat(3) { client.enqueue("") }
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.setRevocationUrl("https://auth.example.com/set")
 
-        manager.restoreToken(OAuth2Token(SecretString("acc")))
-        manager.revokeToken()
-        manager.restoreToken(OAuth2Token(SecretString("acc")))
-        manager.revokeToken("")
-        manager.restoreToken(OAuth2Token(SecretString("acc")))
-        manager.revokeToken("https://auth.example.com/argument")
+            manager.restoreToken(OAuth2Token(SecretString("acc")))
+            manager.revokeToken()
+            manager.restoreToken(OAuth2Token(SecretString("acc")))
+            manager.revokeToken("")
+            manager.restoreToken(OAuth2Token(SecretString("acc")))
+            manager.revokeToken("https://auth.example.com/argument")
 
-        assertEquals(
-            listOf("https://auth.example.com/set", "https://auth.example.com/set", "https://auth.example.com/argument"),
-            client.urls,
-        )
-    }
+            assertEquals(
+                listOf("https://auth.example.com/set", "https://auth.example.com/set", "https://auth.example.com/argument"),
+                client.urls,
+            )
+        }
 
     @Test
     @Tag("authoauthtwotokenmgr959")
     @DisplayName("a revocation with no URL at all is refused before anything is sent and the token is kept")
-    fun revocationWithNoUrlAtAllIsRefusedBeforeAnythingIsSentAndTheTokenIsKept() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.restoreToken(OAuth2Token(SecretString("acc"), SecretString("ref")))
+    fun revocationWithNoUrlAtAllIsRefusedBeforeAnythingIsSentAndTheTokenIsKept() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.restoreToken(OAuth2Token(SecretString("acc"), SecretString("ref")))
 
-        val refused = assertThrowsExactly(IllegalArgumentException::class.java) {
-            runBlocking { manager.revokeToken() }
+            val refused =
+                assertThrowsExactly(IllegalArgumentException::class.java) {
+                    runBlocking { manager.revokeToken() }
+                }
+
+            assertEquals("No revocation URL is configured; pass one when revoking the token", refused.message)
+            assertEquals("ref", manager.getRefreshToken())
+            assertEquals(emptyList<String>(), client.urls)
         }
-
-        assertEquals("No revocation URL is configured; pass one when revoking the token", refused.message)
-        assertEquals("ref", manager.getRefreshToken())
-        assertEquals(emptyList<String>(), client.urls)
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr955")
     @DisplayName("a scope set shares the token parameters and the listener of its manager, and its token is saved, restored and revoked with its scopes")
-    fun aScopeSetSharesTheTokenParametersAndTheListenerAndIsRestoredAndRevoked() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"tok1"}""")
-        client.enqueue("")
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.setTokenParams(mapOf("audience" to "a"))
-        val saved = mutableListOf<OAuth2Token>()
-        manager.setTokenListener { saved.add(it) }
-        manager.forScopes(listOf("write", "read")).getAccessToken(tokenUrl, clientCredentialsGrant)
-        assertEquals(listOf("read", "write"), saved.single().scopes)
-        assertEquals("grant_type=client_credentials&audience=a", client.lastBody)
+    fun aScopeSetSharesTheTokenParametersAndTheListenerAndIsRestoredAndRevoked() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"access_token":"tok1"}""")
+            client.enqueue("")
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.setTokenParams(mapOf("audience" to "a"))
+            val saved = mutableListOf<OAuth2Token>()
+            manager.setTokenListener { saved.add(it) }
+            manager.forScopes(listOf("write", "read")).getAccessToken(tokenUrl, clientCredentialsGrant)
+            assertEquals(listOf("read", "write"), saved.single().scopes)
+            assertEquals("grant_type=client_credentials&audience=a", client.lastBody)
 
-        val later = OAuth2TokenManager()
-        later.apiClient = client
-        later.restoreToken(saved.single())
+            val later = OAuth2TokenManager()
+            later.apiClient = client
+            later.restoreToken(saved.single())
 
-        assertEquals("tok1", later.forScopes(listOf("read", "write")).getAccessToken(tokenUrl, clientCredentialsGrant))
-        /* The scope set exists before the client is injected, and gets it all the same. */
-        val last = OAuth2TokenManager()
-        last.restoreToken(saved.single())
-        last.apiClient = client
-        last.revokeToken(revocationUrl)
-        assertEquals("token=tok1&token_type_hint=access_token", client.lastBody)
-    }
+            assertEquals("tok1", later.forScopes(listOf("read", "write")).getAccessToken(tokenUrl, clientCredentialsGrant))
+            // The scope set exists before the client is injected, and gets it all the same.
+            val last = OAuth2TokenManager()
+            last.restoreToken(saved.single())
+            last.apiClient = client
+            last.revokeToken(revocationUrl)
+            assertEquals("token=tok1&token_type_hint=access_token", client.lastBody)
+        }
 
     /** Holds each request until the test answers it, so that a test can act while one is in flight. */
     private class PausedApiClient : ApiClient {
@@ -1922,166 +2026,189 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("authoauthtwotokenmgr956")
     @DisplayName("a token restored while a token request is in flight is the session that is kept, and the answer of that request does not replace it")
-    fun aTokenRestoredWhileATokenRequestIsInFlightIsTheSessionThatIsKept() = runBlocking<Unit> {
-        val client = PausedApiClient()
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        val told = mutableListOf<String>()
-        manager.setTokenListener { told.add(it.accessToken.expose()) }
-        val requests =
-            listOf<suspend () -> String>(
-                { manager.getAccessToken(tokenUrl, clientCredentialsGrant) },
-                { manager.exchange(tokenUrl, mapOf("grant_type" to "authorization_code", "code" to "c")) },
-            )
+    fun aTokenRestoredWhileATokenRequestIsInFlightIsTheSessionThatIsKept() =
+        runBlocking<Unit> {
+            val client = PausedApiClient()
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            val told = mutableListOf<String>()
+            manager.setTokenListener { told.add(it.accessToken.expose()) }
+            val requests =
+                listOf<suspend () -> String>(
+                    { manager.getAccessToken(tokenUrl, clientCredentialsGrant) },
+                    { manager.exchange(tokenUrl, mapOf("grant_type" to "authorization_code", "code" to "c")) },
+                )
 
-        for (request in requests) {
-            val running = async { request() }
+            for (request in requests) {
+                val running = async { request() }
+                client.entered.receive()
+                manager.restoreToken(OAuth2Token(SecretString("restored")))
+                client.answers.send("""{"access_token":"late","refresh_token":"late-refresh"}""")
+
+                assertEquals("late", running.await())
+                assertEquals("restored", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
+                assertNull(manager.getRefreshToken())
+                manager.invalidateAccessToken()
+            }
+            assertEquals(emptyList<String>(), told)
+
+            val rejected = async { runCatching { manager.exchange(tokenUrl, mapOf("grant_type" to "authorization_code", "code" to "c")) } }
             client.entered.receive()
-            manager.restoreToken(OAuth2Token(SecretString("restored")))
-            client.answers.send("""{"access_token":"late","refresh_token":"late-refresh"}""")
+            manager.restoreToken(OAuth2Token(SecretString("restored-last")))
+            client.answers.send("not json")
 
-            assertEquals("late", running.await())
-            assertEquals("restored", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
-            assertNull(manager.getRefreshToken())
-            manager.invalidateAccessToken()
+            assertTrue(rejected.await().exceptionOrNull() is OAuth2TokenException)
+            assertEquals("restored-last", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
         }
-        assertEquals(emptyList<String>(), told)
-
-        val rejected = async { runCatching { manager.exchange(tokenUrl, mapOf("grant_type" to "authorization_code", "code" to "c")) } }
-        client.entered.receive()
-        manager.restoreToken(OAuth2Token(SecretString("restored-last")))
-        client.answers.send("not json")
-
-        assertTrue(rejected.await().exceptionOrNull() is OAuth2TokenException)
-        assertEquals("restored-last", manager.getAccessToken(tokenUrl, clientCredentialsGrant))
-    }
 
     @Test
     @Tag("authoauthtwotokenmgr957")
     @DisplayName("a call that waited for a revocation does not refresh with the revoked refresh token")
-    fun aCallThatWaitedForARevocationDoesNotRefreshWithTheRevokedToken() = runBlocking<Unit> {
-        val client = PausedApiClient()
-        val manager = OAuth2TokenManager()
-        manager.apiClient = client
-        manager.restoreToken(OAuth2Token(SecretString(""), SecretString("revoked")))
-        val revocation = async { manager.revokeToken(revocationUrl) }
-        client.entered.receive()
-        /* The params hold the refresh token as it was before the revocation. */
-        val waiting =
-            async {
-                runCatching { manager.getAccessToken(tokenUrl, mapOf("grant_type" to "refresh_token", "refresh_token" to "revoked")) }
-            }
-        kotlinx.coroutines.yield()
-        client.answers.send("")
-        client.answers.send("""{"access_token":"wrong"}""")
-        revocation.await()
+    fun aCallThatWaitedForARevocationDoesNotRefreshWithTheRevokedToken() =
+        runBlocking<Unit> {
+            val client = PausedApiClient()
+            val manager = OAuth2TokenManager()
+            manager.apiClient = client
+            manager.restoreToken(OAuth2Token(SecretString(""), SecretString("revoked")))
+            val revocation = async { manager.revokeToken(revocationUrl) }
+            client.entered.receive()
+            // The params hold the refresh token as it was before the revocation.
+            val waiting =
+                async {
+                    runCatching { manager.getAccessToken(tokenUrl, mapOf("grant_type" to "refresh_token", "refresh_token" to "revoked")) }
+                }
+            kotlinx.coroutines.yield()
+            client.answers.send("")
+            client.answers.send("""{"access_token":"wrong"}""")
+            revocation.await()
 
-        val failure = waiting.await().exceptionOrNull()
-        assertTrue(failure is OAuth2TokenException, "$failure")
-        assertEquals("The access token has expired and no refresh token is held", failure!!.message)
-        assertTrue(client.entered.tryReceive().isFailure)
-    }
+            val failure = waiting.await().exceptionOrNull()
+            assertTrue(failure is OAuth2TokenException, "$failure")
+            assertEquals("The access token has expired and no refresh token is held", failure!!.message)
+            assertTrue(client.entered.tryReceive().isFailure)
+        }
 
     private fun deviceAuthenticator(
         client: FakeApiClient,
         clock: FakeClock = FakeClock(),
     ): OAuth2DeviceAuthorizationAuthenticator {
-        val auth = OAuth2DeviceAuthorizationAuthenticator(
-            "https://api.example.com",
-            "my-client",
-            "https://auth.example.com/device",
-            "https://auth.example.com/token",
-            listOf("read", "write"),
-        )
+        val auth =
+            OAuth2DeviceAuthorizationAuthenticator(
+                "https://api.example.com",
+                "my-client",
+                "https://auth.example.com/device",
+                "https://auth.example.com/token",
+                listOf("read", "write"),
+            )
         client.testClock = clock
         auth.setApiClient(client)
         return auth
     }
 
-    private fun deviceCode(expiresIn: Long, interval: Long) =
-        OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization(
-            "dev-code", "USER-CODE", "https://auth.example.com/activate", null, expiresIn, interval,
-        )
+    private fun deviceCode(
+        expiresIn: Long,
+        interval: Long,
+    ) = OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization(
+        "dev-code",
+        "USER-CODE",
+        "https://auth.example.com/activate",
+        null,
+        expiresIn,
+        interval,
+    )
 
     @Test
     @Tag("authoauthtwodevice708")
     @DisplayName("a negative or malformed interval is five seconds and a lifetime of that kind is zero")
-    fun aNegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() = runBlocking<Unit> {
-        for (value in listOf("-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true")) {
-            val client = FakeApiClient()
-            client.enqueue(
-                """{"device_code":"dc","user_code":"UC-1","verification_uri":"https://auth.example.com/activate",""" +
-                    """"expires_in":$value,"interval":$value}""",
-            )
+    fun aNegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero() =
+        runBlocking<Unit> {
+            for (value in listOf("-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true")) {
+                val client = FakeApiClient()
+                client.enqueue(
+                    """{"device_code":"dc","user_code":"UC-1","verification_uri":"https://auth.example.com/activate",""" +
+                        """"expires_in":$value,"interval":$value}""",
+                )
 
-            val read = deviceAuthenticator(client).requestDeviceAuthorization()
+                val read = deviceAuthenticator(client).requestDeviceAuthorization()
 
-            assertEquals(0L, read.expiresIn, value)
-            assertEquals(5L, read.interval, value)
+                assertEquals(0L, read.expiresIn, value)
+                assertEquals(5L, read.interval, value)
+            }
         }
-    }
 
     @Test
     @Tag("authoauthtwodevice700")
     @DisplayName("the device authorization request posts the client id and space separated scopes")
-    fun theDeviceAuthorizationRequestPostsTheClientIdAndSpaceSeparatedScopes() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue(
-            """{"device_code":"dc","user_code":"UC-1","verification_uri":"https://auth.example.com/activate",""" +
-                """"verification_uri_complete":"https://auth.example.com/activate?user_code=UC-1",""" +
-                """"expires_in":600,"interval":7}""",
-        )
-        client.enqueue(
-            """{"device_code":"dc2","user_code":"UC-2","verification_uri":"https://auth.example.com/activate",""" +
-                """"expires_in":"900"}""",
-        )
-        val auth = deviceAuthenticator(client)
+    fun theDeviceAuthorizationRequestPostsTheClientIdAndSpaceSeparatedScopes() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue(
+                """{"device_code":"dc","user_code":"UC-1","verification_uri":"https://auth.example.com/activate",""" +
+                    """"verification_uri_complete":"https://auth.example.com/activate?user_code=UC-1",""" +
+                    """"expires_in":600,"interval":7}""",
+            )
+            client.enqueue(
+                """{"device_code":"dc2","user_code":"UC-2","verification_uri":"https://auth.example.com/activate",""" +
+                    """"expires_in":"900"}""",
+            )
+            val auth = deviceAuthenticator(client)
 
-        val first = auth.requestDeviceAuthorization()
-        val second = auth.requestDeviceAuthorization()
+            val first = auth.requestDeviceAuthorization()
+            val second = auth.requestDeviceAuthorization()
 
-        assertEquals(listOf("https://auth.example.com/device", "https://auth.example.com/device"), client.urls)
-        assertEquals("client_id=my-client&scope=read+write", client.bodies[0])
-        assertEquals(
-            OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization(
-                "dc", "UC-1", "https://auth.example.com/activate",
-                "https://auth.example.com/activate?user_code=UC-1", 600L, 7L,
-            ),
-            first,
-        )
-        assertEquals(
-            OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization(
-                "dc2", "UC-2", "https://auth.example.com/activate", null, 900L, 5L,
-            ),
-            second,
-        )
-        kotlin.test.assertFalse(second.toString().contains("dc2"))
-    }
+            assertEquals(listOf("https://auth.example.com/device", "https://auth.example.com/device"), client.urls)
+            assertEquals("client_id=my-client&scope=read+write", client.bodies[0])
+            assertEquals(
+                OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization(
+                    "dc",
+                    "UC-1",
+                    "https://auth.example.com/activate",
+                    "https://auth.example.com/activate?user_code=UC-1",
+                    600L,
+                    7L,
+                ),
+                first,
+            )
+            assertEquals(
+                OAuth2DeviceAuthorizationAuthenticator.DeviceAuthorization(
+                    "dc2",
+                    "UC-2",
+                    "https://auth.example.com/activate",
+                    null,
+                    900L,
+                    5L,
+                ),
+                second,
+            )
+            kotlin.test.assertFalse(second.toString().contains("dc2"))
+        }
 
     @Test
     @Tag("authoauthtwodevice701")
     @DisplayName("an unusable device authorization response is a token error")
     fun anUnusableDeviceAuthorizationResponseIsATokenError() {
-        val cases = listOf(
-            "not json" to "Device authorization response is not valid JSON",
-            "[1]" to "Device authorization response is not a JSON object",
-            """{"user_code":"u","verification_uri":"v"}""" to
-                "Device authorization response missing or empty device_code field",
-            """{"device_code":"","user_code":"u","verification_uri":"v"}""" to
-                "Device authorization response missing or empty device_code field",
-            """{"device_code":"d","user_code":7,"verification_uri":"v"}""" to
-                "Device authorization response missing or empty user_code field",
-            """{"device_code":"d","user_code":"u"}""" to
-                "Device authorization response missing or empty verification_uri field",
-        )
+        val cases =
+            listOf(
+                "not json" to "Device authorization response is not valid JSON",
+                "[1]" to "Device authorization response is not a JSON object",
+                """{"user_code":"u","verification_uri":"v"}""" to
+                    "Device authorization response missing or empty device_code field",
+                """{"device_code":"","user_code":"u","verification_uri":"v"}""" to
+                    "Device authorization response missing or empty device_code field",
+                """{"device_code":"d","user_code":7,"verification_uri":"v"}""" to
+                    "Device authorization response missing or empty user_code field",
+                """{"device_code":"d","user_code":"u"}""" to
+                    "Device authorization response missing or empty verification_uri field",
+            )
         for ((body, expected) in cases) {
             val client = FakeApiClient()
             client.enqueue(body)
             val auth = deviceAuthenticator(client)
 
-            val failure = assertThrowsExactly(OAuth2TokenException::class.java) {
-                runBlocking { auth.requestDeviceAuthorization() }
-            }
+            val failure =
+                assertThrowsExactly(OAuth2TokenException::class.java) {
+                    runBlocking { auth.requestDeviceAuthorization() }
+                }
 
             assertEquals(expected, failure.message, body)
         }
@@ -2095,9 +2222,10 @@ class OAuth2TokenManagerTest {
         client.enqueue("""{"error":"invalid_client"}""", statusCode = 400)
         val auth = deviceAuthenticator(client)
 
-        val failure = assertThrowsExactly(OAuth2ServerException::class.java) {
-            runBlocking { auth.requestDeviceAuthorization() }
-        }
+        val failure =
+            assertThrowsExactly(OAuth2ServerException::class.java) {
+                runBlocking { auth.requestDeviceAuthorization() }
+            }
 
         assertEquals(400, failure.statusCode)
         assertEquals("invalid_client", failure.code)
@@ -2106,36 +2234,39 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("authoauthtwodevice702")
     @DisplayName("polling posts the device code grant and keeps polling while authorization is pending")
-    fun pollingPostsTheDeviceCodeGrantAndKeepsPollingWhileAuthorizationIsPending() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400)
-        client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400)
-        client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
-        val auth = deviceAuthenticator(client)
+    fun pollingPostsTheDeviceCodeGrantAndKeepsPollingWhileAuthorizationIsPending() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400)
+            client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400)
+            client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
+            val auth = deviceAuthenticator(client)
 
-        auth.pollForToken(deviceCode(600, 5))
+            auth.pollForToken(deviceCode(600, 5))
 
-        val grant = "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code" +
-            "&client_id=my-client&device_code=dev-code"
-        assertEquals(listOf(grant, grant, grant), client.bodies)
-        assertEquals(List(3) { "https://auth.example.com/token" }, client.urls)
-    }
+            val grant =
+                "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code" +
+                    "&client_id=my-client&device_code=dev-code"
+            assertEquals(listOf(grant, grant, grant), client.bodies)
+            assertEquals(List(3) { "https://auth.example.com/token" }, client.urls)
+        }
 
     @Test
     @Tag("authoauthtwodevice703")
     @DisplayName("a slow down answer adds five seconds to the polling interval")
-    fun aSlowDownAnswerAddsFiveSecondsToThePollingInterval() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"error":"slow_down"}""", statusCode = 400)
-        client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400)
-        client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
-        val clock = FakeClock()
-        val auth = deviceAuthenticator(client, clock)
+    fun aSlowDownAnswerAddsFiveSecondsToThePollingInterval() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"error":"slow_down"}""", statusCode = 400)
+            client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400)
+            client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
+            val clock = FakeClock()
+            val auth = deviceAuthenticator(client, clock)
 
-        auth.pollForToken(deviceCode(600, 5))
+            auth.pollForToken(deviceCode(600, 5))
 
-        assertEquals(listOf(5000L, 10000L, 10000L), clock.sleeps)
-    }
+            assertEquals(listOf(5000L, 10000L, 10000L), clock.sleeps)
+        }
 
     @Test
     @Tag("authoauthtwodevice704")
@@ -2147,9 +2278,10 @@ class OAuth2TokenManagerTest {
             client.enqueue("{\"error\":\"$code\"}", statusCode = 400)
             val auth = deviceAuthenticator(client)
 
-            val failure = assertThrowsExactly(OAuth2ServerException::class.java) {
-                runBlocking { auth.pollForToken(deviceCode(600, 5)) }
-            }
+            val failure =
+                assertThrowsExactly(OAuth2ServerException::class.java) {
+                    runBlocking { auth.pollForToken(deviceCode(600, 5)) }
+                }
 
             assertEquals(code, failure.code)
             assertEquals(2, client.urls.size, code)
@@ -2164,9 +2296,10 @@ class OAuth2TokenManagerTest {
         repeat(3) { client.enqueue("""{"error":"authorization_pending"}""", statusCode = 400) }
         val auth = deviceAuthenticator(client)
 
-        val failure = assertThrowsExactly(OAuth2TokenException::class.java) {
-            runBlocking { auth.pollForToken(deviceCode(12, 5)) }
-        }
+        val failure =
+            assertThrowsExactly(OAuth2TokenException::class.java) {
+                runBlocking { auth.pollForToken(deviceCode(12, 5)) }
+            }
 
         assertEquals("Device authorization expired before the user approved it", failure.message)
         assertEquals(2, client.urls.size)
@@ -2175,19 +2308,21 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("authoauthtwodevice705")
     @DisplayName("before polling completes the authenticator refuses and afterwards sends the token")
-    fun beforePollingCompletesTheAuthenticatorRefusesAndAfterwardsSendsTheToken() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
-        val auth = deviceAuthenticator(client)
+    fun beforePollingCompletesTheAuthenticatorRefusesAndAfterwardsSendsTheToken() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
+            val auth = deviceAuthenticator(client)
 
-        val before = assertThrowsExactly(IllegalStateException::class.java) {
-            runBlocking { auth.getAuthHeaders() }
+            val before =
+                assertThrowsExactly(IllegalStateException::class.java) {
+                    runBlocking { auth.getAuthHeaders() }
+                }
+            auth.pollForToken(deviceCode(600, 5))
+
+            assertEquals("Must call pollForToken() before making API requests", before.message)
+            assertEquals(mapOf("Authorization" to "Bearer device-token"), auth.getAuthHeaders())
         }
-        auth.pollForToken(deviceCode(600, 5))
-
-        assertEquals("Must call pollForToken() before making API requests", before.message)
-        assertEquals(mapOf("Authorization" to "Bearer device-token"), auth.getAuthHeaders())
-    }
 
     @Test
     @Tag("authoauthtwodevice707")
@@ -2198,9 +2333,10 @@ class OAuth2TokenManagerTest {
         val auth = deviceAuthenticator(client)
         runBlocking { auth.pollForToken(deviceCode(600, 5)) }
 
-        val expired = assertThrowsExactly(OAuth2TokenException::class.java) {
-            runBlocking { auth.getAuthHeaders() }
-        }
+        val expired =
+            assertThrowsExactly(OAuth2TokenException::class.java) {
+                runBlocking { auth.getAuthHeaders() }
+            }
 
         assertEquals("The access token has expired and no refresh token is held", expired.message)
         assertEquals(1, client.urls.size)
@@ -2209,19 +2345,20 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("authoauthtwodevice950")
     @DisplayName("a restored token lets the device authorization authenticator authenticate without a poll, and a revoked one needs a new approval")
-    fun aRestoredTokenNeedsNoPollAndARevokedOneNeedsANewApproval() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue("")
-        val auth = deviceAuthenticator(client)
-        auth.restoreToken(OAuth2Token(SecretString("saved")))
+    fun aRestoredTokenNeedsNoPollAndARevokedOneNeedsANewApproval() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue("")
+            val auth = deviceAuthenticator(client)
+            auth.restoreToken(OAuth2Token(SecretString("saved")))
 
-        assertEquals(mapOf("Authorization" to "Bearer saved"), auth.getAuthHeaders())
-        auth.revokeToken(revocationUrl)
+            assertEquals(mapOf("Authorization" to "Bearer saved"), auth.getAuthHeaders())
+            auth.revokeToken(revocationUrl)
 
-        assertEquals("client_id=my-client&token=saved&token_type_hint=access_token", client.lastBody)
-        val refused = assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
-        assertEquals("Must call pollForToken() before making API requests", refused.message)
-    }
+            assertEquals("client_id=my-client&token=saved&token_type_hint=access_token", client.lastBody)
+            val refused = assertThrowsExactly(IllegalStateException::class.java) { runBlocking { auth.getAuthHeaders() } }
+            assertEquals("Must call pollForToken() before making API requests", refused.message)
+        }
 
     @Test
     @Tag("authoauthtwodevice951")
@@ -2243,23 +2380,24 @@ class OAuth2TokenManagerTest {
     @Test
     @Tag("authoauthtwodevice706")
     @DisplayName("the generated device scheme wrapper passes the spec UR ls and scopes in declared order")
-    fun theGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder() = runBlocking<Unit> {
-        val client = FakeApiClient()
-        client.enqueue(
-            """{"device_code":"dc","user_code":"uc","verification_uri":"https://auth.example.com/activate",""" +
-                """"expires_in":600}""",
-        )
-        client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
-        val auth = DeviceAuthDeviceAuthorizationAuthenticator("https://api.example.com", "my-client")
-        client.testClock = FakeClock()
-        auth.setApiClient(client)
+    fun theGeneratedDeviceSchemeWrapperPassesTheSpecURLsAndScopesInDeclaredOrder() =
+        runBlocking<Unit> {
+            val client = FakeApiClient()
+            client.enqueue(
+                """{"device_code":"dc","user_code":"uc","verification_uri":"https://auth.example.com/activate",""" +
+                    """"expires_in":600}""",
+            )
+            client.enqueue("""{"access_token":"device-token","expires_in":3600}""")
+            val auth = DeviceAuthDeviceAuthorizationAuthenticator("https://api.example.com", "my-client")
+            client.testClock = FakeClock()
+            auth.setApiClient(client)
 
-        auth.pollForToken(auth.requestDeviceAuthorization())
+            auth.pollForToken(auth.requestDeviceAuthorization())
 
-        assertEquals(
-            listOf("https://auth.example.com/oauth/device", "https://auth.example.com/oauth/token"),
-            client.urls,
-        )
-        assertEquals("client_id=my-client&scope=pets%3Aread+pets%3Awrite", client.bodies[0])
-    }
+            assertEquals(
+                listOf("https://auth.example.com/oauth/device", "https://auth.example.com/oauth/token"),
+                client.urls,
+            )
+            assertEquals("client_id=my-client&scope=pets%3Aread+pets%3Awrite", client.bodies[0])
+        }
 }

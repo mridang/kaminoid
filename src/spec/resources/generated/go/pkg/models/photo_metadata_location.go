@@ -62,8 +62,7 @@ func (o PhotoMetadataLocation) WithoutLng() PhotoMetadataLocation {
 
 // NewPhotoMetadataLocation creates a new PhotoMetadataLocation instance.
 func NewPhotoMetadataLocation() *PhotoMetadataLocation {
-	return &PhotoMetadataLocation{
-	}
+	return &PhotoMetadataLocation{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

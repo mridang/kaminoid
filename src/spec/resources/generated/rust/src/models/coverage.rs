@@ -49,7 +49,9 @@ impl<'de> serde::Deserialize<'de> for Coverage {
             "try" => Ok(Coverage::Try),
             "class" => Ok(Coverage::Class),
             "gold﻿" => Ok(Coverage::Gold),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum Coverage"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum Coverage"
+            ))),
         }
     }
 }

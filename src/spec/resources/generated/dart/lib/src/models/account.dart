@@ -23,11 +23,7 @@ class Account {
   /// Write-only: never returned by the server, and still sent and received like any other property.
   final SecretString? password;
 
-  const Account({
-    this.id,
-    required this.username,
-    this.password,
-  });
+  const Account({this.id, required this.username, this.password});
 
   /// Creates a [Account] from a JSON map.
   factory Account.fromJson(Map<String, dynamic> json) {
@@ -40,11 +36,16 @@ class Account {
       throw missingField(json, 'username', 'Account');
     }
     try {
-    return Account(
-      id: decodeAt('id', () => readInt64OrNull(json['id'])),
-      username: decodeAt('username', () => json['username'] as String),
-      password: decodeAt('password', () => json['password'] != null ? SecretString(json['password'] as String) : null),
-    );
+      return Account(
+        id: decodeAt('id', () => readInt64OrNull(json['id'])),
+        username: decodeAt('username', () => json['username'] as String),
+        password: decodeAt(
+          'password',
+          () => json['password'] != null
+              ? SecretString(json['password'] as String)
+              : null,
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('Account', e);
     }
@@ -106,5 +107,6 @@ class Account {
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Account(id: $id, username: $username, password: $password)';
+  String toString() =>
+      'Account(id: $id, username: $username, password: $password)';
 }

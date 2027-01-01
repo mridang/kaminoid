@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -51,1095 +52,1090 @@ import javax.net.ssl.TrustManager;
  * transparent decompression never changes what is read.
  */
 @edu.umd.cs.findbugs.annotations.SuppressFBWarnings(
-        value = {"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"},
-        justification = "the SDK's error contract is built on unchecked exceptions")
+    value = {"THROWS_METHOD_THROWS_RUNTIMEEXCEPTION"},
+    justification = "the SDK's error contract is built on unchecked exceptions")
 final class AndroidApiClient extends AbstractApiClient {
 
-    private static final int DEFAULT_MAX_REDIRECTS = 20;
+  private static final int DEFAULT_MAX_REDIRECTS = 20;
 
-    private final Proxy proxy;
+  private final Proxy proxy;
 
-    @Nullable private final SSLSocketFactory sslSocketFactory;
+  @Nullable private final SSLSocketFactory sslSocketFactory;
 
-    private final boolean trustAllHosts;
+  private final boolean trustAllHosts;
 
-    /**
-     * Creates the transport.
-     *
-     * @param transportOptions transport configuration to apply
-     * @throws IllegalArgumentException if a configured CA certificate cannot be read or parsed
-     */
-    AndroidApiClient(TransportOptions transportOptions) {
-        super(transportOptions, computeProxyAuthHeader(transportOptions));
-        this.proxy = proxyOf(transportOptions);
-        this.trustAllHosts = !transportOptions.isVerifySsl();
-        this.sslSocketFactory = socketFactoryOf(transportOptions);
+  /**
+   * Creates the transport.
+   *
+   * @param transportOptions transport configuration to apply
+   * @throws IllegalArgumentException if a configured CA certificate cannot be read or parsed
+   */
+  AndroidApiClient(TransportOptions transportOptions) {
+    super(transportOptions, computeProxyAuthHeader(transportOptions));
+    this.proxy = proxyOf(transportOptions);
+    this.trustAllHosts = !transportOptions.isVerifySsl();
+    this.sslSocketFactory = socketFactoryOf(transportOptions);
+  }
+
+  private static Proxy proxyOf(TransportOptions transportOptions) {
+    String configured = transportOptions.getProxy();
+    if (configured == null) {
+      return Proxy.NO_PROXY;
+    }
+    URI proxyUri = URI.create(configured);
+    int port = proxyUri.getPort();
+    if (port == -1) {
+      port = "https".equals(proxyUri.getScheme()) ? 443 : 80;
+    }
+    return new Proxy(Proxy.Type.HTTP, new InetSocketAddress(proxyUri.getHost(), port));
+  }
+
+  @Nullable
+  private static SSLSocketFactory socketFactoryOf(TransportOptions transportOptions) {
+    try {
+      if (!transportOptions.isVerifySsl()) {
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(null, new TrustManager[] {TRUST_ALL_MANAGER}, null);
+        return context.getSocketFactory();
+      }
+      String caCertPath = transportOptions.getCaCertPath();
+      if (caCertPath != null) {
+        return buildPinnedSslContext(caCertPath).getSocketFactory();
+      }
+      return null;
+    } catch (GeneralSecurityException e) {
+      throw new RuntimeException("Failed to configure SSL/TLS", e);
+    }
+  }
+
+  /** One call as prepared: the merged headers, the body and the end-to-end budget. */
+  private static final class Call {
+    final String method;
+    final String url;
+    final boolean noRedirect;
+    final Map<String, String> mergedHeaders;
+    @Nullable final BodySource body;
+    @Nullable final Integer timeoutMillis;
+    final long deadlineNanos;
+    final boolean replayable;
+    final boolean singleUseBody;
+    final int maxRetries;
+    final boolean ownRequestId;
+
+    Call(
+        String method,
+        String url,
+        boolean noRedirect,
+        Map<String, String> mergedHeaders,
+        @Nullable BodySource body,
+        @Nullable Integer timeoutMillis,
+        long deadlineNanos,
+        boolean replayable,
+        boolean singleUseBody,
+        int maxRetries,
+        boolean ownRequestId) {
+      this.method = method;
+      this.url = url;
+      this.noRedirect = noRedirect;
+      this.mergedHeaders = mergedHeaders;
+      this.body = body;
+      this.timeoutMillis = timeoutMillis;
+      this.deadlineNanos = deadlineNanos;
+      this.replayable = replayable;
+      this.singleUseBody = singleUseBody;
+      this.maxRetries = maxRetries;
+      this.ownRequestId = ownRequestId;
     }
 
-    private static Proxy proxyOf(TransportOptions transportOptions) {
-        String configured = transportOptions.getProxy();
-        if (configured == null) {
-            return Proxy.NO_PROXY;
-        }
-        URI proxyUri = URI.create(configured);
-        int port = proxyUri.getPort();
-        if (port == -1) {
-            port = "https".equals(proxyUri.getScheme()) ? 443 : 80;
-        }
-        return new Proxy(Proxy.Type.HTTP, new InetSocketAddress(proxyUri.getHost(), port));
+    Call withBody(@Nullable BodySource plain) {
+      return new Call(
+          method,
+          url,
+          noRedirect,
+          mergedHeaders,
+          plain,
+          timeoutMillis,
+          deadlineNanos,
+          replayable,
+          singleUseBody,
+          maxRetries,
+          ownRequestId);
+    }
+  }
+
+  /** The answer to one request: its status, headers and a body that has not been read. */
+  private final class Reply {
+    final int status;
+    final ApiHttpResponse.ResponseHeaders headers;
+    final InputStream body;
+    private final HttpURLConnection connection;
+    private final boolean[] finished = {false};
+    @Nullable private final Runnable unregister;
+
+    Reply(
+        int status,
+        ApiHttpResponse.ResponseHeaders headers,
+        @Nullable InputStream raw,
+        HttpURLConnection connection,
+        @Nullable Call call,
+        @Nullable Runnable unregister) {
+      this.status = status;
+      this.headers = headers;
+      this.connection = connection;
+      this.unregister = unregister;
+      this.body = new ReplyBody(raw, call, finished, connection);
     }
 
-    @Nullable
-    private static SSLSocketFactory socketFactoryOf(TransportOptions transportOptions) {
-        try {
-            if (!transportOptions.isVerifySsl()) {
-                SSLContext context = SSLContext.getInstance("TLS");
-                context.init(null, new TrustManager[] {TRUST_ALL_MANAGER}, null);
-                return context.getSocketFactory();
-            }
-            String caCertPath = transportOptions.getCaCertPath();
-            if (caCertPath != null) {
-                return buildPinnedSslContext(caCertPath).getSocketFactory();
-            }
-            return null;
-        } catch (GeneralSecurityException e) {
-            throw new RuntimeException("Failed to configure SSL/TLS", e);
-        }
+    /** Releases the connection: a body read to its end keeps it reusable, else it is dropped. */
+    void close() {
+      try {
+        body.close();
+      } catch (IOException ignored) {
+        /* nothing is left to release */
+      }
+      if (!finished[0]) {
+        connection.disconnect();
+      }
+      if (unregister != null) {
+        unregister.run();
+      }
+    }
+  }
+
+  /** The body of a {@link Reply}: it enforces the end-to-end deadline on every read. */
+  private final class ReplyBody extends FilterInputStream {
+    @Nullable private final Call call;
+    private final boolean[] finished;
+    private final HttpURLConnection connection;
+
+    ReplyBody(
+        @Nullable InputStream raw,
+        @Nullable Call call,
+        boolean[] finished,
+        HttpURLConnection connection) {
+      super(raw == null ? new java.io.ByteArrayInputStream(new byte[0]) : raw);
+      this.call = call;
+      this.finished = finished;
+      this.connection = connection;
     }
 
-    /** One call as prepared: the merged headers, the body and the end-to-end budget. */
-    private static final class Call {
-        final String method;
-        final String url;
-        final boolean noRedirect;
-        final Map<String, String> mergedHeaders;
-        @Nullable final BodySource body;
-        @Nullable final Integer timeoutMillis;
-        final long deadlineNanos;
-        final boolean replayable;
-        final boolean singleUseBody;
-        final int maxRetries;
-        final boolean ownRequestId;
-
-        Call(
-                String method,
-                String url,
-                boolean noRedirect,
-                Map<String, String> mergedHeaders,
-                @Nullable BodySource body,
-                @Nullable Integer timeoutMillis,
-                long deadlineNanos,
-                boolean replayable,
-                boolean singleUseBody,
-                int maxRetries,
-                boolean ownRequestId) {
-            this.method = method;
-            this.url = url;
-            this.noRedirect = noRedirect;
-            this.mergedHeaders = mergedHeaders;
-            this.body = body;
-            this.timeoutMillis = timeoutMillis;
-            this.deadlineNanos = deadlineNanos;
-            this.replayable = replayable;
-            this.singleUseBody = singleUseBody;
-            this.maxRetries = maxRetries;
-            this.ownRequestId = ownRequestId;
-        }
-
-        Call withBody(@Nullable BodySource plain) {
-            return new Call(
-                    method,
-                    url,
-                    noRedirect,
-                    mergedHeaders,
-                    plain,
-                    timeoutMillis,
-                    deadlineNanos,
-                    replayable,
-                    singleUseBody,
-                    maxRetries,
-                    ownRequestId);
-        }
-    }
-
-    /** The answer to one request: its status, headers and a body that has not been read. */
-    private final class Reply {
-        final int status;
-        final ApiHttpResponse.ResponseHeaders headers;
-        final InputStream body;
-        private final HttpURLConnection connection;
-        private final boolean[] finished = {false};
-        @Nullable private final Runnable unregister;
-
-        Reply(
-                int status,
-                ApiHttpResponse.ResponseHeaders headers,
-                @Nullable InputStream raw,
-                HttpURLConnection connection,
-                @Nullable Call call,
-                @Nullable Runnable unregister) {
-            this.status = status;
-            this.headers = headers;
-            this.connection = connection;
-            this.unregister = unregister;
-            this.body = new ReplyBody(raw, call, finished, connection);
-        }
-
-        /** Releases the connection: a body read to its end keeps it reusable, else it is dropped. */
-        void close() {
-            try {
-                body.close();
-            } catch (IOException ignored) {
-                /* nothing is left to release */
-            }
-            if (!finished[0]) {
-                connection.disconnect();
-            }
-            if (unregister != null) {
-                unregister.run();
-            }
-        }
-    }
-
-    /** The body of a {@link Reply}: it enforces the end-to-end deadline on every read. */
-    private final class ReplyBody extends FilterInputStream {
-        @Nullable private final Call call;
-        private final boolean[] finished;
-        private final HttpURLConnection connection;
-
-        ReplyBody(
-                @Nullable InputStream raw,
-                @Nullable Call call,
-                boolean[] finished,
-                HttpURLConnection connection) {
-            super(raw == null ? new java.io.ByteArrayInputStream(new byte[0]) : raw);
-            this.call = call;
-            this.finished = finished;
-            this.connection = connection;
-        }
-
-        private void checkDeadline() throws IOException {
-            if (call != null
-                    && call.timeoutMillis != null
-                    && call.deadlineNanos - clock().nanoTime() <= 0L) {
-                throw new SocketTimeoutException("request timed out");
-            }
-        }
-
-        @Override
-        public int read() throws IOException {
-            checkDeadline();
-            int value = super.read();
-            if (value < 0) {
-                finished[0] = true;
-            }
-            return value;
-        }
-
-        @Override
-        public int read(byte[] buffer, int offset, int length) throws IOException {
-            checkDeadline();
-            int count = super.read(buffer, offset, length);
-            if (count < 0) {
-                finished[0] = true;
-            }
-            return count;
-        }
-
-        @Override
-        public void close() throws IOException {
-            try {
-                super.close();
-            } finally {
-                if (!finished[0]) {
-                    connection.disconnect();
-                }
-            }
-        }
+    private void checkDeadline() throws IOException {
+      if (call != null
+          && call.timeoutMillis != null
+          && call.deadlineNanos - clock().nanoTime() <= 0L) {
+        throw new SocketTimeoutException("request timed out");
+      }
     }
 
     @Override
-    ApiHttpResponse send(
-            String method,
-            String url,
-            Map<String, String> headers,
-            @Nullable Object body,
-            boolean noRedirect,
-            boolean noDefaultHeaders,
-            @Nullable Integer timeoutOverride,
-            @Nullable Integer maxRetriesOverride,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            List<String> omitDefaultHeaders,
-            @Nullable java.util.function.Supplier<String> plainBody,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
-        beginRequest();
-        try {
-            return withClientCancellation(
-                    () ->
-                            sendInFlight(
-                                    method,
-                                    url,
-                                    headers,
-                                    body,
-                                    noRedirect,
-                                    noDefaultHeaders,
-                                    timeoutOverride,
-                                    maxRetriesOverride,
-                                    retryHeaders,
-                                    retryListener,
-                                    omitDefaultHeaders,
-                                    plainBody,
-                                    shouldRetry));
-        } finally {
-            endRequest();
-        }
-    }
-
-    private ApiHttpResponse sendInFlight(
-            String method,
-            String url,
-            Map<String, String> headers,
-            @Nullable Object body,
-            boolean noRedirect,
-            boolean noDefaultHeaders,
-            @Nullable Integer timeoutOverride,
-            @Nullable Integer maxRetriesOverride,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            List<String> omitDefaultHeaders,
-            @Nullable java.util.function.Supplier<String> plainBody,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
-        final Call call =
-                prepare(
-                        method,
-                        url,
-                        headers,
-                        body,
-                        noRedirect,
-                        noDefaultHeaders,
-                        timeoutOverride,
-                        maxRetriesOverride,
-                        false,
-                        omitDefaultHeaders);
-        Reply reply = null;
-        try {
-            final Long maxResponseBytes = transportOptions.getMaxResponseBytes();
-            reply = headerPhase(call, retryHeaders, retryListener, plainBody, shouldRetry);
-            ApiHttpResponse.ResponseHeaders responseHeaders = reply.headers;
-            final int status = reply.status;
-            byte[] bodyBytes = readBuffered(reply, method, maxResponseBytes);
-            String contentEncoding = responseHeaders.firstValue("content-encoding").orElse("identity");
-            String contentType = responseHeaders.firstValue("content-type").orElse("");
-            byte[] decompressedBytes;
-            try {
-                decompressedBytes =
-                        decompressBody(
-                                bodyBytes,
-                                contentEncoding,
-                                transportOptions.getContentDecoders(),
-                                maxResponseBytes == null ? Long.MAX_VALUE : maxResponseBytes);
-            } catch (IOException e) {
-                if (maxResponseBytes != null && tooLarge(e) != null) {
-                    /* D138: the decoded body passed the limit, and decoding stopped there. */
-                    throw new ResponseTooLargeException(
-                            status, responseHeaders, maxResponseBytes, method, url);
-                }
-                /* A corrupt Content-Encoding body is not a transport failure: a response did
-                 * arrive, so keep it out of NetworkException. */
-                throw new ApiException(
-                        status,
-                        "Failed to decompress " + contentEncoding + " response body: " + e,
-                        responseHeaders,
-                        null,
-                        null,
-                        e);
-            }
-            if (!"identity".equalsIgnoreCase(contentEncoding.trim())) {
-                /* D92: the returned headers describe the body the caller receives, so the
-                 * encoding and length of the wire body go. */
-                responseHeaders = responseHeaders.without("content-encoding").without("content-length");
-            }
-            Charset responseCharset = parseCharset(contentType);
-            String responseBody =
-                    isTextContentType(contentType)
-                            ? new String(decompressedBytes, responseCharset)
-                            : Base64.getEncoder().encodeToString(decompressedBytes);
-            return new ApiHttpResponse(status, responseBody, responseHeaders);
-        } catch (SocketTimeoutException e) {
-            throw cancelledOr(new NetworkTimeoutException(timedOut(call.timeoutMillis), e, method, url));
-        } catch (IOException e) {
-            BodyTooLarge tooLarge = tooLarge(e);
-            if (tooLarge != null) {
-                /* D138: a response arrived, but its wire body passed maxResponseBytes. */
-                throw new ResponseTooLargeException(
-                        tooLarge.statusCode, tooLarge.headers, tooLarge.limit, method, url);
-            }
-            /* Connection refused, DNS, TLS handshake, reset: no HTTP response. */
-            throw cancelledOr(networkFailure(method, url, e));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw cancelled(e);
-        } finally {
-            if (reply != null) {
-                reply.close();
-            }
-        }
-    }
-
-    /** Reads the body of a reply into memory, refusing one that passes the size limit. */
-    private byte[] readBuffered(Reply reply, String method, @Nullable Long limit) throws IOException {
-        final int status = reply.status;
-        boolean hasBody = !"HEAD".equalsIgnoreCase(method) && status != 204 && status != 304;
-        if (!hasBody) {
-            return new byte[0];
-        }
-        if (limit == null) {
-            return readFully(reply.body);
-        }
-        String declared = reply.headers.firstValue("content-length").map(String::trim).orElse("");
-        if (!declared.isEmpty()
-                && declared.length() < 18
-                && declared.chars().allMatch(c -> c >= '0' && c <= '9')
-                && Long.parseLong(declared) > limit) {
-            throw new BodyTooLarge(limit, status, reply.headers);
-        }
-        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-        byte[] chunk = new byte[8192];
-        long received = 0;
-        int read;
-        while ((read = reply.body.read(chunk)) >= 0) {
-            received += read;
-            if (received > limit) {
-                throw new BodyTooLarge(limit, status, reply.headers);
-            }
-            out.write(chunk, 0, read);
-        }
-        return out.toByteArray();
+    public int read() throws IOException {
+      checkDeadline();
+      int value = super.read();
+      if (value < 0) {
+        finished[0] = true;
+      }
+      return value;
     }
 
     @Override
-    public ApiStreamResponse sendStreaming(
-            String method,
-            String url,
-            Map<String, String> headers,
-            @Nullable Object body,
-            @Nullable Integer timeoutMillis,
-            @Nullable Integer maxRetries,
-            @Nullable Integer idleTimeoutMillis,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            List<String> omitDefaultHeaders,
-            @Nullable java.util.function.Supplier<String> plainBody,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
-        return withClientCancellation(
-                () ->
-                        sendStreamingAdmitted(
-                                method,
-                                url,
-                                headers,
-                                body,
-                                timeoutMillis,
-                                maxRetries,
-                                idleTimeoutMillis,
-                                retryHeaders,
-                                retryListener,
-                                omitDefaultHeaders,
-                                plainBody,
-                                shouldRetry));
+    public int read(byte[] buffer, int offset, int length) throws IOException {
+      checkDeadline();
+      int count = super.read(buffer, offset, length);
+      if (count < 0) {
+        finished[0] = true;
+      }
+      return count;
     }
 
-    private ApiStreamResponse sendStreamingAdmitted(
-            String method,
-            String url,
-            Map<String, String> headers,
-            @Nullable Object body,
-            @Nullable Integer timeoutMillis,
-            @Nullable Integer maxRetries,
-            @Nullable Integer idleTimeoutMillis,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            List<String> omitDefaultHeaders,
-            @Nullable java.util.function.Supplier<String> plainBody,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
-        beginRequest();
-        boolean handedOver = false;
-        Call call = null;
-        try {
-            call =
-                    prepare(
-                            method,
-                            url,
-                            headers,
-                            body,
-                            false,
-                            false,
-                            timeoutMillis,
-                            maxRetries,
-                            true,
-                            omitDefaultHeaders);
-            Reply reply = headerPhase(call, retryHeaders, retryListener, plainBody, shouldRetry);
-            Integer idle =
-                    idleTimeoutMillis != null
-                            ? (idleTimeoutMillis == 0 ? null : idleTimeoutMillis)
-                            : transportOptions.getIdleTimeout();
-            ApiStreamResponse opened = openStream(call, reply, idle);
-            handedOver = true;
-            return opened;
-        } catch (SocketTimeoutException e) {
-            throw cancelledOr(new NetworkTimeoutException(timedOut(timeoutMillis != null ? timeoutMillis : transportOptions.getTimeout()), e, method, url));
-        } catch (IOException e) {
-            throw cancelledOr(networkFailure(method, url, e));
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw cancelled(e);
-        } finally {
-            if (!handedOver) {
-                endRequest();
-            }
+    @Override
+    public void close() throws IOException {
+      try {
+        super.close();
+      } finally {
+        if (!finished[0]) {
+          connection.disconnect();
         }
+      }
     }
+  }
 
-    /** Wraps the reply of the header phase as a stream the client tracks. */
-    private ApiStreamResponse openStream(Call call, Reply reply, @Nullable Integer idleMillis)
-            throws IOException {
-        final int status = reply.status;
-        ApiHttpResponse.ResponseHeaders responseHeaders = reply.headers;
-        String encoding =
-                responseHeaders
-                        .firstValue("content-encoding")
-                        .orElse("identity")
-                        .trim()
-                        .toLowerCase(Locale.ROOT);
-        boolean hasBody =
-                !"HEAD".equalsIgnoreCase(call.method) && status != 204 && status != 304 && status >= 200;
-        long declaredLength = -1L;
-        if (hasBody) {
-            String declared = responseHeaders.firstValue("content-length").orElse(null);
-            if (declared != null
-                    && declared.trim().chars().allMatch(c -> c >= '0' && c <= '9')
-                    && !declared.trim().isEmpty()
-                    && declared.trim().length() < 18) {
-                declaredLength = Long.parseLong(declared.trim());
-            }
-        }
-        boolean identity = encoding.isEmpty() || "identity".equals(encoding);
-        if (!identity) {
-            try {
-                requireDecoder(encoding);
-            } catch (IOException unsupported) {
-                reply.close();
-                throw new ApiException(
-                        status,
-                        "Failed to decompress " + encoding + " response body: " + unsupported,
-                        responseHeaders,
-                        null,
-                        null,
-                        unsupported);
-            }
-            /* D92: the headers describe the body the caller receives, so the wire encoding and
-             * length of an encoded body go. */
-            responseHeaders = responseHeaders.without("content-encoding").without("content-length");
-        }
-        StreamBody body =
-                new StreamBody(
-                        call.method,
-                        call.url,
-                        status,
-                        responseHeaders,
-                        reply.body,
-                        declaredLength,
-                        identity ? null : encoding,
-                        idleMillis);
-        boolean registered;
-        synchronized (lifecycle) {
-            registered = !closed;
-            if (registered) {
-                openStreams.add(body);
-            }
-        }
-        if (!registered) {
-            reply.close();
-            throw new IllegalStateException(CLOSED_MESSAGE);
-        }
-        CancellationToken token = transportOptions.getCancellationToken();
-        if (token != null) {
-            body.followToken(token);
-        }
-        return new ApiStreamResponse(status, responseHeaders, body);
+  @Override
+  ApiHttpResponse send(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      boolean noRedirect,
+      boolean noDefaultHeaders,
+      @Nullable Integer timeoutOverride,
+      @Nullable Integer maxRetriesOverride,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    beginRequest();
+    try {
+      return withClientCancellation(
+          () ->
+              sendInFlight(
+                  method,
+                  url,
+                  headers,
+                  body,
+                  noRedirect,
+                  noDefaultHeaders,
+                  timeoutOverride,
+                  maxRetriesOverride,
+                  retryHeaders,
+                  retryListener,
+                  omitDefaultHeaders,
+                  plainBody,
+                  shouldRetry));
+    } finally {
+      endRequest();
     }
+  }
 
-    private Call prepare(
-            String method,
-            String url,
-            Map<String, String> headers,
-            @Nullable Object body,
-            boolean noRedirect,
-            boolean noDefaultHeaders,
-            @Nullable Integer timeoutOverride,
-            @Nullable Integer maxRetriesOverride,
-            boolean streamed,
-            List<String> omitDefaultHeaders) {
-        /* A no-default-headers request goes to the identity provider, a different origin: it
-         * carries only the SDK's own headers, never the caller's default headers (which may hold
-         * the API credentials). Any other request leaves out the ones the call names (D961). */
-        Map<String, String> mergedHeaders =
-                noDefaultHeaders ? new HashMap<>() : defaultHeadersWithout(omitDefaultHeaders);
-        final Integer timeoutMillis =
-                timeoutOverride != null ? timeoutOverride : transportOptions.getTimeout();
-        final int maxRetries =
-                maxRetriesOverride != null ? maxRetriesOverride : transportOptions.getMaxRetries();
-        /* RFC 9110 section 5.1: a caller header replaces a transport default of another letter
-         * case; keeping both would send the two values joined. */
-        mergedHeaders.keySet().removeIf(name -> hasHeader(headers, name));
-        mergedHeaders.putAll(headers);
-        if (transportOptions.getUserAgent() != null && !hasHeader(mergedHeaders, "User-Agent")) {
-            mergedHeaders.put("User-Agent", transportOptions.getUserAgent());
+  private ApiHttpResponse sendInFlight(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      boolean noRedirect,
+      boolean noDefaultHeaders,
+      @Nullable Integer timeoutOverride,
+      @Nullable Integer maxRetriesOverride,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    final Call call =
+        prepare(
+            method,
+            url,
+            headers,
+            body,
+            noRedirect,
+            noDefaultHeaders,
+            timeoutOverride,
+            maxRetriesOverride,
+            false,
+            omitDefaultHeaders);
+    Reply reply = null;
+    try {
+      final Long maxResponseBytes = transportOptions.getMaxResponseBytes();
+      reply = headerPhase(call, retryHeaders, retryListener, plainBody, shouldRetry);
+      ApiHttpResponse.ResponseHeaders responseHeaders = reply.headers;
+      final int status = reply.status;
+      byte[] bodyBytes = readBuffered(reply, method, maxResponseBytes);
+      String contentEncoding = responseHeaders.firstValue("content-encoding").orElse("identity");
+      String contentType = responseHeaders.firstValue("content-type").orElse("");
+      byte[] decompressedBytes;
+      try {
+        decompressedBytes =
+            decompressBody(
+                bodyBytes,
+                contentEncoding,
+                transportOptions.getContentDecoders(),
+                maxResponseBytes == null ? Long.MAX_VALUE : maxResponseBytes);
+      } catch (IOException e) {
+        if (maxResponseBytes != null && tooLarge(e) != null) {
+          /* D138: the decoded body passed the limit, and decoding stopped there. */
+          throw new ResponseTooLargeException(
+              status, responseHeaders, maxResponseBytes, method, url);
         }
-        final boolean ownRequestId =
-                transportOptions.isInjectRequestId() && !hasHeader(mergedHeaders, "X-Request-ID");
-        if (ownRequestId) {
-            mergedHeaders.put("X-Request-ID", UUID.randomUUID().toString());
-        }
-        /* A stream body is single-use and a multipart handle may wrap one, so such a request is
-         * sent once and never retried. */
-        final boolean replayable = isReplayableBody(body);
-        final boolean singleUseBody =
-                (body instanceof BodySource source && !source.isReplayable())
-                        || (body instanceof Map<?, ?> && !replayable)
-                        || (body instanceof ObjectSerializer.OrderedParts && !replayable);
-        BodySource source;
-        if (body == null) {
-            source = null;
-        } else if (body instanceof BodySource given) {
-            source = given;
-        } else if (body instanceof Map<?, ?> || body instanceof ObjectSerializer.OrderedParts) {
-            String boundary = UUID.randomUUID().toString();
-            String subtype = multipartSubtype(mergedHeaders);
-            mergedHeaders.keySet().removeIf(name -> name.equalsIgnoreCase("Content-Type"));
-            mergedHeaders.put("Content-Type", "multipart/" + subtype + "; boundary=" + boundary);
-            source = multipartSource(body, boundary);
-        } else if (body instanceof byte[] bytes) {
-            source = BodySource.of(bytes);
-        } else if (body instanceof InputStream stream) {
-            /* A raw InputStream is single-use: buffer it so the retry and redirect loops can send
-             * the same bytes again. */
-            try {
-                source = BodySource.of(readFully(stream));
-            } catch (IOException e) {
-                throw new IllegalArgumentException("Failed to read request body stream", e);
-            }
-        } else if (body instanceof java.io.File file) {
-            try {
-                source = BodySource.of(java.nio.file.Files.readAllBytes(file.toPath()));
-            } catch (IOException e) {
-                throw new IllegalArgumentException("Failed to read request body file", e);
-            }
-        } else {
-            source = BodySource.of(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        }
-        /* The timeout is one end-to-end budget for the whole call: every redirect hop draws from
-         * the same deadline. */
-        final long deadlineNanos =
-                timeoutMillis != null
-                        ? clock().nanoTime() + Duration.ofMillis(timeoutMillis).toNanos()
-                        : 0L;
-        if (!hasHeader(mergedHeaders, "Accept-Encoding")) {
-            /* D205: a registered decoder decodes a whole buffered body, so a streamed call
-             * advertises only the built-in codecs. */
-            mergedHeaders.put(
-                    "Accept-Encoding", streamed ? getBuiltInEncodings() : getSupportedEncodings());
-        }
-        if (proxyAuthHeader != null) {
-            mergedHeaders.put("Proxy-Authorization", proxyAuthHeader);
-        }
-        checkHeaders(mergedHeaders);
-        return new Call(
+        /* A corrupt Content-Encoding body is not a transport failure: a response did
+         * arrive, so keep it out of NetworkException. */
+        throw new ApiException(
+            status,
+            "Failed to decompress " + contentEncoding + " response body: " + e,
+            responseHeaders,
+            null,
+            null,
+            e);
+      }
+      if (!"identity".equalsIgnoreCase(contentEncoding.trim())) {
+        /* D92: the returned headers describe the body the caller receives, so the
+         * encoding and length of the wire body go. */
+        responseHeaders = responseHeaders.without("content-encoding").without("content-length");
+      }
+      Charset responseCharset = parseCharset(contentType);
+      String responseBody =
+          isTextContentType(contentType)
+              ? new String(decompressedBytes, responseCharset)
+              : Base64.getEncoder().encodeToString(decompressedBytes);
+      return new ApiHttpResponse(status, responseBody, responseHeaders);
+    } catch (SocketTimeoutException e) {
+      throw cancelledOr(new NetworkTimeoutException(timedOut(call.timeoutMillis), e, method, url));
+    } catch (IOException e) {
+      BodyTooLarge tooLarge = tooLarge(e);
+      if (tooLarge != null) {
+        /* D138: a response arrived, but its wire body passed maxResponseBytes. */
+        throw new ResponseTooLargeException(
+            tooLarge.statusCode, tooLarge.headers, tooLarge.limit, method, url);
+      }
+      /* Connection refused, DNS, TLS handshake, reset: no HTTP response. */
+      throw cancelledOr(networkFailure(method, url, e));
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw cancelled(e);
+    } finally {
+      if (reply != null) {
+        reply.close();
+      }
+    }
+  }
+
+  /** Reads the body of a reply into memory, refusing one that passes the size limit. */
+  private byte[] readBuffered(Reply reply, String method, @Nullable Long limit) throws IOException {
+    final int status = reply.status;
+    boolean hasBody = !"HEAD".equalsIgnoreCase(method) && status != 204 && status != 304;
+    if (!hasBody) {
+      return new byte[0];
+    }
+    if (limit == null) {
+      return readFully(reply.body);
+    }
+    String declared = reply.headers.firstValue("content-length").map(String::trim).orElse("");
+    if (!declared.isEmpty()
+        && declared.length() < 18
+        && declared.chars().allMatch(c -> c >= '0' && c <= '9')
+        && Long.parseLong(declared) > limit) {
+      throw new BodyTooLarge(limit, status, reply.headers);
+    }
+    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+    byte[] chunk = new byte[8192];
+    long received = 0;
+    int read;
+    while ((read = reply.body.read(chunk)) >= 0) {
+      received += read;
+      if (received > limit) {
+        throw new BodyTooLarge(limit, status, reply.headers);
+      }
+      out.write(chunk, 0, read);
+    }
+    return out.toByteArray();
+  }
+
+  @Override
+  public ApiStreamResponse sendStreaming(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      @Nullable Integer timeoutMillis,
+      @Nullable Integer maxRetries,
+      @Nullable Integer idleTimeoutMillis,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    return withClientCancellation(
+        () ->
+            sendStreamingAdmitted(
                 method,
                 url,
-                noRedirect,
-                mergedHeaders,
-                source,
+                headers,
+                body,
                 timeoutMillis,
-                deadlineNanos,
-                replayable,
-                singleUseBody,
                 maxRetries,
-                ownRequestId);
-    }
+                idleTimeoutMillis,
+                retryHeaders,
+                retryListener,
+                omitDefaultHeaders,
+                plainBody,
+                shouldRetry));
+  }
 
-    /** Refuses a header value the wire cannot carry, before anything is sent. */
-    private static void checkHeaders(Map<String, String> headers) {
-        for (Map.Entry<String, String> header : headers.entrySet()) {
-            String value = header.getValue();
-            if (value.chars().anyMatch(c -> (c < ' ' && c != '\t') || c == 0x7F)) {
-                throw new IllegalArgumentException("Invalid value for header '" + header.getKey() + "'");
-            }
-            if (value.chars().anyMatch(c -> c > 0x7F)) {
-                throw new IllegalArgumentException(
-                        "Header '"
-                                + header.getKey()
-                                + "' contains a character outside visible ASCII; the value is not shown");
-            }
-        }
+  private ApiStreamResponse sendStreamingAdmitted(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      @Nullable Integer timeoutMillis,
+      @Nullable Integer maxRetries,
+      @Nullable Integer idleTimeoutMillis,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      List<String> omitDefaultHeaders,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry) {
+    beginRequest();
+    boolean handedOver = false;
+    Call call = null;
+    try {
+      call =
+          prepare(
+              method,
+              url,
+              headers,
+              body,
+              false,
+              false,
+              timeoutMillis,
+              maxRetries,
+              true,
+              omitDefaultHeaders);
+      Reply reply = headerPhase(call, retryHeaders, retryListener, plainBody, shouldRetry);
+      Integer idle =
+          idleTimeoutMillis != null
+              ? (idleTimeoutMillis == 0 ? null : idleTimeoutMillis)
+              : transportOptions.getIdleTimeout();
+      ApiStreamResponse opened = openStream(call, reply, idle);
+      handedOver = true;
+      return opened;
+    } catch (SocketTimeoutException e) {
+      throw cancelledOr(
+          new NetworkTimeoutException(
+              timedOut(timeoutMillis != null ? timeoutMillis : transportOptions.getTimeout()),
+              e,
+              method,
+              url));
+    } catch (IOException e) {
+      throw cancelledOr(networkFailure(method, url, e));
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw cancelled(e);
+    } finally {
+      if (!handedOver) {
+        endRequest();
+      }
     }
+  }
 
-    /**
-     * Sends the request, retries and follows redirects until a response whose headers are accepted
-     * for delivery arrives, then returns it with its body unread. The buffered and the streaming
-     * call both run it, so retries, redirects, the budget and the header stripping are one set of
-     * rules.
-     */
-    private Reply headerPhase(
-            Call prepared,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            @Nullable java.util.function.Supplier<String> plainBody,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry)
-            throws IOException, InterruptedException {
-        Call call = prepared;
-        boolean compressed = plainBody != null;
-        final int maxRetries = call.replayable ? call.maxRetries : 0;
-        int retries = 0;
-        Map<String, String> attemptHeaders = call.mergedHeaders;
-        while (true) {
-            final int attemptNumber = retries;
-            Reply reply;
-            try {
-                reply = followRedirects(call, attemptHeaders);
-            } catch (SocketTimeoutException | javax.net.ssl.SSLException notRetried) {
-                throw notRetried;
-            } catch (IOException e) {
-                /* D138: a body over maxResponseBytes is never retried. */
-                if (tooLarge(e) != null
-                        || isTlsFailure(e)
-                        || attemptNumber >= maxRetries
-                        || (shouldRetry == null && !isIdempotentMethod(call.method))) {
-                    throw e;
-                }
-                Map<String, String> next =
-                        nextAttempt(
-                                call,
-                                retryListener,
-                                new RetryInfo(
-                                        attemptNumber + 1,
-                                        Duration.ofMillis(backoffMillis(attemptNumber, jitterSample())),
-                                        0,
-                                        networkFailure(call.method, call.url, e)),
-                                retryHeaders,
-                                shouldRetry,
-                                isIdempotentMethod(call.method));
-                if (next == null) {
-                    throw e;
-                }
-                attemptHeaders = next;
-                retries++;
-                continue;
-            }
-            if (compressed && plainBody != null && reply.status == 415) {
-                compressed = false;
-                call =
-                        call.withBody(
-                                BodySource.of(
-                                        plainBody.get().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-                Map<String, String> plainHeaders = new HashMap<>(attemptHeaders);
-                plainHeaders.keySet().removeIf("Content-Encoding"::equalsIgnoreCase);
-                if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
-                    return reply;
-                }
-                reply.close();
-                attemptHeaders = plainHeaders;
-                continue;
-            }
-            final boolean byDefault = shouldRetryStatus(reply.status, reply.headers);
-            /* A 401 is answered by the renewal of the credential and never by the caller (D1101). */
-            final java.util.function.BiPredicate<RetryInfo, Boolean> decision =
-                    reply.status == 401 ? null : shouldRetry;
-            if (attemptNumber >= maxRetries
-                    || reply.status < 400
-                    || (decision == null && !byDefault)) {
-                return reply;
-            }
-            long delay = serverDelay(reply.headers, clock().instant());
-            if (delay < 0L) {
-                delay = backoffMillis(attemptNumber, jitterSample());
-            }
-            Map<String, String> next;
-            try {
-                next =
-                        nextAttempt(
-                                call,
-                                retryListener,
-                                new RetryInfo(attemptNumber + 1, Duration.ofMillis(delay), reply.status, null),
-                                retryHeaders,
-                                decision,
-                                byDefault);
-            } catch (RuntimeException | InterruptedException failure) {
-                reply.close();
-                throw failure;
-            }
-            if (next == null) {
-                return reply;
-            }
-            reply.close();
-            attemptHeaders = next;
-            retries++;
-        }
+  /** Wraps the reply of the header phase as a stream the client tracks. */
+  private ApiStreamResponse openStream(Call call, Reply reply, @Nullable Integer idleMillis)
+      throws IOException {
+    final int status = reply.status;
+    ApiHttpResponse.ResponseHeaders responseHeaders = reply.headers;
+    String encoding =
+        responseHeaders
+            .firstValue("content-encoding")
+            .orElse("identity")
+            .trim()
+            .toLowerCase(Locale.ROOT);
+    boolean hasBody =
+        !"HEAD".equalsIgnoreCase(call.method) && status != 204 && status != 304 && status >= 200;
+    long declaredLength = -1L;
+    if (hasBody) {
+      String declared = responseHeaders.firstValue("content-length").orElse(null);
+      if (declared != null
+          && declared.trim().chars().allMatch(c -> c >= '0' && c <= '9')
+          && !declared.trim().isEmpty()
+          && declared.trim().length() < 18) {
+        declaredLength = Long.parseLong(declared.trim());
+      }
     }
-
-    /** The SDK's rule for a failed status: {@code x-should-retry} wins, else the status list. */
-    private static boolean shouldRetryStatus(int status, ApiHttpResponse.ResponseHeaders headers) {
-        if (status < 400) {
-            return false;
-        }
-        String hint = headers.firstValue("x-should-retry").map(String::trim).orElse("");
-        if ("true".equalsIgnoreCase(hint)) {
-            return true;
-        }
-        if ("false".equalsIgnoreCase(hint)) {
-            return false;
-        }
-        return isRetryableStatus(status);
+    boolean identity = encoding.isEmpty() || "identity".equals(encoding);
+    if (!identity) {
+      try {
+        requireDecoder(encoding);
+      } catch (IOException unsupported) {
+        reply.close();
+        throw new ApiException(
+            status,
+            "Failed to decompress " + encoding + " response body: " + unsupported,
+            responseHeaders,
+            null,
+            null,
+            unsupported);
+      }
+      /* D92: the headers describe the body the caller receives, so the wire encoding and
+       * length of an encoded body go. */
+      responseHeaders = responseHeaders.without("content-encoding").without("content-length");
     }
-
-    /** The wait the server asked for, or -1 when it asked for none. */
-    private static long serverDelay(ApiHttpResponse.ResponseHeaders headers, java.time.Instant now) {
-        String millis = headers.firstValue("retry-after-ms").map(String::trim).orElse("");
-        if (RETRY_AFTER_SECONDS.matcher(millis).matches()) {
-            return (long) Math.min(Double.parseDouble(millis), RETRY_AFTER_MAX_MILLIS);
-        }
-        return headers.firstValue("retry-after").map(value -> retryAfterMillis(value, now)).orElse(-1L);
+    StreamBody body =
+        new StreamBody(
+            call.method,
+            call.url,
+            status,
+            responseHeaders,
+            reply.body,
+            declaredLength,
+            identity ? null : encoding,
+            idleMillis);
+    boolean registered;
+    synchronized (lifecycle) {
+      registered = !closed;
+      if (registered) {
+        openStreams.add(body);
+      }
     }
+    if (!registered) {
+      reply.close();
+      throw new IllegalStateException(CLOSED_MESSAGE);
+    }
+    CancellationToken token = transportOptions.getCancellationToken();
+    if (token != null) {
+      body.followToken(token);
+    }
+    return new ApiStreamResponse(status, responseHeaders, body);
+  }
 
-    /**
-     * Waits for the next attempt of a call. The wait must fit in the end-to-end budget; the retry
-     * headers are renewed after the wait; the caller's {@code shouldRetry}, when given, decides
-     * instead of the SDK's rule.
-     *
-     * @return the headers of the next attempt, or {@code null} when it must not be made
-     */
-    @Nullable
-    private Map<String, String> nextAttempt(
-            Call call,
-            @Nullable java.util.function.Consumer<RetryInfo> retryListener,
-            RetryInfo retry,
-            @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
-            @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry,
-            boolean byDefault)
-            throws InterruptedException {
-        if (call.timeoutMillis != null
-                && call.deadlineNanos - clock().nanoTime() <= retry.delay().toNanos()) {
-            return null;
+  private Call prepare(
+      String method,
+      String url,
+      Map<String, String> headers,
+      @Nullable Object body,
+      boolean noRedirect,
+      boolean noDefaultHeaders,
+      @Nullable Integer timeoutOverride,
+      @Nullable Integer maxRetriesOverride,
+      boolean streamed,
+      List<String> omitDefaultHeaders) {
+    /* A no-default-headers request goes to the identity provider, a different origin: it
+     * carries only the SDK's own headers, never the caller's default headers (which may hold
+     * the API credentials). Any other request leaves out the ones the call names (D961). */
+    Map<String, String> mergedHeaders =
+        noDefaultHeaders ? new HashMap<>() : defaultHeadersWithout(omitDefaultHeaders);
+    final Integer timeoutMillis =
+        timeoutOverride != null ? timeoutOverride : transportOptions.getTimeout();
+    final int maxRetries =
+        maxRetriesOverride != null ? maxRetriesOverride : transportOptions.getMaxRetries();
+    /* RFC 9110 section 5.1: a caller header replaces a transport default of another letter
+     * case; keeping both would send the two values joined. */
+    mergedHeaders.keySet().removeIf(name -> hasHeader(headers, name));
+    mergedHeaders.putAll(headers);
+    if (transportOptions.getUserAgent() != null && !hasHeader(mergedHeaders, "User-Agent")) {
+      mergedHeaders.put("User-Agent", transportOptions.getUserAgent());
+    }
+    final boolean ownRequestId =
+        transportOptions.isInjectRequestId() && !hasHeader(mergedHeaders, "X-Request-ID");
+    if (ownRequestId) {
+      mergedHeaders.put("X-Request-ID", UUID.randomUUID().toString());
+    }
+    /* A stream body is single-use and a multipart handle may wrap one, so such a request is
+     * sent once and never retried. */
+    final boolean replayable = isReplayableBody(body);
+    final boolean singleUseBody =
+        (body instanceof BodySource source && !source.isReplayable())
+            || (body instanceof Map<?, ?> && !replayable)
+            || (body instanceof ObjectSerializer.OrderedParts && !replayable);
+    BodySource source;
+    if (body == null) {
+      source = null;
+    } else if (body instanceof BodySource given) {
+      source = given;
+    } else if (body instanceof Map<?, ?> || body instanceof ObjectSerializer.OrderedParts) {
+      String boundary = UUID.randomUUID().toString();
+      String subtype = multipartSubtype(mergedHeaders);
+      mergedHeaders.keySet().removeIf(name -> name.equalsIgnoreCase("Content-Type"));
+      mergedHeaders.put("Content-Type", "multipart/" + subtype + "; boundary=" + boundary);
+      source = multipartSource(body, boundary);
+    } else if (body instanceof byte[] bytes) {
+      source = BodySource.of(bytes);
+    } else if (body instanceof InputStream stream) {
+      /* A raw InputStream is single-use: buffer it so the retry and redirect loops can send
+       * the same bytes again. */
+      try {
+        source = BodySource.of(readFully(stream));
+      } catch (IOException e) {
+        throw new IllegalArgumentException("Failed to read request body stream", e);
+      }
+    } else if (body instanceof java.io.File file) {
+      try {
+        source = BodySource.of(java.nio.file.Files.readAllBytes(file.toPath()));
+      } catch (IOException e) {
+        throw new IllegalArgumentException("Failed to read request body file", e);
+      }
+    } else {
+      source = BodySource.of(body.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    /* The timeout is one end-to-end budget for the whole call: every redirect hop draws from
+     * the same deadline. */
+    final long deadlineNanos =
+        timeoutMillis != null
+            ? clock().nanoTime() + Duration.ofMillis(timeoutMillis).toNanos()
+            : 0L;
+    if (!hasHeader(mergedHeaders, "Accept-Encoding")) {
+      /* D205: a registered decoder decodes a whole buffered body, so a streamed call
+       * advertises only the built-in codecs. */
+      mergedHeaders.put(
+          "Accept-Encoding", streamed ? getBuiltInEncodings() : getSupportedEncodings());
+    }
+    if (proxyAuthHeader != null) {
+      mergedHeaders.put("Proxy-Authorization", proxyAuthHeader);
+    }
+    checkHeaders(mergedHeaders);
+    return new Call(
+        method,
+        url,
+        noRedirect,
+        mergedHeaders,
+        source,
+        timeoutMillis,
+        deadlineNanos,
+        replayable,
+        singleUseBody,
+        maxRetries,
+        ownRequestId);
+  }
+
+  /** Refuses a header value the wire cannot carry, before anything is sent. */
+  private static void checkHeaders(Map<String, String> headers) {
+    for (Map.Entry<String, String> header : headers.entrySet()) {
+      String value = header.getValue();
+      if (value.chars().anyMatch(c -> (c < ' ' && c != '\t') || c == 0x7F)) {
+        throw new IllegalArgumentException("Invalid value for header '" + header.getKey() + "'");
+      }
+      if (value.chars().anyMatch(c -> c > 0x7F)) {
+        throw new IllegalArgumentException(
+            "Header '"
+                + header.getKey()
+                + "' contains a character outside visible ASCII; the value is not shown");
+      }
+    }
+  }
+
+  /**
+   * Sends the request, retries and follows redirects until a response whose headers are accepted
+   * for delivery arrives, then returns it with its body unread. The buffered and the streaming call
+   * both run it, so retries, redirects, the budget and the header stripping are one set of rules.
+   */
+  private Reply headerPhase(
+      Call prepared,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      @Nullable java.util.function.Supplier<String> plainBody,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry)
+      throws IOException, InterruptedException {
+    Call call = prepared;
+    boolean compressed = plainBody != null;
+    final int maxRetries = call.replayable ? call.maxRetries : 0;
+    int retries = 0;
+    Map<String, String> attemptHeaders = call.mergedHeaders;
+    while (true) {
+      final int attemptNumber = retries;
+      Reply reply;
+      try {
+        reply = followRedirects(call, attemptHeaders);
+      } catch (SocketTimeoutException | javax.net.ssl.SSLException notRetried) {
+        throw notRetried;
+      } catch (IOException e) {
+        /* D138: a body over maxResponseBytes is never retried. */
+        if (tooLarge(e) != null
+            || isTlsFailure(e)
+            || attemptNumber >= maxRetries
+            || (shouldRetry == null && !isIdempotentMethod(call.method))) {
+          throw e;
         }
-        if (shouldRetry != null && !shouldRetry.test(retry, byDefault)) {
-            return null;
+        Map<String, String> next =
+            nextAttempt(
+                call,
+                retryListener,
+                new RetryInfo(
+                    attemptNumber + 1,
+                    Duration.ofMillis(backoffMillis(attemptNumber, jitterSample())),
+                    0,
+                    networkFailure(call.method, call.url, e)),
+                retryHeaders,
+                shouldRetry,
+                isIdempotentMethod(call.method));
+        if (next == null) {
+          throw e;
         }
-        if (retryListener != null) {
-            retryListener.accept(retry);
-        }
-        clock().sleep(retry.delay());
-        Map<String, String> headers = new HashMap<>(call.mergedHeaders);
-        if (call.ownRequestId) {
-            headers.put("X-Request-ID", UUID.randomUUID().toString());
-        }
-        if (retryHeaders != null) {
-            Map<String, String> authentication;
-            try {
-                authentication = retryHeaders.get();
-            } catch (com.example.petstore.errors.OpenAPIException failedRenewal) {
-                return null;
-            }
-            for (Map.Entry<String, String> renewed : authentication.entrySet()) {
-                if (isKeptOnRetry(call, renewed.getKey())) {
-                    continue;
-                }
-                headers.keySet().removeIf(name -> name.equalsIgnoreCase(renewed.getKey()));
-                headers.put(renewed.getKey(), renewed.getValue());
-            }
-        }
+        attemptHeaders = next;
+        retries++;
+        continue;
+      }
+      if (compressed && plainBody != null && reply.status == 415) {
+        compressed = false;
+        call =
+            call.withBody(
+                BodySource.of(plainBody.get().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        Map<String, String> plainHeaders = new HashMap<>(attemptHeaders);
+        plainHeaders.keySet().removeIf("Content-Encoding"::equalsIgnoreCase);
         if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
-            return null;
+          return reply;
         }
-        return headers;
-    }
-
-    private static boolean isKeptOnRetry(Call call, String name) {
-        if (name.equalsIgnoreCase("User-Agent")
-                || name.equalsIgnoreCase("X-Request-ID")
-                || name.equalsIgnoreCase("Proxy-Authorization")) {
-            return true;
-        }
-        return name.equalsIgnoreCase("Content-Type")
-                && call.mergedHeaders.entrySet().stream()
-                        .anyMatch(
-                                header ->
-                                        header.getKey().equalsIgnoreCase("Content-Type")
-                                                && header.getValue().startsWith("multipart/"));
-    }
-
-    /**
-     * Sends one attempt: its first request, then the redirect hops that the answers lead to. Every
-     * hop carries the headers of the attempt, so the X-Request-ID of the attempt is the same on all
-     * of them. The answer returned is the last one, and the caller decides what to do with it.
-     */
-    private Reply followRedirects(Call call, Map<String, String> attemptHeaders) throws IOException {
-        final String url = call.url;
-        Reply reply = exchange(call, call.method, URI.create(url), attemptHeaders, call.body);
-        if (!transportOptions.isFollowRedirects() || call.noRedirect) {
-            return reply;
-        }
-        int redirectsRemaining =
-                transportOptions.getMaxRedirects() != null
-                        ? transportOptions.getMaxRedirects()
-                        : DEFAULT_MAX_REDIRECTS;
-        URI originalUri = URI.create(url);
-        String currentMethod = call.method;
-        BodySource currentBody = call.body;
-        Map<String, String> currentHeaders = new HashMap<>(attemptHeaders);
-        while (isRedirect(reply.status) && redirectsRemaining > 0) {
-            String location = reply.headers.firstValue("location").orElse(null);
-            /* An empty or unresolvable Location is unusable: stop and return the 3xx untouched,
-             * exactly like a missing one. */
-            if (location == null || location.isEmpty()) {
-                break;
-            }
-            URI redirectUri;
-            try {
-                redirectUri = resolveLocation(originalUri, location);
-            } catch (IllegalArgumentException unusableLocation) {
-                break;
-            }
-            /* Refuse non-HTTP(S) redirect schemes (javascript:, file:, data:, etc.). */
-            String redirectScheme = redirectUri.getScheme();
-            if (!"http".equalsIgnoreCase(redirectScheme) && !"https".equalsIgnoreCase(redirectScheme)) {
-                ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
-                int failedStatus = reply.status;
-                reply.close();
-                throw new ApiException(
-                        failedStatus,
-                        "Refusing to follow redirect to non-HTTP(S) URL: "
-                                + redactUrl(redirectUri.toString()),
-                        failedHeaders,
-                        null);
-            }
-            boolean sameOrigin = sameOrigin(originalUri, redirectUri);
-            /* Bucket 3.3: refuse to replay a request body when the redirect downgrades the scheme
-             * from HTTPS to HTTP. */
-            if (shouldRefuseHttpsToHttpBodyReplay(
-                    originalUri,
-                    redirectUri,
-                    reply.status,
-                    currentBody != null && currentBody.length().orElse(1L) != 0L)) {
-                ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
-                int failedStatus = reply.status;
-                reply.close();
-                throw new ApiException(
-                        failedStatus,
-                        "Refusing to replay request body across HTTPS->HTTP redirect: "
-                                + redactUrl(originalUri.toString())
-                                + " -> "
-                                + redactUrl(redirectUri.toString()),
-                        failedHeaders,
-                        null);
-            }
-            /* RFC 9110 section 15.4: pick the follow-up method and body.
-             *   307 + 308: keep the method and body.
-             *   303:       every method except HEAD becomes GET, body dropped.
-             *   301 + 302: only POST becomes GET, body dropped. */
-            int statusCode = reply.status;
-            boolean rewriteToGet =
-                    (statusCode == 303 && !"HEAD".equalsIgnoreCase(currentMethod))
-                            || ((statusCode == 301 || statusCode == 302)
-                                    && "POST".equalsIgnoreCase(currentMethod));
-            String nextMethod = rewriteToGet ? "GET" : currentMethod;
-            BodySource nextBody = rewriteToGet ? null : currentBody;
-            if (call.singleUseBody && !rewriteToGet) {
-                /* The one stream was read to its end by the first request, so there is nothing to
-                 * send again, and it is never buffered to make that possible. */
-                ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
-                reply.close();
-                throw new ApiException(
-                        statusCode, "Refusing to replay a streamed request body", failedHeaders, null);
-            }
-            Map<String, String> redirectHeaders = new HashMap<>(currentHeaders);
-            if (!sameOrigin) {
-                redirectHeaders
-                        .keySet()
-                        .removeIf(k -> isSensitiveHeader(SENSITIVE_HEADER_NAMES, k) && !belongsOnEveryHop(k));
-            }
-            /* The SDK's own Proxy-Authorization authenticates to the proxy, which is the same on
-             * every hop. It is not re-added on a cross-origin hop to https. */
-            if (proxyAuthHeader != null
-                    && (sameOrigin || "http".equalsIgnoreCase(redirectUri.getScheme()))) {
-                redirectHeaders.put("Proxy-Authorization", proxyAuthHeader);
-            }
-            if (nextBody == null) {
-                redirectHeaders.keySet().removeIf(AbstractApiClient::isEntityHeader);
-            }
-            if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
-                reply.close();
-                throw new SocketTimeoutException("request timed out");
-            }
-            reply.close();
-            reply = exchange(call, nextMethod, redirectUri, redirectHeaders, nextBody);
-            currentMethod = nextMethod;
-            currentBody = nextBody;
-            currentHeaders = redirectHeaders;
-            originalUri = redirectUri;
-            redirectsRemaining--;
-        }
-        /* Redirect budget exhausted while the server is still returning a 3xx: fail loudly rather
-         * than hand the caller the final redirect as if it were a normal result. A 3xx without a
-         * usable Location leaves the loop early and is a legitimate terminal response. */
-        if (redirectsRemaining <= 0
-                && isRedirect(reply.status)
-                && hasUsableLocation(reply.headers, originalUri)) {
-            ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
-            int failedStatus = reply.status;
-            reply.close();
-            throw new ApiException(
-                    failedStatus,
-                    "Too many redirects (exceeded "
-                            + (transportOptions.getMaxRedirects() != null
-                                    ? transportOptions.getMaxRedirects()
-                                    : DEFAULT_MAX_REDIRECTS)
-                            + ")",
-                    failedHeaders,
-                    null);
-        }
+        reply.close();
+        attemptHeaders = plainHeaders;
+        continue;
+      }
+      final boolean byDefault = shouldRetryStatus(reply.status, reply.headers);
+      /* A 401 is answered by the renewal of the credential and never by the caller (D1101). */
+      final java.util.function.BiPredicate<RetryInfo, Boolean> decision =
+          reply.status == 401 ? null : shouldRetry;
+      if (attemptNumber >= maxRetries || reply.status < 400 || (decision == null && !byDefault)) {
         return reply;
+      }
+      long delay = serverDelay(reply.headers, clock().instant());
+      if (delay < 0L) {
+        delay = backoffMillis(attemptNumber, jitterSample());
+      }
+      Map<String, String> next;
+      try {
+        next =
+            nextAttempt(
+                call,
+                retryListener,
+                new RetryInfo(attemptNumber + 1, Duration.ofMillis(delay), reply.status, null),
+                retryHeaders,
+                decision,
+                byDefault);
+      } catch (RuntimeException | InterruptedException failure) {
+        reply.close();
+        throw failure;
+      }
+      if (next == null) {
+        return reply;
+      }
+      reply.close();
+      attemptHeaders = next;
+      retries++;
     }
+  }
 
-    private static boolean hasUsableLocation(ApiHttpResponse.ResponseHeaders headers, URI base) {
-        String location = headers.firstValue("location").orElse(null);
-        if (location == null || location.isEmpty()) {
-            return false;
-        }
-        try {
-            URI resolved = resolveLocation(base, location);
-            String scheme = resolved.getScheme();
-            return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
-        } catch (IllegalArgumentException unusable) {
-            return false;
-        }
+  /** The SDK's rule for a failed status: {@code x-should-retry} wins, else the status list. */
+  private static boolean shouldRetryStatus(int status, ApiHttpResponse.ResponseHeaders headers) {
+    if (status < 400) {
+      return false;
     }
+    String hint = headers.firstValue("x-should-retry").map(String::trim).orElse("");
+    if ("true".equalsIgnoreCase(hint)) {
+      return true;
+    }
+    if ("false".equalsIgnoreCase(hint)) {
+      return false;
+    }
+    return isRetryableStatus(status);
+  }
 
-    /** Sends one request and returns its answer with the body unread. */
-    private Reply exchange(
-            Call call, String method, URI uri, Map<String, String> headers, @Nullable BodySource body)
-            throws IOException {
-        int budgetMillis = 0;
-        if (call.timeoutMillis != null) {
-            long remainingNanos = call.deadlineNanos - clock().nanoTime();
-            if (remainingNanos <= 0L) {
-                throw new SocketTimeoutException("request timed out");
-            }
-            budgetMillis = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, remainingNanos / 1_000_000L));
-        }
-        URL target = uri.toURL();
-        HttpURLConnection connection = (HttpURLConnection) target.openConnection(proxy);
-        CancellationToken token = transportOptions.getCancellationToken();
-        Runnable unregister = token == null ? null : token.onCancel(connection::disconnect);
-        boolean handedOver = false;
-        try {
-            if (connection instanceof HttpsURLConnection secure) {
-                if (sslSocketFactory != null) {
-                    secure.setSSLSocketFactory(sslSocketFactory);
-                }
-                if (trustAllHosts) {
-                    secure.setHostnameVerifier((host, session) -> true);
-                }
-            }
-            connection.setInstanceFollowRedirects(false);
-            connection.setUseCaches(false);
-            if (call.timeoutMillis != null) {
-                connection.setConnectTimeout(budgetMillis);
-                connection.setReadTimeout(budgetMillis);
-            }
-            try {
-                connection.setRequestMethod(method);
-            } catch (java.net.ProtocolException unsupported) {
-                throw new IllegalStateException(
-                        "This platform's HttpURLConnection does not support the " + method + " method",
-                        unsupported);
-            }
-            for (Map.Entry<String, String> header : headers.entrySet()) {
-                if (body == null && "content-type".equalsIgnoreCase(header.getKey())) {
-                    continue;
-                }
-                connection.setRequestProperty(header.getKey(), header.getValue());
-            }
-            if (body != null) {
-                connection.setDoOutput(true);
-                OptionalLong length = body.length();
-                if (length.isPresent()) {
-                    connection.setFixedLengthStreamingMode(length.getAsLong());
-                } else {
-                    connection.setChunkedStreamingMode(0);
-                }
-                try (OutputStream out = connection.getOutputStream();
-                        InputStream in = body.open()) {
-                    copyTo(in, out);
-                }
-            } else if (declaresEmptyBody(method)) {
-                /* Some servers answer 411 Length Required to a POST, PUT or PATCH with no length.
-                 * An empty output stream makes the platform send Content-Length: 0, and it may add
-                 * its own default Content-Type to such a request: HttpURLConnection offers no way
-                 * to leave it out. */
-                connection.setDoOutput(true);
-                connection.setFixedLengthStreamingMode(0L);
-                connection.getOutputStream().close();
-            }
-            int status = connection.getResponseCode();
-            InputStream raw = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
-            Map<String, List<String>> lines = new LinkedHashMap<>();
-            for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
-                if (entry.getKey() != null) {
-                    lines.put(entry.getKey(), new ArrayList<>(entry.getValue()));
-                }
-            }
-            Reply reply =
-                    new Reply(
-                            status,
-                            ApiHttpResponse.ResponseHeaders.of(lines),
-                            raw,
-                            connection,
-                            call,
-                            unregister);
-            handedOver = true;
-            return reply;
-        } finally {
-            if (!handedOver) {
-                connection.disconnect();
-                if (unregister != null) {
-                    unregister.run();
-                }
-            }
-        }
+  /** The wait the server asked for, or -1 when it asked for none. */
+  private static long serverDelay(ApiHttpResponse.ResponseHeaders headers, java.time.Instant now) {
+    String millis = headers.firstValue("retry-after-ms").map(String::trim).orElse("");
+    if (RETRY_AFTER_SECONDS.matcher(millis).matches()) {
+      return (long) Math.min(Double.parseDouble(millis), RETRY_AFTER_MAX_MILLIS);
     }
+    return headers.firstValue("retry-after").map(value -> retryAfterMillis(value, now)).orElse(-1L);
+  }
 
-    private static java.util.concurrent.CancellationException cancelled(Throwable cause) {
-        java.util.concurrent.CancellationException cancelled =
-                new java.util.concurrent.CancellationException("The call was cancelled");
-        cancelled.initCause(cause);
-        return cancelled;
+  /**
+   * Waits for the next attempt of a call. The wait must fit in the end-to-end budget; the retry
+   * headers are renewed after the wait; the caller's {@code shouldRetry}, when given, decides
+   * instead of the SDK's rule.
+   *
+   * @return the headers of the next attempt, or {@code null} when it must not be made
+   */
+  @Nullable
+  private Map<String, String> nextAttempt(
+      Call call,
+      @Nullable java.util.function.Consumer<RetryInfo> retryListener,
+      RetryInfo retry,
+      @Nullable java.util.function.Supplier<Map<String, String>> retryHeaders,
+      @Nullable java.util.function.BiPredicate<RetryInfo, Boolean> shouldRetry,
+      boolean byDefault)
+      throws InterruptedException {
+    if (call.timeoutMillis != null
+        && call.deadlineNanos - clock().nanoTime() <= retry.delay().toNanos()) {
+      return null;
     }
-
-    /**
-     * The failure to throw for an I/O error: a thread interrupt or a cancelled client token is the
-     * platform's cancellation, never an SDK error.
-     */
-    private RuntimeException cancelledOr(RuntimeException failure) {
-        CancellationToken token = transportOptions.getCancellationToken();
-        if (Thread.currentThread().isInterrupted() || (token != null && token.isCancelled())) {
-            return cancelled(failure);
+    if (shouldRetry != null && !shouldRetry.test(retry, byDefault)) {
+      return null;
+    }
+    if (retryListener != null) {
+      retryListener.accept(retry);
+    }
+    clock().sleep(retry.delay());
+    Map<String, String> headers = new HashMap<>(call.mergedHeaders);
+    if (call.ownRequestId) {
+      headers.put("X-Request-ID", UUID.randomUUID().toString());
+    }
+    if (retryHeaders != null) {
+      Map<String, String> authentication;
+      try {
+        authentication = retryHeaders.get();
+      } catch (com.example.petstore.errors.OpenAPIException failedRenewal) {
+        return null;
+      }
+      for (Map.Entry<String, String> renewed : authentication.entrySet()) {
+        if (isKeptOnRetry(call, renewed.getKey())) {
+          continue;
         }
-        return failure;
+        headers.keySet().removeIf(name -> name.equalsIgnoreCase(renewed.getKey()));
+        headers.put(renewed.getKey(), renewed.getValue());
+      }
     }
+    if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
+      return null;
+    }
+    return headers;
+  }
 
-    @Override
-    void releaseTransport() {
-        /* HttpURLConnection keeps no client-wide resources: each call owns its own connection. */
-        released.set(true);
+  private static boolean isKeptOnRetry(Call call, String name) {
+    if (name.equalsIgnoreCase("User-Agent")
+        || name.equalsIgnoreCase("X-Request-ID")
+        || name.equalsIgnoreCase("Proxy-Authorization")) {
+      return true;
     }
+    return name.equalsIgnoreCase("Content-Type")
+        && call.mergedHeaders.entrySet().stream()
+            .anyMatch(
+                header ->
+                    header.getKey().equalsIgnoreCase("Content-Type")
+                        && header.getValue().startsWith("multipart/"));
+  }
+
+  /**
+   * Sends one attempt: its first request, then the redirect hops that the answers lead to. Every
+   * hop carries the headers of the attempt, so the X-Request-ID of the attempt is the same on all
+   * of them. The answer returned is the last one, and the caller decides what to do with it.
+   */
+  private Reply followRedirects(Call call, Map<String, String> attemptHeaders) throws IOException {
+    final String url = call.url;
+    Reply reply = exchange(call, call.method, URI.create(url), attemptHeaders, call.body);
+    if (!transportOptions.isFollowRedirects() || call.noRedirect) {
+      return reply;
+    }
+    int redirectsRemaining =
+        transportOptions.getMaxRedirects() != null
+            ? transportOptions.getMaxRedirects()
+            : DEFAULT_MAX_REDIRECTS;
+    URI originalUri = URI.create(url);
+    String currentMethod = call.method;
+    BodySource currentBody = call.body;
+    Map<String, String> currentHeaders = new HashMap<>(attemptHeaders);
+    while (isRedirect(reply.status) && redirectsRemaining > 0) {
+      String location = reply.headers.firstValue("location").orElse(null);
+      /* An empty or unresolvable Location is unusable: stop and return the 3xx untouched,
+       * exactly like a missing one. */
+      if (location == null || location.isEmpty()) {
+        break;
+      }
+      URI redirectUri;
+      try {
+        redirectUri = resolveLocation(originalUri, location);
+      } catch (IllegalArgumentException unusableLocation) {
+        break;
+      }
+      /* Refuse non-HTTP(S) redirect schemes (javascript:, file:, data:, etc.). */
+      String redirectScheme = redirectUri.getScheme();
+      if (!"http".equalsIgnoreCase(redirectScheme) && !"https".equalsIgnoreCase(redirectScheme)) {
+        ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
+        int failedStatus = reply.status;
+        reply.close();
+        throw new ApiException(
+            failedStatus,
+            "Refusing to follow redirect to non-HTTP(S) URL: " + redactUrl(redirectUri.toString()),
+            failedHeaders,
+            null);
+      }
+      boolean sameOrigin = sameOrigin(originalUri, redirectUri);
+      /* Bucket 3.3: refuse to replay a request body when the redirect downgrades the scheme
+       * from HTTPS to HTTP. */
+      if (shouldRefuseHttpsToHttpBodyReplay(
+          originalUri,
+          redirectUri,
+          reply.status,
+          currentBody != null && currentBody.length().orElse(1L) != 0L)) {
+        ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
+        int failedStatus = reply.status;
+        reply.close();
+        throw new ApiException(
+            failedStatus,
+            "Refusing to replay request body across HTTPS->HTTP redirect: "
+                + redactUrl(originalUri.toString())
+                + " -> "
+                + redactUrl(redirectUri.toString()),
+            failedHeaders,
+            null);
+      }
+      /* RFC 9110 section 15.4: pick the follow-up method and body.
+       *   307 + 308: keep the method and body.
+       *   303:       every method except HEAD becomes GET, body dropped.
+       *   301 + 302: only POST becomes GET, body dropped. */
+      int statusCode = reply.status;
+      boolean rewriteToGet =
+          (statusCode == 303 && !"HEAD".equalsIgnoreCase(currentMethod))
+              || ((statusCode == 301 || statusCode == 302)
+                  && "POST".equalsIgnoreCase(currentMethod));
+      String nextMethod = rewriteToGet ? "GET" : currentMethod;
+      BodySource nextBody = rewriteToGet ? null : currentBody;
+      if (call.singleUseBody && !rewriteToGet) {
+        /* The one stream was read to its end by the first request, so there is nothing to
+         * send again, and it is never buffered to make that possible. */
+        ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
+        reply.close();
+        throw new ApiException(
+            statusCode, "Refusing to replay a streamed request body", failedHeaders, null);
+      }
+      Map<String, String> redirectHeaders = new HashMap<>(currentHeaders);
+      if (!sameOrigin) {
+        redirectHeaders
+            .keySet()
+            .removeIf(k -> isSensitiveHeader(SENSITIVE_HEADER_NAMES, k) && !belongsOnEveryHop(k));
+      }
+      /* The SDK's own Proxy-Authorization authenticates to the proxy, which is the same on
+       * every hop. It is not re-added on a cross-origin hop to https. */
+      if (proxyAuthHeader != null
+          && (sameOrigin || "http".equalsIgnoreCase(redirectUri.getScheme()))) {
+        redirectHeaders.put("Proxy-Authorization", proxyAuthHeader);
+      }
+      if (nextBody == null) {
+        redirectHeaders.keySet().removeIf(AbstractApiClient::isEntityHeader);
+      }
+      if (call.timeoutMillis != null && call.deadlineNanos - clock().nanoTime() <= 0L) {
+        reply.close();
+        throw new SocketTimeoutException("request timed out");
+      }
+      reply.close();
+      reply = exchange(call, nextMethod, redirectUri, redirectHeaders, nextBody);
+      currentMethod = nextMethod;
+      currentBody = nextBody;
+      currentHeaders = redirectHeaders;
+      originalUri = redirectUri;
+      redirectsRemaining--;
+    }
+    /* Redirect budget exhausted while the server is still returning a 3xx: fail loudly rather
+     * than hand the caller the final redirect as if it were a normal result. A 3xx without a
+     * usable Location leaves the loop early and is a legitimate terminal response. */
+    if (redirectsRemaining <= 0
+        && isRedirect(reply.status)
+        && hasUsableLocation(reply.headers, originalUri)) {
+      ApiHttpResponse.ResponseHeaders failedHeaders = reply.headers;
+      int failedStatus = reply.status;
+      reply.close();
+      throw new ApiException(
+          failedStatus,
+          "Too many redirects (exceeded "
+              + (transportOptions.getMaxRedirects() != null
+                  ? transportOptions.getMaxRedirects()
+                  : DEFAULT_MAX_REDIRECTS)
+              + ")",
+          failedHeaders,
+          null);
+    }
+    return reply;
+  }
+
+  private static boolean hasUsableLocation(ApiHttpResponse.ResponseHeaders headers, URI base) {
+    String location = headers.firstValue("location").orElse(null);
+    if (location == null || location.isEmpty()) {
+      return false;
+    }
+    try {
+      URI resolved = resolveLocation(base, location);
+      String scheme = resolved.getScheme();
+      return "http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme);
+    } catch (IllegalArgumentException unusable) {
+      return false;
+    }
+  }
+
+  /** Sends one request and returns its answer with the body unread. */
+  private Reply exchange(
+      Call call, String method, URI uri, Map<String, String> headers, @Nullable BodySource body)
+      throws IOException {
+    int budgetMillis = 0;
+    if (call.timeoutMillis != null) {
+      long remainingNanos = call.deadlineNanos - clock().nanoTime();
+      if (remainingNanos <= 0L) {
+        throw new SocketTimeoutException("request timed out");
+      }
+      budgetMillis = (int) Math.max(1L, Math.min(Integer.MAX_VALUE, remainingNanos / 1_000_000L));
+    }
+    URL target = uri.toURL();
+    HttpURLConnection connection = (HttpURLConnection) target.openConnection(proxy);
+    CancellationToken token = transportOptions.getCancellationToken();
+    Runnable unregister = token == null ? null : token.onCancel(connection::disconnect);
+    boolean handedOver = false;
+    try {
+      if (connection instanceof HttpsURLConnection secure) {
+        if (sslSocketFactory != null) {
+          secure.setSSLSocketFactory(sslSocketFactory);
+        }
+        if (trustAllHosts) {
+          secure.setHostnameVerifier((host, session) -> true);
+        }
+      }
+      connection.setInstanceFollowRedirects(false);
+      connection.setUseCaches(false);
+      if (call.timeoutMillis != null) {
+        connection.setConnectTimeout(budgetMillis);
+        connection.setReadTimeout(budgetMillis);
+      }
+      try {
+        connection.setRequestMethod(method);
+      } catch (java.net.ProtocolException unsupported) {
+        throw new IllegalStateException(
+            "This platform's HttpURLConnection does not support the " + method + " method",
+            unsupported);
+      }
+      for (Map.Entry<String, String> header : headers.entrySet()) {
+        if (body == null && "content-type".equalsIgnoreCase(header.getKey())) {
+          continue;
+        }
+        connection.setRequestProperty(header.getKey(), header.getValue());
+      }
+      if (body != null) {
+        connection.setDoOutput(true);
+        OptionalLong length = body.length();
+        if (length.isPresent()) {
+          connection.setFixedLengthStreamingMode(length.getAsLong());
+        } else {
+          connection.setChunkedStreamingMode(0);
+        }
+        try (OutputStream out = connection.getOutputStream();
+            InputStream in = body.open()) {
+          copyTo(in, out);
+        }
+      } else if (declaresEmptyBody(method)) {
+        /* Some servers answer 411 Length Required to a POST, PUT or PATCH with no length.
+         * An empty output stream makes the platform send Content-Length: 0, and it may add
+         * its own default Content-Type to such a request: HttpURLConnection offers no way
+         * to leave it out. */
+        connection.setDoOutput(true);
+        connection.setFixedLengthStreamingMode(0L);
+        connection.getOutputStream().close();
+      }
+      int status = connection.getResponseCode();
+      InputStream raw = status >= 400 ? connection.getErrorStream() : connection.getInputStream();
+      Map<String, List<String>> lines = new LinkedHashMap<>();
+      for (Map.Entry<String, List<String>> entry : connection.getHeaderFields().entrySet()) {
+        if (entry.getKey() != null) {
+          lines.put(entry.getKey(), new ArrayList<>(entry.getValue()));
+        }
+      }
+      Reply reply =
+          new Reply(
+              status, ApiHttpResponse.ResponseHeaders.of(lines), raw, connection, call, unregister);
+      handedOver = true;
+      return reply;
+    } finally {
+      if (!handedOver) {
+        connection.disconnect();
+        if (unregister != null) {
+          unregister.run();
+        }
+      }
+    }
+  }
+
+  private static java.util.concurrent.CancellationException cancelled(Throwable cause) {
+    java.util.concurrent.CancellationException cancelled =
+        new java.util.concurrent.CancellationException("The call was cancelled");
+    cancelled.initCause(cause);
+    return cancelled;
+  }
+
+  /**
+   * The failure to throw for an I/O error: a thread interrupt or a cancelled client token is the
+   * platform's cancellation, never an SDK error.
+   */
+  private RuntimeException cancelledOr(RuntimeException failure) {
+    CancellationToken token = transportOptions.getCancellationToken();
+    if (Thread.currentThread().isInterrupted() || (token != null && token.isCancelled())) {
+      return cancelled(failure);
+    }
+    return failure;
+  }
+
+  @Override
+  void releaseTransport() {
+    /* HttpURLConnection keeps no client-wide resources: each call owns its own connection. */
+    released.set(true);
+  }
 }

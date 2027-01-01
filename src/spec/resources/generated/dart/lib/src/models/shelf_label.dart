@@ -13,16 +13,12 @@ import '../object_serializer.dart';
 class ShelfLabel {
   final String? text;
 
-  const ShelfLabel({
-    this.text,
-  });
+  const ShelfLabel({this.text});
 
   /// Creates a [ShelfLabel] from a JSON map.
   factory ShelfLabel.fromJson(Map<String, dynamic> json) {
     try {
-    return ShelfLabel(
-      text: decodeAt('text', () => json['text'] as String?),
-    );
+      return ShelfLabel(text: decodeAt('text', () => json['text'] as String?));
     } on TypeError catch (e) {
       throw invalidValue('ShelfLabel', e);
     }
@@ -42,12 +38,8 @@ class ShelfLabel {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  ShelfLabel copyWith({
-    Object? text = copyUnset,
-  }) {
-    return ShelfLabel(
-      text: copyField<String>(text, this.text),
-    );
+  ShelfLabel copyWith({Object? text = copyUnset}) {
+    return ShelfLabel(text: copyField<String>(text, this.text));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -57,8 +49,7 @@ class ShelfLabel {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is ShelfLabel &&
-        text == other.text;
+    return other is ShelfLabel && text == other.text;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

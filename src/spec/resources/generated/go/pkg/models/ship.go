@@ -17,9 +17,9 @@ import (
 
 // Ship is a model class generated from the OpenAPI schema.
 type Ship struct {
-	VesselType *string `json:"vesselType,omitempty"`
-	Registration string `json:"registration"`
-	Tonnage int32 `json:"tonnage"`
+	VesselType   *string `json:"vesselType,omitempty"`
+	Registration string  `json:"registration"`
+	Tonnage      int32   `json:"tonnage"`
 }
 
 // Equal reports whether this Ship is value-equal to other.
@@ -70,8 +70,8 @@ func NewShip(registration string, tonnage int32) *Ship {
 	var defaultVesselType string = "ship"
 	return &Ship{
 		Registration: registration,
-		Tonnage: tonnage,
-		VesselType: &defaultVesselType,
+		Tonnage:      tonnage,
+		VesselType:   &defaultVesselType,
 	}
 }
 

@@ -46,7 +46,9 @@ impl<'de> serde::Deserialize<'de> for AdoptionStatusEnum {
             "pending" => Ok(AdoptionStatusEnum::Pending),
             "approved" => Ok(AdoptionStatusEnum::Approved),
             "rejected" => Ok(AdoptionStatusEnum::Rejected),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum AdoptionStatusEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum AdoptionStatusEnum"
+            ))),
         }
     }
 }
@@ -81,7 +83,9 @@ impl<'de> serde::Deserialize<'de> for AdoptionClassEnum {
         match value.as_str() {
             "economy" => Ok(AdoptionClassEnum::Economy),
             "business" => Ok(AdoptionClassEnum::Business),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum AdoptionClassEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum AdoptionClassEnum"
+            ))),
         }
     }
 }
@@ -98,7 +102,10 @@ fn default_fee_usd() -> Option<f64> {
 /// An adoption request for a pet
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Adoption {
-    #[serde(rename = "id", deserialize_with = "crate::object_serializer::canonical_uuid::deserialize")]
+    #[serde(
+        rename = "id",
+        deserialize_with = "crate::object_serializer::canonical_uuid::deserialize"
+    )]
     pub id: uuid::Uuid,
     #[serde(rename = "petId")]
     pub pet_id: i64,
@@ -108,7 +115,11 @@ pub struct Adoption {
     pub home_visit: bool,
     #[serde(rename = "status")]
     pub status: AdoptionStatusEnum,
-    #[serde(rename = "feeUsd", default = "default_fee_usd", skip_serializing_if = "Option::is_none")]
+    #[serde(
+        rename = "feeUsd",
+        default = "default_fee_usd",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub fee_usd: Option<f64>,
     #[serde(rename = "coverage", skip_serializing_if = "Option::is_none")]
     pub coverage: Option<Coverage>,
@@ -122,7 +133,13 @@ pub struct Adoption {
 
 impl Adoption {
     /// Creates a new Adoption instance with required parameters.
-    pub fn new(id: uuid::Uuid, pet_id: i64, adopted_at: crate::date_time::DateTime, home_visit: bool, status: AdoptionStatusEnum, ) -> Self {
+    pub fn new(
+        id: uuid::Uuid,
+        pet_id: i64,
+        adopted_at: crate::date_time::DateTime,
+        home_visit: bool,
+        status: AdoptionStatusEnum,
+    ) -> Self {
         Self {
             id,
             pet_id,

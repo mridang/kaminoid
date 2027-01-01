@@ -19,6 +19,7 @@ from .authentication_challenge import AuthenticationChallenge
 from .authenticator import Authenticator
 from .challenge_callback import ChallengeCallback
 
+
 class _Asked(NamedTuple):
     """What a challenge asks for. The description and any other parameter may differ from
     one response to the next, so they do not make it another challenge."""
@@ -29,6 +30,7 @@ class _Asked(NamedTuple):
     scope: Optional[str]
     acr_values: Optional[str]
     max_age: Optional[int]
+
 
 class _Answer(NamedTuple):
     """How a run of the callback ended, and its number."""
@@ -42,11 +44,13 @@ class _Answer(NamedTuple):
             raise self.failure
         return self.given
 
+
 # The runs whose callback the current code belongs to. A run has a context of its own, which the
 # tasks and the worker threads that its callback starts inherit.
-_own_runs: 'contextvars.ContextVar[Tuple[Future[_Answer], ...]]' = contextvars.ContextVar(
-    'own_challenge_runs', default=()
+_own_runs: "contextvars.ContextVar[Tuple[Future[_Answer], ...]]" = (
+    contextvars.ContextVar("own_challenge_runs", default=())
 )
+
 
 class ChallengeResponder:
     """The challenge callback of an authenticator and the credentials it gave. Internal to the SDK.
@@ -63,7 +67,7 @@ class ChallengeResponder:
         self._runs = 0
         self._answers: Dict[_Asked, _Answer] = {}
         # The run under way, or None; one at a time.
-        self._running: 'Optional[Future[_Answer]]' = None
+        self._running: "Optional[Future[_Answer]]" = None
         # How often the callback was set, which tells a run of an earlier callback.
         self._version = 0
 
@@ -137,7 +141,9 @@ class ChallengeResponder:
                 running = self._running
                 # Without a callback nothing is worth the wait. A call that the running callback
                 # makes itself, with the client it answers for, must not wait for its own end.
-                if callback is None or (running is not None and running in _own_runs.get()):
+                if callback is None or (
+                    running is not None and running in _own_runs.get()
+                ):
                     return False
                 if running is None:
                     running = self._start(callback, challenge, call, auth_server, asked)
@@ -153,9 +159,9 @@ class ChallengeResponder:
         call: CallInfo,
         auth_server: AuthServerClient,
         asked: _Asked,
-    ) -> 'Future[_Answer]':
+    ) -> "Future[_Answer]":
         """Start a run on a new thread. Called with ``_lock`` held."""
-        ended: 'Future[_Answer]' = Future()
+        ended: "Future[_Answer]" = Future()
         # A call that stops waiting must not cancel the run the others wait for.
         ended.set_running_or_notify_cancel()
         context = contextvars.copy_context()
@@ -166,7 +172,10 @@ class ChallengeResponder:
             return context.run(callback, challenge, call, auth_server)
 
         threading.Thread(
-            target=self._run, args=(ask, asked, version, ended), name='challenge-callback', daemon=True
+            target=self._run,
+            args=(ask, asked, version, ended),
+            name="challenge-callback",
+            daemon=True,
         ).start()
         self._running = ended
         return ended
@@ -176,7 +185,7 @@ class ChallengeResponder:
         ask: Callable[[], Optional[Authenticator]],
         asked: _Asked,
         version: int,
-        ended: 'Future[_Answer]',
+        ended: "Future[_Answer]",
     ) -> None:
         given: Optional[Authenticator] = None
         failure: Optional[BaseException] = None
@@ -184,7 +193,9 @@ class ChallengeResponder:
             given = ask()
             if given is not None and not isinstance(given, Authenticator):
                 given = None
-                raise TypeError('The challenge callback must return an authenticator or None')
+                raise TypeError(
+                    "The challenge callback must return an authenticator or None"
+                )
         except BaseException as error:
             failure = error
         # A cancelled run answers nothing for the other calls: the next one runs the callback again.
@@ -200,13 +211,18 @@ class ChallengeResponder:
                 if given is not None:
                     # The authenticator itself, or a view of it, shares this state. It means that
                     # its own credentials are good again.
-                    self._given = None if getattr(given, '_challenge_responder', None) is self else given
+                    self._given = (
+                        None
+                        if getattr(given, "_challenge_responder", None) is self
+                        else given
+                    )
                 # A server that names a new scope on every call must not make this grow.
                 if len(self._answers) >= 16:
                     self._answers.clear()
                 self._answers[asked] = answer
                 self._runs += 1
         ended.set_result(answer)
+
 
 def challenge_to_answer(header: str) -> Optional[AuthenticationChallenge]:
     """The challenge of a response that the callback answers.

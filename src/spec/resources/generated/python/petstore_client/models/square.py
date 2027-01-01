@@ -9,27 +9,22 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import LaxFloat
-from pydantic import StrictStr
 from typing import Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import LaxFloat, hash_model
 from petstore_client.models.shape import Shape
-from decimal import Decimal
-from enum import Enum
+
 
 class Square(Shape):
     """
     Square
     """
 
-    shape_type: StrictStr = Field(default="Square", alias='shapeType')
-    label: Optional[StrictStr] = Field(default=None, alias='label')
-    side: LaxFloat = Field(alias='side')
+    shape_type: StrictStr = Field(default="Square", alias="shapeType")
+    label: Optional[StrictStr] = Field(default=None, alias="label")
+    side: LaxFloat = Field(alias="side")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -44,26 +39,29 @@ class Square(Shape):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _SquareDictRequired = typing.TypedDict(
-    '_SquareDictRequired',
+    "_SquareDictRequired",
     {
-        'shapeType': 'StrictStr',
-        'side': 'LaxFloat',
+        "shapeType": "StrictStr",
+        "side": "LaxFloat",
     },
 )
 
 _SquareDictOptional = typing.TypedDict(
-    '_SquareDictOptional',
+    "_SquareDictOptional",
     {
-        'label': 'Optional[StrictStr]',
+        "label": "Optional[StrictStr]",
     },
     total=False,
 )
 
+
 class SquareDict(_SquareDictRequired, _SquareDictOptional):
     """The dict form of :class:`Square`."""
+
 
 from petstore_client.models.shape import Shape
 

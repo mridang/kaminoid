@@ -154,10 +154,12 @@ impl MultipartValue {
             MultipartValue::File(source) => source.is_replayable(),
             MultipartValue::List(items) => items.iter().all(MultipartValue::is_replayable),
             MultipartValue::Encoded { value, .. } => value.is_replayable(),
-            MultipartValue::Nested { body: NestedBody::Ordered { items, .. } } => {
-                items.iter().all(MultipartValue::is_replayable)
-            }
-            MultipartValue::Nested { body: NestedBody::Named { .. } } => true,
+            MultipartValue::Nested {
+                body: NestedBody::Ordered { items, .. },
+            } => items.iter().all(MultipartValue::is_replayable),
+            MultipartValue::Nested {
+                body: NestedBody::Named { .. },
+            } => true,
             MultipartValue::Text(_) | MultipartValue::Json(_) => true,
         }
     }
@@ -166,7 +168,11 @@ impl MultipartValue {
     /// already checked against the document (D297, D298). `None` keeps the
     /// default Content-Type.
     #[must_use]
-    pub fn encoded_chosen(value: MultipartValue, content_type: Option<String>, headers: Vec<(String, String)>) -> Self {
+    pub fn encoded_chosen(
+        value: MultipartValue,
+        content_type: Option<String>,
+        headers: Vec<(String, String)>,
+    ) -> Self {
         MultipartValue::Encoded {
             value: Box::new(value),
             content_type,
@@ -177,7 +183,11 @@ impl MultipartValue {
     /// Wraps `value` with the part `Content-Type` and headers an Encoding
     /// Object declares (D166).
     #[must_use]
-    pub fn encoded(value: MultipartValue, content_type: Option<&str>, headers: &[(&str, &str)]) -> Self {
+    pub fn encoded(
+        value: MultipartValue,
+        content_type: Option<&str>,
+        headers: &[(&str, &str)],
+    ) -> Self {
         MultipartValue::Encoded {
             value: Box::new(value),
             content_type: content_type.map(str::to_string),
@@ -257,7 +267,10 @@ impl RequestOptions {
     }
 
     /// Sets the cancellation token of this request.
-    pub fn cancellation_token(mut self, value: Option<tokio_util::sync::CancellationToken>) -> Self {
+    pub fn cancellation_token(
+        mut self,
+        value: Option<tokio_util::sync::CancellationToken>,
+    ) -> Self {
         self.cancellation_token = value;
         self
     }
@@ -307,7 +320,13 @@ pub trait ApiClient: Send + Sync {
         url: &str,
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>>;
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    >;
 
     /// Send an HTTP request, optionally refusing to follow redirects.
     ///
@@ -328,7 +347,13 @@ pub trait ApiClient: Send + Sync {
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
         _options: &RequestOptions,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         self.send_request(method, url, headers, body)
     }
 
@@ -354,14 +379,22 @@ pub trait ApiClient: Send + Sync {
         _headers: &HashMap<String, String>,
         _body: Option<&RequestBody>,
         _options: &RequestOptions,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiStreamResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiStreamResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         let message = format!(
             "{} cannot stream: it does not implement send_streaming, so an operation that returns a stream cannot be called through it",
             std::any::type_name::<Self>()
         );
         Box::pin(async move {
-            Err(Box::new(std::io::Error::new(std::io::ErrorKind::Unsupported, message))
-                as Box<dyn std::error::Error + Send + Sync>)
+            Err(Box::new(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                message,
+            )) as Box<dyn std::error::Error + Send + Sync>)
         })
     }
 
@@ -453,7 +486,10 @@ pub(crate) fn remove_header(headers: &mut HashMap<String, String>, name: &str) {
 }
 
 /// `headers` without those that `names` lists, in any case.
-pub(crate) fn without_headers(mut headers: HashMap<String, String>, names: &[String]) -> HashMap<String, String> {
+pub(crate) fn without_headers(
+    mut headers: HashMap<String, String>,
+    names: &[String],
+) -> HashMap<String, String> {
     for name in names {
         remove_header(&mut headers, name);
     }
@@ -474,7 +510,11 @@ mod tests {
         headers.insert("accept".to_string(), "text/plain".to_string());
         headers.insert("X-Other".to_string(), "kept".to_string());
 
-        insert_header(&mut headers, "Accept".to_string(), "application/json".to_string());
+        insert_header(
+            &mut headers,
+            "Accept".to_string(),
+            "application/json".to_string(),
+        );
 
         assert_eq!(2, headers.len());
         assert_eq!(Some(&"application/json".to_string()), headers.get("Accept"));
@@ -506,8 +546,21 @@ mod tests {
             _url: &str,
             _headers: &HashMap<String, String>,
             _body: Option<&RequestBody>,
-        ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
-            Box::pin(async { Ok(ApiHttpResponse::new(200, String::new(), ResponseHeaders::default())) })
+        ) -> Pin<
+            Box<
+                dyn Future<
+                        Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>,
+                    > + Send
+                    + '_,
+            >,
+        > {
+            Box::pin(async {
+                Ok(ApiHttpResponse::new(
+                    200,
+                    String::new(),
+                    ResponseHeaders::default(),
+                ))
+            })
         }
     }
 

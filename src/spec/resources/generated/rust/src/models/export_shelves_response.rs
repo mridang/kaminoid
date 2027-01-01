@@ -30,11 +30,15 @@ impl<'de> serde::Deserialize<'de> for ExportShelvesResponse {
         {
             #[derive(serde::Deserialize)]
             struct Variant(#[serde(with = "super::base64_serde")] Vec<u8>);
-            if let Some(Variant(value)) = crate::object_serializer::matching_json_text::<Variant>(&text) {
+            if let Some(Variant(value)) =
+                crate::object_serializer::matching_json_text::<Variant>(&text)
+            {
                 return Ok(ExportShelvesResponse::VecU8(value));
             }
         }
-        if let Some(value) = crate::object_serializer::matching_json_text::<ReservationReceipt>(&text) {
+        if let Some(value) =
+            crate::object_serializer::matching_json_text::<ReservationReceipt>(&text)
+        {
             return Ok(ExportShelvesResponse::ReservationReceipt(value));
         }
         Err(D::Error::custom(

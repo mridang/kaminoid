@@ -22,7 +22,6 @@ import java.net.URLEncoder
  * Internal transport machinery; not part of the public API.
  */
 internal object ValueSerializer {
-
     private val serializer = ObjectSerializer()
 
     private const val HEX_RADIX = 16
@@ -57,7 +56,7 @@ internal object ValueSerializer {
         value: Any?,
         location: String,
         schemaType: String?,
-        collectionFormat: String?
+        collectionFormat: String?,
     ): Any? {
         if (value == null) {
             return if ("query" == location) null else ""
@@ -68,12 +67,13 @@ internal object ValueSerializer {
 
             if ("query" == location) {
                 if ("multi" == collectionFormat) return items
-                val separator = when (collectionFormat) {
-                    "ssv" -> " "
-                    "tsv" -> "\t"
-                    "pipes" -> "|"
-                    else -> ","
-                }
+                val separator =
+                    when (collectionFormat) {
+                        "ssv" -> " "
+                        "tsv" -> "\t"
+                        "pipes" -> "|"
+                        else -> ","
+                    }
                 return items.joinToString(separator)
             }
 
@@ -106,7 +106,8 @@ internal object ValueSerializer {
     @JvmStatic
     fun encodePathSegment(value: String): String {
         if (value.isEmpty()) return value
-        return URLEncoder.encode(value, "UTF-8")
+        return URLEncoder
+            .encode(value, "UTF-8")
             .replace("+", "%20")
             .replace("%3B", ";")
             .replace("%3D", "=")
@@ -135,7 +136,9 @@ internal object ValueSerializer {
      * @property value the serialized query value (a [String] or a [List] of
      *   strings for exploded parameters)
      */
-    data class AllowReservedValue(val value: Any)
+    data class AllowReservedValue(
+        val value: Any,
+    )
 
     /**
      * The fields of an object-valued parameter that explodes into one pair per
@@ -145,7 +148,9 @@ internal object ValueSerializer {
      *
      * @property fields the field values by wire name, in wire order
      */
-    internal data class ExplodedFields(val fields: Map<String, Any?>)
+    internal data class ExplodedFields(
+        val fields: Map<String, Any?>,
+    )
 
     /**
      * The name and value pairs of a query or form map in wire order: the fields
@@ -169,7 +174,10 @@ internal object ValueSerializer {
      * @return the value, wrapped iff [allowReserved] is true
      */
     @JvmStatic
-    fun maybeAllowReserved(value: Any?, allowReserved: Boolean): Any? {
+    fun maybeAllowReserved(
+        value: Any?,
+        allowReserved: Boolean,
+    ): Any? {
         if (value == null || !allowReserved) {
             return value
         }
@@ -227,7 +235,11 @@ internal object ValueSerializer {
      * @return the chosen type, or null when none was chosen
      * @throws SerializationException when the chosen type is not listed
      */
-    fun partContentType(field: String, chosen: String?, allowed: List<String>): String? {
+    fun partContentType(
+        field: String,
+        chosen: String?,
+        allowed: List<String>,
+    ): String? {
         if (chosen.isNullOrEmpty()) return null
         val bare = chosen.substringBefore(';').trim().lowercase()
         for (entry in allowed) {
@@ -283,7 +295,9 @@ internal object ValueSerializer {
     )
 
     /** The parts of an ordered multipart body, in order; each is its plain value or an [EncodedPart]. */
-    data class OrderedParts(val parts: List<Any?>)
+    data class OrderedParts(
+        val parts: List<Any?>,
+    )
 
     /** The encoding of one position from its Content-Type and its headers, in declaration order. */
     fun partEncoding(
@@ -293,7 +307,11 @@ internal object ValueSerializer {
     ): PartEncoding = PartEncoding(contentType, headers.toMap(), nested)
 
     /** Pairs each item with the encoding of its position: the leading positions take [prefix], the rest [item]. */
-    fun orderedParts(items: List<Any?>, prefix: List<PartEncoding>, item: PartEncoding?): OrderedParts =
+    fun orderedParts(
+        items: List<Any?>,
+        prefix: List<PartEncoding>,
+        item: PartEncoding?,
+    ): OrderedParts =
         OrderedParts(
             items.mapIndexed { index, value ->
                 val encoding = if (index < prefix.size) prefix[index] else item
@@ -334,7 +352,8 @@ internal object ValueSerializer {
     @JvmStatic
     fun encodeQueryAllowingReserved(value: String): String {
         if (value.isEmpty()) return value
-        return URLEncoder.encode(value, "UTF-8")
+        return URLEncoder
+            .encode(value, "UTF-8")
             .replace("+", "%20")
             .replace("%7E", "~")
             .replace("%3A", ":")
@@ -367,7 +386,10 @@ internal object ValueSerializer {
     @JvmStatic
     fun allowReservedInPath(encoded: String): String =
         pathReservedOctet.replace(encoded) { match ->
-            match.groupValues[1].toInt(HEX_RADIX).toChar().toString()
+            match.groupValues[1]
+                .toInt(HEX_RADIX)
+                .toChar()
+                .toString()
         }
 
     /**
@@ -425,8 +447,11 @@ internal object ValueSerializer {
             parts.all { part ->
                 part.all { c ->
                     val code = c.code
-                    code == 0x21 || code in 0x23..0x2B || code in 0x2D..0x3A ||
-                        code in 0x3C..0x5B || code in 0x5D..0x7E
+                    code == 0x21 ||
+                        code in 0x23..0x2B ||
+                        code in 0x2D..0x3A ||
+                        code in 0x3C..0x5B ||
+                        code in 0x5D..0x7E
                 }
             }
         require(valid) {
@@ -474,7 +499,7 @@ internal object ValueSerializer {
         schemaType: String?,
         collectionFormat: String?,
         style: String?,
-        explode: Boolean
+        explode: Boolean,
     ): Any? {
         // Path parameters are required components of the URL — accepting an
         // empty string would silently produce a malformed URL like
@@ -484,7 +509,7 @@ internal object ValueSerializer {
         // case that slips through it.
         if ("path" == location && value is String && value.isEmpty()) {
             throw IllegalArgumentException(
-                "Path parameter '$paramName' must not be empty"
+                "Path parameter '$paramName' must not be empty",
             )
         }
 
@@ -512,18 +537,20 @@ internal object ValueSerializer {
         }
 
         return when (style) {
-            "matrix" -> if (explode) {
-                items.joinToString("") { ";$paramName=$it" }
-            } else {
-                ";$paramName=${items.joinToString(",")}"
-            }
+            "matrix" ->
+                if (explode) {
+                    items.joinToString("") { ";$paramName=$it" }
+                } else {
+                    ";$paramName=${items.joinToString(",")}"
+                }
             "label" -> rejectDotSegment(paramName, location, ".${items.joinToString(if (explode) "." else ",")}")
             "simple" -> rejectDotSegment(paramName, location, items.joinToString(","))
-            "form" -> if (explode && value is Collection<*>) {
-                ArrayList(items)
-            } else {
-                items.joinToString(",")
-            }
+            "form" ->
+                if (explode && value is Collection<*>) {
+                    ArrayList(items)
+                } else {
+                    items.joinToString(",")
+                }
             "spaceDelimited" -> if (explode && value is Collection<*>) ArrayList(items) else items.joinToString(" ")
             "pipeDelimited" -> if (explode && value is Collection<*>) ArrayList(items) else items.joinToString("|")
             else -> serialize(value, location, schemaType, collectionFormat)
@@ -630,7 +657,8 @@ internal object ValueSerializer {
                 encoded
             }
             "cookie" ->
-                URLEncoder.encode(json, "UTF-8")
+                URLEncoder
+                    .encode(json, "UTF-8")
                     .replace("+", "%20")
                     .replace("*", "%2A")
                     .replace("%7E", "~")
@@ -660,7 +688,10 @@ internal object ValueSerializer {
      * @throws SerializationException if a property is itself an object or an array
      */
     @JvmStatic
-    fun serializeDeepObject(paramName: String, value: Any?): Map<String, String> {
+    fun serializeDeepObject(
+        paramName: String,
+        value: Any?,
+    ): Map<String, String> {
         val result = linkedMapOf<String, String>()
         if (value == null) return result
         if (value is Collection<*>) {
@@ -674,7 +705,11 @@ internal object ValueSerializer {
         return result
     }
 
-    private fun putDeepObjectFields(result: MutableMap<String, String>, paramName: String, value: Any) {
+    private fun putDeepObjectFields(
+        result: MutableMap<String, String>,
+        paramName: String,
+        value: Any,
+    ) {
         serializer.toWireMap(paramName, value)?.forEach { (key, text) -> result["$paramName[$key]"] = text }
     }
 
@@ -697,7 +732,9 @@ internal object ValueSerializer {
         reserved: Set<String>,
     ): Map<String, Any?> {
         val result = linkedMapOf<String, Any?>()
-        val fields = kotlinx.serialization.json.Json.parseToJsonElement(serializer.serialize(value))
+        val fields =
+            kotlinx.serialization.json.Json
+                .parseToJsonElement(serializer.serialize(value))
         for ((name, item) in (fields as? kotlinx.serialization.json.JsonObject).orEmpty()) {
             val form = forms[name]
             val written: Any? =

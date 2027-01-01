@@ -12,11 +12,11 @@
 package petstore_test
 
 import (
-	"context"
 	"bytes"
+	"context"
 	"encoding/json"
-	"fmt"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -36,7 +36,7 @@ import (
 
 	"cloud.google.com/go/civil"
 
-	"petstore/pkg"
+	petstore "petstore/pkg"
 	"petstore/pkg/auth"
 	pkgerrors "petstore/pkg/errors"
 	"petstore/pkg/models"
@@ -46,16 +46,20 @@ import (
 // petAuth implements Authenticator for PetApi integration tests.
 type petAuth struct{}
 
-func (a *petAuth) Host() string                    { return "" }
-func (a *petAuth) AuthHeaders() map[string]string  { return map[string]string{"Authorization": "Bearer test-token"} }
+func (a *petAuth) Host() string { return "" }
+func (a *petAuth) AuthHeaders() map[string]string {
+	return map[string]string{"Authorization": "Bearer test-token"}
+}
 func (a *petAuth) QueryParams() map[string]string  { return map[string]string{} }
 func (a *petAuth) CookieParams() map[string]string { return map[string]string{} }
 
 // perCallPetAuth carries a distinct token for the per-call auth override test.
 type perCallPetAuth struct{}
 
-func (a *perCallPetAuth) Host() string                    { return "" }
-func (a *perCallPetAuth) AuthHeaders() map[string]string  { return map[string]string{"Authorization": "Bearer per-call-token"} }
+func (a *perCallPetAuth) Host() string { return "" }
+func (a *perCallPetAuth) AuthHeaders() map[string]string {
+	return map[string]string{"Authorization": "Bearer per-call-token"}
+}
 func (a *perCallPetAuth) QueryParams() map[string]string  { return map[string]string{} }
 func (a *perCallPetAuth) CookieParams() map[string]string { return map[string]string{} }
 
@@ -865,7 +869,7 @@ func TestPetApi_UploadPetScanSendsTheChosenTypeInsideTheDeclaredMediaRange(t *te
 	}))
 	api := newPetApiForMock(t, server.URL)
 
-	for _, selector := range [][]petstore.RequestOption{ { petstore.WithRequestContentType("image/webp")}, nil} {
+	for _, selector := range [][]petstore.RequestOption{{petstore.WithRequestContentType("image/webp")}, nil} {
 		scan, err := api.UploadPetScan(context.Background(), int64(1), petstore.BodyFromBytes(payload), selector...)
 		if err != nil {
 			t.Fatalf("UploadPetScan failed: %v", err)
@@ -1131,6 +1135,7 @@ func TestPetApi_UploadPetDocumentSendsPrimitiveFieldsAsPlainTextParts(t *testing
 //	    form map ("{\"file\":{}}").
 //	(2) The default (no selector) must still send a multipart/form-data body,
 //	    guarding against over-correcting the octet-stream fix.
+//
 // bhv: operations092
 func TestPetApi_UploadPetDocumentOctetStreamSelectionSendsRawBytesNotMultipart(t *testing.T) {
 	t.Parallel()
@@ -1211,7 +1216,7 @@ func TestPetApi_AddingPetPhotosSendsThePhotosAndReturnsThePet(t *testing.T) {
 	metadata.IsPrimary = &isPrimary
 
 	result, err := api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{
-		Files:    []*petstore.BodySource{ petstore.BodyFromReader(f)},
+		Files:    []*petstore.BodySource{petstore.BodyFromReader(f)},
 		Metadata: *metadata,
 	})
 	if err != nil {
@@ -1451,7 +1456,7 @@ func TestPetApi_ACallSendsTheMatrixDateSegmentTheSessionCookieAndTheDateArray(t 
 	}))
 	api := newPetApiForMock(t, server.URL)
 
-	days := []civil.Date{ {Year: 2024, Month: 1, Day: 15}, {Year: 2024, Month: 2, Day: 1} }
+	days := []civil.Date{{Year: 2024, Month: 1, Day: 15}, {Year: 2024, Month: 2, Day: 1}}
 	if _, err := api.GetPetSummary(context.Background(), int64(7), civil.Date{Year: 2024, Month: 1, Day: 15}, &options.GetPetSummaryOptions{
 		Session: "abc",
 		Days:    &days,
@@ -1825,7 +1830,7 @@ func TestPetApi_AModelSentAsAMultipartPartDeclaresTheApplicationJsonMediaType(t 
 	metadata.Caption = &caption
 
 	_, _ = api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{
-		Files:    []*petstore.BodySource{ petstore.BodyFromReader(f)},
+		Files:    []*petstore.BodySource{petstore.BodyFromReader(f)},
 		Metadata: *metadata,
 	})
 
@@ -1886,7 +1891,7 @@ func TestPetApi_MultipartModelPartUsesWireKeys(t *testing.T) {
 	metadata.Caption = &caption
 
 	_, _ = api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{
-		Files:    []*petstore.BodySource{ petstore.BodyFromReader(f)},
+		Files:    []*petstore.BodySource{petstore.BodyFromReader(f)},
 		Metadata: *metadata,
 	})
 
@@ -1975,7 +1980,7 @@ func TestPetApi_MultipartFilePartContentTypeFromExtension(t *testing.T) {
 	// application/octet-stream when it has none.
 	metadata := models.NewPhotoMetadata()
 	_, _ = api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{
-		Files:    []*petstore.BodySource{ petstore.BodyFromBytes([]byte("fake-png-bytes"))},
+		Files:    []*petstore.BodySource{petstore.BodyFromBytes([]byte("fake-png-bytes"))},
 		Metadata: *metadata,
 	})
 
@@ -2013,7 +2018,7 @@ func TestPetApi_TheSDKLeavesACallerSuppliedFileOrUploadStreamOpenAfterSendingThe
 
 	part := newTempFile(t, "photo")
 	_, _ = api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{
-		Files:    []*petstore.BodySource{ petstore.BodyFromReader(part)},
+		Files:    []*petstore.BodySource{petstore.BodyFromReader(part)},
 		Metadata: *models.NewPhotoMetadata(),
 	})
 	if _, err := part.Stat(); err != nil {
@@ -2120,7 +2125,7 @@ func TestPetApi_UploadFieldAcceptsAnIoReader(t *testing.T) {
 	api := newPetApiForMock(t, server.URL)
 	metadata := models.NewPhotoMetadata()
 	_, _ = api.AddPetPhotos(context.Background(), int64(1), &options.AddPetPhotosOptions{
-		Files:    []*petstore.BodySource{ petstore.BodyFromReader(bytes.NewReader([]byte("in-memory-photo")))},
+		Files:    []*petstore.BodySource{petstore.BodyFromReader(bytes.NewReader([]byte("in-memory-photo")))},
 		Metadata: *metadata,
 	})
 	if gotFile != "in-memory-photo" {
@@ -3413,7 +3418,7 @@ func TestPetApi_ADateOnlyParameterIsSentAsABareDateInFormQueryHeaderAndPathPosit
 	}
 	defer func() { _ = client.Close() }()
 
-	days := []civil.Date{ {Year: 2026, Month: 1, Day: 3} }
+	days := []civil.Date{{Year: 2026, Month: 1, Day: 3}}
 	if _, err := client.Pet.GetPetSummary(context.Background(), int64(1), civil.Date{Year: 2026, Month: 1, Day: 2}, &options.GetPetSummaryOptions{Session: "s", Days: &days}); err != nil {
 		t.Fatalf("GetPetSummary failed: %v", err)
 	}
@@ -4024,7 +4029,7 @@ func controlledPetApi(t *testing.T, server *petRecorder, defaults map[string]str
 	client := petstore.NewDefaultApiClient(transport)
 	t.Cleanup(func() { _ = client.Close() })
 	config := petstore.NewConfigurationBuilder().BaseURL(server.URL + "/v1").DefaultHeaders(defaults).CallHook(hook).Build()
-	return petstore.NewPetApi(client, config, bearer{&petAuth{} }, petstore.Credentials{})
+	return petstore.NewPetApi(client, config, bearer{&petAuth{}}, petstore.Credentials{})
 }
 
 // bhv: options960
@@ -4077,7 +4082,7 @@ func TestPetApi_ACallWithARequestURLIsSentThereAndReturnsTheTypedModel(t *testin
 	if server.requests()[0].headers.Get("Authorization") != "Bearer t0" {
 		t.Errorf("expected the credential on the origin of the base URL, got %v", server.requests()[0].headers)
 	}
-	if _, err := api.AddPet(context.Background(), models.Pet{Name: "tom", PhotoUrls: models.Set[string]{} }, nil, petstore.WithRequestURL(server.URL+"/saved")); err != nil {
+	if _, err := api.AddPet(context.Background(), models.Pet{Name: "tom", PhotoUrls: models.Set[string]{}}, nil, petstore.WithRequestURL(server.URL+"/saved")); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if server.requests()[1].line != "POST /saved" || !strings.Contains(server.requests()[1].body, `"name":"tom"`) {
@@ -4184,7 +4189,7 @@ func TestPetApi_TheAsRequestMethodReturnsTheRequestOfTheCallAndSendsNothing(t *t
 	server := recordPets(t)
 	hook := &startCounter{}
 	api := controlledPetApi(t, server, map[string]string{"X-Config": "c"}, hook)
-	pet := models.Pet{Name: "tom", PhotoUrls: models.Set[string]{} }
+	pet := models.Pet{Name: "tom", PhotoUrls: models.Set[string]{}}
 	built, err := api.AddPetAsRequest(context.Background(), pet, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -4231,7 +4236,7 @@ func TestPetApi_ThePrintedFormOfABuiltRequestShowsNoQueryNoHeaderAndNoBody(t *te
 	t.Parallel()
 	server := recordPets(t)
 	built, err := controlledPetApi(t, server, nil, nil).AddPetAsRequest(context.Background(),
-		models.Pet{Name: "tom", PhotoUrls: models.Set[string]{} }, nil, petstore.WithRawQuery("key=secret"))
+		models.Pet{Name: "tom", PhotoUrls: models.Set[string]{}}, nil, petstore.WithRawQuery("key=secret"))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -4315,8 +4320,8 @@ func TestPetApi_TheCallHookIsToldTheTagsSummaryDeprecationSecurityAndExtensionsO
 		Summary:     "Finds Pets by status",
 		Deprecated:  true,
 		Security: [][]petstore.SecurityRequirement{
-			{ {Scheme: "petStoreBasic", Scopes: []string{}}},
-			{ {Scheme: "petStoreBearer", Scopes: []string{}}},
+			{{Scheme: "petStoreBasic", Scopes: []string{}}},
+			{{Scheme: "petStoreBearer", Scopes: []string{}}},
 		},
 		Extensions: map[string]json.RawMessage{
 			"x-speakeasy-deprecation-message":     json.RawMessage(`"Listing by status moved to the paged catalog"`),

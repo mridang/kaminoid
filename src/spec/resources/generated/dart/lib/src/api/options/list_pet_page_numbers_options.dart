@@ -1,7 +1,4 @@
-import 'dart:typed_data';
-
 import '../../cancellation_token.dart';
-import '../../object_serializer.dart';
 import '../../retry_info.dart';
 
 /// Options for the listPetPageNumbers operation.
@@ -91,15 +88,15 @@ class ListPetPageNumbersOptions {
   /// cancellation token. A paged list uses it to send each page with its own
   /// cursor. The `requestUrl` is not copied, because it names the first page only.
   ListPetPageNumbersOptions withCursor(int cursor) => ListPetPageNumbersOptions(
-        page: cursor,
-        perPage: perPage,
-        timeout: timeout,
-        headers: headers,
-        omitHeaders: omitHeaders,
-        maxRetries: maxRetries,
-        shouldRetry: shouldRetry,
-        rawQuery: rawQuery,
-        rawBody: rawBody,
-        cancellationToken: cancellationToken,
-      );
+    page: cursor,
+    perPage: perPage,
+    timeout: timeout,
+    headers: headers,
+    omitHeaders: omitHeaders,
+    maxRetries: maxRetries,
+    shouldRetry: shouldRetry,
+    rawQuery: rawQuery,
+    rawBody: rawBody,
+    cancellationToken: cancellationToken,
+  );
 }

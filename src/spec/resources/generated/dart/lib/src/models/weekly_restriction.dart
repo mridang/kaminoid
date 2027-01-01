@@ -13,16 +13,17 @@ import '../object_serializer.dart';
 class WeeklyRestriction {
   final int? startDayOfWeek;
 
-  const WeeklyRestriction({
-    this.startDayOfWeek,
-  });
+  const WeeklyRestriction({this.startDayOfWeek});
 
   /// Creates a [WeeklyRestriction] from a JSON map.
   factory WeeklyRestriction.fromJson(Map<String, dynamic> json) {
     try {
-    return WeeklyRestriction(
-      startDayOfWeek: decodeAt('start_day_of_week', () => readInt64OrNull(json['start_day_of_week'])),
-    );
+      return WeeklyRestriction(
+        startDayOfWeek: decodeAt(
+          'start_day_of_week',
+          () => readInt64OrNull(json['start_day_of_week']),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('WeeklyRestriction', e);
     }
@@ -42,9 +43,7 @@ class WeeklyRestriction {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  WeeklyRestriction copyWith({
-    Object? startDayOfWeek = copyUnset,
-  }) {
+  WeeklyRestriction copyWith({Object? startDayOfWeek = copyUnset}) {
     return WeeklyRestriction(
       startDayOfWeek: copyField<int>(startDayOfWeek, this.startDayOfWeek),
     );
@@ -57,8 +56,7 @@ class WeeklyRestriction {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is WeeklyRestriction &&
-        startDayOfWeek == other.startDayOfWeek;
+    return other is WeeklyRestriction && startDayOfWeek == other.startDayOfWeek;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

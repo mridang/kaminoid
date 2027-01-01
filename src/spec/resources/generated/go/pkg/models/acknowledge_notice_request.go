@@ -49,8 +49,7 @@ func (o AcknowledgeNoticeRequest) WithoutReference() AcknowledgeNoticeRequest {
 
 // NewAcknowledgeNoticeRequest creates a new AcknowledgeNoticeRequest instance.
 func NewAcknowledgeNoticeRequest() *AcknowledgeNoticeRequest {
-	return &AcknowledgeNoticeRequest{
-	}
+	return &AcknowledgeNoticeRequest{}
 }
 
 // MarshalJSON implements the json.Marshaler interface.

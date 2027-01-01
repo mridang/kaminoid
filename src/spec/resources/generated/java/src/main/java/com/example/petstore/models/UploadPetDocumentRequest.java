@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -17,8 +18,8 @@ import java.time.OffsetDateTime;
 import javax.annotation.Nullable;
 
 /** UploadPetDocumentRequest. */
-
-@com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = UploadPetDocumentRequest.Builder.class)
+@com.fasterxml.jackson.databind.annotation.JsonDeserialize(
+    builder = UploadPetDocumentRequest.Builder.class)
 public class UploadPetDocumentRequest {
 
   /** Allowed values for the {@code documentType} property. */
@@ -70,54 +71,41 @@ public class UploadPetDocumentRequest {
           return b;
         }
       }
-      throw new IllegalArgumentException("Unexpected value '" + value + "' for enum DocumentTypeEnum");
+      throw new IllegalArgumentException(
+          "Unexpected value '" + value + "' for enum DocumentTypeEnum");
     }
   }
 
-  /**
-   * The {@code file} property.
-   */
+  /** The {@code file} property. */
   @JsonProperty("file")
   public final InputStream file;
 
-  /**
-   * The {@code documentType} property.
-   */
+  /** The {@code documentType} property. */
   @JsonProperty("documentType")
   @Nullable
   public final DocumentTypeEnum documentType;
 
-  /**
-   * The {@code notes} property.
-   */
+  /** The {@code notes} property. */
   @JsonProperty("notes")
   @Nullable
   public final String notes;
 
-  /**
-   * The {@code isPrimary} property.
-   */
+  /** The {@code isPrimary} property. */
   @JsonProperty("isPrimary")
   @Nullable
   public final Boolean isPrimary;
 
-  /**
-   * The {@code pageCount} property.
-   */
+  /** The {@code pageCount} property. */
   @JsonProperty("pageCount")
   @Nullable
   public final Long pageCount;
 
-  /**
-   * The {@code takenAt} property.
-   */
+  /** The {@code takenAt} property. */
   @JsonProperty("takenAt")
   @Nullable
   public final OffsetDateTime takenAt;
 
-  /**
-   * The {@code swatch} property.
-   */
+  /** The {@code swatch} property. */
   @JsonProperty("swatch")
   @Nullable
   public final Swatch swatch;
@@ -136,20 +124,13 @@ public class UploadPetDocumentRequest {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private UploadPetDocumentRequest(Builder builder) {
     builder.requireNullableProperties();
-    this.file =
-        java.util.Objects.requireNonNull(builder.file, "file is required");
-    this.documentType =
-        builder.documentType;
-    this.notes =
-        builder.notes;
-    this.isPrimary =
-        builder.isPrimary;
-    this.pageCount =
-        builder.pageCount;
-    this.takenAt =
-        builder.takenAt;
-    this.swatch =
-        builder.swatch;
+    this.file = java.util.Objects.requireNonNull(builder.file, "file is required");
+    this.documentType = builder.documentType;
+    this.notes = builder.notes;
+    this.isPrimary = builder.isPrimary;
+    this.pageCount = builder.pageCount;
+    this.takenAt = builder.takenAt;
+    this.swatch = builder.swatch;
   }
 
   /**
@@ -162,8 +143,8 @@ public class UploadPetDocumentRequest {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -205,7 +186,8 @@ public class UploadPetDocumentRequest {
      * @return this builder
      */
     @JsonProperty("file")
-    @com.fasterxml.jackson.annotation.JsonSetter(nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
+    @com.fasterxml.jackson.annotation.JsonSetter(
+        nulls = com.fasterxml.jackson.annotation.Nulls.FAIL)
     public Builder file(InputStream file) {
       this.file = file;
       return this;
@@ -284,8 +266,7 @@ public class UploadPetDocumentRequest {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -312,7 +293,13 @@ public class UploadPetDocumentRequest {
     if (!(o instanceof UploadPetDocumentRequest other)) {
       return false;
     }
-    return java.util.Objects.equals(this.file, other.file) && java.util.Objects.equals(this.documentType, other.documentType) && java.util.Objects.equals(this.notes, other.notes) && java.util.Objects.equals(this.isPrimary, other.isPrimary) && java.util.Objects.equals(this.pageCount, other.pageCount) && java.util.Objects.equals(this.takenAt, other.takenAt) && java.util.Objects.equals(this.swatch, other.swatch);
+    return java.util.Objects.equals(this.file, other.file)
+        && java.util.Objects.equals(this.documentType, other.documentType)
+        && java.util.Objects.equals(this.notes, other.notes)
+        && java.util.Objects.equals(this.isPrimary, other.isPrimary)
+        && java.util.Objects.equals(this.pageCount, other.pageCount)
+        && java.util.Objects.equals(this.takenAt, other.takenAt)
+        && java.util.Objects.equals(this.swatch, other.swatch);
   }
 
   @Override

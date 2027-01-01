@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -23,7 +25,7 @@ namespace PetstoreClient\Auth;
  * @category Class
  * @package  PetstoreClient
  */
-final readonly class AuthenticationChallenge
+final readonly class AuthenticationChallenge implements \Stringable
 {
     /** The characters of a token (RFC 9110), such as a scheme or the name of a parameter. */
     private const string TOKEN = self::LETTERS_AND_DIGITS . '!#$%&\'*+-.^_`|~';

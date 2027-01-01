@@ -97,5 +97,4 @@ defmodule PetstoreClient.Models.ParcelList do
       parcels: "[ParcelListParcelsItem]"
     }
   end
-
 end

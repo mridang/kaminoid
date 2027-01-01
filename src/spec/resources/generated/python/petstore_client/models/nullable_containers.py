@@ -9,31 +9,24 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int64
-from pydantic import StrictStr
-from typing import Dict
-from typing import List
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+from typing import Any, Callable, Dict, List, Optional
+
+from pydantic import ConfigDict, Field, SerializationInfo, StrictStr, model_serializer
+
+from petstore_client._types import ApiModel, Int64, hash_model
+
 
 class NullableContainers(ApiModel):
     """
     NullableContainers
     """
 
-    labels: Optional[Dict[str, StrictStr]] = Field(alias='labels')
-    tags: Optional[List[StrictStr]] = Field(default=None, alias='tags')
-    aliases: Optional[Dict[str, StrictStr]] = Field(default=None, alias='aliases')
-    counters: Dict[str, Int64] = Field(default_factory=lambda: {}, alias='counters')
+    labels: Optional[Dict[str, StrictStr]] = Field(alias="labels")
+    tags: Optional[List[StrictStr]] = Field(default=None, alias="tags")
+    aliases: Optional[Dict[str, StrictStr]] = Field(default=None, alias="aliases")
+    counters: Dict[str, Int64] = Field(default_factory=lambda: {}, alias="counters")
 
-    @model_serializer(mode='wrap')
+    @model_serializer(mode="wrap")
     def _write_required_nullable(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -44,7 +37,7 @@ class NullableContainers(ApiModel):
         (D222), must stay on the wire as an explicit null.
         """
         data = handler(self)
-        data.setdefault('labels' if info.by_alias else 'labels', None)
+        data.setdefault("labels" if info.by_alias else "labels", None)
         return data
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
@@ -60,26 +53,31 @@ class NullableContainers(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _NullableContainersDictRequired = typing.TypedDict(
-    '_NullableContainersDictRequired',
+    "_NullableContainersDictRequired",
     {
-        'labels': 'Optional[Dict[str, StrictStr]]',
-        'counters': 'Dict[str, Int64]',
+        "labels": "Optional[Dict[str, StrictStr]]",
+        "counters": "Dict[str, Int64]",
     },
 )
 
 _NullableContainersDictOptional = typing.TypedDict(
-    '_NullableContainersDictOptional',
+    "_NullableContainersDictOptional",
     {
-        'tags': 'Optional[List[StrictStr]]',
-        'aliases': 'Optional[Dict[str, StrictStr]]',
+        "tags": "Optional[List[StrictStr]]",
+        "aliases": "Optional[Dict[str, StrictStr]]",
     },
     total=False,
 )
 
-class NullableContainersDict(_NullableContainersDictRequired, _NullableContainersDictOptional):
+
+class NullableContainersDict(
+    _NullableContainersDictRequired, _NullableContainersDictOptional
+):
     """The dict form of :class:`NullableContainers`."""
+
 
 NullableContainers.model_rebuild(raise_errors=False)

@@ -23,7 +23,7 @@ import (
 type AdoptionStatusEnum string
 
 const (
-	AdoptionStatusEnumPending AdoptionStatusEnum = "pending"
+	AdoptionStatusEnumPending  AdoptionStatusEnum = "pending"
 	AdoptionStatusEnumApproved AdoptionStatusEnum = "approved"
 	AdoptionStatusEnumRejected AdoptionStatusEnum = "rejected"
 )
@@ -85,7 +85,7 @@ func (v AdoptionStatusEnum) MarshalJSON() ([]byte, error) {
 type AdoptionClassEnum string
 
 const (
-	AdoptionClassEnumEconomy AdoptionClassEnum = "economy"
+	AdoptionClassEnumEconomy  AdoptionClassEnum = "economy"
 	AdoptionClassEnumBusiness AdoptionClassEnum = "business"
 )
 
@@ -142,16 +142,16 @@ func (v AdoptionClassEnum) MarshalJSON() ([]byte, error) {
 }
 
 type Adoption struct {
-	Id uuid.UUID `json:"id"`
-	PetId int64 `json:"petId"`
-	AdoptedAt DateTime `json:"adoptedAt"`
-	HomeVisit bool `json:"homeVisit"`
-	Status AdoptionStatusEnum `json:"status"`
-	FeeUsd *float64 `json:"feeUsd,omitempty"`
-	Coverage *Coverage `json:"coverage,omitempty"`
-	Object *string `json:"object,omitempty"`
-	Type *string `json:"type,omitempty"`
-	Class *AdoptionClassEnum `json:"class,omitempty"`
+	Id        uuid.UUID          `json:"id"`
+	PetId     int64              `json:"petId"`
+	AdoptedAt DateTime           `json:"adoptedAt"`
+	HomeVisit bool               `json:"homeVisit"`
+	Status    AdoptionStatusEnum `json:"status"`
+	FeeUsd    *float64           `json:"feeUsd,omitempty"`
+	Coverage  *Coverage          `json:"coverage,omitempty"`
+	Object    *string            `json:"object,omitempty"`
+	Type      *string            `json:"type,omitempty"`
+	Class     *AdoptionClassEnum `json:"class,omitempty"`
 }
 
 // Equal reports whether this Adoption is value-equal to other.
@@ -267,12 +267,12 @@ func (o Adoption) WithoutClass() Adoption {
 func NewAdoption(id uuid.UUID, petId int64, adoptedAt DateTime, homeVisit bool, status AdoptionStatusEnum) *Adoption {
 	var defaultFeeUsd float64 = 0.5
 	return &Adoption{
-		Id: id,
-		PetId: petId,
+		Id:        id,
+		PetId:     petId,
 		AdoptedAt: adoptedAt,
 		HomeVisit: homeVisit,
-		Status: status,
-		FeeUsd: &defaultFeeUsd,
+		Status:    status,
+		FeeUsd:    &defaultFeeUsd,
 	}
 }
 

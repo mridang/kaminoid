@@ -12,6 +12,7 @@ from typing import Optional
 from petstore_client.api_http_response import ResponseHeaders
 from petstore_client.errors import OpenAPIException
 
+
 class SerializationException(OpenAPIException):
     """Exception raised when serialization or deserialization fails.
 
@@ -73,11 +74,11 @@ class SerializationException(OpenAPIException):
         body: Optional[str],
         method: str,
         path: str,
-    ) -> 'SerializationException':
+    ) -> "SerializationException":
         """Record the response this error could not decode; the SDK calls it where it decodes."""
         self._status_code = status_code
         self._response_headers = headers
         self._response_body = body
         self._request_method = method
-        self._request_path = path.split('?', 1)[0]
+        self._request_path = path.split("?", 1)[0]
         return self

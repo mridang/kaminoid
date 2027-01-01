@@ -9,6 +9,7 @@
 
 from enum import Enum
 
+
 class Bucket(int, Enum):
     """
     Bucket

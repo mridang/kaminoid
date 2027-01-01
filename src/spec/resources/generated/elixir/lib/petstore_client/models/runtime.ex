@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Runtime do
       path: "String.t()"
     }
   end
-
 end

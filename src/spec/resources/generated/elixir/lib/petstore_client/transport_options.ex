@@ -194,7 +194,8 @@ defmodule PetstoreClient.TransportOptions do
       masked = %{
         options
         | proxy: PetstoreClient.TransportOptions.redact_proxy(options.proxy),
-          default_headers: PetstoreClient.TransportOptions.redact_headers(options.default_headers),
+          default_headers:
+            PetstoreClient.TransportOptions.redact_headers(options.default_headers),
           req_options: PetstoreClient.TransportOptions.redact_req_options(options.req_options),
           content_decoders: Enum.map(options.content_decoders, fn {name, _decoder} -> name end)
       }
@@ -208,7 +209,8 @@ defmodule PetstoreClient.TransportOptions do
   def redact_proxy(proxy) when is_binary(proxy) do
     # The password after the colon is masked, and so is a user name that stands alone, which may
     # be a token; the rest of the URL stays as written.
-    with_user = Regex.replace(~r{\A([a-zA-Z][a-zA-Z0-9+.-]*://[^/@:]*):[^/@]*@}, proxy, "\\1:***@")
+    with_user =
+      Regex.replace(~r{\A([a-zA-Z][a-zA-Z0-9+.-]*://[^/@:]*):[^/@]*@}, proxy, "\\1:***@")
 
     Regex.replace(~r{\A([a-zA-Z][a-zA-Z0-9+.-]*://)[^/@:]+@}, with_user, "\\1***@")
   end
@@ -251,7 +253,14 @@ defmodule PetstoreClient.TransportOptions do
   defp sensitive_header?(name) do
     lowered = name |> to_string() |> String.downcase()
 
-    lowered in ["authorization", "cookie", "proxy-authenticate", "proxy-authorization", "set-cookie", "www-authenticate"] or
+    lowered in [
+      "authorization",
+      "cookie",
+      "proxy-authenticate",
+      "proxy-authorization",
+      "set-cookie",
+      "www-authenticate"
+    ] or
       String.contains?(lowered, ["key", "secret", "token"])
   end
 
@@ -314,11 +323,13 @@ defmodule PetstoreClient.TransportOptions do
     validate_header_name!(result.attempt_header, "attemptHeader")
 
     unless is_boolean(result.compress_requests) do
-      raise ArgumentError, "Invalid compressRequests: must be a boolean (got #{inspect(result.compress_requests)})"
+      raise ArgumentError,
+            "Invalid compressRequests: must be a boolean (got #{inspect(result.compress_requests)})"
     end
 
     unless is_boolean(result.http1_only) do
-      raise ArgumentError, "Invalid http1Only: must be a boolean (got #{inspect(result.http1_only)})"
+      raise ArgumentError,
+            "Invalid http1Only: must be a boolean (got #{inspect(result.http1_only)})"
     end
 
     unless is_atom(result.clock) and not is_nil(result.clock) do
@@ -330,7 +341,8 @@ defmodule PetstoreClient.TransportOptions do
       raise ArgumentError, "Invalid jitter: must be a boolean (got #{inspect(result.jitter)})"
     end
 
-    unless is_nil(result.idle_timeout) or (is_integer(result.idle_timeout) and result.idle_timeout >= 0) do
+    unless is_nil(result.idle_timeout) or
+             (is_integer(result.idle_timeout) and result.idle_timeout >= 0) do
       raise ArgumentError,
             "Invalid idleTimeout: must be a non-negative number of milliseconds (got #{inspect(result.idle_timeout)})"
     end
@@ -342,12 +354,14 @@ defmodule PetstoreClient.TransportOptions do
             "Invalid timeout: must be a positive number of milliseconds (got #{inspect(result.timeout)})"
     end
 
-    unless is_nil(result.max_response_bytes) or (is_integer(result.max_response_bytes) and result.max_response_bytes > 0) do
+    unless is_nil(result.max_response_bytes) or
+             (is_integer(result.max_response_bytes) and result.max_response_bytes > 0) do
       raise ArgumentError,
             "Invalid maxResponseBytes: must be a positive number of bytes (got #{inspect(result.max_response_bytes)})"
     end
 
-    unless is_nil(result.max_redirects) or (is_integer(result.max_redirects) and result.max_redirects >= 0) do
+    unless is_nil(result.max_redirects) or
+             (is_integer(result.max_redirects) and result.max_redirects >= 0) do
       raise ArgumentError,
             "Invalid maxRedirects: must be a non-negative integer (got #{inspect(result.max_redirects)})"
     end
@@ -374,7 +388,8 @@ defmodule PetstoreClient.TransportOptions do
 
     validate_req_options!(result)
 
-    unless is_nil(result.cancellation_token) or is_struct(result.cancellation_token, PetstoreClient.CancellationToken) do
+    unless is_nil(result.cancellation_token) or
+             is_struct(result.cancellation_token, PetstoreClient.CancellationToken) do
       raise ArgumentError,
             "Invalid cancellation_token: must be a #{inspect(PetstoreClient.CancellationToken)} or nil (got #{inspect(result.cancellation_token)})"
     end
@@ -404,7 +419,8 @@ defmodule PetstoreClient.TransportOptions do
   defp validate_content_decoders!(decoders) when is_list(decoders) or is_map(decoders) do
     Enum.reduce(decoders, [], fn {name, decoder}, acc ->
       unless is_function(decoder, 1) do
-        raise ArgumentError, "Invalid content decoder: must be a function of one argument (got #{inspect(decoder)})"
+        raise ArgumentError,
+              "Invalid content decoder: must be a function of one argument (got #{inspect(decoder)})"
       end
 
       key = validate_content_decoder_name!(name)
@@ -425,7 +441,8 @@ defmodule PetstoreClient.TransportOptions do
   defp validate_content_decoder_name!(name) do
     text = to_string(name)
 
-    if not Regex.match?(~r/\A[A-Za-z0-9!#$%&'*+\-.^_`|~]+\z/, text) or String.downcase(text) == "identity" do
+    if not Regex.match?(~r/\A[A-Za-z0-9!#$%&'*+\-.^_`|~]+\z/, text) or
+         String.downcase(text) == "identity" do
       raise ArgumentError,
             "Invalid content decoder name: must be an HTTP token other than identity (got '#{text}')"
     end
@@ -451,9 +468,11 @@ defmodule PetstoreClient.TransportOptions do
               "the SDK follows redirects itself (see follow_redirects and max_redirects)"
     end
 
-    supplied_connection? = Keyword.has_key?(req_options, :connect_options) or Keyword.has_key?(req_options, :finch)
+    supplied_connection? =
+      Keyword.has_key?(req_options, :connect_options) or Keyword.has_key?(req_options, :finch)
 
-    if supplied_connection? and (result.proxy != nil or result.ca_cert_path != nil or result.verify_ssl == false) do
+    if supplied_connection? and
+         (result.proxy != nil or result.ca_cert_path != nil or result.verify_ssl == false) do
       raise ArgumentError,
             "A supplied Req connection owns its proxy and TLS settings; " <>
               "do not combine it with proxy, ca_cert_path or verify_ssl: false"

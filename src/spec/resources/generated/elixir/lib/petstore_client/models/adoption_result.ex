@@ -15,11 +15,11 @@ defmodule PetstoreClient.Models.AdoptionResult do
   @type t :: term()
 
   @doc "List of types defined in oneOf (OpenAPI v3)."
-  @spec openapi_one_of() :: [:"ApprovedAdoption" | :"RejectedAdoption", ...]
+  @spec openapi_one_of() :: [:ApprovedAdoption | :RejectedAdoption, ...]
   def openapi_one_of do
     [
-      :"ApprovedAdoption",
-      :"RejectedAdoption"
+      :ApprovedAdoption,
+      :RejectedAdoption
     ]
   end
 
@@ -38,8 +38,10 @@ defmodule PetstoreClient.Models.AdoptionResult do
   Wraps a `ApprovedAdoption` as a `AdoptionResult`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_approved_adoption(PetstoreClient.Models.ApprovedAdoption.t()) :: PetstoreClient.Models.ApprovedAdoption.t()
-  def from_approved_adoption(%{__struct__: PetstoreClient.Models.ApprovedAdoption} = value), do: value
+  @spec from_approved_adoption(PetstoreClient.Models.ApprovedAdoption.t()) ::
+          PetstoreClient.Models.ApprovedAdoption.t()
+  def from_approved_adoption(%{__struct__: PetstoreClient.Models.ApprovedAdoption} = value),
+    do: value
 
   def from_approved_adoption(value) do
     raise ArgumentError,
@@ -63,8 +65,10 @@ defmodule PetstoreClient.Models.AdoptionResult do
   Wraps a `RejectedAdoption` as a `AdoptionResult`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_rejected_adoption(PetstoreClient.Models.RejectedAdoption.t()) :: PetstoreClient.Models.RejectedAdoption.t()
-  def from_rejected_adoption(%{__struct__: PetstoreClient.Models.RejectedAdoption} = value), do: value
+  @spec from_rejected_adoption(PetstoreClient.Models.RejectedAdoption.t()) ::
+          PetstoreClient.Models.RejectedAdoption.t()
+  def from_rejected_adoption(%{__struct__: PetstoreClient.Models.RejectedAdoption} = value),
+    do: value
 
   def from_rejected_adoption(value) do
     raise ArgumentError,
@@ -90,7 +94,7 @@ defmodule PetstoreClient.Models.AdoptionResult do
   # other non-nil value is a wire-shape failure, not a raw Access error.
   def build(data) when not is_map(data) and not is_nil(data) do
     raise PetstoreClient.Errors.SerializationException,
-          message: "Expected a JSON object for AdoptionResult, got #{inspect(data)}"
+      message: "Expected a JSON object for AdoptionResult, got #{inspect(data)}"
   end
 
   def build(data) do
@@ -119,9 +123,9 @@ defmodule PetstoreClient.Models.AdoptionResult do
     # instead of silently building an off-union type.
     unless klass_name in openapi_one_of() do
       raise PetstoreClient.Errors.SerializationException,
-            message:
-              "Discriminator '#{discriminator_value}' for AdoptionResult resolves to " <>
-                "'#{klass_name}', which is not listed in oneOf"
+        message:
+          "Discriminator '#{discriminator_value}' for AdoptionResult resolves to " <>
+            "'#{klass_name}', which is not listed in oneOf"
     end
 
     PetstoreClient.ObjectSerializer.convert_to_type(data, to_string(klass_name))

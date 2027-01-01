@@ -9,13 +9,14 @@
 
 from enum import Enum
 
+
 class DossierMode(str, Enum):
     """
     DossierMode
     """
 
-    DEFAULT = 'default'
-    STRICT = 'strict'
+    DEFAULT = "default"
+    STRICT = "strict"
 
     def __str__(self) -> str:
         """The wire value, so interpolating a member gives the text the server sees."""

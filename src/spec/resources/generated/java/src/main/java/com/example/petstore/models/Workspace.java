@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -15,7 +16,6 @@ import com.fasterxml.jackson.annotation.JsonValue;
 import javax.annotation.Nullable;
 
 /** Workspace. */
-
 @com.fasterxml.jackson.databind.annotation.JsonDeserialize(builder = Workspace.Builder.class)
 public class Workspace {
 
@@ -70,100 +70,72 @@ public class Workspace {
     }
   }
 
-  /**
-   * The {@code accept} property.
-   */
+  /** The {@code accept} property. */
   @JsonProperty("accept")
   @Nullable
   public final String accept;
 
-  /**
-   * The {@code attachment} property.
-   */
+  /** The {@code attachment} property. */
   @JsonProperty("attachment")
   @Nullable
   public final File attachment;
 
-  /**
-   * The {@code worker} property.
-   */
+  /** The {@code worker} property. */
   @JsonProperty("worker")
   @Nullable
   public final ModelThread worker;
 
-  /**
-   * The {@code stage} property.
-   */
+  /** The {@code stage} property. */
   @JsonProperty("stage")
   @Nullable
   public final Environment stage;
 
-  /**
-   * The {@code fallback} property.
-   */
+  /** The {@code fallback} property. */
   @JsonProperty("fallback")
   @Nullable
   public final ModelDefault fallback;
 
-  /**
-   * The {@code channels} property.
-   */
+  /** The {@code channels} property. */
   @JsonProperty("channels")
   @Nullable
   public final WorkspaceChannels channels;
 
-  /**
-   * The {@code span} property.
-   */
+  /** The {@code span} property. */
   @JsonProperty("span")
   @Nullable
   public final Range span;
 
-  /**
-   * The {@code route} property.
-   */
+  /** The {@code route} property. */
   @JsonProperty("route")
   @Nullable
   public final Network route;
 
-  /**
-   * The {@code parcels} property.
-   */
+  /** The {@code parcels} property. */
   @JsonProperty("parcels")
   @Nullable
   public final ParcelList parcels;
 
-  /**
-   * The {@code seal} property.
-   */
+  /** The {@code seal} property. */
   @JsonProperty("seal")
   @Nullable
   public final ParcelSeal seal;
 
-  /**
-   * The {@code engine} property.
-   */
+  /** The {@code engine} property. */
   @JsonProperty("engine")
   @Nullable
   public final ModelRuntime engine;
 
-  /**
-   * The {@code host} property.
-   */
+  /** The {@code host} property. */
   @JsonProperty("host")
   @Nullable
   public final Platform host;
 
-  /**
-   * The {@code IPAM} property.
-   */
+  /** The {@code IPAM} property. */
   @JsonProperty("IPAM")
   @Nullable
   public final IPAM IPAM;
 
-  /**
-   * The {@code outcome} property.
-   */
+  /** The {@code outcome} property. */
   @JsonProperty("outcome")
   @Nullable
   public final OutcomeEnum outcome;
@@ -178,34 +150,20 @@ public class Workspace {
    * unmodifiable one, so the instance never shares a list with its caller. */
   private Workspace(Builder builder) {
     builder.requireNullableProperties();
-    this.accept =
-        builder.accept;
-    this.attachment =
-        builder.attachment;
-    this.worker =
-        builder.worker;
-    this.stage =
-        builder.stage;
-    this.fallback =
-        builder.fallback;
-    this.channels =
-        builder.channels;
-    this.span =
-        builder.span;
-    this.route =
-        builder.route;
-    this.parcels =
-        builder.parcels;
-    this.seal =
-        builder.seal;
-    this.engine =
-        builder.engine;
-    this.host =
-        builder.host;
-    this.IPAM =
-        builder.IPAM;
-    this.outcome =
-        builder.outcome;
+    this.accept = builder.accept;
+    this.attachment = builder.attachment;
+    this.worker = builder.worker;
+    this.stage = builder.stage;
+    this.fallback = builder.fallback;
+    this.channels = builder.channels;
+    this.span = builder.span;
+    this.route = builder.route;
+    this.parcels = builder.parcels;
+    this.seal = builder.seal;
+    this.engine = builder.engine;
+    this.host = builder.host;
+    this.IPAM = builder.IPAM;
+    this.outcome = builder.outcome;
   }
 
   /**
@@ -218,8 +176,8 @@ public class Workspace {
   }
 
   /**
-   * Creates a builder that starts from this instance, so a copy with one property changed is
-   * {@code instance.toBuilder().property(value).build()}.
+   * Creates a builder that starts from this instance, so a copy with one property changed is {@code
+   * instance.toBuilder().property(value).build()}.
    *
    * @return a new builder holding this instance's properties
    */
@@ -437,8 +395,7 @@ public class Workspace {
     }
 
     /* A required nullable property accepts null but not silence, so it must have been set. */
-    void requireNullableProperties() {
-    }
+    void requireNullableProperties() {}
 
     /**
      * Builds the instance.
@@ -465,12 +422,39 @@ public class Workspace {
     if (!(o instanceof Workspace other)) {
       return false;
     }
-    return java.util.Objects.equals(this.accept, other.accept) && java.util.Objects.equals(this.attachment, other.attachment) && java.util.Objects.equals(this.worker, other.worker) && java.util.Objects.equals(this.stage, other.stage) && java.util.Objects.equals(this.fallback, other.fallback) && java.util.Objects.equals(this.channels, other.channels) && java.util.Objects.equals(this.span, other.span) && java.util.Objects.equals(this.route, other.route) && java.util.Objects.equals(this.parcels, other.parcels) && java.util.Objects.equals(this.seal, other.seal) && java.util.Objects.equals(this.engine, other.engine) && java.util.Objects.equals(this.host, other.host) && java.util.Objects.equals(this.IPAM, other.IPAM) && java.util.Objects.equals(this.outcome, other.outcome);
+    return java.util.Objects.equals(this.accept, other.accept)
+        && java.util.Objects.equals(this.attachment, other.attachment)
+        && java.util.Objects.equals(this.worker, other.worker)
+        && java.util.Objects.equals(this.stage, other.stage)
+        && java.util.Objects.equals(this.fallback, other.fallback)
+        && java.util.Objects.equals(this.channels, other.channels)
+        && java.util.Objects.equals(this.span, other.span)
+        && java.util.Objects.equals(this.route, other.route)
+        && java.util.Objects.equals(this.parcels, other.parcels)
+        && java.util.Objects.equals(this.seal, other.seal)
+        && java.util.Objects.equals(this.engine, other.engine)
+        && java.util.Objects.equals(this.host, other.host)
+        && java.util.Objects.equals(this.IPAM, other.IPAM)
+        && java.util.Objects.equals(this.outcome, other.outcome);
   }
 
   @Override
   public int hashCode() {
-    return java.util.Objects.hash(accept, attachment, worker, stage, fallback, channels, span, route, parcels, seal, engine, host, IPAM, outcome);
+    return java.util.Objects.hash(
+        accept,
+        attachment,
+        worker,
+        stage,
+        fallback,
+        channels,
+        span,
+        route,
+        parcels,
+        seal,
+        engine,
+        host,
+        IPAM,
+        outcome);
   }
 
   @Override

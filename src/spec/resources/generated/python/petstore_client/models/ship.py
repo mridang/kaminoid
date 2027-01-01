@@ -9,27 +9,22 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int32
-from pydantic import StrictStr
 from typing import Optional
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import Int32, hash_model
 from petstore_client.models.vessel import Vessel
-from decimal import Decimal
-from enum import Enum
+
 
 class Ship(Vessel):
     """
     Ship
     """
 
-    vessel_type: Optional[StrictStr] = Field(default="ship", alias='vesselType')
-    registration: StrictStr = Field(alias='registration')
-    tonnage: Int32 = Field(alias='tonnage')
+    vessel_type: Optional[StrictStr] = Field(default="ship", alias="vesselType")
+    registration: StrictStr = Field(alias="registration")
+    tonnage: Int32 = Field(alias="tonnage")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -44,26 +39,29 @@ class Ship(Vessel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _ShipDictRequired = typing.TypedDict(
-    '_ShipDictRequired',
+    "_ShipDictRequired",
     {
-        'registration': 'StrictStr',
-        'tonnage': 'Int32',
+        "registration": "StrictStr",
+        "tonnage": "Int32",
     },
 )
 
 _ShipDictOptional = typing.TypedDict(
-    '_ShipDictOptional',
+    "_ShipDictOptional",
     {
-        'vesselType': 'Optional[StrictStr]',
+        "vesselType": "Optional[StrictStr]",
     },
     total=False,
 )
 
+
 class ShipDict(_ShipDictRequired, _ShipDictOptional):
     """The dict form of :class:`Ship`."""
+
 
 from petstore_client.models.vessel import Vessel
 

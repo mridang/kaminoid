@@ -17,7 +17,7 @@ import (
 
 // Employee is a model class generated from the OpenAPI schema.
 type Employee struct {
-	Name string `json:"name"`
+	Name       string      `json:"name"`
 	Department *Department `json:"department,omitempty"`
 }
 

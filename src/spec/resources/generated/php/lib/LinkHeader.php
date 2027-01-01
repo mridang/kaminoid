@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -63,7 +65,7 @@ final class LinkHeader
         $i = 0;
         $n = strlen($header);
         while ($i < $n) {
-            while ($i < $n && ($header[$i] === ' ' || $header[$i] === "\t" || $header[$i] === ',')) {
+            while ($i < $n && (in_array($header[$i], [' ', "\t", ','], true))) {
                 $i++;
             }
             if ($i >= $n) {
@@ -97,7 +99,7 @@ final class LinkHeader
                     $i++;
                 }
                 $nameStart = $i;
-                while ($i < $n && strpos("=;, \t", $header[$i]) === false) {
+                while ($i < $n && !str_contains("=;, \t", $header[$i])) {
                     $i++;
                 }
                 $name = strtolower(substr($header, $nameStart, $i - $nameStart));
@@ -115,7 +117,7 @@ final class LinkHeader
                         }
                         $i++;
                     } else {
-                        while ($i < $n && strpos(";, \t", $header[$i]) === false) {
+                        while ($i < $n && !str_contains(";, \t", $header[$i])) {
                             $value .= $header[$i];
                             $i++;
                         }

@@ -17,18 +17,18 @@ defmodule PetstoreClient.Models.Separator do
   """
 
   @typedoc "One of the allowed enum atoms for Separator."
-  @type t :: :"space_1" | :"value_0040_0040" | :"a_b" | :"a_b_2"
+  @type t :: :space_1 | :value_0040_0040 | :a_b | :a_b_2
   @doc "Represents the value \" \"."
-  def space_1, do: :"space_1"
+  def space_1, do: :space_1
 
   @doc "Represents the value \"@@\"."
-  def value_0040_0040, do: :"value_0040_0040"
+  def value_0040_0040, do: :value_0040_0040
 
   @doc "Represents the value \"a-b\"."
-  def a_b, do: :"a_b"
+  def a_b, do: :a_b
 
   @doc "Represents the value \"a_b\"."
-  def a_b_2, do: :"a_b_2"
+  def a_b_2, do: :a_b_2
 
   @doc "All allowed values as atoms."
   @spec all_values() :: [t(), ...]
@@ -38,10 +38,10 @@ defmodule PetstoreClient.Models.Separator do
 
   @doc "Map an atom to its wire string value."
   @spec value(t()) :: String.t()
-  def value(:"space_1"), do: " "
-  def value(:"value_0040_0040"), do: "@@"
-  def value(:"a_b"), do: "a-b"
-  def value(:"a_b_2"), do: "a_b"
+  def value(:space_1), do: " "
+  def value(:value_0040_0040), do: "@@"
+  def value(:a_b), do: "a-b"
+  def value(:a_b_2), do: "a_b"
 
   @doc """
   Map a wire value back to its atom — the inverse of `value/1`.
@@ -53,9 +53,9 @@ defmodule PetstoreClient.Models.Separator do
   the caller can raise instead of minting an arbitrary atom.
   """
   @spec from_value(term()) :: t() | {:error, term()}
-  def from_value(" "), do: :"space_1"
-  def from_value("@@"), do: :"value_0040_0040"
-  def from_value("a-b"), do: :"a_b"
-  def from_value("a_b"), do: :"a_b_2"
+  def from_value(" "), do: :space_1
+  def from_value("@@"), do: :value_0040_0040
+  def from_value("a-b"), do: :a_b
+  def from_value("a_b"), do: :a_b_2
   def from_value(value), do: {:error, value}
 end

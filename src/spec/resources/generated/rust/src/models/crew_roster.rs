@@ -18,10 +18,8 @@ pub struct CrewRoster {
 
 impl CrewRoster {
     /// Creates a new CrewRoster instance with required parameters.
-    pub fn new(names: Vec<String>, ) -> Self {
-        Self {
-            names,
-        }
+    pub fn new(names: Vec<String>) -> Self {
+        Self { names }
     }
 
     /// Returns this value with `names` replaced, every other field kept.

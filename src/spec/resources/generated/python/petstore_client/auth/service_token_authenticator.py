@@ -13,6 +13,7 @@ from .bearer_authenticator import BearerAuthenticator
 from petstore_client.auth._credentials import resolve_credential
 from petstore_client.secret_string import SecretString
 
+
 class ServiceTokenAuthenticator(BearerAuthenticator):
     """Scheme-specific authenticator for the serviceToken security scheme.
 
@@ -36,8 +37,10 @@ class ServiceTokenAuthenticator(BearerAuthenticator):
     ) -> None:
         if token_provider is not None:
             if token is not None:
-                raise ValueError('Pass either token or token_provider, not both')
+                raise ValueError("Pass either token or token_provider, not both")
             super().__init__(host, token_provider=token_provider)
             return
-        token = resolve_credential(token, 'SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN', 'token')
+        token = resolve_credential(
+            token, "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN", "token"
+        )
         super().__init__(host, token)

@@ -55,41 +55,103 @@ class FormatDefaults {
   /// Creates a [FormatDefaults] from a JSON map.
   factory FormatDefaults.fromJson(Map<String, dynamic> json) {
     try {
-    return FormatDefaults(
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+      return FormatDefaults(
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      identifier: json.containsKey('identifier') ? decodeAt('identifier', () => json['identifier'] != null ? UuidValue.fromString(json['identifier'] as String) : null) : UuidValue.fromString('3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f'),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        identifier: json.containsKey('identifier')
+            ? decodeAt(
+                'identifier',
+                () => json['identifier'] != null
+                    ? UuidValue.fromString(json['identifier'] as String)
+                    : null,
+              )
+            : UuidValue.fromString('3f2a9c1e-5b7d-4e8a-9c0d-1a2b3c4d5e6f'),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      homepage: json.containsKey('homepage') ? decodeAt('homepage', () => json['homepage'] != null ? parseUri(json['homepage'] as String) : null) : 'https://example.com/start',
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        homepage: json.containsKey('homepage')
+            ? decodeAt(
+                'homepage',
+                () => json['homepage'] != null
+                    ? parseUri(json['homepage'] as String)
+                    : null,
+              )
+            : 'https://example.com/start',
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      alarm: json.containsKey('alarm') ? decodeAt('alarm', () => json['alarm'] as String?) : '08:30:15',
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        alarm: json.containsKey('alarm')
+            ? decodeAt('alarm', () => json['alarm'] as String?)
+            : '08:30:15',
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      interval: json.containsKey('interval') ? decodeAt('interval', () => json['interval'] != null ? parseProtobufDuration(json['interval'] as String) : null) : const Duration(microseconds: 5400000000),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        interval: json.containsKey('interval')
+            ? decodeAt(
+                'interval',
+                () => json['interval'] != null
+                    ? parseProtobufDuration(json['interval'] as String)
+                    : null,
+              )
+            : const Duration(microseconds: 5400000000),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      token: json.containsKey('token') ? decodeAt('token', () => json['token'] != null ? decodeBase64(json['token'] as String) : null) : Uint8List.fromList([104, 101, 108, 108, 111]),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        token: json.containsKey('token')
+            ? decodeAt(
+                'token',
+                () => json['token'] != null
+                    ? decodeBase64(json['token'] as String)
+                    : null,
+              )
+            : Uint8List.fromList([104, 101, 108, 108, 111]),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      gateway: json.containsKey('gateway') ? decodeAt('gateway', () => json['gateway'] != null ? parseIpv4Address(json['gateway'] as String) : null) : '192.0.2.1',
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        gateway: json.containsKey('gateway')
+            ? decodeAt(
+                'gateway',
+                () => json['gateway'] != null
+                    ? parseIpv4Address(json['gateway'] as String)
+                    : null,
+              )
+            : '192.0.2.1',
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      relay: json.containsKey('relay') ? decodeAt('relay', () => json['relay'] != null ? parseIpv6Address(json['relay'] as String) : null) : '2001:db8::1',
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        relay: json.containsKey('relay')
+            ? decodeAt(
+                'relay',
+                () => json['relay'] != null
+                    ? parseIpv6Address(json['relay'] as String)
+                    : null,
+              )
+            : '2001:db8::1',
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      fee: json.containsKey('fee') ? decodeAt('fee', () => readDecimalOrNull(json, 'fee')) : Decimal.parse('12.5'),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        fee: json.containsKey('fee')
+            ? decodeAt('fee', () => readDecimalOrNull(json, 'fee'))
+            : Decimal.parse('12.5'),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      total: json.containsKey('total') ? decodeAt('total', () => parseDecimalStringOrNull(json['total'])) : Decimal.parse('7.25'),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        total: json.containsKey('total')
+            ? decodeAt('total', () => parseDecimalStringOrNull(json['total']))
+            : Decimal.parse('7.25'),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      createdOn: json.containsKey('createdOn') ? decodeAt('createdOn', () => json['createdOn'] != null ? parseDate(json['createdOn'] as String) : null) : DateTime.parse('2024-01-02'),
-      /* A schema `default` fills in only when the key is OMITTED; an explicit
+        createdOn: json.containsKey('createdOn')
+            ? decodeAt(
+                'createdOn',
+                () => json['createdOn'] != null
+                    ? parseDate(json['createdOn'] as String)
+                    : null,
+              )
+            : DateTime.parse('2024-01-02'),
+        /* A schema `default` fills in only when the key is OMITTED; an explicit
          `null` is a provided value and is kept. */
-      createdAt: json.containsKey('createdAt') ? decodeAt('createdAt', () => json['createdAt'] != null ? parseDateTime(json['createdAt'] as String) : null) : DateTime.parse('2024-01-02T03:04:05Z'),
-    );
+        createdAt: json.containsKey('createdAt')
+            ? decodeAt(
+                'createdAt',
+                () => json['createdAt'] != null
+                    ? parseDateTime(json['createdAt'] as String)
+                    : null,
+              )
+            : DateTime.parse('2024-01-02T03:04:05Z'),
+      );
     } on TypeError catch (e) {
       throw invalidValue('FormatDefaults', e);
     }
@@ -194,12 +256,25 @@ class FormatDefaults {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([identifier, homepage, alarm, interval, const DeepCollectionEquality().hash(token), gateway, relay, fee, total, createdOn, createdAt]);
+  int get hashCode => Object.hashAll([
+    identifier,
+    homepage,
+    alarm,
+    interval,
+    const DeepCollectionEquality().hash(token),
+    gateway,
+    relay,
+    fee,
+    total,
+    createdOn,
+    createdAt,
+  ]);
 
   /// Dumps every field; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'FormatDefaults(identifier: $identifier, homepage: $homepage, alarm: $alarm, interval: $interval, token: $token, gateway: $gateway, relay: $relay, fee: $fee, total: $total, createdOn: $createdOn, createdAt: $createdAt)';
+  String toString() =>
+      'FormatDefaults(identifier: $identifier, homepage: $homepage, alarm: $alarm, interval: $interval, token: $token, gateway: $gateway, relay: $relay, fee: $fee, total: $total, createdOn: $createdOn, createdAt: $createdAt)';
 }

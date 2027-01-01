@@ -12,35 +12,31 @@
 
 package com.example.petstore.models
 
-import java.time.OffsetDateTime
-import kotlin.uuid.Uuid
 import com.example.petstore.Base64ByteArraySerializer
 import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
+import java.time.OffsetDateTime
+import kotlin.uuid.Uuid
 
 @Serializable
 data class ApprovedAdoption(
-  /**
-   * The `outcome` property.
-   */
-  @SerialName("outcome")
-  val outcome: String = "approved",
-  /**
-   * The `adoptionId` property.
-   */
-  @SerialName("adoptionId")
-  @Contextual
-  val adoptionId: Uuid,
-  /**
-   * The `approvedAt` property.
-   */
-  @SerialName("approvedAt")
-  @Contextual
-  val approvedAt: OffsetDateTime,
-) {
-}
+    /**
+     * The `outcome` property.
+     */
+    @SerialName("outcome")
+    val outcome: String = "approved",
+    /**
+     * The `adoptionId` property.
+     */
+    @SerialName("adoptionId")
+    @Contextual
+    val adoptionId: Uuid,
+    /**
+     * The `approvedAt` property.
+     */
+    @SerialName("approvedAt")
+    @Contextual
+    val approvedAt: OffsetDateTime,
+)

@@ -9,23 +9,20 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import List, Union
+
+from pydantic import ConfigDict, Field
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from typing import List
-from decimal import Decimal
-from enum import Enum
+
 
 class AddPetPhotosRequest(ApiModel):
     """
     AddPetPhotosRequest
     """
 
-    files: List[bytes] = Field(alias='files')
-    metadata: PhotoMetadata = Field(alias='metadata')
+    files: List[bytes] = Field(alias="files")
+    metadata: PhotoMetadata = Field(alias="metadata")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -40,16 +37,17 @@ class AddPetPhotosRequest(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 if typing.TYPE_CHECKING:
     from petstore_client.models.photo_metadata import PhotoMetadataDict
 
 AddPetPhotosRequestDict = typing.TypedDict(
-    'AddPetPhotosRequestDict',
+    "AddPetPhotosRequestDict",
     {
-        'files': 'List[bytes]',
-        'metadata': 'Union[PhotoMetadata, PhotoMetadataDict]',
+        "files": "List[bytes]",
+        "metadata": "Union[PhotoMetadata, PhotoMetadataDict]",
     },
 )
 

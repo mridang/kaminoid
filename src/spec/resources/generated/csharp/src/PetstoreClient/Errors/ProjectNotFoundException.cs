@@ -69,7 +69,14 @@ public class ProjectNotFoundException : NotFoundException
         string? responseBody
     )
     {
-        return BuildDescribed(requestMethod, requestPath, statusCode, responseHeaders, responseBody, null);
+        return BuildDescribed(
+            requestMethod,
+            requestPath,
+            statusCode,
+            responseHeaders,
+            responseBody,
+            null
+        );
     }
 
     /// <summary>

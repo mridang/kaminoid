@@ -13,77 +13,76 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class DossierStep(
-  /**
-   * What the step produces
-   */
-  @SerialName("outputs")
-  val outputs: List<String>? = null,
-  /**
-   * The `gate` property.
-   */
-  @SerialName("gate")
-  val gate: DossierStepGate? = null,
-  /**
-   * What the step does
-   */
-  @SerialName("effect")
-  val effect: EffectEnum? = null,
-  /**
-   * The `kind` property.
-   */
-  @SerialName("kind")
-  val kind: DossierStepKind? = null,
-  /**
-   * The `verdict` property.
-   */
-  @SerialName("verdict")
-  val verdict: DossierVerdict? = null,
-  /**
-   * The `phase` property.
-   */
-  @SerialName("phase")
-  val phase: DossierStepKind? = null,
-  /**
-   * The `labels` property.
-   */
-  @SerialName("labels")
-  val labels: List<String>? = null,
-  /**
-   * The `mode` property.
-   */
-  @SerialName("mode")
-  val mode: DossierMode? = DossierMode.DEFAULT,
-  /**
-   * The `tag` property.
-   */
-  @SerialName("tag")
-  val tag: DossierTag? = null,
+    /**
+     * What the step produces
+     */
+    @SerialName("outputs")
+    val outputs: List<String>? = null,
+    /**
+     * The `gate` property.
+     */
+    @SerialName("gate")
+    val gate: DossierStepGate? = null,
+    /**
+     * What the step does
+     */
+    @SerialName("effect")
+    val effect: EffectEnum? = null,
+    /**
+     * The `kind` property.
+     */
+    @SerialName("kind")
+    val kind: DossierStepKind? = null,
+    /**
+     * The `verdict` property.
+     */
+    @SerialName("verdict")
+    val verdict: DossierVerdict? = null,
+    /**
+     * The `phase` property.
+     */
+    @SerialName("phase")
+    val phase: DossierStepKind? = null,
+    /**
+     * The `labels` property.
+     */
+    @SerialName("labels")
+    val labels: List<String>? = null,
+    /**
+     * The `mode` property.
+     */
+    @SerialName("mode")
+    val mode: DossierMode? = DossierMode.DEFAULT,
+    /**
+     * The `tag` property.
+     */
+    @SerialName("tag")
+    val tag: DossierTag? = null,
 ) {
+    @Serializable
+    enum class EffectEnum(
+        val value: String,
+    ) {
+        @SerialName("attach")
+        ATTACH("attach"),
 
-  @Serializable
-  enum class EffectEnum(val value: String) {
-    @SerialName("attach")
-    ATTACH("attach"),
-    @SerialName("detach")
-    DETACH("detach");
+        @SerialName("detach")
+        DETACH("detach"),
+        ;
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    companion object {
-      fun fromValue(value: String): EffectEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum EffectEnum")
+        companion object {
+            fun fromValue(value: String): EffectEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum EffectEnum")
+        }
     }
-  }
 }

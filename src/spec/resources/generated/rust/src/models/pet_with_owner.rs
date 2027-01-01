@@ -48,7 +48,9 @@ impl<'de> serde::Deserialize<'de> for PetWithOwnerStatusEnum {
             "available" => Ok(PetWithOwnerStatusEnum::Available),
             "pending" => Ok(PetWithOwnerStatusEnum::Pending),
             "sold" => Ok(PetWithOwnerStatusEnum::Sold),
-            _ => Err(serde::de::Error::custom(format!("Unexpected value '{value}' for enum PetWithOwnerStatusEnum"))),
+            _ => Err(serde::de::Error::custom(format!(
+                "Unexpected value '{value}' for enum PetWithOwnerStatusEnum"
+            ))),
         }
     }
 }
@@ -69,7 +71,10 @@ pub struct PetWithOwner {
     pub name: String,
     #[serde(rename = "category", skip_serializing_if = "Option::is_none")]
     pub category: Option<Category>,
-    #[serde(rename = "photoUrls", serialize_with = "crate::object_serializer::sorted_set::serialize")]
+    #[serde(
+        rename = "photoUrls",
+        serialize_with = "crate::object_serializer::sorted_set::serialize"
+    )]
     pub photo_urls: std::collections::HashSet<String>,
     #[serde(rename = "tags", skip_serializing_if = "Option::is_none")]
     pub tags: Option<Vec<Tag>>,
@@ -81,7 +86,12 @@ pub struct PetWithOwner {
     pub location: Option<GeoPoint>,
     /// Absolute URL to the pet's public profile page
     /// Example: `https://example.com/pets/fido`
-    #[serde(rename = "homepageUrl", skip_serializing_if = "Option::is_none", default, deserialize_with = "crate::object_serializer::absolute_uri::option")]
+    #[serde(
+        rename = "homepageUrl",
+        skip_serializing_if = "Option::is_none",
+        default,
+        deserialize_with = "crate::object_serializer::absolute_uri::option"
+    )]
     pub homepage_url: Option<String>,
     /// Optionally-relative thumbnail location
     /// Example: `/assets/thumb-fido.png`
@@ -106,7 +116,11 @@ pub struct PetWithOwner {
 
 impl PetWithOwner {
     /// Creates a new PetWithOwner instance with required parameters.
-    pub fn new(name: String, photo_urls: std::collections::HashSet<String>, owner_name: String, ) -> Self {
+    pub fn new(
+        name: String,
+        photo_urls: std::collections::HashSet<String>,
+        owner_name: String,
+    ) -> Self {
         Self {
             name,
             photo_urls,

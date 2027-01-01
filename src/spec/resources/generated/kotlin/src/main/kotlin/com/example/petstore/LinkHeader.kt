@@ -81,7 +81,13 @@ internal object LinkHeader {
                 i = end
                 if (name == "rel" && !seenRel) {
                     seenRel = true
-                    relations.addAll(value.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.map { it.lowercase() })
+                    relations.addAll(
+                        value
+                            .trim()
+                            .split(Regex("\\s+"))
+                            .filter { it.isNotEmpty() }
+                            .map { it.lowercase() },
+                    )
                 }
             }
         }

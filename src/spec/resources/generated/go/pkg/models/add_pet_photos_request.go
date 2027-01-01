@@ -18,7 +18,7 @@ import (
 
 // AddPetPhotosRequest is a model class generated from the OpenAPI schema.
 type AddPetPhotosRequest struct {
-	Files []io.Reader `json:"files"`
+	Files    []io.Reader   `json:"files"`
 	Metadata PhotoMetadata `json:"metadata"`
 }
 
@@ -56,7 +56,7 @@ func (o AddPetPhotosRequest) WithMetadata(value PhotoMetadata) AddPetPhotosReque
 // NewAddPetPhotosRequest creates a new AddPetPhotosRequest instance.
 func NewAddPetPhotosRequest(files []io.Reader, metadata PhotoMetadata) *AddPetPhotosRequest {
 	return &AddPetPhotosRequest{
-		Files: files,
+		Files:    files,
 		Metadata: metadata,
 	}
 }

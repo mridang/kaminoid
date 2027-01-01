@@ -9,9 +9,6 @@
 
 package com.example.petstore
 
-import kotlin.time.Duration
-import kotlin.time.Instant
-import kotlin.time.TimeMark
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -19,6 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration
+import kotlin.time.Instant
+import kotlin.time.TimeMark
 
 /**
  * A hand-written [Clock] for tests. It moves only when the test advances it or the SDK waits on it,
@@ -26,15 +26,22 @@ import kotlinx.coroutines.withTimeout
  * [sleeps], in order. A deadline the SDK sets (an idle timeout or a response header wait) is not a
  * wait: it expires when the test advances the clock past it, and it is not recorded in [sleeps].
  */
-internal class FakeClock : Clock, DeadlineClock {
+internal class FakeClock :
+    Clock,
+    DeadlineClock {
     private val lock = Any()
-    private var current: Instant = kotlin.time.Clock.System.now()
+    private var current: Instant =
+        kotlin.time.Clock.System
+            .now()
     private var monotonic: Duration = Duration.ZERO
     private val deadlines = mutableListOf<Deadline>()
     private val pending = MutableStateFlow(0)
 
     /** A deadline the SDK set: it expires once the monotonic time reaches [due]. */
-    private class Deadline(val due: Duration, val expired: CompletableDeferred<Unit>)
+    private class Deadline(
+        val due: Duration,
+        val expired: CompletableDeferred<Unit>,
+    )
 
     /** The waits the SDK made, in order, in milliseconds. */
     val sleeps: MutableList<Long> = mutableListOf()
@@ -78,7 +85,10 @@ internal class FakeClock : Clock, DeadlineClock {
         advance(wait)
     }
 
-    override suspend fun <T> withDeadlineOrNull(duration: Duration, block: suspend () -> T): T? {
+    override suspend fun <T> withDeadlineOrNull(
+        duration: Duration,
+        block: suspend () -> T,
+    ): T? {
         val expired = CompletableDeferred<Unit>()
         val entry =
             synchronized(lock) {
@@ -90,7 +100,11 @@ internal class FakeClock : Clock, DeadlineClock {
         try {
             return coroutineScope<T?> {
                 val worker = async { block() }
-                val watch = launch { expired.await(); worker.cancel() }
+                val watch =
+                    launch {
+                        expired.await()
+                        worker.cancel()
+                    }
                 try {
                     worker.await()
                 } catch (e: kotlinx.coroutines.CancellationException) {

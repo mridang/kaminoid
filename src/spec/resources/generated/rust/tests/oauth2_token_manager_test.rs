@@ -15,17 +15,17 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use petstore::api_client::{ApiClient, RequestBody, RequestOptions};
-use petstore::{Clock, SystemClock};
 use petstore::api_http_response::ApiHttpResponse;
-use petstore::auth::oauth::{OAuth2Token, OAuth2TokenManager, TokenListener};
 use petstore::auth::oauth::{
     DeviceAuthDeviceAuthorizationAuthenticator, DeviceAuthorization,
     OAuth2DeviceAuthorizationAuthenticator,
 };
+use petstore::auth::oauth::{OAuth2Token, OAuth2TokenManager, TokenListener};
 use petstore::auth::Authenticator;
 use petstore::OAuth2AuthorizationCodeException;
-use petstore::{OAuth2ServerException, OAuth2TokenException, SecretString};
 use petstore::{ApiException, ConfigurationException, NetworkException, NetworkTimeoutException};
+use petstore::{Clock, SystemClock};
+use petstore::{OAuth2ServerException, OAuth2TokenException, SecretString};
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
@@ -51,7 +51,9 @@ struct FakeClock {
 impl FakeClock {
     fn new() -> Self {
         Self {
-            wall: Mutex::new(std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000)),
+            wall: Mutex::new(
+                std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000),
+            ),
             origin: std::time::Instant::now(),
             elapsed: Mutex::new(std::time::Duration::ZERO),
         }
@@ -81,7 +83,10 @@ impl Clock for FakeClock {
         self.origin + *self.elapsed.lock().unwrap()
     }
 
-    fn sleep(&self, duration: std::time::Duration) -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
+    fn sleep(
+        &self,
+        duration: std::time::Duration,
+    ) -> Pin<Box<dyn Future<Output = ()> + Send + 'static>> {
         self.advance(duration);
         Box::pin(std::future::ready(()))
     }
@@ -112,7 +117,11 @@ impl FakeApiClient {
 
     fn enqueue(&self, body: &str, status_code: u16) {
         let mut responses = self.responses.lock().unwrap();
-        responses.push(Ok(ApiHttpResponse::new(status_code, body.to_string(), petstore::ResponseHeaders::default())));
+        responses.push(Ok(ApiHttpResponse::new(
+            status_code,
+            body.to_string(),
+            petstore::ResponseHeaders::default(),
+        )));
     }
 
     fn enqueue_error(&self, error: BoxError) {
@@ -131,7 +140,13 @@ impl ApiClient for FakeApiClient {
         url: &str,
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         // Delegate so the no_redirect flag is captured (some callers go
         // through send_request directly, e.g. the OpenID Connect
         // authenticator's GET /.well-known/openid-configuration discovery).
@@ -145,7 +160,13 @@ impl ApiClient for FakeApiClient {
         headers: &HashMap<String, String>,
         body: Option<&RequestBody>,
         options: &RequestOptions,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         {
             let mut last_url = self.last_url.lock().unwrap();
             *last_url = Some(url.to_string());
@@ -161,7 +182,10 @@ impl ApiClient for FakeApiClient {
             let mut last_body = self.last_body.lock().unwrap();
             *last_body = Some(sent_body.clone());
         }
-        self.requests.lock().unwrap().push((url.to_string(), sent_body));
+        self.requests
+            .lock()
+            .unwrap()
+            .push((url.to_string(), sent_body));
         self.sent_at.lock().unwrap().push(self.clock.instant());
         let response = {
             let mut responses = self.responses.lock().unwrap();
@@ -258,17 +282,26 @@ async fn an_injected_clock_decides_when_a_cached_token_expires() {
     params.insert("grant_type".to_string(), "client_credentials".to_string());
     let url = "https://auth.example.com/token";
 
-    let first = manager.get_access_token(url, &params).await.expect("should succeed");
+    let first = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
     assert_eq!("first", first);
     assert_eq!(1, client.requests().len());
 
     clock.advance(std::time::Duration::from_secs(29));
-    let cached = manager.get_access_token(url, &params).await.expect("should succeed");
+    let cached = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
     assert_eq!("first", cached);
     assert_eq!(1, client.requests().len());
 
     clock.advance(std::time::Duration::from_secs(2));
-    let fresh = manager.get_access_token(url, &params).await.expect("should succeed");
+    let fresh = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
     assert_eq!("second", fresh);
     assert_eq!(2, client.requests().len());
 }
@@ -286,18 +319,27 @@ async fn a_cached_token_expires_by_elapsed_time_so_a_step_of_the_wall_clock_chan
     params.insert("grant_type".to_string(), "client_credentials".to_string());
     let url = "https://auth.example.com/token";
 
-    let first = manager.get_access_token(url, &params).await.expect("should succeed");
+    let first = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
     assert_eq!("first", first);
 
     clock.step_wall_forward(std::time::Duration::from_secs(3600));
     clock.advance(std::time::Duration::from_secs(1));
-    let cached = manager.get_access_token(url, &params).await.expect("should succeed");
+    let cached = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
     assert_eq!("first", cached);
     assert_eq!(1, client.requests().len());
 
     clock.step_wall_back(std::time::Duration::from_secs(3600));
     clock.advance(std::time::Duration::from_secs(30));
-    let fresh = manager.get_access_token(url, &params).await.expect("should succeed");
+    let fresh = manager
+        .get_access_token(url, &params)
+        .await
+        .expect("should succeed");
     assert_eq!("second", fresh);
     assert_eq!(2, client.requests().len());
 }
@@ -353,8 +395,14 @@ async fn expires_in_of_zero_is_stale_at_once() {
 /* bhv: authoauthtwotokenmgr017 */
 async fn ignores_non_string_refresh_token() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"t1","refresh_token":"held","expires_in":0}"#, 200);
-    client.enqueue(r#"{"access_token":"t2","refresh_token":12345,"expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"t1","refresh_token":"held","expires_in":0}"#,
+        200,
+    );
+    client.enqueue(
+        r#"{"access_token":"t2","refresh_token":12345,"expires_in":0}"#,
+        200,
+    );
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client);
     let mut params = HashMap::new();
@@ -527,9 +575,16 @@ async fn raises_when_no_api_client_injected() {
         .expect_err("a token request without an ApiClient must fail");
     match err.downcast_ref::<ConfigurationException>() {
         Some(ConfigurationException::InvalidState(reason)) => {
-            assert!(reason.contains("ApiClient has not been injected"), "{}", reason)
+            assert!(
+                reason.contains("ApiClient has not been injected"),
+                "{}",
+                reason
+            )
         }
-        other => panic!("expected ConfigurationException::InvalidState, got {:?}", other),
+        other => panic!(
+            "expected ConfigurationException::InvalidState, got {:?}",
+            other
+        ),
     }
 }
 
@@ -550,7 +605,11 @@ async fn a_transport_failure_during_the_token_request_surfaces_as_a_network_erro
         .get_access_token("https://auth.example.com/token", &params)
         .await
         .expect_err("a non-JSON 2xx body must fail");
-    assert!(err.downcast_ref::<OAuth2TokenException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<OAuth2TokenException>().is_some(),
+        "got: {}",
+        err
+    );
 
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("upstream down", 503);
@@ -560,22 +619,33 @@ async fn a_transport_failure_during_the_token_request_surfaces_as_a_network_erro
         .get_access_token("https://auth.example.com/token", &params)
         .await
         .expect_err("a 503 must fail");
-    assert!(err.downcast_ref::<OAuth2ServerException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<OAuth2ServerException>().is_some(),
+        "got: {}",
+        err
+    );
 
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue_error(Box::new(NetworkException::try_from(ApiException::new(
-        0,
-        "connection refused".to_string(),
-        None,
-        None,
-    )).expect("status 0")));
+    client.enqueue_error(Box::new(
+        NetworkException::try_from(ApiException::new(
+            0,
+            "connection refused".to_string(),
+            None,
+            None,
+        ))
+        .expect("status 0"),
+    ));
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client);
     let err = manager
         .get_access_token("https://auth.example.com/token", &params)
         .await
         .expect_err("a refused connection must fail");
-    assert!(err.downcast_ref::<NetworkException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<NetworkException>().is_some(),
+        "got: {}",
+        err
+    );
 
     let client = Arc::new(FakeApiClient::new());
     client.enqueue_error(Box::new(NetworkTimeoutException::from(
@@ -588,7 +658,11 @@ async fn a_transport_failure_during_the_token_request_surfaces_as_a_network_erro
         .get_access_token("https://auth.example.com/token", &params)
         .await
         .expect_err("a timeout must fail");
-    assert!(err.downcast_ref::<NetworkTimeoutException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<NetworkTimeoutException>().is_some(),
+        "got: {}",
+        err
+    );
 }
 
 /// Counts every request so the single-flight test can assert that N
@@ -620,7 +694,13 @@ impl ApiClient for CountingApiClient {
         _url: &str,
         _headers: &HashMap<String, String>,
         _body: Option<&RequestBody>,
-    ) -> Pin<Box<dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>> + Send + '_>> {
+    ) -> Pin<
+        Box<
+            dyn Future<Output = Result<ApiHttpResponse, Box<dyn std::error::Error + Send + Sync>>>
+                + Send
+                + '_,
+        >,
+    > {
         {
             let mut count = self.call_count.lock().unwrap();
             *count += 1;
@@ -629,7 +709,11 @@ impl ApiClient for CountingApiClient {
         let delay = self.delay_ms;
         Box::pin(async move {
             tokio::time::sleep(std::time::Duration::from_millis(delay)).await;
-            Ok(ApiHttpResponse::new(200, body, petstore::ResponseHeaders::default()))
+            Ok(ApiHttpResponse::new(
+                200,
+                body,
+                petstore::ResponseHeaders::default(),
+            ))
         })
     }
 }
@@ -647,7 +731,9 @@ async fn only_the_refused_token_is_dropped_and_a_newer_one_is_kept() {
     let mut served = Vec::new();
     for refused in ["none", "older", "tok1", "tok1"] {
         manager.invalidate_refused_token(refused).await;
-        let token = manager.get_access_token("https://auth.example.com/token", &params).await;
+        let token = manager
+            .get_access_token("https://auth.example.com/token", &params)
+            .await;
         served.push(token.expect("token fetch should succeed"));
     }
 
@@ -717,7 +803,9 @@ impl ApiClient for HeldRefreshApiClient {
             }
             Ok(ApiHttpResponse::new(
                 200,
-                format!(r#"{{"access_token":"{session}-session","refresh_token":"{session}-refresh"}}"#),
+                format!(
+                    r#"{{"access_token":"{session}-session","refresh_token":"{session}-refresh"}}"#
+                ),
                 petstore::ResponseHeaders::default(),
             ))
         })
@@ -754,7 +842,9 @@ async fn an_exchange_waits_for_a_refresh_in_flight_and_its_session_is_kept() {
     assert_eq!("new-session", exchanged.expect("the exchange succeeds"));
 
     assert_eq!(vec!["old", "new"], *client.sessions.lock().unwrap());
-    let token = manager.get_access_token(url, &grant("client_credentials")).await;
+    let token = manager
+        .get_access_token(url, &grant("client_credentials"))
+        .await;
     assert_eq!("new-session", token.expect("the token is cached"));
 }
 
@@ -778,7 +868,11 @@ async fn a_token_with_a_very_short_expires_in_is_not_refetched_on_every_call() {
         .expect("should succeed");
 
     assert_eq!("short", token);
-    assert_eq!(0, client.responses.lock().unwrap().len(), "all enqueued responses consumed");
+    assert_eq!(
+        0,
+        client.responses.lock().unwrap().len(),
+        "all enqueued responses consumed"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -816,7 +910,12 @@ async fn expires_in_applies_one_margin_capped_at_half_the_lifetime() {
     // and 90 seconds are each reused instead of refetched on every call.
     for expires_in in [30, 60, 90] {
         let client = Arc::new(FakeApiClient::new());
-        let body = [r#"{"access_token":"edge","expires_in":"#, &expires_in.to_string(), "}"].concat();
+        let body = [
+            r#"{"access_token":"edge","expires_in":"#,
+            &expires_in.to_string(),
+            "}",
+        ]
+        .concat();
         client.enqueue(&body, 200);
 
         let manager = OAuth2TokenManager::new();
@@ -995,7 +1094,10 @@ async fn an_expires_in_beyond_one_year_is_clamped_to_one_year() {
 /* bhv: langrust041 */
 async fn an_oversized_expires_in_string_is_clamped_rather_than_overflowing() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"huge-str","expires_in":"99999999999999999999"}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"huge-str","expires_in":"99999999999999999999"}"#,
+        200,
+    );
 
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client);
@@ -1050,7 +1152,8 @@ async fn token_post_requests_no_redirect_from_transport() {
 /// and a fixed message.
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc185 */
-async fn stopping_a_token_manager_twice_is_a_no_op_and_a_later_token_request_fails_with_a_typed_error() {
+async fn stopping_a_token_manager_twice_is_a_no_op_and_a_later_token_request_fails_with_a_typed_error(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"tok","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
@@ -1068,7 +1171,13 @@ async fn stopping_a_token_manager_twice_is_a_no_op_and_a_later_token_request_fai
     let typed = err
         .downcast_ref::<OAuth2TokenException>()
         .expect("an OAuth2TokenException");
-    assert!(typed.to_string().contains("The token manager has been stopped."), "{}", typed);
+    assert!(
+        typed
+            .to_string()
+            .contains("The token manager has been stopped."),
+        "{}",
+        typed
+    );
     assert_eq!(0, client.requests().len());
 }
 
@@ -1087,7 +1196,9 @@ async fn a_token_endpoint_request_is_sent_once_and_not_retried_even_when_the_ser
     let mut params = HashMap::new();
     params.insert("grant_type".to_string(), "client_credentials".to_string());
 
-    let outcome = manager.get_access_token("https://auth.example.com/token", &params).await;
+    let outcome = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await;
 
     assert!(outcome.is_err());
     assert_eq!(1, client.requests().len());
@@ -1118,7 +1229,9 @@ async fn token_endpoint_redirect_is_rejected() {
             .expect_err(&format!("status {status} must be refused"));
         let server_err = err
             .downcast_ref::<OAuth2ServerException>()
-            .unwrap_or_else(|| panic!("status {status} must surface as OAuth2ServerException, got: {err}"));
+            .unwrap_or_else(|| {
+                panic!("status {status} must surface as OAuth2ServerException, got: {err}")
+            });
         assert_eq!(server_err.status_code(), status);
     }
 }
@@ -1191,7 +1304,12 @@ async fn token_type_other_than_bearer_is_refused_without_echoing_it() {
         (r#""token_type":7,"#, false),
     ] {
         let client = Arc::new(FakeApiClient::new());
-        let body = ["{", token_type, r#""access_token":"tok","expires_in":3600}"#].concat();
+        let body = [
+            "{",
+            token_type,
+            r#""access_token":"tok","expires_in":3600}"#,
+        ]
+        .concat();
         client.enqueue(&body, 200);
         let manager = OAuth2TokenManager::new();
         manager.set_api_client(client);
@@ -1203,13 +1321,23 @@ async fn token_type_other_than_bearer_is_refused_without_echoing_it() {
             .await;
 
         if accepted {
-            assert_eq!("tok", result.expect("a bearer token is accepted"), "{token_type}");
+            assert_eq!(
+                "tok",
+                result.expect("a bearer token is accepted"),
+                "{token_type}"
+            );
         } else {
             let err = result.expect_err("a non-bearer token type must be refused");
             let token_err = err
                 .downcast_ref::<OAuth2TokenException>()
-                .unwrap_or_else(|| panic!("expected OAuth2TokenException for {token_type}, got: {err}"));
-            assert_eq!("Unsupported token_type in token response", token_err.message(), "{token_type}");
+                .unwrap_or_else(|| {
+                    panic!("expected OAuth2TokenException for {token_type}, got: {err}")
+                });
+            assert_eq!(
+                "Unsupported token_type in token response",
+                token_err.message(),
+                "{token_type}"
+            );
         }
     }
 }
@@ -1225,7 +1353,10 @@ async fn unusable_token_response_has_the_canonical_message_and_no_cause() {
         ("[1, 2]", "Token response is not a JSON object"),
         ("\"tok\"", "Token response is not a JSON object"),
         ("{}", "Token response missing or empty access_token field"),
-        (r#"{"access_token":""}"#, "Token response missing or empty access_token field"),
+        (
+            r#"{"access_token":""}"#,
+            "Token response missing or empty access_token field",
+        ),
     ] {
         let client = Arc::new(FakeApiClient::new());
         client.enqueue(body, 200);
@@ -1244,7 +1375,10 @@ async fn unusable_token_response_has_the_canonical_message_and_no_cause() {
             .unwrap_or_else(|| panic!("expected OAuth2TokenException for {body:?}, got: {err}"));
         assert_eq!(expected, token_err.message(), "body {body:?}");
         assert_eq!(expected, token_err.to_string(), "body {body:?}");
-        assert!(std::error::Error::source(token_err).is_none(), "body {body:?}");
+        assert!(
+            std::error::Error::source(token_err).is_none(),
+            "body {body:?}"
+        );
     }
 }
 
@@ -1270,7 +1404,10 @@ async fn a_2xx_token_response_that_is_not_a_json_object_is_refused_and_its_body_
         .downcast_ref::<OAuth2TokenException>()
         .unwrap_or_else(|| panic!("expected OAuth2TokenException, got: {err}"));
     assert_eq!("Token response is not valid JSON", token_err.message());
-    assert!(!err.to_string().contains(&secret), "the token body leaked into: {err}");
+    assert!(
+        !err.to_string().contains(&secret),
+        "the token body leaked into: {err}"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1292,10 +1429,7 @@ async fn an_oauth2_server_error_without_an_error_code_takes_its_message_from_the
         .downcast_ref::<OAuth2ServerException>()
         .expect("expected OAuth2ServerException");
     assert_eq!(None, server_err.code());
-    assert_eq!(
-        "Bad Gateway",
-        err.to_string()
-    );
+    assert_eq!("Bad Gateway", err.to_string());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1412,14 +1546,23 @@ fn authorization_code_params() -> HashMap<String, String> {
 /* bhv: authoauthtwotokenmgr022 */
 async fn refresh_grant_carries_the_refresh_token_and_the_client_credentials_only() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"new","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     let params = authorization_code_params();
 
-    let first = manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
-    let second = manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    let first = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
+    let second = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
 
     assert_eq!(("old", "new"), (first.as_str(), second.as_str()));
     let requests = client.requests();
@@ -1451,14 +1594,23 @@ async fn refresh_grant_carries_the_refresh_token_and_the_client_credentials_only
 /* bhv: authoauthtwotokenmgr016 */
 async fn failed_refresh_falls_back_to_the_original_grant() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
-    client.enqueue(r#"{"access_token":"fresh","refresh_token":"ref2","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"fresh","refresh_token":"ref2","expires_in":3600}"#,
+        200,
+    );
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     let params = authorization_code_params();
 
-    manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
     let token = manager
         .get_access_token("https://auth.example.com/token", &params)
         .await
@@ -1469,7 +1621,8 @@ async fn failed_refresh_falls_back_to_the_original_grant() {
     let requests = client.requests();
     assert_eq!(3, requests.len());
     assert!(
-        form_pairs(&requests[1].1).contains(&("grant_type".to_string(), "refresh_token".to_string())),
+        form_pairs(&requests[1].1)
+            .contains(&("grant_type".to_string(), "refresh_token".to_string())),
         "the second request must be the refresh grant: {}",
         requests[1].1
     );
@@ -1482,19 +1635,28 @@ async fn failed_refresh_falls_back_to_the_original_grant() {
 /* bhv: auth057 */
 async fn a_rejected_unreachable_or_malformed_refresh_falls_back_to_the_original_grant() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#, 200);
-    client.enqueue_error(Box::new(NetworkException::try_from(ApiException::new(
-        0,
-        "connection reset".to_string(),
-        None,
-        None,
-    )).expect("status 0")));
+    client.enqueue(
+        r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
+    client.enqueue_error(Box::new(
+        NetworkException::try_from(ApiException::new(
+            0,
+            "connection reset".to_string(),
+            None,
+            None,
+        ))
+        .expect("status 0"),
+    ));
     client.enqueue(r#"{"access_token":"fresh","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     let params = authorization_code_params();
 
-    manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
     let token = manager
         .get_access_token("https://auth.example.com/token", &params)
         .await
@@ -1515,8 +1677,14 @@ async fn token_without_expires_in_is_cached_indefinitely() {
     manager.set_api_client(client.clone());
     let params = authorization_code_params();
 
-    let first = manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
-    let second = manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    let first = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
+    let second = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
 
     assert_eq!(("forever", "forever"), (first.as_str(), second.as_str()));
     assert_eq!(1, client.requests().len());
@@ -1529,15 +1697,27 @@ async fn token_without_expires_in_is_cached_indefinitely() {
 /* bhv: authoauthtwotokenmgr003 */
 async fn a_refresh_response_without_expires_in_clears_the_stale_expiry() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"t1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"t1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"t2"}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     let params = authorization_code_params();
 
-    manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
-    let second = manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
-    let third = manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
+    let second = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
+    let third = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
 
     assert_eq!(("t2", "t2"), (second.as_str(), third.as_str()));
     assert_eq!(2, client.requests().len());
@@ -1548,12 +1728,18 @@ async fn a_refresh_response_without_expires_in_clears_the_stale_expiry() {
 /* bhv: authoauthtwotokenmgr020 */
 async fn non_string_refresh_token_is_ignored() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"t1","refresh_token":12345,"expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"t1","refresh_token":12345,"expires_in":3600}"#,
+        200,
+    );
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client);
 
     let token = manager
-        .get_access_token("https://auth.example.com/token", &authorization_code_params())
+        .get_access_token(
+            "https://auth.example.com/token",
+            &authorization_code_params(),
+        )
         .await
         .unwrap();
 
@@ -1572,9 +1758,15 @@ async fn a_form_token_request_writes_a_space_as_plus_and_encodes_other_reserved_
     manager.set_api_client(client.clone());
     let mut params = HashMap::new();
     params.insert("grant_type".to_string(), "client_credentials".to_string());
-    params.insert("client_secret".to_string(), "a~b-c_d.e*f!g'h(i)j k/l".to_string());
+    params.insert(
+        "client_secret".to_string(),
+        "a~b-c_d.e*f!g'h(i)j k/l".to_string(),
+    );
 
-    manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
 
     assert_eq!(
         pairs_of(&[
@@ -1591,7 +1783,10 @@ async fn a_form_token_request_writes_a_space_as_plus_and_encodes_other_reserved_
 /* bhv: authoauthtwotokenmgr029 */
 async fn the_refresh_grant_goes_to_the_refresh_url() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     client.enqueue(r#"{"access_token":"fresh","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
@@ -1628,12 +1823,18 @@ async fn the_refresh_grant_goes_to_the_refresh_url() {
 /* bhv: authoauthtwotokenmgr023 */
 async fn refresh_grant_in_the_params_is_posted_exactly_once() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     manager
-        .get_access_token("https://auth.example.com/token", &authorization_code_params())
+        .get_access_token(
+            "https://auth.example.com/token",
+            &authorization_code_params(),
+        )
         .await
         .unwrap();
     let mut refresh = HashMap::new();
@@ -1645,7 +1846,11 @@ async fn refresh_grant_in_the_params_is_posted_exactly_once() {
         .await
         .expect_err("the rejected refresh surfaces");
 
-    assert!(err.downcast_ref::<OAuth2ServerException>().is_some(), "got: {}", err);
+    assert!(
+        err.downcast_ref::<OAuth2ServerException>().is_some(),
+        "got: {}",
+        err
+    );
     assert_eq!(2, client.requests().len());
 }
 
@@ -1655,7 +1860,10 @@ async fn refresh_grant_in_the_params_is_posted_exactly_once() {
 /* bhv: authoauthtwotokenmgr006 */
 async fn exchange_bypasses_the_cached_token_and_the_refresh_token() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"one","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"one","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"two"}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
@@ -1663,8 +1871,14 @@ async fn exchange_bypasses_the_cached_token_and_the_refresh_token() {
     let no_headers = HashMap::new();
     assert!(!manager.is_exchanged());
 
-    manager.exchange("https://auth.example.com/token", &params, &no_headers).await.unwrap();
-    let token = manager.exchange("https://auth.example.com/token", &params, &no_headers).await.unwrap();
+    manager
+        .exchange("https://auth.example.com/token", &params, &no_headers)
+        .await
+        .unwrap();
+    let token = manager
+        .exchange("https://auth.example.com/token", &params, &no_headers)
+        .await
+        .unwrap();
 
     assert_eq!("two", token);
     assert_eq!("", manager.refresh_token().await);
@@ -1677,19 +1891,28 @@ async fn exchange_bypasses_the_cached_token_and_the_refresh_token() {
 /* bhv: authoauthtwotokenmgr015 */
 async fn failed_exchange_restores_the_previous_session() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"one","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"one","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     let params = authorization_code_params();
     let no_headers = HashMap::new();
 
-    manager.exchange("https://auth.example.com/token", &params, &no_headers).await.unwrap();
+    manager
+        .exchange("https://auth.example.com/token", &params, &no_headers)
+        .await
+        .unwrap();
     manager
         .exchange("https://auth.example.com/token", &params, &no_headers)
         .await
         .expect_err("the second exchange is rejected");
-    let token = manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    let token = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
 
     assert_eq!("one", token);
     assert_eq!("ref1", manager.refresh_token().await);
@@ -1727,9 +1950,13 @@ async fn token_request_is_a_form_post_accepting_json() {
  * the next call refreshes first. */
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: auth058 */
-async fn a_request_that_needs_a_new_token_uses_the_refresh_grant_first_when_a_refresh_token_is_held() {
+async fn a_request_that_needs_a_new_token_uses_the_refresh_grant_first_when_a_refresh_token_is_held(
+) {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
@@ -1748,7 +1975,11 @@ async fn a_request_that_needs_a_new_token_uses_the_refresh_grant_first_when_a_re
 
     assert_eq!("tok2", second);
     let requests = client.requests();
-    assert!(requests[1].1.contains("grant_type=refresh_token"), "{:?}", requests);
+    assert!(
+        requests[1].1.contains("grant_type=refresh_token"),
+        "{:?}",
+        requests
+    );
 }
 
 /* D1120: a token server error shows the words of the server as its message. */
@@ -1756,7 +1987,10 @@ async fn a_request_that_needs_a_new_token_uses_the_refresh_grant_first_when_a_re
 /* bhv: authoauthtwotokenmgr042 */
 async fn a_token_server_error_shows_the_words_of_the_server_as_its_message() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"error":"invalid_client","error_description":"unknown client"}"#, 401);
+    client.enqueue(
+        r#"{"error":"invalid_client","error_description":"unknown client"}"#,
+        401,
+    );
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client);
     let mut params = HashMap::new();
@@ -1770,10 +2004,7 @@ async fn a_token_server_error_shows_the_words_of_the_server_as_its_message() {
     let server_err = err
         .downcast_ref::<OAuth2ServerException>()
         .unwrap_or_else(|| panic!("expected OAuth2ServerException, got: {}", err));
-    assert_eq!(
-        "unknown client",
-        server_err.to_string()
-    );
+    assert_eq!("unknown client", server_err.to_string());
 }
 
 /// The token request body is written in the shared key order on every run.
@@ -1806,14 +2037,23 @@ async fn the_token_request_body_is_serialised_with_its_parameters_in_one_fixed_k
 /* bhv: authoauthtwotokenmgr045 */
 async fn a_padded_decimal_expires_in_string_is_accepted_as_a_lifetime() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"pad-tok","expires_in":" 3600.5\n"}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"pad-tok","expires_in":" 3600.5\n"}"#,
+        200,
+    );
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     let mut params = HashMap::new();
     params.insert("grant_type".to_string(), "client_credentials".to_string());
 
-    let first = manager.get_access_token("https://auth.example.com/token", &params).await.expect("first");
-    let second = manager.get_access_token("https://auth.example.com/token", &params).await.expect("second");
+    let first = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("first");
+    let second = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .expect("second");
 
     assert_eq!("pad-tok", first);
     assert_eq!("pad-tok", second);
@@ -1835,8 +2075,14 @@ async fn an_expires_in_string_outside_the_plain_decimal_grammar_leaves_the_token
         let mut params = HashMap::new();
         params.insert("grant_type".to_string(), "client_credentials".to_string());
 
-        let first = manager.get_access_token("https://auth.example.com/token", &params).await.expect("first");
-        let second = manager.get_access_token("https://auth.example.com/token", &params).await.expect("second");
+        let first = manager
+            .get_access_token("https://auth.example.com/token", &params)
+            .await
+            .expect("first");
+        let second = manager
+            .get_access_token("https://auth.example.com/token", &params)
+            .await
+            .expect("second");
 
         assert_eq!("first", first, "expires_in {raw:?}");
         assert_eq!("second", second, "expires_in {raw:?}");
@@ -1849,14 +2095,23 @@ async fn an_expires_in_string_outside_the_plain_decimal_grammar_leaves_the_token
 /* bhv: auth026 */
 async fn when_refresh_and_the_fallback_grant_both_fail_the_caller_gets_the_fallback_grants_error() {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"old","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"error":"invalid_grant"}"#, 400);
-    client.enqueue(r#"{"error":"invalid_client","error_description":"unknown client"}"#, 401);
+    client.enqueue(
+        r#"{"error":"invalid_client","error_description":"unknown client"}"#,
+        401,
+    );
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     let params = authorization_code_params();
 
-    manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
     let err = manager
         .get_access_token("https://auth.example.com/token", &params)
         .await
@@ -1919,21 +2174,37 @@ impl ApiClient for AnswerOnceThenStall {
 async fn a_cancelled_token_refresh_is_rethrown_and_the_original_grant_is_not_run_as_a_fallback() {
     let dropped = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let sends = Arc::new(Mutex::new(0usize));
-    let client = Arc::new(AnswerOnceThenStall { sends: sends.clone(), dropped: dropped.clone() });
+    let client = Arc::new(AnswerOnceThenStall {
+        sends: sends.clone(),
+        dropped: dropped.clone(),
+    });
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client);
     let params = authorization_code_params();
 
-    manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+    manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await
+        .unwrap();
     let outcome = tokio::time::timeout(
         std::time::Duration::from_millis(100),
         manager.get_access_token("https://auth.example.com/token", &params),
     )
     .await;
 
-    assert!(outcome.is_err(), "the refresh is still waiting for the token endpoint");
-    assert!(dropped.load(std::sync::atomic::Ordering::SeqCst), "the refresh request must be dropped");
-    assert_eq!(2, *sends.lock().unwrap(), "no fallback grant may be sent after the cancellation");
+    assert!(
+        outcome.is_err(),
+        "the refresh is still waiting for the token endpoint"
+    );
+    assert!(
+        dropped.load(std::sync::atomic::Ordering::SeqCst),
+        "the refresh request must be dropped"
+    );
+    assert_eq!(
+        2,
+        *sends.lock().unwrap(),
+        "no fallback grant may be sent after the cancellation"
+    );
 }
 
 /// Answers each request with a head capture: the token request is sent without the transport's default headers.
@@ -1963,13 +2234,21 @@ async fn the_token_endpoint_request_never_carries_the_transports_default_headers
     params.insert("grant_type".to_string(), "client_credentials".to_string());
 
     // The capture answers with an empty body, so the token request fails; only the head matters.
-    let _ = manager.get_access_token(&format!("http://{}/token", addr), &params).await;
+    let _ = manager
+        .get_access_token(&format!("http://{}/token", addr), &params)
+        .await;
 
-    let head = rx.recv_timeout(std::time::Duration::from_secs(5)).expect("a captured request");
+    let head = rx
+        .recv_timeout(std::time::Duration::from_secs(5))
+        .expect("a captured request");
     let has_default = head
         .lines()
         .any(|line| line.to_lowercase().starts_with("x-default:"));
-    assert!(!has_default, "the token request carried a default header: {}", head);
+    assert!(
+        !has_default,
+        "the token request carried a default header: {}",
+        head
+    );
 }
 
 /// Setting the token from several tasks while other tasks read it never exposes a value that
@@ -2054,7 +2333,9 @@ async fn a_token_error_keeps_a_valid_error_code_when_its_optional_fields_are_mal
             .get_access_token("https://auth.example.com/token", &params)
             .await
             .expect_err("an error status must fail");
-        let server_error = err.downcast_ref::<OAuth2ServerException>().expect("an OAuth2ServerException");
+        let server_error = err
+            .downcast_ref::<OAuth2ServerException>()
+            .expect("an OAuth2ServerException");
         assert_eq!(code, server_error.code(), "{body}");
         assert_eq!(description, server_error.description(), "{body}");
         assert_eq!(uri, server_error.uri(), "{body}");
@@ -2072,7 +2353,9 @@ async fn a_token_error_keeps_a_valid_error_code_when_its_optional_fields_are_mal
         .get_access_token("https://auth.example.com/token", &params)
         .await
         .expect_err("an error status must fail");
-    let server_error = err.downcast_ref::<OAuth2ServerException>().expect("an OAuth2ServerException");
+    let server_error = err
+        .downcast_ref::<OAuth2ServerException>()
+        .expect("an OAuth2ServerException");
     assert_eq!(None, server_error.code());
 }
 
@@ -2087,16 +2370,30 @@ async fn an_expires_in_value_is_honoured_only_as_a_decimal_number_otherwise_the_
         (r#""NaN""#, 2),
     ] {
         let client = Arc::new(FakeApiClient::new());
-        client.enqueue(&format!(r#"{{"access_token":"first","expires_in":{}}}"#, value), 200);
+        client.enqueue(
+            &format!(r#"{{"access_token":"first","expires_in":{}}}"#, value),
+            200,
+        );
         client.enqueue(r#"{"access_token":"second","expires_in":3600}"#, 200);
         let manager = OAuth2TokenManager::new();
         manager.set_api_client(client.clone());
         let params = authorization_code_params();
 
-        manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
-        manager.get_access_token("https://auth.example.com/token", &params).await.unwrap();
+        manager
+            .get_access_token("https://auth.example.com/token", &params)
+            .await
+            .unwrap();
+        manager
+            .get_access_token("https://auth.example.com/token", &params)
+            .await
+            .unwrap();
 
-        assert_eq!(expected_requests, client.requests().len(), "expires_in {}", value);
+        assert_eq!(
+            expected_requests,
+            client.requests().len(),
+            "expires_in {}",
+            value
+        );
     }
 }
 
@@ -2125,7 +2422,8 @@ async fn a_token_endpoint_error_with_a_non_json_body_keeps_its_status_and_the_ra
 
 #[tokio::test]
 /* bhv: misc059 */
-async fn a_token_whose_lifetime_is_not_a_finite_number_is_not_cached_so_the_next_call_fetches_one() {
+async fn a_token_whose_lifetime_is_not_a_finite_number_is_not_cached_so_the_next_call_fetches_one()
+{
     let client = Arc::new(FakeApiClient::new());
     client.enqueue(r#"{"access_token":"inf1","expires_in":1e400}"#, 200);
     client.enqueue(r#"{"access_token":"inf2","expires_in":1e400}"#, 200);
@@ -2134,15 +2432,20 @@ async fn a_token_whose_lifetime_is_not_a_finite_number_is_not_cached_so_the_next
     let mut params = HashMap::new();
     params.insert("grant_type".to_string(), "client_credentials".to_string());
 
-    let _ = manager.get_access_token("https://auth.example.com/token", &params).await;
-    let _ = manager.get_access_token("https://auth.example.com/token", &params).await;
+    let _ = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await;
+    let _ = manager
+        .get_access_token("https://auth.example.com/token", &params)
+        .await;
 
     assert_eq!(2, client.requests().len());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: misc069 */
-async fn a_token_response_with_an_empty_or_non_string_access_token_or_a_non_object_body_is_refused() {
+async fn a_token_response_with_an_empty_or_non_string_access_token_or_a_non_object_body_is_refused()
+{
     let cases = [
         (r#"[1]"#, "not a JSON object"),
         (r#"{"access_token":42}"#, "access_token"),
@@ -2161,7 +2464,11 @@ async fn a_token_response_with_an_empty_or_non_string_access_token_or_a_non_obje
             .await
             .expect_err("an unusable token response must fail");
 
-        assert!(err.downcast_ref::<OAuth2TokenException>().is_some(), "{}", err);
+        assert!(
+            err.downcast_ref::<OAuth2TokenException>().is_some(),
+            "{}",
+            err
+        );
         assert!(err.to_string().contains(problem), "{}", err);
     }
 }
@@ -2193,24 +2500,38 @@ fn recording_listener() -> (TokenListener, Arc<Mutex<Vec<OAuth2Token>>>) {
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr950 */
-async fn the_token_parameters_are_sent_with_every_token_request_and_never_replace_a_field_of_the_grant() {
+async fn the_token_parameters_are_sent_with_every_token_request_and_never_replace_a_field_of_the_grant(
+) {
     let client = Arc::new(FakeApiClient::new());
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":0}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
     manager.set_token_params(HashMap::from([
-        ("audience".to_string(), "https://api.example.com".to_string()),
+        (
+            "audience".to_string(),
+            "https://api.example.com".to_string(),
+        ),
         ("grant_type".to_string(), "ignored".to_string()),
     ]));
     let mut grant = client_credentials_form();
     grant.insert("client_id".to_string(), "id".to_string());
 
     for _ in 0..2 {
-        manager.get_access_token("https://auth.example.com/token", &grant).await.expect("should succeed");
+        manager
+            .get_access_token("https://auth.example.com/token", &grant)
+            .await
+            .expect("should succeed");
     }
 
-    let bodies: Vec<String> = client.requests().into_iter().map(|(_, body)| body).collect();
+    let bodies: Vec<String> = client
+        .requests()
+        .into_iter()
+        .map(|(_, body)| body)
+        .collect();
     assert_eq!(
         vec![
             "grant_type=client_credentials&client_id=id&audience=https%3A%2F%2Fapi.example.com",
@@ -2226,7 +2547,10 @@ async fn the_token_listener_is_given_every_token_a_grant_or_a_refresh_obtains_an
     let clock = Arc::new(FakeClock::new());
     let start = clock.now();
     let client = Arc::new(FakeApiClient::with_clock(clock.clone()));
-    client.enqueue(r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#, 200);
+    client.enqueue(
+        r#"{"access_token":"tok1","refresh_token":"ref1","expires_in":3600}"#,
+        200,
+    );
     client.enqueue(r#"{"access_token":"tok2"}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client);
@@ -2245,14 +2569,22 @@ async fn the_token_listener_is_given_every_token_a_grant_or_a_refresh_obtains_an
         expires_at: Some(start + std::time::Duration::from_secs(59 * 60)),
         ..saved_token("tok1", Some("ref1"))
     };
-    assert_eq!(vec![first, saved_token("tok2", Some("ref1"))], *tokens.lock().unwrap());
+    assert_eq!(
+        vec![first, saved_token("tok2", Some("ref1"))],
+        *tokens.lock().unwrap()
+    );
     let printed = format!("{:?}", tokens.lock().unwrap());
-    assert!(!printed.contains("tok1") && !printed.contains("ref1"), "{}", printed);
+    assert!(
+        !printed.contains("tok1") && !printed.contains("ref1"),
+        "{}",
+        printed
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr952 */
-async fn a_restored_token_is_used_until_it_expires_and_its_refresh_token_then_obtains_the_next_one() {
+async fn a_restored_token_is_used_until_it_expires_and_its_refresh_token_then_obtains_the_next_one()
+{
     let clock = Arc::new(FakeClock::new());
     let client = Arc::new(FakeApiClient::with_clock(clock.clone()));
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
@@ -2266,15 +2598,24 @@ async fn a_restored_token_is_used_until_it_expires_and_its_refresh_token_then_ob
     manager.set_api_client(client.clone());
     let url = "https://auth.example.com/token";
 
-    let first = manager.get_access_token(url, &client_credentials_form()).await.expect("should succeed");
+    let first = manager
+        .get_access_token(url, &client_credentials_form())
+        .await
+        .expect("should succeed");
     assert_eq!("saved", first);
     assert!(client.requests().is_empty());
 
     clock.advance(std::time::Duration::from_secs(60));
-    let second = manager.get_access_token(url, &client_credentials_form()).await.expect("should succeed");
+    let second = manager
+        .get_access_token(url, &client_credentials_form())
+        .await
+        .expect("should succeed");
     assert_eq!("tok2", second);
     assert_eq!(
-        vec![(url.to_string(), "grant_type=refresh_token&refresh_token=saved-refresh".to_string())],
+        vec![(
+            url.to_string(),
+            "grant_type=refresh_token&refresh_token=saved-refresh".to_string()
+        )],
         client.requests()
     );
 }
@@ -2286,7 +2627,9 @@ async fn an_error_of_the_token_listener_fails_the_call_and_keeps_the_token() {
     client.enqueue(r#"{"access_token":"tok2","expires_in":3600}"#, 200);
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
-    manager.restore_token(saved_token("", Some("saved-refresh"))).await;
+    manager
+        .restore_token(saved_token("", Some("saved-refresh")))
+        .await;
     manager.set_token_listener(Some(Arc::new(|_| {
         Box::pin(async { Err("the disk is full".into()) })
     })));
@@ -2298,14 +2641,18 @@ async fn an_error_of_the_token_listener_fails_the_call_and_keeps_the_token() {
         .expect_err("the listener fails");
     assert_eq!("the disk is full", error.to_string());
 
-    let token = manager.get_access_token(url, &client_credentials_form()).await.expect("the token was kept");
+    let token = manager
+        .get_access_token(url, &client_credentials_form())
+        .await
+        .expect("the token was kept");
     assert_eq!("tok2", token);
     assert_eq!(1, client.requests().len());
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr958 */
-async fn a_revocation_with_no_url_uses_the_one_set_on_the_authenticator_and_an_argument_wins_over_it() {
+async fn a_revocation_with_no_url_uses_the_one_set_on_the_authenticator_and_an_argument_wins_over_it(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("", 200);
     client.enqueue("", 200);
@@ -2315,7 +2662,10 @@ async fn a_revocation_with_no_url_uses_the_one_set_on_the_authenticator_and_an_a
     let none = HashMap::new();
 
     manager.restore_token(saved_token("first", None)).await;
-    manager.revoke_token(None, &none, &none).await.expect("the revocation succeeds");
+    manager
+        .revoke_token(None, &none, &none)
+        .await
+        .expect("the revocation succeeds");
     manager.restore_token(saved_token("second", None)).await;
     manager
         .revoke_token(Some("https://auth.example.com/given"), &none, &none)
@@ -2323,12 +2673,19 @@ async fn a_revocation_with_no_url_uses_the_one_set_on_the_authenticator_and_an_a
         .expect("the revocation succeeds");
 
     let urls: Vec<String> = client.requests().into_iter().map(|(url, _)| url).collect();
-    assert_eq!(vec!["https://auth.example.com/configured", "https://auth.example.com/given"], urls);
+    assert_eq!(
+        vec![
+            "https://auth.example.com/configured",
+            "https://auth.example.com/given"
+        ],
+        urls
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwotokenmgr959 */
-async fn a_revocation_with_no_url_at_all_is_refused_before_anything_is_sent_and_the_token_is_kept() {
+async fn a_revocation_with_no_url_at_all_is_refused_before_anything_is_sent_and_the_token_is_kept()
+{
     let client = Arc::new(FakeApiClient::new());
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
@@ -2336,7 +2693,10 @@ async fn a_revocation_with_no_url_at_all_is_refused_before_anything_is_sent_and_
     manager.restore_token(saved_token("acc", Some("ref"))).await;
 
     for url in [None, Some("")] {
-        let error = manager.revoke_token(url, &none, &none).await.expect_err("no URL");
+        let error = manager
+            .revoke_token(url, &none, &none)
+            .await
+            .expect_err("no URL");
         assert!(
             matches!(
                 error.downcast_ref::<ConfigurationException>(),
@@ -2354,17 +2714,25 @@ async fn a_revocation_with_no_url_at_all_is_refused_before_anything_is_sent_and_
 
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authscheme701 */
-async fn the_authenticator_of_a_scheme_that_declares_x_revocation_url_revokes_there_without_an_argument() {
+async fn the_authenticator_of_a_scheme_that_declares_x_revocation_url_revokes_there_without_an_argument(
+) {
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("", 200);
-    let mut authenticator =
-        petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator::new("https://api.example.com", Some("explicit-client_id"), Some("explicit-client_secret")).expect("valid credentials");
+    let mut authenticator = petstore::auth::oauth::MachineAuthClientCredentialsAuthenticator::new(
+        "https://api.example.com",
+        Some("explicit-client_id"),
+        Some("explicit-client_secret"),
+    )
+    .expect("valid credentials");
     petstore::auth::Authenticator::as_http_aware_mut(&mut authenticator)
         .expect("http aware")
         .set_api_client(client.clone());
     authenticator.restore_token(saved_token("acc", None)).await;
 
-    authenticator.revoke_token(None).await.expect("the revocation succeeds");
+    authenticator
+        .revoke_token(None)
+        .await
+        .expect("the revocation succeeds");
 
     let urls: Vec<String> = client.requests().into_iter().map(|(url, _)| url).collect();
     assert_eq!(vec!["https://auth.example.com/oauth/revoke"], urls);
@@ -2385,21 +2753,43 @@ async fn revoking_posts_the_refresh_token_or_the_access_token_and_forgets_the_se
     let authentication = HashMap::from([("client_id".to_string(), "id".to_string())]);
     let none = HashMap::new();
 
-    let refused = manager.revoke_token(Some(url), &authentication, &none).await.expect_err("a 503");
-    assert!(refused.downcast_ref::<OAuth2ServerException>().is_some(), "{}", refused);
+    let refused = manager
+        .revoke_token(Some(url), &authentication, &none)
+        .await
+        .expect_err("a 503");
+    assert!(
+        refused.downcast_ref::<OAuth2ServerException>().is_some(),
+        "{}",
+        refused
+    );
     assert_eq!("ref", manager.refresh_token().await);
 
-    manager.revoke_token(Some(url), &authentication, &none).await.expect("the revocation succeeds");
+    manager
+        .revoke_token(Some(url), &authentication, &none)
+        .await
+        .expect("the revocation succeeds");
     assert_eq!("", manager.refresh_token().await);
-    manager.revoke_token(Some(url), &authentication, &none).await.expect("nothing to revoke");
+    manager
+        .revoke_token(Some(url), &authentication, &none)
+        .await
+        .expect("nothing to revoke");
     assert_eq!(2, client.requests().len());
 
     manager.restore_token(saved_token("acc", None)).await;
-    manager.revoke_token(Some(url), &authentication, &none).await.expect("the revocation succeeds");
+    manager
+        .revoke_token(Some(url), &authentication, &none)
+        .await
+        .expect("the revocation succeeds");
     assert_eq!(
         vec![
-            (url.to_string(), "client_id=id&token=ref&token_type_hint=refresh_token".to_string()),
-            (url.to_string(), "client_id=id&token=acc&token_type_hint=access_token".to_string()),
+            (
+                url.to_string(),
+                "client_id=id&token=ref&token_type_hint=refresh_token".to_string()
+            ),
+            (
+                url.to_string(),
+                "client_id=id&token=acc&token_type_hint=access_token".to_string()
+            ),
         ],
         client.requests()[1..]
     );
@@ -2420,10 +2810,16 @@ async fn a_scope_set_shares_the_token_parameters_and_the_listener_and_is_restore
     let (listener, tokens) = recording_listener();
     manager.set_token_listener(Some(listener));
 
-    scoped.get_access_token(url, &client_credentials_form()).await.expect("should succeed");
+    scoped
+        .get_access_token(url, &client_credentials_form())
+        .await
+        .expect("should succeed");
     let saved = tokens.lock().unwrap().remove(0);
     assert_eq!(scopes(["read", "write"]), saved.scopes);
-    assert_eq!("grant_type=client_credentials&audience=a", client.requests()[0].1);
+    assert_eq!(
+        "grant_type=client_credentials&audience=a",
+        client.requests()[0].1
+    );
 
     let later = OAuth2TokenManager::new();
     later.restore_token(saved.clone()).await;
@@ -2439,11 +2835,17 @@ async fn a_scope_set_shares_the_token_parameters_and_the_listener_and_is_restore
     let last = OAuth2TokenManager::new();
     last.restore_token(saved).await;
     last.set_api_client(client.clone());
-    last
-        .revoke_token(Some("https://auth.example.com/revoke"), &HashMap::new(), &HashMap::new())
-        .await
-        .expect("the revocation succeeds");
-    assert_eq!("token=tok1&token_type_hint=access_token", client.requests()[1].1);
+    last.revoke_token(
+        Some("https://auth.example.com/revoke"),
+        &HashMap::new(),
+        &HashMap::new(),
+    )
+    .await
+    .expect("the revocation succeeds");
+    assert_eq!(
+        "token=tok1&token_type_hint=access_token",
+        client.requests()[1].1
+    );
 }
 
 /// A held token request, for a test that acts while it is in flight.
@@ -2467,11 +2869,23 @@ async fn a_token_restored_while_a_token_request_is_in_flight_is_the_session_that
     let (late, ()) = tokio::join!(manager.get_access_token(url, &grant), async {
         client.arrived.notified().await;
         /* The branches are polled in order: the restore starts before the answer is let go. */
-        tokio::join!(manager.restore_token(saved_token("restored", None)), async { client.release.notify_one() });
+        tokio::join!(
+            manager.restore_token(saved_token("restored", None)),
+            async { client.release.notify_one() }
+        );
     });
 
-    assert_eq!("old-session", late.expect("the running call gets its answer"));
-    assert_eq!("restored", manager.get_access_token(url, &grant).await.expect("the restored token is used"));
+    assert_eq!(
+        "old-session",
+        late.expect("the running call gets its answer")
+    );
+    assert_eq!(
+        "restored",
+        manager
+            .get_access_token(url, &grant)
+            .await
+            .expect("the restored token is used")
+    );
     assert_eq!("", manager.refresh_token().await);
 }
 
@@ -2481,7 +2895,9 @@ async fn a_call_that_waited_for_a_revocation_does_not_refresh_with_the_revoked_r
     let client = held_client();
     let manager = OAuth2TokenManager::new();
     manager.set_api_client(client.clone());
-    manager.restore_token(saved_token("", Some("revoked"))).await;
+    manager
+        .restore_token(saved_token("", Some("revoked")))
+        .await;
     /* The params hold the refresh token as it was before the revocation. */
     let grant = HashMap::from([
         ("grant_type".to_string(), "refresh_token".to_string()),
@@ -2489,19 +2905,32 @@ async fn a_call_that_waited_for_a_revocation_does_not_refresh_with_the_revoked_r
     ]);
     let none = HashMap::new();
 
-    let (revoked, waited) = tokio::join!(manager.revoke_token(Some("https://auth.example.com/revoke"), &none, &none), async {
-        client.arrived.notified().await;
-        let (waited, ()) = tokio::join!(manager.get_access_token("https://auth.example.com/token", &grant), async {
-            client.release.notify_one();
-            client.release.notify_one();
-        });
-        waited
-    });
+    let (revoked, waited) = tokio::join!(
+        manager.revoke_token(Some("https://auth.example.com/revoke"), &none, &none),
+        async {
+            client.arrived.notified().await;
+            let (waited, ()) = tokio::join!(
+                manager.get_access_token("https://auth.example.com/token", &grant),
+                async {
+                    client.release.notify_one();
+                    client.release.notify_one();
+                }
+            );
+            waited
+        }
+    );
 
     revoked.expect("the revocation succeeds");
     let error = waited.expect_err("the session was revoked");
-    assert!(error.downcast_ref::<OAuth2TokenException>().is_some(), "{}", error);
-    assert_eq!("The access token has expired and no refresh token is held", error.to_string());
+    assert!(
+        error.downcast_ref::<OAuth2TokenException>().is_some(),
+        "{}",
+        error
+    );
+    assert_eq!(
+        "The access token has expired and no refresh token is held",
+        error.to_string()
+    );
     assert_eq!(1, client.sessions.lock().unwrap().len());
 }
 
@@ -2517,7 +2946,8 @@ fn device_authenticator(
         "https://auth.example.com/token",
         scopes,
         "",
-    ).expect("a valid authenticator");
+    )
+    .expect("a valid authenticator");
     authenticator
         .as_http_aware_mut()
         .expect("http aware")
@@ -2541,7 +2971,15 @@ fn device_authorization(expires_in: u64, interval: u64) -> DeviceAuthorization {
 #[tokio::test(flavor = "multi_thread")]
 /* bhv: authoauthtwodevice708 */
 async fn a_negative_or_malformed_interval_is_five_seconds_and_a_lifetime_of_that_kind_is_zero() {
-    for value in ["-1", "-1.5", "\"-1\"", "\"3600.\"", "\".5\"", "\"abc\"", "true"] {
+    for value in [
+        "-1",
+        "-1.5",
+        "\"-1\"",
+        "\"3600.\"",
+        "\".5\"",
+        "\"abc\"",
+        "true",
+    ] {
         let client = Arc::new(FakeApiClient::new());
         let body = [
             r#"{"device_code":"dev-1","user_code":"ABCD-EFGH","verification_uri":"https://auth.example.com/activate","expires_in":"#,
@@ -2579,8 +3017,10 @@ async fn the_device_authorization_request_posts_the_client_id_and_space_separate
         r#"{"device_code":"dev-2","user_code":"WXYZ","verification_uri":"https://auth.example.com/activate","expires_in":"600"}"#,
         200,
     );
-    let authenticator =
-        device_authenticator(client.clone(), vec!["read".to_string(), "write".to_string()]);
+    let authenticator = device_authenticator(
+        client.clone(),
+        vec!["read".to_string(), "write".to_string()],
+    );
 
     let first = authenticator
         .request_device_authorization()
@@ -2642,8 +3082,14 @@ async fn the_device_authorization_request_posts_the_client_id_and_space_separate
 /* bhv: authoauthtwodevice701 */
 async fn unusable_device_authorization_responses_are_typed() {
     let cases = [
-        ("<html>ok</html>", "Device authorization response is not valid JSON"),
-        (r#"["a"]"#, "Device authorization response is not a JSON object"),
+        (
+            "<html>ok</html>",
+            "Device authorization response is not valid JSON",
+        ),
+        (
+            r#"["a"]"#,
+            "Device authorization response is not a JSON object",
+        ),
         (
             r#"{"user_code":"u","verification_uri":"v"}"#,
             "Device authorization response missing or empty device_code field",
@@ -2823,9 +3269,19 @@ async fn an_expired_device_token_with_no_refresh_token_fails_locally_and_sends_n
         .await
         .expect("the poll is approved");
 
-    let err = authenticator.try_auth_headers().await.expect_err("the token has expired");
-    assert!(err.downcast_ref::<OAuth2TokenException>().is_some(), "got: {}", err);
-    assert_eq!("The access token has expired and no refresh token is held", err.to_string());
+    let err = authenticator
+        .try_auth_headers()
+        .await
+        .expect_err("the token has expired");
+    assert!(
+        err.downcast_ref::<OAuth2TokenException>().is_some(),
+        "got: {}",
+        err
+    );
+    assert_eq!(
+        "The access token has expired and no refresh token is held",
+        err.to_string()
+    );
     assert_eq!(1, client.requests().len());
 }
 
@@ -2855,14 +3311,31 @@ async fn a_restored_token_needs_no_poll_and_a_revoked_one_needs_a_new_approval()
     let client = Arc::new(FakeApiClient::new());
     client.enqueue("", 200);
     let authenticator = device_authenticator(client.clone(), vec![]);
-    authenticator.restore_token(saved_token("saved", None)).await;
+    authenticator
+        .restore_token(saved_token("saved", None))
+        .await;
 
-    let headers = authenticator.try_auth_headers().await.expect("the restored token is used");
-    assert_eq!(Some("Bearer saved"), headers.get("Authorization").map(String::as_str));
+    let headers = authenticator
+        .try_auth_headers()
+        .await
+        .expect("the restored token is used");
+    assert_eq!(
+        Some("Bearer saved"),
+        headers.get("Authorization").map(String::as_str)
+    );
 
-    authenticator.revoke_token(Some("https://auth.example.com/revoke")).await.expect("the revocation succeeds");
-    assert_eq!("client_id=device-client&token=saved&token_type_hint=access_token", client.requests()[0].1);
-    let error = authenticator.try_auth_headers().await.expect_err("the session is gone");
+    authenticator
+        .revoke_token(Some("https://auth.example.com/revoke"))
+        .await
+        .expect("the revocation succeeds");
+    assert_eq!(
+        "client_id=device-client&token=saved&token_type_hint=access_token",
+        client.requests()[0].1
+    );
+    let error = authenticator
+        .try_auth_headers()
+        .await
+        .expect_err("the session is gone");
     assert_eq!(
         Some(&OAuth2AuthorizationCodeException::DeviceTokenNotPolled),
         error.downcast_ref::<OAuth2AuthorizationCodeException>()
@@ -2880,9 +3353,11 @@ async fn the_generated_device_scheme_wrapper_passes_the_spec_urls_and_scopes_in_
         200,
     );
     client.enqueue(r#"{"access_token":"device-token"}"#, 200);
-    let mut authenticator =
-        DeviceAuthDeviceAuthorizationAuthenticator::new("https://api.example.com", Some("device-client"))
-            .expect("a client id was passed");
+    let mut authenticator = DeviceAuthDeviceAuthorizationAuthenticator::new(
+        "https://api.example.com",
+        Some("device-client"),
+    )
+    .expect("a client id was passed");
     authenticator
         .as_http_aware_mut()
         .expect("http aware")

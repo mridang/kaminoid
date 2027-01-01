@@ -47,13 +47,13 @@ final class BodySource {
     this.filename,
     this.contentType,
     _Taken? taken,
-  })  : _bytes = bytes,
-        _path = path,
-        _factory = factory,
-        _stream = stream,
-        _length = length,
-        _parts = parts,
-        _taken = taken ?? _Taken();
+  }) : _bytes = bytes,
+       _path = path,
+       _factory = factory,
+       _stream = stream,
+       _length = length,
+       _parts = parts,
+       _taken = taken ?? _Taken();
 
   /// A replayable body of bytes held in memory; its length is known. The
   /// bytes are copied.
@@ -75,9 +75,7 @@ final class BodySource {
   factory BodySource.fromFactory(
     Stream<List<int>> Function() factory, {
     int? length,
-  }) =>
-      BodySource._(_Kind.factory,
-          factory: factory, length: _checked(length));
+  }) => BodySource._(_Kind.factory, factory: factory, length: _checked(length));
 
   /// A single-use body made of [stream], which is read once, never buffered
   /// and never closed by the SDK. Pass [length], the number of bytes the stream
@@ -129,17 +127,17 @@ final class BodySource {
 
   /* The copy sends the same content, so a single-use stream is spent for both. */
   BodySource _named(String? filename, String? contentType) => BodySource._(
-        _kind,
-        bytes: _bytes,
-        path: _path,
-        factory: _factory,
-        stream: _stream,
-        length: _length,
-        parts: _parts,
-        filename: filename,
-        contentType: contentType,
-        taken: _taken,
-      );
+    _kind,
+    bytes: _bytes,
+    path: _path,
+    factory: _factory,
+    stream: _stream,
+    length: _length,
+    parts: _parts,
+    filename: filename,
+    contentType: contentType,
+    taken: _taken,
+  );
 
   /// Whether the body can be sent again, which is what a retry or a redirect
   /// needs; false for [BodySource.once], and for a multipart body with a single
@@ -226,7 +224,8 @@ BodySource multipartBody(List<Object> parts) {
   for (final part in parts) {
     if (part is! List<int> && part is! BodySource) {
       throw ArgumentError(
-          'A multipart part is a list of bytes or a BodySource');
+        'A multipart part is a list of bytes or a BodySource',
+      );
     }
   }
   return BodySource._(_Kind.multipart, parts: List<Object>.of(parts));

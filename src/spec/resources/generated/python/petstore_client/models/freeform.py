@@ -9,26 +9,30 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
+from typing import Any, Callable, Dict, Optional, Set
+
+from pydantic import (
+    ConfigDict,
+    Field,
+    SerializationInfo,
+    StrictStr,
+    ValidationInfo,
+    model_serializer,
+    model_validator,
+)
+
 from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from pydantic import StrictStr
-from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
 
 class Freeform(ApiModel):
     """
     Freeform
     """
 
-    label: Optional[StrictStr] = Field(default=None, alias='label')
+    label: Optional[StrictStr] = Field(default=None, alias="label")
     additional_properties: Dict[str, Any] = Field(default_factory=dict)
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def _capture_additional_properties(cls, values: Any, info: ValidationInfo) -> Any:
         """Collect JSON keys not declared as fields into additional_properties.
@@ -48,7 +52,7 @@ class Freeform(ApiModel):
         # attribute name is an unknown key and lands in the extras, as in the
         # other SDKs. Constructors and direct validation also accept the
         # attribute name.
-        wire_decode = bool(info.context and info.context.get('wire_decode'))
+        wire_decode = bool(info.context and info.context.get("wire_decode"))
         known: Set[str] = set()
         # `aliases` holds only the WIRE aliases that differ from the Python
         # field name (e.g. 'fieldName' for the field 'field_name'). Their
@@ -82,7 +86,7 @@ class Freeform(ApiModel):
         # This keys the decision on the path, so a dict-valued wire property is
         # preserved instead of being silently swallowed by an `isinstance` test.
         is_wire_payload = bool(aliases & values.keys())
-        raw_bucket = values.get('additional_properties')
+        raw_bucket = values.get("additional_properties")
         extras: Dict[str, Any] = (
             dict(raw_bucket)
             if not is_wire_payload and isinstance(raw_bucket, dict)
@@ -90,21 +94,25 @@ class Freeform(ApiModel):
         )
         merged: Dict[str, Any] = {}
         for key, value in values.items():
-            if key == 'additional_properties' and not is_wire_payload and isinstance(value, dict):
+            if (
+                key == "additional_properties"
+                and not is_wire_payload
+                and isinstance(value, dict)
+            ):
                 # Internal bucket on the field-name path: already consumed as
                 # the seed above, so drop the wrapper key here.
                 continue
-            if key in known and key != 'additional_properties':
+            if key in known and key != "additional_properties":
                 merged[key] = value
             else:
                 # Everything else — including a real wire property literally
                 # named `additional_properties` — lands in extras under its own
                 # name so no data is lost.
                 extras[key] = value
-        merged['additional_properties'] = extras
+        merged["additional_properties"] = extras
         return merged
 
-    @model_serializer(mode='wrap')
+    @model_serializer(mode="wrap")
     def _flatten_additional_properties(
         self, handler: Callable[[Any], Dict[str, Any]], info: SerializationInfo
     ) -> Dict[str, Any]:
@@ -122,11 +130,11 @@ class Freeform(ApiModel):
         unset one never gets a value its type did not check (D63).
         """
         data = handler(self)
-        extras = data.pop('additional_properties', None)
+        extras = data.pop("additional_properties", None)
         declared = {
             field.alias or name
             for name, field in type(self).model_fields.items()
-            if name != 'additional_properties'
+            if name != "additional_properties"
         }
         if isinstance(extras, dict):
             for key, value in extras.items():
@@ -147,13 +155,14 @@ class Freeform(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 FreeformDict = typing.TypedDict(
-    'FreeformDict',
+    "FreeformDict",
     {
-        'label': 'Optional[StrictStr]',
-        'additional_properties': 'typing.Mapping[str, Any]',
+        "label": "Optional[StrictStr]",
+        "additional_properties": "typing.Mapping[str, Any]",
     },
     total=False,
 )

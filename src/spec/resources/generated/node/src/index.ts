@@ -20,12 +20,12 @@
  * Client entry point and per-group API classes (+ their Options and server
  * types, re-exported transitively through the api barrel).
  */
-export { Client } from './client.js';
-export type { ClientOptions, ClientInterface } from './client.js';
-export * from './api/index.js';
+export { Client } from "./client.js";
+export type { ClientOptions, ClientInterface } from "./client.js";
+export * from "./api/index.js";
 
 /* Model types. */
-export * from './models/index.js';
+export * from "./models/index.js";
 
 /*
  * Transport-level DTOs and the pluggable HTTP client seam.
@@ -37,92 +37,113 @@ export * from './models/index.js';
  * happens to be named `ApiResponse` (the model wins via the `./models` star
  * export).
  */
-export type { ApiClient, RequestOptions, SendRequestOptions, SendStreamingOptions } from './api-client.js';
-export { ApiStreamResponse } from './api-stream-response.js';
-export { BodySource } from './body-source.js';
-export type { BodyStream, BodyStreamFactory, OpenedBody } from './body-source.js';
-export { ByteStream } from './byte-stream.js';
-export { JsonLinesStream } from './json-lines-stream.js';
-export { Paginator } from './paginator.js';
-export type { Page } from './paginator.js';
-export { SseStream } from './sse-stream.js';
-export type { ServerSentEvent } from './server-sent-event.js';
-export type { StreamOptions } from './stream-options.js';
-export type { ApiResult } from './api-result.js';
-export { BuiltRequest } from './built-request.js';
-export { ResponseHeaders } from './response-headers.js';
-export { DefaultApiClient } from '#transport';
+export type {
+  ApiClient,
+  RequestOptions,
+  SendRequestOptions,
+  SendStreamingOptions,
+} from "./api-client.js";
+export { ApiStreamResponse } from "./api-stream-response.js";
+export { BodySource } from "./body-source.js";
+export type {
+  BodyStream,
+  BodyStreamFactory,
+  OpenedBody,
+} from "./body-source.js";
+export { ByteStream } from "./byte-stream.js";
+export { JsonLinesStream } from "./json-lines-stream.js";
+export { Paginator } from "./paginator.js";
+export type { Page } from "./paginator.js";
+export { SseStream } from "./sse-stream.js";
+export type { ServerSentEvent } from "./server-sent-event.js";
+export type { StreamOptions } from "./stream-options.js";
+export type { ApiResult } from "./api-result.js";
+export { BuiltRequest } from "./built-request.js";
+export { ResponseHeaders } from "./response-headers.js";
+export { DefaultApiClient } from "#transport";
 
 /* The call hook around every operation call. The OpenTelemetry adapter built
  * on it is the separate `./opentelemetry` entry point of the package. */
-export type { CallHook, CallInfo, CallObserver, CallOutcome, RetryInfo } from './call-hook.js';
-export type { Clock } from './clock.js';
-export { systemClock } from './clock.js';
-export { chain } from './call-hook.js';
-export { operationMetadataOf } from './operation-metadata.js';
-export type { OperationMetadata, SecurityRequirement } from './operation-metadata.js';
-export { createLoggingCallHook } from './logging-call-hook.js';
-export type { CallLogFields, CallLogger } from './logging-call-hook.js';
+export type {
+  CallHook,
+  CallInfo,
+  CallObserver,
+  CallOutcome,
+  RetryInfo,
+} from "./call-hook.js";
+export type { Clock } from "./clock.js";
+export { systemClock } from "./clock.js";
+export { chain } from "./call-hook.js";
+export { operationMetadataOf } from "./operation-metadata.js";
+export type {
+  OperationMetadata,
+  SecurityRequirement,
+} from "./operation-metadata.js";
+export { createLoggingCallHook } from "./logging-call-hook.js";
+export type { CallLogFields, CallLogger } from "./logging-call-hook.js";
 
 /* Configuration and transport tuning. */
-export { VERSION } from './version.js';
-export { Configuration, ConfigurationBuilder } from './configuration.js';
-export { TransportOptions, TransportOptionsBuilder } from './transport-options.js';
-export type { ContentDecoder } from './transport-options.js';
-export { ServerConfiguration, ServerVariable } from './server-configuration.js';
-export { Servers } from './servers.js';
+export { VERSION } from "./version.js";
+export { Configuration, ConfigurationBuilder } from "./configuration.js";
+export {
+  TransportOptions,
+  TransportOptionsBuilder,
+} from "./transport-options.js";
+export type { ContentDecoder } from "./transport-options.js";
+export { ServerConfiguration, ServerVariable } from "./server-configuration.js";
+export { Servers } from "./servers.js";
 
 /* Branded scalar types and their constructors. */
-export { isUuid, uuid, URI, Email, Decimal } from './brand.js';
-export { SecretString } from './secret-string.js';
-export type { UUID } from './brand.js';
+export { isUuid, uuid, URI, Email, Decimal } from "./brand.js";
+export { SecretString } from "./secret-string.js";
+export type { UUID } from "./brand.js";
 
 /* Error hierarchy: every error the SDK throws. */
-export * from './errors/index.js';
+export * from "./errors/index.js";
 
 /*
  * Authentication: the interface, the HTTP-aware extension, and every
  * concrete authenticator the spec's security schemes require.
  */
-export type { Authenticator } from './auth/authenticator.js';
-export type { HttpAwareAuthenticator } from './auth/http-aware-authenticator.js';
-export { isHttpAwareAuthenticator } from './auth/http-aware-authenticator.js';
-export { AuthenticationChallenge } from './auth/authentication-challenge.js';
-export type { ChallengeCallback } from './auth/authentication-challenge.js';
-export { AuthServerClient } from './auth/oauth/auth-server-client.js';
-export type { CredentialProvider } from './auth/credentials.js';
-export { BasicAuthenticator } from './auth/basic-authenticator.js';
-export { DigestAuthenticator } from './auth/digest-authenticator.js';
-export type { ChallengeAuthenticator } from './auth/digest-authenticator.js';
-export { BearerAuthenticator } from './auth/bearer-authenticator.js';
-export { ApiKeyAuthenticator } from './auth/api-key-authenticator.js';
-export { ApiKeyLocation } from './auth/api-key-location.js';
-export { OAuth2ClientCredentialsAuthenticator } from './auth/oauth/oauth2-client-credentials-authenticator.js';
-export { OAuth2PasswordAuthenticator } from './auth/oauth/oauth2-password-authenticator.js';
-export { OAuth2AuthorizationCodeAuthenticator } from './auth/oauth/oauth2-authorization-code-authenticator.js';
-export { OAuth2ImplicitAuthenticator } from './auth/oauth/oauth2-implicit-authenticator.js';
-export { OAuth2DeviceAuthorizationAuthenticator } from './auth/oauth/oauth2-device-authorization-authenticator.js';
-export type { DeviceAuthorization } from './auth/oauth/oauth2-device-authorization-authenticator.js';
-export { OpenIdConnectAuthenticator } from './auth/oauth/openid-connect-authenticator.js';
-export { PetStoreBasicAuthenticator } from './auth/pet-store-basic-authenticator.js';
-export { AdminBasicAuthenticator } from './auth/admin-basic-authenticator.js';
-export { ArchiveDigestAuthenticator } from './auth/archive-digest-authenticator.js';
-export { PetStoreBearerAuthenticator } from './auth/pet-store-bearer-authenticator.js';
-export { ServiceTokenAuthenticator } from './auth/service-token-authenticator.js';
-export { ApiKeyHeaderAuthenticator } from './auth/api-key-header-authenticator.js';
-export { InternalApiKeyAuthenticator } from './auth/internal-api-key-authenticator.js';
-export { ApiKeyQueryAuthenticator } from './auth/api-key-query-authenticator.js';
-export { SessionCookieAuthenticator } from './auth/session-cookie-authenticator.js';
-export { ApiKeySchemeAuthenticator } from './auth/api-key-scheme-authenticator.js';
-export { MachineAuthClientCredentialsAuthenticator } from './auth/oauth/machine-auth-client-credentials-authenticator.js';
-export { LegacyAuthPasswordAuthenticator } from './auth/oauth/legacy-auth-password-authenticator.js';
-export { UserAuthAuthorizationCodeAuthenticator } from './auth/oauth/user-auth-authorization-code-authenticator.js';
-export { BrowserAuthImplicitAuthenticator } from './auth/oauth/browser-auth-implicit-authenticator.js';
-export { DeviceAuthDeviceAuthorizationAuthenticator } from './auth/oauth/device-auth-device-authorization-authenticator.js';
-export { AdoptionAuthAuthorizationCodeAuthenticator } from './auth/oauth/adoption-auth-authorization-code-authenticator.js';
-export { PkceAuthAuthorizationCodeAuthenticator } from './auth/oauth/pkce-auth-authorization-code-authenticator.js';
-export { AdoptionClientAuthClientCredentialsAuthenticator } from './auth/oauth/adoption-client-auth-client-credentials-authenticator.js';
-export { SsoAuthAuthenticator } from './auth/oauth/sso-auth-authenticator.js';
-export { PartnerAuthClientCredentialsAuthenticator } from './auth/oauth/partner-auth-client-credentials-authenticator.js';
-export type { OAuth2Token, TokenListener } from './auth/oauth/oauth2-token.js';
-export { ClientAuthMethod } from './auth/oauth/client-auth-method.js';
+export type { Authenticator } from "./auth/authenticator.js";
+export type { HttpAwareAuthenticator } from "./auth/http-aware-authenticator.js";
+export { isHttpAwareAuthenticator } from "./auth/http-aware-authenticator.js";
+export { AuthenticationChallenge } from "./auth/authentication-challenge.js";
+export type { ChallengeCallback } from "./auth/authentication-challenge.js";
+export { AuthServerClient } from "./auth/oauth/auth-server-client.js";
+export type { CredentialProvider } from "./auth/credentials.js";
+export { BasicAuthenticator } from "./auth/basic-authenticator.js";
+export { DigestAuthenticator } from "./auth/digest-authenticator.js";
+export type { ChallengeAuthenticator } from "./auth/digest-authenticator.js";
+export { BearerAuthenticator } from "./auth/bearer-authenticator.js";
+export { ApiKeyAuthenticator } from "./auth/api-key-authenticator.js";
+export { ApiKeyLocation } from "./auth/api-key-location.js";
+export { OAuth2ClientCredentialsAuthenticator } from "./auth/oauth/oauth2-client-credentials-authenticator.js";
+export { OAuth2PasswordAuthenticator } from "./auth/oauth/oauth2-password-authenticator.js";
+export { OAuth2AuthorizationCodeAuthenticator } from "./auth/oauth/oauth2-authorization-code-authenticator.js";
+export { OAuth2ImplicitAuthenticator } from "./auth/oauth/oauth2-implicit-authenticator.js";
+export { OAuth2DeviceAuthorizationAuthenticator } from "./auth/oauth/oauth2-device-authorization-authenticator.js";
+export type { DeviceAuthorization } from "./auth/oauth/oauth2-device-authorization-authenticator.js";
+export { OpenIdConnectAuthenticator } from "./auth/oauth/openid-connect-authenticator.js";
+export { PetStoreBasicAuthenticator } from "./auth/pet-store-basic-authenticator.js";
+export { AdminBasicAuthenticator } from "./auth/admin-basic-authenticator.js";
+export { ArchiveDigestAuthenticator } from "./auth/archive-digest-authenticator.js";
+export { PetStoreBearerAuthenticator } from "./auth/pet-store-bearer-authenticator.js";
+export { ServiceTokenAuthenticator } from "./auth/service-token-authenticator.js";
+export { ApiKeyHeaderAuthenticator } from "./auth/api-key-header-authenticator.js";
+export { InternalApiKeyAuthenticator } from "./auth/internal-api-key-authenticator.js";
+export { ApiKeyQueryAuthenticator } from "./auth/api-key-query-authenticator.js";
+export { SessionCookieAuthenticator } from "./auth/session-cookie-authenticator.js";
+export { ApiKeySchemeAuthenticator } from "./auth/api-key-scheme-authenticator.js";
+export { MachineAuthClientCredentialsAuthenticator } from "./auth/oauth/machine-auth-client-credentials-authenticator.js";
+export { LegacyAuthPasswordAuthenticator } from "./auth/oauth/legacy-auth-password-authenticator.js";
+export { UserAuthAuthorizationCodeAuthenticator } from "./auth/oauth/user-auth-authorization-code-authenticator.js";
+export { BrowserAuthImplicitAuthenticator } from "./auth/oauth/browser-auth-implicit-authenticator.js";
+export { DeviceAuthDeviceAuthorizationAuthenticator } from "./auth/oauth/device-auth-device-authorization-authenticator.js";
+export { AdoptionAuthAuthorizationCodeAuthenticator } from "./auth/oauth/adoption-auth-authorization-code-authenticator.js";
+export { PkceAuthAuthorizationCodeAuthenticator } from "./auth/oauth/pkce-auth-authorization-code-authenticator.js";
+export { AdoptionClientAuthClientCredentialsAuthenticator } from "./auth/oauth/adoption-client-auth-client-credentials-authenticator.js";
+export { SsoAuthAuthenticator } from "./auth/oauth/sso-auth-authenticator.js";
+export { PartnerAuthClientCredentialsAuthenticator } from "./auth/oauth/partner-auth-client-credentials-authenticator.js";
+export type { OAuth2Token, TokenListener } from "./auth/oauth/oauth2-token.js";
+export { ClientAuthMethod } from "./auth/oauth/client-auth-method.js";

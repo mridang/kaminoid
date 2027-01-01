@@ -98,5 +98,4 @@ defmodule PetstoreClient.Models.UpstreamFailure do
       message: "String.t()"
     }
   end
-
 end

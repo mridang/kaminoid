@@ -24,8 +24,8 @@ import (
 
 	"petstore/pkg/internal/decodepath"
 	"petstore/pkg/internal/exactdecimal"
-	"petstore/pkg/secret"
 	"petstore/pkg/internal/protoduration"
+	"petstore/pkg/secret"
 )
 
 // marshalJSON marshals a value to compact JSON with HTML escaping turned off.

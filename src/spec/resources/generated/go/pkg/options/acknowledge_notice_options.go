@@ -2,9 +2,6 @@
 
 package options
 
-import (
-)
-
 // AcknowledgeNoticeOptions carries the parameters for the AcknowledgeNotice operation.
 type AcknowledgeNoticeOptions struct {
 	Reference *string

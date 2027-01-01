@@ -39,7 +39,6 @@ class ByteStream(
     val headers: ResponseHeaders,
     private val source: ApiStreamBody,
 ) : AutoCloseable {
-
     private val delivered = AtomicLong()
     private val closed = AtomicBoolean()
 

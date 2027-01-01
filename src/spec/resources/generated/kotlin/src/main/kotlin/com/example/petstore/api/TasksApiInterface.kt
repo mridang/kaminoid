@@ -14,8 +14,8 @@ package com.example.petstore.api
 import com.example.petstore.ApiResult
 import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
-import com.example.petstore.models.Task
 import com.example.petstore.api.options.GetCurrentTaskOptions
+import com.example.petstore.models.Task
 
 /**
  * TasksApiInterface is the contract of [TasksApi]: every operation of the Tasks
@@ -24,7 +24,6 @@ import com.example.petstore.api.options.GetCurrentTaskOptions
  * default values of the parameters live here, so an override does not restate them.
  */
 interface TasksApiInterface {
-
     /**
      * The `getCurrentTask` operation.
      *

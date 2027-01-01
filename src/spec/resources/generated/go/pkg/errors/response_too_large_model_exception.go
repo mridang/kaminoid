@@ -64,7 +64,7 @@ func buildResponseTooLargeModelException(method, path string, statusCode int, he
 		return statusFallback(method, path, statusCode, headers, body, messageField, description, nil)
 	}
 	parent.errorBody = &decoded
-	typed := &ResponseTooLargeModelException{ ServiceUnavailableException: *parent, body: &decoded}
+	typed := &ResponseTooLargeModelException{ServiceUnavailableException: *parent, body: &decoded}
 	typed.AttachRequest(method, path)
 	return typed
 }

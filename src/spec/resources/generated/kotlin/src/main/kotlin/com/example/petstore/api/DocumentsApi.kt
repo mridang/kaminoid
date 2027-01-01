@@ -12,24 +12,23 @@
 package com.example.petstore.api
 
 import com.example.petstore.ApiClient
-import com.example.petstore.errors.ApiException
 import com.example.petstore.ApiResult
 import com.example.petstore.BuiltRequest
 import com.example.petstore.ByteStream
 import com.example.petstore.Configuration
-import com.example.petstore.ObjectSerializer
 import com.example.petstore.ValueSerializer
+import com.example.petstore.api.options.SearchDocumentsOptions
 import com.example.petstore.auth.Authenticator
 import com.example.petstore.auth.NoAuth
+import com.example.petstore.errors.ApiException
 import com.example.petstore.models.DocumentShapes
-import kotlin.collections.List
-import com.example.petstore.api.options.SearchDocumentsOptions
 
 /**
  * DocumentsApi provides methods for the Documents API group.
  */
-class DocumentsApi : BaseApi, DocumentsApiInterface {
-
+class DocumentsApi :
+    BaseApi,
+    DocumentsApiInterface {
     constructor() : super()
 
     constructor(apiClient: ApiClient, config: Configuration) : super(apiClient, config)
@@ -44,7 +43,7 @@ class DocumentsApi : BaseApi, DocumentsApiInterface {
     ) : super(apiClient, config, authenticator, schemeAuthenticators)
 
     /**
-     * 
+     *
      *
      * - Tags: documents
      * @param options The query, header, form and cookie parameters, and the per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
@@ -61,8 +60,8 @@ class DocumentsApi : BaseApi, DocumentsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun searchDocuments(options: SearchDocumentsOptions?): DocumentShapes {
-        return searchDocumentsWithHttpInfo(
+    override suspend fun searchDocuments(options: SearchDocumentsOptions?): DocumentShapes =
+        searchDocumentsWithHttpInfo(
             options,
         ).let { result ->
             result.data ?: throw ApiException(
@@ -72,7 +71,6 @@ class DocumentsApi : BaseApi, DocumentsApiInterface {
                 result.rawBody,
             )
         }
-    }
 
     /**
      * The searchDocuments operation, with its status code, headers and body.
@@ -89,11 +87,10 @@ class DocumentsApi : BaseApi, DocumentsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun searchDocumentsWithHttpInfo(options: SearchDocumentsOptions?): ApiResult<DocumentShapes> {
-        return invokeForResult<DocumentShapes>(
-                searchDocumentsDescribed(options),
+    override suspend fun searchDocumentsWithHttpInfo(options: SearchDocumentsOptions?): ApiResult<DocumentShapes> =
+        invokeForResult<DocumentShapes>(
+            searchDocumentsDescribed(options),
         )
-    }
 
     /**
      * Builds the request of [searchDocuments] without sending it: the method, the URL, the headers with the credential and the body.
@@ -110,10 +107,9 @@ class DocumentsApi : BaseApi, DocumentsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun searchDocumentsAsRequest(options: SearchDocumentsOptions?): BuiltRequest =
-        buildRequest(searchDocumentsDescribed(options))
+    override suspend fun searchDocumentsAsRequest(options: SearchDocumentsOptions?): BuiltRequest = buildRequest(searchDocumentsDescribed(options))
 
-    /* Checks the arguments of searchDocuments and describes its call, for every method that sends or builds it. */
+    // Checks the arguments of searchDocuments and describes its call, for every method that sends or builds it.
     private fun searchDocumentsDescribed(options: SearchDocumentsOptions?): DescribedCall {
         var path = "/search/documents"
         val queryParams = mutableMapOf<String, Any?>()
@@ -122,24 +118,24 @@ class DocumentsApi : BaseApi, DocumentsApiInterface {
         }
         val headerParams = mutableMapOf<String, String>()
         return DescribedCall(
-                "GET",
-                path,
-                queryParams,
-                headerParams,
-                null,
-                listOf("application/json"),
-                "application/json",
-                NoAuth,
-                timeout = options?.timeout,
-                maxRetries = options?.maxRetries,
-                headers = options?.headers,
-                rawQuery = options?.rawQuery,
-                rawBody = options?.rawBody,
-                omitHeaders = options?.omitHeaders,
-                requestUrl = options?.requestUrl,
-                shouldRetry = options?.shouldRetry,
-                operation = "DocumentsApi.searchDocuments",
-                metadata = SEARCH_DOCUMENTS_METADATA,
+            "GET",
+            path,
+            queryParams,
+            headerParams,
+            null,
+            listOf("application/json"),
+            "application/json",
+            NoAuth,
+            timeout = options?.timeout,
+            maxRetries = options?.maxRetries,
+            headers = options?.headers,
+            rawQuery = options?.rawQuery,
+            rawBody = options?.rawBody,
+            omitHeaders = options?.omitHeaders,
+            requestUrl = options?.requestUrl,
+            shouldRetry = options?.shouldRetry,
+            operation = "DocumentsApi.searchDocuments",
+            metadata = SEARCH_DOCUMENTS_METADATA,
         )
     }
 
@@ -158,8 +154,7 @@ class DocumentsApi : BaseApi, DocumentsApiInterface {
         security = [],
         extensions = [],
     )
-    override suspend fun searchDocumentsWithStreamingResponse(options: SearchDocumentsOptions?): ByteStream =
-        openStream(searchDocumentsDescribed(options))
+    override suspend fun searchDocumentsWithStreamingResponse(options: SearchDocumentsOptions?): ByteStream = openStream(searchDocumentsDescribed(options))
 
     private companion object {
         private val SEARCH_DOCUMENTS_METADATA =

@@ -1,9 +1,5 @@
-import 'dart:typed_data';
-
 import '../../cancellation_token.dart';
-import '../../object_serializer.dart';
 import '../../retry_info.dart';
-import '../../body_source.dart';
 
 /// Options for the uploadPetScan operation.
 class UploadPetScanOptions {

@@ -11,12 +11,12 @@ import Foundation
 
 /// DossierMode is an enumeration of allowed values.
 public enum DossierMode: String, Codable, Sendable, CaseIterable, CustomStringConvertible {
-    case _default = "default"
-    case strict = "strict"
+  case _default = "default"
+  case strict = "strict"
 
-    /// The wire value (`"active"`, `2`), not the case name, so interpolating
-    /// the enum prints what the server sees.
-    public var description: String {
-        return "\(rawValue)"
-    }
+  /// The wire value (`"active"`, `2`), not the case name, so interpolating
+  /// the enum prints what the server sees.
+  public var description: String {
+    return "\(rawValue)"
+  }
 }

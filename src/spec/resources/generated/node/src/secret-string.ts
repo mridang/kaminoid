@@ -40,14 +40,14 @@ export class SecretString {
   }
 
   toString(): string {
-    return '***';
+    return "***";
   }
 
   toJSON(): string {
-    return '***';
+    return "***";
   }
 
-  [Symbol.for('nodejs.util.inspect.custom')](): string {
-    return 'SecretString(***)';
+  [Symbol.for("nodejs.util.inspect.custom")](): string {
+    return "SecretString(***)";
   }
 }

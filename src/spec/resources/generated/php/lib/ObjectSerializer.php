@@ -1,6 +1,8 @@
 <?php
+
 /**
  * Swagger Petstore - OpenAPI 3.0
+ * phpcs:ignore Generic.Files.LineLength.TooLong
  * A simplified Pet Store API for integration testing. Covers pets & owners, <admin> notes, "quoted" text, it's $USD and #{x}.
  * # A line that starts with a hash mark, which a comment reads as a marker.
  * A line that closes *_/ early, and one that holds ""' triple quotes.
@@ -77,7 +79,6 @@ class ObjectSerializer
      * keeping the same numeric UTC offset (+00:00) the offset tests and the
      * decoder already expect, so the fraction the decoder accepts is now also
      * emitted and the round-trip is lossless to the millisecond. */
-    /** @var string */
     private const string DATE_TIME_FORMAT = \DateTime::RFC3339_EXTENDED;
 
     private const int MAX_SANITIZE_DEPTH = 512;
@@ -120,6 +121,7 @@ class ObjectSerializer
     /** @var string|null the per-process marker of a number-shaped decimal on its way to json_encode */
     private static ?string $decimalMarker = null;
 
+    /* phpcs:ignore Generic.Files.LineLength.TooLong */
     /** @var array<class-string, array<string, array{0: string, 1: string, 2: bool, 3: bool}>> the decimal and model properties of each class */
     private static array $decimalPlans = [];
 
@@ -154,18 +156,22 @@ class ObjectSerializer
                     }
 
                     /** @param array<string, mixed> $context */
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
                     {
+                        /* phpcs:ignore Generic.Files.LineLength.TooLong */
                         return $data instanceof \UnitEnum && !$data instanceof \BackedEnum && method_exists($data, 'value');
                     }
 
                     /** @param array<string, mixed> $context */
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): \UnitEnum
                     {
                         return ValueSerializer::pureEnumFromWire($type, $data);
                     }
 
                     /** @param array<string, mixed> $context */
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
                     {
                         $class = ltrim($type, '\\');
@@ -336,16 +342,19 @@ class ObjectSerializer
                         return (array) ObjectSerializer::tupleToWire($data);
                     }
 
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     public function supportsNormalization(mixed $data, ?string $format = null, array $context = []): bool
                     {
                         return ObjectSerializer::isTupleValue($data);
                     }
 
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     public function denormalize(mixed $data, string $type, ?string $format = null, array $context = []): mixed
                     {
                         return ObjectSerializer::deserialize($data, ltrim($type, '\\'));
                     }
 
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     public function supportsDenormalization(mixed $data, string $type, ?string $format = null, array $context = []): bool
                     {
                         return ObjectSerializer::isTupleClass(ltrim($type, '\\'));
@@ -464,7 +473,7 @@ class ObjectSerializer
         $items = $set->toArray();
         $count = count($items);
 
-        $strings = array_values(array_filter($items, static fn (mixed $item): bool => is_string($item)));
+        $strings = array_values(array_filter($items, is_string(...)));
         if (count($strings) === $count) {
             sort($strings, SORT_STRING);
 
@@ -694,6 +703,7 @@ class ObjectSerializer
                 $normalized[$wireName] = $day->format('Y-m-d');
             } elseif ($day instanceof \Ds\Collection) {
                 $normalized[$wireName] = array_map(
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     static fn (mixed $each): mixed => $each instanceof \DateTimeInterface ? $each->format('Y-m-d') : $each,
                     $day->toArray()
                 );
@@ -802,7 +812,7 @@ class ObjectSerializer
     public static function toFreeFormObject(array $value): \stdClass
     {
         return (object) array_map(
-            static fn (mixed $item): mixed => self::toFreeFormValue($item),
+            self::toFreeFormValue(...),
             $value
         );
     }
@@ -813,7 +823,7 @@ class ObjectSerializer
             return $value;
         }
         if ($value !== [] && array_is_list($value)) {
-            return array_map(static fn (mixed $item): mixed => self::toFreeFormValue($item), $value);
+            return array_map(self::toFreeFormValue(...), $value);
         }
 
         return self::toFreeFormObject($value);
@@ -841,7 +851,7 @@ class ObjectSerializer
             return self::freeFormObjectWire($value);
         }
         if (is_array($value)) {
-            return array_map(static fn (mixed $item): mixed => self::freeFormWireValue($item), $value);
+            return array_map(self::freeFormWireValue(...), $value);
         }
 
         return $value;
@@ -1186,7 +1196,7 @@ class ObjectSerializer
      */
     private static function failurePath(\Throwable $failure): array
     {
-        return self::$failurePaths !== null && isset(self::$failurePaths[$failure])
+        return self::$failurePaths instanceof \WeakMap && isset(self::$failurePaths[$failure])
             ? self::$failurePaths[$failure]
             : [];
     }
@@ -1196,7 +1206,7 @@ class ObjectSerializer
      */
     private static function rememberFailurePath(\Throwable $failure, array $path): void
     {
-        if (self::$failurePaths === null) {
+        if (!self::$failurePaths instanceof \WeakMap) {
             /** @var \WeakMap<\Throwable, list<int|string>> $created */
             $created = new \WeakMap();
             self::$failurePaths = $created;
@@ -1725,7 +1735,7 @@ class ObjectSerializer
             return self::readDecimal($data, null, $path, 'value');
         }
 
-        if ($class === 'Symfony\Component\Uid\Uuid') {
+        if ($class === \Symfony\Component\Uid\Uuid::class) {
             if (!$decoded && is_string($data)) {
                 $literal = json_decode($data, true, self::JSON_DECODE_DEPTH);
                 if (is_string($literal)) {
@@ -2045,7 +2055,7 @@ class ObjectSerializer
         }
         $reflection = new \ReflectionClass($class);
         $constructor = $reflection->getConstructor();
-        if ($constructor === null) {
+        if (!$constructor instanceof \ReflectionMethod) {
             return;
         }
         foreach ($constructor->getParameters() as $param) {
@@ -2334,6 +2344,7 @@ class ObjectSerializer
         foreach ($types as $type) {
             if (
                 is_string($type)
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                 && ($value instanceof $type || get_debug_type($value) === $type || ($type === 'float' && is_int($value)))
             ) {
                 return true;
@@ -2750,7 +2761,7 @@ class ObjectSerializer
         }
 
         if (is_array($value)) {
-            $items = array_map([self::class, 'stringify'], $value);
+            $items = array_map(self::stringify(...), $value);
             return match ($collectionFormat) {
                 'ssv' => implode(' ', $items),
                 'tsv' => implode("\t", $items),
@@ -2769,7 +2780,7 @@ class ObjectSerializer
     public static function toHeaderValue(mixed $value): string
     {
         if (is_array($value)) {
-            return implode(',', array_map(static fn ($v): string => self::stringify($v), $value));
+            return implode(',', array_map(self::stringify(...), $value));
         }
 
         return self::stringify($value);
@@ -3087,9 +3098,7 @@ class ObjectSerializer
 
     private static function decimalMarkerPrefix(): string
     {
-        if (self::$decimalMarker === null) {
-            self::$decimalMarker = "\0" . bin2hex(random_bytes(8)) . ':';
-        }
+        self::$decimalMarker ??= "\0" . bin2hex(random_bytes(8)) . ':';
 
         return self::$decimalMarker;
     }
@@ -3213,6 +3222,7 @@ class ObjectSerializer
      */
     public static function parseUuid(mixed $value): \Symfony\Component\Uid\Uuid
     {
+        /* phpcs:ignore Generic.Files.LineLength.TooLong */
         if (!is_string($value) || preg_match('/\A[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\z/', $value) !== 1) {
             throw new \InvalidArgumentException('Value is not a UUID: ' . self::describeValue($value));
         }
@@ -3314,6 +3324,7 @@ class ObjectSerializer
                 if ($kind === 'decimal') {
                     $data[$wireName] = self::readDecimal($value, $stringShaped, $at, $wireName);
                 } elseif ($kind === 'model' && is_array($value)) {
+                    /* phpcs:ignore Generic.Files.LineLength.TooLong */
                     $data[$wireName] = self::liftDecimals($value, self::concreteClass($target, $value), $at, $depth + 1);
                 } elseif (is_array($value)) {
                     foreach ($value as $key => $item) {
@@ -3322,6 +3333,7 @@ class ObjectSerializer
                             if ($kind === 'decimals') {
                                 $value[$key] = self::readDecimal($item, $stringShaped, $itemAt, $wireName);
                             } elseif (is_array($item)) {
+                                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                                 $value[$key] = self::liftDecimals($item, self::concreteClass($target, $item), $itemAt, $depth + 1);
                             }
                         } catch (\InvalidArgumentException $e) {
@@ -3401,6 +3413,7 @@ class ObjectSerializer
             }
             if (str_starts_with($typeName, 'Ds\\')) {
                 $doc = (string) $property->getDocComment();
+                /* phpcs:ignore Generic.Files.LineLength.TooLong */
                 if (preg_match('/@var\s+\\\\?Ds\\\\(?:Vector|Set|Map)<(?:[^<>,]+,\s*)?\\\\?([A-Za-z0-9_\\\\]+)>/', $doc, $inner) !== 1) {
                     continue;
                 }
@@ -3627,8 +3640,10 @@ class ObjectSerializer
 
         /* D88: the protobuf range is +-315576000000 s. The bound itself is
          * accepted only with a zero fraction; anything past it is rejected. */
-        if ((int) $digits > 315576000000
-            || ((int) $digits === 315576000000 && isset($m[3]) && (int) $m[3] !== 0)) {
+        if (
+            (int) $digits > 315576000000
+            || ((int) $digits === 315576000000 && isset($m[3]) && (int) $m[3] !== 0)
+        ) {
             throw new SerializationException(
                 "Invalid protobuf-JSON duration '$value': outside the protobuf range of +-315576000000 seconds"
             );

@@ -9,26 +9,21 @@
 
 from __future__ import annotations
 
-import re
-import warnings
-from pydantic import BaseModel, ConfigDict, Field, SerializationInfo, ValidationInfo, field_validator, model_serializer, model_validator
-from pydantic import StrictBool, StrictFloat, StrictStr
-from petstore_client._types import ApiModel, hash_model
-from typing import Any, Callable, ClassVar, Dict, List, Optional, Set, Union
-from petstore_client._types import Int32
-from pydantic import StrictStr
 from typing import Optional
-from decimal import Decimal
-from enum import Enum
+
+from pydantic import ConfigDict, Field, StrictStr
+
+from petstore_client._types import ApiModel, Int32, hash_model
+
 
 class Letter(ApiModel):
     """
     Letter
     """
 
-    kind: StrictStr = Field(default="letter", alias='kind')
-    pages: Optional[Int32] = Field(default=None, alias='pages')
-    route: Optional[LetterRoute] = Field(default=None, alias='route')
+    kind: StrictStr = Field(default="letter", alias="kind")
+    pages: Optional[Int32] = Field(default=None, alias="pages")
+    route: Optional[LetterRoute] = Field(default=None, alias="route")
 
     # Strict primitives (Item 8 — Int64/StrictStr/...) carry the
     # per-field strictness, so the model-wide ConfigDict no longer needs
@@ -43,26 +38,29 @@ class Letter(ApiModel):
     def __hash__(self) -> int:
         return hash_model(self)
 
+
 import typing
 
 _LetterDictRequired = typing.TypedDict(
-    '_LetterDictRequired',
+    "_LetterDictRequired",
     {
-        'kind': 'StrictStr',
+        "kind": "StrictStr",
     },
 )
 
 _LetterDictOptional = typing.TypedDict(
-    '_LetterDictOptional',
+    "_LetterDictOptional",
     {
-        'pages': 'Optional[Int32]',
-        'route': 'Optional[LetterRoute]',
+        "pages": "Optional[Int32]",
+        "route": "Optional[LetterRoute]",
     },
     total=False,
 )
 
+
 class LetterDict(_LetterDictRequired, _LetterDictOptional):
     """The dict form of :class:`Letter`."""
+
 
 from petstore_client.models.letter_route import LetterRoute
 

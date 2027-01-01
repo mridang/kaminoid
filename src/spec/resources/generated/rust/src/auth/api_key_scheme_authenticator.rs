@@ -35,9 +35,17 @@ impl ApiKeySchemeAuthenticator {
         host: &str,
         api_key: Option<&str>,
     ) -> Result<Self, crate::errors::configuration_exception::ConfigurationException> {
-        let api_key = crate::auth::resolve_credential(api_key, "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY")?;
+        let api_key = crate::auth::resolve_credential(
+            api_key,
+            "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY",
+        )?;
         let api_key = api_key.as_str();
-        Ok(Self(ApiKeyAuthenticator::new(host, "X-Legacy'n&Key", api_key, ApiKeyLocation::Header)?))
+        Ok(Self(ApiKeyAuthenticator::new(
+            host,
+            "X-Legacy'n&Key",
+            api_key,
+            ApiKeyLocation::Header,
+        )?))
     }
 }
 
@@ -45,7 +53,9 @@ impl ApiKeySchemeAuthenticator {
 /// representation, so credentials never reach logs through `{:?}`.
 impl std::fmt::Debug for ApiKeySchemeAuthenticator {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_tuple("ApiKeySchemeAuthenticator").field(&self.0).finish()
+        f.debug_tuple("ApiKeySchemeAuthenticator")
+            .field(&self.0)
+            .finish()
     }
 }
 
@@ -66,9 +76,7 @@ impl crate::auth::Authenticator for ApiKeySchemeAuthenticator {
         &'a self,
     ) -> std::pin::Pin<
         Box<
-            dyn std::future::Future<Output = std::collections::HashMap<String, String>>
-                + Send
-                + 'a,
+            dyn std::future::Future<Output = std::collections::HashMap<String, String>> + Send + 'a,
         >,
     > {
         self.0.auth_headers()

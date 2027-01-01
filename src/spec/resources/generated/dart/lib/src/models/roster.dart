@@ -19,7 +19,8 @@ class Roster {
 
   /// Additional properties not defined in the schema. Reading them returns a
   /// copy, so changing it leaves this model unchanged.
-  Map<String, Category> get additionalProperties => Map.of(_additionalProperties);
+  Map<String, Category> get additionalProperties =>
+      Map.of(_additionalProperties);
 
   final Map<String, Category> _additionalProperties;
 
@@ -30,9 +31,7 @@ class Roster {
 
   /// Creates a [Roster] from a JSON map.
   factory Roster.fromJson(Map<String, dynamic> json) {
-    final knownKeys = <String>{
-      'label',
-    };
+    final knownKeys = <String>{'label'};
     final additionalPropertyEntries = <String, dynamic>{};
     for (final entry in json.entries) {
       if (!knownKeys.contains(entry.key)) {
@@ -42,12 +41,15 @@ class Roster {
     /* A typed extra is decoded like an element of a map of the same type, so a
      * wrong JSON type fails with a SerializationException and a null is
      * rejected unless the value schema is nullable. */
-    final additionalProperties = deserializeMap(additionalPropertyEntries, (Object? e) => Category.fromJson(e as Map<String, dynamic>));
-    try {
-    return Roster(
-      label: decodeAt('label', () => json['label'] as String?),
-      additionalProperties: additionalProperties,
+    final additionalProperties = deserializeMap(
+      additionalPropertyEntries,
+      (Object? e) => Category.fromJson(e as Map<String, dynamic>),
     );
+    try {
+      return Roster(
+        label: decodeAt('label', () => json['label'] as String?),
+        additionalProperties: additionalProperties,
+      );
     } on TypeError catch (e) {
       throw invalidValue('Roster', e);
     }
@@ -95,7 +97,10 @@ class Roster {
     if (identical(this, other)) return true;
     return other is Roster &&
         label == other.label &&
-        const DeepCollectionEquality().equals(additionalProperties, other.additionalProperties);
+        const DeepCollectionEquality().equals(
+          additionalProperties,
+          other.additionalProperties,
+        );
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length
@@ -104,12 +109,16 @@ class Roster {
   /// and byte fields are hashed structurally via `DeepCollectionEquality.hash`
   /// so equal instances hash equally.
   @override
-  int get hashCode => Object.hashAll([label, const DeepCollectionEquality().hash(additionalProperties)]);
+  int get hashCode => Object.hashAll([
+    label,
+    const DeepCollectionEquality().hash(additionalProperties),
+  ]);
 
   /// Dumps every field and the additionalProperties map; lists, maps
   /// and byte data render element-wise through Dart's own container output.
   /// A `format: password` property prints as `***`; the value on the wire is
   /// unchanged.
   @override
-  String toString() => 'Roster(label: $label, additionalProperties: $additionalProperties)';
+  String toString() =>
+      'Roster(label: $label, additionalProperties: $additionalProperties)';
 }

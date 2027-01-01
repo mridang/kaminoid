@@ -1,5 +1,6 @@
 // Swagger Petstore - OpenAPI 3.0
-// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
+// A simplified Pet Store API for integration testing. Covers pets {@literal &} owners, {@literal
+// <}admin{@literal >} notes, "quoted" text, it's $USD and #{x}.
 // # A line that starts with a hash mark, which a comment reads as a marker.
 // A line that closes *{@literal /} early, and one that holds """ triple quotes.
 //
@@ -13,40 +14,40 @@ import java.util.Collections;
 import java.util.Map;
 
 /**
- * Interface for providing authentication credentials to the API client.
- * Implementations supply the API host URL and authorization headers.
+ * Interface for providing authentication credentials to the API client. Implementations supply the
+ * API host URL and authorization headers.
  */
 public interface Authenticator {
 
-    /**
-     * Returns the base URL of the API.
-     *
-     * @return the base URL of the API
-     */
-    String getHost();
+  /**
+   * Returns the base URL of the API.
+   *
+   * @return the base URL of the API
+   */
+  String getHost();
 
-    /**
-     * Returns the authentication headers to include in every request.
-     *
-     * @return the authentication headers, keyed by header name
-     */
-    Map<String, String> getAuthHeaders();
+  /**
+   * Returns the authentication headers to include in every request.
+   *
+   * @return the authentication headers, keyed by header name
+   */
+  Map<String, String> getAuthHeaders();
 
-    /**
-     * Returns query parameters to include for authentication.
-     *
-     * @return the authentication query parameters, keyed by parameter name
-     */
-    default Map<String, String> getQueryParams() {
-        return Collections.emptyMap();
-    }
+  /**
+   * Returns query parameters to include for authentication.
+   *
+   * @return the authentication query parameters, keyed by parameter name
+   */
+  default Map<String, String> getQueryParams() {
+    return Collections.emptyMap();
+  }
 
-    /**
-     * Returns cookie parameters to include for authentication.
-     *
-     * @return the authentication cookie parameters, keyed by cookie name
-     */
-    default Map<String, String> getCookieParams() {
-        return Collections.emptyMap();
-    }
+  /**
+   * Returns cookie parameters to include for authentication.
+   *
+   * @return the authentication cookie parameters, keyed by cookie name
+   */
+  default Map<String, String> getCookieParams() {
+    return Collections.emptyMap();
+  }
 }

@@ -73,7 +73,9 @@ class Parcel {
   Object? toJson() {
     final v = _value;
     if (v == null) {
-      throw SerializationException('Cannot serialize Parcel: it holds no variant');
+      throw SerializationException(
+        'Cannot serialize Parcel: it holds no variant',
+      );
     }
     if (v is Map || v is List) return wireValue(v);
     if (!(v is Letter || v is Packet || false)) {
@@ -91,7 +93,9 @@ class Parcel {
   /// Creates a [Parcel] from a JSON value.
   factory Parcel.fromJson(Object? json) {
     if (json is! Map<String, dynamic>) {
-      throw SerializationException('Data does not match any oneOf schemas for Parcel');
+      throw SerializationException(
+        'Data does not match any oneOf schemas for Parcel',
+      );
     }
     final disc = json['kind'];
     switch (disc) {

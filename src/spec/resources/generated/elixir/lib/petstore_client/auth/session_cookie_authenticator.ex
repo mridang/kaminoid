@@ -25,7 +25,12 @@ defmodule PetstoreClient.Auth.SessionCookieAuthenticator do
   Creates an authenticator for the `sessionCookie` security scheme.
   """
   def new(host, api_key \\ nil) do
-    api_key = PetstoreClient.Auth.BaseAuthenticator.credential(api_key, "API_KEY", "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY")
+    api_key =
+      PetstoreClient.Auth.BaseAuthenticator.credential(
+        api_key,
+        "API_KEY",
+        "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY"
+      )
 
     PetstoreClient.Auth.ApiKeyAuthenticator.new(host, "SESSION_ID", api_key, :cookie)
   end

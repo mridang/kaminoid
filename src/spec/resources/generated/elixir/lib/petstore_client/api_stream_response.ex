@@ -54,7 +54,9 @@ defmodule PetstoreClient.ApiStreamResponse do
     bytes =
       try do
         response.body
-        |> Enum.reduce_while({[], 0}, fn chunk, {parts, size} -> take(chunk, parts, size, max_bytes) end)
+        |> Enum.reduce_while({[], 0}, fn chunk, {parts, size} ->
+          take(chunk, parts, size, max_bytes)
+        end)
         |> elem(0)
         |> Enum.reverse()
         |> IO.iodata_to_binary()
@@ -75,7 +77,9 @@ defmodule PetstoreClient.ApiStreamResponse do
     kept = min(byte_size(chunk), max_bytes - size)
     parts = [binary_part(chunk, 0, kept) | parts]
 
-    if size + kept >= max_bytes, do: {:halt, {parts, size + kept}}, else: {:cont, {parts, size + kept}}
+    if size + kept >= max_bytes,
+      do: {:halt, {parts, size + kept}},
+      else: {:cont, {parts, size + kept}}
   end
 
   @doc "Closes the body, which aborts the connection."

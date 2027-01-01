@@ -12,8 +12,8 @@
 package petstore_test
 
 import (
-	"encoding/base64"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -95,9 +95,9 @@ func schemeTokenFrom(token string) auth.TokenProvider {
 	return func(context.Context) (string, error) { return token, nil }
 }
 
-var schemePetStoreBasicAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD" }
+var schemePetStoreBasicAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BASIC_PASSWORD"}
 
-var schemePetStoreBasicAuthenticatorFields = []string{ "username", "password" }
+var schemePetStoreBasicAuthenticatorFields = []string{"username", "password"}
 
 func requireSchemePetStoreBasicAuthenticatorCredentials(t *testing.T, a *auth.PetStoreBasicAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -194,9 +194,9 @@ func schemePetStoreBasicAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeAdminBasicAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD" }
+var schemeAdminBasicAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_ADMIN_BASIC_PASSWORD"}
 
-var schemeAdminBasicAuthenticatorFields = []string{ "username", "password" }
+var schemeAdminBasicAuthenticatorFields = []string{"username", "password"}
 
 func requireSchemeAdminBasicAuthenticatorCredentials(t *testing.T, a *auth.AdminBasicAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -293,9 +293,9 @@ func schemeAdminBasicAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeArchiveDigestAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD" }
+var schemeArchiveDigestAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_ARCHIVE_DIGEST_PASSWORD"}
 
-var schemeArchiveDigestAuthenticatorFields = []string{ "username", "password" }
+var schemeArchiveDigestAuthenticatorFields = []string{"username", "password"}
 
 func requireSchemeArchiveDigestAuthenticatorCredentials(t *testing.T, a *auth.ArchiveDigestAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -389,9 +389,9 @@ func schemeArchiveDigestAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemePetStoreBearerAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN" }
+var schemePetStoreBearerAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_PET_STORE_BEARER_TOKEN"}
 
-var schemePetStoreBearerAuthenticatorFields = []string{ "token" }
+var schemePetStoreBearerAuthenticatorFields = []string{"token"}
 
 func requireSchemePetStoreBearerAuthenticatorCredentials(t *testing.T, a *auth.PetStoreBearerAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -510,9 +510,9 @@ func schemePetStoreBearerAuthenticatorReadsTheEnvironmentOnce(t *testing.T) {
 	requireSchemePetStoreBearerAuthenticatorCredentials(t, a, schemeEnvValue)
 }
 
-var schemeServiceTokenAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN" }
+var schemeServiceTokenAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_SERVICE_TOKEN_TOKEN"}
 
-var schemeServiceTokenAuthenticatorFields = []string{ "token" }
+var schemeServiceTokenAuthenticatorFields = []string{"token"}
 
 func requireSchemeServiceTokenAuthenticatorCredentials(t *testing.T, a *auth.ServiceTokenAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -631,9 +631,9 @@ func schemeServiceTokenAuthenticatorReadsTheEnvironmentOnce(t *testing.T) {
 	requireSchemeServiceTokenAuthenticatorCredentials(t, a, schemeEnvValue)
 }
 
-var schemeApiKeyHeaderAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY" }
+var schemeApiKeyHeaderAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_HEADER_API_KEY"}
 
-var schemeApiKeyHeaderAuthenticatorFields = []string{ "apiKey" }
+var schemeApiKeyHeaderAuthenticatorFields = []string{"apiKey"}
 
 func requireSchemeApiKeyHeaderAuthenticatorCredentials(t *testing.T, a *auth.ApiKeyHeaderAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -744,9 +744,9 @@ func schemeApiKeyHeaderAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeInternalApiKeyAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY" }
+var schemeInternalApiKeyAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_INTERNAL_API_KEY_API_KEY"}
 
-var schemeInternalApiKeyAuthenticatorFields = []string{ "apiKey" }
+var schemeInternalApiKeyAuthenticatorFields = []string{"apiKey"}
 
 func requireSchemeInternalApiKeyAuthenticatorCredentials(t *testing.T, a *auth.InternalApiKeyAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -857,9 +857,9 @@ func schemeInternalApiKeyAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeApiKeyQueryAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY" }
+var schemeApiKeyQueryAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_QUERY_API_KEY"}
 
-var schemeApiKeyQueryAuthenticatorFields = []string{ "apiKey" }
+var schemeApiKeyQueryAuthenticatorFields = []string{"apiKey"}
 
 func requireSchemeApiKeyQueryAuthenticatorCredentials(t *testing.T, a *auth.ApiKeyQueryAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -970,9 +970,9 @@ func schemeApiKeyQueryAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeSessionCookieAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY" }
+var schemeSessionCookieAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_SESSION_COOKIE_API_KEY"}
 
-var schemeSessionCookieAuthenticatorFields = []string{ "apiKey" }
+var schemeSessionCookieAuthenticatorFields = []string{"apiKey"}
 
 func requireSchemeSessionCookieAuthenticatorCredentials(t *testing.T, a *auth.SessionCookieAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1083,9 +1083,9 @@ func schemeSessionCookieAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeApiKeySchemeAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY" }
+var schemeApiKeySchemeAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_API_KEY_API_KEY"}
 
-var schemeApiKeySchemeAuthenticatorFields = []string{ "apiKey" }
+var schemeApiKeySchemeAuthenticatorFields = []string{"apiKey"}
 
 func requireSchemeApiKeySchemeAuthenticatorCredentials(t *testing.T, a *auth.ApiKeySchemeAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1196,9 +1196,9 @@ func schemeApiKeySchemeAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeMachineAuthClientCredentialsAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET" }
+var schemeMachineAuthClientCredentialsAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_MACHINE_AUTH_CLIENT_SECRET"}
 
-var schemeMachineAuthClientCredentialsAuthenticatorFields = []string{ "clientId", "clientSecret" }
+var schemeMachineAuthClientCredentialsAuthenticatorFields = []string{"clientId", "clientSecret"}
 
 func requireSchemeMachineAuthClientCredentialsAuthenticatorCredentials(t *testing.T, a *oauth.MachineAuthClientCredentialsAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1295,9 +1295,9 @@ func schemeMachineAuthClientCredentialsAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeLegacyAuthPasswordAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD" }
+var schemeLegacyAuthPasswordAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_USERNAME", "SWAGGER_PETSTORE_OPEN_API_3_0_LEGACY_AUTH_PASSWORD"}
 
-var schemeLegacyAuthPasswordAuthenticatorFields = []string{ "clientId", "clientSecret", "username", "password" }
+var schemeLegacyAuthPasswordAuthenticatorFields = []string{"clientId", "clientSecret", "username", "password"}
 
 func requireSchemeLegacyAuthPasswordAuthenticatorCredentials(t *testing.T, a *oauth.LegacyAuthPasswordAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1394,9 +1394,9 @@ func schemeLegacyAuthPasswordAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeUserAuthAuthorizationCodeAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI" }
+var schemeUserAuthAuthorizationCodeAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI"}
 
-var schemeUserAuthAuthorizationCodeAuthenticatorFields = []string{ "clientId", "clientSecret", "redirectUri" }
+var schemeUserAuthAuthorizationCodeAuthenticatorFields = []string{"clientId", "clientSecret", "redirectUri"}
 
 func requireSchemeUserAuthAuthorizationCodeAuthenticatorCredentials(t *testing.T, a *oauth.UserAuthAuthorizationCodeAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1493,9 +1493,9 @@ func schemeUserAuthAuthorizationCodeAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeBrowserAuthImplicitAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID" }
+var schemeBrowserAuthImplicitAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_BROWSER_AUTH_CLIENT_ID"}
 
-var schemeBrowserAuthImplicitAuthenticatorFields = []string{ "clientId" }
+var schemeBrowserAuthImplicitAuthenticatorFields = []string{"clientId"}
 
 func requireSchemeBrowserAuthImplicitAuthenticatorCredentials(t *testing.T, a *oauth.BrowserAuthImplicitAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1592,9 +1592,9 @@ func schemeBrowserAuthImplicitAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeDeviceAuthDeviceAuthorizationAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID" }
+var schemeDeviceAuthDeviceAuthorizationAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID"}
 
-var schemeDeviceAuthDeviceAuthorizationAuthenticatorFields = []string{ "clientId" }
+var schemeDeviceAuthDeviceAuthorizationAuthenticatorFields = []string{"clientId"}
 
 func requireSchemeDeviceAuthDeviceAuthorizationAuthenticatorCredentials(t *testing.T, a *oauth.DeviceAuthDeviceAuthorizationAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1691,9 +1691,9 @@ func schemeDeviceAuthDeviceAuthorizationAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeAdoptionAuthAuthorizationCodeAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI" }
+var schemeAdoptionAuthAuthorizationCodeAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI"}
 
-var schemeAdoptionAuthAuthorizationCodeAuthenticatorFields = []string{ "clientId", "clientSecret", "redirectUri" }
+var schemeAdoptionAuthAuthorizationCodeAuthenticatorFields = []string{"clientId", "clientSecret", "redirectUri"}
 
 func requireSchemeAdoptionAuthAuthorizationCodeAuthenticatorCredentials(t *testing.T, a *oauth.AdoptionAuthAuthorizationCodeAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1790,9 +1790,9 @@ func schemeAdoptionAuthAuthorizationCodeAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemePkceAuthAuthorizationCodeAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI" }
+var schemePkceAuthAuthorizationCodeAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_REDIRECT_URI"}
 
-var schemePkceAuthAuthorizationCodeAuthenticatorFields = []string{ "clientId", "clientSecret", "redirectUri" }
+var schemePkceAuthAuthorizationCodeAuthenticatorFields = []string{"clientId", "clientSecret", "redirectUri"}
 
 func requireSchemePkceAuthAuthorizationCodeAuthenticatorCredentials(t *testing.T, a *oauth.PkceAuthAuthorizationCodeAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1889,9 +1889,9 @@ func schemePkceAuthAuthorizationCodeAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemeAdoptionClientAuthClientCredentialsAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET" }
+var schemeAdoptionClientAuthClientCredentialsAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_CLIENT_AUTH_CLIENT_SECRET"}
 
-var schemeAdoptionClientAuthClientCredentialsAuthenticatorFields = []string{ "clientId", "clientSecret" }
+var schemeAdoptionClientAuthClientCredentialsAuthenticatorFields = []string{"clientId", "clientSecret"}
 
 func requireSchemeAdoptionClientAuthClientCredentialsAuthenticatorCredentials(t *testing.T, a *oauth.AdoptionClientAuthClientCredentialsAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -1988,9 +1988,9 @@ func schemeAdoptionClientAuthClientCredentialsAuthenticatorFailsByMode(t *testin
 	}
 }
 
-var schemeSsoAuthAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI" }
+var schemeSsoAuthAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_CLIENT_SECRET", "SWAGGER_PETSTORE_OPEN_API_3_0_SSO_AUTH_REDIRECT_URI"}
 
-var schemeSsoAuthAuthenticatorFields = []string{ "clientId", "clientSecret", "redirectUri" }
+var schemeSsoAuthAuthenticatorFields = []string{"clientId", "clientSecret", "redirectUri"}
 
 func requireSchemeSsoAuthAuthenticatorCredentials(t *testing.T, a *oauth.SsoAuthAuthenticator, valueOf func(string) string) {
 	t.Helper()
@@ -2087,9 +2087,9 @@ func schemeSsoAuthAuthenticatorFailsByMode(t *testing.T) {
 	}
 }
 
-var schemePartnerAuthClientCredentialsAuthenticatorVariables = []string{ "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET" }
+var schemePartnerAuthClientCredentialsAuthenticatorVariables = []string{"SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_ID", "SWAGGER_PETSTORE_OPEN_API_3_0_PARTNER_AUTH_CLIENT_SECRET"}
 
-var schemePartnerAuthClientCredentialsAuthenticatorFields = []string{ "clientId", "clientSecret" }
+var schemePartnerAuthClientCredentialsAuthenticatorFields = []string{"clientId", "clientSecret"}
 
 func requireSchemePartnerAuthClientCredentialsAuthenticatorCredentials(t *testing.T, a *oauth.PartnerAuthClientCredentialsAuthenticator, valueOf func(string) string) {
 	t.Helper()

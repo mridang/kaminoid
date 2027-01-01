@@ -13,9 +13,7 @@ import '../object_serializer.dart';
 class NullableBalance {
   final Decimal? balance;
 
-  const NullableBalance({
-    required this.balance,
-  });
+  const NullableBalance({required this.balance});
 
   /// Creates a [NullableBalance] from a JSON map.
   factory NullableBalance.fromJson(Map<String, dynamic> json) {
@@ -23,12 +21,16 @@ class NullableBalance {
        explicit null is a legal value and is kept. */
     if (!json.containsKey('balance')) {
       throw SerializationException(
-          "Missing required field 'balance' for NullableBalance");
+        "Missing required field 'balance' for NullableBalance",
+      );
     }
     try {
-    return NullableBalance(
-      balance: decodeAt('balance', () => parseDecimalStringOrNull(json['balance'])),
-    );
+      return NullableBalance(
+        balance: decodeAt(
+          'balance',
+          () => parseDecimalStringOrNull(json['balance']),
+        ),
+      );
     } on TypeError catch (e) {
       throw invalidValue('NullableBalance', e);
     }
@@ -51,12 +53,8 @@ class NullableBalance {
   /// The model is immutable: a field that is left out keeps its current value
   /// and this instance never changes. A nullable field is set to `null` by
   /// passing `null` explicitly.
-  NullableBalance copyWith({
-    Object? balance = copyUnset,
-  }) {
-    return NullableBalance(
-      balance: copyField<Decimal>(balance, this.balance),
-    );
+  NullableBalance copyWith({Object? balance = copyUnset}) {
+    return NullableBalance(balance: copyField<Decimal>(balance, this.balance));
   }
 
   /// Value-equality based on all declared fields. List, Map and Uint8List
@@ -66,8 +64,7 @@ class NullableBalance {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is NullableBalance &&
-        balance == other.balance;
+    return other is NullableBalance && balance == other.balance;
   }
 
   /// hashCode emits Object.hashAll which accepts an arbitrary-length

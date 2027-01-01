@@ -16,47 +16,110 @@ defmodule PetstoreClient.Api.HealthApiBehaviour do
   hand-written fake module in your own tests.
   """
 
-  @callback ping_health(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
-          {:ok, String.t()} | {:error, Exception.t()}
+  @callback ping_health(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, String.t()} | {:error, Exception.t()}
 
-  @callback ping_health!(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
-          String.t()
+  @callback ping_health!(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              String.t()
 
-  @callback ping_health_with_http_info(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
-          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+  @callback ping_health_with_http_info(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
 
-  @callback ping_health_as_request(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
-          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @callback ping_health_as_request(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
 
-  @callback ping_health_as_request!(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
-          PetstoreClient.BuiltRequest.t()
+  @callback ping_health_as_request!(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              PetstoreClient.BuiltRequest.t()
 
-  @callback ping_health_with_streaming_response(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
-          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @callback ping_health_with_streaming_response(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
 
-  @callback ping_health_with_streaming_response!(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
-          PetstoreClient.ByteStream.t()
+  @callback ping_health_with_streaming_response!(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              PetstoreClient.ByteStream.t()
 
-  @callback probe_health(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
-          {:ok, String.t()} | {:error, Exception.t()}
+  @callback probe_health(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+              PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, String.t()} | {:error, Exception.t()}
 
-  @callback probe_health!(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
-          String.t()
+  @callback probe_health!(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+              PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              String.t()
 
-  @callback probe_health_with_http_info(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
-          {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
+  @callback probe_health_with_http_info(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+              PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
 
-  @callback probe_health_as_request(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
-          {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @callback probe_health_as_request(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+              PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
 
-  @callback probe_health_as_request!(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
-          PetstoreClient.BuiltRequest.t()
+  @callback probe_health_as_request!(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+              PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              PetstoreClient.BuiltRequest.t()
 
-  @callback probe_health_with_streaming_response(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
-          {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @callback probe_health_with_streaming_response(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+              PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
 
-  @callback probe_health_with_streaming_response!(PetstoreClient.Api.HealthApi.t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
-          PetstoreClient.ByteStream.t()
+  @callback probe_health_with_streaming_response!(
+              PetstoreClient.Api.HealthApi.t(),
+              PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+              PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+              keyword()
+            ) ::
+              PetstoreClient.ByteStream.t()
 end
 
 defmodule PetstoreClient.Api.HealthApi do
@@ -96,8 +159,14 @@ defmodule PetstoreClient.Api.HealthApi do
       scheme's name in the spec (optional).
 
   """
-  @spec new(term(), PetstoreClient.Configuration.t(), term(), %{optional(String.t()) => term()}) :: t()
-  def new(api_client \\ nil, config \\ PetstoreClient.Configuration.default(), authenticator \\ nil, scheme_authenticators \\ %{}) do
+  @spec new(term(), PetstoreClient.Configuration.t(), term(), %{optional(String.t()) => term()}) ::
+          t()
+  def new(
+        api_client \\ nil,
+        config \\ PetstoreClient.Configuration.default(),
+        authenticator \\ nil,
+        scheme_authenticators \\ %{}
+      ) do
     %__MODULE__{
       api_client: api_client || PetstoreClient.DefaultApiClient.new(),
       config: config,
@@ -114,7 +183,7 @@ defmodule PetstoreClient.Api.HealthApi do
     summary: "Reports that the service is up, with a body that names no model",
     deprecated: false,
     security: [],
-    extensions: %{  }
+    extensions: %{}
   }
   @operation_metadata @ping_health_metadata
 
@@ -124,9 +193,9 @@ defmodule PetstoreClient.Api.HealthApi do
   - Tags: health
 
   ## Parameters
-  
+
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-  
+
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -161,7 +230,9 @@ defmodule PetstoreClient.Api.HealthApi do
 
       {:ok, result} ->
         {:ok, result.data}
-      {:error, _} = error -> error
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -185,7 +256,11 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec ping_health_with_http_info(t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) ::
+  @spec ping_health_with_http_info(
+          t(),
+          PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+          keyword()
+        ) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def ping_health_with_http_info(%__MODULE__{} = api, options \\ nil, opts \\ []) do
@@ -200,7 +275,18 @@ defmodule PetstoreClient.Api.HealthApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
+    _ =
+      Keyword.validate!(opts, [
+        :timeout,
+        :headers,
+        :omit_headers,
+        :max_retries,
+        :raw_query,
+        :raw_body,
+        :request_url,
+        :cancellation_token,
+        :should_retry
+      ])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -218,6 +304,7 @@ defmodule PetstoreClient.Api.HealthApi do
     query_params = []
     header_params = %{}
     request_body = nil
+
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -244,7 +331,11 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec ping_health_as_request(t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec ping_health_as_request(
+          t(),
+          PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+          keyword()
+        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def ping_health_as_request(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.as_request(api, ping_health_call_params(api, options, opts))
@@ -255,7 +346,11 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec ping_health_as_request!(t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
+  @spec ping_health_as_request!(
+          t(),
+          PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+          keyword()
+        ) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def ping_health_as_request!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case ping_health_as_request(api, options, opts) do
@@ -270,7 +365,11 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec ping_health_with_streaming_response(t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec ping_health_with_streaming_response(
+          t(),
+          PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+          keyword()
+        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def ping_health_with_streaming_response(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     PetstoreClient.Api.BaseApi.invoke_streaming(api, ping_health_call_params(api, options, opts))
@@ -281,7 +380,11 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec ping_health_with_streaming_response!(t(), PetstoreClient.Api.Options.PingHealthOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
+  @spec ping_health_with_streaming_response!(
+          t(),
+          PetstoreClient.Api.Options.PingHealthOptions.t() | nil,
+          keyword()
+        ) :: PetstoreClient.ByteStream.t()
   @impl true
   def ping_health_with_streaming_response!(%__MODULE__{} = api, options \\ nil, opts \\ []) do
     case ping_health_with_streaming_response(api, options, opts) do
@@ -298,7 +401,7 @@ defmodule PetstoreClient.Api.HealthApi do
     summary: "Probes one component, whose path parameter is an inline union with no schema name",
     deprecated: false,
     security: [],
-    extensions: %{  }
+    extensions: %{}
   }
   @operation_metadata @probe_health_metadata
 
@@ -309,9 +412,9 @@ defmodule PetstoreClient.Api.HealthApi do
 
   ## Parameters
     * `probe` - ProbeHealthProbeParameter
-  
+
     * `options` - The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision.
-  
+
     * `opts` - Keyword list.
 
   `opts` also takes the per-call settings `:timeout` (milliseconds), `:headers` (a map added to this call's headers), `:omit_headers` (names of default headers this call leaves out), `:max_retries`, `:raw_query` (query text appended after the encoded query parameters exactly as written), `:raw_body` (a map of fields the document does not declare, merged into the top level of a JSON object body, or the whole body of a call that has none), `:request_url` (an absolute http or https URL that the server returned, called in place of the documented one) and `:should_retry` (a function of the failed attempt, a `PetstoreClient.RetryInfo`, and of whether the SDK would send it again, whose answer decides). Each overrides the same field of the options struct and the client's transport for this call only. `:cancellation_token` takes a `PetstoreClient.CancellationToken`: cancelling it cancels this call, which returns `{:error, %PetstoreClient.Errors.CancelledException{}}`.
@@ -326,7 +429,12 @@ defmodule PetstoreClient.Api.HealthApi do
     * `{:error, exception}` on failure.
 
   """
-  @spec probe_health(t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
+  @spec probe_health(
+          t(),
+          PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+          PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+          keyword()
+        ) ::
           {:ok, String.t()} | {:error, Exception.t()}
   @impl true
   def probe_health(%__MODULE__{} = api, probe, options \\ nil, opts \\ []) do
@@ -346,7 +454,9 @@ defmodule PetstoreClient.Api.HealthApi do
 
       {:ok, result} ->
         {:ok, result.data}
-      {:error, _} = error -> error
+
+      {:error, _} = error ->
+        error
     end
   end
 
@@ -355,7 +465,12 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec probe_health!(t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
+  @spec probe_health!(
+          t(),
+          PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+          PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+          keyword()
+        ) ::
           String.t()
   @impl true
   def probe_health!(%__MODULE__{} = api, probe, options \\ nil, opts \\ []) do
@@ -370,7 +485,12 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec probe_health_with_http_info(t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) ::
+  @spec probe_health_with_http_info(
+          t(),
+          PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+          PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+          keyword()
+        ) ::
           {:ok, PetstoreClient.ApiResult.t()} | {:error, Exception.t()}
   @impl true
   def probe_health_with_http_info(%__MODULE__{} = api, probe, options \\ nil, opts \\ []) do
@@ -385,7 +505,18 @@ defmodule PetstoreClient.Api.HealthApi do
     # operation-level servers and `:content_type` when it declares more than
     # one request content-type. Any other key (a misspelling, or a key the
     # operation does not support) is rejected rather than silently ignored.
-    _ = Keyword.validate!(opts, [:timeout, :headers, :omit_headers, :max_retries, :raw_query, :raw_body, :request_url, :cancellation_token, :should_retry])
+    _ =
+      Keyword.validate!(opts, [
+        :timeout,
+        :headers,
+        :omit_headers,
+        :max_retries,
+        :raw_query,
+        :raw_body,
+        :request_url,
+        :cancellation_token,
+        :should_retry
+      ])
 
     # The per-call settings: the options struct's `timeout`, `headers`,
     # `omit_headers`, `max_retries`, `raw_query`, `raw_body`, `request_url` and `should_retry`,
@@ -399,16 +530,34 @@ defmodule PetstoreClient.Api.HealthApi do
     # client-level authenticator and leak the credential on this unauthenticated
     # operation.
     auth = PetstoreClient.Api.BaseApi.no_auth()
+
     if is_nil(probe) do
       raise ArgumentError,
             "Missing the required parameter 'probe' when calling HealthApi.probe_health"
     end
 
     path = "/health/probe/{probe}"
-    path = String.replace(path, "{probe}", PetstoreClient.ValueSerializer.serialize_styled("probe", probe, :path, "object", nil, "simple", false) |> to_string())
+
+    path =
+      String.replace(
+        path,
+        "{probe}",
+        PetstoreClient.ValueSerializer.serialize_styled(
+          "probe",
+          probe,
+          :path,
+          "object",
+          nil,
+          "simple",
+          false
+        )
+        |> to_string()
+      )
+
     query_params = []
     header_params = %{}
     request_body = nil
+
     PetstoreClient.Api.BaseApi.at_request_url(api, %{
       method: :GET,
       path: path,
@@ -435,10 +584,18 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec probe_health_as_request(t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
+  @spec probe_health_as_request(
+          t(),
+          PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+          PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+          keyword()
+        ) :: {:ok, PetstoreClient.BuiltRequest.t()} | {:error, Exception.t()}
   @impl true
   def probe_health_as_request(%__MODULE__{} = api, probe, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.as_request(api, probe_health_call_params(api, probe, options, opts))
+    PetstoreClient.Api.BaseApi.as_request(
+      api,
+      probe_health_call_params(api, probe, options, opts)
+    )
   end
 
   @doc """
@@ -446,7 +603,12 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec probe_health_as_request!(t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) :: PetstoreClient.BuiltRequest.t()
+  @spec probe_health_as_request!(
+          t(),
+          PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+          PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+          keyword()
+        ) :: PetstoreClient.BuiltRequest.t()
   @impl true
   def probe_health_as_request!(%__MODULE__{} = api, probe, options \\ nil, opts \\ []) do
     case probe_health_as_request(api, probe, options, opts) do
@@ -461,10 +623,18 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec probe_health_with_streaming_response(t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
+  @spec probe_health_with_streaming_response(
+          t(),
+          PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+          PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+          keyword()
+        ) :: {:ok, PetstoreClient.ByteStream.t()} | {:error, Exception.t()}
   @impl true
   def probe_health_with_streaming_response(%__MODULE__{} = api, probe, options \\ nil, opts \\ []) do
-    PetstoreClient.Api.BaseApi.invoke_streaming(api, probe_health_call_params(api, probe, options, opts))
+    PetstoreClient.Api.BaseApi.invoke_streaming(
+      api,
+      probe_health_call_params(api, probe, options, opts)
+    )
   end
 
   @doc """
@@ -472,13 +642,22 @@ defmodule PetstoreClient.Api.HealthApi do
 
   - Tags: health
   """
-  @spec probe_health_with_streaming_response!(t(), PetstoreClient.Models.ProbeHealthProbeParameter.t(), PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil, keyword()) :: PetstoreClient.ByteStream.t()
+  @spec probe_health_with_streaming_response!(
+          t(),
+          PetstoreClient.Models.ProbeHealthProbeParameter.t(),
+          PetstoreClient.Api.Options.ProbeHealthOptions.t() | nil,
+          keyword()
+        ) :: PetstoreClient.ByteStream.t()
   @impl true
-  def probe_health_with_streaming_response!(%__MODULE__{} = api, probe, options \\ nil, opts \\ []) do
+  def probe_health_with_streaming_response!(
+        %__MODULE__{} = api,
+        probe,
+        options \\ nil,
+        opts \\ []
+      ) do
     case probe_health_with_streaming_response(api, probe, options, opts) do
       {:ok, stream} -> stream
       {:error, error} -> raise error
     end
   end
-
 end

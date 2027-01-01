@@ -28,7 +28,7 @@ pub struct Reading {
 
 impl Reading {
     /// Creates a new Reading instance with required parameters.
-    pub fn new(level: ReadingLevel, ) -> Self {
+    pub fn new(level: ReadingLevel) -> Self {
         Self {
             level,
             shape: None,

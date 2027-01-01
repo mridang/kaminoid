@@ -40,9 +40,9 @@ open class OAuth2PasswordAuthenticator(
     private val password: String,
     private val scopes: List<String>,
     private val refreshUrl: String? = null,
-    private val clientAuthMethod: ClientAuthMethod = ClientAuthMethod.BODY
-) : BaseAuthenticator(), HttpAwareAuthenticator {
-
+    private val clientAuthMethod: ClientAuthMethod = ClientAuthMethod.BODY,
+) : BaseAuthenticator(),
+    HttpAwareAuthenticator {
     init {
         for ((credential, value) in listOf("client id" to clientId, "client secret" to clientSecret, "username" to username, "password" to password)) {
             require(value.none { it == '\r' || it == '\n' || it == '\u0000' }) {
@@ -60,9 +60,18 @@ open class OAuth2PasswordAuthenticator(
         if (scopes.isEmpty() || scopes.toSet() == this.scopes.toSet()) {
             return this
         }
-        val scoped = OAuth2PasswordAuthenticator(
-            host, clientId, clientSecret, tokenUrl, username, password, scopes, refreshUrl, clientAuthMethod,
-        )
+        val scoped =
+            OAuth2PasswordAuthenticator(
+                host,
+                clientId,
+                clientSecret,
+                tokenUrl,
+                username,
+                password,
+                scopes,
+                refreshUrl,
+                clientAuthMethod,
+            )
         scoped.tokenManager = tokenManager.forScopes(scopes)
         scoped.challengeResponder = challengeResponder
         return scoped
@@ -156,7 +165,7 @@ open class OAuth2PasswordAuthenticator(
             mutableMapOf(
                 "grant_type" to "password",
                 "username" to username,
-                "password" to password
+                "password" to password,
             ).also { p ->
                 p += clientAuthMethod.formFields(clientId, clientSecret)
                 if (scopes.isNotEmpty()) p["scope"] = scopes.joinToString(" ")

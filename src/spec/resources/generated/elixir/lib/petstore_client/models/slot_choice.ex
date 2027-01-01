@@ -19,8 +19,8 @@ defmodule PetstoreClient.Models.SlotChoice do
   @spec openapi_one_of() :: [atom(), ...]
   def openapi_one_of do
     [
-      :"TextChoice",
-      :"NumberChoice"
+      :TextChoice,
+      :NumberChoice
     ]
   end
 
@@ -28,7 +28,8 @@ defmodule PetstoreClient.Models.SlotChoice do
   Wraps a `TextChoice` as a `SlotChoice`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_text_choice(PetstoreClient.Models.TextChoice.t()) :: PetstoreClient.Models.TextChoice.t()
+  @spec from_text_choice(PetstoreClient.Models.TextChoice.t()) ::
+          PetstoreClient.Models.TextChoice.t()
   def from_text_choice(%{__struct__: PetstoreClient.Models.TextChoice} = value), do: value
 
   def from_text_choice(value) do
@@ -53,7 +54,8 @@ defmodule PetstoreClient.Models.SlotChoice do
   Wraps a `NumberChoice` as a `SlotChoice`: the union value is the variant itself, so
   this checks the type and returns it. Raises `ArgumentError` for any other value.
   """
-  @spec from_number_choice(PetstoreClient.Models.NumberChoice.t()) :: PetstoreClient.Models.NumberChoice.t()
+  @spec from_number_choice(PetstoreClient.Models.NumberChoice.t()) ::
+          PetstoreClient.Models.NumberChoice.t()
   def from_number_choice(%{__struct__: PetstoreClient.Models.NumberChoice} = value), do: value
 
   def from_number_choice(value) do
@@ -92,12 +94,16 @@ defmodule PetstoreClient.Models.SlotChoice do
       end)
 
     cond do
-      not is_nil(result) -> result
-      :AnyType in openapi_one_of() -> data
+      not is_nil(result) ->
+        result
+
+      :AnyType in openapi_one_of() ->
+        data
+
       true ->
         # Raise on union no-match (see comment above).
         raise PetstoreClient.Errors.SerializationException,
-              message: "JSON did not match any schema in the SlotChoice oneOf union"
+          message: "JSON did not match any schema in the SlotChoice oneOf union"
     end
   end
 
@@ -140,5 +146,4 @@ defmodule PetstoreClient.Models.SlotChoice do
 
   defp encode_byte_variant(value),
     do: PetstoreClient.ObjectSerializer.sanitize_for_serialization(value)
-
 end

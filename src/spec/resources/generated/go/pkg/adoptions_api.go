@@ -17,8 +17,6 @@ import (
 
 	"github.com/google/uuid"
 
-	"cloud.google.com/go/civil"
-
 	. "petstore/pkg/models"
 	opts "petstore/pkg/options"
 )
@@ -125,7 +123,7 @@ type AdoptionsApiInterface interface {
 	//
 	//   - Tags: adoptions
 	//   - Security: petStoreBasic or petStoreBearer
-	UploadAdoptionContract(ctx context.Context, adoptionId uuid.UUID, body *BodySource, callOptions ...RequestOption) (error)
+	UploadAdoptionContract(ctx context.Context, adoptionId uuid.UUID, body *BodySource, callOptions ...RequestOption) error
 	// The UploadAdoptionContract operation with its status code, headers and body.
 	//
 	//   - Tags: adoptions
@@ -143,13 +141,13 @@ var _ AdoptionsApiInterface = (*AdoptionsApi)(nil)
 // metadataAdoptionsApiCreateAdoption is what the specification says about CreateAdoption.
 var metadataAdoptionsApiCreateAdoption = operationMetadata{
 	OperationID: "createAdoption",
-	Method: "POST",
+	Method:      "POST",
 	URLTemplate: "/adoptions",
-	Tags: []string{ "adoptions", "pet" },
-	Summary: "Create an adoption request",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "adoptionAuth", Scopes: []string{ "adoptions:write" } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"adoptions", "pet"},
+	Summary:     "Create an adoption request",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "adoptionAuth", Scopes: []string{"adoptions:write"}}}},
+	Extensions:  extensionValues{},
 }
 
 // CreateAdoption Create an adoption request
@@ -281,19 +279,19 @@ func (a *AdoptionsApi) createAdoptionParams(ctx context.Context, adoption Adopti
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataAdoptionsApiCreateAdoption,
-		order:        []string{ },
+		order:        []string{},
 		method:       "POST",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "Adoption",
 		auth:         nil,
-		schemes:      []string{ "adoptionAuth" },
-		schemeGroups: [][]string{ { "adoptionAuth" },  },
-		scopes:       map[string][]string{ "adoptionAuth": { "adoptions:write" } },
+		schemes:      []string{"adoptionAuth"},
+		schemeGroups: [][]string{{"adoptionAuth"}},
+		scopes:       map[string][]string{"adoptionAuth": {"adoptions:write"}},
 	}), nil
 }
 
@@ -335,13 +333,13 @@ func (a *AdoptionsApi) CreateAdoptionWithStreamingResponse(ctx context.Context, 
 // metadataAdoptionsApiFindPetsByStatus is what the specification says about FindPetsByStatus.
 var metadataAdoptionsApiFindPetsByStatus = operationMetadata{
 	OperationID: "findPetsByStatus",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/pet/findByStatus",
-	Tags: []string{ "pet", "adoptions" },
-	Summary: "Finds Pets by status",
-	Deprecated: true,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
-	Extensions: extensionValues{ "x-speakeasy-deprecation-message": []byte("\"Listing by status moved to the paged catalog\""), "x-speakeasy-deprecation-replacement": []byte("\"listPetCatalog\""), "x-ms-deprecation": []byte("{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}") },
+	Tags:        []string{"pet", "adoptions"},
+	Summary:     "Finds Pets by status",
+	Deprecated:  true,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
+	Extensions:  extensionValues{"x-speakeasy-deprecation-message": []byte("\"Listing by status moved to the paged catalog\""), "x-speakeasy-deprecation-replacement": []byte("\"listPetCatalog\""), "x-ms-deprecation": []byte("{\"version\":\"2.1\",\"date\":\"2026-01-15\",\"removalDate\":\"2027-01-31\"}")},
 }
 
 // FindPetsByStatus Finds Pets by status
@@ -352,11 +350,15 @@ var metadataAdoptionsApiFindPetsByStatus = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 400: *BadRequestException
 //
 //   - Tags: pet, adoptions
+//
 //   - Deprecated: yes
+//
 //   - Security: petStoreBasic or petStoreBearer
+//
 //   - Extensions: x-speakeasy-deprecation-message="Listing by status moved to the paged catalog", x-speakeasy-deprecation-replacement="listPetCatalog", x-ms-deprecation={"version":"2.1","date":"2026-01-15","removalDate":"2027-01-31"}
 //
 // GET /pet/findByStatus
@@ -536,18 +538,18 @@ func (a *AdoptionsApi) findPetsByStatusParams(ctx context.Context, options *opts
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataAdoptionsApiFindPetsByStatus,
-		order:        []string{ "status", "filter", "bornAfter", "2ndPage", },
+		order:        []string{"status", "filter", "bornAfter", "2ndPage"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "[]Pet",
 		auth:         nil,
-		schemes:      []string{  },
-		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
+		schemes:      []string{},
+		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
 		errorFactories: map[string]errorFactory{
 			"400": describedApiException("Invalid status value"),
 		},
@@ -600,13 +602,13 @@ func (a *AdoptionsApi) FindPetsByStatusWithStreamingResponse(ctx context.Context
 // metadataAdoptionsApiGetAdoption is what the specification says about GetAdoption.
 var metadataAdoptionsApiGetAdoption = operationMetadata{
 	OperationID: "getAdoption",
-	Method: "GET",
+	Method:      "GET",
 	URLTemplate: "/adoptions/{adoptionId}",
-	Tags: []string{ "adoptions" },
-	Summary: "Fetch the decision on an adoption",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "adoptionClientAuth", Scopes: []string{ "adoptions:read" } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"adoptions"},
+	Summary:     "Fetch the decision on an adoption",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "adoptionClientAuth", Scopes: []string{"adoptions:read"}}}},
+	Extensions:  extensionValues{},
 }
 
 // GetAdoption Fetch the decision on an adoption
@@ -617,9 +619,11 @@ var metadataAdoptionsApiGetAdoption = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: adoptions
+//
 //   - Security: adoptionClientAuth (adoptions:read)
 //
 // GET /adoptions/{adoptionId}
@@ -773,19 +777,19 @@ func (a *AdoptionsApi) getAdoptionParams(ctx context.Context, adoptionId uuid.UU
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataAdoptionsApiGetAdoption,
-		order:        []string{ "maxFee", "minFee", },
+		order:        []string{"maxFee", "minFee"},
 		method:       "GET",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{ "application/json" },
+		accepts:      []string{"application/json"},
 		contentType:  "application/json",
 		returnType:   "AdoptionResult",
 		auth:         nil,
-		schemes:      []string{ "adoptionClientAuth" },
-		schemeGroups: [][]string{ { "adoptionClientAuth" },  },
-		scopes:       map[string][]string{ "adoptionClientAuth": { "adoptions:read" } },
+		schemes:      []string{"adoptionClientAuth"},
+		schemeGroups: [][]string{{"adoptionClientAuth"}},
+		scopes:       map[string][]string{"adoptionClientAuth": {"adoptions:read"}},
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Adoption not found"),
 		},
@@ -830,13 +834,13 @@ func (a *AdoptionsApi) GetAdoptionWithStreamingResponse(ctx context.Context, ado
 // metadataAdoptionsApiUploadAdoptionContract is what the specification says about UploadAdoptionContract.
 var metadataAdoptionsApiUploadAdoptionContract = operationMetadata{
 	OperationID: "uploadAdoptionContract",
-	Method: "PUT",
+	Method:      "PUT",
 	URLTemplate: "/adoptions/{adoptionId}/contract",
-	Tags: []string{ "adoptions" },
-	Summary: "Upload the signed adoption contract",
-	Deprecated: false,
-	Security: [][]SecurityRequirement{ { {Scheme: "petStoreBasic", Scopes: []string{  } } }, { {Scheme: "petStoreBearer", Scopes: []string{  } } } },
-	Extensions: extensionValues{  },
+	Tags:        []string{"adoptions"},
+	Summary:     "Upload the signed adoption contract",
+	Deprecated:  false,
+	Security:    [][]SecurityRequirement{{{Scheme: "petStoreBasic", Scopes: []string{}}}, {{Scheme: "petStoreBearer", Scopes: []string{}}}},
+	Extensions:  extensionValues{},
 }
 
 // UploadAdoptionContract Upload the signed adoption contract
@@ -845,13 +849,15 @@ var metadataAdoptionsApiUploadAdoptionContract = operationMetadata{
 // param callOptions: The per-call timeout, retry count, headers, raw query, raw body, omitted headers, request URL and retry decision. (WithTimeout, WithMaxRetries, WithHeaders, WithRawQuery, WithRawBody, WithOmitHeaders, WithRequestURL, WithShouldRetry)
 //
 // Declared errors:
+//
 //   - HTTP 404: *NotFoundException
 //
 //   - Tags: adoptions
+//
 //   - Security: petStoreBasic or petStoreBearer
 //
 // PUT /adoptions/{adoptionId}/contract
-func (a *AdoptionsApi) UploadAdoptionContract(ctx context.Context, adoptionId uuid.UUID, body *BodySource, callOptions ...RequestOption) (error) {
+func (a *AdoptionsApi) UploadAdoptionContract(ctx context.Context, adoptionId uuid.UUID, body *BodySource, callOptions ...RequestOption) error {
 	result, err := a.UploadAdoptionContractWithHTTPInfo(ctx, adoptionId, body, callOptions...)
 	if err != nil {
 		return err
@@ -920,19 +926,19 @@ func (a *AdoptionsApi) uploadAdoptionContractParams(ctx context.Context, adoptio
 		ctx:          ctx,
 		settings:     settings,
 		metadata:     metadataAdoptionsApiUploadAdoptionContract,
-		order:        []string{ },
+		order:        []string{},
 		method:       "PUT",
 		path:         path,
 		queryParams:  queryParams,
 		headerParams: headerParams,
 		body:         requestBody,
-		accepts:      []string{  },
+		accepts:      []string{},
 		contentType:  "application/octet-stream",
 		returnType:   "",
 		rawBody:      true,
 		auth:         nil,
-		schemes:      []string{  },
-		schemeGroups: [][]string{ { "petStoreBasic" }, { "petStoreBearer" },  },
+		schemes:      []string{},
+		schemeGroups: [][]string{{"petStoreBasic"}, {"petStoreBearer"}},
 		errorFactories: map[string]errorFactory{
 			"404": describedApiException("Adoption not found"),
 		},

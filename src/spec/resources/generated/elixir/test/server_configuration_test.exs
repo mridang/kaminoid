@@ -64,7 +64,8 @@ defmodule PetstoreClient.ServerConfigurationTest do
       }
 
       for allowed <- ["prod", "staging"] do
-        assert ServerConfiguration.url(config, %{"env" => allowed}) == "https://#{allowed}.api.example.com"
+        assert ServerConfiguration.url(config, %{"env" => allowed}) ==
+                 "https://#{allowed}.api.example.com"
       end
 
       assert_raise ArgumentError, fn ->
@@ -93,7 +94,9 @@ defmodule PetstoreClient.ServerConfigurationTest do
     test "passing null for an enum variable is rejected with an error instead of being substituted" do
       config = %ServerConfiguration{
         url_template: "https://{env}.api.example.com",
-        variables: %{"env" => %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}}
+        variables: %{
+          "env" => %ServerVariable{default_value: "prod", enum_values: ["prod", "staging"]}
+        }
       }
 
       assert_raise ArgumentError, fn -> ServerConfiguration.url(config, %{"env" => nil}) end
@@ -177,7 +180,8 @@ defmodule PetstoreClient.ServerConfigurationTest do
         }
       }
 
-      assert ServerConfiguration.url(override, %{"env" => "{region}"}) == "https://{region}.example.com"
+      assert ServerConfiguration.url(override, %{"env" => "{region}"}) ==
+               "https://{region}.example.com"
     end
 
     @tag bhv: "servers023"
@@ -199,7 +203,8 @@ defmodule PetstoreClient.ServerConfigurationTest do
         variables: %{"env" => %ServerVariable{default_value: "prod"}}
       }
 
-      assert ServerConfiguration.url(config, %{"env" => value}) == "https://#{value}.api.example.com"
+      assert ServerConfiguration.url(config, %{"env" => value}) ==
+               "https://#{value}.api.example.com"
     end
 
     @tag bhv: "servers007"
@@ -248,7 +253,9 @@ defmodule PetstoreClient.ServerConfigurationTest do
     test "when no override is supplied for a variable its default value is used in the URL" do
       config = %ServerConfiguration{
         url_template: "https://{env}.api.example.com",
-        variables: %{"env" => %ServerVariable{default_value: "staging", enum_values: ["prod", "staging"]}}
+        variables: %{
+          "env" => %ServerVariable{default_value: "staging", enum_values: ["prod", "staging"]}
+        }
       }
 
       assert ServerConfiguration.url(config) == "https://staging.api.example.com"
@@ -261,7 +268,8 @@ defmodule PetstoreClient.ServerConfigurationTest do
         variables: %{"env" => %ServerVariable{default_value: "prod", enum_values: []}}
       }
 
-      assert ServerConfiguration.url(config, %{"env" => "anything-goes"}) == "https://anything-goes.api.example.com"
+      assert ServerConfiguration.url(config, %{"env" => "anything-goes"}) ==
+               "https://anything-goes.api.example.com"
     end
 
     @tag bhv: "servers001"
@@ -274,7 +282,8 @@ defmodule PetstoreClient.ServerConfigurationTest do
         }
       }
 
-      assert ServerConfiguration.url(config, %{"version" => "3"}) == "https://prod.api.example.com/v3"
+      assert ServerConfiguration.url(config, %{"version" => "3"}) ==
+               "https://prod.api.example.com/v3"
     end
 
     @tag bhv: "servers002"
@@ -298,7 +307,11 @@ defmodule PetstoreClient.ServerConfigurationTest do
         }
       }
 
-      assert ServerConfiguration.url(config, %{"env" => "staging", "region" => "us", "version" => "2"}) ==
+      assert ServerConfiguration.url(config, %{
+               "env" => "staging",
+               "region" => "us",
+               "version" => "2"
+             }) ==
                "https://staging.us.example.com/v2"
     end
 
@@ -319,7 +332,11 @@ defmodule PetstoreClient.ServerConfigurationTest do
     @tag bhv: "servers025"
     test "changing the variables map a server configuration was built from does not change it" do
       variables = %{"env" => %ServerVariable{default_value: "prod"}}
-      config = %ServerConfiguration{url_template: "https://{env}.api.example.com", variables: variables}
+
+      config = %ServerConfiguration{
+        url_template: "https://{env}.api.example.com",
+        variables: variables
+      }
 
       _changed = Map.put(variables, "env", %ServerVariable{default_value: "dev"})
 
@@ -368,7 +385,8 @@ defmodule PetstoreClient.ServerConfigurationTest do
         }
       }
 
-      assert ServerConfiguration.url(config, %{"env" => "dev", "version" => "3"}) == "https://dev.api.example.com/v3"
+      assert ServerConfiguration.url(config, %{"env" => "dev", "version" => "3"}) ==
+               "https://dev.api.example.com/v3"
     end
 
     @tag bhv: "misc158"
@@ -378,5 +396,4 @@ defmodule PetstoreClient.ServerConfigurationTest do
       assert ServerConfiguration.url(config) == "https://api.example.com/v1"
     end
   end
-
 end

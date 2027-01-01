@@ -13,37 +13,36 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
 data class DossierOrigin(
-  /**
-   * The `system` property.
-   */
-  @SerialName("system")
-  val system: SystemEnum,
+    /**
+     * The `system` property.
+     */
+    @SerialName("system")
+    val system: SystemEnum,
 ) {
+    @Serializable
+    enum class SystemEnum(
+        val value: String,
+    ) {
+        @SerialName("portal")
+        PORTAL("portal"),
 
-  @Serializable
-  enum class SystemEnum(val value: String) {
-    @SerialName("portal")
-    PORTAL("portal"),
-    @SerialName("courier")
-    COURIER("courier");
+        @SerialName("courier")
+        COURIER("courier"),
+        ;
 
-    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-    override fun toString(): String = value.toString()
+        /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+        override fun toString(): String = value.toString()
 
-    companion object {
-      fun fromValue(value: String): SystemEnum =
-        entries.firstOrNull { it.value == value }
-          ?: throw IllegalArgumentException("Unexpected value '$value' for enum SystemEnum")
+        companion object {
+            fun fromValue(value: String): SystemEnum =
+                entries.firstOrNull { it.value == value }
+                    ?: throw IllegalArgumentException("Unexpected value '$value' for enum SystemEnum")
+        }
     }
-  }
 }

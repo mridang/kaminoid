@@ -29,5 +29,5 @@ open class ForbiddenException(
     errorBody: Any? = null,
     cause: Throwable? = null,
     requestMethod: String? = null,
-    requestPath: String? = null
+    requestPath: String? = null,
 ) : ClientException(403, message, responseHeaders, responseBody, errorBody, cause, requestMethod, requestPath)

@@ -538,11 +538,11 @@ func TestEventStream_AnSSEReconnectWaitsTheServerRetryValueElseADelayThatDoubles
 	t.Parallel()
 	retry, retryAfter := int64(250), 5*time.Second
 	for _, row := range []struct {
-		attempt    int
+		attempt     int
 		serverRetry *int64
-		retryAfter *time.Duration
-		jitter     float64
-		want       time.Duration
+		retryAfter  *time.Duration
+		jitter      float64
+		want        time.Duration
 	}{
 		{3, &retry, nil, 0, 250 * time.Millisecond},
 		{1, nil, nil, 0, time.Second},
@@ -617,9 +617,9 @@ func TestEventStream_AnSSEStreamDoesNotReconnectAfterA204A4xxStatusOrAResponseTh
 func TestEventStream_AnEventStreamReconnectReadsTheRetryAfterHeaderByTheSameGrammar(t *testing.T) {
 	t.Parallel()
 	for value, want := range map[string]time.Duration{
-		"1.5": 1501 * time.Millisecond,
+		"1.5":                            1501 * time.Millisecond,
 		"Sunday, 06-Nov-94 08:49:47 GMT": 1 * time.Millisecond,
-		"1e1": 3 * time.Millisecond,
+		"1e1":                            3 * time.Millisecond,
 	} {
 		busy := pkgerrors.NewApiException(503, "busy", "{}", NewResponseHeaders(map[string][]string{"retry-after": {value}}), nil, nil)
 		script := scripted("data: a\n\n", busy, noContentResponse())

@@ -92,5 +92,4 @@ defmodule PetstoreClient.Models.Measurement do
       value: "float()"
     }
   end
-
 end

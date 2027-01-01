@@ -13,31 +13,32 @@
 package com.example.petstore.models
 
 import com.example.petstore.Base64ByteArraySerializer
-import kotlinx.serialization.Contextual
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
-import kotlinx.serialization.json.JsonClassDiscriminator
-import kotlinx.serialization.serializer
 
 @Serializable
-enum class Stage(val value: String) {
-  /** Waiting. */
-  @SerialName("paused")
-  ON_HOLD("paused"),
-  @SerialName("active")
-  ACTIVE("active"),
-  /** Running. */
-  @SerialName("live")
-  ACTIVE2("live");
+enum class Stage(
+    val value: String,
+) {
+    /** Waiting. */
+    @SerialName("paused")
+    ON_HOLD("paused"),
 
-  /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
-  override fun toString(): String = value.toString()
+    @SerialName("active")
+    ACTIVE("active"),
 
-  companion object {
-    fun fromValue(value: String): Stage =
-      entries.firstOrNull { it.value == value }
-        ?: throw IllegalArgumentException("Unexpected value '$value' for enum Stage")
-  }
+    /** Running. */
+    @SerialName("live")
+    ACTIVE2("live"),
+    ;
+
+    /** The wire value, so an enum interpolated into a string reads as it does on the wire. */
+    override fun toString(): String = value.toString()
+
+    companion object {
+        fun fromValue(value: String): Stage =
+            entries.firstOrNull { it.value == value }
+                ?: throw IllegalArgumentException("Unexpected value '$value' for enum Stage")
+    }
 }
