@@ -64,7 +64,7 @@ impl PkceAuthAuthorizationCodeAuthenticator {
             redirect_uri,
             vec!["pets:read".to_string()],
             "",
-        )))
+        )?))
     }
 }
 

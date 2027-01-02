@@ -92,6 +92,11 @@ export class OAuth2DeviceAuthorizationAuthenticator
     refreshUrl?: string | null,
   ) {
     super();
+    if (/[\r\n\0]/.test(clientId)) {
+      throw new TypeError(
+        "OAuth2 client id must not contain CR, LF, or NUL characters",
+      );
+    }
     this.host = host;
     this.clientId = clientId;
     this.deviceAuthorizationUrl = deviceAuthorizationUrl;

@@ -407,7 +407,14 @@ class FakeClock
 
   def initialize(seconds = Time.now.to_f)
     @seconds = seconds.to_f
+    @wall_step = 0.0
     @sleeps = []
+  end
+
+  # Steps the wall clock alone, as an operator or a time service does; +monotonic+ stays.
+  def step_wall(seconds)
+    @wall_step += seconds
+    self
   end
 
   def set(seconds)
@@ -421,7 +428,7 @@ class FakeClock
   end
 
   def now
-    Time.at(@seconds)
+    Time.at(@seconds + @wall_step)
   end
 
   def monotonic

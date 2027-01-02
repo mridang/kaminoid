@@ -106,7 +106,13 @@ final class SpecImages {
     try (InputStream in = Files.newInputStream(tarball)) {
       logger.info("Loading {} from {}", tag, tarball);
       docker.loadImageCmd(in).exec();
-      return exists(docker, tag);
+      boolean loaded = exists(docker, tag);
+      if (loaded) {
+        /* The image is in Docker's store now. The tarball would take the same space again
+         * for the rest of the run, and a run that restored it exactly saves nothing. */
+        Files.deleteIfExists(tarball);
+      }
+      return loaded;
     } catch (IOException | RuntimeException e) {
       logger.warn("Could not load {}; building it instead", tarball, e);
       return false;

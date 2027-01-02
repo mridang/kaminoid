@@ -30,6 +30,8 @@ func (a UserAuthAuthorizationCodeAuthenticator) GoString() string {
 //
 // A credential found in neither place returns an error that matches
 // ErrMissingCredential, naming the variable.
+// Any other error comes from the OAuth2AuthorizationCodeAuthenticator constructor, when a credential is
+// invalid. Match it with errors.Is.
 func NewUserAuthAuthorizationCodeAuthenticator(host string, clientId string, clientSecret string, redirectUri string) (*UserAuthAuthorizationCodeAuthenticator, error) {
 	var err error
 	if clientId, err = auth.ResolveCredential(clientId, "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_CLIENT_ID", "clientId"); err != nil {
@@ -41,7 +43,10 @@ func NewUserAuthAuthorizationCodeAuthenticator(host string, clientId string, cli
 	if redirectUri, err = auth.ResolveCredential(redirectUri, "SWAGGER_PETSTORE_OPEN_API_3_0_USER_AUTH_REDIRECT_URI", "redirectUri"); err != nil {
 		return nil, err
 	}
-	inner := NewOAuth2AuthorizationCodeAuthenticator(host, clientId, clientSecret, "https://auth.example.com/authorize", "https://auth.example.com/oauth/token", redirectUri, []string{"pets:read", "pets:write"}, "https://auth.example.com/oauth/refresh")
+	inner, err := NewOAuth2AuthorizationCodeAuthenticator(host, clientId, clientSecret, "https://auth.example.com/authorize", "https://auth.example.com/oauth/token", redirectUri, []string{"pets:read", "pets:write"}, "https://auth.example.com/oauth/refresh")
+	if err != nil {
+		return nil, err
+	}
 	return &UserAuthAuthorizationCodeAuthenticator{
 		OAuth2AuthorizationCodeAuthenticator: inner,
 	}, nil

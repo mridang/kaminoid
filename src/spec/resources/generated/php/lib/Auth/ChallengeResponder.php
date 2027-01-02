@@ -151,7 +151,13 @@ final class ChallengeResponder
         $setting = $this->settings;
         $this->running = true;
         try {
-            return $this->remember($asked, $setting, ($this->callback)($challenge, $call, $authServer), null);
+            /** @var mixed $given a callback of any kind may return anything; the check below refuses the rest */
+            $given = ($this->callback)($challenge, $call, $authServer);
+            if ($given !== null && !$given instanceof Authenticator) {
+                throw new \InvalidArgumentException('The challenge callback must return an authenticator or null');
+            }
+
+            return $this->remember($asked, $setting, $given, null);
         } catch (CancelledException $cancelled) {
             /* The caller of this one call gave up, which answers nothing for the others. */
             throw $cancelled;

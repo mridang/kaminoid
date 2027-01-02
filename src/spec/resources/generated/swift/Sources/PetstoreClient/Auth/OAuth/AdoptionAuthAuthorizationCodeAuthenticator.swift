@@ -48,7 +48,7 @@ public final class AdoptionAuthAuthorizationCodeAuthenticator: OAuth2Authorizati
       redirectUri, name: "redirectUri",
       variable: "SWAGGER_PETSTORE_OPEN_API_3_0_ADOPTION_AUTH_REDIRECT_URI", environment: environment
     )
-    super.init(
+    try super.init(
       host: host, clientID: clientId, clientSecret: clientSecret,
       authorizationURL: "https://auth.example.com/authorize",
       tokenURL: "https://auth.example.com/oauth/token", redirectURI: redirectUri,

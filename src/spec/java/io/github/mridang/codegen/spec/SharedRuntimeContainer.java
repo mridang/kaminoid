@@ -263,28 +263,8 @@ final class SharedRuntimeContainer {
             List<String> setupCommands = spec.getSetupCommands();
             for (String command : setupCommands) {
               logger.info("Running setup command for {}: {}", name, command);
-              long setupBefore = receivedBytes(container);
               org.testcontainers.containers.Container.ExecResult result =
                   container.execInContainer("sh", "-c", bounded(command));
-              long setupKiB = (receivedBytes(container) - setupBefore) / 1024;
-              if (setupKiB > 1024) {
-                java.nio.file.Files.writeString(
-                    Path.of("build", "setup-network.log"),
-                    "Setup command network: "
-                        + name
-                        + " received "
-                        + setupKiB
-                        + " KiB: "
-                        + command
-                        + "\nBIG-OUTPUT-BEGIN\n"
-                        + result.getStdout().substring(0, Math.min(5000, result.getStdout().length()))
-                        + "\n--- stderr\n"
-                        + result.getStderr().substring(0, Math.min(3000, result.getStderr().length()))
-                        + "\nBIG-OUTPUT-END"
-                        + System.lineSeparator(),
-                    java.nio.file.StandardOpenOption.CREATE,
-                    java.nio.file.StandardOpenOption.APPEND);
-              }
 
               if (!result.getStdout().isEmpty()) {
                 logger.info("Setup output:\n{}", result.getStdout());
@@ -328,10 +308,6 @@ final class SharedRuntimeContainer {
 
           return container;
         });
-  }
-
-  private static String tail(String text, int length) {
-    return text.length() <= length ? text : text.substring(text.length() - length);
   }
 
   /** The bytes the container has received on its network interfaces, loopback left out. */
@@ -378,7 +354,6 @@ final class SharedRuntimeContainer {
 
       for (String command : commands) {
         logger.info("Executing: {}", command);
-        long commandReceivedBefore = receivedBytes(container);
         String shown = command.length() > 240 ? command.substring(0, 240) + " ..." : command;
 
         org.testcontainers.containers.Container.ExecResult result =
@@ -395,31 +370,6 @@ final class SharedRuntimeContainer {
           output.append("TIMED OUT after ").append(COMMAND_TIMEOUT_SECONDS).append(" seconds\n");
         }
         logger.info("Exit code: {}", result.getExitCode());
-        long commandKiB = (receivedBytes(container) - commandReceivedBefore) / 1024;
-        String tailOf =
-            commandKiB > 50 * 1024 || command.contains("DIAG")
-                ? "\nBIG-OUTPUT-BEGIN\n"
-                    + result.getStdout().substring(0, Math.min(4000, result.getStdout().length()))
-                    + "\n--- (start of stderr)\n"
-                    + result.getStderr().substring(0, Math.min(4000, result.getStderr().length()))
-                    + "\n--- (end of stdout)\n"
-                    + tail(result.getStdout(), 6000)
-                    + "\n--- stderr\n"
-                    + tail(result.getStderr(), 3000)
-                    + "\nBIG-OUTPUT-END"
-                : "";
-        java.nio.file.Files.writeString(
-            Path.of("build", "setup-network.log"),
-            "Command network: "
-                + container.getDockerImageName()
-                + " received "
-                + commandKiB
-                + " KiB: "
-                + shown.replace('\n', ' ')
-                + tailOf
-                + System.lineSeparator(),
-            java.nio.file.StandardOpenOption.CREATE,
-            java.nio.file.StandardOpenOption.APPEND);
         if (!result.getStdout().isEmpty()) {
           logger.info("Output:\n{}", result.getStdout());
         }

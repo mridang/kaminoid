@@ -781,6 +781,45 @@ left out so a key or token sent in it never reaches a log.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```csharp file
+using PetstoreClient.Errors;
+using PetstoreClient.Models;
+using PetstoreClient.Api.Options;
+
+public static class ErrorHandling
+{
+    public static async global::System.Threading.Tasks.Task CreateAdoptionOrReportAsync(global::PetstoreClient.Client client, Adoption adoption, CreateAdoptionOptions? options)
+    {
+        try
+        {
+            await client.Adoptions.CreateAdoptionAsync(adoption, options);
+        }
+        catch (NotFoundException e)
+        {
+            Console.WriteLine($"Not found: {e.Message}");
+        }
+        catch (ClientException e)
+        {
+            Console.WriteLine($"Client error {e.StatusCode}: {e.Message}");
+        }
+        catch (ServerException e)
+        {
+            Console.WriteLine($"Server error: {e.Message}");
+        }
+        catch (ApiException e)
+        {
+            Console.WriteLine($"API error: {e.Message}");
+        }
+        catch (OpenAPIException e)
+        {
+            Console.WriteLine($"SDK error: {e.Message}");
+        }
+    }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `IsVariant()` tells which schema it holds and `AsVariant()` reads it.

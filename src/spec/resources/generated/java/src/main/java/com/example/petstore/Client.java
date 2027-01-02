@@ -178,7 +178,7 @@ public final class Client implements ClientInterface {
       TransportOptions transportOptions,
       @Nullable CallHook callHook,
       Map<String, Object> defaultQueryParams) {
-    ApiClient apiClient = new DefaultApiClient(transportOptions);
+    ApiClient apiClient = new DelegatingApiClient(transportOptions);
     this.apiClient = apiClient;
 
     if (authenticator instanceof HttpAwareAuthenticator httpAware) {

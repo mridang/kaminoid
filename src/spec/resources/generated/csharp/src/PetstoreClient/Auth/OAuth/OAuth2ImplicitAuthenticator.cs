@@ -50,6 +50,12 @@ public class OAuth2ImplicitAuthenticator : BaseAuthenticator, IHttpAwareAuthenti
         string[] scopes
     )
     {
+        if (clientId.AsSpan().IndexOfAny('\r', '\n', '\0') >= 0)
+        {
+            throw new ArgumentException(
+                "OAuth2 client id must not contain CR, LF, or NUL characters"
+            );
+        }
         _host = host;
         _clientId = clientId;
         _authorizationUrl = authorizationUrl;

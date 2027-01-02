@@ -1508,6 +1508,35 @@ void main() {
 
   group('OpenIdConnectAuthenticator saved tokens', () {
     test(
+      'a client id or client secret with a control character is refused when the authenticator is built',
+      tags: ['authoidc951'],
+      () {
+        for (final (id, secret, credential) in [
+          ('a\r\nb', 'my-client-secret', 'client id'),
+          ('my-client-id', 'a\nb', 'client secret'),
+        ]) {
+          expect(
+            () => OpenIdConnectAuthenticator(
+              'https://api.example.com',
+              'https://auth.example.com/.well-known/openid-configuration',
+              id,
+              secret,
+              'https://app.example.com/callback',
+              ['openid', 'profile'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 $credential must not contain CR, LF, or NUL characters',
+              ),
+            ),
+          );
+        }
+      },
+    );
+
+    test(
       'a token restored before the first discovery lets the OpenID Connect authenticator authenticate without a code exchange, and a revoked one needs a new exchange',
       tags: ['authoidc950'],
       () async {

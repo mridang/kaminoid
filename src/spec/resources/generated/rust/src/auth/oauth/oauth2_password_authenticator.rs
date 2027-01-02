@@ -21,6 +21,7 @@ use crate::auth::oauth::client_auth_method::{client_credentials, ClientAuthMetho
 use crate::auth::oauth::oauth2_token::{OAuth2Token, TokenListener};
 use crate::auth::oauth::oauth2_token_manager::OAuth2TokenManager;
 use crate::auth::{Authenticator, ChallengeCallback, ChallengeResponder};
+use crate::errors::configuration_exception::ConfigurationException;
 
 /// Authenticator for the OAuth2 Resource Owner Password flow.
 ///
@@ -58,14 +59,26 @@ impl OAuth2PasswordAuthenticator {
         password: &str,
         scopes: Vec<String>,
         refresh_url: &str,
-    ) -> Self {
+    ) -> Result<Self, ConfigurationException> {
+        for (credential, value) in [
+            ("client id", client_id),
+            ("client secret", client_secret),
+            ("username", username),
+            ("password", password),
+        ] {
+            if value.contains(['\r', '\n', '\0']) {
+                return Err(ConfigurationException::InvalidArgument(format!(
+                    "OAuth2 {credential} must not contain CR, LF, or NUL characters"
+                )));
+            }
+        }
         let effective_refresh_url = if refresh_url.is_empty() {
             token_url.to_string()
         } else {
             refresh_url.to_string()
         };
 
-        Self {
+        Ok(Self {
             host: host.to_string(),
             client_id: client_id.to_string(),
             client_secret: client_secret.to_string(),
@@ -77,7 +90,7 @@ impl OAuth2PasswordAuthenticator {
             client_auth_method: ClientAuthMethod::Body,
             token_manager: std::sync::Arc::new(OAuth2TokenManager::new()),
             challenge_responder: ChallengeResponder::new(),
-        }
+        })
     }
 
     /// Sets how to transmit the client credentials to the token endpoint

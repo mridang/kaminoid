@@ -157,6 +157,35 @@ public class OpenIdConnectAuthenticatorTest
         );
     }
 
+    [Theory(
+        DisplayName = "a client id or client secret with a control character is refused when the authenticator is built"
+    )]
+    [Trait("bhv", "authoidc951")]
+    [InlineData("a\r\nb", "secret", "client id")]
+    [InlineData("id", "a\nb", "client secret")]
+    public void AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(
+        string id,
+        string secret,
+        string credential
+    )
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OpenIdConnectAuthenticator(
+                "https://api.example.com",
+                new Uri("https://auth.example.com/.well-known/openid-configuration"),
+                id,
+                secret,
+                new Uri("https://app.example.com/callback"),
+                Scopes
+            )
+        );
+
+        Assert.Equal(
+            $"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
+    }
+
     [Fact(
         DisplayName = "a synchronous header call on a credential that needs an async step raises an error"
     )]

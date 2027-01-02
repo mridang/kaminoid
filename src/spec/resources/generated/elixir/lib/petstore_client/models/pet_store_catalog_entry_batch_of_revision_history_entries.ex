@@ -17,7 +17,6 @@ defmodule PetstoreClient.Models.PetStoreCatalogEntryBatchOfRevisionHistoryEntrie
   @type t :: %__MODULE__{
           entries:
             [
-              # credo:disable-for-next-line Credo.Check.Readability.MaxLineLength
               PetstoreClient.Models.PetStoreCatalogEntryRevisionHistorySnapshotAuditTrailRecordItemDescriptorWithExtendedMetadataFields.t()
             ]
             | nil

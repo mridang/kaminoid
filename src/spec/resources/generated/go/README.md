@@ -745,6 +745,40 @@ An API error (`ApiException` and every subclass) carries `StatusCode()`, `Respon
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```go file
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"petstore/pkg"
+	"petstore/pkg/models"
+	opts "petstore/pkg/options"
+)
+
+func createAdoptionOrReport(ctx context.Context, client *petstore.Client, adoption models.Adoption, options *opts.CreateAdoptionOptions) {
+	_, err := client.Adoptions.CreateAdoption(ctx, adoption, options)
+	var notFound *petstore.NotFoundException
+	var clientErr *petstore.ClientException
+	var serverErr *petstore.ServerException
+	var apiErr *petstore.ApiException
+	var root petstore.OpenAPIException
+	if errors.As(err, &notFound) {
+		fmt.Printf("Not found: %s\n", notFound.Error())
+	} else if errors.As(err, &clientErr) {
+		fmt.Printf("Client error %d: %s\n", clientErr.StatusCode(), clientErr.Error())
+	} else if errors.As(err, &serverErr) {
+		fmt.Printf("Server error: %s\n", serverErr.Error())
+	} else if errors.As(err, &apiErr) {
+		fmt.Printf("API error %d: %s\n", apiErr.StatusCode(), apiErr.Error())
+	} else if errors.As(err, &root) {
+		fmt.Printf("SDK error: %s\n", root.Error())
+	}
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `IsVariant()` tells which schema it holds and `AsVariant()` reads it.

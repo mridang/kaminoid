@@ -44,7 +44,13 @@ class OAuth2ImplicitAuthenticator extends BaseAuthenticator
   ) : _host = host,
       _clientId = clientId,
       _authorizationUrl = authorizationUrl,
-      _scopes = scopes;
+      _scopes = scopes {
+    if (clientId.contains(RegExp(r'[\r\n\x00]'))) {
+      throw ArgumentError(
+        'OAuth2 client id must not contain CR, LF, or NUL characters',
+      );
+    }
+  }
 
   @override
   String host() => _host;

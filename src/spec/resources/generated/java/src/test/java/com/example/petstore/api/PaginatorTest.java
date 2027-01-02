@@ -1053,6 +1053,18 @@ class PaginatorTest {
   }
 
   @Test
+  @Tag("pagination036")
+  @DisplayName("the first rel parameter of a link decides its relation types even when it is empty")
+  void theFirstRelParameterOfALinkDecidesItsRelationTypesEvenWhenItIsEmpty() {
+    assertNull(LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"\"; rel=\"next\""));
+    assertNull(
+        LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\"; rel=\"next\""));
+    assertEquals(
+        "https://api.example.com/items?page=2",
+        LinkHeader.next("<https://api.example.com/items?page=2>; rel=\"prev\tnext\""));
+  }
+
+  @Test
   @Tag("pagination035")
   @DisplayName("white space around a next link is trimmed, line breaks included")
   void whiteSpaceAroundANextLinkIsTrimmedLineBreaksIncluded() {

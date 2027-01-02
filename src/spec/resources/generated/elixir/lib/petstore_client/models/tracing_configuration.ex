@@ -32,8 +32,7 @@ defmodule PetstoreClient.Models.TracingConfiguration do
           PetstoreClient.Models.TracingConfiguration2.t()
   def from_tracing_configuration2(
         %{__struct__: PetstoreClient.Models.TracingConfiguration2} = value
-      ),
-      do: value
+      ), do: value
 
   def from_tracing_configuration2(value) do
     raise ArgumentError,

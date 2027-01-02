@@ -878,7 +878,7 @@ class TestPagedLists:
         assert [item async for item in pages] == ["i1", "i2"]
         assert asked == [None, "http://localhost/items?page=2"]
 
-    @pytest.mark.bhv("langpython226")
+    @pytest.mark.bhv("pagination036")
     async def test_the_first_rel_of_a_link_counts_even_when_it_is_empty_and_a_later_one_is_ignored(
         self,
     ) -> None:

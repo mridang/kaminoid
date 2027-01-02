@@ -108,6 +108,11 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
     client_secret =
       PetstoreClient.Auth.BaseAuthenticator.required_argument(client_secret, "client_secret")
 
+    for {credential, value} <- [{"client id", client_id}, {"client secret", client_secret}],
+        String.contains?(value, ["\r", "\n", <<0>>]) do
+      raise ArgumentError, "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+
     # The struct is immutable and build_authorization_url/2 returns only the
     # URL, so the resolved discovery document is cached in a process that
     # every copy of this struct shares, like the token manager's token. The
@@ -557,8 +562,7 @@ defmodule PetstoreClient.Auth.OAuth.OpenIdConnectAuthenticator do
          _retries,
          _max,
          _clock
-       ),
-       do: nil
+       ), do: nil
 
   defp discovery_delay({:error, _error, _stacktrace}, retries, _max, _clock) do
     PetstoreClient.Api.BaseApi.backoff_delay(retries + 1, :rand.uniform())

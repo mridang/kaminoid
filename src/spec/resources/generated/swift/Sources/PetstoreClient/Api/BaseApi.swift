@@ -482,7 +482,7 @@ public class BaseApi: @unchecked Sendable {
       throw ConfigurationException.invalidRequest(
         "The path must start with '/' or be an absolute URL")
     }
-    let queryParams = Self.presentQuery(query ?? [:])
+    let queryParams = try Self.presentQuery(query ?? [:])
     var requestBody: Any?
     if let body = body, !(body.value is NSNull) {
       requestBody = body
@@ -507,10 +507,10 @@ public class BaseApi: @unchecked Sendable {
 
   /// The values of an untyped query in key order, without the absent ones: a
   /// null value, or a null item of a list.
-  private static func presentQuery(_ query: [String: AnyCodable]) -> OrderedParams<Any?> {
+  private static func presentQuery(_ query: [String: AnyCodable]) throws -> OrderedParams<Any?> {
     var present = OrderedParams<Any?>()
     for name in query.keys.sorted() {
-      if let value = requestQueryValue(query[name]) {
+      if let value = try requestQueryValue(query[name]) {
         present[name] = value
       }
     }
@@ -520,7 +520,7 @@ public class BaseApi: @unchecked Sendable {
   /// `url` with the default query parameters of the client added in key order
   /// (D1100). One whose name the URL or the raw query of the call already
   /// carries is left out, so what the call sends wins.
-  private func withDefaultQuery(_ url: String, rawQuery: String?) -> String {
+  private func withDefaultQuery(_ url: String, rawQuery: String?) throws -> String {
     if config.defaultQueryParams.isEmpty {
       return url
     }
@@ -533,21 +533,21 @@ public class BaseApi: @unchecked Sendable {
         withAllowedCharacters: BaseApi.queryComponentAllowed)
       return !sent.contains(entry.key) && !sent.contains(encoded ?? entry.key)
     }
-    return Self.appendRawQuery(url, Self.buildQueryString(Self.presentQuery(missing)))
+    return Self.appendRawQuery(url, try Self.buildQueryString(Self.presentQuery(missing)))
   }
 
   /// A query value of ``invokeRequest(method:path:query:headers:body:options:)`` as the query
   /// builder takes it: the text of a string, number or boolean, a list of those
   /// (the key repeats), or nil for a null value, which is left out.
-  private static func requestQueryValue(_ raw: AnyCodable?) -> Any? {
+  private static func requestQueryValue(_ raw: AnyCodable?) throws -> Any? {
     guard let raw = raw, !(raw.value is NSNull) else { return nil }
     if let items = raw.value as? [Any] {
-      return items.compactMap { item -> String? in
+      return try items.compactMap { item -> String? in
         let inner = (item as? AnyCodable)?.value ?? item
-        return inner is NSNull ? nil : ObjectSerializer.stringify(inner)
+        return inner is NSNull ? nil : try ObjectSerializer.stringify(inner)
       }
     }
-    return ObjectSerializer.stringify(raw.value)
+    return try ObjectSerializer.stringify(raw.value)
   }
 
   /// The response of a call with no declared response schema: `data` is the
@@ -1094,11 +1094,11 @@ public class BaseApi: @unchecked Sendable {
     }
 
     /* Build query string */
-    let queryString = Self.buildQueryString(queryParams)
+    let queryString = try Self.buildQueryString(queryParams)
     if !queryString.isEmpty {
       requestURL = requestURL + (requestURL.contains("?") ? "&" : "?") + queryString
     }
-    requestURL = withDefaultQuery(requestURL, rawQuery: params.rawQuery)
+    requestURL = try withDefaultQuery(requestURL, rawQuery: params.rawQuery)
     /* The per-call raw query goes after everything the SDK encoded, as written. */
     requestURL = Self.appendRawQuery(requestURL, params.rawQuery)
 
@@ -1742,7 +1742,7 @@ public class BaseApi: @unchecked Sendable {
   ///
   /// - Parameter queryParams: The query parameters.
   /// - Returns: Encoded query string, or an empty string when there are none.
-  static func buildQueryString(_ queryParams: OrderedParams<Any?>) -> String {
+  static func buildQueryString(_ queryParams: OrderedParams<Any?>) throws -> String {
     guard !queryParams.isEmpty else { return "" }
 
     var parts: [String] = []
@@ -1791,7 +1791,7 @@ public class BaseApi: @unchecked Sendable {
           parts.append("\(encodedKey)=\(encodedValue)")
         }
       } else {
-        let strVal = ObjectSerializer.stringify(rawValue)
+        let strVal = try ObjectSerializer.stringify(rawValue)
         let encodedValue =
           strVal.addingPercentEncoding(withAllowedCharacters: allowedForValue) ?? strVal
         parts.append("\(encodedKey)=\(encodedValue)")
@@ -1899,7 +1899,7 @@ public class BaseApi: @unchecked Sendable {
               }
               let text =
                 isFormScalar(element)
-                ? ObjectSerializer.stringify(element)
+                ? try ObjectSerializer.stringify(element)
                 : try ObjectSerializer.serialize(element)
               parts.append("\(key)=\(encodeValue(text))")
             }
@@ -1909,12 +1909,12 @@ public class BaseApi: @unchecked Sendable {
            * (`tags=a&tags=b`), never bracketed or joined, matching
            * the canonical cross-SDK behaviour. A nil array element is
            * skipped rather than sent as an empty value. */
-          if let items = ObjectSerializer.toStringList(rawValue) {
+          if let items = try ObjectSerializer.toStringList(rawValue) {
             for item in items {
               parts.append("\(key)=\(encodeValue(item))")
             }
           } else {
-            parts.append("\(key)=\(encodeValue(ObjectSerializer.stringify(rawValue)))")
+            parts.append("\(key)=\(encodeValue(try ObjectSerializer.stringify(rawValue)))")
           }
         }
         return parts.joined(separator: "&").data(using: .utf8)
@@ -2109,7 +2109,7 @@ public class BaseApi: @unchecked Sendable {
          width, date-time, duration, uuid, enum) is a plain text part with no part
          Content-Type, its body the canonical stringify form; only models
          and maps become application/json parts. */
-      let text = ObjectSerializer.stringify(value)
+      let text = try ObjectSerializer.stringify(value)
       body.append(
         Data(
           "--\(boundary)\r\nContent-Disposition: \(dispositionName)\(partHeaders(nil))\r\n\r\n\(text)\r\n"

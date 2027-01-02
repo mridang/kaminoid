@@ -87,7 +87,9 @@ async fn a_client_built_with_a_token_provider_asks_it_for_the_token() {
     });
     let asked = std::sync::atomic::AtomicUsize::new(0);
     let provider: TokenProvider = std::sync::Arc::new(move || {
-        Ok(["one", "two"][asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst)].to_string())
+        let token =
+            ["one", "two"][asked.fetch_add(1, std::sync::atomic::Ordering::SeqCst)].to_string();
+        Box::pin(async move { Ok(token) })
     });
     let client =
         Client::with_token_provider(Some(&server.url("")), provider, None).expect("a client");
@@ -347,11 +349,13 @@ fn an_environment_credential_that_is_set_but_empty_counts_as_unset_and_an_empty_
 /* bhv: lifecycle016 */
 fn with_token_fails_when_no_token_provider_or_environment_variable_gives_one() {
     with_environment(Some("/api/v3"), None, || {
-        let provider: TokenProvider = std::sync::Arc::new(|| Ok("provider-token".to_string()));
+        let provider: TokenProvider =
+            std::sync::Arc::new(|| Box::pin(async { Ok("provider-token".to_string()) }));
         assert!(Client::with_token_provider(None, provider, None).is_ok());
     });
     with_environment(None, None, || {
-        let provider: TokenProvider = std::sync::Arc::new(|| Ok("provider-token".to_string()));
+        let provider: TokenProvider =
+            std::sync::Arc::new(|| Box::pin(async { Ok("provider-token".to_string()) }));
         let text = invalid_argument_text(Client::with_token_provider(None, provider, None));
         assert!(
             text.contains("SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL"),

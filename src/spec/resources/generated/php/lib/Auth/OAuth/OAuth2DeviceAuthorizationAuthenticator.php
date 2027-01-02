@@ -103,6 +103,9 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
         array $scopes,
         ?string $refreshUrl = null
     ) {
+        if (strpbrk($clientId, "\r\n\0") !== false) {
+            throw new \InvalidArgumentException('OAuth2 client id must not contain CR, LF, or NUL characters');
+        }
         $this->host = $host;
         $this->clientId = $clientId;
         $this->deviceAuthorizationUrl = $deviceAuthorizationUrl;
@@ -168,7 +171,8 @@ class OAuth2DeviceAuthorizationAuthenticator extends BaseAuthenticator implement
             $fields['verification_uri'],
             is_string($complete) && $complete !== '' ? $complete : null,
             OAuth2TokenManager::parseExpiresIn($data['expires_in'] ?? null),
-            $interval === null ? self::DEFAULT_INTERVAL_SECONDS : OAuth2TokenManager::parseExpiresIn($interval),
+            /* A missing, negative or malformed interval is the default of 5 seconds (D403). */
+            OAuth2TokenManager::parseSeconds($interval) ?? self::DEFAULT_INTERVAL_SECONDS,
         );
     }
 

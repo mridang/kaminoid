@@ -321,6 +321,37 @@ void main() {
     );
 
     test(
+      'a cached token expires by elapsed time, so a step of the wall clock changes nothing',
+      tags: ['authoauthtwotokenmgr960'],
+      () async {
+        final client = _FakeApiClient();
+        client.enqueue('{"access_token":"token-1","expires_in":60}');
+
+        final manager = OAuth2TokenManager();
+        manager.setApiClient(client);
+
+        final params = {'grant_type': 'client_credentials'};
+        const tokenUrl = 'https://auth.example.com/token';
+
+        await manager.getAccessToken(tokenUrl, params);
+
+        client.clock.stepWall(const Duration(hours: 1));
+        client.clock.advance(const Duration(seconds: 1));
+        await manager.getAccessToken(tokenUrl, params);
+        expect(client.requestCount, equals(1));
+
+        client.clock.stepWall(const Duration(hours: -1));
+        client.clock.advance(const Duration(seconds: 30));
+        client.enqueue('{"access_token":"token-2","expires_in":60}');
+        expect(
+          await manager.getAccessToken(tokenUrl, params),
+          equals('token-2'),
+        );
+        expect(client.requestCount, equals(2));
+      },
+    );
+
+    test(
       'returns cached token when not expired',
       tags: ['authoauthtwotokenmgr025'],
       () async {
@@ -2459,7 +2490,7 @@ void main() {
 
     test(
       'a negative or malformed interval is five seconds and such a lifetime is zero',
-      tags: ['langdart114'],
+      tags: ['authoauthtwodevice708'],
       () async {
         for (final raw in ['-1', '"3600."', '".5"', '"abc"', 'true']) {
           final auth = _InstantDeviceAuthenticator()
@@ -2508,6 +2539,31 @@ void main() {
           equals({'Authorization': 'Bearer device_tok'}),
         );
         expect(auth.toString(), contains('clientId: device_client'));
+      },
+    );
+
+    test(
+      'a client id with a control character is refused when the device authenticator is built',
+      tags: ['authoauthtwodevice951'],
+      () {
+        for (final (id, credential) in [('a\r\nb', 'client id')]) {
+          expect(
+            () => OAuth2DeviceAuthorizationAuthenticator(
+              'https://api.example.com',
+              id,
+              'https://auth.example.com/device',
+              'https://auth.example.com/token',
+              const ['read', 'write'],
+            ),
+            throwsA(
+              isA<ArgumentError>().having(
+                (e) => e.message,
+                'message',
+                'OAuth2 $credential must not contain CR, LF, or NUL characters',
+              ),
+            ),
+          );
+        }
       },
     );
 

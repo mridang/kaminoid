@@ -846,6 +846,38 @@ without the URL's query string, which may hold a credential.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
 
+A call that handles its errors looks like this:
+
+```java file
+import com.example.petstore.Client;
+import com.example.petstore.errors.ApiException;
+import com.example.petstore.errors.ClientException;
+import com.example.petstore.errors.NotFoundException;
+import com.example.petstore.errors.ServerException;
+import com.example.petstore.errors.OpenAPIException;
+import com.example.petstore.models.Adoption;
+import com.example.petstore.api.options.CreateAdoptionOptions;
+
+class ErrorHandling {
+    static void createAdoptionOrReport(Client client, Adoption adoption, CreateAdoptionOptions options) {
+        try {
+            var result = client.adoptions.createAdoption(adoption, options);
+            System.out.println(result);
+        } catch (NotFoundException e) {
+            System.out.println("Not found: " + e.getMessage());
+        } catch (ClientException e) {
+            System.out.println("Client error " + e.getStatusCode() + ": " + e.getMessage());
+        } catch (ServerException e) {
+            System.out.println("Server error: " + e.getMessage());
+        } catch (ApiException e) {
+            System.out.println("API error: " + e.getMessage());
+        } catch (OpenAPIException e) {
+            System.out.println("SDK error (serialization or OAuth2): " + e.getMessage());
+        }
+    }
+}
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `isVariant()` tells which schema it holds and `asVariant()` reads it.

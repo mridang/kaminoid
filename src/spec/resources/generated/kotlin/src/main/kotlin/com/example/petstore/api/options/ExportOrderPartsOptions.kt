@@ -9,11 +9,7 @@ class ExportOrderPartsOptions(
      * `TransportOptions.timeout`; null keeps the client's setting.
      */
     val timeout: Long? = null,
-    /**
-     * Headers sent with this call only; one replaces any header of the same name set
-     * elsewhere. Null sends none.
-     */
-    val headers: Map<String, String>? = null,
+    headers: Map<String, String>? = null,
     /**
      * How many times this call is sent again after a retryable failure, in place of the
      * client's `TransportOptions.maxRetries`; `0` disables retries and null keeps the
@@ -56,4 +52,11 @@ class ExportOrderPartsOptions(
      * wait, or after a timeout or a 401. What it throws ends the call. Null keeps the SDK's own rule.
      */
     val shouldRetry: ((com.example.petstore.RetryInfo, Boolean) -> Boolean)? = null,
-)
+) {
+    /**
+     * Headers sent with this call only; one replaces any header of the same name set
+     * elsewhere. Null sends none. They are copied when the options are built, so changing the
+     * map that was passed in afterwards does not change the call.
+     */
+    val headers: Map<String, String>? = headers?.toMap()
+}

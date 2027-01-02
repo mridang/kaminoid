@@ -237,6 +237,29 @@ public sealed class FakeAuthenticator : IAuthenticator
 }
 ```
 
+Stubbing the transport so that every call receives a canned response:
+
+```csharp file
+using PetstoreClient.Auth;
+
+public sealed class StubbedHandler : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {
+            Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json"),
+        });
+
+    public static global::PetstoreClient.Client CreateClient(IAuthenticator fake) =>
+        new(
+            fake,
+            global::PetstoreClient.TransportOptions.Builder()
+                .HttpMessageHandler(new StubbedHandler())
+                .Build());
+}
+```
+
 ## Error Handling
 
 Every error the SDK raises derives from `OpenAPIException`, so one `catch (OpenAPIException)` covers them all. The hierarchy is:

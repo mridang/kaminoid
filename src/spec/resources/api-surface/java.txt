@@ -1,3 +1,24 @@
+com.example.petstore.AbstractApiClient: public abstract com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>, java.util.List<java.lang.String>, java.util.function.Supplier<java.lang.String>, java.util.function.BiPredicate<com.example.petstore.RetryInfo, java.lang.Boolean>)
+com.example.petstore.AbstractApiClient: public boolean compressRequests(java.util.List<java.lang.String>)
+com.example.petstore.AbstractApiClient: public boolean jitter()
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, boolean)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, boolean, boolean)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>, java.util.List<java.lang.String>, java.util.function.Supplier<java.lang.String>, java.util.function.BiPredicate<com.example.petstore.RetryInfo, java.lang.Boolean>)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiHttpResponse sendTokenRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>)
+com.example.petstore.AbstractApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>)
+com.example.petstore.AbstractApiClient: public com.example.petstore.Clock clock()
+com.example.petstore.AbstractApiClient: public java.lang.Integer maxRetries()
+com.example.petstore.AbstractApiClient: public java.lang.Integer timeoutMillis()
+com.example.petstore.AbstractApiClient: public java.lang.String attemptHeader(java.util.List<java.lang.String>)
+com.example.petstore.AbstractApiClient: public java.lang.String idempotencyHeader()
+com.example.petstore.AbstractApiClient: public java.lang.String idempotencyHeader(java.util.List<java.lang.String>)
+com.example.petstore.AbstractApiClient: public void close()
 com.example.petstore.ApiClient: public abstract com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object)
 com.example.petstore.ApiClient: public default boolean compressRequests(java.util.List<java.lang.String>)
 com.example.petstore.ApiClient: public default boolean jitter()
@@ -206,29 +227,13 @@ com.example.petstore.Configuration: public java.util.Map<java.lang.String, java.
 com.example.petstore.Configuration: public java.util.Map<java.lang.String, java.lang.String> getDefaultHeaders()
 com.example.petstore.Configuration: public static com.example.petstore.Configuration defaultConfiguration()
 com.example.petstore.Configuration: public static com.example.petstore.Configuration$Builder builder()
-com.example.petstore.DefaultApiClient: public boolean compressRequests(java.util.List<java.lang.String>)
-com.example.petstore.DefaultApiClient: public boolean jitter()
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, boolean)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, boolean, boolean)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>, java.util.List<java.lang.String>, java.util.function.Supplier<java.lang.String>, java.util.function.BiPredicate<com.example.petstore.RetryInfo, java.lang.Boolean>)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiHttpResponse sendTokenRequest(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>)
-com.example.petstore.DefaultApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>)
 com.example.petstore.DefaultApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>, java.util.List<java.lang.String>, java.util.function.Supplier<java.lang.String>, java.util.function.BiPredicate<com.example.petstore.RetryInfo, java.lang.Boolean>)
-com.example.petstore.DefaultApiClient: public com.example.petstore.Clock clock()
 com.example.petstore.DefaultApiClient: public com.example.petstore.DefaultApiClient()
 com.example.petstore.DefaultApiClient: public com.example.petstore.DefaultApiClient(com.example.petstore.TransportOptions)
-com.example.petstore.DefaultApiClient: public java.lang.Integer maxRetries()
-com.example.petstore.DefaultApiClient: public java.lang.Integer timeoutMillis()
-com.example.petstore.DefaultApiClient: public java.lang.String attemptHeader(java.util.List<java.lang.String>)
-com.example.petstore.DefaultApiClient: public java.lang.String idempotencyHeader()
-com.example.petstore.DefaultApiClient: public java.lang.String idempotencyHeader(java.util.List<java.lang.String>)
-com.example.petstore.DefaultApiClient: public void close()
+com.example.petstore.DelegatingApiClient: public com.example.petstore.ApiStreamResponse sendStreaming(java.lang.String, java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.Object, java.lang.Integer, java.lang.Integer, java.lang.Integer, java.util.function.Supplier<java.util.Map<java.lang.String, java.lang.String>>, java.util.function.Consumer<com.example.petstore.RetryInfo>, java.util.List<java.lang.String>, java.util.function.Supplier<java.lang.String>, java.util.function.BiPredicate<com.example.petstore.RetryInfo, java.lang.Boolean>)
+com.example.petstore.DelegatingApiClient: public com.example.petstore.DelegatingApiClient()
+com.example.petstore.DelegatingApiClient: public com.example.petstore.DelegatingApiClient(com.example.petstore.TransportOptions)
+com.example.petstore.DelegatingApiClient: public void close()
 com.example.petstore.JsonLinesStream: public T next()
 com.example.petstore.JsonLinesStream: public boolean hasNext()
 com.example.petstore.JsonLinesStream: public com.example.petstore.ApiHttpResponse$ResponseHeaders getHeaders()
@@ -4379,6 +4384,8 @@ com.example.petstore.auth.Authenticator: public default java.util.Map<java.lang.
 com.example.petstore.auth.Authenticator: public default java.util.Map<java.lang.String, java.lang.String> getQueryParams()
 com.example.petstore.auth.BaseAuthenticator: protected com.example.petstore.auth.BaseAuthenticator()
 com.example.petstore.auth.BaseAuthenticator: protected com.example.petstore.auth.BaseAuthenticator(com.example.petstore.auth.ChallengeResponder)
+com.example.petstore.auth.BaseAuthenticator: protected static java.lang.String requireNoControlCharacters(java.lang.String, java.lang.String)
+com.example.petstore.auth.BaseAuthenticator: protected static void requireClientCredentials(java.lang.String, java.lang.String)
 com.example.petstore.auth.BaseAuthenticator: public abstract java.lang.String getHost()
 com.example.petstore.auth.BaseAuthenticator: public abstract java.util.Map<java.lang.String, java.lang.String> getAuthHeaders()
 com.example.petstore.auth.BaseAuthenticator: public final com.example.petstore.auth.ChallengeResponder challengeResponder()
@@ -8056,6 +8063,7 @@ com.example.petstore.models.WrapperInner: public final java.util.List<com.exampl
 com.example.petstore.models.WrapperInner: public int hashCode()
 com.example.petstore.models.WrapperInner: public java.lang.String toString()
 com.example.petstore.models.WrapperInner: public static com.example.petstore.models.WrapperInner$Builder builder()
+public abstract class com.example.petstore.AbstractApiClient implements com.example.petstore.ApiClient
 public abstract class com.example.petstore.api.BaseApi
 public abstract class com.example.petstore.auth.BaseAuthenticator implements com.example.petstore.auth.Authenticator
 public abstract class com.example.petstore.models.AdoptionResult
@@ -8355,7 +8363,8 @@ public final class com.example.petstore.Client implements com.example.petstore.C
 public final class com.example.petstore.Client$Builder
 public final class com.example.petstore.Configuration
 public final class com.example.petstore.Configuration$Builder
-public final class com.example.petstore.DefaultApiClient implements com.example.petstore.ApiClient
+public final class com.example.petstore.DefaultApiClient extends com.example.petstore.AbstractApiClient
+public final class com.example.petstore.DelegatingApiClient extends com.example.petstore.AbstractApiClient
 public final class com.example.petstore.JsonLinesStream<T> implements java.util.Iterator<T>, java.lang.AutoCloseable
 public final class com.example.petstore.LoggingCallHook implements com.example.petstore.CallHook
 public final class com.example.petstore.ObjectSerializer

@@ -26,7 +26,7 @@ import 'oauth2_token.dart';
 typedef _TokenResponse = ({
   String accessToken,
   String? refreshToken,
-  DateTime? expiry,
+  Duration? expiry,
   String? idToken,
 });
 
@@ -71,7 +71,9 @@ class OAuth2TokenManager {
   Clock _clock = const SystemClock();
   String _accessToken = '';
   String _refreshToken = '';
-  DateTime? _tokenExpiry;
+  /* The reading of the monotonic clock until which the token is served from the cache, so that a step
+   * of the system clock cannot change when it expires. */
+  Duration? _tokenExpiry;
 
   /// In-flight refresh future. When non-null, a refresh is already in
   /// progress and concurrent callers should await this future rather than
@@ -197,7 +199,7 @@ class OAuth2TokenManager {
     manager
       .._accessToken = token.accessToken.expose()
       .._refreshToken = token.refreshToken?.expose() ?? ''
-      .._tokenExpiry = token.expiresAt
+      .._tokenExpiry = _deadlineOf(token.expiresAt)
       .._exchanged = true
       .._revoked = false
       .._generation += 1;
@@ -353,7 +355,7 @@ class OAuth2TokenManager {
     throwIfCancelled([cancellationToken]);
     while (true) {
       if (_accessToken.isNotEmpty &&
-          (_tokenExpiry == null || _clock.now().isBefore(_tokenExpiry!))) {
+          (_tokenExpiry == null || _clock.elapsed() < _tokenExpiry!)) {
         return _accessToken;
       }
 
@@ -709,7 +711,7 @@ class OAuth2TokenManager {
         refreshToken: _refreshToken.isEmpty
             ? null
             : SecretString(_refreshToken),
-        expiresAt: _tokenExpiry?.toUtc(),
+        expiresAt: _wallInstantOf(_tokenExpiry),
         scopes: _scopes,
       ),
     );
@@ -757,7 +759,7 @@ class OAuth2TokenManager {
   /* When to ask for a new token, from the `expires_in` of a response. Null, for
    * no expiry, when the response has none: a stale instant from a previous grant
    * must not make every following call refresh again. */
-  DateTime? _expiryOf(Object? raw) {
+  Duration? _expiryOf(Object? raw) {
     if (raw == null) {
       return null;
     }
@@ -769,12 +771,21 @@ class OAuth2TokenManager {
      * (preferable to caching a token of unknown lifetime forever). */
     final expiresIn = lifetimeSeconds(raw);
     if (expiresIn <= 0) {
-      return _clock.now();
+      return _clock.elapsed();
     }
-    return _clock.now().add(
-      Duration(seconds: expiresIn) - _marginFor(expiresIn),
-    );
+    return _clock.elapsed() +
+        (Duration(seconds: expiresIn) - _marginFor(expiresIn));
   }
+
+  /* The monotonic reading of a wall-clock expiry, for a token that was saved and is restored. */
+  Duration? _deadlineOf(DateTime? wallExpiry) => wallExpiry == null
+      ? null
+      : _clock.elapsed() + wallExpiry.difference(_clock.now());
+
+  /* The wall-clock expiry a monotonic reading stands for, for a token that is saved or shown. */
+  DateTime? _wallInstantOf(Duration? deadline) => deadline == null
+      ? null
+      : _clock.now().add(deadline - _clock.elapsed()).toUtc();
 
   /// Defensive parse of the `expires_in` field per RFC 6749 §5.1.
   /// Returns null when unparseable or non-finite. Accepts integers, floors floats, parses digit strings

@@ -80,31 +80,25 @@ struct TokenSettings {
     revocation_url: String,
 }
 
-/// When a held token stops being used.
+/// When a held token stops being used: an instant of the monotonic clock, so that a step of the
+/// system clock cannot change when it expires.
 #[derive(Clone, Copy)]
-enum TokenExpiry {
-    /// Of a token this process obtained: the lifetime the server gave runs on
-    /// the monotonic clock.
-    Obtained(Instant),
-    /// Of a restored token: a moment of the wall clock.
-    Restored(SystemTime),
-}
+struct TokenExpiry(Instant);
 
 impl TokenExpiry {
+    /// Of a restored token: the instant its wall-clock expiry stands for now. An expiry that has
+    /// passed is the current instant.
+    fn restored(wall_expiry: SystemTime, clock: &dyn Clock) -> Self {
+        let remaining = wall_expiry.duration_since(clock.now()).unwrap_or_default();
+        Self(clock.instant() + remaining)
+    }
+
     fn has_passed(self, clock: &dyn Clock) -> bool {
-        match self {
-            Self::Obtained(expiry) => clock.instant() >= expiry,
-            Self::Restored(expiry) => clock.now() >= expiry,
-        }
+        clock.instant() >= self.0
     }
 
     fn wall_time(self, clock: &dyn Clock) -> SystemTime {
-        match self {
-            Self::Obtained(expiry) => {
-                clock.now() + expiry.saturating_duration_since(clock.instant())
-            }
-            Self::Restored(expiry) => expiry,
-        }
+        clock.now() + self.0.saturating_duration_since(clock.instant())
     }
 }
 
@@ -266,7 +260,9 @@ impl OAuth2TokenManager {
             .refresh_token
             .map(|secret| secret.expose().to_string())
             .unwrap_or_default();
-        inner.token_expiry = token.expires_at.map(TokenExpiry::Restored);
+        inner.token_expiry = token
+            .expires_at
+            .map(|expiry| TokenExpiry::restored(expiry, self.clock().as_ref()));
         inner.revoked = false;
         self.exchanged.store(true, Ordering::SeqCst);
     }
@@ -710,10 +706,9 @@ impl OAuth2TokenManager {
                     let margin = Duration::from_secs(
                         EXPIRY_SAFETY_MARGIN_SECONDS.min(expires_in.div_ceil(2)),
                     );
-                    inner.token_expiry =
-                        Some(TokenExpiry::Obtained(clock.instant() + (lifetime - margin)));
+                    inner.token_expiry = Some(TokenExpiry(clock.instant() + (lifetime - margin)));
                 } else {
-                    inner.token_expiry = Some(TokenExpiry::Obtained(clock.instant()));
+                    inner.token_expiry = Some(TokenExpiry(clock.instant()));
                 }
             }
         }
@@ -770,24 +765,25 @@ impl OAuth2TokenManager {
 /// or non-positive. Accepts integers, floors floats, and parses digit strings
 /// (e.g. `"3600"` from Salesforce).
 pub(crate) fn parse_expires_in(value: Option<&serde_json::Value>) -> u64 {
-    let value = match value {
-        Some(v) => v,
-        None => return 0,
-    };
+    parse_seconds(value).unwrap_or(0)
+}
+
+/// Reads a number of seconds like `expires_in`: an integer, a floored float or a plain decimal
+/// string. Returns `None` when the value is missing, negative or malformed.
+pub(crate) fn parse_seconds(value: Option<&serde_json::Value>) -> Option<u64> {
+    let value = value?;
     if let Some(n) = value.as_u64() {
-        return n;
+        return Some(n);
     }
     if let Some(n) = value.as_i64() {
-        if n <= 0 {
-            return 0;
-        }
-        return n as u64;
+        return if n < 0 { None } else { Some(n as u64) };
     }
     if let Some(f) = value.as_f64() {
-        if !f.is_finite() || f <= 0.0 {
-            return 0;
-        }
-        return f.floor() as u64;
+        return if f.is_finite() && f >= 0.0 {
+            Some(f.floor() as u64)
+        } else {
+            None
+        };
     }
     if let Some(s) = value.as_str() {
         /* Only ASCII whitespace pads the value, and only a plain decimal
@@ -797,13 +793,13 @@ pub(crate) fn parse_expires_in(value: Option<&serde_json::Value>) -> u64 {
             s.trim_matches(|c: char| matches!(c, ' ' | '\t' | '\n' | '\r' | '\x0c' | '\x0b'));
         if is_plain_decimal(trimmed) {
             if let Ok(f) = trimmed.parse::<f64>() {
-                if f.is_finite() && f > 0.0 {
-                    return f.floor() as u64;
+                if f.is_finite() && f >= 0.0 {
+                    return Some(f.floor() as u64);
                 }
             }
         }
     }
-    0
+    None
 }
 
 /// True when `s` is ASCII digits with, optionally, one dot and more digits

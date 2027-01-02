@@ -96,6 +96,10 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             refresh_url: Token refresh endpoint URL. If ``None``, falls back
                 to ``token_url``.
         """
+        if any(c in ("\r", "\n", "\x00") for c in client_id):
+            raise ValueError(
+                "OAuth2 client id must not contain CR, LF, or NUL characters"
+            )
         self._host = host
         self._client_id = client_id
         self._device_authorization_url = device_authorization_url
@@ -230,7 +234,7 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
                 )
             fields[name] = value
         complete = data.get("verification_uri_complete")
-        interval = data.get("interval")
+        parsed_interval = OAuth2TokenManager._parse_seconds(data.get("interval"))
         return DeviceAuthorization(
             device_code=fields["device_code"],
             user_code=fields["user_code"],
@@ -239,10 +243,9 @@ class OAuth2DeviceAuthorizationAuthenticator(BaseAuthenticator, HttpAwareAuthent
             if isinstance(complete, str) and complete
             else None,
             expires_in=OAuth2TokenManager._parse_expires_in(data.get("expires_in")),
+            # A missing, negative or malformed interval is the default of 5 seconds (D403).
             interval=(
-                _DEFAULT_INTERVAL_S
-                if interval is None
-                else OAuth2TokenManager._parse_expires_in(interval)
+                _DEFAULT_INTERVAL_S if parsed_interval is None else parsed_interval
             ),
         )
 

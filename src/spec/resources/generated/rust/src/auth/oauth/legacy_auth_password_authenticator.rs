@@ -72,7 +72,7 @@ impl LegacyAuthPasswordAuthenticator {
             password,
             vec!["read".to_string()],
             "https://auth.example.com/oauth/refresh",
-        )))
+        )?))
     }
 }
 

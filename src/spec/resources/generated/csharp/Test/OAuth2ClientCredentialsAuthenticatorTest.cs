@@ -123,6 +123,63 @@ public class OAuth2ClientCredentialsAuthenticatorTest
         );
     }
 
+    [Theory(
+        DisplayName = "an empty client id or client secret is refused when the authenticator is built"
+    )]
+    [Trait("bhv", "authoauthtwoclientcred017")]
+    [InlineData("", "secret")]
+    [InlineData("id", "")]
+    [InlineData("", "")]
+    public void AnEmptyClientIdOrClientSecretIsRefusedWhenTheAuthenticatorIsBuilt(
+        string id,
+        string secret
+    )
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2ClientCredentialsAuthenticator(
+                "https://api.example.com",
+                id,
+                secret,
+                new Uri("https://auth.example.com/token"),
+                Scopes
+            )
+        );
+
+        Assert.Equal(
+            "OAuth2 client credentials need both a client id and a client secret",
+            refused.Message
+        );
+    }
+
+    [Theory(
+        DisplayName = "a client id or client secret with a control character is refused when the authenticator is built"
+    )]
+    [Trait("bhv", "authoauthtwoclientcred018")]
+    [InlineData("a\r\nb", "secret", "client id")]
+    [InlineData("id", "a\nb", "client secret")]
+    [InlineData("id", "a\0b", "client secret")]
+    public void AClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt(
+        string id,
+        string secret,
+        string credential
+    )
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2ClientCredentialsAuthenticator(
+                "https://api.example.com",
+                id,
+                secret,
+                new Uri("https://auth.example.com/token"),
+                Scopes
+            )
+        );
+
+        Assert.Equal(
+            $"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
+    }
+
     [Fact(DisplayName = "sends client credentials grant type")]
     [Trait("bhv", "authoauthtwoclientcred010")]
     public async global::System.Threading.Tasks.Task SendsClientCredentialsGrantType()

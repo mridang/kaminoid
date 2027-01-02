@@ -29,7 +29,7 @@ public final class PkceAuthImplicitAuthenticator: OAuth2ImplicitAuthenticator, @
     let clientId = try BaseAuthenticator.credential(
       clientId, name: "clientId", variable: "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID",
       environment: environment)
-    super.init(
+    try super.init(
       host: host, clientID: clientId, authorizationURL: "https://auth.example.com/authorize",
       scopes: ["pets:read"])
   }

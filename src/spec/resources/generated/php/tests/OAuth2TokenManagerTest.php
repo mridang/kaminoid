@@ -220,6 +220,15 @@ test('an injected clock decides when a cached token expires', function (): void 
     expect($calls)->toBe(2);
 })->group('authoauthtwotokenmgr800');
 
+test('the default clock stays near the wall clock and never steps back', function (): void {
+    $clock = new \PetstoreClient\SystemClock();
+    $first = $clock->now();
+    $second = $clock->now();
+
+    expect($second >= $first)->toBeTrue();
+    expect(abs((float) $second->format('U.u') - microtime(true)))->toBeLessThan(1.0);
+})->group('langphp975');
+
 test('expires in applies one margin capped at half the lifetime', function (): void {
     // One margin of min(60 s, expires_in / 2): a 30 s token is cached.
     $client = new MockTokenApiClient();
@@ -1716,6 +1725,19 @@ test('the device authorization request posts the client id and space separated s
 })->group('authoauthtwodevice700');
 
 /* phpcs:ignore Generic.Files.LineLength.TooLong */
+test(
+    'a client id with a control character is refused when the device authenticator is built',
+    function (): void {
+        expect(fn () => new OAuth2DeviceAuthorizationAuthenticator(
+            'https://api.example.com',
+            "a\r\nb",
+            'https://auth.example.com/device',
+            'https://auth.example.com/token',
+            ['read']
+        ))->toThrow(new \InvalidArgumentException('OAuth2 client id must not contain CR, LF, or NUL characters'));
+    }
+)->group('authoauthtwodevice951');
+
 test('an unusable device authorization response fails with the exact OAuth2 token error', function (string $body, string $message): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(deviceAnswer(200, $body));
@@ -1733,21 +1755,29 @@ test('an unusable device authorization response fails with the exact OAuth2 toke
     ['{"device_code":"D","user_code":"U","verification_uri":7}', 'Device authorization response missing or empty verification_uri field'],
 ]);
 
-/* phpcs:ignore Generic.Files.LineLength.TooLong */
-test('a negative or malformed lifetime and interval of a device response are read as zero', function (string $expiresIn, string $interval): void {
-    $client = new MockTokenApiClient();
     /* phpcs:ignore Generic.Files.LineLength.TooLong */
-    $client->enqueueResponse(deviceAnswer(200, '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":' . $expiresIn . ',"interval":' . $interval . '}'));
+test(
+    'a negative or malformed interval is five seconds and a lifetime of that kind is zero',
+    function (string $expiresIn, string $interval): void {
+        $client = new MockTokenApiClient();
+        $client->enqueueResponse(deviceAnswer(
+            200,
+            '{"device_code":"D","user_code":"U","verification_uri":"https://v","expires_in":'
+                . $expiresIn . ',"interval":' . $interval . '}'
+        ));
 
-    $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
+        $answer = deviceAuthenticator($client)->requestDeviceAuthorization();
 
-    expect($answer->expiresIn)->toBe(0);
-    expect($answer->interval)->toBe(0);
-})->group('langphp088')->with([
+        expect($answer->expiresIn)->toBe(0);
+        expect($answer->interval)->toBe(5);
+    }
+)->group('authoauthtwodevice708')->with([
     'negative integers' => ['-600', '-1'],
     'negative floats' => ['-0.5', '-1.5'],
     'a negative string' => ['"-600"', '"-1"'],
     'a string with no digit on one side of the point' => ['"3600."', '".5"'],
+    'text' => ['"abc"', '"abc"'],
+    'a boolean' => ['true', 'true'],
 ]);
 
 test('cancelling the poll for a device token ends it with the cancelled error', function (): void {

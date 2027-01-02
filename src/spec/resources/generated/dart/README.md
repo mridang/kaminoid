@@ -387,7 +387,7 @@ import 'package:petstore_client/petstore_client.dart';
 
 Future<void> searchDocumentsWithinTwoSeconds(Client client) async {
   await client.documents.searchDocuments(
-    const SearchDocumentsOptions(
+    SearchDocumentsOptions(
       timeout: 2000,
       headers: {'X-Trace': 'abc'},
       maxRetries: 0,
@@ -405,7 +405,7 @@ import 'package:petstore_client/petstore_client.dart';
 
 Future<void> searchDocumentsWithAnExtraField(Client client) async {
   await client.documents.searchDocuments(
-    const SearchDocumentsOptions(
+    SearchDocumentsOptions(
       rawBody: {'x_source': 'import-job'},
     ),
   );
@@ -851,6 +851,28 @@ what the server sent, or `API returned status code 404` when it sent no words. `
 `NetworkTimeoutException` carry them too.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
+
+A call that handles its errors looks like this:
+
+```dart file
+import 'package:petstore_client/petstore_client.dart';
+
+Future<void> createAdoptionOrReport(Client client, Adoption adoption, CreateAdoptionOptions? options) async {
+  try {
+    await client.adoptions.createAdoption(adoption, options);
+  } on NotFoundException catch (e) {
+    print('Not found: $e');
+  } on ClientException catch (e) {
+    print('Client error ${e.statusCode}: $e');
+  } on ServerException catch (e) {
+    print('Server error: $e');
+  } on ApiException catch (e) {
+    print('API error: $e');
+  } on OpenAPIException catch (e) {
+    print('SDK error: $e');
+  }
+}
+```
 
 ### Operations with several success responses
 

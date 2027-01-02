@@ -643,6 +643,39 @@ class TestOAuth2TokenManager:
         assert (first, second) == ("zero1", "zero2")
         assert len(client.requests) == 2
 
+    @pytest.mark.bhv("authoauthtwotokenmgr960")
+    def test_a_cached_token_expires_by_elapsed_time_so_a_step_of_the_wall_clock_changes_nothing(
+        self, fake_clock: Any
+    ) -> None:
+        manager = OAuth2TokenManager()
+        client = _ScriptedApiClient(
+            _token_reply(access_token="first", expires_in=60),
+            _token_reply(access_token="second", expires_in=60),
+            clock=fake_clock,
+        )
+        manager.set_api_client(client)
+        params = {"grant_type": "client_credentials"}
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params)
+            == "first"
+        )
+
+        fake_clock.step_wall(3600)
+        fake_clock.advance(1)
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params)
+            == "first"
+        )
+        assert len(client.requests) == 1
+
+        fake_clock.step_wall(-3600)
+        fake_clock.advance(30)
+        assert (
+            manager.get_access_token("https://auth.example.com/token", params)
+            == "second"
+        )
+        assert len(client.requests) == 2
+
     @pytest.mark.bhv("authoauthtwotokenmgr800")
     def test_an_injected_clock_decides_when_a_cached_token_expires(
         self, fake_clock: Any
@@ -2091,6 +2124,22 @@ def _authorization(interval: int, expires_in: int = 600) -> DeviceAuthorization:
 
 
 class TestOAuth2DeviceAuthorizationAuthenticator:
+    @pytest.mark.bhv("authoauthtwodevice951")
+    def test_a_client_id_with_a_control_character_is_refused_when_the_device_authenticator_is_built(
+        self,
+    ) -> None:
+        with pytest.raises(
+            ValueError,
+            match="OAuth2 client id must not contain CR, LF, or NUL characters",
+        ):
+            OAuth2DeviceAuthorizationAuthenticator(
+                host="https://api.example.com",
+                client_id="a\r\nb",
+                device_authorization_url=_DEVICE_URL,
+                token_url="https://auth.example.com/token",
+                scopes=["read"],
+            )
+
     @pytest.mark.bhv("authoauthtwodevice700")
     def test_the_device_authorization_request_posts_the_client_id_and_space_separated_scopes(
         self,
@@ -2258,20 +2307,20 @@ class TestOAuth2DeviceAuthorizationAuthenticator:
             auth.poll_for_token(_authorization(5), cancellation)
         assert len(client.requests) == 1
 
-    @pytest.mark.bhv("langpython233")
-    def test_a_negative_interval_or_lifetime_counts_as_zero(
+    @pytest.mark.bhv("authoauthtwodevice708")
+    def test_a_negative_or_malformed_interval_is_five_seconds_and_a_lifetime_of_that_kind_is_zero(
         self, fake_clock: Any
     ) -> None:
         answer = '{"device_code":"d","user_code":"u","verification_uri":"https://v","expires_in":%s,"interval":%s}'
-        for raw in ("-1", "-0.5", '"-1"'):
+        for raw in ("-1", "-1.5", '"-1"', '"3600."', '".5"', '"abc"', "true"):
             auth = _device_authenticator(
                 _replies((200, answer % (raw, raw)), clock=fake_clock)
             )
             authorization = auth.request_device_authorization()
-            assert (authorization.expires_in, authorization.interval) == (0, 0)
+            assert (authorization.expires_in, authorization.interval) == (0, 5)
 
         auth = _device_authenticator(
-            _replies((200, answer % (600, -1)), _GRANTED, clock=fake_clock)
+            _replies((200, answer % (600, 0)), _GRANTED, clock=fake_clock)
         )
         auth.poll_for_token(auth.request_device_authorization())
         assert fake_clock.sleeps == [0]

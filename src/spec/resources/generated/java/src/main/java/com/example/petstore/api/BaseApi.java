@@ -22,7 +22,7 @@ import com.example.petstore.CallInfo;
 import com.example.petstore.CallObserver;
 import com.example.petstore.CallOutcome;
 import com.example.petstore.Configuration;
-import com.example.petstore.DefaultApiClient;
+import com.example.petstore.DelegatingApiClient;
 import com.example.petstore.JsonLinesStream;
 import com.example.petstore.ObjectSerializer;
 import com.example.petstore.RetryInfo;
@@ -42,7 +42,6 @@ import com.example.petstore.errors.SerializationException;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.lang.reflect.Type;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
@@ -123,7 +122,7 @@ public abstract class BaseApi {
    * @param config API-level configuration (base URL and default headers)
    */
   public BaseApi(Configuration config) {
-    this(new DefaultApiClient(), config);
+    this(new DelegatingApiClient(), config);
   }
 
   /**
@@ -1977,7 +1976,7 @@ public abstract class BaseApi {
       if (spent >= timeoutMillis) {
         String message = "Request timed out after " + timeoutMillis + " ms";
         throw new com.example.petstore.errors.NetworkTimeoutException(
-            message, new java.net.http.HttpTimeoutException(message), request.method, request.url);
+            message, new java.net.SocketTimeoutException(message), request.method, request.url);
       }
       return (int) (timeoutMillis - spent);
     }
@@ -2020,7 +2019,13 @@ public abstract class BaseApi {
    */
   private Authenticator currentCredentials(Authenticator configured) {
     if (configured instanceof AllOfAuthenticator all) {
-      return AllOfAuthenticator.of(all.parts().stream().map(this::currentCredentials).toList());
+      return AllOfAuthenticator.of(
+          all.parts().stream()
+              .map(this::currentCredentials)
+              .collect(
+                  java.util.stream.Collectors.collectingAndThen(
+                      java.util.stream.Collectors.toList(),
+                      java.util.Collections::unmodifiableList)));
     }
     Authenticator given =
         configured instanceof BaseAuthenticator base ? base.challengeResponder().given() : null;
@@ -2863,7 +2868,7 @@ public abstract class BaseApi {
      * rewritten. URLEncoder also keeps '*' literal and escapes '~' to %7E,
      * the reverse of the RFC 3986 unreserved set (A-Za-z0-9-._~), so
      * normalise both to match the other SDKs. */
-    return URLEncoder.encode(value, StandardCharsets.UTF_8)
+    return ValueSerializer.urlEncode(value)
         .replace("+", "%20")
         .replace("*", "%2A")
         .replace("%7E", "~");
@@ -2879,7 +2884,7 @@ public abstract class BaseApi {
    * @return the form-encoded string
    */
   static String formEncode(String value) {
-    return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("*", "%2A").replace("%7E", "~");
+    return ValueSerializer.urlEncode(value).replace("*", "%2A").replace("%7E", "~");
   }
 
   /**
@@ -2933,8 +2938,30 @@ public abstract class BaseApi {
         || value instanceof java.util.UUID
         || value instanceof java.net.URI
         || value instanceof byte[]) {
-      return ObjectSerializer.toFormValue(value);
+      return wellFormed(ObjectSerializer.toFormValue(value));
     }
-    return objectSerializer.serialize(value);
+    return wellFormed(objectSerializer.serialize(value));
+  }
+
+  /**
+   * Refuses text that is not valid Unicode: {@link URLEncoder} would write a lone surrogate as
+   * {@code ?}, which sends different data.
+   *
+   * @param text the text of a form field
+   * @return the same text
+   * @throws SerializationException if the text holds a lone surrogate
+   */
+  private static String wellFormed(String text) {
+    for (int i = 0; i < text.length(); i++) {
+      char c = text.charAt(i);
+      if (Character.isHighSurrogate(c)
+          && i + 1 < text.length()
+          && Character.isLowSurrogate(text.charAt(i + 1))) {
+        i++;
+      } else if (Character.isSurrogate(c)) {
+        throw new SerializationException("A form field is not valid Unicode");
+      }
+    }
+    return text;
   }
 }

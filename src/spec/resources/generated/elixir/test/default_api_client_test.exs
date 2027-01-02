@@ -1546,9 +1546,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
             :get,
             url <> "/test/slow",
             %{},
-            nil,
-            timeout: 500
-          )
+            nil, timeout: 500)
         end
       end)
 
@@ -1572,9 +1570,7 @@ defmodule PetstoreClient.DefaultApiClientTest do
             :get,
             url <> "/test/slow",
             %{},
-            nil,
-            cancellation_token: token
-          )
+            nil, cancellation_token: token)
         end
       end)
 

@@ -98,10 +98,13 @@ import (
 	"petstore/pkg/auth/oauth"
 )
 
-func newClient() *petstore.Client {
-	authenticator := oauth.NewOAuth2ClientCredentialsAuthenticator(
+func newClient() (*petstore.Client, error) {
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(
 		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil)
-	return petstore.NewClient(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return petstore.NewClient(authenticator, nil), nil
 }
 ```
 
@@ -113,12 +116,15 @@ import (
 	"petstore/pkg/auth/oauth"
 )
 
-func newClient() *petstore.Client {
-	authenticator := oauth.NewOAuth2AuthorizationCodeAuthenticator(
+func newClient() (*petstore.Client, error) {
+	authenticator, err := oauth.NewOAuth2AuthorizationCodeAuthenticator(
 		"https://api.example.com", "client-id", "client-secret",
 		"https://auth.example.com/authorize", "https://auth.example.com/token",
 		"https://app.example.com/callback", nil, "")
-	return petstore.NewClient(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return petstore.NewClient(authenticator, nil), nil
 }
 ```
 
@@ -130,11 +136,14 @@ import (
 	"petstore/pkg/auth/oauth"
 )
 
-func newClient() *petstore.Client {
-	authenticator := oauth.NewOAuth2PasswordAuthenticator(
+func newClient() (*petstore.Client, error) {
+	authenticator, err := oauth.NewOAuth2PasswordAuthenticator(
 		"https://api.example.com", "client-id", "client-secret",
 		"https://auth.example.com/token", "username", "password", nil, "")
-	return petstore.NewClient(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return petstore.NewClient(authenticator, nil), nil
 }
 ```
 
@@ -149,8 +158,11 @@ import (
 )
 
 func newClient() (*petstore.Client, error) {
-	authenticator := oauth.NewOAuth2ImplicitAuthenticator(
+	authenticator, err := oauth.NewOAuth2ImplicitAuthenticator(
 		"https://api.example.com", "client-id", "https://auth.example.com/authorize", nil)
+	if err != nil {
+		return nil, err
+	}
 	if err := authenticator.SetAccessToken("your-access-token"); err != nil {
 		return nil, err
 	}
@@ -166,11 +178,14 @@ import (
 	"petstore/pkg/auth/oauth"
 )
 
-func newClient() *petstore.Client {
-	authenticator := oauth.NewOpenIdConnectAuthenticator(
+func newClient() (*petstore.Client, error) {
+	authenticator, err := oauth.NewOpenIdConnectAuthenticator(
 		"https://api.example.com", "https://auth.example.com/.well-known/openid-configuration",
 		"client-id", "client-secret", "https://app.example.com/callback", nil)
-	return petstore.NewClient(authenticator, nil)
+	if err != nil {
+		return nil, err
+	}
+	return petstore.NewClient(authenticator, nil), nil
 }
 ```
 
@@ -263,10 +278,13 @@ import (
 	"petstore/pkg/auth/oauth"
 )
 
-func newAuthenticator() petstore.Authenticator {
-	return oauth.NewOAuth2ClientCredentialsAuthenticator(
-		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil).
-		WithClientAuthMethod(oauth.ClientAuthMethodBasic)
+func newAuthenticator() (petstore.Authenticator, error) {
+	authenticator, err := oauth.NewOAuth2ClientCredentialsAuthenticator(
+		"https://api.example.com", "client-id", "client-secret", "https://auth.example.com/token", nil)
+	if err != nil {
+		return nil, err
+	}
+	return authenticator.WithClientAuthMethod(oauth.ClientAuthMethodBasic), nil
 }
 ```
 
@@ -305,6 +323,37 @@ func (fakeAuth) CookieParams() map[string]string { return nil }
 
 func newClient() *petstore.Client {
 	return petstore.NewClient(fakeAuth{}, nil)
+}
+```
+
+Stubbing the transport so that every call receives a canned response:
+
+```go file
+import (
+	"io"
+	"net/http"
+	"strings"
+
+	"petstore/pkg"
+)
+
+type stubTransport struct{}
+
+func (stubTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader("{}")),
+		Request:    req,
+	}, nil
+}
+
+func newStubbedClient(fake petstore.Authenticator) (*petstore.Client, error) {
+	transport, err := petstore.NewTransportOptionsBuilder().RoundTripper(stubTransport{}).Build()
+	if err != nil {
+		return nil, err
+	}
+	return petstore.NewClient(fake, transport), nil
 }
 ```
 

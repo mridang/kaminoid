@@ -41,6 +41,55 @@ class OAuth2ClientCredentialsAuthenticatorTest {
   }
 
   @Test
+  @Tag("authoauthtwoclientcred017")
+  @DisplayName("an empty client id or client secret is refused when the authenticator is built")
+  void anEmptyClientIdOrClientSecretIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (String[] pair : new String[][] {{"", "secret"}, {"id", ""}, {"", ""}}) {
+      IllegalArgumentException refused =
+          org.junit.jupiter.api.Assertions.assertThrowsExactly(
+              IllegalArgumentException.class,
+              () ->
+                  new OAuth2ClientCredentialsAuthenticator(
+                      "https://api.example.com",
+                      pair[0],
+                      pair[1],
+                      "https://auth.example.com/token",
+                      java.util.List.of("read")));
+      assertEquals(
+          "OAuth2 client credentials need both a client id and a client secret",
+          refused.getMessage());
+    }
+  }
+
+  @Test
+  @Tag("authoauthtwoclientcred018")
+  @DisplayName(
+      "a client id or client secret with a control character is refused when the authenticator is"
+          + " built")
+  void clientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (String[] triple :
+        new String[][] {
+          {"a\r\nb", "secret", "client id"},
+          {"id", "a\nb", "client secret"},
+          {"id", "a\0b", "client secret"}
+        }) {
+      IllegalArgumentException refused =
+          org.junit.jupiter.api.Assertions.assertThrowsExactly(
+              IllegalArgumentException.class,
+              () ->
+                  new OAuth2ClientCredentialsAuthenticator(
+                      "https://api.example.com",
+                      triple[0],
+                      triple[1],
+                      "https://auth.example.com/token",
+                      java.util.List.of("read")));
+      assertEquals(
+          "OAuth2 " + triple[2] + " must not contain CR, LF, or NUL characters",
+          refused.getMessage());
+    }
+  }
+
+  @Test
   @Tag("authoauthtwoclientcred010")
   @DisplayName("sends client credentials grant type")
   void sendsClientCredentialsGrantType() {

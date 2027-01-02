@@ -104,9 +104,12 @@ type OAuth2DeviceAuthorizationAuthenticator struct {
 // authenticator.
 //
 // If refreshURL is empty, the tokenURL is used for refresh requests.
-func NewOAuth2DeviceAuthorizationAuthenticator(host, clientID, deviceAuthorizationURL, tokenURL string, scopes []string, refreshURL string) *OAuth2DeviceAuthorizationAuthenticator {
+func NewOAuth2DeviceAuthorizationAuthenticator(host, clientID, deviceAuthorizationURL, tokenURL string, scopes []string, refreshURL string) (*OAuth2DeviceAuthorizationAuthenticator, error) {
 	if refreshURL == "" {
 		refreshURL = tokenURL
+	}
+	if strings.ContainsAny(clientID, "\r\n\x00") {
+		return nil, ErrOAuth2ClientIDControlChar
 	}
 	return &OAuth2DeviceAuthorizationAuthenticator{
 		BaseAuthenticator:      auth.NewBaseAuthenticator(),
@@ -117,7 +120,7 @@ func NewOAuth2DeviceAuthorizationAuthenticator(host, clientID, deviceAuthorizati
 		refreshURL:             refreshURL,
 		scopes:                 scopes,
 		tokenManager:           NewOAuth2TokenManager(),
-	}
+	}, nil
 }
 
 // Host returns the API base URL.

@@ -53,7 +53,23 @@ class OAuth2ClientCredentialsAuthenticator extends BaseAuthenticator
        _tokenUrl = tokenUrl,
        _scopes = scopes,
        _clientAuthMethod = clientAuthMethod,
-       _tokenManager = OAuth2TokenManager();
+       _tokenManager = OAuth2TokenManager() {
+    for (final (credential, value) in [
+      ('client id', clientId),
+      ('client secret', clientSecret),
+    ]) {
+      if (value.contains(RegExp(r'[\r\n\x00]'))) {
+        throw ArgumentError(
+          'OAuth2 $credential must not contain CR, LF, or NUL characters',
+        );
+      }
+    }
+    if (clientId.isEmpty || clientSecret.isEmpty) {
+      throw ArgumentError(
+        'OAuth2 client credentials need both a client id and a client secret',
+      );
+    }
+  }
 
   @override
   String host() => _host;

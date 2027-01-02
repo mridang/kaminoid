@@ -88,6 +88,51 @@ class OAuth2ClientCredentialsAuthenticatorTest {
     }
 
     @Test
+    @Tag("authoauthtwoclientcred017")
+    @DisplayName("an empty client id or client secret is refused when the authenticator is built")
+    fun anEmptyClientIdOrClientSecretIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for ((id, secret) in listOf("" to "secret", "id" to "", "" to "")) {
+            val refused =
+                org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
+                    OAuth2ClientCredentialsAuthenticator(
+                        host = "https://api.example.com",
+                        clientId = id,
+                        clientSecret = secret,
+                        tokenUrl = "https://auth.example.com/token",
+                        scopes = listOf("read"),
+                    )
+                }
+            assertEquals("OAuth2 client credentials need both a client id and a client secret", refused.message)
+        }
+    }
+
+    @Test
+    @Tag("authoauthtwoclientcred018")
+    @DisplayName("a client id or client secret with a control character is refused when the authenticator is built")
+    fun aClientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+        for (
+        (id, secret, credential) in
+        listOf(
+            Triple("a\r\nb", "secret", "client id"),
+            Triple("id", "a\nb", "client secret"),
+            Triple("id", "a\u0000b", "client secret"),
+        )
+        ) {
+            val refused =
+                org.junit.jupiter.api.Assertions.assertThrowsExactly(IllegalArgumentException::class.java) {
+                    OAuth2ClientCredentialsAuthenticator(
+                        host = "https://api.example.com",
+                        clientId = id,
+                        clientSecret = secret,
+                        tokenUrl = "https://auth.example.com/token",
+                        scopes = listOf("read"),
+                    )
+                }
+            assertEquals("OAuth2 $credential must not contain CR, LF, or NUL characters", refused.message)
+        }
+    }
+
+    @Test
     @Tag("authoauthtwoclientcred010")
     @DisplayName("sends client credentials grant type")
     fun sendsClientCredentialsGrantType() {

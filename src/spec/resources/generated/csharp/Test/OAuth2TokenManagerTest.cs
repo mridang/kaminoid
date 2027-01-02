@@ -198,6 +198,56 @@ public class OAuth2TokenManagerTest
         Assert.Equal(2, client.CallCount);
     }
 
+    [Fact(
+        DisplayName = "a cached token expires by elapsed time, so a step of the wall clock changes nothing"
+    )]
+    [Trait("bhv", "authoauthtwotokenmgr960")]
+    public async global::System.Threading.Tasks.Task ACachedTokenExpiresByElapsedTimeSoAStepOfTheWallClockChangesNothing()
+    {
+        var client = new FakeApiClient();
+        var time = new FakeTimeProvider();
+        client.TimeProvider = time;
+        client.Enqueue("{\"access_token\":\"fresh\",\"expires_in\":60}");
+        client.Enqueue("{\"access_token\":\"fresh\",\"expires_in\":60}");
+        var manager = new OAuth2TokenManager();
+        manager.SetApiClient(client);
+        var url = new Uri("https://auth.example.com/token");
+        var parameters = new Dictionary<string, string> { ["grant_type"] = "client_credentials" };
+
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+
+        time.StepWall(TimeSpan.FromHours(1));
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(1, client.CallCount);
+
+        time.StepWall(TimeSpan.FromHours(-1));
+        time.Advance(TimeSpan.FromSeconds(30));
+        Assert.Equal(
+            "fresh",
+            await manager.GetAccessTokenAsync(
+                url,
+                parameters,
+                cancellationToken: TestContext.Current.CancellationToken
+            )
+        );
+        Assert.Equal(2, client.CallCount);
+    }
+
     [Fact(DisplayName = "token request is a form post accepting json")]
     [Trait("bhv", "authoauthtwotokenmgr035")]
     public async global::System.Threading.Tasks.Task TokenRequestIsAFormPostAcceptingJson()
@@ -2952,24 +3002,42 @@ public class OAuth2TokenManagerTest
     }
 
     [Fact(
-        DisplayName = "a negative interval or expiry in a device authorization response is read as zero"
+        DisplayName = "a negative or malformed interval is five seconds and a lifetime of that kind is zero"
     )]
-    [Trait("bhv", "langcsharp094")]
-    public async global::System.Threading.Tasks.Task ANegativeIntervalOrExpiryInADeviceAuthorizationResponseIsReadAsZero()
+    [Trait("bhv", "authoauthtwodevice708")]
+    public async global::System.Threading.Tasks.Task ANegativeOrMalformedIntervalIsFiveSecondsAndALifetimeOfThatKindIsZero()
     {
-        var client = new FakeApiClient();
-        client.Enqueue(
-            "{\"device_code\":\"dc\",\"user_code\":\"UC-1\",\"verification_uri\":\"https://auth.example.com/activate\","
-                + "\"expires_in\":-600,\"interval\":-1}"
-        );
-        var auth = DeviceAuthenticator(client);
+        foreach (
+            string value in new[]
+            {
+                "-1",
+                "-1.5",
+                "\"-1\"",
+                "\"3600.\"",
+                "\".5\"",
+                "\"abc\"",
+                "true",
+            }
+        )
+        {
+            var client = new FakeApiClient();
+            client.Enqueue(
+                "{\"device_code\":\"dc\",\"user_code\":\"UC-1\",\"verification_uri\":\"https://auth.example.com/activate\","
+                    + "\"expires_in\":"
+                    + value
+                    + ",\"interval\":"
+                    + value
+                    + "}"
+            );
+            var auth = DeviceAuthenticator(client);
 
-        var authorization = await auth.RequestDeviceAuthorizationAsync(
-            TestContext.Current.CancellationToken
-        );
+            var authorization = await auth.RequestDeviceAuthorizationAsync(
+                TestContext.Current.CancellationToken
+            );
 
-        Assert.Equal(0L, authorization.ExpiresIn);
-        Assert.Equal(0L, authorization.Interval);
+            Assert.Equal(0L, authorization.ExpiresIn);
+            Assert.Equal(5L, authorization.Interval);
+        }
     }
 
     [Theory(DisplayName = "an unusable device authorization response is a token error")]
@@ -3164,6 +3232,28 @@ public class OAuth2TokenManagerTest
             auth.GetAuthHeadersAsync(TestContext.Current.CancellationToken)
         );
         Assert.Equal("Must call PollForTokenAsync() before making API requests", refused.Message);
+    }
+
+    [Fact(
+        DisplayName = "a client id with a control character is refused when the device authenticator is built"
+    )]
+    [Trait("bhv", "authoauthtwodevice951")]
+    public void AClientIdWithAControlCharacterIsRefusedWhenTheDeviceAuthenticatorIsBuilt()
+    {
+        var refused = Assert.Throws<ArgumentException>(() =>
+            new OAuth2DeviceAuthorizationAuthenticator(
+                "https://api.example.com",
+                "a\r\nb",
+                DeviceUrl,
+                TokenUrl,
+                DeviceScopes
+            )
+        );
+
+        Assert.Equal(
+            "OAuth2 client id must not contain CR, LF, or NUL characters",
+            refused.Message
+        );
     }
 
     [Fact(

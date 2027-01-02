@@ -8985,7 +8985,7 @@ defmodule PetstoreClient.Api.BaseApiTest do
     assert_received :refused_stream_closed
   end
 
-  @tag bhv: "langelixir880"
+  @tag bhv: "challenge027"
   test "a callback that returns no authenticator is refused by name" do
     server = refusing_all_but("new", 401, [@step_up])
 

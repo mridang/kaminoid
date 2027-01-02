@@ -1380,7 +1380,7 @@ class DefaultApiClientUnitTest {
         TransportOptions.builder().proxy("http://" + credentials + "@proxy.invalid").build();
     DefaultApiClient client = new DefaultApiClient(transport);
 
-    Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+    Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
     field.setAccessible(true);
     String expected =
         "Basic " + Base64.getEncoder().encodeToString("svc:p+q r".getBytes(StandardCharsets.UTF_8));
@@ -1395,7 +1395,7 @@ class DefaultApiClientUnitTest {
     TransportOptions transport = TransportOptions.builder().proxy("http://proxy.invalid").build();
     DefaultApiClient client = new DefaultApiClient(transport);
 
-    Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+    Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
     field.setAccessible(true);
     assertNull(field.get(client));
   }
@@ -1406,7 +1406,7 @@ class DefaultApiClientUnitTest {
   void leavesProxyAuthHeaderNullWhenNoProxyConfigured() throws Exception {
     DefaultApiClient client = new DefaultApiClient();
 
-    Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+    Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
     field.setAccessible(true);
     assertNull(field.get(client));
   }
@@ -1600,7 +1600,7 @@ class DefaultApiClientUnitTest {
             TransportOptions.builder().proxy("http://alice:s3cret@127.0.0.1:3128").build());
     DefaultApiClient withoutCredentials =
         new DefaultApiClient(TransportOptions.builder().proxy("http://127.0.0.1:3128").build());
-    Field field = DefaultApiClient.class.getDeclaredField("proxyAuthHeader");
+    Field field = AbstractApiClient.class.getDeclaredField("proxyAuthHeader");
     field.setAccessible(true);
     assertEquals(
         "Basic "
@@ -2184,7 +2184,7 @@ class DefaultApiClientUnitTest {
   private static String renderMultipartPart(String fieldName, Object value) throws Exception {
     DefaultApiClient client = new DefaultApiClient();
     java.lang.reflect.Method method =
-        DefaultApiClient.class.getDeclaredMethod(
+        AbstractApiClient.class.getDeclaredMethod(
             "addMultipartField", List.class, String.class, String.class, Object.class);
     method.setAccessible(true);
     List<Object> segments = new java.util.ArrayList<>();
@@ -2327,7 +2327,7 @@ class DefaultApiClientUnitTest {
     byte[] payload = new byte[] {0, (byte) 0xFF, '\r', '\n', 'A'};
     DefaultApiClient client = new DefaultApiClient();
     java.lang.reflect.Method method =
-        DefaultApiClient.class.getDeclaredMethod(
+        AbstractApiClient.class.getDeclaredMethod(
             "addMultipartField", List.class, String.class, String.class, Object.class);
     method.setAccessible(true);
     List<byte[]> chunks = new java.util.ArrayList<>();
@@ -5312,11 +5312,11 @@ class DefaultApiClientUnitTest {
     DefaultApiClient client = new DefaultApiClient();
     java.lang.reflect.Method method =
         DefaultApiClient.class.getDeclaredMethod(
-            "buildMultipartBody", Map.class, String.class, DefaultApiClient.OpenedStreams.class);
+            "buildMultipartBody", Map.class, String.class, AbstractApiClient.OpenedStreams.class);
     method.setAccessible(true);
     java.net.http.HttpRequest.BodyPublisher publisher =
         (java.net.http.HttpRequest.BodyPublisher)
-            method.invoke(client, fields, "BOUNDARY", new DefaultApiClient.OpenedStreams());
+            method.invoke(client, fields, "BOUNDARY", new AbstractApiClient.OpenedStreams());
     java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
     java.util.concurrent.CompletableFuture<Void> done =
         new java.util.concurrent.CompletableFuture<>();

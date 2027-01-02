@@ -64,7 +64,7 @@ impl UserAuthAuthorizationCodeAuthenticator {
             redirect_uri,
             vec!["pets:read".to_string(), "pets:write".to_string()],
             "https://auth.example.com/oauth/refresh",
-        )))
+        )?))
     }
 }
 

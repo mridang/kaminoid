@@ -78,6 +78,7 @@ internal static class LinkHeader
             string target = header[(i + 1)..close];
             i = close + 1;
             List<string> relations = [];
+            bool seenRel = false;
             while (i < n)
             {
                 while (i < n && (header[i] == ' ' || header[i] == '\t'))
@@ -131,11 +132,9 @@ internal static class LinkHeader
                         }
                     }
                 }
-                if (
-                    string.Equals(name, "rel", StringComparison.OrdinalIgnoreCase)
-                    && relations.Count == 0
-                )
+                if (string.Equals(name, "rel", StringComparison.OrdinalIgnoreCase) && !seenRel)
                 {
+                    seenRel = true;
                     foreach (
                         string relation in value
                             .ToString()

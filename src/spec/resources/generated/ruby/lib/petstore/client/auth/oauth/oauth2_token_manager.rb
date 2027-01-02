@@ -291,6 +291,17 @@ module Petstore::Client
           parse_expires_in(raw)
         end
 
+        # A number of seconds read like +lifetime_seconds+, or +nil+ when the value is missing,
+        # negative or malformed. The device authorization interval reads it.
+        #
+        # @api private
+        # @param raw [Object] the JSON value
+        # @return [Integer, nil]
+        def parse_seconds(raw)
+          seconds = parse_raw_expires_in(raw)
+          seconds.nil? || seconds.negative? ? nil : seconds.clamp(0, MAX_EXPIRES_IN_S)
+        end
+
         # The manager that caches the token of one scope set. The order and repetition
         # of the scopes do not matter: the same set always yields the same manager, so
         # each set is fetched once and cached on its own.
@@ -378,7 +389,7 @@ module Petstore::Client
           @mutex.synchronize do
             @access_token = present(token.access_token)
             @refresh_token = present(token.refresh_token)
-            @token_expiry = token.expires_at&.to_f
+            @token_expiry = token.expires_at && (@clock.monotonic + (token.expires_at.to_f - @clock.now.to_f))
             @token_margin = 0
             @exchanged = true
             @revoked = false
@@ -416,7 +427,7 @@ module Petstore::Client
             OAuth2Token.new(
               access_token: ::Petstore::Client::SecretString.new(@access_token.to_s),
               refresh_token: refresh && ::Petstore::Client::SecretString.new(refresh),
-              expires_at: expiry && Time.at(expiry - @token_margin).utc,
+              expires_at: expiry && Time.at(@clock.now.to_f + (expiry - @token_margin - @clock.monotonic)).utc,
               scopes: @scopes
             )
           )
@@ -428,7 +439,7 @@ module Petstore::Client
         end
 
         def token_still_valid?
-          @access_token && (@token_expiry.nil? || @clock.now.to_f < (@token_expiry - @token_margin))
+          @access_token && (@token_expiry.nil? || @clock.monotonic < (@token_expiry - @token_margin))
         end
 
         # Try to refresh using the existing refresh token.
@@ -528,12 +539,12 @@ module Petstore::Client
           # mark the token as immediately stale so the next call refetches
           # (preferable to caching a token of unknown lifetime forever).
           lifetime = parse_expires_in(raw)
-          @token_expiry = @clock.now.to_f + lifetime
+          @token_expiry = @clock.monotonic + lifetime
           @token_margin = [EXPIRY_SAFETY_MARGIN_S, (lifetime + 1) / 2].min
         end
 
         def parse_expires_in(raw)
-          parse_raw_expires_in(raw).clamp(0, MAX_EXPIRES_IN_S)
+          (parse_raw_expires_in(raw) || 0).clamp(0, MAX_EXPIRES_IN_S)
         end
 
         def parse_raw_expires_in(raw)
@@ -541,20 +552,18 @@ module Petstore::Client
           when Integer
             raw
           when Float
-            return 0 if raw.nan? || raw.infinite?
+            return nil if raw.nan? || raw.infinite?
 
             raw.floor
           when String
             trimmed = raw.strip
-            return 0 if trimmed.empty?
+            return nil if trimmed.empty?
 
             # Plain decimal digits with an optional fraction only: Float()
             # would also accept hex ("0x10"), exponents and underscores.
             # The integer part is read exactly, so a digit string too long
             # for a Float is clamped rather than overflowing to Infinity.
-            trimmed.match?(/\A\d+(?:\.\d+)?\z/) ? trimmed.split('.').first.to_i : 0
-          else
-            0
+            trimmed.match?(/\A\d+(?:\.\d+)?\z/) ? trimmed.split('.').first.to_i : nil
           end
         end
       end

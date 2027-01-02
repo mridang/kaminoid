@@ -28,12 +28,17 @@ func (a PkceAuthImplicitAuthenticator) GoString() string {
 //
 // A credential found in neither place returns an error that matches
 // ErrMissingCredential, naming the variable.
+// Any other error comes from the OAuth2ImplicitAuthenticator constructor, when a credential is
+// invalid. Match it with errors.Is.
 func NewPkceAuthImplicitAuthenticator(host string, clientId string) (*PkceAuthImplicitAuthenticator, error) {
 	var err error
 	if clientId, err = auth.ResolveCredential(clientId, "SWAGGER_PETSTORE_OPEN_API_3_0_PKCE_AUTH_CLIENT_ID", "clientId"); err != nil {
 		return nil, err
 	}
-	inner := NewOAuth2ImplicitAuthenticator(host, clientId, "https://auth.example.com/authorize", []string{"pets:read"})
+	inner, err := NewOAuth2ImplicitAuthenticator(host, clientId, "https://auth.example.com/authorize", []string{"pets:read"})
+	if err != nil {
+		return nil, err
+	}
 	return &PkceAuthImplicitAuthenticator{
 		OAuth2ImplicitAuthenticator: inner,
 	}, nil

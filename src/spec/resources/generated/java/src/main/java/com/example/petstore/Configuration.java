@@ -184,7 +184,7 @@ public final class Configuration {
   /* The rule TransportOptions applies: the shared sensitive set, plus any name with key, token or secret. */
   private static boolean isSensitiveHeader(String name) {
     String lower = name.toLowerCase(java.util.Locale.ROOT);
-    return DefaultApiClient.SENSITIVE_HEADER_NAMES.contains(lower)
+    return AbstractApiClient.SENSITIVE_HEADER_NAMES.contains(lower)
         || lower.contains("key")
         || lower.contains("secret")
         || lower.contains("token");

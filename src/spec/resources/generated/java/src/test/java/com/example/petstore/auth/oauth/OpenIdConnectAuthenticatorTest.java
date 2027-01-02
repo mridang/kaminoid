@@ -62,6 +62,31 @@ class OpenIdConnectAuthenticatorTest {
   }
 
   @Test
+  @Tag("authoidc951")
+  @DisplayName(
+      "a client id or client secret with a control character is refused when the authenticator is"
+          + " built")
+  void clientIdOrClientSecretWithAControlCharacterIsRefusedWhenTheAuthenticatorIsBuilt() {
+    for (String[] triple :
+        new String[][] {{"a\r\nb", "secret", "client id"}, {"id", "a\nb", "client secret"}}) {
+      IllegalArgumentException refused =
+          org.junit.jupiter.api.Assertions.assertThrowsExactly(
+              IllegalArgumentException.class,
+              () ->
+                  new OpenIdConnectAuthenticator(
+                      "https://api.example.com",
+                      "https://auth.example.com/.well-known/openid-configuration",
+                      triple[0],
+                      triple[1],
+                      "https://app.example.com/callback",
+                      java.util.List.of("openid")));
+      assertEquals(
+          "OAuth2 " + triple[2] + " must not contain CR, LF, or NUL characters",
+          refused.getMessage());
+    }
+  }
+
+  @Test
   @Tag("authoidc002")
   @DisplayName("builds authorization url from discovery")
   void buildsAuthorizationUrlFromDiscovery() {

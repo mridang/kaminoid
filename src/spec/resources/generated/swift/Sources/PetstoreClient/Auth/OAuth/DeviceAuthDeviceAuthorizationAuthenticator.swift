@@ -31,7 +31,7 @@ public final class DeviceAuthDeviceAuthorizationAuthenticator:
     let clientId = try BaseAuthenticator.credential(
       clientId, name: "clientId", variable: "SWAGGER_PETSTORE_OPEN_API_3_0_DEVICE_AUTH_CLIENT_ID",
       environment: environment)
-    super.init(
+    try super.init(
       host: host, clientID: clientId,
       deviceAuthorizationURL: "https://auth.example.com/oauth/device",
       tokenURL: "https://auth.example.com/oauth/token", scopes: ["pets:read", "pets:write"])

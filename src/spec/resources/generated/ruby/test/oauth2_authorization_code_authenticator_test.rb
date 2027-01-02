@@ -51,6 +51,19 @@ describe Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator do
     )
   end
 
+  # bhv: authoauthtwoauthcode951
+  it 'a client id or client secret with a control character is refused when the authenticator is built' do
+    [["a\r\nb", 'secret', 'client id'], ['id', "a\nb", 'client secret']].each_case do |id, secret, credential|
+      refused = assert_raises(ArgumentError) do
+        Petstore::Client::Auth::OAuth::OAuth2AuthorizationCodeAuthenticator.new(
+          'https://api.example.com', id, secret, 'https://auth.example.com/authorize',
+          'https://auth.example.com/token', 'https://app.example.com/callback', %w[read]
+        )
+      end
+      _(refused.message).must_equal "OAuth2 #{credential} must not contain CR, LF, or NUL characters"
+    end
+  end
+
   # bhv: misc058
   it 'the configured authorization endpoint and redirect URI reach the URL exactly as configured' do
     url = auth.build_authorization_url

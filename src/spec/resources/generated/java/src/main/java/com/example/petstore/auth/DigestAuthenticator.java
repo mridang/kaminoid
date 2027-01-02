@@ -15,7 +15,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.util.Collections;
-import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -208,7 +207,7 @@ public final class DigestAuthenticator extends BaseAuthenticator implements Chal
   private static String hash(String algorithm, String text) {
     try {
       MessageDigest digest = MessageDigest.getInstance(algorithm);
-      return HexFormat.of().formatHex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
+      return hex(digest.digest(text.getBytes(StandardCharsets.UTF_8)));
     } catch (NoSuchAlgorithmException e) {
       throw new IllegalStateException(algorithm + " is not available", e);
     }
@@ -217,7 +216,17 @@ public final class DigestAuthenticator extends BaseAuthenticator implements Chal
   private static String randomCnonce() {
     byte[] bytes = new byte[16];
     RANDOM.nextBytes(bytes);
-    return HexFormat.of().formatHex(bytes);
+    return hex(bytes);
+  }
+
+  /** Lower-case hexadecimal, which {@code HexFormat} gives only from Android API 34. */
+  private static String hex(byte[] bytes) {
+    StringBuilder out = new StringBuilder(bytes.length * 2);
+    for (byte value : bytes) {
+      out.append(Character.forDigit((value >> 4) & 0xF, 16))
+          .append(Character.forDigit(value & 0xF, 16));
+    }
+    return out.toString();
   }
 
   private static final class Challenge {

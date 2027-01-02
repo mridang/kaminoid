@@ -52,6 +52,21 @@ export class OAuth2ClientCredentialsAuthenticator
     clientAuthMethod: ClientAuthMethod = ClientAuthMethod.Body,
   ) {
     super();
+    if (!clientId || !clientSecret) {
+      throw new TypeError(
+        "OAuth2 client credentials need both a client id and a client secret",
+      );
+    }
+    for (const [credential, value] of [
+      ["client id", clientId],
+      ["client secret", clientSecret],
+    ]) {
+      if (/[\r\n\0]/.test(value)) {
+        throw new TypeError(
+          `OAuth2 ${credential} must not contain CR, LF, or NUL characters`,
+        );
+      }
+    }
     this.host = host;
     this.clientId = clientId;
     this.clientSecret = clientSecret;

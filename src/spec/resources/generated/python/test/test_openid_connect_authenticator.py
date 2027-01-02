@@ -136,6 +136,27 @@ def _create_authenticator_with_discovery() -> tuple[
 
 
 class TestOpenIdConnectAuthenticator:
+    @pytest.mark.bhv("authoidc951")
+    def test_a_client_id_or_client_secret_with_a_control_character_is_refused_when_the_authenticator_is_built(
+        self,
+    ) -> None:
+        for client_id, client_secret, credential in (
+            ("a\r\nb", "secret", "client id"),
+            ("id", "a\nb", "client secret"),
+        ):
+            with pytest.raises(
+                ValueError,
+                match=f"OAuth2 {credential} must not contain CR, LF, or NUL characters",
+            ):
+                OpenIdConnectAuthenticator(
+                    host="https://api.example.com",
+                    openid_connect_url="https://auth.example.com/.well-known/openid-configuration",
+                    client_id=client_id,
+                    client_secret=client_secret,
+                    redirect_uri="https://app.example.com/callback",
+                    scopes=[],
+                )
+
     @pytest.mark.bhv("authoidc002")
     def test_builds_authorization_url_from_discovery(self) -> None:
         auth, api_client = _create_authenticator_with_discovery()

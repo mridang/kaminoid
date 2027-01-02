@@ -2527,7 +2527,7 @@ impl PetApi {
             multipart.push((
                 "caption".to_string(),
                 MultipartValue::encoded(
-                    MultipartValue::Text(object_serializer::stringify(val)),
+                    MultipartValue::Text(object_serializer::stringify(val)?),
                     Some("text/markdown"),
                     &[("X-Caption-Format", r#"commonmark"#)],
                 ),
@@ -2741,7 +2741,7 @@ impl PetApi {
             multipart.push((
                 "note".to_string(),
                 MultipartValue::encoded_chosen(
-                    MultipartValue::Text(object_serializer::stringify(val)),
+                    MultipartValue::Text(object_serializer::stringify(val)?),
                     Some("text/plain".to_string()),
                     value_serializer::part_headers(
                         "note",
@@ -3040,7 +3040,7 @@ impl PetApi {
             if let Some(ref val) = opts.api_key {
                 if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
                     "api_key",
-                    Some(&object_serializer::stringify(val)),
+                    Some(&object_serializer::stringify(val)?),
                     None,
                     "cookie",
                     "string",
@@ -6027,7 +6027,10 @@ impl PetApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.days {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "days",
@@ -6067,7 +6070,7 @@ impl PetApi {
         }
         if let Some(SerializedValue::Single(v)) = value_serializer::serialize_styled(
             "session",
-            Some(&object_serializer::stringify(&opts.session)),
+            Some(&object_serializer::stringify(&opts.session)?),
             None,
             "cookie",
             "string",
@@ -6311,7 +6314,10 @@ impl PetApi {
         let mut query_params: Vec<(String, String, bool)> = Vec::new();
         if let Some(opts) = options {
             if let Some(ref val) = opts.colors {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "colors",
@@ -6326,7 +6332,10 @@ impl PetApi {
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.sizes {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "sizes",
@@ -9971,7 +9980,10 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.tags {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "tags",
@@ -9986,7 +9998,10 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.ids {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "ids",
@@ -10001,7 +10016,10 @@ self.record_pet_catalog_entry_prepared_call(
         }
         if let Some(opts) = options {
             if let Some(ref val) = opts.owners {
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 value_serializer::push_styled_query(
                     &mut query_params,
                     "owners",
@@ -10938,7 +10956,10 @@ self.record_pet_catalog_entry_prepared_call(
             }
             if let Some(ref val) = opts.aliases {
                 /* D165: styled like a query parameter, see the required branch. */
-                let items: Vec<String> = val.iter().map(object_serializer::stringify).collect();
+                let items: Vec<String> = val
+                    .iter()
+                    .map(object_serializer::stringify)
+                    .collect::<Result<_, _>>()?;
                 for (k, v) in value_serializer::styled_form_pairs(
                     "aliases",
                     val,
@@ -11694,37 +11715,37 @@ self.record_pet_catalog_entry_prepared_call(
         if let Some(ref val) = opts.document_type {
             multipart.push((
                 "documentType".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.notes {
             multipart.push((
                 "notes".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.is_primary {
             multipart.push((
                 "isPrimary".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.page_count {
             multipart.push((
                 "pageCount".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.taken_at {
             multipart.push((
                 "takenAt".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         if let Some(ref val) = opts.swatch {
             multipart.push((
                 "swatch".to_string(),
-                MultipartValue::Text(object_serializer::stringify(val)),
+                MultipartValue::Text(object_serializer::stringify(val)?),
             ));
         }
         let request_body: Option<Vec<u8>> = None;

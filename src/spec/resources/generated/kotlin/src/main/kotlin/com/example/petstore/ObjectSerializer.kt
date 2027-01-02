@@ -1488,6 +1488,15 @@ internal class ObjectSerializer(
             is Uuid -> value.toString()
             is java.net.URI -> value.toString()
             is BigDecimal -> value.toPlainString()
+            is Double, is Float -> {
+                // NaN and the infinities are no value of a parameter, as they are none of a JSON body.
+                if (!(value as Number).toDouble().isFinite()) {
+                    throw SerializationException(
+                        "Non-finite ${if (value is Double) "double" else "float"} value '$value' is not permitted by RFC 8259",
+                    )
+                }
+                value.toString()
+            }
             is Enum<*> -> {
                 try {
                     val method = value::class.java.getMethod("getValue")

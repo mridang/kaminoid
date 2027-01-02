@@ -678,10 +678,11 @@ credential never surfaces on the first request.
 
 To renew a token without rebuilding the client, pass a callback instead:
 `Client::with_token_provider(host, provider, transport_options)` takes an
-`Arc<dyn Fn() -> Result<String, Box<dyn std::error::Error + Send + Sync>> + Send + Sync>`
-(`TokenProvider`) that is called for every request, and `SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN`
-is not read. An error the provider returns fails that request with that same
-error.
+`Arc<dyn Fn() -> TokenFuture + Send + Sync>` (`TokenProvider`), a closure that
+returns a boxed future of the token, so a token can be fetched without blocking.
+It is called for every request, and `SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN` is not read. An error
+the future returns fails that request with that same error. For example:
+`Arc::new(|| Box::pin(async { Ok("a-fresh-token".to_string()) }))`.
 
 The authenticator written for each security scheme in the API does the same for
 its own credentials. Every credential is an `Option<&str>` argument: the value
@@ -757,6 +758,31 @@ credential in a query string never reaches an error. The text names them on a `R
 `Request: GET /items/7`.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
+
+A call that handles its errors looks like this:
+
+```rust file
+use petstore::api::options::CreateAdoptionOptions;
+use petstore::models::Adoption;
+use petstore::Client;
+use petstore::Error;
+
+async fn create_adoption_or_report(
+    client: &Client,
+    adoption: Adoption,
+    options: Option<&CreateAdoptionOptions>,
+) {
+    match client.adoptions.create_adoption(adoption, options).await {
+        Ok(value) => println!("Found: {value:?}"),
+        Err(Error::NotFound(e)) => println!("Not found: {e}"),
+        Err(e) => match e.api_error().map(|api| api.status_code()) {
+            Some(400..=499) => println!("Client error: {e}"),
+            Some(500..=599) => println!("Server error: {e}"),
+            _ => println!("Error: {e}"),
+        },
+    }
+}
+```
 
 ### Operations with several success responses
 

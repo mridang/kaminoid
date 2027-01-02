@@ -588,7 +588,7 @@ HTTP Digest schemes get a DigestAuthenticator built from a username and a passwo
 
 A token response whose `token_type` is not `bearer` (any case) raises `OAuth2TokenException`, and an OpenID Connect discovery document whose `issuer` differs from the discovery URL, or whose endpoints are not https (loopback hosts excepted), raises `SerializationException`.
 
-`Client.with_token(host, access_token)` builds a client with a Bearer token. Each credential is resolved once, when the client is built: the argument you pass wins, then the environment variable (`SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL` for the host, `SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN` for the token); an empty value counts as unset. A host or token that cannot be resolved raises `ValueError` there and then, not on the first request. Pass `token_provider=` (a callable returning the current token, run for every request) instead of a static token when the token rotates. 
+`Client.with_token(host, access_token)` builds a client with a Bearer token. Each credential is resolved once, when the client is built: the argument you pass wins, then the environment variable (`SWAGGER_PETSTORE_OPEN_API_3_0_BASE_URL` for the host, `SWAGGER_PETSTORE_OPEN_API_3_0_TOKEN` for the token); an empty value counts as unset. A host or token that cannot be resolved raises `ValueError` there and then, not on the first request. Pass `token_provider=` (a callable returning the current token, or an awaitable of it, run for every request) instead of a static token when the token rotates. 
 
 The authenticator written for each security scheme in the API does the same for its own credentials: the argument you pass wins, then its environment variable, read once when the authenticator is built (an empty variable counts as unset), and a credential found in neither place raises `ValueError` there and then. A bearer scheme also accepts `token_provider=` in place of `token`. The variables are:
 
@@ -655,6 +655,38 @@ A cookie parameter is sent exactly as you give it when every character is a lega
 An API error (`ApiException` and every subclass) carries `status_code`, `response_headers`, `response_body`, `error_body`, and the request it answers: `request_method` and `request_path` (the path without its query string). `str(error)` shows them on a `Request: METHOD /path` line right after the `HTTP status code` line.
 
 When a body fails to decode inside a nested value, the error text ends with the path of the property, such as `items[2].price`.
+
+A call that handles its errors looks like this:
+
+```python file
+from typing import Optional
+
+from petstore_client.client import Client
+from petstore_client.api.options import CreateAdoptionOptions
+from petstore_client.errors import (
+    NotFoundException,
+    ClientException,
+    ServerException,
+    ApiException,
+    OpenAPIException,
+)
+from petstore_client.models import Adoption
+
+async def create_adoption_or_report(client: Client, adoption: Adoption, options: Optional[CreateAdoptionOptions] = None) -> None:
+    try:
+        result = await client.adoptions.create_adoption(adoption=adoption, options=options)
+        print(result)
+    except NotFoundException as e:
+        print(f"Not found: {e}")
+    except ClientException as e:
+        print(f"Client error {e.status_code}: {e}")
+    except ServerException as e:
+        print(f"Server error: {e}")
+    except ApiException as e:
+        print(f"API error: {e}")
+    except OpenAPIException as e:
+        print(f"SDK error (serialization or OAuth2): {e}")
+```
 
 ### Operations with several success responses
 

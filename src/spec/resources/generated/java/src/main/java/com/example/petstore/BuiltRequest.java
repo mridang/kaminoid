@@ -58,9 +58,9 @@ public record BuiltRequest(
     finished.keySet().removeIf("Content-Type"::equalsIgnoreCase);
     finished.put(
         "Content-Type",
-        "multipart/" + DefaultApiClient.multipartSubtype(headers) + "; boundary=" + boundary);
+        "multipart/" + AbstractApiClient.multipartSubtype(headers) + "; boundary=" + boundary);
     return new BuiltRequest(
-        method, url, finished, DefaultApiClient.multipartSource(parts, boundary));
+        method, url, finished, AbstractApiClient.multipartSource(parts, boundary));
   }
 
   /**
@@ -70,6 +70,6 @@ public record BuiltRequest(
    */
   @Override
   public String toString() {
-    return "BuiltRequest{method=" + method + ", url=" + DefaultApiClient.redactUrl(url) + "}";
+    return "BuiltRequest{method=" + method + ", url=" + AbstractApiClient.redactUrl(url) + "}";
   }
 }

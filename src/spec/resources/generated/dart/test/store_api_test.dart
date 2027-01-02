@@ -298,9 +298,7 @@ void main() {
         final config = ConfigurationBuilder().baseUrl(serverUrl).build();
         final api = StoreApi(apiClient: DefaultApiClient(), config: config);
 
-        await api.searchStore(
-          const SearchStoreOptions(labels: ['red', 'blue']),
-        );
+        await api.searchStore(SearchStoreOptions(labels: ['red', 'blue']));
 
         expect(
           query!.split('&'),
@@ -326,7 +324,7 @@ void main() {
         final config = ConfigurationBuilder().baseUrl(serverUrl).build();
         final api = StoreApi(apiClient: DefaultApiClient(), config: config);
 
-        await api.searchStore(const SearchStoreOptions(xFilter: {'k': 'v'}));
+        await api.searchStore(SearchStoreOptions(xFilter: {'k': 'v'}));
 
         expect(header, equals('{"k":"v"}'));
       },

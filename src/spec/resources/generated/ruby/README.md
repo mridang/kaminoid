@@ -626,6 +626,28 @@ value is not listed in the schema's `discriminator.mapping`, raises
 `SerializationException` instead of silently falling through to the
 base type.
 
+A call that handles its errors looks like this:
+
+```ruby file
+require 'petstore_client'
+
+def create_adoption_or_report(client, adoption)
+  client.adoptions.create_adoption(adoption)
+rescue Petstore::Client::Errors::NotFoundException => e
+  puts "Not found: #{e.message}"
+rescue Petstore::Client::Errors::ClientException => e
+  puts "Client error #{e.status_code}: #{e.message}"
+rescue Petstore::Client::Errors::ServerException => e
+  puts "Server error: #{e.message}"
+rescue Petstore::Client::Errors::ApiException => e
+  puts "API error: #{e.message}"
+rescue Petstore::Client::Errors::SerializationException => e
+  puts "Serialization error: #{e.message}"
+rescue ::Petstore::Client::Errors::OpenAPIException => e
+  puts "SDK error: #{e.message}"
+end
+```
+
 ### Operations with several success responses
 
 When an operation declares several 2xx responses with different schemas, it returns a union, and the body is decoded as the schema of the status code the server answered with, never by guessing from its shape. `<variant>_variant?` tells which schema it holds and `as_<variant>` reads it.

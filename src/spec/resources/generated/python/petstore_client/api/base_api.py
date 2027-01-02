@@ -921,7 +921,7 @@ class BaseApi:
                 auth_headers = {
                     name: value
                     for name, value in (
-                        await asyncio.to_thread(credentials.get_auth_headers)
+                        await credentials.get_auth_headers_async()
                     ).items()
                     if name.lower() not in call_header_names
                 }
@@ -2218,6 +2218,12 @@ class _AllOfAuthenticator(Authenticator):
         merged: Dict[str, str] = {}
         for part in self._parts:
             merged.update(part.get_auth_headers())
+        return merged
+
+    async def get_auth_headers_async(self) -> Dict[str, str]:
+        merged: Dict[str, str] = {}
+        for part in self._parts:
+            merged.update(await part.get_auth_headers_async())
         return merged
 
     def get_query_params(self) -> Dict[str, str]:

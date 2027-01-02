@@ -1259,7 +1259,12 @@ export abstract class BaseApi {
               refreshAuthHeaders: async (): Promise<Record<string, string>> => {
                 retriesUsed++;
                 sentHeaders = withoutCallHeaders(
-                  (await effectiveAuth?.getAuthHeadersAsync()) ?? {},
+                  (effectiveAuth
+                    ? await BaseApi.untilAborted(
+                        effectiveAuth.getAuthHeadersAsync(),
+                        signal,
+                      )
+                    : undefined) ?? {},
                 );
                 return sentHeaders;
               },

@@ -25,6 +25,42 @@ use PetstoreClient\Auth\OAuth\OAuth2Token;
 use PetstoreClient\Auth\OAuth\OAuth2TokenManager;
 use PetstoreClient\SecretString;
 
+test(
+    'an empty client id or client secret is refused when the authenticator is built',
+    function (string $id, string $secret): void {
+        expect(fn () => new OAuth2ClientCredentialsAuthenticator(
+            'https://api.example.com',
+            $id,
+            $secret,
+            'https://auth.example.com/token',
+            ['read']
+        ))->toThrow(new \InvalidArgumentException(
+            'OAuth2 client credentials need both a client id and a client secret'
+        ));
+    }
+)->group('authoauthtwoclientcred017')->with([
+    'an empty id' => ['', 'secret'],
+    'an empty secret' => ['id', ''],
+    'both empty' => ['', ''],
+]);
+
+test(
+    'a client id or client secret with a control character is refused when the authenticator is built',
+    function (string $id, string $secret, string $name): void {
+        expect(fn () => new OAuth2ClientCredentialsAuthenticator(
+            'https://api.example.com',
+            $id,
+            $secret,
+            'https://auth.example.com/token',
+            ['read']
+        ))->toThrow(new \InvalidArgumentException("OAuth2 {$name} must not contain CR, LF, or NUL characters"));
+    }
+)->group('authoauthtwoclientcred018')->with([
+    'a client id with CR and LF' => ["a\r\nb", 'secret', 'client id'],
+    'a client secret with LF' => ['id', "a\nb", 'client secret'],
+    'a client secret with NUL' => ['id', "a\0b", 'client secret'],
+]);
+
 test('sends client credentials grant type', function (): void {
     $client = new MockTokenApiClient();
     $client->enqueueResponse(new ApiHttpResponse(200, (string) json_encode([

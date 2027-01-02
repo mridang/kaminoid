@@ -154,7 +154,7 @@ import Testing
 
   // bhv: serializationobject066
   @Test("deserialize raw invalid JSON")
-  func testDeserializeRawInvalidJSON() {
+  func testDeserializeRawInvalidJSON() throws {
     struct TestModel: Codable { let name: String }
     #expect(throws: (any Error).self) {
       try ObjectSerializer.deserialize("not json", as: TestModel.self)
@@ -163,161 +163,161 @@ import Testing
 
   // bhv: serializationobject139
   @Test("returns the string for a string value for a path value")
-  func testReturnsTheStringForAStringValueForAPathValue() {
-    let result = ObjectSerializer.toPathValue("hello")
+  func testReturnsTheStringForAStringValueForAPathValue() throws {
+    let result = try ObjectSerializer.toPathValue("hello")
     #expect(result == "hello")
   }
 
   // bhv: serializationobject036
   @Test("converts integer to string for a path value")
-  func testConvertsIntegerToStringForAPathValue() {
-    let result = ObjectSerializer.toPathValue(42)
+  func testConvertsIntegerToStringForAPathValue() throws {
+    let result = try ObjectSerializer.toPathValue(42)
     #expect(result == "42")
   }
 
   // bhv: serializationobject166
   @Test("a boolean path value is written as true or false")
-  func testABooleanPathValueIsWrittenAsTrueOrFalse() {
-    #expect(ObjectSerializer.toPathValue(true) == "true")
-    #expect(ObjectSerializer.toPathValue(false) == "false")
+  func testABooleanPathValueIsWrittenAsTrueOrFalse() throws {
+    #expect(try ObjectSerializer.toPathValue(true) == "true")
+    #expect(try ObjectSerializer.toPathValue(false) == "false")
   }
 
   // bhv: serialization110
   @Test("an absent or null value is sent as null in the query and as an empty value elsewhere")
-  func testAnAbsentOrNilValueIsSentAsNullInTheQueryAndAsAnEmptyValueElsewhere() {
-    let result = ObjectSerializer.toPathValue(nil)
+  func testAnAbsentOrNilValueIsSentAsNullInTheQueryAndAsAnEmptyValueElsewhere() throws {
+    let result = try ObjectSerializer.toPathValue(nil)
     #expect(result == "")
   }
 
   // bhv: serializationobject167
   @Test("a string is written as itself in a query value")
-  func testAStringQueryValueIsReturnedAsIs() {
-    let result = ObjectSerializer.toQueryValue("hello")
+  func testAStringQueryValueIsReturnedAsIs() throws {
+    let result = try ObjectSerializer.toQueryValue("hello")
     #expect(result as? String == "hello")
   }
 
   // bhv: serializationobject168
   @Test("a list of strings is joined with commas for a comma-separated query value")
-  func testAListOfStringsIsJoinedWithCommasForACommaSeparatedQueryValue() {
-    let result = ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "csv")
+  func testAListOfStringsIsJoinedWithCommasForACommaSeparatedQueryValue() throws {
+    let result = try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "csv")
     #expect(result as? String == "a,b,c")
   }
 
   // bhv: serializationobject169
   @Test("a list of strings is joined with spaces for a space-separated query value")
-  func testAListOfStringsIsJoinedWithSpacesForASpaceSeparatedQueryValue() {
-    let result = ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "ssv")
+  func testAListOfStringsIsJoinedWithSpacesForASpaceSeparatedQueryValue() throws {
+    let result = try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "ssv")
     #expect(result as? String == "a b c")
   }
 
   // bhv: serializationobject100
   @Test("joins array with space for ssv")
-  func testJoinsArrayWithSpaceForSsv() {
-    let result = ObjectSerializer.toQueryValue(["a", "b"], collectionFormat: "ssv")
+  func testJoinsArrayWithSpaceForSsv() throws {
+    let result = try ObjectSerializer.toQueryValue(["a", "b"], collectionFormat: "ssv")
     #expect(result as? String == "a b")
   }
 
   // bhv: serializationobject101
   @Test("joins array with tab for tsv")
-  func testJoinsArrayWithTabForTsv() {
-    let result = ObjectSerializer.toQueryValue(["a", "b"], collectionFormat: "tsv")
+  func testJoinsArrayWithTabForTsv() throws {
+    let result = try ObjectSerializer.toQueryValue(["a", "b"], collectionFormat: "tsv")
     #expect(result as? String == "a\tb")
   }
 
   // bhv: langswift055
   @Test("a non exploded array query value joined with pipes separates its elements with bars")
-  func testANonExplodedArrayQueryValueJoinedWithPipesSeparatesItsElementsWithBars() {
-    let result = ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes")
+  func testANonExplodedArrayQueryValueJoinedWithPipesSeparatesItsElementsWithBars() throws {
+    let result = try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes")
     #expect(result as? String == "a|b|c")
   }
 
   // bhv: serializationobject135
   @Test("returns list as is for multi")
-  func testReturnsListAsIsForMulti() {
-    let result = ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "multi")
+  func testReturnsListAsIsForMulti() throws {
+    let result = try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "multi")
     #expect(result as? [String] == ["a", "b", "c"])
   }
 
   // bhv: serializationobject036
   @Test("converts integer to string for a query value")
-  func testConvertsIntegerToStringForAQueryValue() {
-    let result = ObjectSerializer.toQueryValue(42)
+  func testConvertsIntegerToStringForAQueryValue() throws {
+    let result = try ObjectSerializer.toQueryValue(42)
     #expect(result as? String == "42")
   }
 
   // bhv: serializationobject028
   @Test("boolean true is written as the text true")
-  func testBooleanTrueIsWrittenAsTheTextTrue() {
-    let result = ObjectSerializer.toQueryValue(true)
+  func testBooleanTrueIsWrittenAsTheTextTrue() throws {
+    let result = try ObjectSerializer.toQueryValue(true)
     #expect(result as? String == "true")
   }
 
   // bhv: serializationobject027
   @Test("boolean false is written as the text false")
-  func testBooleanFalseIsWrittenAsTheTextFalse() {
-    let result = ObjectSerializer.toQueryValue(false)
+  func testBooleanFalseIsWrittenAsTheTextFalse() throws {
+    let result = try ObjectSerializer.toQueryValue(false)
     #expect(result as? String == "false")
   }
 
   // bhv: serializationobject137
   @Test("returns null for null")
-  func testReturnsNilForNil() {
-    let result = ObjectSerializer.toQueryValue(nil)
+  func testReturnsNilForNil() throws {
+    let result = try ObjectSerializer.toQueryValue(nil)
     #expect(result == nil)
   }
 
   // bhv: serializationobject036
   @Test("converts integer to string for every location")
-  func testConvertsIntegerToStringForEveryLocation() {
-    #expect(ObjectSerializer.toHeaderValue(42) == "42")
-    #expect(ObjectSerializer.toFormValue(42) == "42")
+  func testConvertsIntegerToStringForEveryLocation() throws {
+    #expect(try ObjectSerializer.toHeaderValue(42) == "42")
+    #expect(try ObjectSerializer.toFormValue(42) == "42")
   }
 
   // bhv: serializationobject041
   @Test("converts true to the text true for every location")
-  func testConvertsTrueToTheTextTrueForEveryLocation() {
-    #expect(ObjectSerializer.toHeaderValue(true) == "true")
-    #expect(ObjectSerializer.toCookieValue(true) == "true")
+  func testConvertsTrueToTheTextTrueForEveryLocation() throws {
+    #expect(try ObjectSerializer.toHeaderValue(true) == "true")
+    #expect(try ObjectSerializer.toCookieValue(true) == "true")
   }
 
   // bhv: serializationobject139
   @Test("returns the string for a string value for a header value")
-  func testReturnsTheStringForAStringValueForAHeaderValue() {
-    let result = ObjectSerializer.toHeaderValue("hello")
+  func testReturnsTheStringForAStringValueForAHeaderValue() throws {
+    let result = try ObjectSerializer.toHeaderValue("hello")
     #expect(result == "hello")
   }
 
   // bhv: serializationobject210
   @Test("a header value for a list of strings is joined with commas")
-  func testAHeaderValueForAListOfStringsIsJoinedWithCommas() {
-    let result = ObjectSerializer.toHeaderValue(["a", "b", "c"])
+  func testAHeaderValueForAListOfStringsIsJoinedWithCommas() throws {
+    let result = try ObjectSerializer.toHeaderValue(["a", "b", "c"])
     #expect(result == "a,b,c")
   }
 
   // bhv: serializationobject139
   @Test("returns the string for a string value for a form value")
-  func testReturnsTheStringForAStringValueForAFormValue() {
-    let result = ObjectSerializer.toFormValue("hello")
+  func testReturnsTheStringForAStringValueForAFormValue() throws {
+    let result = try ObjectSerializer.toFormValue("hello")
     #expect(result == "hello")
   }
 
   // bhv: serializationobject165
   @Test("a null form value is written as an empty string")
-  func testANullFormValueIsWrittenAsAnEmptyString() {
-    let result = ObjectSerializer.toFormValue(nil)
+  func testANullFormValueIsWrittenAsAnEmptyString() throws {
+    let result = try ObjectSerializer.toFormValue(nil)
     #expect(result == "")
   }
 
   // bhv: serializationobject041
   @Test("converts true to the text true for a form value")
-  func testConvertsTrueToTheTextTrueForAFormValue() {
-    #expect(ObjectSerializer.toFormValue(true) == "true")
+  func testConvertsTrueToTheTextTrueForAFormValue() throws {
+    #expect(try ObjectSerializer.toFormValue(true) == "true")
   }
 
   // bhv: serializationobject033
   @Test("converts false to the text false for a form value")
-  func testConvertsFalseToTheTextFalseForAFormValue() {
-    #expect(ObjectSerializer.toFormValue(false) == "false")
+  func testConvertsFalseToTheTextFalseForAFormValue() throws {
+    #expect(try ObjectSerializer.toFormValue(false) == "false")
   }
 
   // form-array-helper: toStringList must surface array values as a [String]
@@ -325,22 +325,22 @@ import Testing
   // (so the encoder falls back to a single key). Nil elements are dropped.
   // bhv: langswift056
   @Test("a list of strings converts to a list of strings unchanged")
-  func testAListOfStringsConvertsToAListOfStringsUnchanged() {
-    #expect(ObjectSerializer.toStringList(["a", "b"]) == ["a", "b"])
+  func testAListOfStringsConvertsToAListOfStringsUnchanged() throws {
+    #expect(try ObjectSerializer.toStringList(["a", "b"]) == ["a", "b"])
   }
 
   // bhv: serializationobject023
   @Test("an optional nullable field still drops its null")
-  func testAnOptionalNullableFieldStillDropsItsNull() {
-    let result = ObjectSerializer.toStringList([1, nil, 3] as [Int?])
+  func testAnOptionalNullableFieldStillDropsItsNull() throws {
+    let result = try ObjectSerializer.toStringList([1, nil, 3] as [Int?])
     #expect(result == ["1", "3"])
   }
 
   // bhv: serializationobject136
   @Test("returns null for empty input")
-  func testReturnsNilForEmptyInput() {
-    #expect(ObjectSerializer.toStringList("hello") == nil)
-    #expect(ObjectSerializer.toStringList(42) == nil)
+  func testReturnsNilForEmptyInput() throws {
+    #expect(try ObjectSerializer.toStringList("hello") == nil)
+    #expect(try ObjectSerializer.toStringList(42) == nil)
   }
 
   /* An inline model enum decodes a declared wire value to its case. */
@@ -358,7 +358,7 @@ import Testing
   // declares placed/approved/delivered; "teleported" is unknown.
   // bhv: serializationobject172
   @Test("an unknown enum value raises a serialization error")
-  func testAnUnknownEnumValueRaisesASerializationError() {
+  func testAnUnknownEnumValueRaisesASerializationError() throws {
     let json = "{\"id\":1,\"status\":\"teleported\"}"
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: Order.self)
@@ -368,7 +368,7 @@ import Testing
   /* An unknown enum string fails when it is decoded, with the decoder failure kept as the cause. */
   // bhv: serializationobject192
   @Test("an unknown enum string fails at decode")
-  func testAnUnknownEnumStringFailsAtDecode() {
+  func testAnUnknownEnumStringFailsAtDecode() throws {
     let error = #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("\"teleported\"", as: OrderStatusEnum.self)
     }
@@ -378,7 +378,7 @@ import Testing
   /* An unknown enum value on a scalar deserialize throws, never falling back to a default case. */
   // bhv: serializationobject182
   @Test("deserializing an unknown enum value fails with a serialization error")
-  func testDecodingAnUnknownEnumValueFails() {
+  func testDecodingAnUnknownEnumValueFails() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("\"teleported\"", as: OrderStatusEnum.self)
     }
@@ -689,7 +689,7 @@ import Testing
   // bhv: serializationobject407
   func testAnIpv4OrIpv6ValueWithALeadingZeroPrefixZoneBracketsOrSpacesFailsDecoding(
     field: String, text: String
-  ) {
+  ) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"\(field)\":\"\(text)\"}", as: NativeValues.self)
     }
@@ -698,7 +698,7 @@ import Testing
   /* A value that cannot be serialized fails with a serialization error before anything is sent. */
   // bhv: misc214
   @Test("an unserializable query content value raises a serialization error before any request")
-  func testAnUnserializableQueryContentValueRaisesASerializationErrorBeforeAnyRequest() {
+  func testAnUnserializableQueryContentValueRaisesASerializationErrorBeforeAnyRequest() throws {
     struct Bad: Encodable { let value: Double }
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.serialize(Bad(value: .nan))
@@ -890,76 +890,85 @@ import Testing
 
   // bhv: serializationobject139
   @Test("returns the string for a string value for a cookie value")
-  func testReturnsTheStringForAStringValueForACookieValue() {
-    #expect(ObjectSerializer.toCookieValue("hello") == "hello")
+  func testReturnsTheStringForAStringValueForACookieValue() throws {
+    #expect(try ObjectSerializer.toCookieValue("hello") == "hello")
   }
 
   // bhv: serializationobject036
   @Test("converts integer to string for a cookie value")
-  func testConvertsIntegerToStringForACookieValue() {
-    #expect(ObjectSerializer.toCookieValue(42) == "42")
+  func testConvertsIntegerToStringForACookieValue() throws {
+    #expect(try ObjectSerializer.toCookieValue(42) == "42")
   }
 
   // bhv: secretparam001
   @Test("a password parameter is sent as its plain value and shows the placeholder in its text")
-  func testAPasswordParameterIsSentAsItsPlainValueAndShowsThePlaceholderInItsText() {
+  func testAPasswordParameterIsSentAsItsPlainValueAndShowsThePlaceholderInItsText() throws {
     let password = SecretString("hunter2")
-    #expect(ObjectSerializer.stringify(password) == "hunter2")
+    #expect(try ObjectSerializer.stringify(password) == "hunter2")
     #expect("\(password)" == "***")
+  }
+
+  // bhv: langswift862
+  @Test("a NaN or an infinity is refused as a parameter value")
+  func testANaNOrAnInfinityIsRefusedAsAParameterValue() {
+    for value in [Double.nan, Double.infinity, -Double.infinity, Double(Float.nan)] as [Any] {
+      #expect(throws: SerializationException.self) { _ = try ObjectSerializer.stringify(value) }
+    }
+    #expect(throws: SerializationException.self) { _ = try ObjectSerializer.stringify(Float.nan) }
   }
 
   // bhv: serializationobject159
   @Test("a string is written as itself")
-  func testAStringIsStringifiedAsItself() {
-    #expect(ObjectSerializer.stringify("hello") == "hello")
+  func testAStringIsStringifiedAsItself() throws {
+    #expect(try ObjectSerializer.stringify("hello") == "hello")
   }
 
   // bhv: serializationobject211
   @Test("an int 64 is stringified to its decimal digits")
-  func testAnInt64IsStringifiedToItsDecimalDigits() {
-    #expect(ObjectSerializer.stringify(Int64(9_999_999_999)) == "9999999999")
+  func testAnInt64IsStringifiedToItsDecimalDigits() throws {
+    #expect(try ObjectSerializer.stringify(Int64(9_999_999_999)) == "9999999999")
   }
 
   /* A long is written as its exact decimal digits, at both ends of the 64-bit range. */
   // bhv: serializationobject190
   @Test("a long is stringified to its exact decimal digits")
-  func testALongIsStringifiedToItsExactDecimalDigits() {
-    #expect(ObjectSerializer.stringify(Int64.max) == "9223372036854775807")
-    #expect(ObjectSerializer.stringify(Int64.min) == "-9223372036854775808")
+  func testALongIsStringifiedToItsExactDecimalDigits() throws {
+    #expect(try ObjectSerializer.stringify(Int64.max) == "9223372036854775807")
+    #expect(try ObjectSerializer.stringify(Int64.min) == "-9223372036854775808")
   }
 
   // bhv: serializationobject155
   @Test("a boolean is stringified as true or false")
-  func testABooleanIsStringifiedAsTrueOrFalse() {
-    #expect(ObjectSerializer.stringify(true) == "true")
-    #expect(ObjectSerializer.stringify(false) == "false")
+  func testABooleanIsStringifiedAsTrueOrFalse() throws {
+    #expect(try ObjectSerializer.stringify(true) == "true")
+    #expect(try ObjectSerializer.stringify(false) == "false")
   }
 
   // bhv: serializationobject156
   @Test("stringify bytes is padded standard base64")
-  func testStringifyBytesIsPaddedStandardBase64() {
-    #expect(ObjectSerializer.stringify(Data("hi".utf8)) == "aGk=")
+  func testStringifyBytesIsPaddedStandardBase64() throws {
+    #expect(try ObjectSerializer.stringify(Data("hi".utf8)) == "aGk=")
   }
 
   // bhv: serializationobject175
   @Test("UUID returns string representation")
-  func testUUIDReturnsStringRepresentation() {
+  func testUUIDReturnsStringRepresentation() throws {
     let uuid = UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F")!
-    #expect(ObjectSerializer.stringify(uuid) == uuid.uuidString.lowercased())
+    #expect(try ObjectSerializer.stringify(uuid) == uuid.uuidString.lowercased())
   }
 
   // bhv: serializationobject016
   @Test("a uuid property is written lowercase and decoded from uppercase")
-  func testAUuidPropertyIsWrittenLowercaseAndDecodedFromUppercase() {
+  func testAUuidPropertyIsWrittenLowercaseAndDecodedFromUppercase() throws {
     let uuid = UUID(uuidString: "E621E1F8-C36C-495A-93FC-0C247A3E6E5F")!
-    #expect(ObjectSerializer.stringify(uuid) == "e621e1f8-c36c-495a-93fc-0c247a3e6e5f")
+    #expect(try ObjectSerializer.stringify(uuid) == "e621e1f8-c36c-495a-93fc-0c247a3e6e5f")
   }
 
   // bhv: serializationobject157
   @Test("stringify date time returns iso 8601 string")
-  func testStringifyDateTimeReturnsIso8601String() {
+  func testStringifyDateTimeReturnsIso8601String() throws {
     let date = Date(timeIntervalSince1970: 1_705_315_800)
-    let result = ObjectSerializer.stringify(date)
+    let result = try ObjectSerializer.stringify(date)
     // The canonical encoder emits millisecond fractional seconds; a
     // whole-second instant therefore serializes with a `.000` fraction.
     #expect(result == "2024-01-15T10:50:00.000+00:00")
@@ -967,16 +976,16 @@ import Testing
 
   // bhv: serializationobject179
   @Test("whole second datetime serializes with a fixed three digit fraction")
-  func testWholeSecondDatetimeSerializesWithAFixedThreeDigitFraction() {
+  func testWholeSecondDatetimeSerializesWithAFixedThreeDigitFraction() throws {
     let date = Date(timeIntervalSince1970: 0)
-    #expect(ObjectSerializer.stringify(date) == "1970-01-01T00:00:00.000+00:00")
+    #expect(try ObjectSerializer.stringify(date) == "1970-01-01T00:00:00.000+00:00")
   }
 
   // bhv: serializationobject199
   @Test("subseconds are preserved in a serialized datetime")
-  func testSubsecondsArePreservedInASerializedDatetime() {
+  func testSubsecondsArePreservedInASerializedDatetime() throws {
     let date = Date(timeIntervalSince1970: 1705315800.123)
-    let result = ObjectSerializer.stringify(date)
+    let result = try ObjectSerializer.stringify(date)
     #expect(
       result == "2024-01-15T10:50:00.123+00:00",
       "the millisecond fraction must be kept, got: \(result)")
@@ -994,7 +1003,7 @@ import Testing
     seconds: Double, expected: String
   ) throws {
     let date = Date(timeIntervalSince1970: seconds)
-    #expect(ObjectSerializer.stringify(date) == expected)
+    #expect(try ObjectSerializer.stringify(date) == expected)
     let json = try ObjectSerializer.serialize(PhotoMetadata(takenAt: date))
     #expect(json.contains(expected), "model encoder must truncate too, got: \(json)")
   }
@@ -1012,7 +1021,7 @@ import Testing
   /* A malformed date-time text is a SerializationException, not a silent nil. */
   // bhv: serializationobject102
   @Test("a malformed date-time string raises a serialization error")
-  func testMalformedDateTimeThrowsSerializationException() {
+  func testMalformedDateTimeThrowsSerializationException() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(
         "{\"createdAt\":\"2020-13-45T99:00:00Z\"}", as: Metadata.self)
@@ -1035,22 +1044,22 @@ import Testing
 
   // bhv: serializationobject174
   @Test("UTC datetime serializes containing date time and offset")
-  func testUTCDatetimeSerializesContainingDateTimeAndOffset() {
+  func testUTCDatetimeSerializesContainingDateTimeAndOffset() throws {
     // Use a fixed UTC date for predictable output
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime]
     let date = formatter.date(from: "2024-01-01T12:30:45+00:00")!
-    let result = ObjectSerializer.stringify(date)
+    let result = try ObjectSerializer.stringify(date)
     #expect(result == "2024-01-01T12:30:45.000+00:00")
   }
 
   // bhv: serializationobject149
   @Test("serialized datetime string contains offset")
-  func testSerializedDatetimeStringContainsOffset() {
+  func testSerializedDatetimeStringContainsOffset() throws {
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime]
     let date = formatter.date(from: "2024-01-01T12:30:45+00:00")!
-    let result = ObjectSerializer.stringify(date)
+    let result = try ObjectSerializer.stringify(date)
     #expect(result == "2024-01-01T12:30:45.000+00:00")
     #expect(!result.hasSuffix("Z"), "a zero offset must render as +00:00, never Z: \(result)")
   }
@@ -1089,7 +1098,7 @@ import Testing
 
   // bhv: serializationobject134
   @Test("returns ISO 8601 date string for date")
-  func testReturnsISO8601DateStringForDate() {
+  func testReturnsISO8601DateStringForDate() throws {
     // Test that a Date at UTC midnight serializes with date component.
     // The calendar is pinned to UTC: the wire form is UTC, so a local
     // midnight east of Greenwich would serialize as the previous day.
@@ -1098,28 +1107,28 @@ import Testing
     let components = DateComponents(
       calendar: utc, year: 2024, month: 1, day: 1, hour: 0, minute: 0, second: 0)
     let date = components.date!
-    let result = ObjectSerializer.stringify(date)
+    let result = try ObjectSerializer.stringify(date)
     #expect(result.contains("2024-01-01"), "should contain date: \(result)")
   }
 
   // bhv: serializationobject150
   @Test("serialized datetime string ends with a numeric offset never z")
-  func testSerializedDatetimeStringEndsWithANumericOffsetNeverZ() {
+  func testSerializedDatetimeStringEndsWithANumericOffsetNeverZ() throws {
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime]
     let date = formatter.date(from: "2024-01-01T12:30:45+00:00")!
-    let result = ObjectSerializer.stringify(date)
+    let result = try ObjectSerializer.stringify(date)
     #expect(result == "2024-01-01T12:30:45.000+00:00")
     #expect(!result.hasSuffix("Z"), "a zero offset must render as +00:00, never Z: \(result)")
   }
 
   // bhv: serializationobject151
   @Test("serializes a date time in the canonical date time form")
-  func testSerializesADateTimeInTheCanonicalDateTimeForm() {
+  func testSerializesADateTimeInTheCanonicalDateTimeForm() throws {
     // The zone is pinned to UTC, so the wire value never depends on the
     // device's local zone: the offset is always +00:00.
     let date = Date(timeIntervalSince1970: 1_704_100_245)  // 2024-01-01 09:10:45 UTC
-    let result = ObjectSerializer.stringify(date)
+    let result = try ObjectSerializer.stringify(date)
     #expect(result == "2024-01-01T09:10:45.000+00:00")
   }
 
@@ -1129,7 +1138,7 @@ import Testing
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime]
     let original = formatter.date(from: "2024-01-01T12:30:45+00:00")!
-    let serialized = ObjectSerializer.stringify(original)
+    let serialized = try ObjectSerializer.stringify(original)
     // The canonical encoder emits millisecond fractional seconds, so parse
     // the round-tripped value through the serializer's own fraction-aware
     // parser rather than a bare non-fractional ISO8601DateFormatter.
@@ -1167,7 +1176,7 @@ import Testing
 
   // bhv: serializationobject170
   @Test("truncated JSON raises a serialization error")
-  func testTruncatedJSONRaisesSerializationError() {
+  func testTruncatedJSONRaisesSerializationError() throws {
     #expect(throws: (any Error).self) {
       try ObjectSerializer.deserialize("{", as: [String: String].self)
     }
@@ -1175,7 +1184,7 @@ import Testing
 
   // bhv: serializationobject095
   @Test("invalid JSON structure raises a serialization error")
-  func testInvalidJsonStructureThrowsSerializationException() {
+  func testInvalidJsonStructureThrowsSerializationException() throws {
     struct TestModel: Codable { let id: Int }
     #expect(throws: (any Error).self) {
       try ObjectSerializer.deserialize("\"hello\"", as: TestModel.self)
@@ -1184,7 +1193,7 @@ import Testing
 
   // bhv: serializationobject162
   @Test("a serialization error keeps the original error as its cause")
-  func testThrownSerializationErrorHasACauseReferencingOriginalError() {
+  func testThrownSerializationErrorHasACauseReferencingOriginalError() throws {
     do {
       _ = try ObjectSerializer.deserialize("{", as: [String: String].self)
       Issue.record("Expected error was not thrown")
@@ -1199,7 +1208,7 @@ import Testing
   // SDKs whose serialization error type is public.
   // bhv: serialization083
   @Test("a serialization error can be caught as the librarys error type with a non empty message")
-  func testASerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() {
+  func testASerializationErrorCanBeCaughtAsTheLibrarysErrorTypeWithANonEmptyMessage() throws {
     do {
       _ = try ObjectSerializer.deserialize("not json", as: [String: String].self)
       Issue.record("Expected a SerializationException to be thrown")
@@ -1401,7 +1410,7 @@ import Testing
   /* A malformed id is refused: a typed identifier cannot be built from one, so the refusal is at decode. */
   // bhv: operations111
   @Test("get order by tracking id rejects a malformed uuid before sending a request")
-  func testGetOrderByTrackingIdRejectsAMalformedUuidBeforeSendingARequest() {
+  func testGetOrderByTrackingIdRejectsAMalformedUuidBeforeSendingARequest() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"trackingId\":\"12345\"}", as: Order.self)
     }
@@ -1409,7 +1418,7 @@ import Testing
 
   // bhv: serializationobject048
   @Test("decode rejects a malformed uuid")
-  func testDecodeRejectsAMalformedUuid() {
+  func testDecodeRejectsAMalformedUuid() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"trackingId\":\"not-a-uuid\"}", as: Order.self)
     }
@@ -1501,7 +1510,7 @@ import Testing
 
   // bhv: serializationobject024
   @Test("an unknown inline enum value is rejected")
-  func testAnUnknownInlineEnumValueIsRejected() {
+  func testAnUnknownInlineEnumValueIsRejected() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"phase\":\"in-stock\"}", as: EdgeCases.self)
     }
@@ -1546,11 +1555,11 @@ import Testing
   /* A time stringifies as HH:mm:ss, with .SSS only for a non-zero millisecond part. */
   // bhv: serializationobject164
   @Test("a time stringifies as HH mm ss with milliseconds only when they are non zero")
-  func testATimeStringifiesAsHHMmSsWithMillisecondsOnlyWhenTheyAreNonZero() {
+  func testATimeStringifiesAsHHMmSsWithMillisecondsOnlyWhenTheyAreNonZero() throws {
     #expect(
-      ObjectSerializer.stringify(DateComponents(hour: 10, minute: 30, second: 0)) == "10:30:00")
+      try ObjectSerializer.stringify(DateComponents(hour: 10, minute: 30, second: 0)) == "10:30:00")
     #expect(
-      ObjectSerializer.stringify(
+      try ObjectSerializer.stringify(
         DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 123_456_789))
         == "10:30:00.123")
   }
@@ -1560,11 +1569,11 @@ import Testing
   @Test("a time value survives a stringify and parse round trip")
   func testATimeValueSurvivesAStringifyAndParseRoundTrip() throws {
     let time = DateComponents(hour: 10, minute: 30, second: 0, nanosecond: 123_000_000)
-    let written = ObjectSerializer.stringify(time)
+    let written = try ObjectSerializer.stringify(time)
     let json = "{\"cutoff\":\"\(written)\"}"
     let value = try #require(try ObjectSerializer.deserialize(json, as: EdgeCases.self))
     #expect(value.cutoff == time)
-    #expect(ObjectSerializer.stringify(value.cutoff ?? DateComponents()) == written)
+    #expect(try ObjectSerializer.stringify(value.cutoff ?? DateComponents()) == written)
   }
 
   /* A date-only value is written as an ISO 8601 date with no time component. */
@@ -1765,7 +1774,7 @@ import Testing
     "2024-01-01T10:00:00 ", "20240101T100000",
   ])
   // bhv: serializationobject003
-  func testADateTimeWithoutAnOffsetIsRejected(text: String) {
+  func testADateTimeWithoutAnOffsetIsRejected(text: String) throws {
     #expect(ObjectSerializer.parseDate(text) == nil)
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"shipDate\":\"\(text)\"}", as: Order.self)
@@ -1801,7 +1810,7 @@ import Testing
     " 2024-01-02T03:04:05Z", "2024-01-02T03:04:05Z\\n",
   ])
   // bhv: serializationobject011
-  func testADateTimeThatIsNotRFC3339IsRejected(text: String) {
+  func testADateTimeThatIsNotRFC3339IsRejected(text: String) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"shipDate\":\"\(text)\"}", as: Order.self)
     }
@@ -1827,7 +1836,7 @@ import Testing
     ("{\"id\":1e2}", "Order"),
   ])
   // bhv: serializationobject077
-  func testEveryWireShapeFailureIsASerializationError(json: String, model: String) {
+  func testEveryWireShapeFailureIsASerializationError(json: String, model: String) throws {
     let error = #expect(throws: SerializationException.self) {
       switch model {
       case "Pet": _ = try ObjectSerializer.deserialize(json, as: Pet.self)
@@ -1940,7 +1949,7 @@ import Testing
   /* A JSON object cut off before its closing brace raises a SerializationException. */
   // bhv: serializationobject089
   @Test("an incomplete JSON object raises a serialization error")
-  func testIncompleteJSONObjectRaisesSerializationError() {
+  func testIncompleteJSONObjectRaisesSerializationError() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"name\":\"Fido\",\"photoUrls\":[]", as: Pet.self)
     }
@@ -1949,7 +1958,7 @@ import Testing
   /* A scalar where a nested model is expected is a SerializationException. */
   // bhv: serializationobject118
   @Test("raises serialization error for a scalar where a nested model is expected")
-  func testRaisesSerializationErrorForAScalarWhereANestedModelIsExpected() {
+  func testRaisesSerializationErrorForAScalarWhereANestedModelIsExpected() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"pet\":\"oops\"}", as: PetPassport.self)
     }
@@ -1958,7 +1967,7 @@ import Testing
   /* A null element inside an array of models is rejected, not skipped. */
   // bhv: serializationobject121
   @Test("rejects a null element in an array of models")
-  func testRejectsANullElementInAnArrayOfModels() {
+  func testRejectsANullElementInAnArrayOfModels() throws {
     struct Wrap: Codable { let items: [Pet] }
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"items\":[null]}", as: Wrap.self)
@@ -1984,7 +1993,7 @@ import Testing
   /* A strict model refuses an unknown key through the one public deserialize entry point. */
   // bhv: serialization051
   @Test("a strict model exposes no separate public method for its unknown key check")
-  func testAStrictModelExposesNoSeparatePublicMethodForItsUnknownKeyCheck() {
+  func testAStrictModelExposesNoSeparatePublicMethodForItsUnknownKeyCheck() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"name\":\"x\",\"extra\":1}", as: StrictTag.self)
     }
@@ -2025,7 +2034,7 @@ import Testing
   /* A strict model (unevaluatedProperties false) refuses a key it does not declare. */
   // bhv: serializationobject154
   @Test("strict model rejects an undeclared key through deserialize")
-  func testStrictModelRejectsAnUndeclaredKeyThroughDeserialize() {
+  func testStrictModelRejectsAnUndeclaredKeyThroughDeserialize() throws {
     let json = "{\"id\":1,\"name\":\"x\",\"extra\":true}"
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: StrictTag.self)
@@ -2069,10 +2078,10 @@ import Testing
   /* Nil writes as the empty string on the form and header paths and stays nil on the query path. */
   // bhv: serializationobject087
   @Test("serializing null writes the JSON literal null")
-  func testHandlesNil() {
-    #expect(ObjectSerializer.toFormValue(nil) == "")
-    #expect(ObjectSerializer.toHeaderValue(nil) == "")
-    #expect(ObjectSerializer.toQueryValue(nil) == nil)
+  func testHandlesNil() throws {
+    #expect(try ObjectSerializer.toFormValue(nil) == "")
+    #expect(try ObjectSerializer.toHeaderValue(nil) == "")
+    #expect(try ObjectSerializer.toQueryValue(nil) == nil)
   }
 
   /* A model with a value set serializes to JSON that parses back with that value. */
@@ -2090,7 +2099,7 @@ import Testing
    * colon, and what the encoder or decoder said. */
   // bhv: serializationobject200
   @Test("a serialize failure carries the canonical prefix and names the detail")
-  func testASerializeFailureCarriesTheCanonicalPrefixAndNamesTheDetail() {
+  func testASerializeFailureCarriesTheCanonicalPrefixAndNamesTheDetail() throws {
     let error = #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.serialize(Double.nan)
     }
@@ -2219,7 +2228,7 @@ import Testing
 
   // bhv: serializationobject004
   @Test("a deserialize failure carries the canonical message with the parser detail")
-  func testADeserializeFailureCarriesTheCanonicalMessageWithTheParserDetail() {
+  func testADeserializeFailureCarriesTheCanonicalMessageWithTheParserDetail() throws {
     let error = #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"a\":\"x\"}", as: [String: Int].self)
     }
@@ -2236,7 +2245,7 @@ import Testing
   // bhv: serialization032
   func testAnIntegerFieldRefusesAnyNumberWrittenWithAFractionOrAnExponentEvenWhenWhole(
     literal: String
-  ) {
+  ) throws {
     let error = #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"quantity\":\(literal)}", as: Order.self)
     }
@@ -2253,7 +2262,7 @@ import Testing
   /* An int64 field and each element of an int64 array refuse a value beyond 64 bits. */
   // bhv: serialization870
   @Test("an integer outside the 64 bit range is refused in a field and in an array")
-  func testAnIntegerOutsideThe64BitRangeIsRefusedInAFieldAndInAnArray() {
+  func testAnIntegerOutsideThe64BitRangeIsRefusedInAFieldAndInAnArray() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"id\":9223372036854775808}", as: Order.self)
     }
@@ -2269,7 +2278,7 @@ import Testing
   /* A number written in a form JSON does not have is a malformed payload. */
   // bhv: serialization871
   @Test("a number token that is not JSON such as a leading plus or a bare point is refused")
-  func testANumberTokenThatIsNotJSONSuchAsALeadingPlusOrABarePointIsRefused() {
+  func testANumberTokenThatIsNotJSONSuchAsALeadingPlusOrABarePointIsRefused() throws {
     for token in ["+1.5", ".5", "5.", "007"] {
       #expect(throws: SerializationException.self, "\(token)") {
         _ = try ObjectSerializer.deserialize("{\"ratio\":\(token)}", as: Defaults.self)
@@ -2280,7 +2289,7 @@ import Testing
   /* A Float field refuses a literal that would overflow to infinity. */
   // bhv: serialization872
   @Test("a float literal beyond the 32 bit range is refused")
-  func testAFloatLiteralBeyondThe32BitRangeIsRefused() {
+  func testAFloatLiteralBeyondThe32BitRangeIsRefused() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"scale\":1e40}", as: Defaults.self)
     }
@@ -2296,7 +2305,7 @@ import Testing
 
   // bhv: langswift058
   @Test("a fractional number in a 64 bit integer field is rejected at decode")
-  func testAFractionalNumberInA64BitIntegerFieldIsRejectedAtDecode() {
+  func testAFractionalNumberInA64BitIntegerFieldIsRejectedAtDecode() throws {
     let error = #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"id\":1.9}", as: Order.self)
     }
@@ -2305,7 +2314,7 @@ import Testing
 
   // bhv: serialization033
   @Test("each leaf of an integer map or nested integer array must be a plain integer in range")
-  func testEachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange() {
+  func testEachLeafOfAnIntegerMapOrNestedIntegerArrayMustBeAPlainIntegerInRange() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"a\":1,\"b\":7.0}", as: [String: Int].self)
     }
@@ -2313,7 +2322,7 @@ import Testing
 
   // bhv: langswift059
   @Test("a float literal inside a nested array of integers is rejected even without a fraction")
-  func testAFloatLiteralInsideANestedArrayOfIntegersIsRejectedEvenWithoutAFraction() {
+  func testAFloatLiteralInsideANestedArrayOfIntegersIsRejectedEvenWithoutAFraction() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("[[1,2],[3,4.0]]", as: [[Int64]].self)
     }
@@ -2330,7 +2339,7 @@ import Testing
   /* A double literal too large for a Double is refused rather than decoded as infinity. */
   // bhv: serializationobject057
   @Test("deserialize raises on a double literal that overflows to infinity")
-  func testDeserializeRaisesOnADoubleLiteralThatOverflowsToInfinity() {
+  func testDeserializeRaisesOnADoubleLiteralThatOverflowsToInfinity() throws {
     struct Reading: Codable { let value: Double }
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"value\":1e400}", as: Reading.self)
@@ -2401,7 +2410,7 @@ import Testing
   // a SerializationException. The body is otherwise a valid DryFood (weightKg).
   // bhv: serializationobject085
   @Test("a model decoded from JSON without its discriminator property raises a serialization error")
-  func testFromJsonThrowsWhenTheDiscriminatorPropertyIsMissing() {
+  func testFromJsonThrowsWhenTheDiscriminatorPropertyIsMissing() throws {
     let json = "{\"weightKg\":5.0}"
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: PetFood.self)
@@ -2414,7 +2423,7 @@ import Testing
   // fallback is caught.
   // bhv: serialization082
   @Test("a missing or null discriminator property makes decoding fail naming the missing key")
-  func testAMissingOrNullDiscriminatorPropertyMakesDecodingFailNamingTheMissingKey() {
+  func testAMissingOrNullDiscriminatorPropertyMakesDecodingFailNamingTheMissingKey() throws {
     let jsonData = Data("{\"weightKg\":5.0}".utf8)
     do {
       _ = try JSONDecoder().decode(PetFood.self, from: jsonData)
@@ -2551,7 +2560,7 @@ import Testing
 
   // bhv: serializationobject103
   @Test("malformed UUID string raises serialization exception on decode")
-  func testMalformedUUIDStringRaisesSerializationExceptionOnDecode() {
+  func testMalformedUUIDStringRaisesSerializationExceptionOnDecode() throws {
     struct Holder: Codable { let id: UUID }
     // A malformed UUID string must fail to decode rather than be
     // accepted as a raw String fallback.
@@ -2579,7 +2588,7 @@ import Testing
   /* A malformed protobuf-JSON duration raises the SDK SerializationException. */
   // bhv: serializationobject080
   @Test("a malformed duration or one that overflows raises the SDK serialization exception")
-  func testAMalformedDurationOrOneThatOverflowsRaisesTheSDKSerializationException() {
+  func testAMalformedDurationOrOneThatOverflowsRaisesTheSDKSerializationException() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.decodeDuration("1h")
     }
@@ -2637,7 +2646,7 @@ import Testing
 
   // bhv: serialization045
   @Test("an empty duration text is refused")
-  func testAnEmptyDurationTextIsRefused() {
+  func testAnEmptyDurationTextIsRefused() throws {
     #expect(throws: SerializationException.self) {
       try ObjectSerializer.decodeDuration("")
     }
@@ -2645,7 +2654,7 @@ import Testing
 
   // bhv: langswift063
   @Test("a duration string without its seconds suffix is rejected")
-  func testADurationStringWithoutItsSecondsSuffixIsRejected() {
+  func testADurationStringWithoutItsSecondsSuffixIsRejected() throws {
     #expect(throws: SerializationException.self) {
       try ObjectSerializer.decodeDuration("3600")
     }
@@ -2653,7 +2662,7 @@ import Testing
 
   // bhv: serializationobject184
   @Test("an ISO 8601 duration string is refused")
-  func testAnISO8601DurationStringIsRefused() {
+  func testAnISO8601DurationStringIsRefused() throws {
     #expect(throws: SerializationException.self) {
       try ObjectSerializer.decodeDuration("PT1H30M")
     }
@@ -2661,7 +2670,7 @@ import Testing
 
   // bhv: langswift064
   @Test("a duration string with a unit designator such as days is rejected")
-  func testADurationStringWithAUnitDesignatorSuchAsDaysIsRejected() {
+  func testADurationStringWithAUnitDesignatorSuchAsDaysIsRejected() throws {
     #expect(throws: (any Error).self) {
       try ObjectSerializer.decodeDuration("P2D")
     }
@@ -2694,7 +2703,7 @@ import Testing
 
   // bhv: serializationobject030
   @Test("builds a model with an out of range integer and rejects it when decoded")
-  func testBuildsAModelWithAnOutOfRangeIntegerAndRejectsItWhenDecoded() {
+  func testBuildsAModelWithAnOutOfRangeIntegerAndRejectsItWhenDecoded() throws {
     /* A Duration past the protobuf range of plus or minus 315576000000 seconds is refused, never trapped. */
     let pastTheBound = Duration.seconds(315_576_000_000) + .nanoseconds(1)
     for value in [pastTheBound, .zero - pastTheBound, .seconds(Int64.max), .seconds(Int64.min)] {
@@ -2750,7 +2759,7 @@ import Testing
 
   // bhv: serializationobject129
   @Test("a oneOf value with no matching variant raises a serialization error")
-  func testResolveOneOfThrowsWhenNoVariantMatches() {
+  func testResolveOneOfThrowsWhenNoVariantMatches() throws {
     // A payload matching none of the declared variants is a contract
     // violation and must fail loudly rather than be silently returned as nil.
     struct VariantMiss: Error {}
@@ -2765,7 +2774,7 @@ import Testing
 
   // bhv: serializationobject127
   @Test("an anyOf value with no matching variant raises a serialization error")
-  func testResolveAnyOfThrowsWhenNoVariantMatches() {
+  func testResolveAnyOfThrowsWhenNoVariantMatches() throws {
     struct VariantMiss: Error {}
     let candidates: [(Any) throws -> String] = [
       { _ in throw VariantMiss() }
@@ -2789,7 +2798,7 @@ import Testing
 
   @Test(arguments: ["/relative", "not a uri", ""])
   // bhv: serializationobject008
-  func testAURIFormatModelFieldRejectsARelativeReference(uri: String) {
+  func testAURIFormatModelFieldRejectsARelativeReference(uri: String) throws {
     let json = "{\"name\":\"Fido\",\"photoUrls\":[],\"homepageUrl\":\"\(uri)\"}"
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: Pet.self)
@@ -2814,7 +2823,7 @@ import Testing
 
   // bhv: langswift065
   @Test("a value that construction accepts but that is not an absolute URI is refused when decoded")
-  func testAValueThatConstructionAcceptsButThatIsNotAnAbsoluteURIIsRefusedWhenDecoded() {
+  func testAValueThatConstructionAcceptsButThatIsNotAnAbsoluteURIIsRefusedWhenDecoded() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(
         "{\"name\":\"Fido\",\"photoUrls\":[],\"homepageUrl\":\"not an absolute uri\"}", as: Pet.self
@@ -2842,7 +2851,7 @@ import Testing
   // The fixture is otherwise complete — only the required `name` is missing.
   // bhv: serializationobject063
   @Test("deserialize raises when a required field is missing")
-  func testDeserializeThrowsWhenARequiredFieldIsMissing() {
+  func testDeserializeThrowsWhenARequiredFieldIsMissing() throws {
     let json = "{\"photoUrls\":[\"http://example.com/fido.jpg\"]}"
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: Pet.self)
@@ -2856,7 +2865,7 @@ import Testing
   // The fixture is otherwise complete — only the required `name` is null.
   // bhv: serializationobject062
   @Test("deserialize raises when a required container field is explicitly null")
-  func testDeserializeThrowsWhenARequiredContainerFieldIsExplicitlyNull() {
+  func testDeserializeThrowsWhenARequiredContainerFieldIsExplicitlyNull() throws {
     let json = "{\"name\":null,\"photoUrls\":[\"http://example.com/fido.jpg\"]}"
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: Pet.self)
@@ -2868,7 +2877,7 @@ import Testing
   // just the wrapper, so a future regression to decodeIfPresent is caught.
   // bhv: serializationobject083
   @Test("fromJson raises when a required field is absent")
-  func testFromJsonThrowsWhenARequiredFieldIsAbsent() {
+  func testFromJsonThrowsWhenARequiredFieldIsAbsent() throws {
     let jsonData = Data("{\"photoUrls\":[\"http://example.com/fido.jpg\"]}".utf8)
     do {
       _ = try JSONDecoder().decode(Pet.self, from: jsonData)
@@ -2886,7 +2895,7 @@ import Testing
   // keyNotFound), distinguishing "absent" from "present but null".
   // bhv: serializationobject084
   @Test("fromJson raises when a required field is explicitly null")
-  func testFromJsonThrowsWhenARequiredFieldIsExplicitlyNull() {
+  func testFromJsonThrowsWhenARequiredFieldIsExplicitlyNull() throws {
     let jsonData = Data("{\"name\":null,\"photoUrls\":[\"http://example.com/fido.jpg\"]}".utf8)
     do {
       _ = try JSONDecoder().decode(Pet.self, from: jsonData)
@@ -2907,7 +2916,7 @@ import Testing
   // which ObjectSerializer.deserialize re-wraps as a SerializationException.
   // bhv: serializationobject086
   @Test("a null on a required non nullable field raises")
-  func testANullOnARequiredNonNullableFieldThrows() {
+  func testANullOnARequiredNonNullableFieldThrows() throws {
     let json = "{\"name\":null,\"photoUrls\":[\"u\"]}"
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: Pet.self)
@@ -2974,7 +2983,7 @@ import Testing
 
   // bhv: serializationobject193
   @Test("an unknown integer enum value is rejected on decode")
-  func testAnUnknownIntegerEnumValueIsRejectedOnDecode() {
+  func testAnUnknownIntegerEnumValueIsRejectedOnDecode() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"priority\":99}", as: StockItem.self)
     }
@@ -3028,7 +3037,7 @@ import Testing
 
   // bhv: serializationobject059
   @Test("deserialize rejects an unknown availability wire value")
-  func testDeserializeRejectsAnUnknownAvailabilityWireValue() {
+  func testDeserializeRejectsAnUnknownAvailabilityWireValue() throws {
     // An out-of-vocabulary wire value must fail loudly rather than be
     // silently mapped to a default/unknown member.
     let json = "{\"priority\":1,\"availability\":\"Reserved\"}"
@@ -3477,7 +3486,7 @@ import Testing
   // default nonConformingFloatEncodingStrategy is .throw, which serialize wraps.
   // bhv: serializationobject153
   @Test("serializing a non-finite double raises a serialization error")
-  func testSerializingANonFiniteDoubleThrowsSerializationException() {
+  func testSerializingANonFiniteDoubleThrowsSerializationException() throws {
     for value in [Double.nan, .infinity, -.infinity] {
       #expect(throws: SerializationException.self) {
         _ = try ObjectSerializer.serialize(value)
@@ -3515,7 +3524,7 @@ import Testing
   /* A fractional number is not an integer: it is rejected, never truncated. */
   @Test(arguments: ["{\"quantity\":1.5}", "{\"id\":2.5}", "{\"quantity\":\"7\"}"])
   // bhv: serializationobject120
-  func testRejectsAFractionalNumberForAnInt32Field(json: String) {
+  func testRejectsAFractionalNumberForAnInt32Field(json: String) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: Order.self)
     }
@@ -3542,7 +3551,7 @@ import Testing
 
   // bhv: langswift066
   @Test("an integer beyond the 64 bit range is rejected at decode")
-  func testAnIntegerBeyondThe64BitRangeIsRejectedAtDecode() {
+  func testAnIntegerBeyondThe64BitRangeIsRejectedAtDecode() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"id\":9223372036854775808}", as: Order.self)
     }
@@ -3571,7 +3580,7 @@ import Testing
   /* A byte field rejects every base64 spelling that is not padded standard base64. */
   @Test(arguments: ["\"dGVzdA\"", "\"dGVz dA==\"", "\"dGVz\\ndA==\"", "\"-_8=\"", "\"!!!!\""])
   // bhv: serializationobject207
-  func testANonStandardBase64ValueIsRejectedOnDecode(encoded: String) {
+  func testANonStandardBase64ValueIsRejectedOnDecode(encoded: String) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"seal\":\(encoded)}", as: BinaryVault.self)
     }
@@ -3598,7 +3607,7 @@ import Testing
   /* A required nullable property with the key absent is an error. */
   // bhv: serializationobject126
   @Test("required nullable property rejects a missing key")
-  func testRequiredNullablePropertyRejectsAMissingKey() {
+  func testRequiredNullablePropertyRejectsAMissingKey() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{}", as: RequiredNullable.self)
     }
@@ -3624,7 +3633,7 @@ import Testing
     "{\"a\":\"5\"}", "{\"a\":1.5}", "{\"a\":null}", "{\"a\":99999999999999999999}",
   ])
   // bhv: serializationobject122
-  func testANullElementOfAMapOfInt32OrOfANestedInt32ArrayIsRejected(json: String) {
+  func testANullElementOfAMapOfInt32OrOfANestedInt32ArrayIsRejected(json: String) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: [String: Int].self)
     }
@@ -3638,7 +3647,7 @@ import Testing
 
   @Test(arguments: ["[[\"5\"]]", "[[1.5]]", "[[null]]", "[[99999999999999999999]]"])
   // bhv: langswift067
-  func testANestedArrayOfIntegersWithAWronglyTypedElementIsRejected(json: String) {
+  func testANestedArrayOfIntegersWithAWronglyTypedElementIsRejected(json: String) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize(json, as: [[Int]].self)
     }
@@ -3646,68 +3655,68 @@ import Testing
 
   // bhv: serializationobject033
   @Test("converts false to the text false when stringified")
-  func testConvertsFalseToTheTextFalseWhenStringified() {
-    #expect(ObjectSerializer.stringify(false) == "false")
+  func testConvertsFalseToTheTextFalseWhenStringified() throws {
+    #expect(try ObjectSerializer.stringify(false) == "false")
   }
 
   // bhv: serializationobject033
   @Test("converts false to the text false for a query value")
-  func testConvertsFalseToTheTextFalseForAQueryValue() {
-    #expect(ObjectSerializer.toQueryValue(false) as? String == "false")
+  func testConvertsFalseToTheTextFalseForAQueryValue() throws {
+    #expect(try ObjectSerializer.toQueryValue(false) as? String == "false")
   }
 
   // bhv: serializationobject036
   @Test("converts integer to string when stringified")
-  func testConvertsIntegerToStringWhenStringified() {
-    #expect(ObjectSerializer.stringify(7) == "7")
+  func testConvertsIntegerToStringWhenStringified() throws {
+    #expect(try ObjectSerializer.stringify(7) == "7")
   }
 
   // bhv: serializationobject041
   @Test("converts true to the text true when stringified")
-  func testConvertsTrueToTheTextTrueWhenStringified() {
-    #expect(ObjectSerializer.stringify(true) == "true")
+  func testConvertsTrueToTheTextTrueWhenStringified() throws {
+    #expect(try ObjectSerializer.stringify(true) == "true")
   }
 
   // bhv: serializationobject091
   @Test("integer returns string representation")
-  func testIntegerReturnsStringRepresentation() {
-    #expect(ObjectSerializer.stringify(-17) == "-17")
+  func testIntegerReturnsStringRepresentation() throws {
+    #expect(try ObjectSerializer.stringify(-17) == "-17")
   }
 
   // bhv: serializationobject114
   @Test("passes through plain string unchanged")
-  func testPassesThroughPlainStringUnchanged() {
-    #expect(ObjectSerializer.toHeaderValue("plain text") == "plain text")
+  func testPassesThroughPlainStringUnchanged() throws {
+    #expect(try ObjectSerializer.toHeaderValue("plain text") == "plain text")
   }
 
   // bhv: serializationobject130
   @Test("returns empty string for null when stringified")
-  func testReturnsEmptyStringForNilWhenStringified() {
-    #expect(ObjectSerializer.stringify(nil) == "")
+  func testReturnsEmptyStringForNilWhenStringified() throws {
+    #expect(try ObjectSerializer.stringify(nil) == "")
   }
 
   // bhv: serializationobject130
   @Test("returns empty string for null for a cookie value")
-  func testReturnsEmptyStringForNilForACookieValue() {
-    #expect(ObjectSerializer.toCookieValue(nil) == "")
+  func testReturnsEmptyStringForNilForACookieValue() throws {
+    #expect(try ObjectSerializer.toCookieValue(nil) == "")
   }
 
   // bhv: serializationobject130
   @Test("returns empty string for null for a header value")
-  func testReturnsEmptyStringForNilForAHeaderValue() {
-    #expect(ObjectSerializer.toHeaderValue(nil) == "")
+  func testReturnsEmptyStringForNilForAHeaderValue() throws {
+    #expect(try ObjectSerializer.toHeaderValue(nil) == "")
   }
 
   // bhv: serializationobject138
   @Test("returns null for null input")
-  func testReturnsNilForNilInput() {
-    #expect(ObjectSerializer.toStringList(nil) == nil)
+  func testReturnsNilForNilInput() throws {
+    #expect(try ObjectSerializer.toStringList(nil) == nil)
   }
 
   // bhv: serializationobject139
   @Test("returns the string for a string value when stringified")
-  func testReturnsTheStringForAStringValueWhenStringified() {
-    #expect(ObjectSerializer.stringify("abc") == "abc")
+  func testReturnsTheStringForAStringValueWhenStringified() throws {
+    #expect(try ObjectSerializer.stringify("abc") == "abc")
   }
 
   // bhv: serializationobject065
@@ -3728,34 +3737,36 @@ import Testing
 
   // bhv: serializationobject078
   @Test("float returns string representation")
-  func testFloatReturnsStringRepresentation() {
-    #expect(ObjectSerializer.stringify(2.5).hasPrefix("2.5"))
+  func testFloatReturnsStringRepresentation() throws {
+    #expect(try ObjectSerializer.stringify(2.5).hasPrefix("2.5"))
   }
 
   // bhv: serializationobject096
   @Test("joins array with comma")
-  func testJoinsArrayWithComma() {
-    #expect(ObjectSerializer.toQueryValue(["a", "b", "c"]) as? String == "a,b,c")
+  func testJoinsArrayWithComma() throws {
+    #expect(try ObjectSerializer.toQueryValue(["a", "b", "c"]) as? String == "a,b,c")
   }
 
   // bhv: serializationobject097
   @Test("joins array with comma by default")
-  func testJoinsArrayWithCommaByDefault() {
-    #expect(ObjectSerializer.toQueryValue(["a", "b"], collectionFormat: "") as? String == "a,b")
+  func testJoinsArrayWithCommaByDefault() throws {
+    #expect(
+      try ObjectSerializer.toQueryValue(["a", "b"], collectionFormat: "") as? String == "a,b")
   }
 
   // bhv: serializationobject098
   @Test("joins array with comma for csv")
-  func testJoinsArrayWithCommaForCsv() {
+  func testJoinsArrayWithCommaForCsv() throws {
     #expect(
-      ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "csv") as? String == "a,b,c")
+      try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "csv") as? String
+        == "a,b,c")
   }
 
   // bhv: serializationobject099
   @Test("joins array with pipe for pipes")
-  func testJoinsArrayWithPipeForPipes() {
+  func testJoinsArrayWithPipeForPipes() throws {
     #expect(
-      ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes") as? String
+      try ObjectSerializer.toQueryValue(["a", "b", "c"], collectionFormat: "pipes") as? String
         == "a|b|c")
   }
   // MARK: - Behaviour catalogue: JSON reading and writing
@@ -3774,7 +3785,9 @@ import Testing
   @Test(
     "a payload that is not well formed JSON including trailing content fails with a serialization error"
   )
-  func testAPayloadThatIsNotWellFormedJSONIncludingTrailingContentFailsWithASerializationError() {
+  func testAPayloadThatIsNotWellFormedJSONIncludingTrailingContentFailsWithASerializationError()
+    throws
+  {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"id\":1} trailing", as: Order.self)
     }
@@ -3783,7 +3796,7 @@ import Testing
   /* Brackets inside JSON strings never count toward the depth limit, and deeper nesting is refused. */
   // bhv: serialization024
   @Test("brackets inside JSON strings never count toward the nesting depth limit")
-  func testBracketsInsideJSONStringsNeverCountTowardTheNestingDepthLimit() {
+  func testBracketsInsideJSONStringsNeverCountTowardTheNestingDepthLimit() throws {
     let inString = Data("{\"a\":\"[[[\"}".utf8)
     #expect(ObjectSerializer.jsonMaxDepth(inString) == 1)
     let deep =
@@ -3819,7 +3832,7 @@ import Testing
   // bhv: serialization028
   @Test(
     "a JSON value of the wrong kind for a model list or map is refused with a serialization error")
-  func testAJSONValueOfTheWrongKindForAModelListOrMapIsRefusedWithASerializationError() {
+  func testAJSONValueOfTheWrongKindForAModelListOrMapIsRefusedWithASerializationError() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("[1]", as: Order.self)
     }
@@ -3831,7 +3844,7 @@ import Testing
   /* A quoted number for an integer field is the wrong kind and is refused. */
   // bhv: serialization029
   @Test("a JSON value of the wrong kind for a scalar or enum such as a quoted number is refused")
-  func testAJSONValueOfTheWrongKindForAScalarOrEnumSuchAsAQuotedNumberIsRefused() {
+  func testAJSONValueOfTheWrongKindForAScalarOrEnumSuchAsAQuotedNumberIsRefused() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"id\":\"7\"}", as: Order.self)
     }
@@ -3840,7 +3853,7 @@ import Testing
   /* A date-time field accepts only a string, so a JSON number there is refused. */
   // bhv: serialization030
   @Test("a date time field accepts only a string so a number boolean or array there is refused")
-  func testADateTimeFieldAcceptsOnlyAStringSoANumberBooleanOrArrayThereIsRefused() {
+  func testADateTimeFieldAcceptsOnlyAStringSoANumberBooleanOrArrayThereIsRefused() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"shipDate\":12345}", as: Order.self)
     }
@@ -3849,7 +3862,7 @@ import Testing
   /* NaN and Infinity are not JSON, so a payload holding them is refused when decoded. */
   // bhv: serialization035
   @Test("the non standard na n and infinity literals are refused when a payload is decoded")
-  func testTheNonStandardNaNAndInfinityLiteralsAreRefusedWhenAPayloadIsDecoded() {
+  func testTheNonStandardNaNAndInfinityLiteralsAreRefusedWhenAPayloadIsDecoded() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"a\":NaN}", as: [String: Double].self)
     }
@@ -3863,7 +3876,7 @@ import Testing
     "monday", "15", "-2024-01-15", "2024-01-15\\n",
   ])
   // bhv: serializationobject401
-  func testADateValueThatIsNotAnExactYYYYMMDDCalendarDayIsRejected(text: String) {
+  func testADateValueThatIsNotAnExactYYYYMMDDCalendarDayIsRejected(text: String) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"since\":\"\(text)\"}", as: NativeValues.self)
     }
@@ -3877,7 +3890,7 @@ import Testing
     "10:30:00Z", "2024-01-15T10:30:00Z", "10:30:00,5", "10:30:00\\n",
   ])
   // bhv: serialization132
-  func testATimeValueThatIsNotAnExactHHMMSSTimeOfDayIsRejected(text: String) {
+  func testATimeValueThatIsNotAnExactHHMMSSTimeOfDayIsRejected(text: String) throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"cutoff\":\"\(text)\"}", as: EdgeCases.self)
     }
@@ -3885,7 +3898,7 @@ import Testing
 
   // bhv: serialization133
   @Test("a trailing line feed is not accepted after a byte uuid duration or uri value")
-  func testATrailingLineFeedIsNotAcceptedAfterAByteUuidDurationOrUriValue() {
+  func testATrailingLineFeedIsNotAcceptedAfterAByteUuidDurationOrUriValue() throws {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"thumbnail\":\"AQID\\n\"}", as: PetPassport.self)
     }
@@ -3907,6 +3920,7 @@ import Testing
   ])
   // bhv: serialization134
   func testADurationWithATenthFractionDigitOrWithAFractionAtTheProtobufBoundIsRejected(text: String)
+    throws
   {
     #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.deserialize("{\"wait\":\"\(text)\"}", as: NativeValues.self)
@@ -3941,7 +3955,8 @@ import Testing
   // bhv: serialization045
   @Test(
     "a malformed time or duration string is refused with a serialization error not decoded wrongly")
-  func testAMalformedTimeOrDurationStringIsRefusedWithASerializationErrorNotDecodedWrongly() {
+  func testAMalformedTimeOrDurationStringIsRefusedWithASerializationErrorNotDecodedWrongly() throws
+  {
     #expect(throws: (any Error).self) {
       _ = try ObjectSerializer.decodeDuration("soon")
     }
@@ -3999,9 +4014,9 @@ import Testing
   /* A whole-number floating-point value is written with a decimal point. */
   // bhv: serialization036
   @Test("a whole number floating point value is written with a decimal point so one is written 10")
-  func testAWholeNumberFloatingPointValueIsWrittenWithADecimalPointSoOneIsWritten10() {
-    #expect(ObjectSerializer.stringify(1.0) == "1.0")
-    #expect(ObjectSerializer.stringify(2.0) == "2.0")
+  func testAWholeNumberFloatingPointValueIsWrittenWithADecimalPointSoOneIsWritten10() throws {
+    #expect(try ObjectSerializer.stringify(1.0) == "1.0")
+    #expect(try ObjectSerializer.stringify(2.0) == "2.0")
   }
 
   /* A duration's fractional seconds are written in the shortest group of three, six or nine digits. */
@@ -4105,8 +4120,8 @@ import Testing
 
   // bhv: langswift085
   @Test("an ipv 4 or ipv 6 address parameter is written as its text unchanged")
-  func testAnIpv4OrIpv6AddressParameterIsWrittenAsItsTextUnchanged() {
-    #expect(ObjectSerializer.stringify("2001:db8::1") == "2001:db8::1")
+  func testAnIpv4OrIpv6AddressParameterIsWrittenAsItsTextUnchanged() throws {
+    #expect(try ObjectSerializer.stringify("2001:db8::1") == "2001:db8::1")
   }
 
   // MARK: - enum member names and descriptions
@@ -4243,7 +4258,7 @@ import Testing
   /* A UUID whose text is not canonical is refused with a type error when it is read into a model. */
   // bhv: misc085
   @Test("a UUID not in canonical form is refused with a type error when built or as a parameter")
-  func testAUUIDNotInCanonicalFormIsRefusedWithATypeErrorWhenBuiltOrAsAParameter() {
+  func testAUUIDNotInCanonicalFormIsRefusedWithATypeErrorWhenBuiltOrAsAParameter() throws {
     #expect(throws: (any Error).self) {
       _ = try ObjectSerializer.deserialize(
         Data("{\"trackingId\":\"not-a-uuid\"}".utf8), as: Order.self)
@@ -4327,7 +4342,7 @@ import Testing
   /* A nested object is validated with the same rules that apply to the outer object at decode. */
   // bhv: misc109
   @Test("decoding an object validates its nested objects with the same rules as the outer object")
-  func testDecodingAnObjectValidatesItsNestedObjectsWithTheSameRulesAsTheOuterObject() {
+  func testDecodingAnObjectValidatesItsNestedObjectsWithTheSameRulesAsTheOuterObject() throws {
     #expect(throws: (any Error).self) {
       _ = try ObjectSerializer.deserialize(
         Data("{\"lastError\":{\"code\":\"three\"}}".utf8), as: EdgeCases.self)
@@ -4461,18 +4476,18 @@ import Testing
   @Test("a date only value is written as yyyy mm dd with no time in any location")
   func testADateOnlyValueIsWrittenAsYyyyMmDdWithNoTimeInAnyLocation() throws {
     let date = DateComponents(year: 2024, month: 1, day: 15)
-    #expect(ObjectSerializer.toQueryValue(date) as? String == "2024-01-15")
-    #expect(ObjectSerializer.toHeaderValue(date) == "2024-01-15")
-    #expect(ObjectSerializer.toCookieValue(date) == "2024-01-15")
-    #expect(ObjectSerializer.toPathValue(date) == "2024-01-15")
+    #expect(try ObjectSerializer.toQueryValue(date) as? String == "2024-01-15")
+    #expect(try ObjectSerializer.toHeaderValue(date) == "2024-01-15")
+    #expect(try ObjectSerializer.toCookieValue(date) == "2024-01-15")
+    #expect(try ObjectSerializer.toPathValue(date) == "2024-01-15")
   }
 
   /* A number query parameter is sent as a plain number. */
   // bhv: misc238
   @Test("a number query parameter is serialized as a plain number in the request")
   func testANumberQueryParameterIsSerializedAsAPlainNumberInTheRequest() throws {
-    #expect(ObjectSerializer.toQueryValue(42) as? String == "42")
-    #expect(ObjectSerializer.toQueryValue(2.5) as? String == "2.5")
+    #expect(try ObjectSerializer.toQueryValue(42) as? String == "42")
+    #expect(try ObjectSerializer.toQueryValue(2.5) as? String == "2.5")
   }
 
   /* A duration field with fractional seconds keeps its fraction when serialized. */
@@ -4663,7 +4678,7 @@ import Testing
   /* JSON nested deeper than the allowed depth is refused with a fixed error before parsing begins. */
   // bhv: serialization071
   @Test("JSON nested deeper than the allowed depth is refused before parsing begins")
-  func testJSONNestedDeeperThanTheAllowedDepthIsRefusedBeforeParsingBegins() {
+  func testJSONNestedDeeperThanTheAllowedDepthIsRefusedBeforeParsingBegins() throws {
     let depth = ObjectSerializer.maxJsonDepth + 1
     let json = Data(
       (String(repeating: "[", count: depth) + String(repeating: "]", count: depth)).utf8)
@@ -4677,7 +4692,7 @@ import Testing
   /* Decoding a union value that matches none of its candidates raises a serialization error. */
   // bhv: serialization076
   @Test("decoding a union value that matches none of its candidates raises a serialization error")
-  func testDecodingAUnionValueThatMatchesNoneOfItsCandidatesRaisesASerializationError() {
+  func testDecodingAUnionValueThatMatchesNoneOfItsCandidatesRaisesASerializationError() throws {
     let candidates: [(Any) throws -> String] = [
       { _ in throw SerializationException(message: "not a string") },
       { _ in throw SerializationException(message: "not a number") },
@@ -4731,7 +4746,7 @@ import Testing
   /* Base64 byte values decode only when they are strict RFC 4648 text, so malformed or non-strict input is rejected, including inside arrays and maps. */
   // bhv: serialization090
   @Test("base64 byte values decode only as strict RFC 4648 text including inside arrays and maps")
-  func testBase64ByteValuesDecodeOnlyAsStrictRFC4648TextIncludingInsideArraysAndMaps() {
+  func testBase64ByteValuesDecodeOnlyAsStrictRFC4648TextIncludingInsideArraysAndMaps() throws {
     for json in ["\"aGk\"", "\"aG!k=\"", "\"a G k=\""] {
       #expect(throws: Error.self) {
         _ = try ObjectSerializer.deserialize(Data(json.utf8), as: Data.self)
@@ -4820,7 +4835,9 @@ import Testing
   /* An enum value outside the declared members, including a wrong-case match of a declared member, raises a serialization error. */
   @Test(arguments: ["\"purple\"", "\"RED\""])
   // bhv: serialization105
-  func testAnEnumValueOutsideTheDeclaredMembersIncludingAWrongCaseMatchRaisesAnError(json: String) {
+  func testAnEnumValueOutsideTheDeclaredMembersIncludingAWrongCaseMatchRaisesAnError(json: String)
+    throws
+  {
     #expect(throws: Error.self) {
       _ = try ObjectSerializer.deserialize(Data(json.utf8), as: Swatch.self)
     }
@@ -4846,9 +4863,9 @@ import Testing
   /* A date-time query parameter keeps its full ISO-8601 time and offset rather than being cut to the date. */
   // bhv: serialization118
   @Test("a date time query or path parameter keeps its full time and offset not just the date")
-  func testADateTimeQueryOrPathParameterKeepsItsFullTimeAndOffsetNotJustTheDate() {
+  func testADateTimeQueryOrPathParameterKeepsItsFullTimeAndOffsetNotJustTheDate() throws {
     let date = Date(timeIntervalSince1970: 1_700_000_000)
-    let value = ObjectSerializer.toQueryValue(date) as? String
+    let value = try ObjectSerializer.toQueryValue(date) as? String
 
     #expect(value?.contains("T") == true)
     #expect((value?.count ?? 0) > 10)
@@ -4864,7 +4881,7 @@ import Testing
   /* A failed serialize reports its detail under the canonical serialize message prefix. */
   // bhv: serialization130
   @Test("a failed serialize reports its detail under the canonical serialize message prefix")
-  func testAFailedSerializeReportsItsDetailUnderTheCanonicalSerializeMessagePrefix() {
+  func testAFailedSerializeReportsItsDetailUnderTheCanonicalSerializeMessagePrefix() throws {
     let error = #expect(throws: SerializationException.self) {
       _ = try ObjectSerializer.serialize(Double.nan)
     }
@@ -4875,11 +4892,11 @@ import Testing
   /* A string value passes through unchanged, without normalising its form. */
   // bhv: serialization113
   @Test("a string value passes through unchanged without normalising its form")
-  func testAStringValuePassesThroughUnchangedWithoutNormalisingItsForm() {
+  func testAStringValuePassesThroughUnchangedWithoutNormalisingItsForm() throws {
     let decomposed = "e\u{301}"
 
-    #expect(ObjectSerializer.stringify(decomposed) == decomposed)
-    #expect(ObjectSerializer.stringify(decomposed).unicodeScalars.count == 2)
+    #expect(try ObjectSerializer.stringify(decomposed) == decomposed)
+    #expect(try ObjectSerializer.stringify(decomposed).unicodeScalars.count == 2)
   }
 
   /* D222: a nullable property with a schema default that is null is written as null and reads back as null. */
